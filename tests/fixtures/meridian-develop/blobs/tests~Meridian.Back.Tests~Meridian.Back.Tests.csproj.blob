@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <!-- xunit.v3 4.x runs on Microsoft.Testing.Platform, which hosts the tests in the test
+         assembly's own process. Without this the build fails with "xUnit.net v3 test projects
+         must be executable". -->
+    <OutputType>Exe</OutputType>
+    <Nullable>enable</Nullable>
+    <RootNamespace>Meridian.Tests</RootNamespace>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="coverlet.MTP">
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+    <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" />
+    <PackageReference Include="Microsoft.Testing.Extensions.TrxReport" />
+    <!-- The suite runs on a throwaway PostgreSQL container so it never touches the developer's
+         local database. Docker is therefore required to run these tests. -->
+    <PackageReference Include="Testcontainers.PostgreSql" />
+    <PackageReference Include="xunit.v3" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Meridian.Back\Meridian.Back.csproj" />
+    <ProjectReference Include="..\..\src\Meridian.Shared\Meridian.Shared.csproj" />
+  </ItemGroup>
+</Project>

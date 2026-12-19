@@ -1,0 +1,41 @@
+# Toto Godot CI: the Godot project of the fixture (toolchains/godot) imported and tested headless, its JUnit report
+# kept (recipe: docs/contracts/godot-pipeline-recipe.md; its analysis and grade: toto-godot-analysis). The stage runs
+# on whichever agent is free, Linux or Windows: the godot toolchain is a Linux container of the agent's Docker.
+name: toto-godot
+trigger: manual
+
+stages:
+  - name: GodotImportAndTest
+    group: Build
+    execution_role: build
+    isolation:
+      mode: container
+      toolchain: godot
+      network: none
+    artifacts:
+      - "toolchains/godot/artifacts/godot-import.log"
+      - "toolchains/godot/artifacts/godot-tests.log"
+      - "toolchains/godot/artifacts/godot-tests.xml"
+    steps:
+      - name: Import the project and run its tests headless
+        checkout: true
+        working_directory: "$(WORKSPACE)/toolchains/godot"
+        shell: |
+          set -euo pipefail
+          mkdir -p artifacts
+          # The import parses every script and builds the global class cache the tests resolve class_name with.
+          godot --headless --path . --import 2>&1 | tee artifacts/godot-import.log
+          if grep -qE 'SCRIPT ERROR|Parse Error|Failed to load script' artifacts/godot-import.log; then
+            echo "Script parse or load errors during the import." >&2
+            exit 1
+          fi
+          GODOT_JUNIT_PATH="$PWD/artifacts/godot-tests.xml" \
+            godot --headless --path . -s tests/test_runner.gd 2>&1 | tee artifacts/godot-tests.log
+          # A GDScript runtime error aborts a test function without failing a check: it fails the step here.
+          if grep -q 'SCRIPT ERROR' artifacts/godot-tests.log; then
+            echo "A test was interrupted by a script error." >&2
+            exit 1
+          fi
+          grep -qE '^== SUMMARY: [1-9][0-9]* passed, 0 failed ==$' artifacts/godot-tests.log
+          grep -q '<testsuite name="toto-godot"' artifacts/godot-tests.xml
+        timeout_seconds: 900

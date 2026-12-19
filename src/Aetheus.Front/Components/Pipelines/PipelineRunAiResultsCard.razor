@@ -1,0 +1,49 @@
+@* SPDX-License-Identifier: EUPL-1.2 *@
+@inject GridExportContext ExportContext
+
+@* Extracted from PipelineRun.razor (audit 360, A360-75): the page sat 8 lines over the 600-line
+   budget, which is why the size guard could not be extended to .razor files. This block was the
+   natural seam - it renders one self-contained card and needs nothing from the page but its data
+   and a callback. *@
+@if (Results.Count > 0)
+{
+    @* Recette R-25: the title sits in the card's own header band, the grid in its padded body; the old
+       inline strong title ignored every block margin and touched the table. *@
+    <OmniCard>
+        <HeaderContent>
+            <OmniHeading Level="OmniHeadingLevel.H5">
+                <OmniIcon Name="OmniIconName.Brain" Class="run-tile-icon" /> @L["AiRunResults"]
+            </OmniHeading>
+        </HeaderContent>
+        <ChildContent>
+        <OmniDataGrid Items="@Results" ExportTitle="@ExportContext.Title(L["AiRunResults"])" ExportFields="@ExportContext.Fields()" TItem="AiRunResultDto"
+ Class="omni-u-w-100" ScrollMode="OmniDataGridScrollMode.Virtual" VirtualizationOverscanCount="3" MaxHeight="@AetheusGrid.ScrollMaxHeight">
+            <Columns>
+                <OmniDataGridColumn Class="omni-data-grid__cell--text" Frozen="true" TItem="AiRunResultDto" Property="ProfileName" Title="@L["AiRunnerProfile"]" Filterable="true" FilterType="OmniDataGridColumnFilterType.MultiSelect">
+                    <Template Context="result">
+                        @result.ProfileName
+                        @if (result.SendsDataExternally)
+                        {
+                            <OmniIcon Name="OmniIconName.CloudArrowUp" Class="omni-u-text-warning omni-u-ms-xs"
+                                        title="@L["ExternalData"]" />
+                        }
+                    </Template>
+                </OmniDataGridColumn>
+                <OmniDataGridColumn TItem="AiRunResultDto" Property="Verdict" Title="@L["Verdict"]" Width="6.875rem" Filterable="true" FilterType="OmniDataGridColumnFilterType.MultiSelect" FormatFilterValue="@VerdictText">
+                    <Template Context="result">
+                        <OmniBadge Icon="@(BadgeIcon.ForState(result.Verdict == AiVerdict.Pass ? OmniTone.Success : result.Verdict == AiVerdict.Fail ? OmniTone.Danger : OmniTone.Accent))" Fill="OmniFill.Solid" Tone="@(result.Verdict == AiVerdict.Pass ? OmniTone.Success : result.Verdict == AiVerdict.Fail ? OmniTone.Danger : OmniTone.Accent)">@L.Localize(result.Verdict)</OmniBadge>
+                    </Template>
+                </OmniDataGridColumn>
+                <OmniDataGridColumn TItem="AiRunResultDto" Property="DurationMs" Title="@L["Duration"]" Width="6.875rem" Filterable="true" FilterType="OmniDataGridColumnFilterType.Number" FilterOperators="@GridFilterText.NumberOperators">
+                <Template Context="result">@DisplayFormatting.Duration(TimeSpan.FromMilliseconds(result.DurationMs))</Template>
+                </OmniDataGridColumn>
+                <OmniDataGridColumn TItem="AiRunResultDto" Title="@L["Actions"]" Width="4.375rem" Sortable="false">
+                    <Template Context="result">
+                        <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@(() => OnView.InvokeAsync(result))" Label="@L["View"]" title="@L["View"]"><Icon><OmniIcon Name="OmniIconName.Eye" /></Icon></OmniButton>
+                    </Template>
+                </OmniDataGridColumn>
+            </Columns>
+        </OmniDataGrid>
+        </ChildContent>
+    </OmniCard>
+}

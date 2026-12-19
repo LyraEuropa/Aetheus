@@ -1,0 +1,12 @@
+# Aetheus Agent - system updates before the scheduled reboot (O-36). A single EXACT argv (no wildcards): start the root
+# oneshot unit aetheus-system-update.service without waiting for it. What the unit runs is fixed in its root-owned unit
+# file and helper; the agent passes nothing. Written only by --enable-host-system-update (never implied by another right).
+Cmnd_Alias AETHEUS_SYSTEM_UPDATE = \
+    /bin/systemctl --no-block start aetheus-system-update.service
+
+Defaults!AETHEUS_SYSTEM_UPDATE noexec
+Defaults!AETHEUS_SYSTEM_UPDATE timestamp_timeout=0
+Defaults!AETHEUS_SYSTEM_UPDATE env_reset
+Defaults!AETHEUS_SYSTEM_UPDATE secure_path="/usr/sbin:/usr/bin:/sbin:/bin"
+
+#{AGENT_USER}# ALL=(root) NOPASSWD: AETHEUS_SYSTEM_UPDATE

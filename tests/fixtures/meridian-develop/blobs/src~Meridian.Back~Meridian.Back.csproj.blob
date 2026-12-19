@@ -1,0 +1,54 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <RootNamespace>Meridian</RootNamespace>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <!-- The PostgreSQL connection string carries a password and no longer lives in
+         appsettings.Development.json. See docs/contracts/deployment.md to set it locally. -->
+    <UserSecretsId>meridian-back-3b7e91a0</UserSecretsId>
+    <Version>0.4.0</Version>
+    <AssemblyVersion>0.4.0.0</AssemblyVersion>
+    <FileVersion>0.4.0.0</FileVersion>
+    <!-- The administrator's diagnostics pages (Components/Administration/DiagnosticsPagesModule.cs, the only
+         code that names it). The local clone wins when it sits beside this repository, as for OmniEurope.Blazor
+         in Meridian.Front.csproj; elsewhere, and in the CI, the package of Directory.Packages.props. From a
+         worktree the clone is out of reach: pass -p:OmniEuropeDiagnosticsProject=... to its .csproj. -->
+    <!-- Aetheus technical telemetry (OTLP) exists only in the deployed image: Dockerfile.back passes
+         -p:EnableAetheusTelemetry=true. Locally nothing is restored and Program.cs compiles without it. -->
+    <EnableAetheusTelemetry Condition="'$(EnableAetheusTelemetry)' == ''">false</EnableAetheusTelemetry>
+    <DefineConstants Condition="'$(EnableAetheusTelemetry)' == 'true'">$(DefineConstants);AETHEUS_TELEMETRY</DefineConstants>
+    <OmniEuropeDiagnosticsProject Condition="'$(OmniEuropeDiagnosticsProject)' == ''">$(MSBuildThisFileDirectory)../../../OmniEurope/OmniEurope.Diagnostics/src/OmniEurope.Diagnostics/OmniEurope.Diagnostics.csproj</OmniEuropeDiagnosticsProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design">
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+    <PackageReference Include="Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore" />
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
+    <PackageReference Include="BCrypt.Net-Next" />
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
+    <PackageReference Include="MailKit" />
+    <PackageReference Include="OmniEurope.Diagnostics" Condition="!Exists('$(OmniEuropeDiagnosticsProject)')" />
+    <ProjectReference Include="$(OmniEuropeDiagnosticsProject)" Condition="Exists('$(OmniEuropeDiagnosticsProject)')" />
+    <PackageReference Include="Aetheus.Telemetry" Condition="'$(EnableAetheusTelemetry)' == 'true'" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The compiler generates an internal Program for the top-level statements, which the integration
+         tests host with WebApplicationFactory<Program>. A partial class Program to make it public
+         would break GEN008. -->
+    <InternalsVisibleTo Include="Meridian.Back.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Meridian.Shared\Meridian.Shared.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Update="Data\Seed\vols_directs_bru_crl_paris.json"
+          CopyToOutputDirectory="PreserveNewest"
+          CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,166 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Subject" xml:space="preserve"><value>Récapitulatif quotidien Aetheus - {0}</value></data>
+  <data name="Heading" xml:space="preserve"><value>Ce qui s'est passé le {0}</value></data>
+  <data name="Footer" xml:space="preserve"><value>Envoyé par Aetheus</value></data>
+  <data name="LabelSeparator" xml:space="preserve"><value> :</value></data>
+  <data name="TileRunsSucceeded" xml:space="preserve"><value>exécutions de pipeline réussies</value></data>
+  <data name="TileRunsFailed" xml:space="preserve"><value>exécutions de pipeline en échec</value></data>
+  <data name="TileServersOnline" xml:space="preserve"><value>serveurs en ligne</value></data>
+  <data name="Ratio" xml:space="preserve"><value>{0} / {1}</value></data>
+  <data name="RunPending" xml:space="preserve"><value>En attente</value></data>
+  <data name="RunRunning" xml:space="preserve"><value>En cours</value></data>
+  <data name="RunWaitingForApproval" xml:space="preserve"><value>En attente d'approbation</value></data>
+  <data name="RunSuccess" xml:space="preserve"><value>Réussi</value></data>
+  <data name="RunFailed" xml:space="preserve"><value>Échec</value></data>
+  <data name="RunCancelled" xml:space="preserve"><value>Annulé</value></data>
+  <data name="RunPartial" xml:space="preserve"><value>Partiel</value></data>
+  <data name="RunRolledBack" xml:space="preserve"><value>Restauré</value></data>
+  <data name="RunRejected" xml:space="preserve"><value>Rejeté</value></data>
+  <data name="PipelinesTitle" xml:space="preserve"><value>Pipelines</value></data>
+  <data name="PipelinesSummary" xml:space="preserve"><value>{0} exécutions terminées : {1}, {2}, {3}.</value></data>
+  <data name="PipelinesTruncated" xml:space="preserve"><value>Seules les {0} premières exécutions de la journée sont listées.</value></data>
+  <data name="FinishedAt" xml:space="preserve"><value>Terminé à</value></data>
+  <data name="RunNumber" xml:space="preserve"><value>exécution n° {0} à {1}</value></data>
+  <data name="ServersTitle" xml:space="preserve"><value>Serveurs</value></data>
+  <data name="ServersSummary" xml:space="preserve"><value>{0} serveurs, {1}.</value></data>
+  <data name="LastSeen" xml:space="preserve"><value>dernier signal {0}</value></data>
+  <data name="ServerOnline" xml:space="preserve"><value>En ligne</value></data>
+  <data name="ServerOffline" xml:space="preserve"><value>Hors ligne</value></data>
+  <data name="ServerDisabled" xml:space="preserve"><value>Désactivé</value></data>
+  <data name="OsUpdates" xml:space="preserve"><value>Mises à jour système</value></data>
+  <data name="OsUpdatesUnknown" xml:space="preserve"><value>non vérifiées par l'agent</value></data>
+  <data name="OsUpdatesNone" xml:space="preserve"><value>aucune mise à jour en attente</value></data>
+  <data name="OsUpdatesPending" xml:space="preserve"><value>{0} en attente, dont {1} de sécurité</value></data>
+  <data name="UpToDate" xml:space="preserve"><value>À jour</value></data>
+  <data name="UpdatesPending" xml:space="preserve"><value>Mises à jour en attente</value></data>
+  <data name="Unknown" xml:space="preserve"><value>Inconnu</value></data>
+  <data name="Agent" xml:space="preserve"><value>Agent</value></data>
+  <data name="AgentVersion" xml:space="preserve"><value>version {0}</value></data>
+  <data name="AgentVersionTarget" xml:space="preserve"><value>version {0}, dernière {1}</value></data>
+  <data name="AgentUnknown" xml:space="preserve"><value>Inconnu</value></data>
+  <data name="AgentUpToDate" xml:space="preserve"><value>À jour</value></data>
+  <data name="AgentUpdateRecommended" xml:space="preserve"><value>Mise à jour conseillée</value></data>
+  <data name="AgentUpdatesUnavailable" xml:space="preserve"><value>Mises à jour indisponibles</value></data>
+  <data name="AgentScannerManifestIncompatible" xml:space="preserve"><value>Manifeste des analyseurs incompatible</value></data>
+  <data name="AgentUpdateRequired" xml:space="preserve"><value>Mise à jour requise</value></data>
+  <data name="Disk" xml:space="preserve"><value>Disque</value></data>
+  <data name="DiskUnknown" xml:space="preserve"><value>aucune mesure reçue</value></data>
+  <data name="DiskFree" xml:space="preserve"><value>{0} Go libres sur {1} Go ({2} % libre)</value></data>
+  <data name="DiskOk" xml:space="preserve"><value>Correct</value></data>
+  <data name="DiskLow" xml:space="preserve"><value>Espace faible</value></data>
+  <data name="DiskCritical" xml:space="preserve"><value>Espace critique</value></data>
+  <data name="ReleasesTitle" xml:space="preserve"><value>Versions</value></data>
+  <data name="ReleasesSummary" xml:space="preserve"><value>Événements de version : {0}.</value></data>
+  <data name="ReleasePromoted" xml:space="preserve"><value>Promue</value></data>
+  <data name="ReleaseRolledBack" xml:space="preserve"><value>Retour arrière</value></data>
+  <data name="At" xml:space="preserve"><value>À</value></data>
+  <data name="BackupsTitle" xml:space="preserve"><value>Sauvegardes</value></data>
+  <data name="BackupsSummary" xml:space="preserve"><value>{0} sauvegardes terminées : {1}, {2}.</value></data>
+  <data name="BackupWhere" xml:space="preserve"><value>{0} sur {1}</value></data>
+  <data name="BackupSucceeded" xml:space="preserve"><value>Réussie</value></data>
+  <data name="BackupFailed" xml:space="preserve"><value>Échec</value></data>
+  <data name="Reason" xml:space="preserve"><value>Raison</value></data>
+  <data name="CertificatesTitle" xml:space="preserve"><value>Certificats</value></data>
+  <data name="CertificatesSummary" xml:space="preserve"><value>{0} certificats expirent dans {1}.</value></data>
+  <data name="SecretsTitle" xml:space="preserve"><value>Secrets des coffres</value></data>
+  <data name="SecretsSummary" xml:space="preserve"><value>{0} secrets de coffre expirent dans {1}.</value></data>
+  <data name="Expired" xml:space="preserve"><value>Expiré</value></data>
+  <data name="ExpiresInDays" xml:space="preserve"><value>Dans {0} jours</value></data>
+  <data name="ExpiresOn" xml:space="preserve"><value>Expire le</value></data>
+  <data name="FindingsTitle" xml:space="preserve"><value>Constats de sécurité et de qualité</value></data>
+  <data name="FindingsSummary" xml:space="preserve"><value>{0}, {1}.</value></data>
+  <data name="FindingsNewWithSeverities" xml:space="preserve"><value>{0} ({1})</value></data>
+  <data name="FindingsCountCritical" xml:space="preserve"><value>{0} critiques</value></data>
+  <data name="FindingsCountCriticalOne" xml:space="preserve"><value>{0} critique</value></data>
+  <data name="FindingsCountHigh" xml:space="preserve"><value>{0} élevés</value></data>
+  <data name="FindingsCountHighOne" xml:space="preserve"><value>{0} élevé</value></data>
+  <data name="FindingsCountMedium" xml:space="preserve"><value>{0} moyens</value></data>
+  <data name="FindingsCountMediumOne" xml:space="preserve"><value>{0} moyen</value></data>
+  <data name="FindingsCountLow" xml:space="preserve"><value>{0} faibles</value></data>
+  <data name="FindingsCountLowOne" xml:space="preserve"><value>{0} faible</value></data>
+  <data name="FindingsCountInfo" xml:space="preserve"><value>{0} info</value></data>
+  <data name="SeverityNone" xml:space="preserve"><value>Aucune</value></data>
+  <data name="SeverityInfo" xml:space="preserve"><value>Info</value></data>
+  <data name="SeverityLow" xml:space="preserve"><value>Faible</value></data>
+  <data name="SeverityMedium" xml:space="preserve"><value>Moyenne</value></data>
+  <data name="SeverityHigh" xml:space="preserve"><value>Élevée</value></data>
+  <data name="SeverityCritical" xml:space="preserve"><value>Critique</value></data>
+  <data name="MailTitle" xml:space="preserve"><value>Serveurs de messagerie</value></data>
+  <data name="MailSummary" xml:space="preserve"><value>Serveurs de messagerie signalés : {0}.</value></data>
+  <data name="ReportedAt" xml:space="preserve"><value>signalé {0}</value></data>
+  <data name="MailRunning" xml:space="preserve"><value>En marche</value></data>
+  <data name="MailStopped" xml:space="preserve"><value>Service arrêté</value></data>
+  <data name="MailQueue" xml:space="preserve"><value>File d'attente</value></data>
+  <data name="MailQueueCount" xml:space="preserve"><value>{0} messages</value></data>
+  <data name="ServiceRunning" xml:space="preserve"><value>En marche</value></data>
+  <data name="ServiceStopped" xml:space="preserve"><value>Arrêté</value></data>
+  <data name="QuietDayTitle" xml:space="preserve"><value>Rien à signaler</value></data>
+  <data name="QuietDaySummary" xml:space="preserve"><value>Rien ne s'est passé ce jour-là dans les sections suivies par ce récap.</value></data>
+  <data name="SettingsLink" xml:space="preserve"><value>Régler le récap</value></data>
+  <data name="EmailLabel" xml:space="preserve"><value>Votre panorama quotidien</value></data>
+  <data name="RunLink" xml:space="preserve"><value>Voir l’exécution et les journaux</value></data>
+  <data name="ServerLink" xml:space="preserve"><value>Voir le serveur</value></data>
+  <data name="FindingsLink" xml:space="preserve"><value>Voir les constats</value></data>
+  <data name="TileRunsSucceededOne" xml:space="preserve"><value>exécution de pipeline réussie</value></data>
+  <data name="TileRunsFailedOne" xml:space="preserve"><value>exécution de pipeline en échec</value></data>
+  <data name="TileServersOnlineOne" xml:space="preserve"><value>serveur en ligne</value></data>
+  <data name="PipelinesSummaryOne" xml:space="preserve"><value>{0} exécution terminée : {1}, {2}, {3}.</value></data>
+  <data name="PipelinesSucceededCount" xml:space="preserve"><value>{0} réussies</value></data>
+  <data name="PipelinesSucceededCountOne" xml:space="preserve"><value>{0} réussie</value></data>
+  <data name="PipelinesFailedCount" xml:space="preserve"><value>{0} en échec</value></data>
+  <data name="PipelinesOtherCount" xml:space="preserve"><value>{0} autres</value></data>
+  <data name="PipelinesOtherCountOne" xml:space="preserve"><value>{0} autre</value></data>
+  <data name="ServersSummaryOne" xml:space="preserve"><value>{0} serveur, {1}.</value></data>
+  <data name="ServersAttentionCount" xml:space="preserve"><value>dont {0} demandent de l'attention</value></data>
+  <data name="ServersAttentionCountOne" xml:space="preserve"><value>dont {0} demande de l'attention</value></data>
+  <data name="BackupsSummaryOne" xml:space="preserve"><value>{0} sauvegarde terminée : {1}, {2}.</value></data>
+  <data name="BackupsSucceededCount" xml:space="preserve"><value>{0} réussies</value></data>
+  <data name="BackupsSucceededCountOne" xml:space="preserve"><value>{0} réussie</value></data>
+  <data name="BackupsFailedCount" xml:space="preserve"><value>{0} en échec</value></data>
+  <data name="CertificatesSummaryOne" xml:space="preserve"><value>{0} certificat expire dans {1}.</value></data>
+  <data name="SecretsSummaryOne" xml:space="preserve"><value>{0} secret de coffre expire dans {1}.</value></data>
+  <data name="DaysCount" xml:space="preserve"><value>{0} jours</value></data>
+  <data name="DaysCountOne" xml:space="preserve"><value>{0} jour</value></data>
+  <data name="ExpiresInDaysOne" xml:space="preserve"><value>Dans {0} jour</value></data>
+  <data name="FindingsNewTotal" xml:space="preserve"><value>{0} nouveaux constats</value></data>
+  <data name="FindingsNewTotalOne" xml:space="preserve"><value>{0} nouveau constat</value></data>
+  <data name="FindingsResolvedCount" xml:space="preserve"><value>{0} résolus</value></data>
+  <data name="FindingsResolvedCountOne" xml:space="preserve"><value>{0} résolu</value></data>
+  <data name="MailQueueCountOne" xml:space="preserve"><value>{0} message</value></data>
+  <data name="DiskFreeOne" xml:space="preserve"><value>{0} Go libre sur {1} Go ({2} % libre)</value></data>
+  <data name="CveTitle" xml:space="preserve"><value>Vulnérabilités connues (CVE)</value></data>
+  <data name="CveLink" xml:space="preserve"><value>Voir les constats</value></data>
+  <data name="CveSummary" xml:space="preserve"><value>{0}.</value></data>
+  <data name="CveOpen" xml:space="preserve"><value>{0} ouvertes</value></data>
+  <data name="CveOpenOne" xml:space="preserve"><value>{0} ouverte</value></data>
+  <data name="CveOpenWithBreakdown" xml:space="preserve"><value>{0} ({1})</value></data>
+  <data name="CveProjectOpen" xml:space="preserve"><value>Sur ce projet il y a {0} CVE à traiter</value></data>
+  <data name="CveProjectOpenOne" xml:space="preserve"><value>Sur ce projet il y a {0} CVE à traiter</value></data>
+  <data name="CveServerOpen" xml:space="preserve"><value>Sur le système de ce serveur il y a {0} CVE à traiter</value></data>
+  <data name="CveServerOpenOne" xml:space="preserve"><value>Sur le système de ce serveur il y a {0} CVE à traiter</value></data>
+  <data name="CveCountExploited" xml:space="preserve"><value>{0} exploitées</value></data>
+  <data name="CveCountExploitedOne" xml:space="preserve"><value>{0} exploitée</value></data>
+  <data name="CveCountCritical" xml:space="preserve"><value>{0} critiques</value></data>
+  <data name="CveCountCriticalOne" xml:space="preserve"><value>{0} critique</value></data>
+  <data name="CveCountHigh" xml:space="preserve"><value>{0} élevées</value></data>
+  <data name="CveCountHighOne" xml:space="preserve"><value>{0} élevée</value></data>
+  <data name="CveCountMedium" xml:space="preserve"><value>{0} moyennes</value></data>
+  <data name="CveCountMediumOne" xml:space="preserve"><value>{0} moyenne</value></data>
+  <data name="CveCountLow" xml:space="preserve"><value>{0} faibles</value></data>
+  <data name="CveCountLowOne" xml:space="preserve"><value>{0} faible</value></data>
+  <data name="CveCountInfo" xml:space="preserve"><value>{0} info</value></data>
+  <data name="CveCountNone" xml:space="preserve"><value>{0} sans classement</value></data>
+  <data name="CveCountUnrated" xml:space="preserve"><value>{0} sans gravité publiée</value></data>
+  <data name="CveToVerify" xml:space="preserve"><value>{0} à vérifier</value></data>
+  <data name="CveNew" xml:space="preserve"><value>{0} nouvelles</value></data>
+  <data name="CveNewOne" xml:space="preserve"><value>{0} nouvelle</value></data>
+  <data name="CveClosed" xml:space="preserve"><value>{0} fermées</value></data>
+  <data name="CveClosedOne" xml:space="preserve"><value>{0} fermée</value></data>
+  <data name="CveSourceWithLicence" xml:space="preserve"><value>{0} ({1})</value></data>
+  <data name="CveSources" xml:space="preserve"><value>Sources des données, chacune sous sa licence : {0}.</value></data>
+</root>

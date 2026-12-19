@@ -1,0 +1,114 @@
+#!/bin/sh
+# Aetheus system updates before the scheduled reboot (O-36). Root-owned; run only by the root oneshot unit
+# aetheus-system-update.service, which the agent may start (exact sudoers grant, no argument) but never change: everything
+# apt does is fixed here.
+#   1. dpkg --configure -a     only when an earlier run was interrupted: finishes what it left half-configured
+#   2. apt-get update          refreshes the package index
+#   3. apt-get upgrade -d      downloads what is available, nothing installed yet
+#   4. apt-get upgrade         installs what was downloaded (--no-download), never removes a package (--with-new-pkgs lets
+#                              a new kernel in), non-interactively, keeping every locally changed configuration file
+# dpkg is never killed by this script: a dpkg cut short leaves the system half-upgraded, and a reboot must never follow
+# that. Only the steps that do not touch dpkg's state (2 and 3, network-bound) are bounded by coreutils timeout; the
+# dpkg steps (1 and 4) only bound their wait for the dpkg lock (another apt, unattended-upgrades), and the unit's
+# TimeoutStartSec is the outer net. The first failure stops the run with its own exit code (124 or 137: time limit).
+# The whole output goes to /var/lib/aetheus-system-update/last-run.log (world-readable), first line
+# "aetheus-system-update: started <epoch>", last line "aetheus-system-update: exit <code>": the agent reads it without
+# privilege to report the result, and the unit's journal gets a copy.
+set -u
+
+if [ "$#" -ne 0 ]; then
+    echo "aetheus-system-update: takes no argument" >&2
+    exit 64
+fi
+
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+DEBIAN_FRONTEND=noninteractive
+# needrestart (Ubuntu's apt hook) only lists what would need a restart: the reboot that follows restarts everything, and
+# nothing is restarted in the middle of the run (the agent above all).
+NEEDRESTART_MODE=l
+# apt-listchanges would page or mail the changelogs: nobody reads them here.
+APT_LISTCHANGES_FRONTEND=none
+# apt's summary line is read by the agent ("N upgraded, M newly installed, ..."): the C locale keeps those words.
+LC_ALL=C
+export PATH DEBIAN_FRONTEND NEEDRESTART_MODE APT_LISTCHANGES_FRONTEND LC_ALL
+# Only the system's apt configuration applies, never one named by the environment.
+unset APT_CONFIG
+
+# How long a dpkg step waits for the dpkg lock another apt, dpkg or unattended-upgrades holds.
+LOCK_WAIT=600
+
+STATE_DIR=/var/lib/aetheus-system-update
+LOG="$STATE_DIR/last-run.log"
+umask 022
+mkdir -p "$STATE_DIR"
+exec 3>&1
+exec >"$LOG" 2>&1
+trap 'rc=$?; echo "aetheus-system-update: exit $rc"; cat "$LOG" >&3; exit "$rc"' EXIT
+echo "aetheus-system-update: started $(date +%s)"
+
+# A step that leaves dpkg's state alone (index refresh, download): killing it at its limit is harmless.
+run_bounded() {
+    _label="$1"
+    _limit="$2"
+    shift 2
+    echo "aetheus-system-update: $_label"
+    _status=0
+    /usr/bin/timeout --kill-after=60 "$_limit" "$@" || _status=$?
+    if [ "$_status" -eq 124 ] || [ "$_status" -eq 137 ]; then
+        echo "aetheus-system-update: $_label stopped after its limit of $_limit s"
+        exit "$_status"
+    fi
+    check "$_label" "$_status"
+}
+
+# A step that runs dpkg: never killed here, whatever it takes.
+run_dpkg_step() {
+    _label="$1"
+    shift
+    echo "aetheus-system-update: $_label"
+    _status=0
+    "$@" || _status=$?
+    check "$_label" "$_status"
+}
+
+check() {
+    if [ "$2" -ne 0 ]; then
+        echo "aetheus-system-update: $1 failed (exit $2)"
+        exit "$2"
+    fi
+}
+
+# dpkg has no lock wait of its own (apt's DPkg::Lock::Timeout is apt's): it is tried again while another process holds
+# the lock, for LOCK_WAIT seconds at most. Its output is kept to tell that refusal from a real failure.
+finish_interrupted_dpkg() {
+    echo "aetheus-system-update: dpkg --configure -a"
+    _deadline=$(( $(date +%s) + LOCK_WAIT ))
+    while :; do
+        _status=0
+        /usr/bin/dpkg --force-confdef --force-confold --configure -a >"$STATE_DIR/dpkg-configure.out" 2>&1 || _status=$?
+        cat "$STATE_DIR/dpkg-configure.out"
+        [ "$_status" -eq 0 ] && return 0
+        if grep -q "locked by another process" "$STATE_DIR/dpkg-configure.out" && [ "$(date +%s)" -lt "$_deadline" ]; then
+            echo "aetheus-system-update: the dpkg lock is held by another process, trying again in 10 s"
+            sleep 10
+            continue
+        fi
+        check "dpkg --configure -a" "$_status"
+    done
+}
+
+# dpkg marks an interrupted run by leaving files in its updates directory; only then is there something to finish.
+if [ -n "$(ls -A /var/lib/dpkg/updates)" ]; then
+    finish_interrupted_dpkg
+fi
+# DPkg::Lock::Timeout: apt waits for a lock another apt (unattended-upgrades) holds instead of failing at once.
+run_bounded "apt-get update" 300 \
+    /usr/bin/apt-get -q -o DPkg::Lock::Timeout=300 update
+run_bounded "apt-get upgrade (download)" 1200 \
+    /usr/bin/apt-get -q -y -d -o DPkg::Lock::Timeout=300 upgrade --with-new-pkgs
+run_dpkg_step "apt-get upgrade (install)" \
+    /usr/bin/apt-get -q -y --no-download -o DPkg::Lock::Timeout="$LOCK_WAIT" \
+    -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold \
+    upgrade --with-new-pkgs
+
+echo "aetheus-system-update: done"

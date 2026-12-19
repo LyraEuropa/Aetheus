@@ -1,0 +1,4 @@
+<Project>
+  <!-- The Razor SDK supplies component files as AdditionalFiles to PRM002. Adding them here
+       duplicates the inputs in the dotnet watch workspace. -->
+</Project>

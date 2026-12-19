@@ -1,0 +1,132 @@
+# =============================================================================
+# Dockerfile.agent-release - Aetheus agent release (ADR-062)
+# Packages the agent binaries (Linux tar.gz + Windows zip) and their release manifest. Built only by
+# the independent .pipeline/aetheus-agent.yaml, with the agent's own version (APP_VERSION here is the
+# agent version, not the application's): the backend image carries no agent any more, and the backend
+# serves the release this pipeline published.
+# =============================================================================
+# syntax=docker/dockerfile:1.7
+ARG APP_VERSION=0.0.0
+ARG CACHE_COHORT=shared
+
+FROM mcr.microsoft.com/dotnet/sdk:11.0.101@sha256:6a14ece77c00a311b43289dd63ba7ae5aec70242374648fb9c32e629a1434f7d AS build-source
+ARG CACHE_COHORT
+WORKDIR /src
+
+ENV NUGET_PACKAGES=/root/.nuget/packages \
+    DOTNET_NOLOGO=1 \
+    DOTNET_CLI_TELEMETRY_OPTOUT=1
+
+COPY Directory.Build.props .
+COPY Directory.Build.targets .
+COPY Directory.Packages.props .
+COPY NuGet.config .
+# Embedded from outside their projects: Aetheus.Shared embeds the scanner manifest, Aetheus.Agent.Core
+# the in-house OpenGrep rules (../../ of /src/<project> is /).
+COPY scanner-manifest.json /scanner-manifest.json
+COPY .aetheus/security-rules/opengrep/ /.aetheus/security-rules/opengrep/
+COPY src/Aetheus.Shared/Aetheus.Shared.csproj Aetheus.Shared/
+COPY src/Aetheus.Analyzers/Aetheus.Analyzers.csproj Aetheus.Analyzers/
+COPY src/Aetheus.Agent.Core/Aetheus.Agent.Core.csproj Aetheus.Agent.Core/
+COPY src/Aetheus.Agent.Linux/Aetheus.Agent.Linux.csproj Aetheus.Agent.Linux/
+COPY src/Aetheus.Agent.Windows/Aetheus.Agent.Windows.csproj Aetheus.Agent.Windows/
+COPY src/Aetheus.Agent.Functions.Cli/Aetheus.Agent.Functions.Cli.csproj Aetheus.Agent.Functions.Cli/
+
+# This layer WARMS the cache; the publishes below restore again in their own layer, because a storage
+# sweep (`docker buildx prune`) can reclaim the `nuget-*` cache mount while this small layer survives,
+# and a `--no-restore` publish would then fail with NETSDK1064 (mirror run 1102, Dockerfile.back).
+RUN --mount=type=cache,id=nuget-${CACHE_COHORT},target=/root/.nuget/packages,sharing=locked \
+    dotnet restore Aetheus.Agent.Linux/Aetheus.Agent.Linux.csproj -r linux-x64 \
+    && dotnet restore Aetheus.Agent.Windows/Aetheus.Agent.Windows.csproj -r win-x64
+
+ARG APP_VERSION
+ARG SOURCE_COMMIT
+
+# aetheus-fn (PLAN-002 lot 1.0g): the pipeline functions run inside a step container, one binary per
+# Linux C library. The agent looks for them at <agent dir>/aetheus-fn/<rid>/aetheus-fn.
+#
+# Built ONCE here and copied into both agent packages (the Linux tar.gz and, because Docker Desktop
+# runs Linux containers, the Windows zip). The two runtime identifiers stay in ONE stage, one after the
+# other, on purpose: every stage that mounts the `nuget-*` cache with sharing=locked holds that mount
+# for the whole RUN, so BuildKit runs those RUNs one at a time whatever the stage graph says.
+#
+# RunAnalyzers=false on every agent publish below: the analyzers' verdict belongs to the Test stage of
+# the agent pipeline, which compiles this same source with them. Measured on 2026-10-19 (Release,
+# AnalysisModeSecurity=All): Aetheus.Agent.Core alone took 132-158 s to compile with the analyzers and
+# 6 s without; the assemblies produced are byte-identical either way, since analyzers add diagnostics
+# and never IL.
+FROM build-source AS aetheus-fn-build
+COPY src/Aetheus.Shared/ Aetheus.Shared/
+COPY src/Aetheus.Agent.Core/ Aetheus.Agent.Core/
+COPY src/Aetheus.Agent.Functions.Cli/ Aetheus.Agent.Functions.Cli/
+ARG APP_VERSION
+RUN --mount=type=cache,id=nuget-${CACHE_COHORT},target=/root/.nuget/packages,sharing=locked \
+    for rid in linux-x64 linux-musl-x64; do \
+        dotnet publish Aetheus.Agent.Functions.Cli/Aetheus.Agent.Functions.Cli.csproj \
+            -c Release -r "$rid" \
+            -o "/aetheus-fn/$rid" \
+            /p:Version=${APP_VERSION} /p:RunAnalyzers=false \
+        && test -f "/aetheus-fn/$rid/aetheus-fn" \
+        && rm -f "/aetheus-fn/$rid"/*.pdb \
+        && chmod 755 "/aetheus-fn/$rid/aetheus-fn" \
+        || exit 1; \
+    done
+
+FROM build-source AS agent-linux-build
+COPY src/Aetheus.Shared/ Aetheus.Shared/
+COPY src/Aetheus.Agent.Core/ Aetheus.Agent.Core/
+COPY src/Aetheus.Agent.Linux/ Aetheus.Agent.Linux/
+COPY deploy/agent-installer/install-agent-linux.sh deploy/agent-installer/install-agent-linux.sh
+# Ships host-configuration templates beside the installer so it can render the agent configuration.
+COPY deploy/agent-host-config/ deploy/agent-host-config/
+ARG APP_VERSION
+RUN --mount=type=cache,id=nuget-${CACHE_COHORT},target=/root/.nuget/packages,sharing=locked \
+    dotnet publish Aetheus.Agent.Linux/Aetheus.Agent.Linux.csproj \
+        -c Release -r linux-x64 --self-contained true \
+        -o /tmp/agent-linux \
+        /p:Version=${APP_VERSION} /p:RunAnalyzers=false
+COPY --from=aetheus-fn-build /aetheus-fn/ /tmp/agent-linux/aetheus-fn/
+RUN sed -i 's/\r$//' deploy/agent-installer/install-agent-linux.sh \
+    && chmod +x deploy/agent-installer/install-agent-linux.sh \
+    && cp deploy/agent-installer/install-agent-linux.sh /tmp/agent-linux/install-agent-linux.sh \
+    && find deploy/agent-host-config -type f -exec sed -i 's/\r$//' {} + \
+    && cp -R deploy/agent-host-config /tmp/agent-linux/agent-host-config \
+    && mkdir -p /agent-release \
+    && tar -C /tmp/agent-linux -czf /agent-release/aetheus-agent-linux-x64-v${APP_VERSION}.tar.gz . \
+    && rm -rf /tmp/agent-linux
+
+FROM build-source AS agent-windows-build
+COPY src/Aetheus.Shared/ Aetheus.Shared/
+COPY src/Aetheus.Agent.Core/ Aetheus.Agent.Core/
+COPY src/Aetheus.Agent.Windows/ Aetheus.Agent.Windows/
+COPY deploy/agent-installer/install-agent-windows.ps1 deploy/agent-installer/install-agent-windows.ps1
+ARG APP_VERSION
+RUN --mount=type=cache,id=nuget-${CACHE_COHORT},target=/root/.nuget/packages,sharing=locked \
+    dotnet publish Aetheus.Agent.Windows/Aetheus.Agent.Windows.csproj \
+        -c Release -r win-x64 --self-contained true \
+        -o /tmp/agent-windows \
+        /p:Version=${APP_VERSION} /p:RunAnalyzers=false
+# Docker Desktop runs Linux containers, so a Windows agent mounts the same Linux aetheus-fn binaries.
+COPY --from=aetheus-fn-build /aetheus-fn/ /tmp/agent-windows/aetheus-fn/
+RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
+    --mount=type=cache,target=/var/lib/apt,sharing=locked \
+    cp deploy/agent-installer/install-agent-windows.ps1 /tmp/agent-windows/install-agent-windows.ps1 \
+    && apt-get update && apt-get install -y --no-install-recommends zip \
+    && mkdir -p /agent-release \
+    && (cd /tmp/agent-windows && zip -r /agent-release/aetheus-agent-win-x64-v${APP_VERSION}.zip .) \
+    && rm -rf /tmp/agent-windows
+
+# The release folder the agent pipeline copies out (extract-agent-release, source /agent-release/):
+# both archives, their releases/<version>/ copies and agent-release-manifest.json. The manifest declares the SHA-256 of
+# /scanner-manifest.json, the very file Aetheus.Shared embedded in both agents above (ADR-062, amendment of 2026-12-16).
+FROM build-source AS agent-release
+COPY --from=agent-linux-build /agent-release/ /agent-release/
+COPY --from=agent-windows-build /agent-release/ /agent-release/
+COPY deploy/agent-installer/generate-agent-release-manifest.sh /generate-agent-release-manifest.sh
+ARG APP_VERSION
+ARG SOURCE_COMMIT
+RUN chmod +x /generate-agent-release-manifest.sh \
+    && /generate-agent-release-manifest.sh /agent-release "${APP_VERSION}" "${SOURCE_COMMIT}" /scanner-manifest.json
+# The image is never run, only created and copied out (extract-agent-release); it still ends on the SDK
+# image's non-root user so no container of it can run as root (Trivy DS-0002).
+USER app

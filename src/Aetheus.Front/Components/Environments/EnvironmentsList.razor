@@ -1,0 +1,72 @@
+@* SPDX-License-Identifier: EUPL-1.2 *@
+@namespace Aetheus.Front.Components.Environments
+@using Microsoft.AspNetCore.Components.Sections
+@* The create action sits on the title line (the host's page header), and the column header filters
+   replace the search row. *@
+@if (true)
+{
+    <SectionContent SectionName="@PageHeaderActions.SectionName">
+        <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@NewEnvironment" Disabled="@(!_canWrite)" title="@(!_canWrite ? L["InsufficientPermissions"] : "")" Label="@L["Create"]"><Icon><OmniIcon Name="OmniIconName.Add" /></Icon><ChildContent><span>@L["Create"]</span></ChildContent></OmniButton>
+    </SectionContent>
+}
+
+<AetheusDataGrid @ref="_grid" TItem="EnvironmentDto" Data="@_environments"
+    Count="@_totalCount" PageSize="20" IsLoading="@_loading" LoadData="@OnLoadData" ExportRead="@ReadExportAsync"
+    Virtualize="@AetheusGrid.RemoteVirtualization"
+    VirtualData="@(() => new OmniDataGridResult<EnvironmentDto>(_environments, _totalCount))"
+    RowClick="@(env => Nav.NavigateTo($"/environments/{env.Id}"))"
+    EmptyText="@L["NoEnvironmentsFound"]" FullHeight="true"
+    GroupBy="@(IsProjectScope ? null : ProjectGroups.Key)" GroupLabel="@ProjectGroups.Label(L)">
+    <EmptyTemplate>
+        <EmptyState Icon="layers" Title="@L["NoEnvironmentsFound"]" Description="@L["EmptyEnvironmentsHint"]">
+            <ActionContent>
+                @if (_canWrite)
+                {
+                    <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@NewEnvironment"><Icon><OmniIcon Name="OmniIconName.Add" /></Icon><ChildContent><span>@L["Create"]</span></ChildContent></OmniButton>
+                }
+            </ActionContent>
+        </EmptyState>
+    </EmptyTemplate>
+    <Columns>
+        <OmniDataGridColumn Class="omni-data-grid__cell--text" Frozen="true" TItem="EnvironmentDto" Property="Name" Groupable="false" Title="@L["Name"]" Filterable="true" >
+            <Template Context="env">
+                <a href="/environments/@env.Id" class="pipeline-name-link" @onclick:stopPropagation="true" @onkeydown:stopPropagation="true">@env.Name</a>
+            </Template>
+        </OmniDataGridColumn>
+        @* O-11: the owning project has its own column, the one the global list groups its rows on. *@
+        @if (!IsProjectScope)
+        {
+            <OmniDataGridColumn TItem="EnvironmentDto" Property="ProjectName" Title="@L["Project"]" Sortable="false" Filterable="false">
+                <Template Context="env"><EntityNameLink Kind="EntityNameKind.Project" Id="env.ProjectId" Name="@env.ProjectName" /></Template>
+            </OmniDataGridColumn>
+        }
+        <OmniDataGridColumn TItem="EnvironmentDto" Property="Type" Groupable="false" Title="@L["Type"]" Width="140px" Filterable="true" FilterType="OmniDataGridColumnFilterType.MultiSelect" FormatFilterValue="@TypeText" >
+            <Template Context="env">
+                <OmniBadge Icon="@(BadgeIcon.For(EnvironmentHelper.TypeStyle(env.Type)))" Fill="OmniFill.Solid" Tone="@EnvironmentHelper.TypeStyle(env.Type)">@L.Localize(env.Type)</OmniBadge>
+            </Template>
+        </OmniDataGridColumn>
+        <OmniDataGridColumn TItem="EnvironmentDto" Property="Description" Groupable="false" Truncate="true" Title="@L["Description"]" MinWidth="10rem" Filterable="true" />
+        <OmniDataGridColumn TItem="EnvironmentDto" Title="@L["Servers"]" Groupable="false" ExportValue="@ServersExport" Width="100px" TextAlign="OmniAlignment.Center" Sortable="false" Filterable="false" >
+            <Template Context="env">
+                <CountBadge Value="@env.Servers.Count" Variant="OmniTone.Neutral" />
+            </Template>
+        </OmniDataGridColumn>
+        <OmniDataGridColumn TItem="EnvironmentDto" Property="RequireApproval" Groupable="false" Title="@L["Approval"]" Width="110px" TextAlign="OmniAlignment.Center" Filterable="true" FilterType="OmniDataGridColumnFilterType.Select" FilterValues="@GridFilterText.Booleans" FormatFilterValue="@YesNoText" >
+            <Template Context="env">
+                @if (env.RequireApproval)
+                {
+                    <OmniIcon Name="OmniIconName.CheckCircle" Class="omni-u-text-warning" />
+                }
+            </Template>
+        </OmniDataGridColumn>
+        <OmniDataGridColumn TItem="EnvironmentDto" Property="UpdatedAt" Groupable="false" Title="@L["Updated"]" FormatString="{0:g}" Width="160px" Filterable="true" />
+        <OmniDataGridColumn TItem="EnvironmentDto" Title="" Groupable="false" Width="60px" Sortable="false" TextAlign="OmniAlignment.Center" Filterable="false" >
+            <Template Context="env">
+                @* Duplicate uses the approved blue STD-BTN exception on each row. *@
+                <span @onclick:stopPropagation="true" @onkeydown:stopPropagation="true">
+                    <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@(() => DuplicateEnvironment(env))" Disabled="@(!_canWrite)" Label="@L["Duplicate"]" title="@L["Duplicate"]"><Icon><OmniIcon Name="OmniIconName.Copy" /></Icon></OmniButton>
+                </span>
+            </Template>
+        </OmniDataGridColumn>
+    </Columns>
+</AetheusDataGrid>

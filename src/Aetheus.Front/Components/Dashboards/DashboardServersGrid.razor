@@ -1,0 +1,81 @@
+@* SPDX-License-Identifier: EUPL-1.2 *@
+@* The dashboard's servers table, shared by the home tile and the enlarged page (Large), so both always show
+   the same columns. *@
+<AetheusDataGrid @ref="_grid" ExportName="@L["Servers"]" Data="@Servers" TItem="ServerDto" PageSize="@(Large ? LargePageSize : 20)" Virtualize="@(Large || (Servers?.Count ?? 0) > 20)" FullHeight="@Large"
+    IsLoading="@IsLoading"
+    EmptyText="@L["NoRecords"]" RowClick="@(server => Nav.NavigateTo($"/servers/{server.Id}/overview"))"
+    class="dashboard-clickable-grid">
+    <EmptyTemplate>
+        <EmptyState Icon="dns" Title="@L["EmptyDashboardServers"]" />
+    </EmptyTemplate>
+    <Columns>
+        <OmniDataGridColumn Class="omni-data-grid__cell--text" Frozen="true" TItem="ServerDto" Property="Hostname" Title="@L["Hostname"]" Filterable="true" >
+            <Template Context="server">
+                <span @onclick:stopPropagation="true" @onkeydown:stopPropagation="true">
+                    <OmniLink Href="@($"/servers/{server.Id}/overview")">@server.Hostname</OmniLink>
+                </span>
+            </Template>
+        </OmniDataGridColumn>
+        <OmniDataGridColumn TItem="ServerDto" Property="LastHeartbeat" Title="@L["LastHeartbeat"]" Filterable="true" FilterType="OmniDataGridColumnFilterType.DateRange" FilterIncludesTime="true" >
+            <Template Context="server">
+                @* Year < 2000 = never reported (front DateTime.MinValue shifts by local offset on the wire). *@
+                @(server.LastHeartbeat.Year < 2000 ? "-" : server.LastHeartbeat.ToString("g"))
+            </Template>
+        </OmniDataGridColumn>
+        @* Status = last column: online/offline icon + one icon per pipeline capability the
+           server has (build/deploy/management). Capability icons are omitted when absent, so a
+           server with no known capabilities shows only the online/offline icon. *@
+        <OmniDataGridColumn TItem="ServerDto" Property="Status" Title="@L["Status"]" Width="9rem" Filterable="true" FilterType="OmniDataGridColumnFilterType.MultiSelect" FormatFilterValue="@ServerStatusText" >
+            <Template Context="server">
+                <OmniStack Orientation="OmniOrientation.Horizontal" Align="OmniAlignment.Center" Gap="OmniSpacing.Small">
+                    @if (server.Status == ServerStatus.Online)
+                    {
+                        <OmniIcon Name="OmniIconName.WifiHigh" Class="omni-u-text-success" title="@L.Localize(server.Status)" Label="@L.Localize(server.Status)" />
+                    }
+                    else
+                    {
+                        <OmniIcon Name="OmniIconName.WifiSlash" Class="omni-u-text-danger" title="@L.Localize(server.Status)" Label="@L.Localize(server.Status)" />
+                    }
+                    @if (server.PipelineRunnerEnabled == true)
+                    {
+                        <span class="clickable-cell" role="button" tabindex="0" title="@L["CapBuild"]" aria-label="@L["CapBuild"]"
+                              @onclick:stopPropagation="true" @onkeydown:stopPropagation="true"
+                              @onclick="@(() => NavToSection(server.Id, "pipelines"))" @onkeydown="@(e => OnCapKey(e, server.Id, "pipelines"))">
+                            <OmniIcon Name="OmniIconName.Wrench" Class="omni-u-text-accent" />
+                        </span>
+                    }
+                    @if (server.DeploymentTargetAvailable == true)
+                    {
+                        <span class="clickable-cell" role="button" tabindex="0" title="@L["CapDeploy"]" aria-label="@L["CapDeploy"]"
+                              @onclick:stopPropagation="true" @onkeydown:stopPropagation="true"
+                              @onclick="@(() => NavToSection(server.Id, "apps"))" @onkeydown="@(e => OnCapKey(e, server.Id, "apps"))">
+                            <OmniIcon Name="OmniIconName.RocketLaunch" Class="omni-u-text-accent" />
+                        </span>
+                    }
+                    @if (server.PackageManagementAvailable == true)
+                    {
+                        <span class="clickable-cell" role="button" tabindex="0" title="@L["CapManage"]" aria-label="@L["CapManage"]"
+                              @onclick:stopPropagation="true" @onkeydown:stopPropagation="true"
+                              @onclick="@(() => NavToSection(server.Id, "modules"))" @onkeydown="@(e => OnCapKey(e, server.Id, "modules"))">
+                            <OmniIcon Name="OmniIconName.Settings" Class="omni-u-text-accent" />
+                        </span>
+                    }
+                    @* S-TECH-CUNK: a server that has never phoned home has UNKNOWN capabilities (all null),
+                       shown as a muted marker - distinct from a reported "no capabilities" (all false = no icons). *@
+                    @if (server.PipelineRunnerEnabled is null && server.DeploymentTargetAvailable is null && server.PackageManagementAvailable is null)
+                    {
+                        <OmniIcon Name="OmniIconName.Question" Class="omni-u-text-muted" title="@L["CapUnknown"]" Label="@L["CapUnknown"]" />
+                    }
+                    @* S-UX-CDTT: when the agent reported capability diagnostics (a drop-in unreadable,
+                       sudo blocked), surface them in a rich tooltip so the operator sees WHY a capability
+                       is OFF without SSHing. *@
+                    @if (server.CapabilityDiagnostics.Count > 0)
+                    {
+                        <OmniIcon Name="OmniIconName.Info" Class="omni-u-text-warning" Label="@L["CapabilityDiagnosticsHint"]"
+                                    title="@($"{L["CapabilityDiagnosticsHint"]}\n- {string.Join("\n- ", server.CapabilityDiagnostics)}")" />
+                    }
+                </OmniStack>
+            </Template>
+        </OmniDataGridColumn>
+    </Columns>
+</AetheusDataGrid>

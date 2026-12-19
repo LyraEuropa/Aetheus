@@ -1,0 +1,699 @@
+#!/bin/sh
+# SPDX-License-Identifier: EUPL-1.2
+# aetheus-mail-helper-version: 7
+# Aetheus Agent mail-manage helper - root-owned, invoked via /etc/sudoers.d/aetheus-mail (NOPASSWD).
+# Incremental management of an already-provisioned mail stack. First argv token is a fixed
+# sub-command; every following argument is re-validated here. Passwords and learned messages arrive on
+# stdin (never argv). Never evals input.
+set -eu
+
+die() { echo "$1" >&2; exit 1; }
+# grep tries each line on its own, so one valid line used to let a multi-line argument through whole
+# (audit DEP-002). A carriage return or line feed refuses the argument before any pattern is tried;
+# argv and the environment cannot carry NUL, so the pattern then judges the whole argument.
+NL='
+'
+CR="$(printf '\r')"
+one_line() { case "$1" in *"$NL"*|*"$CR"*) return 1 ;; esac; }
+valid_domain() { one_line "$1" && printf '%s' "$1" | grep -Eq '^[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?(\.[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?)*\.[a-zA-Z]{2,}$'; }
+valid_email()  { one_line "$1" && printf '%s' "$1" | grep -Eq '^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$'; }
+valid_sel()    { one_line "$1" && printf '%s' "$1" | grep -Eq '^[a-zA-Z0-9_-]+$'; }
+valid_quota()  { one_line "$1" && printf '%s' "$1" | grep -Eq '^[0-9]{1,7}$'; }
+valid_score()  { one_line "$1" && printf '%s' "$1" | grep -Eq '^[0-9]{1,3}(\.[0-9]{1,2})?$'; }
+valid_qid()    { one_line "$1" && printf '%s' "$1" | grep -Eq '^[0-9A-Za-z]{6,32}$'; }
+valid_token()  { one_line "$1" && printf '%s' "$1" | grep -Eq '^[A-Za-z0-9._@<>=-]{1,64}$'; }
+valid_lines()  { one_line "$1" && printf '%s' "$1" | grep -Eq '^[0-9]{1,4}$' && [ "$1" -ge 1 ] && [ "$1" -le 2000 ]; }
+without_space_key() { awk -v key="$1" '$1 != key' "$2" > "$2.tmp" 2>/dev/null || true; }
+without_colon_key() { awk -F: -v key="$1" '$1 != key' "$2" > "$2.tmp" 2>/dev/null || true; }
+
+read_password() {
+  IFS= read -r password || die "no password on stdin"
+  [ -n "$password" ] || die "empty password"
+  printf '%s' "$password" | LC_ALL=C grep -q '[[:cntrl:]]' && die "password has control chars"
+  [ "${#password}" -ge 8 ] || die "password too short"
+}
+
+# DEP-005: the users file is also Dovecot's userdb, and the extra field of a line carries the mailbox
+# quota in MiB for both syntaxes, so a host moved from Dovecot 2.3 to 2.4 keeps its limits: 2.3 reads
+# quota_rule, 2.4 reads quota_storage_size, and each ignores the other. 0 = unlimited (no field).
+quota_fields() {
+  [ "$1" -gt 0 ] || return 0
+  printf 'userdb_quota_rule=*:storage=%sM userdb_quota_storage_size=%sM' "$1" "$1"
+}
+
+# The quota (MiB) recorded on the users-file line of one account, 0 when the line has none.
+current_quota() {
+  awk -F: -v key="$1" '$1 == key { print; exit }' /etc/dovecot/users 2>/dev/null \
+    | sed -n 's/.*userdb_quota_storage_size=\([0-9]*\)M.*/\1/p' | grep . || echo 0
+}
+
+# Rewrites the Dovecot passwd-file line of one account: $1 address, $2 hash, $3 quota in MiB. Always the
+# full user:password:uid:gid:gecos:home:shell:extra form: as a userdb, Dovecot answers "user doesn't
+# exist" for a line of two fields, and LMTP then refuses every delivery to it.
+write_user_line() {
+  extra="$(quota_fields "$3")"
+  umask 077
+  touch /etc/dovecot/users
+  without_colon_key "$1" /etc/dovecot/users
+  printf '%s:%s::::::%s\n' "$1" "$2" "$extra" >> /etc/dovecot/users.tmp
+  mv /etc/dovecot/users.tmp /etc/dovecot/users
+  chown root:dovecot /etc/dovecot/users
+  chmod 640 /etc/dovecot/users
+  umask 022
+}
+
+# Rewrites the Dovecot passwd-file line for one account (hash fed to doveadm over stdin); $2 = quota.
+write_user_hash() {
+  hash="$(printf '%s\n%s\n' "$password" "$password" | doveadm pw -s SHA512-CRYPT)"
+  [ -n "$hash" ] || die "doveadm did not hash the password"
+  write_user_line "$1" "$hash" "$2"
+}
+
+# DEP-005: a stack set up by an earlier helper serves users from a static userdb without the quota
+# plugin. Rewrites the managed Dovecot file of the installed version when it does not enforce quotas
+# yet, and restores the previous file when Dovecot rejects the new one.
+ensure_quota_config() {
+  conf=/etc/dovecot/conf.d/99-aetheus.conf
+  [ -f "$conf" ] || die "dovecot is not configured by Aetheus on this host"
+  # Earlier helpers wrote "address:hash" lines, which a passwd-file userdb does not know: pad every short
+  # line to the full form first, so no existing mailbox stops receiving mail.
+  if awk -F: 'NF > 0 && NF < 8 { found = 1 } END { exit !found }' /etc/dovecot/users 2>/dev/null; then
+    umask 077
+    awk -F: 'NF > 0 && NF < 8 { line = $0; for (i = NF; i < 8; i++) line = line ":"; print line; next } { print }' \
+      /etc/dovecot/users > /etc/dovecot/users.tmp
+    mv /etc/dovecot/users.tmp /etc/dovecot/users
+    chown root:dovecot /etc/dovecot/users
+    chmod 640 /etc/dovecot/users
+    umask 022
+  fi
+  grep -q '^# Quota plugin (DEP-005)' "$conf" && return 0
+  cp -p "$conf" "$conf.pre-quota"
+  case "$(dovecot_major)" in
+    2.3)
+      cat > "$conf" <<'DOVECOT_EOF'
+#{include:mail/dovecot-2.3/99-aetheus.conf}#
+DOVECOT_EOF
+      ;;
+    2.4)
+      cat > "$conf" <<'DOVECOT_EOF'
+#{include:mail/dovecot-2.4/99-aetheus.conf}#
+DOVECOT_EOF
+      ;;
+    *) mv "$conf.pre-quota" "$conf"; die "unsupported dovecot version" ;;
+  esac
+  chmod 644 "$conf"
+  if ! doveconf -n >/dev/null; then
+    mv "$conf.pre-quota" "$conf"
+    die "dovecot rejected the quota configuration (previous configuration restored)"
+  fi
+  rm -f "$conf.pre-quota"
+  systemctl reload dovecot
+}
+
+# Installs (or, with "force", regenerates) the DKIM key of one domain and points the KeyTable and
+# SigningTable at it. Keys live per domain so two domains may share a selector name.
+dkim_install() {
+  d="$1"; s="$2"; mode="${3:-keep}"
+  mkdir -p "/etc/opendkim/keys/$d"
+  if [ "$mode" = "force" ]; then
+    rm -f "/etc/opendkim/keys/$d/$s.private" "/etc/opendkim/keys/$d/$s.txt"
+  fi
+  if [ ! -f "/etc/opendkim/keys/$d/$s.private" ]; then
+    opendkim-genkey -s "$s" -d "$d" -D "/etc/opendkim/keys/$d/"
+  fi
+  chown -R opendkim:opendkim "/etc/opendkim/keys/$d"
+  chmod 711 /etc/opendkim/keys "/etc/opendkim/keys/$d"
+  chmod 600 "/etc/opendkim/keys/$d/$s.private"
+  chmod 644 "/etc/opendkim/keys/$d/$s.txt"
+  umask 022
+  touch /etc/opendkim/KeyTable /etc/opendkim/SigningTable
+  awk -v suffix="._domainkey.$d" \
+    'length($1) < length(suffix) || substr($1, length($1) - length(suffix) + 1) != suffix' \
+    /etc/opendkim/KeyTable > /etc/opendkim/KeyTable.tmp 2>/dev/null || true
+  printf '%s._domainkey.%s %s:%s:/etc/opendkim/keys/%s/%s.private\n' "$s" "$d" "$d" "$s" "$d" "$s" >> /etc/opendkim/KeyTable.tmp
+  mv /etc/opendkim/KeyTable.tmp /etc/opendkim/KeyTable
+  without_space_key "*@$d" /etc/opendkim/SigningTable
+  printf '*@%s %s._domainkey.%s\n' "$d" "$s" "$d" >> /etc/opendkim/SigningTable.tmp
+  mv /etc/opendkim/SigningTable.tmp /etc/opendkim/SigningTable
+  chmod 644 /etc/opendkim/KeyTable /etc/opendkim/SigningTable
+}
+
+dkim_forget() {
+  d="$1"
+  [ -f /etc/opendkim/KeyTable ] || return 0
+  awk -v suffix="._domainkey.$d" \
+    'length($1) < length(suffix) || substr($1, length($1) - length(suffix) + 1) != suffix' \
+    /etc/opendkim/KeyTable > /etc/opendkim/KeyTable.tmp 2>/dev/null || true
+  mv /etc/opendkim/KeyTable.tmp /etc/opendkim/KeyTable
+  if [ -f /etc/opendkim/SigningTable ]; then
+    without_space_key "*@$d" /etc/opendkim/SigningTable
+    mv /etc/opendkim/SigningTable.tmp /etc/opendkim/SigningTable
+  fi
+  chmod 644 /etc/opendkim/KeyTable /etc/opendkim/SigningTable 2>/dev/null || true
+}
+
+dovecot_major() { dovecot --version 2>/dev/null | cut -d. -f1-2; }
+
+# Writes the Dovecot TLS file for the installed major version (2.3 and 2.4 name the keys differently).
+write_dovecot_ssl() {
+  cert="$1"; key="$2"
+  case "$(dovecot_major)" in
+    2.3) printf '# Managed by Aetheus mail-manage install-cert.\nssl = required\nssl_cert = <%s\nssl_key = <%s\n' "$cert" "$key" > /etc/dovecot/conf.d/99-aetheus-ssl.conf ;;
+    2.4) printf '# Managed by Aetheus mail-manage install-cert.\nssl = required\nssl_server_cert_file = %s\nssl_server_key_file = %s\n' "$cert" "$key" > /etc/dovecot/conf.d/99-aetheus-ssl.conf ;;
+    *) die "unsupported dovecot version" ;;
+  esac
+  chmod 644 /etc/dovecot/conf.d/99-aetheus-ssl.conf
+}
+
+# rspamd opens its milter (11332) and controller (11334) sockets a few seconds after (re)start;
+# callers report success only once both answer.
+wait_rspamd() {
+  waited=0
+  until ss -ltnH "sport = :11332" 2>/dev/null | grep -q . && ss -ltnH "sport = :11334" 2>/dev/null | grep -q .; do
+    [ "$waited" -lt 60 ] || die "rspamd did not start listening on localhost:11332/11334"
+    sleep 1
+    waited=$((waited + 1))
+  done
+}
+
+journal_units() {
+  case "$1" in
+    postfix)  echo "postfix.service postfix@-.service" ;;
+    dovecot)  echo "dovecot.service" ;;
+    opendkim) echo "opendkim.service" ;;
+    rspamd)   echo "rspamd.service" ;;
+    *) return 1 ;;
+  esac
+}
+
+cmd="${1:-}"
+[ -n "$cmd" ] || die "no sub-command"
+
+case "$cmd" in
+  version)
+    echo "aetheus-mail-helper-version: 7"
+    ;;
+  add-domain)
+    domain="${2:-}"; selector="${3:-}"
+    valid_domain "$domain" || die "invalid domain"
+    [ -z "$selector" ] || valid_sel "$selector" || die "invalid selector"
+    mkdir -p "/var/mail/vhosts/$domain"
+    chown -R vmail:vmail "/var/mail/vhosts/$domain"
+    cur="$(postconf -h virtual_mailbox_domains 2>/dev/null || echo '')"
+    case ", $cur, " in
+      *", $domain, "*) : ;;
+      *) if [ -n "$cur" ]; then postconf -e "virtual_mailbox_domains = $cur, $domain"; else postconf -e "virtual_mailbox_domains = $domain"; fi ;;
+    esac
+    if [ -n "$selector" ]; then
+      dkim_install "$domain" "$selector" keep
+      systemctl restart opendkim
+    fi
+    systemctl reload postfix
+    echo "Domain $domain added"
+    ;;
+  add-account)
+    email="${2:-}"; domain="${3:-}"; quota="${4:-}"
+    valid_email "$email"   || die "invalid email"
+    valid_domain "$domain" || die "invalid domain"
+    valid_quota "$quota"   || die "invalid quota"
+    case "$email" in *"@$domain") : ;; *) die "email not in domain" ;; esac
+    read_password
+    localpart="${email%@*}"
+    mkdir -p "/var/mail/vhosts/$domain/$localpart"
+    chown -R vmail:vmail "/var/mail/vhosts/$domain"
+    umask 022
+    touch /etc/postfix/vmailbox
+    without_space_key "$email" /etc/postfix/vmailbox
+    printf '%s %s/%s/\n' "$email" "$domain" "$localpart" >> /etc/postfix/vmailbox.tmp
+    mv /etc/postfix/vmailbox.tmp /etc/postfix/vmailbox
+    chmod 644 /etc/postfix/vmailbox
+    postmap /etc/postfix/vmailbox
+    write_user_hash "$email" "$quota"
+    ensure_quota_config
+    echo "Account $email added (quota ${quota}MB)"
+    ;;
+  add-alias)
+    email="${2:-}"; destination="${3:-}"
+    valid_email "$email"       || die "invalid alias"
+    valid_email "$destination" || die "invalid destination"
+    umask 022
+    touch /etc/postfix/virtual
+    without_space_key "$email" /etc/postfix/virtual
+    printf '%s %s\n' "$email" "$destination" >> /etc/postfix/virtual.tmp
+    mv /etc/postfix/virtual.tmp /etc/postfix/virtual
+    chmod 644 /etc/postfix/virtual
+    postmap /etc/postfix/virtual
+    cur="$(postconf -h virtual_alias_maps 2>/dev/null || echo '')"
+    case "$cur" in
+      *hash:/etc/postfix/virtual*) : ;;
+      *) postconf -e "virtual_alias_maps = hash:/etc/postfix/virtual" ;;
+    esac
+    systemctl reload postfix
+    echo "Alias $email -> $destination added"
+    ;;
+  dkim-rotate)
+    domain="${2:-}"; selector="${3:-}"
+    valid_domain "$domain" || die "invalid domain"
+    valid_sel "$selector"  || die "invalid selector"
+    dkim_install "$domain" "$selector" force
+    systemctl restart opendkim
+    echo "DKIM rotated for $domain (selector $selector)"
+    cat "/etc/opendkim/keys/$domain/$selector.txt"
+    ;;
+  change-password)
+    email="${2:-}"
+    valid_email "$email" || die "invalid email"
+    read_password
+    awk -F: -v key="$email" '$1 == key { found=1; exit } END { exit !found }' \
+      /etc/dovecot/users 2>/dev/null || die "account does not exist"
+    write_user_hash "$email" "$(current_quota "$email")"
+    echo "Password changed for $email"
+    ;;
+  auth-test)
+    # Recette R-33: whether Dovecot accepts a password for an account, without changing anything, so the
+    # value an application reads from a vault can be checked from the UI. The password arrives on stdin
+    # and reaches doveadm on stdin too (doveadm auth test reads it there when no password argument is
+    # given and stdin is not a terminal, 2.3 and 2.4), never on argv. doveadm's own output is discarded
+    # (it can print passdb extra fields); one AUTH line says the answer. Exit 0 accepted, 3 refused, any
+    # other code is an error (unknown account, invalid input, internal auth failure, no auth socket).
+    email="${2:-}"
+    valid_email "$email" || die "invalid email"
+    read_password
+    awk -F: -v key="$email" '$1 == key { found=1; exit } END { exit !found }' \
+      /etc/dovecot/users 2>/dev/null || die "account does not exist"
+    if printf '%s\n' "$password" | doveadm auth test -x service=smtp "$email" >/dev/null 2>&1; then
+      rc=0
+    else
+      rc=$?
+    fi
+    case "$rc" in
+      0) echo "AUTH	accepted" ;;
+      77) echo "AUTH	refused"; exit 3 ;;
+      *) die "dovecot could not test the password (doveadm exit $rc)" ;;
+    esac
+    ;;
+  set-quota)
+    # DEP-005: writes the mailbox quota (MiB, 0 = unlimited) on the account's users-file line, keeping
+    # its password hash, and makes sure the Dovecot quota plugin enforces it.
+    email="${2:-}"; quota="${3:-}"
+    valid_email "$email" || die "invalid email"
+    valid_quota "$quota" || die "invalid quota"
+    hash="$(awk -F: -v key="$email" '$1 == key { print $2; exit }' /etc/dovecot/users 2>/dev/null)"
+    [ -n "$hash" ] || die "account does not exist"
+    write_user_line "$email" "$hash" "$quota"
+    ensure_quota_config
+    echo "Quota of $email set to ${quota}MB"
+    ;;
+  remove-domain)
+    # Drop the domain from virtual_mailbox_domains and from the DKIM signing tables, reload.
+    # Rebuilds the list by field so no sed/regex address is interpolated. Keys stay on disk.
+    domain="${2:-}"
+    valid_domain "$domain" || die "invalid domain"
+    cur="$(postconf -h virtual_mailbox_domains 2>/dev/null || echo '')"
+    new=""
+    for d in $(printf '%s' "$cur" | tr ',' ' '); do
+      [ "$d" = "$domain" ] && continue
+      if [ -n "$new" ]; then new="$new, $d"; else new="$d"; fi
+    done
+    postconf -e "virtual_mailbox_domains = $new"
+    dkim_forget "$domain"
+    systemctl restart opendkim
+    systemctl reload postfix
+    echo "Domain $domain removed"
+    ;;
+  delete-account)
+    email="${2:-}"; domain="${3:-}"
+    valid_email "$email"   || die "invalid email"
+    valid_domain "$domain" || die "invalid domain"
+    case "$email" in *"@$domain") : ;; *) die "email not in domain" ;; esac
+    if [ -f /etc/postfix/vmailbox ]; then
+      without_space_key "$email" /etc/postfix/vmailbox
+      mv /etc/postfix/vmailbox.tmp /etc/postfix/vmailbox
+      chmod 644 /etc/postfix/vmailbox
+      postmap /etc/postfix/vmailbox
+    fi
+    if [ -f /etc/dovecot/users ]; then
+      without_colon_key "$email" /etc/dovecot/users
+      mv /etc/dovecot/users.tmp /etc/dovecot/users
+      chown root:dovecot /etc/dovecot/users
+      chmod 640 /etc/dovecot/users
+    fi
+    echo "Account $email deleted"
+    ;;
+  remove-alias)
+    email="${2:-}"
+    valid_email "$email" || die "invalid alias"
+    if [ -f /etc/postfix/virtual ]; then
+      without_space_key "$email" /etc/postfix/virtual
+      mv /etc/postfix/virtual.tmp /etc/postfix/virtual
+      chmod 644 /etc/postfix/virtual
+      postmap /etc/postfix/virtual
+      systemctl reload postfix
+    fi
+    echo "Alias $email removed"
+    ;;
+  dkim-read)
+    # dkim-read <domain> <selector> reads the per-domain key; the legacy one-argument form
+    # dkim-read <selector> reads a key generated by helper version 1 (flat keys directory).
+    if [ -n "${3:-}" ]; then
+      domain="$2"; selector="$3"
+      valid_domain "$domain" || die "invalid domain"
+      valid_sel "$selector"  || die "invalid selector"
+      keyfile="/etc/opendkim/keys/$domain/$selector.txt"
+      [ -f "$keyfile" ] || keyfile="/etc/opendkim/keys/$selector.txt"
+    else
+      selector="${2:-}"
+      valid_sel "$selector" || die "invalid selector"
+      keyfile="/etc/opendkim/keys/$selector.txt"
+    fi
+    [ -f "$keyfile" ] || die "no DKIM key for selector $selector"
+    cat "$keyfile"
+    ;;
+  service)
+    unit="${2:-}"; action="${3:-}"
+    case "$unit" in postfix|dovecot|opendkim|rspamd) : ;; *) die "invalid unit" ;; esac
+    case "$action" in start|stop|restart|reload) : ;; *) die "invalid action" ;; esac
+    # Recette R3-44: a unit that refuses to start says why in the task (its status with the last journal
+    # lines, then the configuration check), so nobody needs SSH to read journalctl.
+    if ! systemctl "$action" "$unit"; then
+      echo "--- $unit did not $action: status and configuration check ---"
+      systemctl status --no-pager -n 30 "$unit" 2>&1 || true
+      "$0" check 2>&1 || true
+      exit 1
+    fi
+    case "$unit:$action" in rspamd:start|rspamd:restart|rspamd:reload) wait_rspamd ;; esac
+    echo "SERVICE	$unit	$action	$(systemctl is-active "$unit" 2>/dev/null || true)"
+    ;;
+  queue-list)
+    postqueue -j
+    ;;
+  queue-flush)
+    postqueue -f
+    echo "Queue flush requested"
+    ;;
+  retry-tuning)
+    # Shorter Postfix retry for a host whose mail is deferred by netblock rate limits (Gmail 421-4.7.28):
+    # the same three values as mail-setup, fixed here, so the sub-command takes no argument at all.
+    [ "$#" -eq 1 ] || die "retry-tuning takes no argument"
+    [ -f /etc/postfix/main.cf ] || die "postfix is not configured"
+    postconf -e "minimal_backoff_time = 60s" "maximal_backoff_time = 900s" "queue_run_delay = 60s"
+    postfix check || die "postfix rejected the retry configuration"
+    systemctl reload postfix
+    echo "RETRY	minimal_backoff_time=$(postconf -h minimal_backoff_time)	maximal_backoff_time=$(postconf -h maximal_backoff_time)	queue_run_delay=$(postconf -h queue_run_delay)"
+    ;;
+  queue-delete)
+    qid="${2:-}"
+    valid_qid "$qid" || die "invalid queue id"
+    postsuper -d "$qid"
+    ;;
+  check)
+    # One CHECK line per component so the UI can render a checklist; exit 1 when any check fails.
+    failed=0
+    if out="$(postfix check 2>&1)"; then echo "CHECK	postfix	ok	"; else echo "CHECK	postfix	fail	$(printf '%s' "$out" | tr '\t\n' '  ' | cut -c1-300)"; failed=1; fi
+    if out="$(doveconf -n 2>&1 >/dev/null)"; then echo "CHECK	dovecot	ok	"; else echo "CHECK	dovecot	fail	$(printf '%s' "$out" | tr '\t\n' '  ' | cut -c1-300)"; failed=1; fi
+    if [ -f /etc/opendkim.conf ]; then
+      if out="$(opendkim -n -x /etc/opendkim.conf 2>&1)"; then echo "CHECK	opendkim	ok	"; else echo "CHECK	opendkim	fail	$(printf '%s' "$out" | tr '\t\n' '  ' | cut -c1-300)"; failed=1; fi
+    fi
+    if command -v rspamadm >/dev/null 2>&1; then
+      if out="$(rspamadm configtest 2>&1)"; then echo "CHECK	rspamd	ok	"; else echo "CHECK	rspamd	fail	$(printf '%s' "$out" | tr '\t\n' '  ' | cut -c1-300)"; failed=1; fi
+    fi
+    for port in 25 587 993; do
+      if ss -ltnH "sport = :$port" 2>/dev/null | grep -q .; then echo "CHECK	port-$port	ok	"; else echo "CHECK	port-$port	fail	not listening"; failed=1; fi
+    done
+    [ "$failed" -eq 0 ]
+    ;;
+  logs)
+    unit="${2:-}"; lines="${3:-}"; filter="${4:-}"
+    units="$(journal_units "$unit")" || die "invalid unit"
+    valid_lines "$lines" || die "invalid line count"
+    set --
+    for u in $units; do set -- "$@" -u "$u"; done
+    if [ -n "$filter" ]; then
+      valid_token "$filter" || die "invalid filter"
+      journalctl "$@" --since "-7d" --no-pager -o short-iso | grep -F -- "$filter" | tail -n "$lines" || true
+    else
+      journalctl "$@" -n "$lines" --no-pager -o short-iso
+    fi
+    ;;
+  install-cert)
+    # Points Postfix and Dovecot at the Let's Encrypt lineage of the mail hostname and installs a
+    # renewal deploy hook so both reload after every renewal. When the lineage is missing and an email
+    # is given, obtains it first with certbot: webroot through the Aetheus ACME alias when Apache holds
+    # port 80, standalone when port 80 is free, and an honest failure otherwise.
+    host="${2:-}"; email="${3:-}"
+    valid_domain "$host" || die "invalid hostname"
+    [ -z "$email" ] || valid_email "$email" || die "invalid email"
+    live="/etc/letsencrypt/live/$host"
+    if [ ! -f "$live/fullchain.pem" ]; then
+      [ -n "$email" ] || die "no certificate lineage for $host"
+      export DEBIAN_FRONTEND=noninteractive
+      command -v certbot >/dev/null 2>&1 || { apt-get update -qq || true; apt-get install -y -qq certbot; }
+      if ss -ltnH "sport = :80" 2>/dev/null | grep -q .; then
+        [ -f /etc/apache2/conf-enabled/aetheus-acme-webroot.conf ] \
+          || die "port 80 is busy and the Aetheus ACME alias is not enabled: obtain the certificate from the Certbot tab, then install it"
+        mkdir -p #{ACME_WEBROOT}#/.well-known/acme-challenge
+        certbot certonly --webroot --webroot-path #{ACME_WEBROOT}# --non-interactive --agree-tos \
+          --keep-until-expiring -m "$email" -d "$host" || die "certbot ACME validation failed for $host"
+      else
+        certbot certonly --standalone --non-interactive --agree-tos \
+          --keep-until-expiring -m "$email" -d "$host" || die "certbot ACME validation failed for $host"
+      fi
+    fi
+    [ -f "$live/fullchain.pem" ] || die "no certificate lineage for $host"
+    [ -f "$live/privkey.pem" ] || die "no private key for $host"
+    postconf -e "smtpd_tls_cert_file = $live/fullchain.pem"
+    postconf -e "smtpd_tls_key_file = $live/privkey.pem"
+    write_dovecot_ssl "$live/fullchain.pem" "$live/privkey.pem"
+    doveconf -n >/dev/null || die "dovecot rejected the certificate configuration"
+    postfix check || die "postfix rejected the certificate configuration"
+    mkdir -p /etc/letsencrypt/renewal-hooks/deploy
+    printf '#!/bin/sh\n# Managed by Aetheus mail-manage install-cert.\nsystemctl reload postfix\nsystemctl reload dovecot\n' > /etc/letsencrypt/renewal-hooks/deploy/aetheus-mail
+    chmod 755 /etc/letsencrypt/renewal-hooks/deploy/aetheus-mail
+    systemctl reload postfix
+    systemctl reload dovecot
+    echo "Certificate $live installed for postfix and dovecot"
+    ;;
+  spam-install)
+    export DEBIAN_FRONTEND=noninteractive
+    # Recorded for purge: only a package this command installed itself is removed with the stack, so a
+    # Redis the host already ran for something else survives "Réinstaller la messagerie".
+    installed_here=""
+    for p in rspamd redis-server; do
+      case "$(dpkg-query -W -f='${db:Status-Abbrev}' "$p" 2>/dev/null || true)" in
+        ?i*) : ;;
+        *) installed_here="$installed_here $p" ;;
+      esac
+    done
+    apt-get update -qq || true
+    apt-get install -y -qq rspamd redis-server
+    mkdir -p /etc/aetheus
+    for p in $installed_here; do printf '%s\n' "$p"; done >> /etc/aetheus/mail-spam.packages
+    chmod 644 /etc/aetheus/mail-spam.packages
+    mkdir -p /etc/rspamd/local.d
+    printf '# Managed by Aetheus mail-manage.\nbind_socket = "localhost:11332";\nmilter = yes;\ntimeout = 120s;\nupstream "local" {\n  default = yes;\n  self_scan = yes;\n}\n' > /etc/rspamd/local.d/worker-proxy.inc
+    printf '# Managed by Aetheus mail-manage.\nservers = "127.0.0.1";\n' > /etc/rspamd/local.d/redis.conf
+    printf '# Managed by Aetheus mail-manage (OpenDKIM signs).\nenabled = false;\n' > /etc/rspamd/local.d/dkim_signing.conf
+    if [ ! -f /etc/rspamd/local.d/actions.conf ]; then
+      printf '# Managed by Aetheus mail-manage spam-configure.\nreject = 15;\nadd_header = 6;\ngreylist = 4;\n' > /etc/rspamd/local.d/actions.conf
+    fi
+    chmod 644 /etc/rspamd/local.d/worker-proxy.inc /etc/rspamd/local.d/*.conf
+    rspamadm configtest >/dev/null || die "rspamd configuration rejected"
+    cur="$(postconf -h smtpd_milters 2>/dev/null || echo '')"
+    case "$cur" in
+      *localhost:11332*) : ;;
+      "") postconf -e "smtpd_milters = inet:localhost:11332" ;;
+      *) postconf -e "smtpd_milters = $cur, inet:localhost:11332" ;;
+    esac
+    cur="$(postconf -h non_smtpd_milters 2>/dev/null || echo '')"
+    case "$cur" in
+      *localhost:11332*) : ;;
+      "") postconf -e "non_smtpd_milters = inet:localhost:11332" ;;
+      *) postconf -e "non_smtpd_milters = $cur, inet:localhost:11332" ;;
+    esac
+    postconf -e "milter_default_action = accept"
+    postconf -e "milter_mail_macros = i {mail_addr} {client_addr} {client_name} {auth_authen}"
+    systemctl enable redis-server rspamd
+    systemctl restart redis-server
+    systemctl restart rspamd
+    wait_rspamd
+    systemctl reload postfix
+    echo "rspamd installed and chained after OpenDKIM"
+    ;;
+  spam-configure)
+    reject="${2:-}"; header="${3:-}"; grey="${4:-}"
+    valid_score "$reject" || die "invalid reject score"
+    valid_score "$header" || die "invalid add_header score"
+    valid_score "$grey"   || die "invalid greylist score"
+    awk -v r="$reject" -v h="$header" -v g="$grey" 'BEGIN { exit !(g + 0 < h + 0 && h + 0 < r + 0) }' \
+      || die "scores must satisfy greylist < add_header < reject"
+    [ -d /etc/rspamd/local.d ] || die "rspamd is not installed"
+    printf '# Managed by Aetheus mail-manage spam-configure.\nreject = %s;\nadd_header = %s;\ngreylist = %s;\n' "$reject" "$header" "$grey" > /etc/rspamd/local.d/actions.conf
+    chmod 644 /etc/rspamd/local.d/actions.conf
+    rspamadm configtest >/dev/null || die "rspamd configuration rejected"
+    systemctl reload rspamd
+    wait_rspamd
+    echo "Spam thresholds set: reject=$reject add_header=$header greylist=$grey"
+    ;;
+  spam-learn)
+    kind="${2:-}"
+    case "$kind" in spam|ham) : ;; *) die "invalid learn kind" ;; esac
+    command -v rspamc >/dev/null 2>&1 || die "rspamd is not installed"
+    tmp="$(mktemp)"
+    trap 'rm -f "$tmp"' EXIT
+    head -c 1048576 > "$tmp"
+    [ -s "$tmp" ] || die "no message on stdin"
+    wait_rspamd
+    rspamc "learn_$kind" < "$tmp"
+    ;;
+  send-test)
+    # Sends one tagged message through the local MTA, then follows its queue id in the journal and
+    # prints a DELIVERY line with the final status. Exit 0 = sent, 2 = deferred/bounced, 3 = unknown.
+    from="${2:-}"; to="${3:-}"
+    valid_email "$from" || die "invalid sender"
+    valid_email "$to"   || die "invalid recipient"
+    host="$(postconf -h myhostname 2>/dev/null || hostname)"
+    token="aetheus-test-$(date +%s)-$$"
+    printf 'From: %s\nTo: %s\nSubject: Aetheus delivery test %s\nMessage-ID: <%s@%s>\nDate: %s\n\nThis message was sent by Aetheus to verify mail delivery.\n' \
+      "$from" "$to" "$token" "$token" "$host" "$(date -R)" | /usr/sbin/sendmail -f "$from" -- "$to"
+    qid=""
+    i=0
+    while [ $i -lt 30 ] && [ -z "$qid" ]; do
+      qid="$(journalctl -u postfix.service -u postfix@-.service --since "-10min" --no-pager -o cat 2>/dev/null \
+        | grep -F "message-id=<$token@" | head -n1 | sed -n 's/^\([0-9A-Za-z]*\): .*/\1/p')"
+      [ -n "$qid" ] || { sleep 1; i=$((i + 1)); }
+    done
+    [ -n "$qid" ] || { echo "DELIVERY	unknown	-	$token	message not found in the journal"; exit 3; }
+    status=""
+    i=0
+    while [ $i -lt 60 ] && [ -z "$status" ]; do
+      line="$(journalctl -u postfix.service -u postfix@-.service --since "-10min" --no-pager -o cat 2>/dev/null \
+        | grep -F "$qid: to=<" | grep -F "status=" | tail -n1)"
+      status="$(printf '%s' "$line" | sed -n 's/.*status=\([a-z]*\).*/\1/p')"
+      [ -n "$status" ] || { sleep 1; i=$((i + 1)); }
+    done
+    [ -n "$status" ] || { echo "DELIVERY	unknown	$qid	$token	no final status yet"; exit 3; }
+    echo "DELIVERY	$status	$qid	$token	$(printf '%s' "$line" | cut -c1-400)"
+    [ "$status" = "sent" ] || exit 2
+    ;;
+  quota-report)
+    # One QUOTA line per virtual mailbox: address and Maildir size in KiB (du, no quota plugin needed).
+    [ -f /etc/postfix/vmailbox ] || exit 0
+    awk '$1 !~ /^#/ && NF >= 2 { print $1, $2 }' /etc/postfix/vmailbox | while read -r email path; do
+      valid_email "$email" || continue
+      printf '%s' "$path" | grep -Eq '^[A-Za-z0-9._/-]+$' || continue
+      case "$path" in *..*) continue ;; esac
+      dir="/var/mail/vhosts/$path"
+      if [ -d "$dir" ]; then kb="$(du -sk "$dir" | cut -f1)"; else kb=0; fi
+      echo "QUOTA	$email	$kb"
+    done
+    ;;
+  purge)
+    # "Réinstaller la messagerie" (recette R2-083 / R2-088, decision of 2026-10-03: erase everything).
+    # Removes what mail-setup and spam-install created, nothing else, so the stack can be configured
+    # again from scratch. Idempotent: on a host with nothing installed every step finds nothing to do.
+    export DEBIAN_FRONTEND=noninteractive
+    marker=/etc/aetheus/mail-stack.managed
+    units="postfix dovecot opendkim"
+    packages="postfix dovecot-core dovecot-imapd dovecot-pop3d dovecot-lmtpd opendkim opendkim-tools"
+    # rspamd and Redis go only when spam-install installed them (its record), or, for rspamd on a host
+    # set up before that record existed, when spam-install's own configuration is in place.
+    spam=no
+    if grep -qsx rspamd /etc/aetheus/mail-spam.packages \
+      || { [ ! -f /etc/aetheus/mail-spam.packages ] && grep -qs '^# Managed by Aetheus mail-manage' /etc/rspamd/local.d/worker-proxy.inc; }; then
+      spam=yes; units="$units rspamd"; packages="$packages rspamd"
+    fi
+    if grep -qsx redis-server /etc/aetheus/mail-spam.packages; then
+      units="$units redis-server"; packages="$packages redis-server"
+    fi
+    # The mail host name, read before Postfix goes: /etc/mailname is removed only when mail-setup wrote it.
+    mailhost=""
+    if [ -f "$marker" ]; then
+      mailhost="$(sed -n 's/^hostname=//p' "$marker" | head -n 1)"
+      if [ -z "$mailhost" ] && command -v postconf >/dev/null 2>&1; then
+        mailhost="$(postconf -h myhostname 2>/dev/null || true)"
+      fi
+    fi
+    # Unmask first: a masked unit (postfix was, tasks 23257 and 23258) stays masked through a purge and
+    # would refuse the next setup's enable.
+    for u in $units; do
+      case "$(systemctl is-enabled "$u.service" 2>/dev/null || true)" in
+        masked) systemctl unmask "$u.service" ;;
+        masked-runtime) systemctl unmask --runtime "$u.service" ;;
+      esac
+    done
+    for u in $units; do
+      if systemctl list-unit-files "$u.service" --no-legend 2>/dev/null | grep -q .; then
+        systemctl disable --now "$u.service"
+      fi
+    done
+    to_purge=""
+    for p in $packages; do
+      case "$(dpkg-query -W -f='${db:Status-Abbrev}' "$p" 2>/dev/null || true)" in
+        ""|?n*) : ;;
+        *) to_purge="$to_purge $p" ;;
+      esac
+    done
+    if [ -n "$to_purge" ]; then
+      # Fixed package names only (no argument reaches this list): the unquoted expansion splits on purpose.
+      # shellcheck disable=SC2086
+      apt-get purge -y -qq $to_purge
+      # Only these packages: removing the orphans apt lists would, on a shared host, take packages that
+      # have nothing to do with mail.
+    fi
+    # The answers mail-setup preseeded (main_mailer_type, mailname); a purged postfix normally drops them.
+    if command -v debconf-communicate >/dev/null 2>&1; then
+      echo PURGE | debconf-communicate postfix >/dev/null
+    fi
+    rm -rf /etc/postfix /etc/dovecot /etc/opendkim /var/mail/vhosts /var/spool/postfix /var/lib/postfix
+    rm -f /etc/opendkim.conf /etc/letsencrypt/renewal-hooks/deploy/aetheus-mail
+    if [ "$spam" = yes ]; then rm -rf /etc/rspamd; fi
+    if [ -n "$mailhost" ] && [ -f /etc/mailname ] && [ "$(cat /etc/mailname)" = "$mailhost" ]; then
+      rm -f /etc/mailname
+    fi
+    if [ "$(id -u vmail 2>/dev/null || true)" = 5000 ]; then userdel vmail; fi
+    if [ "$(getent group vmail | cut -d: -f3)" = 5000 ]; then groupdel vmail; fi
+    rm -f /etc/aetheus/mail-spam.packages
+    # Last: until here the page still knows an Aetheus stack is (partly) on the host.
+    rm -f "$marker"
+    echo "Mail stack purged"
+    ;;
+  master-set)
+    # Recette R1-41: (re)creates the Dovecot master user "aetheus-master" Aetheus opens a mailbox with
+    # ("<address>*aetheus-master"). The password arrives on stdin, is hashed by doveadm over stdin and only
+    # the hash is written (root:dovecot 640). A configuration Dovecot rejects is removed again, so the
+    # stack keeps serving its mailboxes, and the call fails.
+    read_password
+    [ -d /etc/dovecot/conf.d ] || die "dovecot is not configured by Aetheus on this host"
+    hash="$(printf '%s\n%s\n' "$password" "$password" | doveadm pw -s SHA512-CRYPT)"
+    [ -n "$hash" ] || die "doveadm did not hash the master password"
+    umask 077
+    printf 'aetheus-master:%s\n' "$hash" > /etc/dovecot/master-users.tmp
+    mv /etc/dovecot/master-users.tmp /etc/dovecot/master-users
+    chown root:dovecot /etc/dovecot/master-users
+    chmod 640 /etc/dovecot/master-users
+    umask 022
+    case "$(dovecot_major)" in
+      2.3)
+        cat > /etc/dovecot/conf.d/99-aetheus-master.conf <<'DOVECOT_EOF'
+#{include:mail/dovecot-2.3/99-aetheus-master.conf}#
+DOVECOT_EOF
+        ;;
+      2.4)
+        cat > /etc/dovecot/conf.d/99-aetheus-master.conf <<'DOVECOT_EOF'
+#{include:mail/dovecot-2.4/99-aetheus-master.conf}#
+DOVECOT_EOF
+        ;;
+      *) die "unsupported dovecot version" ;;
+    esac
+    chmod 644 /etc/dovecot/conf.d/99-aetheus-master.conf
+    if ! doveconf -n >/dev/null; then
+      rm -f /etc/dovecot/conf.d/99-aetheus-master.conf
+      die "dovecot rejected the master user configuration (removed again)"
+    fi
+    systemctl reload dovecot
+    echo "Dovecot master user aetheus-master configured"
+    ;;
+  *)
+    die "unknown sub-command: $cmd"
+    ;;
+esac

@@ -1,0 +1,166 @@
+@* SPDX-License-Identifier: EUPL-1.2 *@
+@if (Step == 0)
+{
+    <OmniStack Gap="OmniSpacing.Large" Class="pipeline-setup-step">
+        @* New pipelines from the templates, or the pipelines of an existing project: it is the first thing
+           of the Project step, so it is no longer there once Next went past it. *@
+        @StartFrom
+        <OmniHeading Level="OmniHeadingLevel.H5">@L["SelectPipelineProject"]</OmniHeading>
+        <OmniStack Gap="OmniSpacing.Small">
+            <OmniFormField Label="@L["Project"]" Class="omni-u-w-100" For="oe-formfield-pages-pipelines-pipelinesetupwizardstep-1">
+                <OmniDropDown Id="oe-formfield-pages-pipelines-pipelinesetupwizardstep-1" TValue="int?" Options="@(Projects.ToOptions(item => (int?)item.Id, item => item.Name))"
+                                Value="@ProjectId" ValueChanged="@ProjectIdChanged" ValueExpression="@(() => ProjectId)" Class="omni-u-w-100" />
+            </OmniFormField>
+            <OmniFormField Label="@L["PipelinePrefix"]" Help="@L["PipelinePrefixHint"]" Class="omni-u-w-100" For="oe-formfield-pages-pipelines-pipelinesetupwizardstep-2">
+                <OmniTextBox Id="oe-formfield-pages-pipelines-pipelinesetupwizardstep-2" Value="@Prefix" ValueChanged="@PrefixChanged" Class="omni-u-w-100"  ValueExpression="@(() => Prefix)"/>
+            </OmniFormField>
+        </OmniStack>
+        @* R-94: the branch every pipeline reads when it runs; develop when the repository has it. *@
+        @if (SourceBranch is not null)
+        {
+            <OmniFormField Label="@L["PipelineSourceBranch"]" Help="@L["PipelineSourceBranchHint"]" Class="omni-u-w-100" For="oe-formfield-pages-pipelines-pipelinesetupwizardstep-branch">
+                <OmniDropDown Id="oe-formfield-pages-pipelines-pipelinesetupwizardstep-branch" TValue="string" Options="@SourceBranches"
+                              Value="@SourceBranch" ValueChanged="@SourceBranchChanged" ValueExpression="@(() => SourceBranch)" Class="omni-u-w-100" />
+            </OmniFormField>
+        }
+        else if (SourceBranchMissing)
+        {
+            @* R-76: no branch is written, which the user must know before the pipelines are created. *@
+            <OmniAlert Severity="OmniSeverity.Warning" Class="omni-u-w-100" data-testid="setup-source-branch-missing">@L["PipelineSourceBranchMissing"]</OmniAlert>
+        }
+    </OmniStack>
+}
+else if (Step == 1)
+{
+    @* The type first (what is built and checked), its detail below it. R-3: the choices are OE tiles of
+       one grid (OmniSelectableCardGroup.Columns: same width, same height); the spacing is the stack's. *@
+    <OmniStack Gap="OmniSpacing.Medium" Class="pipeline-setup-step">
+        <OmniHeading Level="OmniHeadingLevel.H5">@L["PipelineArchitectureQuestion"]</OmniHeading>
+        <OmniSelectableCardGroup TValue="PipelineArchitecture" TSelection="PipelineArchitecture?" Columns="3"
+                                 Label="@L["PipelineArchitectureTitle"]" Value="@Architecture" ValueChanged="@ArchitectureChanged"
+                                 ValueExpression="@(() => Architecture)">
+            @foreach (var architecture in Enum.GetValues<PipelineArchitecture>())
+            {
+                var labels = PipelineSetupArchitecture.LabelKeys(architecture);
+                <OmniSelectableCard @key="architecture" Choice="@architecture" Title="@L[labels.Title]" Description="@L[labels.Description]"
+                                    data-testid="@($"setup-architecture-{PipelineSetupArchitecture.Slug(architecture)}")">
+                    <Icon><OmniIcon Name="@ArchitectureIcon(architecture)" /></Icon>
+                </OmniSelectableCard>
+            }
+        </OmniSelectableCardGroup>
+        @if (Architecture is PipelineArchitecture.Application)
+        {
+            @* One exclusive choice, with no default: Full-stack (a monolith, one application serving the
+               interface and the API) or the front-end and back-end apart. The parts follow, then the database. *@
+            <OmniSelectableCardGroup TValue="bool" TSelection="bool?" Label="@L["PipelineShapeTitle"]" Columns="2"
+                                     Value="@SameProject" ValueChanged="@SameProjectChanged" ValueExpression="@(() => SameProject)"
+                                     data-testid="setup-shape">
+                <OmniSelectableCard Choice="@true" Title="@L["PipelineShapeFullStack"]" Description="@L["PipelineShapeFullStackHint"]"
+                                    data-testid="setup-shape-fullstack">
+                    <Icon><OmniIcon Name="OmniIconName.Layers" /></Icon>
+                </OmniSelectableCard>
+                <OmniSelectableCard Choice="@false" Title="@L["PipelineShapeSeparate"]" Description="@L["PipelineShapeSeparateHint"]"
+                                    data-testid="setup-shape-separate">
+                    <Icon><OmniIcon Name="OmniIconName.Columns" /></Icon>
+                </OmniSelectableCard>
+            </OmniSelectableCardGroup>
+            @if (SameProject is not null)
+            {
+                <OmniTileGrid Columns="3" role="group" aria-label="@L["PipelineShapeParts"]" data-testid="setup-parts">
+                    @if (SameProject == false)
+                    {
+                        @Option("frontend", OmniIconName.Monitor, L["Frontend"], L["FrontendPipelineHint"], Frontend, FrontendChanged)
+                        @Option("backend", OmniIconName.Globe, L["Backend"], L["BackendPipelineHint"], Backend, BackendChanged)
+                    }
+                    @Option("database", OmniIconName.Database, L["Database"], L["DatabasePipelineHint"], Database, DatabaseChanged)
+                </OmniTileGrid>
+            }
+        }
+        @if (Architecture is PipelineArchitecture.Application or PipelineArchitecture.Package)
+        {
+            <OmniFormField Label="@L["PipelineStack"]" Help="@L["PipelineStackHint"]"
+                           For="oe-formfield-pages-pipelines-pipelinesetupwizardstep-stack">
+                <OmniDropDown Id="oe-formfield-pages-pipelines-pipelinesetupwizardstep-stack" TValue="string" Options="@StackOptions"
+                              Value="@Stack" ValueChanged="@StackChanged" ValueExpression="@(() => Stack)" />
+            </OmniFormField>
+        }
+    </OmniStack>
+}
+else if (Step == 2)
+{
+    @* R-10 / R-11: when the branch holds no test project the QA option is unticked, and says why on the option
+       itself (a badge with its OE tooltip), so nobody ticks it without knowing it will fail. *@
+    RenderFragment? qaNote = QaNoTestsTip is null ? null :
+        @<OmniTooltip Text="@QaNoTestsTip" MaxWidth="OmniTooltipWidth.Wide">
+            <OmniBadge Icon="@(BadgeIcon.For(OmniTone.Warning))" Tone="OmniTone.Warning" Fill="OmniFill.Tonal" data-testid="setup-qa-no-tests">@L["PipelineSetupQaNoTestsBadge"]</OmniBadge>
+        </OmniTooltip>;
+    <OmniStack Gap="OmniSpacing.Medium" Class="pipeline-setup-step pipeline-setup-step--full">
+        <OmniHeading Level="OmniHeadingLevel.H5">@L["SelectPipelineCapabilities"]</OmniHeading>
+        @* Only what the type of step 2 proposes (PipelineSetupArchitecture.Proposes). R-3: OE tiles of one grid per category.
+           R-15 (user decision 2026-11-09, mockup variant A): every capability lives in a category, the categories are stacked in
+           one order (PipelineSetupCategories), a category with nothing to offer is not drawn. *@
+        @foreach (var category in PipelineSetupCategories.All)
+        {
+            var tiles = category.Capabilities.Select(key => Tile(key, qaNote)).Where(tile => tile is not null).ToList();
+            if (tiles.Count == 0) continue;
+            <OmniStack Gap="OmniSpacing.Small" data-testid="@($"setup-category-{category.Key}")">
+                <OmniHeading Level="OmniHeadingLevel.H6">@L[category.LabelKey]</OmniHeading>
+                <OmniTileGrid Columns="6" MinColumnWidth="16rem" role="group" aria-label="@L[category.LabelKey]">
+                    @foreach (var tile in tiles)
+                    {
+                        @tile
+                    }
+                </OmniTileGrid>
+                @* R-26: the production strategy is two exclusive tiles, drawn under the grid of the category that holds it. *@
+                @if (StrategyShown(category))
+                {
+                    <PipelineSetupStrategyTile Value="@Strategy" StrategyChanged="@StrategyChanged" Fixed="@StrategyFixed" />
+                }
+                @* R-105: the quality pipeline is written without the steps of a language the project does not use, so none is
+                   shown skipped at every run. Pre-ticked from what the repository holds; the user changes them. *@
+                @if (category.Key == "analysis" && QualityLanguagesShown)
+                {
+                    <OmniHeading Level="OmniHeadingLevel.H6">@L["PipelineQualityLanguages"]</OmniHeading>
+                    <OmniTileGrid Columns="6" MinColumnWidth="16rem" role="group" aria-label="@L["PipelineQualityLanguages"]" data-testid="setup-quality-languages">
+                        @Capability("lang-dotnet", OmniIconName.Code, L["PipelineStackDotNet"], L["PipelineLanguageDotNetHint"], L["PipelineLanguageDotNetHelp"], LangDotNet, LangDotNetChanged)
+                        @Capability("lang-python", OmniIconName.TerminalWindow, "Python", L["PipelineLanguagePythonHint"], L["PipelineLanguagePythonHelp"], LangPython, LangPythonChanged)
+                        @Capability("lang-java", OmniIconName.Package, "Java", L["PipelineLanguageJavaHint"], L["PipelineLanguageJavaHelp"], LangJava, LangJavaChanged)
+                    </OmniTileGrid>
+                    @* R-17: a language the repository could not be read for is ticked (keeping a producer that finds nothing is
+                       harmless, dropping one is a silent loss); that is said as plain information in the summary, not here. *@
+                }
+            </OmniStack>
+        }
+        @* R-10 to R-13: a selected pipeline whose default commands cannot work on this branch fails at its
+           first run; it is blocking for that run, so it is the one alert of the step. *@
+        @if (DetectionWarnings.Count > 0)
+        {
+            <OmniAlert Severity="OmniSeverity.Warning" data-testid="setup-detection-warnings">
+                <strong>@L["PipelineSetupDetectionWarningsTitle"]</strong>
+                <ul class="pipeline-setup-readiness-items">
+                    @foreach (var warning in DetectionWarnings)
+                    {
+                        <li>@warning</li>
+                    }
+                </ul>
+            </OmniAlert>
+        }
+    </OmniStack>
+}
+else
+{
+    <div class="pipeline-setup-step">
+        @* R2-17: the summary reads in one order and lives in the step's body, never below the wizard footer. *@
+        @if (ProjectId is { } projectId)
+        {
+            <PipelineSetupRecap ProjectId="@projectId" ProjectName="@ProjectName" ArchitectureSummary="@ArchitectureSummary"
+                                SummaryItems="@SummaryItems" Readiness="@Readiness" ReadinessLoading="@ReadinessLoading"
+                                ReturnUrl="@ReturnUrl" OnReadinessChanged="@OnReadinessChanged" ProductionSetup="@ProductionSetup" FirstPush="@FirstPush"
+                                ReadinessTemplateNames="@ReadinessTemplateNames" ExternalDeployBlocked="@ExternalDeployBlocked" ExternalApplication="@ExternalApplication"
+                                ApprovalOffered="@DeployApprovalOffered" ApprovalAsked="@DeployApproval"
+                                TelemetryOffered="@TelemetryOffered" TelemetryChosen="@Telemetry"
+                                AudienceOffered="@AudienceOffered" AudienceChosen="@Audience"
+                                QualityLanguagesUncertain="@QualityLanguagesUncertain" QualityLanguagesTicked="@QualityLanguagesTicked" ReconcileItems="@ReconcileItems" />
+        }
+    </div>
+}

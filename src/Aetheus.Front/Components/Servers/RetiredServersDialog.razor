@@ -1,0 +1,48 @@
+@* SPDX-License-Identifier: EUPL-1.2 *@
+@* R-99, R-1: the page veil is held while a server is being purged; the dialog's content stays mounted. *@
+<VeilHold Busy="@(_purgingIds.Count > 0)" />
+<OmniStack data-testid="retired-servers-zone">
+<OmniAlert Severity="OmniSeverity.Info">
+    @L["RetiredServersHint"]
+</OmniAlert>
+@if (_loadFailed)
+{
+    <OmniAlert Severity="OmniSeverity.Danger">
+        <OmniStack Orientation="OmniOrientation.Horizontal" Align="OmniAlignment.Center" Gap="OmniSpacing.Small">
+            <OmniText Element="OmniTextElement.Paragraph">@L["LoadFailed"]</OmniText>
+            <OmniButton Variant="OmniButtonVariant.Secondary" OnClick="@RetryAsync"><Icon><OmniIcon Name="OmniIconName.Refresh" /></Icon><ChildContent><span>@L["Retry"]</span></ChildContent></OmniButton>
+        </OmniStack>
+    </OmniAlert>
+}
+<AetheusDataGrid @ref="_grid" Data="@_servers" Count="@_totalCount" TItem="RetiredServerDto"
+                IsLoading="@_loading" LoadData="@LoadDataAsync" ExportRead="@ReadExportAsync" PageSize="25" EmptyText="@L["NoRetiredServers"]"
+                Virtualize="@AetheusGrid.RemoteVirtualization"
+                VirtualData="@(() => new OmniDataGridResult<RetiredServerDto>(_servers, _totalCount))">
+    <Columns>
+        <OmniDataGridColumn Frozen="true" TItem="RetiredServerDto" Property="Name" Title="@L["Name"]" Filterable="true" />
+        <OmniDataGridColumn TItem="RetiredServerDto" Property="Hostname" Title="@L["Hostname"]" Filterable="true" />
+        <OmniDataGridColumn TItem="RetiredServerDto" Property="RetiredAt" Title="@L["RetiredAt"]" FormatString="{0:g}" Width="160px" Filterable="true" FilterType="OmniDataGridColumnFilterType.DateRange" FilterIncludesTime="true" />
+        <OmniDataGridColumn TItem="RetiredServerDto" Property="HasMachineIdentity" Title="@L["MachineIdentity"]" Width="150px" Sortable="false" Filterable="false">
+            <Template Context="server">
+                @if (server.HasMachineIdentity)
+                {
+                    <OmniBadge Icon="@(BadgeIcon.For(OmniTone.Success))" Fill="OmniFill.Solid" Tone="OmniTone.Success" title="@L["MachineIdentityKnownHint"]">@L["MachineIdentityKnown"]</OmniBadge>
+                }
+                else
+                {
+                    <OmniBadge Icon="@(BadgeIcon.For(OmniTone.Neutral))" Fill="OmniFill.Solid" Tone="OmniTone.Neutral" title="@L["MachineIdentityHostnameOnlyHint"]">@L["MachineIdentityHostnameOnly"]</OmniBadge>
+                }
+            </Template>
+        </OmniDataGridColumn>
+        <OmniDataGridColumn TItem="RetiredServerDto" Title="" Width="80px" Sortable="false" Filterable="false" TextAlign="OmniAlignment.Center">
+            <Template Context="server">
+                @if (Permissions.CanAdmin(ResourceType.Server, server.Id))
+                {
+                    <OmniButton Variant="OmniButtonVariant.Danger" OnClick="@(() => OnPurgeServer(server))" Class="@(_purgingIds.Contains(server.Id) ? "btn-busy" : null)" Busy="@(_purgingIds.Contains(server.Id))" title="@L["PurgeServer"]" Label="@L["PurgeServer"]"><Icon><OmniIcon Name="OmniIconName.Delete" /></Icon></OmniButton>
+                }
+            </Template>
+        </OmniDataGridColumn>
+    </Columns>
+</AetheusDataGrid>
+<DialogFooter CancelText="@L["Close"]" OnCancel="@Close" />
+</OmniStack>

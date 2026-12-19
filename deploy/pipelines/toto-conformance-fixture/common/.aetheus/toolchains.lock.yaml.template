@@ -1,0 +1,46 @@
+version: 1
+toolchains:
+  dotnet:
+    version: "11.0.101"
+    image: "mcr.microsoft.com/dotnet/sdk:11.0.101@sha256:6a14ece77c00a311b43289dd63ba7ae5aec70242374648fb9c32e629a1434f7d"
+    path: "."
+    shell: "bash"
+    caches:
+      - name: "nuget"
+        target: "/home/aetheus/.nuget/packages"
+        lock_file: "global.json"
+  node:
+    version: "26.13.1"
+    image: "node:26.13.1-alpine@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5"
+    path: "toolchains/node"
+    shell: "sh"
+    caches:
+      - name: "npm"
+        target: "/home/aetheus/.npm"
+        lock_file: "package-lock.json"
+  java:
+    version: "25.0.2"
+    image: "eclipse-temurin:25.0.2_10-jdk-noble@sha256:b866059783e3dd2dd183937b713e77d0fd94d87ce7bdd4ed4a77d79e97a276cd"
+    path: "toolchains/java"
+    shell: "bash"
+    caches:
+      - name: "maven"
+        target: "/home/aetheus/.m2/repository"
+        lock_file: "pom.xml"
+  python:
+    version: "3.14.1"
+    image: "python:3.14.1-slim-bookworm@sha256:5d17fc066275d26bb2ffe05bc89367dc665310200b5f4cfa8b294e97dc679bff"
+    path: "toolchains/python"
+    shell: "bash"
+    caches:
+      - name: "pip"
+        target: "/home/aetheus/.cache/pip"
+        lock_file: "requirements.lock"
+  # Godot has no official image: godot-ci (MIT, github.com/abarichello/godot-ci) packages the official Linux build of
+  # its tag as `godot` on the PATH. Pinned by digest; the toolchain preflight refuses the image unless `godot`
+  # reports exactly this version.
+  godot:
+    version: "4.7.2"
+    image: "barichello/godot-ci:4.7.2@sha256:cdcca31e9194fd59a68a63f4b1b9c3981716819c520cd6f7966c5d72ca7246bd"
+    path: "toolchains/godot"
+    shell: "bash"

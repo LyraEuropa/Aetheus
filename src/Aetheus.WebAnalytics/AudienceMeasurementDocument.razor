@@ -1,0 +1,71 @@
+@* SPDX-License-Identifier: EUPL-1.2 *@
+@* The audience-measurement information page, rendered by PrivacyPageRenderer for both serving paths
+   (the anonymous endpoint and the Razor page of a host with an account preference writer). *@
+@inherits AudienceMeasurementDocumentBase
+@preservewhitespace true
+@{
+    var text = PrivacyTranslations.Current;
+    var labels = PrivacyTranslations.CurrentLabels;
+    var telemetry = PrivacyTranslations.CurrentTelemetry;
+    var fixedText = PrivacyFixedTranslations.Current;
+}
+<!doctype html>
+<html lang="@PrivacyTranslations.CurrentLanguage">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>@text.Title</title>
+    <link rel="stylesheet" href="/_content/Aetheus.WebAnalytics/privacy.css" />
+</head>
+<body>
+<main>
+    <h1>@text.Title</h1>
+    <p>@text.Intro</p>
+    <p>@text.NoStorage</p>
+    <p>@text.Details</p>
+    <dl>
+        <dt>@labels.Controller</dt><dd>@Options.ControllerName</dd>
+        <dt>@labels.Contact</dt><dd>@Options.Contact</dd>
+        <dt>@labels.Purpose</dt><dd>@fixedText.Purpose</dd>
+        <dt>@labels.LegalBasis</dt><dd>@fixedText.LegalBasis</dd>
+        <dt>@labels.Hosting</dt><dd>@Options.EffectiveHostingDescription</dd>
+        <dt>@labels.DetailedRetention</dt><dd>@Options.DetailedRetentionDays</dd>
+        <dt>@labels.SessionRetention</dt><dd>@Options.SessionRetentionDays</dd>
+        <dt>@labels.AnonymousAggregates</dt><dd>@Options.AggregateRetentionMonths</dd>
+    </dl>
+    @if (Options.DeclareTechnicalTelemetry)
+    {
+        <section id="technical-telemetry">
+            <h2>@telemetry.Title</h2>
+            <p>@telemetry.Intro</p>
+            <dl>
+                <dt>@telemetry.Retention</dt><dd>@fixedText.TelemetryRetention</dd>
+                <dt>@labels.Hosting</dt><dd>@Options.EffectiveHostingDescription</dd>
+            </dl>
+        </section>
+    }
+    @if (Options.IsPrivacyNoticeServed)
+    {
+        <p><a href="/privacy">@PrivacyNoticeTranslations.Current.Title</a></p>
+    }
+    <p><small>@labels.NoticeVersion: @Options.PrivacyNoticeVersion</small></p>
+    @if (OptedOut)
+    {
+        <p role="status">@text.Confirmed</p>
+    }
+    else
+    {
+        @* An explicit action, the address of this request: the HTML renderer would otherwise ask a
+           NavigationManager, which an MVC host registers but never initializes outside a Blazor request. *@
+        <form method="post" action="@FormAction">
+            @if (Antiforgery is { RequestToken: { } token })
+            {
+                <input name="@Antiforgery.FormFieldName" type="hidden" value="@token" />
+            }
+            <button type="submit">@text.OptOut</button>
+        </form>
+    }
+</main>
+</body>
+</html>
+

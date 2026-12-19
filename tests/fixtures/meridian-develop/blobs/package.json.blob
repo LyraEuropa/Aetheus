@@ -1,0 +1,19 @@
+{
+  "name": "meridian-quality-toolchain",
+  "version": "1.0.0",
+  "private": true,
+  "license": "EUPL-1.2",
+  "scripts": {
+    "lint": "eslint src/Meridian.Front/wwwroot/js/**/*.js",
+    "duplication": "jscpd . --reporters json --output .analysis-duplication"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "eslint": "10.14.0",
+    "globals": "17.14.0",
+    "jscpd": "5.4.3"
+  },
+  "overrides": {
+    "minimatch": "11.0.5"
+  }
+}

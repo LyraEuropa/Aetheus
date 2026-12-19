@@ -1,0 +1,172 @@
+# =============================================================================
+# Dockerfile - Aetheus Backend (.NET 11 Web API)
+# Carries no agent (ADR-062): the agent release is built and published by .pipeline/aetheus-agent.yaml
+# (deploy/docker/Dockerfile.agent-release) and served from the backend's artifact store.
+# =============================================================================
+# syntax=docker/dockerfile:1.7
+ARG APP_VERSION=0.0.0
+ARG CACHE_COHORT=shared
+
+FROM mcr.microsoft.com/dotnet/sdk:11.0.101@sha256:6a14ece77c00a311b43289dd63ba7ae5aec70242374648fb9c32e629a1434f7d AS build-source
+ARG CACHE_COHORT
+WORKDIR /src
+
+# Persist NuGet cache across builds (BuildKit). Massively speeds up incremental
+# builds where only source files change.
+ENV NUGET_PACKAGES=/root/.nuget/packages \
+    DOTNET_NOLOGO=1 \
+    DOTNET_CLI_TELEMETRY_OPTOUT=1
+
+COPY Directory.Build.props .
+COPY Directory.Build.targets .
+COPY Directory.Packages.props .
+COPY NuGet.config .
+COPY scanner-manifest.json /scanner-manifest.json
+COPY .aetheus/security-rules/opengrep/ /.aetheus/security-rules/opengrep/
+COPY src/Aetheus.Shared/Aetheus.Shared.csproj Aetheus.Shared/
+COPY src/Aetheus.Analyzers/Aetheus.Analyzers.csproj Aetheus.Analyzers/
+COPY src/Aetheus.Telemetry/Aetheus.Telemetry.csproj Aetheus.Telemetry/
+COPY src/Aetheus.Back/Aetheus.Back.csproj Aetheus.Back/
+
+# Single combined restore: -r linux-x64 covers both the runtime publish of
+# Aetheus.Back and the EF migrations bundle (also linux-x64).
+#
+# This layer WARMS the cache; it is deliberately no longer the only restore. Its result lives in two
+# stores with independent lifetimes: `project.assets.json` in the image layer, the packages it points
+# at in the `nuget-*` cache mount. `docker buildx prune` (the agent's bounded storage maintenance)
+# reclaims mount records and layer records separately, so the small, recently-used restore layer can
+# survive a sweep that empties the large package mount. A later `--no-restore` publish then reads an
+# assets file whose packages are gone and fails with NETSDK1064 - which is exactly what happened on
+# mirror run 1102, 36 minutes after run 1098 built the SAME commit successfully. The publishes below
+# therefore restore in their own layer, so a reclaimed mount is refilled instead of failing a build.
+RUN --mount=type=cache,id=nuget-${CACHE_COHORT},target=/root/.nuget/packages,sharing=locked \
+    dotnet restore Aetheus.Back/Aetheus.Back.csproj -r linux-x64
+
+# Install the EF tool BEFORE copying sources: source-only rebuilds keep this
+# layer cached instead of re-downloading the tool on every deploy.
+RUN --mount=type=cache,id=nuget-${CACHE_COHORT},target=/root/.nuget/packages,sharing=locked \
+    dotnet tool install --global dotnet-ef --version 11.0.1
+ENV PATH="${PATH}:/root/.dotnet/tools"
+
+ARG APP_VERSION
+ARG SOURCE_COMMIT
+
+# The backend publish is NOT built here any more. The pipeline has already compiled the whole
+# solution in Release before this image is built, and rebuilding the same sources from a cold obj/
+# inside the container cost 88.6 s (measured 2026-09-07). scripts/publish-application.sh
+# produces it on the host, into .pipeline-publish/backend/, and it is copied in below.
+#
+# The EF migrations bundle stays here, deliberately. `dotnet ef migrations bundle --runtime linux-x64
+# --self-contained` emits an apphost for the BUILD host's operating system, so producing it on a
+# Windows host writes a PE executable this Linux image copies, chmods and then fails to run with no
+# output at all. Built in this container, the answer no longer depends on who ran the pipeline.
+FROM build-source AS ef-bundle
+COPY src/Aetheus.Shared/ Aetheus.Shared/
+COPY src/Aetheus.Analyzers/ Aetheus.Analyzers/
+COPY src/Aetheus.Telemetry/ Aetheus.Telemetry/
+COPY src/Aetheus.Back/ Aetheus.Back/
+COPY deploy/pipelines/toto-conformance-fixture/ /deploy/pipelines/toto-conformance-fixture/
+COPY deploy/pipelines/toto-vulnerable-fixture/ /deploy/pipelines/toto-vulnerable-fixture/
+COPY deploy/pipelines/toto-*.yaml /deploy/pipelines/
+COPY deploy/pipeline-templates/*.yaml /deploy/pipeline-templates/
+COPY deploy/pipeline-templates/generic/*.yaml /deploy/pipeline-templates/generic/
+# Pass the non-routable placeholder directly to the design-time factory. Arguments after
+# `--` are forwarded by dotnet-ef to IDesignTimeDbContextFactory, avoiding environment
+# propagation differences between Docker engines. This value is never used at runtime.
+#
+# Two RUNs, so the `nuget-*` cache mount is held exclusively (sharing=locked) for the restore only.
+# The bundle used to run in one locked RUN: it waited behind every other locked publish of this file
+# (then the agents and aetheus-fn, built here until ADR-062) and then held the mount, and so blocked them, for its whole compile and
+# publish (run 3093: layer ef-bundle 9 min 14 s counting the wait; locally 258 s of which 89 s waiting).
+# The restore belongs to the first RUN because `dotnet ef` builds the project from the assets file the
+# cached restore layer left behind, and never re-downloads a package the buildx cache mount no longer
+# holds. Mirror run 1104 proved the split exactly: the combined restore came back `#28 CACHED` and
+# this stage still failed with NETSDK1064 on Microsoft.AspNetCore.OpenApi.
+# The restore passes SelfContained=true, like the build and the bundle after it, so the runtime pack is
+# downloaded under the lock and the assets file is the one they use. The second RUN mounts the same
+# cache shared, and its own `dotnet build` restores again (a no-op while the packages are there, a
+# refill when a storage sweep emptied the mount between the two RUNs), so it cannot fail with
+# NETSDK1064 either.
+#
+# One compile of Aetheus.Back, not two. `dotnet ef migrations bundle` used to build the project in Debug
+# for its design-time model discovery, then `dotnet publish` its generated efbundle.csproj, whose project
+# reference compiled Aetheus.Back and its three project references again in Release (measured locally:
+# 52 s and 48 s). Aetheus.Back is built once here in Release for linux-x64, the output dotnet-ef then
+# inspects (--no-build --configuration Release) and the one the bundle's publish finds up to date.
+# The bundle still comes from this Linux container, still self-contained linux-x64, still carries the
+# same migrations; only the second compile is gone.
+# RunAnalyzers=false: this compile only feeds the bundle, and the analyzers' verdict belongs to the
+# CI Compile stage. Skipping them halves the compile (28 s -> 14 s for Aetheus.Back, measured locally
+# on 2026-09-13) and leaves the assemblies byte-identical (same sha256); source generators still run.
+# dotnet-ef forwards no MSBuild property, so it is set as an environment variable MSBuild reads (the
+# bundle's publish inherits it as well).
+RUN --mount=type=cache,id=nuget-${CACHE_COHORT},target=/root/.nuget/packages,sharing=locked \
+    dotnet restore Aetheus.Back/Aetheus.Back.csproj -r linux-x64 -p:SelfContained=true
+RUN --mount=type=cache,id=nuget-${CACHE_COHORT},target=/root/.nuget/packages,sharing=shared \
+    export RunAnalyzers=false \
+    && dotnet build Aetheus.Back/Aetheus.Back.csproj -c Release -r linux-x64 --self-contained \
+    && dotnet-ef migrations bundle \
+        --project Aetheus.Back/Aetheus.Back.csproj \
+        --startup-project Aetheus.Back/Aetheus.Back.csproj \
+        --configuration Release \
+        --no-build \
+        --runtime linux-x64 \
+        --self-contained \
+        --force \
+        -o /app/efbundle \
+        -- \
+        --design-connection "Host=localhost;Database=aetheus_design;Username=build"
+
+# Not part of the image. The release-fast pipelines and the CI packaging step build THIS target while the
+# frontend host publish runs, so the slowest image input (the EF bundle, which does not read
+# .pipeline-publish/) is already in the builder's cache when the full build starts. It only gathers
+# the outputs of stages the image already builds, so warming it changes nothing the image contains.
+# It must stay above `runtime`: a bare build takes the LAST stage of the file as its target.
+FROM scratch AS release-inputs-warm
+COPY --from=ef-bundle /app/efbundle /efbundle
+
+FROM mcr.microsoft.com/dotnet/aspnet:11.0.1@sha256:ec42ae2b180bd5ac1bb71d9aa746edacde13428a75ebc4d859917742a63edc30 AS runtime
+WORKDIR /app
+
+# Installs reusable runtime dependencies before copying build output, including curl for health
+# checks and the OpenSSL, apt (CVE-2026-109518) and glibc (CVE-2026-136270, libc6, libc-bin and
+# libc-gconv-modules-extra fixed in 2.43-2ubuntu2.8) security packages. See docs/self-deploy-guide.md.
+# The base image ships Canonical's Pebble (/usr/bin/pebble, a Go binary outside dpkg, so apt cannot update
+# it) that nothing here runs; removing it removes its Go stdlib CVEs from the image (recette R-42).
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libgssapi-krb5-2 git openssl libssl3t64 curl apt libapt-pkg7.0 \
+        libc6 libc-bin libc-gconv-modules-extra \
+    && rm -rf /var/lib/apt/lists/* \
+    && rm -f /usr/bin/pebble
+
+# Every named-volume mount point must exist app-owned in the image, otherwise a
+# fresh volume materializes root-owned and the first write fails under USER app.
+# Binaries copied below stay root-owned (read-only for the app user) on purpose;
+# only logs/ and data/ are writable.
+RUN mkdir -p /app/logs /app/data/git-repos /app/data/dp-keys /app/data/artifacts /app/data/packages \
+    && chown -R app:app /app/logs /app/data
+
+COPY .pipeline-publish/backend/ .
+COPY --from=ef-bundle /app/efbundle ./efbundle
+COPY deploy/docker/entrypoint-back.sh ./entrypoint-back.sh
+# The host publish is what this image now IS, so its absence must stop the build rather than produce
+# an image with no application in it. The agent series file (ADR-062) is what the QA and production
+# pipelines read to restore the agent release this backend adopts.
+RUN test -s /app/Aetheus.Back.dll && test -s /app/efbundle && test -s /app/aetheus-agent-version-prefix
+
+RUN sed -i 's/\r//' /app/entrypoint-back.sh \
+    && chmod 0755 /app/entrypoint-back.sh /app/efbundle \
+    # The build agent's restrictive umask can leave published files mode 0600 (root-only), so the
+    # non-root `app` user cannot even READ appsettings.json / the assemblies ("Access to the path is
+    # denied"). Enforce the intended "root-owned, world-readable" state: read for files, traverse for
+    # dirs, no write added.
+    && chmod -R a+rX /app
+
+EXPOSE 8080
+
+USER app
+
+# Invoke via `sh` explicitly rather than exec'ing the script directly: the shell only needs READ on
+# the file (not the execute bit), which sidesteps the "cannot open: Permission denied" the exec-form
+# entrypoint hit under USER app on the QA/deploy stack.
+ENTRYPOINT ["/bin/sh", "/app/entrypoint-back.sh"]

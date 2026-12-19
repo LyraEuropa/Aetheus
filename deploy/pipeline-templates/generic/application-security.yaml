@@ -1,0 +1,403 @@
+# SPDX-License-Identifier: EUPL-1.2
+# Static security evidence for a repository in any language, graded on one versioned scale.
+#
+# Every scanner is the platform's own, pinned in the scanner manifest: nothing is required in the
+# repository. Gitleaks reads .gitleaks.toml at the root of the repository when it has one, and its
+# built-in rules otherwise (recette R3-63). The four scans are independent, so they share a stage; the
+# grade reads all four and sits in the stage after them (ADR-012: the steps of a stage run together).
+# Image scanning needs images this template cannot know how to build: a project that ships containers
+# adds its own stage in its pipeline.
+# Its stages follow the platform's own security pipeline (ADR-054): checkout, proof that the checkout is
+# the requested immutable revision, the CI manifest restored (which makes the restore refuse a payload
+# built from another commit), the scans, the grade.
+name: application-security-template
+trigger: manual
+parameters:
+  # ADR-065 (PLAN-002): where every stage runs. On windows the scanners run in the same Linux containers (OpenGrep's
+  # verified binary included) through the agent's Docker, so the findings are the same; a Windows agent that does not
+  # report Docker is refused at placement. Its POSIX steps have "(Windows)" twins run by Git for Windows' bash.
+  - name: agentOs
+    display_name: Agent system
+    display_name_fr: Système de l'agent
+    type: choice
+    allowed_values: [any, linux, windows]
+    default: any
+    advanced: true
+    description: The system of the agent every stage runs on. windows runs the scanners in Linux containers of the agent's Docker (ADR-065). any (the default, O-34) names no system, so each stage goes to an online agent that can take it, Linux or Windows, by the fair choice, and a stage that needs Docker goes to an agent that reports it.
+    description_fr: Le système de l'agent sur lequel tournent toutes les étapes. windows lance les scanners dans des conteneurs Linux du Docker de l'agent (ADR-065). any (le défaut, O-34) ne nomme aucun système, donc chaque étape va à un agent en ligne qui peut la faire, Linux ou Windows, par le choix équitable, et une étape qui demande Docker va à un agent qui l'annonce.
+variables:
+  APPLICATION_CI_PIPELINE: application-ci
+  # D18-24f: the runtime manifests of a desktop application are in the payload of its Windows CI (the one that publishes the
+  # head and builds the setup). A project with one CI pipeline leaves this as it is and reads them from its CI.
+  APPLICATION_WINDOWS_CI_PIPELINE: "$(APPLICATION_CI_PIPELINE)"
+  # "true" when the CI payload carries container images: turns on the image restore and the .NET runtime
+  # CVE check. APPLICATION_IMAGE_ARCHIVES lists the .tar.gz archives as the delivery contract names them,
+  # APPLICATION_IMAGE_TARS the same archives once unpacked (.tar), both separated by spaces.
+  APPLICATION_HAS_IMAGES: "false"
+  APPLICATION_IMAGE_ARCHIVES: ""
+  APPLICATION_IMAGE_TARS: ""
+  # "true" when the CI builds a desktop setup (application-ci, APPLICATION_DESKTOP_PROJECT): turns on the .NET runtime
+  # check of the published desktop application (stages "Restore desktop runtime manifests" and after).
+  APPLICATION_HAS_DESKTOP_INSTALLER: "false"
+  # Published by the Find JavaScript lockfiles stage.
+  APPLICATION_HAS_JAVASCRIPT_LOCKFILES: "false"
+
+stages:
+  - name: Checkout
+    group: Security
+    execution_role: build
+    os: "${{ parameters.agentOs }}"
+    steps:
+      - name: Check out the exact source
+        checkout: true
+
+  # After the checkout, in its own stage: the steps of one stage are concurrent.
+  - name: Verify source
+    group: Security
+    execution_role: build
+    os: "${{ parameters.agentOs }}"
+    depends_on: [Checkout]
+    steps:
+      - name: Verify immutable source
+        type: aetheus
+        function: verify-immutable-source
+        timeout_seconds: 600
+
+  - name: Restore CI manifest
+    group: Security
+    execution_role: build
+    os: "${{ parameters.agentOs }}"
+    depends_on: [Verify source]
+    steps:
+      - name: Restore exact CI artifact manifest
+        type: restore-artifacts
+        artifact: ArtifactManifest-artifacts
+        artifact_source_pipeline: "$(APPLICATION_CI_PIPELINE)"
+        timeout_seconds: 300
+
+  # The JavaScript dependency scan below reads npm, Yarn, pnpm and Bun lockfiles, and OSV-Scanner exits with an
+  # error when the checkout holds none (a .NET-only repository, say), so the scan runs only when one exists. The
+  # exclusions are the scanner's own (the checkout's .git, node_modules and the platform's work directories).
+  - name: Find JavaScript lockfiles
+    group: Security
+    execution_role: build
+    os: "${{ parameters.agentOs }}"
+    depends_on: [Verify source]
+    steps:
+      - name: Look for JavaScript lockfiles
+        condition: "ne(variables['AGENT_PLATFORM'], 'Windows')"
+        working_directory: "$(WORKSPACE)"
+        outputs: [APPLICATION_HAS_JAVASCRIPT_LOCKFILES]
+        shell: |
+          set -eu
+          if find . \( -path ./.git -o -path ./.claude -o -path ./.Codex -o -path ./.artifacts -o -path ./.pipeline-artifacts -o -name node_modules \) -prune \
+            -o -type f \( -name package-lock.json -o -name yarn.lock -o -name pnpm-lock.yaml -o -name bun.lock \) -print -quit | grep -q .; then
+            echo "##aetheus[setvariable name=APPLICATION_HAS_JAVASCRIPT_LOCKFILES]true"
+          else
+            echo "No npm, Yarn, pnpm or Bun lockfile in the checkout: the JavaScript dependency scan is skipped."
+            echo "##aetheus[setvariable name=APPLICATION_HAS_JAVASCRIPT_LOCKFILES]false"
+          fi
+        timeout_seconds: 60
+      # ADR-065: the same commands, written into a file and run by Git for Windows' bash (the twin pattern of ADR-064).
+      - name: Look for JavaScript lockfiles (Windows)
+        condition: "eq(variables['AGENT_PLATFORM'], 'Windows')"
+        working_directory: "$(WORKSPACE)"
+        outputs: [APPLICATION_HAS_JAVASCRIPT_LOCKFILES]
+        shell: |
+          $ErrorActionPreference = 'Stop'
+          $bash = Join-Path $env:ProgramFiles 'Git\bin\bash.exe'
+          if (-not (Test-Path -LiteralPath $bash)) { throw 'Git for Windows is not installed on this agent: the Windows steps of this template run their POSIX commands in its bash (ADR-064).' }
+          $script = Join-Path ([System.IO.Path]::GetTempPath()) ('pipeline-step-' + [guid]::NewGuid().ToString('N') + '.sh')
+          [System.IO.File]::WriteAllText($script, @'
+          set -eu
+          if find . \( -path ./.git -o -path ./.claude -o -path ./.Codex -o -path ./.artifacts -o -path ./.pipeline-artifacts -o -name node_modules \) -prune \
+            -o -type f \( -name package-lock.json -o -name yarn.lock -o -name pnpm-lock.yaml -o -name bun.lock \) -print -quit | grep -q .; then
+            echo "##aetheus[setvariable name=APPLICATION_HAS_JAVASCRIPT_LOCKFILES]true"
+          else
+            echo "No npm, Yarn, pnpm or Bun lockfile in the checkout: the JavaScript dependency scan is skipped."
+            echo "##aetheus[setvariable name=APPLICATION_HAS_JAVASCRIPT_LOCKFILES]false"
+          fi
+          '@)
+          $ErrorActionPreference = 'Continue'
+          & $bash -eu ($script -replace '\\', '/')
+          $status = $LASTEXITCODE
+          Remove-Item -LiteralPath $script -Force
+          exit $status
+        timeout_seconds: 60
+
+  - name: Scan source
+    group: Security
+    execution_role: build
+    os: "${{ parameters.agentOs }}"
+    depends_on: [Restore CI manifest, Find JavaScript lockfiles]
+    steps:
+      - name: Scan secrets
+        type: scanner
+        scanner: gitleaks
+        timeout_seconds: 600
+      - name: Scan code (SAST)
+        type: scanner
+        scanner: opengrep
+        retry_count: 1
+        timeout_seconds: 1200
+      - name: Scan dependencies
+        type: scanner
+        scanner: trivy-dependencies
+        retry_count: 1
+        timeout_seconds: 1200
+      # A second, independent source for the JavaScript dependencies (recette R-2): OSV-Scanner walks the checkout for
+      # every npm, Yarn, pnpm and Bun lockfile and asks OSV.dev, while Trivy answers from its own database. Its report
+      # is a producer of the gate (key osv-javascript).
+      - name: Scan JavaScript dependencies
+        condition: "eq(variables['APPLICATION_HAS_JAVASCRIPT_LOCKFILES'], 'true')"
+        type: scanner
+        scanner: osv-javascript
+        retry_count: 1
+        timeout_seconds: 900
+      - name: Scan IaC
+        type: scanner
+        scanner: trivy-iac
+        timeout_seconds: 900
+
+  # Image evidence, only for a project whose CI payload carries container images (APPLICATION_HAS_IMAGES
+  # set to "true" together with the two archive lists above; a project without images skips every stage
+  # below and fails nothing). Trivy answers from GitHub advisories, which lag Microsoft's release metadata
+  # (recette R-3, R-5): the .NET runtime check compares the runtime each image ships with the metadata of
+  # its channel and fails when that metadata cannot be read, never passing silently. An image without a
+  # .NET runtime pack is a valid empty result, so a non-.NET project that ships images does not fail. The
+  # image scans themselves stay the project's own stages (this template cannot know the image names).
+  - name: Restore images
+    group: Security
+    execution_role: build
+    os: "${{ parameters.agentOs }}"
+    depends_on: [Scan source]
+    condition: "eq(variables['APPLICATION_HAS_IMAGES'], 'true')"
+    steps:
+      - name: Restore exact CI image archive
+        type: restore-artifacts
+        artifact: ApplicationPayload-artifacts
+        artifact_source_pipeline: "$(APPLICATION_CI_PIPELINE)"
+        target_directory: .security-image-input
+        timeout_seconds: 1800
+
+  - name: Unpack images
+    group: Security
+    execution_role: build
+    os: "${{ parameters.agentOs }}"
+    depends_on: [Restore images]
+    condition: "eq(variables['APPLICATION_HAS_IMAGES'], 'true')"
+    steps:
+      - name: Verify exact CI image provenance and prepare immutable images
+        type: aetheus
+        function: prepare-image-inputs
+        with:
+          images: "$(APPLICATION_IMAGE_ARCHIVES)"
+        timeout_seconds: 2400
+
+  - name: Check .NET runtime
+    group: Security
+    execution_role: build
+    os: "${{ parameters.agentOs }}"
+    depends_on: [Unpack images]
+    condition: "eq(variables['APPLICATION_HAS_IMAGES'], 'true')"
+    steps:
+      - name: Compare the image .NET runtimes with the Microsoft security releases
+        type: aetheus
+        function: scan-dotnet-runtime-cve
+        with:
+          images: "$(APPLICATION_IMAGE_TARS)"
+          output: analysis/dotnet-runtime-cve.sarif
+        timeout_seconds: 300
+
+  - name: Publish .NET runtime findings
+    group: Security
+    execution_role: build
+    os: "${{ parameters.agentOs }}"
+    depends_on: [Check .NET runtime]
+    condition: "eq(variables['APPLICATION_HAS_IMAGES'], 'true')"
+    steps:
+      - name: Publish the .NET runtime CVE findings
+        type: lint
+        analysis_category: container
+        target_files:
+          - analysis/dotnet-runtime-cve.sarif
+        timeout_seconds: 120
+
+  # Desktop runtime evidence (user decision 2026-12-13, .NET MAUI desktop applications): a self-contained desktop
+  # application ships its .NET runtime inside its setup, where neither an image check nor the dependency scan of the
+  # source sees it. Only for a project whose CI builds a desktop setup (application-ci, APPLICATION_DESKTOP_PROJECT) and
+  # whose security pipeline sets APPLICATION_HAS_DESKTOP_INSTALLER to "true": the payload is restored, and the dependency
+  # manifests of the published application (installer/runtime/*.deps.json) go through the same .NET runtime check as an
+  # image, its findings published in the same category. A payload without those manifests fails the check, never passes.
+  - name: Restore desktop runtime manifests
+    group: Security
+    execution_role: build
+    os: "${{ parameters.agentOs }}"
+    depends_on: [Scan source]
+    condition: "eq(variables['APPLICATION_HAS_DESKTOP_INSTALLER'], 'true')"
+    steps:
+      - name: Restore exact CI desktop payload
+        type: restore-artifacts
+        artifact: ApplicationPayload-artifacts
+        artifact_source_pipeline: "$(APPLICATION_WINDOWS_CI_PIPELINE)"
+        target_directory: .security-desktop-input
+        timeout_seconds: 1800
+
+  - name: Check desktop .NET runtime
+    group: Security
+    execution_role: build
+    os: "${{ parameters.agentOs }}"
+    depends_on: [Restore desktop runtime manifests]
+    condition: "eq(variables['APPLICATION_HAS_DESKTOP_INSTALLER'], 'true')"
+    steps:
+      - name: Compare the desktop application's .NET runtime with the Microsoft security releases
+        type: aetheus
+        function: scan-dotnet-runtime-cve
+        with:
+          deps_directory: .security-desktop-input/.pipeline-artifacts/installer/runtime
+          output: analysis/dotnet-desktop-runtime-cve.sarif
+        timeout_seconds: 300
+
+  - name: Publish desktop .NET runtime findings
+    group: Security
+    execution_role: build
+    os: "${{ parameters.agentOs }}"
+    depends_on: [Check desktop .NET runtime]
+    condition: "eq(variables['APPLICATION_HAS_DESKTOP_INSTALLER'], 'true')"
+    steps:
+      - name: Publish the desktop .NET runtime CVE findings
+        type: lint
+        analysis_category: container
+        target_files:
+          - analysis/dotnet-desktop-runtime-cve.sarif
+        timeout_seconds: 120
+
+  - name: Remove desktop analysis material
+    group: Security
+    execution_role: build
+    os: "${{ parameters.agentOs }}"
+    depends_on: [Publish desktop .NET runtime findings]
+    condition: "eq(variables['APPLICATION_HAS_DESKTOP_INSTALLER'], 'true')"
+    steps:
+      - name: Remove desktop analysis material
+        condition: "ne(variables['AGENT_PLATFORM'], 'Windows')"
+        working_directory: "$(WORKSPACE)"
+        shell: rm -rf .security-desktop-input
+      - name: Remove desktop analysis material (Windows)
+        condition: "eq(variables['AGENT_PLATFORM'], 'Windows')"
+        working_directory: "$(WORKSPACE)"
+        shell: |
+          $ErrorActionPreference = 'Stop'
+          $bash = Join-Path $env:ProgramFiles 'Git\bin\bash.exe'
+          if (-not (Test-Path -LiteralPath $bash)) { throw 'Git for Windows is not installed on this agent: the Windows steps of this template run their POSIX commands in its bash (ADR-064).' }
+          $script = Join-Path ([System.IO.Path]::GetTempPath()) ('pipeline-step-' + [guid]::NewGuid().ToString('N') + '.sh')
+          [System.IO.File]::WriteAllText($script, @'
+          rm -rf .security-desktop-input
+          '@)
+          $ErrorActionPreference = 'Continue'
+          & $bash -eu ($script -replace '\\', '/')
+          $status = $LASTEXITCODE
+          Remove-Item -LiteralPath $script -Force
+          exit $status
+
+  # Clean the image inputs only in a dependent stage because sibling steps may still be reading them.
+  - name: Remove bounded analysis material
+    group: Security
+    execution_role: build
+    os: "${{ parameters.agentOs }}"
+    depends_on: [Publish .NET runtime findings]
+    condition: "eq(variables['APPLICATION_HAS_IMAGES'], 'true')"
+    steps:
+      - name: Remove bounded analysis material
+        condition: "ne(variables['AGENT_PLATFORM'], 'Windows')"
+        working_directory: "$(WORKSPACE)"
+        shell: rm -rf .analysis-image .security-image-input
+      # ADR-065: the same commands, written into a file and run by Git for Windows' bash (the twin pattern of ADR-064).
+      - name: Remove bounded analysis material (Windows)
+        condition: "eq(variables['AGENT_PLATFORM'], 'Windows')"
+        working_directory: "$(WORKSPACE)"
+        shell: |
+          $ErrorActionPreference = 'Stop'
+          $bash = Join-Path $env:ProgramFiles 'Git\bin\bash.exe'
+          if (-not (Test-Path -LiteralPath $bash)) { throw 'Git for Windows is not installed on this agent: the Windows steps of this template run their POSIX commands in its bash (ADR-064).' }
+          $script = Join-Path ([System.IO.Path]::GetTempPath()) ('pipeline-step-' + [guid]::NewGuid().ToString('N') + '.sh')
+          [System.IO.File]::WriteAllText($script, @'
+          rm -rf .analysis-image .security-image-input
+          '@)
+          $ErrorActionPreference = 'Continue'
+          & $bash -eu ($script -replace '\\', '/')
+          $status = $LASTEXITCODE
+          Remove-Item -LiteralPath $script -Force
+          exit $status
+
+  # The generic grade counts open findings, never weighted (owner decision of 2026-10-17, ADR-030
+  # amendment of that date): a project that wants the weighted score overrides this step in its own
+  # pipeline. Every rule is required, so the domain always has a grade (owner decision of 2026-10-25,
+  # recette R-73 and R-74, ADR-030 amendment of that date): no open finding is an A, the first one costs
+  # the A whatever its severity (one rule per severity, so the lines add up to the findings of the run), and
+  # the grade falls with the severity, never to an E: info, low and medium (B up to 5, C from 6, never
+  # worse), high (a D from the first one, whatever the count), critical (F). A rule that stops its
+  # thresholds leaves the grade beyond the last one at the next grade. Every ladder is nevertheless written to its
+  # fifth threshold, with 1000000 for the ones that stop (the grade they keep): the production backend of the platform
+  # refused a ladder that stops short, and with it the whole grading of the pipeline (2026-10-27).
+  - name: Grade security
+    group: Security
+    execution_role: build
+    os: "${{ parameters.agentOs }}"
+    depends_on: [Scan source, Remove bounded analysis material, Remove desktop analysis material]
+    steps:
+      - name: Publish summaries and calculate the versioned security grade
+        type: analysis-gate
+        analysis_scope: security
+        analysis_grading:
+          version: 1
+          minimum_grade: F
+          required_domains:
+            - security
+          rules:
+            - key: grade.security.critical
+              domain: security
+              severity: critical
+              direction: lower-is-better
+              a: 0
+              b: 0
+              c: 0
+              d: 0
+              e: 0
+            - key: grade.security.high
+              domain: security
+              severity: high
+              direction: lower-is-better
+              a: 0
+              b: 0
+              c: 0
+              d: 1000000
+              e: 1000000
+            - key: grade.security.medium
+              domain: security
+              severity: medium
+              direction: lower-is-better
+              a: 0
+              b: 5
+              c: 1000000
+              d: 1000000
+              e: 1000000
+            - key: grade.security.low
+              domain: security
+              severity: low
+              direction: lower-is-better
+              a: 0
+              b: 5
+              c: 1000000
+              d: 1000000
+              e: 1000000
+            - key: grade.security.info
+              domain: security
+              severity: info
+              direction: lower-is-better
+              a: 0
+              b: 5
+              c: 1000000
+              d: 1000000
+              e: 1000000
+        timeout_seconds: 300

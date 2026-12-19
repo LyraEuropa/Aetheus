@@ -1,0 +1,81 @@
+@* SPDX-License-Identifier: EUPL-1.2 *@
+@namespace Aetheus.Front.Components.Shared
+@inherits AppWebAnalyticsSummaryViewBase
+@using Aetheus.Front.Resources
+@using Microsoft.Extensions.Localization
+
+@if (_loading)
+{
+    <ZoneVeil />
+}
+else if (_loadFailed)
+{
+    <OmniStack Orientation="OmniOrientation.Vertical" Gap="OmniSpacing.Medium" Align="OmniAlignment.Start">
+        <OmniAlert Severity="OmniSeverity.Danger">@L["LoadFailed"]</OmniAlert>
+        <OmniButton Variant="OmniButtonVariant.Secondary" OnClick="@RetryAsync"><Icon><OmniIcon Name="OmniIconName.Refresh" /></Icon><ChildContent><span>@L["Retry"]</span></ChildContent></OmniButton>
+    </OmniStack>
+}
+else if (_summary is null)
+{
+    <EmptyState Icon="groups" Title="@L["NoWebAnalyticsDataYet"]" />
+}
+else
+{
+    <OmniStack Orientation="OmniOrientation.Vertical" Gap="OmniSpacing.Large">
+        @if (IsStale)
+        {
+            @* The last live refresh failed: the figures below are those of the previous read. *@
+            <OmniAlert Severity="OmniSeverity.Warning">@L["WebAnalyticsNotRefreshed"]</OmniAlert>
+        }
+        @* Compact tiles, a third of the row from the small breakpoint (half before). *@
+        <OmniTileGrid Columns="4">
+            @foreach (var tile in SummaryTiles)
+            {
+                <OmniStatTile Class="web-analytics-summary-tile" Value="@tile.Value" Title="@tile.Label" />
+            }
+        </OmniTileGrid>
+
+        @* Show audience storage beside its ingestion budget so the amount and limit can be
+           compared in one place. *@
+
+        @if (_summary.Daily.Count > 0)
+        {
+            @* One shared count axis that follows the days shown (a peak outside the range no longer flattens
+               the bars). Both series are columns; the visitor count is written on each bar
+               (data labels, the page views stay on the hover text to keep the labels from colliding) and the hover
+               text of a day, which a tap also opens on a phone, gives the day
+               then both counts. The points carry no Label of their own: a point Label would replace the
+               value in the data label and in the hover text, so the days are named by the category axis. *@
+            <OmniCard>
+                <OmniHeading Level="OmniHeadingLevel.H5">@L["AudienceDailyTitle"]</OmniHeading>
+                <OmniText Element="OmniTextElement.Caption" Tone="OmniTextTone.Muted" Class="omni-u-mb-sm omni-u-text-muted web-analytics-chart-caption">
+                    @L["AudienceDailyCaption"]
+                </OmniText>
+                @* Bound chart height so a long daily series remains readable without occupying an
+                   oversized card. *@
+                <OmniChart Class="web-analytics-chart" Label="@L["AudienceDailyTitle"]" Description="@L["AudienceDailyCaption"]"
+                           AspectRatio="@ChartAspectRatio" MaxHeight="@DailyChartMaxHeight" SharedTooltip="true">
+                    <ChildContent>
+                    <OmniColumnSeries Data="@DailyVisitorPoints" ColorIndex="0"
+                                      Title="@L["UniqueVisitorsPerDay"]" />
+                    <OmniColumnSeries Data="@DailyPageViewPoints" ColorIndex="1"
+                                      Title="@L["PageViewsPerDay"]" />
+                    <OmniSeriesDataLabels Data="@DailyVisitorPoints" />
+                    <OmniValueAxis Automatic="true" TickCount="5" />
+                    <OmniAxisTitle Text="@L["AudienceDailyValueAxis"]" Orientation="OmniOrientation.Vertical" />
+                    <OmniAxisTitle Text="@L["AudienceDailyCategoryAxis"]" />
+                    <OmniCategoryAxis Labels="@DailyCategoryLabels" />
+                    <OmniLegend />
+                    </ChildContent>
+                    <FooterContent>
+                        @* R-30: every day is drawn; the handles pick the days shown (the last 7 at first). *@
+                        <OmniRangeNavigator @bind-RangeStart="_rangeStart" @bind-RangeEnd="_rangeEnd" Class="web-analytics-range" />
+                    </FooterContent>
+                </OmniChart>
+            </OmniCard>
+        }
+
+        @* R-22: when each daily visitor first came and on which page. *@
+        <AppWebAnalyticsVisitorsList AppId="AppId" RefreshToken="_visitorsRefresh" />
+    </OmniStack>
+}

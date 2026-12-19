@@ -1,0 +1,29 @@
+@* SPDX-License-Identifier: EUPL-1.2 *@
+@* R15-7: the Quality tab of a server's overview: the quality and security state of its host system, the same card and
+   tables as the server's Quality page (ServerQualityOverview, one source), with the way to the full page and its findings. *@
+@if (!_loaded)
+{
+    <ZoneVeil />
+}
+else if (_loadFailed)
+{
+    <OmniAlert Severity="OmniSeverity.Danger" Class="server-overview-quality-failed">
+        @L["LoadFailed"]
+        <OmniButton Variant="OmniButtonVariant.Secondary" OnClick="@LoadAsync"><Icon><OmniIcon Name="OmniIconName.Refresh" /></Icon><ChildContent><span>@L["Retry"]</span></ChildContent></OmniButton>
+    </OmniAlert>
+}
+else if (_quality is null)
+{
+    <EmptyState Icon="shield" Title="@L["ServerQualityNoneTitle"]" Description="@L["ServerQualityNoneDescription"]" />
+}
+else
+{
+    <OmniStack Gap="OmniSpacing.Large" Class="server-overview-quality" data-testid="server-overview-quality">
+        <ServerQualityOverview Server="@_quality" OnSelectTab="@OpenQualityTab" />
+        <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Small" Wrap="true">
+            <OmniButton Variant="OmniButtonVariant.Secondary" OnClick="@(() => Nav.NavigateTo(QualityPage(null)))" Class="server-overview-quality-open">
+                <Icon><OmniIcon Name="OmniIconName.ShieldCheck" /></Icon><ChildContent><span>@L["ServerOverviewQualityOpen"]</span></ChildContent>
+            </OmniButton>
+        </OmniStack>
+    </OmniStack>
+}

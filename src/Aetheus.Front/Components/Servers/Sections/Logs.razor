@@ -1,0 +1,10 @@
+@* SPDX-License-Identifier: EUPL-1.2 *@
+@inherits ServerTaskAwareSectionBase
+@page "/servers/{Id:int}/logs"
+@layout Aetheus.Front.Layout.ServerDetailLayout
+@implements IDisposable
+@inject Microsoft.Extensions.Localization.IStringLocalizer<Aetheus.Front.Resources.AppStrings> L
+
+<PageTitle>@(Loader?.Server?.Name ?? L["Server"]) - @L["Logs"] - Aetheus</PageTitle>
+
+<Aetheus.Front.Components.Servers.ServerDetailSections.ServerLogsSection @ref="_section" ServerId="@Id" />

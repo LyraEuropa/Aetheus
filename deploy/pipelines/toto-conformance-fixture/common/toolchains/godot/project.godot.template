@@ -1,0 +1,8 @@
+; Toto Godot: the smallest Godot project the platform imports, tests and analyses (deploy/pipelines/toto-godot.yaml).
+
+config_version=5
+
+[application]
+
+config/name="Toto Godot"
+config/features=PackedStringArray("4.7")

@@ -1,0 +1,105 @@
+[Unit]
+Description=Aetheus Infrastructure Agent
+After=network-online.target aetheus-agent-read-grant.service
+Wants=network-online.target aetheus-agent-read-grant.service
+# aetheus-agent-read-grant.service gives the agent read-only ACLs on the SSH configuration it monitors
+# (docs/contracts/security.md, "Read-only host observation rights"), before every start. Wants=, not
+# Requires=: whatever it returns, the agent starts. The matching .ssh directories are bound read-only
+# into this unit's sandbox by BindReadOnlyPaths= below.
+
+[Service]
+# Type=exec - the unit is "active" as soon as the binary execs. We previously
+# used Type=notify (with .NET's AddSystemd sending READY=1), but on some hosts
+# the sd_notify signal does not reach systemd (env propagation / wrapped
+# ExecStart / NotifyAccess quirks), so systemd would kill the agent at
+# TimeoutStartSec ON EVERY START - the process worked, sent its first heartbeat,
+# then got terminated mid-work in a constant restart loop. Type=exec sidesteps
+# that entirely; the agent's actual readiness is then verified out-of-band by
+# the install script's HTTP health check. AddSystemd() stays in Program.cs for
+# clean SIGTERM handling.
+Type=exec
+User=#{AGENT_USER}#
+Group=#{AGENT_GROUP}#
+UMask=0077
+WorkingDirectory=#{INSTALL_DIR}#
+# StateDirectory: systemd creates/owns /var/lib/aetheus-agent (= $WORK_DIR) for the service user
+# on every start, and auto-adds it to ReadWritePaths under ProtectSystem=strict. Deployment targets
+# use mode 0710 solely as the ACL mask for the named aetheus-deploy traverse-only entry; other hosts
+# remain 0700. This
+# is the canonical home for the agent's credential-encryption key material
+# (/var/lib/aetheus-agent/keys, hardened 0700). LinuxCredentialProtector still migrates any
+# legacy keys from the old install-dir location on first run, so existing enrollments survive.
+StateDirectory=aetheus-agent
+StateDirectoryMode=#{STATE_DIRECTORY_MODE}#
+#{JOURNAL_GROUP_BLOCK}#
+ExecStart=#{EXEC_START}#
+Restart=always
+RestartSec=10
+TimeoutStartSec=120
+TimeoutStopSec=30
+# KillMode=mixed: sends SIGTERM to the main process only; child processes
+# (e.g. the self-update script) survive the service stop and finish their work.
+# Default 'control-group' would kill ALL processes in the cgroup, breaking updates.
+KillMode=mixed
+Environment=DOTNET_ENVIRONMENT=Production
+# Explicit PATH so pipeline steps and the Docker capability probe find tools regardless of how
+# they were installed. /snap/bin is included because snap-packaged Docker lives there and the
+# systemd default PATH omits it (a snap Docker would otherwise be invisible to the agent).
+Environment=PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/snap/bin
+
+# --- Security hardening ---
+#{NNP_BLOCK}#
+#{PROTECT_SYSTEM_BLOCK}#
+#{PROTECT_HOME_BLOCK}#
+ReadWritePaths=#{WORK_DIR}# #{INSTALL_DIR}##{READ_WRITE_PATHS_BLOCK}#
+PrivateTmp=true
+ProtectControlGroups=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectClock=true
+ProtectHostname=true
+ProtectProc=invisible
+RestrictNamespaces=true
+RestrictRealtime=true
+#{SANDBOX_PRIV_BLOCK}#
+LockPersonality=true
+RestrictAddressFamilies=#{ADDRESS_FAMILIES}#
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+# NOTE: MemoryDenyWriteExecute is intentionally NOT set - the .NET JIT needs
+# W^X-violating mappings and it would crash the runtime.
+# Phase 3 hardening: cgroup-level backstops covering the agent AND every pipeline step it spawns.
+# TasksMax caps total processes/threads (a fork bomb in a step can't exhaust the host's PID space);
+# 4096 is far above any real build's needs.
+TasksMax=4096
+# Memory backstop (incident of 2026-11-27: a compile and a deployment run side by side took the
+# 16 GB host to its last page and froze it for six hours before the kernel killed VBCSCompiler).
+# The installer derives the values from this host's MemTotal on every install and --upgrade
+# (MemoryHigh about 40 %, MemoryMax about 50 %, swap bounded), or takes --memory-high, --memory-max
+# and --memory-swap-max. Above MemoryHigh (each step's own, see Task isolation below) the kernel reclaims
+# that step's pages and slows it down; at MemoryMax the cgroup's own OOM killer ends the largest process of the cgroup within seconds,
+# the rest of the host untouched. OOMPolicy=continue keeps the agent running when that happens: the
+# killed step fails with exit 137 and the agent reports it, instead of systemd stopping the whole
+# unit and failing every run. MemoryHigh and MemorySwapMax need the unified cgroup hierarchy (v2).
+MemoryAccounting=yes
+MemoryMax=#{AGENT_MEMORY_MAX}#
+MemorySwapMax=#{AGENT_MEMORY_SWAP_MAX}#
+OOMPolicy=continue
+# Task isolation (incident of 2026-11-29: a compile in this cgroup reached its MemoryHigh, the kernel throttled every
+# thread of it, and the agent's heartbeat stalled for two hours). The unit's cgroup subtree is delegated to the agent
+# for the memory controller only: the agent moves itself into <unit>/agent and runs each step in its own
+# <unit>/task-<id> cgroup with the MemoryHigh below as memory.high, so the kernel throttles the step, never the agent.
+# MemoryMax and MemorySwapMax above still bound the agent and all its steps together; the unit itself carries no
+# MemoryHigh, which would throttle the agent with its steps. The agent cannot raise them: the unit cgroup's own limit
+# files stay root's, delegation hands it only cgroup.procs, cgroup.subtree_control and cgroup.threads. Its cgroup
+# directory is the one path of /sys/fs/cgroup left writable (ProtectControlGroups keeps the rest read-only); the "-"
+# skips it on a host without it (cgroup v1), where steps run in the agent's cgroup as before. User decision of
+# 2026-12-01: no sudoers, and no polkit rule (systemd 255 checks StartTransientUnit without the unit name, so a rule
+# letting this account run systemd-run --scope would let it start any unit as root; docs/contracts/deployment.md).
+Delegate=memory
+ReadWritePaths=-/sys/fs/cgroup/system.slice/aetheus-agent.service
+Environment=AETHEUS_TASK_MEMORY_HIGH=#{AGENT_MEMORY_HIGH}#
+
+[Install]
+WantedBy=multi-user.target

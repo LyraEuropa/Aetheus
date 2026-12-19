@@ -1,0 +1,151 @@
+@* SPDX-License-Identifier: EUPL-1.2 *@
+@* The general privacy notice (GDPR Article 13), rendered by PrivacyPageRenderer for both serving paths. *@
+@inherits PrivacyNoticeDocumentBase
+@preservewhitespace true
+@{
+    var notice = PrivacyNoticeTranslations.Current;
+    var audience = PrivacyTranslations.Current;
+    var labels = PrivacyTranslations.CurrentLabels;
+    var telemetry = PrivacyTranslations.CurrentTelemetry;
+    var fixedText = PrivacyFixedTranslations.Current;
+    var countryCode = HostingCountry.Normalize(Options.HostingProviderCountry);
+}
+<!doctype html>
+<html lang="@PrivacyTranslations.CurrentLanguage">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>@notice.Title</title>
+    <link rel="stylesheet" href="/_content/Aetheus.WebAnalytics/privacy.css" />
+</head>
+<body>
+<main>
+    <h1>@notice.Title</h1>
+    <p>@notice.Intro</p>
+
+    <section id="controller">
+        <h2>@notice.ControllerHeading</h2>
+        <dl>
+            <dt>@labels.Controller</dt><dd>@Options.ControllerName</dd>
+            <dt>@labels.Contact</dt><dd>@Options.Contact</dd>
+        </dl>
+    </section>
+
+    <section id="processing">
+        <h2>@notice.ProcessingHeading</h2>
+
+        <section id="access-logs">
+            <h3>@notice.AccessLogsTitle</h3>
+            <dl>
+                <dt>@notice.DataLabel</dt><dd>@notice.AccessLogsData</dd>
+                <dt>@labels.Purpose</dt><dd>@notice.AccessLogsPurpose</dd>
+                <dt>@labels.LegalBasis</dt><dd>@fixedText.LegalBasis</dd>
+                <dt>@notice.RetentionDaysLabel</dt><dd id="server-log-retention">@Options.ServerLogRetentionDays</dd>
+            </dl>
+        </section>
+
+        @if (MeasurementActive)
+        {
+            <section id="audience-measurement">
+                <h3>@audience.Title</h3>
+                <p>@audience.NoStorage</p>
+                <dl>
+                    <dt>@notice.DataLabel</dt><dd>@notice.AudienceData</dd>
+                    <dt>@labels.Purpose</dt><dd>@fixedText.Purpose</dd>
+                    <dt>@labels.LegalBasis</dt><dd>@fixedText.LegalBasis</dd>
+                    <dt>@notice.DetailedRetentionLabel</dt><dd id="detailed-retention">@Options.DetailedRetentionDays</dd>
+                    <dt>@notice.SessionRetentionLabel</dt><dd id="session-retention">@Options.SessionRetentionDays</dd>
+                    <dt>@notice.AggregateRetentionLabel</dt><dd id="aggregate-retention">@Options.AggregateRetentionMonths</dd>
+                </dl>
+                <p>@notice.AudienceAnonymousRecognition</p>
+                <p>@notice.AudienceSignedInRecognition</p>
+                <p>
+                    @notice.AudienceObjection
+                    @if (Options.HonorDoNotTrack)
+                    {
+                        @notice.AudienceDoNotTrack
+                    }
+                </p>
+                @if (Options.IsPrivacyPageServed)
+                {
+                    <p><a href="/privacy/audience-measurement">@notice.AudienceDetailsLink</a></p>
+                }
+            </section>
+        }
+
+        @if (Options.DeclareTechnicalTelemetry)
+        {
+            <section id="technical-telemetry">
+                <h3>@telemetry.Title</h3>
+                <p>@telemetry.Intro</p>
+                <dl>
+                    <dt>@labels.Purpose</dt><dd>@notice.TelemetryPurpose</dd>
+                    <dt>@labels.LegalBasis</dt><dd>@fixedText.LegalBasis</dd>
+                    <dt>@telemetry.Retention</dt><dd>@fixedText.TelemetryRetention</dd>
+                </dl>
+            </section>
+        }
+    </section>
+
+    <section id="recipients">
+        <h2>@notice.RecipientsHeading</h2>
+        <p>@notice.RecipientsIntro</p>
+        <dl>
+            <dt>@notice.HostingProviderLabel</dt><dd>@Options.HostingProviderName</dd>
+            <dt>@notice.CountryLabel</dt><dd>@HostingCountry.DisplayName(countryCode)</dd>
+        </dl>
+        @if (HostingCountry.IsInEuropeanEconomicArea(countryCode))
+        {
+            <p id="data-in-eea">@notice.DataInEea</p>
+        }
+        else
+        {
+            <p id="transfer">@notice.Transfer</p>
+        }
+    </section>
+
+    <section id="cookies">
+        <h2>@notice.CookiesHeading</h2>
+        @if (Cookies.Count == 0)
+        {
+            <p>@notice.NoCookies</p>
+        }
+        else
+        {
+            <p>@notice.CookiesIntro</p>
+            <table>
+                <thead>
+                    <tr><th scope="col">@notice.CookieNameLabel</th><th scope="col">@labels.Purpose</th><th scope="col">@notice.CookieLifetimeLabel</th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var cookie in Cookies)
+                    {
+                        <tr>
+                            <td><code>@cookie.Name</code></td>
+                            <td>@cookie.Purpose</td>
+                            <td>@(cookie.LifetimeDays is { } days ? days.ToString(System.Globalization.CultureInfo.InvariantCulture) : notice.CookieSession)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    </section>
+
+    <section id="rights">
+        <h2>@notice.RightsHeading</h2>
+        <p>@notice.Rights</p>
+        <p>@notice.RightsHow</p>
+        <p>@notice.Complaint</p>
+    </section>
+
+    <section id="other">
+        <h2>@notice.OtherHeading</h2>
+        <p>@notice.NoSale</p>
+        <p>@notice.NoAutomatedDecision</p>
+    </section>
+
+    <p><small>@notice.LastUpdated: @Options.PrivacyNoticeLastUpdated</small></p>
+</main>
+</body>
+</html>
+

@@ -1,0 +1,21 @@
+@* SPDX-License-Identifier: EUPL-1.2 *@
+@* Mail reinstallation explains erased resources and requires the domain or host name to be typed
+   before enabling confirmation. *@
+<OmniTemplateForm TModel="MailReinstallDialogModel" Model="@_model" OnValidSubmit="@Submit">
+    <OmniStack Gap="OmniSpacing.Medium">
+        <OmniAlert Severity="OmniSeverity.Danger" Title="@L["MailReinstallErasesTitle"]">
+            <ul class="mail-reinstall-erased">
+                <li>@L["MailReinstallErasesConfiguration"]</li>
+                <li>@L["MailReinstallErasesMailboxes"]</li>
+                <li>@L["MailReinstallErasesDkim"]</li>
+            </ul>
+        </OmniAlert>
+        <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-m-0">@L["MailReinstallAfter"]</OmniText>
+        <OmniFormField Label="@string.Format(L["MailReinstallTypeToConfirm"], Word)" For="mail-reinstall-confirmation">
+            <OmniTextBox Id="mail-reinstall-confirmation" @bind-Value="_model.Confirmation" Placeholder="@Word" />
+        </OmniFormField>
+    </OmniStack>
+    <DialogFooter OnCancel="@(() => Dialog.Close())">
+        <OmniButton Variant="OmniButtonVariant.Danger" ButtonType="OmniButtonType.Submit" Disabled="@(!Matches)"><Icon><OmniIcon Name="OmniIconName.Delete" /></Icon><ChildContent><span>@L["MailReinstallConfirm"]</span></ChildContent></OmniButton>
+    </DialogFooter>
+</OmniTemplateForm>

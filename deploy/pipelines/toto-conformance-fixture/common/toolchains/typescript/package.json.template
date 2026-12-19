@@ -1,0 +1,17 @@
+{
+  "name": "toto-typescript",
+  "version": "1.0.0",
+  "private": true,
+  "license": "EUPL-1.2",
+  "type": "module",
+  "engines": {
+    "node": ">=26"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination=artifacts/typescript-unit.xml tests/*.test.ts"
+  },
+  "devDependencies": {
+    "typescript": "7.0.2"
+  }
+}

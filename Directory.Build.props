@@ -1,0 +1,124 @@
+<Project>
+
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <!-- SemVer source of the back-front application series (assemblies, images, releases). -->
+    <VersionPrefix>1.8.0</VersionPrefix>
+    <!-- Major.minor of the agent release series (ADR-062). The agent is built, versioned and published
+         by .pipeline/aetheus-agent.yaml alone: its version is this major.minor plus that pipeline's
+         own run number (1.7.<run>), independent of the application's series above. Local builds of
+         the agent projects still carry the application version; only the agent pipeline stamps this one. -->
+    <AetheusAgentVersionPrefix>1.7.0</AetheusAgentVersionPrefix>
+    <!-- Central version for production runtime images and the browser runtime packs.
+         Server-side test hosts keep the runtime bundled with the pinned SDK. -->
+    <AetheusRuntimeImageVersion>11.0.1</AetheusRuntimeImageVersion>
+    <!-- The IL linker pack is a build tool, not a runtime target: it executes on the SDK's own
+         shared framework, so it follows the global.json FLOOR (11.0.101 bundles 11.0.1), NOT
+         AetheusRuntimeImageVersion. A newer SDK runs it by rolling forward to its own patch; the
+         reverse fails: 10.0.12 under SDK 10.0.100 made `dotnet publish` fail with NETSDK1144
+         (checked 2026-09-25, ADR-048). The two values are equal since the floor moved to 11.0.101 (2026-12-10; 11.0.100 at .NET 11 GA); before that, since 10.0.402
+         (2026-10-17, ADR-048), but they stay separate: they move for different reasons.
+         It is pinned rather than left implicit because its version is otherwise decided by
+         machine-global workload manifests and leaks into packages.lock.json, which then fails
+         locked-mode restore anywhere the manifests differ. Move it with the floor in global.json. -->
+    <AetheusLinkerPackVersion>11.0.1</AetheusLinkerPackVersion>
+    <!-- Workload set the frontend publish installs wasm-tools from (STD-WASMOPT). The WebAssembly
+         runtime served to browsers (Microsoft.NETCore.App.Runtime.Mono.browser-wasm) is chosen by the
+         installed wasm-tools manifest, not by the repository, so a host that installed the workload
+         once kept whatever runtime it had (10.0.12 on 2026-10-17 while the images ran 10.0.13).
+         Workload set 11.0.101 carries the mono toolchain manifest 11.0.101, i.e. runtime 11.0.1 =
+         AetheusRuntimeImageVersion; the Front's VerifyBrowserRuntimePack target refuses a Release
+         publish where the two differ. Not written into global.json (sdk.workloadVersion): that pin
+         makes every build of every project fail with MSB4242 until the set is installed, which on a
+         machine-wide SDK needs administrator rights. Move it with AetheusRuntimeImageVersion, to a set
+         of the floor's feature band (`dotnet workload search version`). -->
+    <AetheusWasmWorkloadVersion>11.0.101</AetheusWasmWorkloadVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <!-- The SDK adds Hot Reload packages only to Debug Blazor restores. Keep those disposable
+         development graphs under obj/ so a local ylaunch build cannot rewrite the tracked,
+         Release-canonical packages.lock.json files and make CI locked mode fail with NU1004. -->
+    <NuGetLockFilePath Condition="'$(Configuration)' != 'Release'">$(MSBuildProjectDirectory)\obj\packages.$(Configuration).lock.json</NuGetLockFilePath>
+    <RestoreLockedMode Condition="'$(CI)' == 'true'">true</RestoreLockedMode>
+    <!-- The SDK adds its local library-packs folder as an implicit restore source, past the <clear /> of
+         nuget.config. Its Microsoft.NET.Sdk.WebAssembly.Pack has another content hash than nuget.org's, so a
+         lock refresh on a developer machine wrote that hash and CI locked mode failed with NU1403 (0be2f3c1f,
+         then again after 075680933). Restore from nuget.org only, everywhere. -->
+    <DisableImplicitLibraryPacksFolder>true</DisableImplicitLibraryPacksFolder>
+    <!-- Recette 2026-10-23: OE 1.9.0 is on disk but not published on nuget.org yet, so a developer machine
+         builds against the OE sources again (like R1-57 did for 1.8): UseLocalOmniEurope defaults to true when
+         it is empty, CI is not set and the OE project exists. The OE checkout is searched in the nearest
+         ancestor directory that holds OmniEurope/OmniEurope.Blazor, so it also resolves from a worktree under
+         .claude/worktrees/<name> (a path relative to the repository root only worked from the main checkout).
+         CI and Docker builds never have that path and keep the package; -p:UseLocalOmniEurope=false forces the
+         package locally (needed to refresh the tracked lock files). The local graph has its own lock file
+         under obj/ so it never rewrites the Release-canonical ones. -->
+    <OmniEuropeBlazorRoot>$([MSBuild]::GetDirectoryNameOfFileAbove('$(MSBuildThisFileDirectory)', 'OmniEurope/OmniEurope.Blazor/src/OmniEurope.Blazor/OmniEurope.Blazor.csproj'))</OmniEuropeBlazorRoot>
+    <OmniEuropeBlazorLocalProject Condition="'$(OmniEuropeBlazorRoot)' != ''">$(OmniEuropeBlazorRoot)/OmniEurope/OmniEurope.Blazor/src/OmniEurope.Blazor/OmniEurope.Blazor.csproj</OmniEuropeBlazorLocalProject>
+    <OmniEuropeBlazorLocalAnalyzers Condition="'$(OmniEuropeBlazorRoot)' != ''">$(OmniEuropeBlazorRoot)/OmniEurope/OmniEurope.Blazor/src/OmniEurope.Blazor.Analyzers/OmniEurope.Blazor.Analyzers.csproj</OmniEuropeBlazorLocalAnalyzers>
+    <UseLocalOmniEurope Condition="'$(UseLocalOmniEurope)' == '' and '$(CI)' != 'true' and '$(OmniEuropeBlazorLocalProject)' != '' and Exists('$(OmniEuropeBlazorLocalProject)')">true</UseLocalOmniEurope>
+    <NuGetLockFilePath Condition="'$(UseLocalOmniEurope)' == 'true'">$(MSBuildProjectDirectory)\obj\packages.local-oe.$(Configuration).lock.json</NuGetLockFilePath>
+    <!-- Product conventions must fail builds, not merely disappear into warning logs. -->
+    <WarningsAsErrors>$(WarningsAsErrors);PRM001;PRM002;PRM003</WarningsAsErrors>
+    <!-- "Zero warnings at every build" (a project rule) is enforced by every Release build (CI, Docker, candidate),
+         not only by the pre-commit hook's warnaserror. NuGet vulnerability advisories (NU1901-NU1904) are no
+         exception (STD-NOSUPPRESS, O-39): a vulnerable package fails the Release build until it is updated;
+         the O-23 audit trigger reads the error lines as it reads the warnings and starts that update. -->
+    <TreatWarningsAsErrors Condition="'$(Configuration)' == 'Release'">true</TreatWarningsAsErrors>
+
+    <!-- PLAN-006 lot 6.6. The .NET analyzers ship a security category (CA2100/CA21xx injection and
+         P/Invoke, CA23xx unsafe deserialization, CA3xxx XML/XSS/SQL injection, CA5xxx weak crypto,
+         disabled certificate validation, insecure TLS) that is almost entirely OFF in the default
+         analysis mode. Those are precisely the rules worth having, so the security category alone is
+         raised to All; every other category keeps its default, because turning them all up produces
+         a thousand style findings and a gate nobody reads. -->
+    <AnalysisModeSecurity>All</AnalysisModeSecurity>
+  </PropertyGroup>
+
+  <!-- PLAN-006 lot 6.6: with -p:AetheusRoslynSarif=true, every project writes what its analyzers
+       found as SARIF 2.1, which the pipeline then publishes as findings. Off by default so a local
+       build does not litter the tree.
+
+       One file PER PROJECT, named after it: ErrorLog takes a single path, so a fixed one would have
+       every project in the solution overwrite the previous one's findings and the report would
+       describe whichever project happened to build last.
+
+       A multi-targeted project (TargetFrameworks) compiles once per framework, in parallel, and each
+       inner build has its TargetFramework as a global property: the file name carries it, otherwise
+       both compilers write the same file at once and leave it corrupt (candidate 352, CI run 3326:
+       "'a' is invalid after a single JSON value"). A single-target project gets the TargetFramework
+       set at the top of this file.
+
+       The `%2C` is a real escape, not a typo: MSBuild splits property values on commas, so a literal
+       one would truncate the value and silently drop the version selector, leaving SARIF 1.0 - which
+       the analysis parser does not read. -->
+  <PropertyGroup Condition="'$(AetheusRoslynSarif)' == 'true'">
+    <AetheusRoslynSarifDirectory>$(MSBuildThisFileDirectory)analysis/roslyn</AetheusRoslynSarifDirectory>
+    <ErrorLog>$(AetheusRoslynSarifDirectory)/$(MSBuildProjectName).$(TargetFramework).sarif%2Cversion=2.1</ErrorLog>
+  </PropertyGroup>
+
+  <!-- The compiler will not create the directory it was told to write to; it fails the build with
+       CS0016 instead. Create it before compiling rather than in the calling script, so turning the
+       property on is enough wherever the build runs. -->
+  <Target Name="AetheusEnsureRoslynSarifDirectory" BeforeTargets="CoreCompile"
+          Condition="'$(AetheusRoslynSarif)' == 'true'">
+    <MakeDir Directories="$(AetheusRoslynSarifDirectory)" />
+  </Target>
+
+  <!-- Husky.NET: auto-install git hooks on restore from the primary checkout only. Linked
+       worktrees share the primary repository's hooks configuration and cannot safely rewrite it.
+       Incremental: `dotnet tool restore` + `dotnet husky install` cost ~6 s and ran on every build;
+       they now run again only when the tool manifest changes or the installed hooks folder
+       (.husky/_, gitignored, where the stamp lives) is gone. -->
+  <Target Name="HuskyInstall" BeforeTargets="Restore;CollectPackageReferences"
+          Inputs="$(MSBuildThisFileDirectory)dotnet-tools.json"
+          Outputs="$(MSBuildThisFileDirectory).husky/_/aetheus-install.stamp"
+          Condition="'$(MSBuildProjectName)' == 'Aetheus.Back' and Exists('$(MSBuildThisFileDirectory).git/config') and '$(HUSKY)' != '0' and '$(CI)' != 'true' and '$(DOTNET_RUNNING_IN_CONTAINER)' != 'true'">
+    <Exec Command="dotnet tool restore" StandardOutputImportance="Low" StandardErrorImportance="High" />
+    <Exec Command="dotnet husky install" StandardOutputImportance="Low" StandardErrorImportance="High"
+          WorkingDirectory="$(MSBuildThisFileDirectory)" />
+    <Touch Files="$(MSBuildThisFileDirectory).husky/_/aetheus-install.stamp" AlwaysCreate="true" />
+  </Target>
+
+</Project>

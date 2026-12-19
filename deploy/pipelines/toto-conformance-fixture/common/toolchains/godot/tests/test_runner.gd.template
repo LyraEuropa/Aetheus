@@ -1,0 +1,49 @@
+extends SceneTree
+## Headless test runner of Toto Godot: godot --headless --path . -s tests/test_runner.gd
+## Prints one "== SUMMARY: <passed> passed, <failed> failed ==" line, writes a JUnit report to the path of the
+## GODOT_JUNIT_PATH environment variable when it is set, and exits 1 when a check failed or no check ran.
+
+var _cases: Array[Dictionary] = []
+
+
+func _initialize() -> void:
+	_check("normalize trims the title", TodoTitle.normalize("  write tests  ") == "write tests")
+	_check("an empty title is invalid", not TodoTitle.is_valid("   "))
+	_check("a long title is cut", TodoTitle.normalize("x".repeat(100)).length() == TodoTitle.MAX_LENGTH)
+	var list := TodoList.new()
+	_check("a valid title is added", list.add("buy bread"))
+	_check("an invalid title is refused", not list.add(""))
+	_check("the list describes its size", list.describe() == "one todo")
+	var failed := _cases.filter(func(item: Dictionary) -> bool: return not item["passed"]).size()
+	print("== SUMMARY: %d passed, %d failed ==" % [_cases.size() - failed, failed])
+	var written := _write_junit(failed)
+	quit(1 if failed > 0 or _cases.is_empty() or not written else 0)
+
+
+func _check(test_name: String, passed: bool) -> void:
+	_cases.append({"name": test_name, "passed": passed})
+	if not passed:
+		printerr("FAILED: %s" % test_name)
+
+
+func _write_junit(failed: int) -> bool:
+	var path := OS.get_environment("GODOT_JUNIT_PATH")
+	if path.is_empty():
+		return true
+	var lines: PackedStringArray = [
+		'<?xml version="1.0" encoding="UTF-8"?>',
+		'<testsuite name="toto-godot" tests="%d" failures="%d">' % [_cases.size(), failed],
+	]
+	for item in _cases:
+		var case_name: String = item["name"].xml_escape()
+		if item["passed"]:
+			lines.append('  <testcase classname="toto-godot" name="%s"/>' % case_name)
+		else:
+			lines.append('  <testcase classname="toto-godot" name="%s"><failure message="check failed"/></testcase>' % case_name)
+	lines.append("</testsuite>")
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	if file == null:
+		push_error("test runner: cannot write %s (error %d)" % [path, FileAccess.get_open_error()])
+		return false
+	file.store_string("\n".join(lines) + "\n")
+	return true

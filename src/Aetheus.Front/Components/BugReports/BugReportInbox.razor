@@ -1,0 +1,34 @@
+@* SPDX-License-Identifier: EUPL-1.2 *@
+@* A project's bug inbox: the reports its applications sent, newest first, and the keys they send them with.
+   Reserved to the project's administrators (the API refuses everybody else). *@
+<UrlSyncedTabs Class="bug-report-tabs" Slugs="@(new[] { "reports", "keys" })">
+    <Tabs>
+    <OmniTabsItem Key="reports" Title="@L["BugReports"]"><ChildContent>
+    <AetheusDataGrid @ref="_grid" FullHeight="true" Data="@_reports" TItem="BugReportSummaryDto" IsLoading="@_loading"
+        Count="@_totalCount" PageSize="@_pageSize" LoadData="@OnLoadData" EmptyText="@L["BugReportsEmptyTitle"]"
+        class="aetheus-clickable-rows" RowClick="@Open" ExportRead="@ReadExportAsync" ExportName="@L["BugReports"]" AllowColumnResize="true"
+        Virtualize="@AetheusGrid.RemoteVirtualization" VirtualizationOverscanCount="3"
+        VirtualData="@(() => new OmniDataGridResult<BugReportSummaryDto>(_reports, _totalCount))">
+        <EmptyTemplate>
+            <EmptyState Icon="bug_report" Title="@L["BugReportsEmptyTitle"]" Description="@L["BugReportsEmptyDescription"]" />
+        </EmptyTemplate>
+        <Columns>
+            <OmniDataGridColumn Frozen="true" TItem="BugReportSummaryDto" Property="ReceivedAt" Title="@L["BugReportReceivedAt"]" FormatString="{0:g}" Width="170px" SortOrder="OmniDataGridSortOrder.Descending" Filterable="true" FilterType="OmniDataGridColumnFilterType.DateRange" FilterIncludesTime="true" />
+            <OmniDataGridColumn TItem="BugReportSummaryDto" Property="AppName" Filterable="true" Title="@L["BugReportApp"]" Width="160px" />
+            <OmniDataGridColumn TItem="BugReportSummaryDto" Property="AppVersion" Filterable="true" Title="@L["BugReportVersion"]" Width="110px" />
+            <OmniDataGridColumn TItem="BugReportSummaryDto" Property="UserName" Filterable="true" Title="@L["BugReportUser"]" Width="160px" />
+            <OmniDataGridColumn TItem="BugReportSummaryDto" Property="PageUrl" Filterable="true" Truncate="true" Title="@L["BugReportPage"]" MinWidth="12rem" />
+            <OmniDataGridColumn TItem="BugReportSummaryDto" Property="Description" Filterable="true" Truncate="true" Title="@L["BugReportDescription"]" MinWidth="14rem" />
+            <OmniDataGridColumn TItem="BugReportSummaryDto" Property="Status" Title="@L["BugReportStatus"]" Width="140px" Filterable="true" FilterType="OmniDataGridColumnFilterType.MultiSelect" FilterValues="@_statusValues" FormatFilterValue="@StatusFilterText">
+                <Template Context="report">
+                    <OmniBadge Icon="@(BadgeIcon.ForState(StatusTone(report.Status)))" Fill="OmniFill.Solid" Tone="@StatusTone(report.Status)">@StatusText(report.Status)</OmniBadge>
+                </Template>
+            </OmniDataGridColumn>
+        </Columns>
+    </AetheusDataGrid>
+    </ChildContent></OmniTabsItem>
+    <OmniTabsItem Key="keys" Title="@L["BugReportKeys"]"><ChildContent>
+        <BugReportKeysPanel ProjectId="@ProjectId" />
+    </ChildContent></OmniTabsItem>
+    </Tabs>
+</UrlSyncedTabs>

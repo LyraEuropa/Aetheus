@@ -1,0 +1,55 @@
+@* SPDX-License-Identifier: EUPL-1.2 *@
+@* Recette R-8, mockup planificateur-actions-serveur-maquette.html, and the three-state genre filters (decision 2026-11-21):
+   one OmniButton per genre cycles Default, Shown, Hidden on each click (OE has no three-state button: OmniToggleButton is
+   two-state), then the "Serveur" list. Everything lives in the URL (?show=, ?hide=, ?server=) like the view, a click is one
+   history entry, and the view and the day already in the URL are kept. *@
+<OmniStack Orientation="OmniOrientation.Horizontal" Align="OmniAlignment.Center" Gap="OmniSpacing.Small" Wrap="true" data-testid="schedule-filters">
+    <OmniStack Orientation="OmniOrientation.Horizontal" Align="OmniAlignment.Center" Gap="OmniSpacing.XSmall" Wrap="true"
+               Id="schedule-filter-kind" role="group" aria-label="@L["ScheduleFilterKind"]">
+        @foreach (var genre in GenreList)
+        {
+            var state = Genres.StateOf(genre);
+            <OmniTooltip Text="@TooltipOf(genre, state)">
+                <OmniButton Size="OmniControlSize.Small" Variant="@VariantOf(state)" Class="@ClassOf(state)" Label="@LabelOf(genre, state)" OnClick="@(() => OnGenreClicked(genre))"
+                            data-testid="@($"schedule-filter-genre-{genre}")" data-genre="@genre" data-state="@StateName(state)" aria-pressed="@PressedOf(state)">
+                    <Icon><OmniIcon Name="@StateIcon(state)" /></Icon>
+                    <ChildContent>@L[GenreKey(genre)]</ChildContent>
+                </OmniButton>
+            </OmniTooltip>
+        }
+    </OmniStack>
+    <OmniDropDown TValue="int?" Options="@ServerOptions" Label="@L["Server"]" Id="schedule-filter-server"
+                  Value="@Server" ValueExpression="@(() => Server)" ValueChanged="@OnServerChanged"
+                  AllowEmpty="true" Placeholder="@L["ScheduleFilterAllServers"]" />
+    @* R-39: the tasks the reader hid from a block's info, kept per user: how many, and a panel to show them again one by one or
+       all at once. Absent while none is hidden. *@
+    @if (Hidden.Count > 0)
+    {
+        <OmniPopover Size="OmniControlSize.Small" TriggerVariant="OmniButtonVariant.Ghost" Label="@HiddenLabel" PopupLabel="@L["ScheduleHiddenTasksTitle"]"
+                     Id="schedule-filter-hidden" data-testid="schedule-filter-hidden">
+            <TriggerIcon><OmniIcon Name="OmniIconName.EyeSlash" /></TriggerIcon>
+            <TriggerContent>@HiddenLabel</TriggerContent>
+            <ChildContent>
+                <OmniStack Gap="OmniSpacing.Small" data-testid="schedule-hidden-list">
+                    <OmniStack Orientation="OmniOrientation.Horizontal" Align="OmniAlignment.Center" Justify="OmniJustification.Between" Gap="OmniSpacing.Small">
+                        <OmniText Element="OmniTextElement.Strong">@L["ScheduleHiddenTasksTitle"]</OmniText>
+                        <OmniButton Size="OmniControlSize.Small" Variant="OmniButtonVariant.Secondary" OnClick="@(() => OnShowAll.InvokeAsync())" data-testid="schedule-hidden-show-all">
+                            <Icon><OmniIcon Name="OmniIconName.Eye" /></Icon><ChildContent>@L["ScheduleShowAllTasks"]</ChildContent>
+                        </OmniButton>
+                    </OmniStack>
+                    @foreach (var task in Hidden)
+                    {
+                        <OmniStack @key="task.Key" Orientation="OmniOrientation.Horizontal" Align="OmniAlignment.Center" Justify="OmniJustification.Between" Gap="OmniSpacing.Small"
+                                   data-testid="schedule-hidden-item" data-key="@task.Key">
+                            <span>@task.Title</span>
+                            <OmniButton Size="OmniControlSize.Small" Variant="OmniButtonVariant.Ghost" Label="@L["ScheduleShowTaskLabel", task.Title]"
+                                        OnClick="@(() => OnShow.InvokeAsync(task.Key))" data-testid="schedule-hidden-show">
+                                <Icon><OmniIcon Name="OmniIconName.Eye" /></Icon><ChildContent>@L["ScheduleShowTask"]</ChildContent>
+                            </OmniButton>
+                        </OmniStack>
+                    }
+                </OmniStack>
+            </ChildContent>
+        </OmniPopover>
+    }
+</OmniStack>

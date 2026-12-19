@@ -1,0 +1,198 @@
+@* SPDX-License-Identifier: EUPL-1.2 *@
+@page "/variable-libraries/new"
+@page "/variable-libraries/{Id:int}"
+
+<PageTitle>@(_isNew ? L["NewVariableLibrary"] : _detail?.Name ?? L["VariableLibrary"]) - Aetheus</PageTitle>
+
+@* The library's tools are the header's "⋮" menu, as on the vault page (R-67): it stays at the end of
+   the title line at every width. Header content stays empty so mobile has no empty toggle. *@
+@{
+    RenderFragment libraryMenu = @<text>
+        <OmniMenuItem OnClick="@EditProperties"><Icon><OmniIcon Name="OmniIconName.Edit" /></Icon><ChildContent>@L["Edit"]</ChildContent></OmniMenuItem>
+        <OmniMenuItem OnClick="@OnDelete"><Icon><OmniIcon Name="OmniIconName.Delete" /></Icon><ChildContent>@L["Delete"]</ChildContent></OmniMenuItem>
+        <OmniMenuItem OnClick="@ExportEntries"><Icon><OmniIcon Name="OmniIconName.Download" /></Icon><ChildContent>@L["Export"]</ChildContent></OmniMenuItem>
+        <OmniMenuItem OnClick="@ImportEntries"><Icon><OmniIcon Name="OmniIconName.Upload" /></Icon><ChildContent>@L["Import"]</ChildContent></OmniMenuItem>
+        <OmniMenuItem OnClick="@CheckPortsAsync"><Icon><OmniIcon Name="OmniIconName.MagnifyingGlassPlus" /></Icon><ChildContent>@L["CheckPorts"]</ChildContent></OmniMenuItem>
+        <OmniMenuItem OnClick="@AllocatePortsAsync"><Icon><OmniIcon Name="OmniIconName.Archive" /></Icon><ChildContent>@L["PortAllocatePage"]</ChildContent></OmniMenuItem>
+    </text>;
+}
+<OmniPageHeader Title="@(_isNew ? L["NewVariableLibrary"] : _detail?.Name ?? "")" ShowBack="true" BackHref="@LocalReturnUrl.Validated(ReturnUrl)" Subtitle="@Breadcrumb.Subtitle()" MenuContent="@(_isNew || _detail is null ? null : libraryMenu)">
+    <Icon><OmniIcon Name="@MaterialIconMap.Resolve("data_object")" /></Icon>
+</OmniPageHeader>
+
+<OmniStack Class="page-fill-body">
+@if (_loading)
+{
+    <VeilHold Busy="true" />
+}
+else if (_loadFailed || (!_isNew && _detail is null))
+{
+    <OmniAlert Severity="OmniSeverity.Danger">
+        <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Small" Align="OmniAlignment.Center">
+            <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-m-0">@L["LoadError"]</OmniText>
+            <OmniButton Variant="OmniButtonVariant.Secondary" OnClick="@RetryLoadAsync"><Icon><OmniIcon Name="OmniIconName.Refresh" /></Icon><ChildContent><span>@L["Retry"]</span></ChildContent></OmniButton>
+        </OmniStack>
+    </OmniAlert>
+}
+else
+{
+    @* Open existing libraries on their entries; show properties only from the Edit menu action. *@
+    @if (_isNew || _editingProperties)
+    {
+    <OmniTemplateForm TModel="LibraryModel" Model="@_model" OnValidSubmit="@OnSubmit">
+        <OmniDataAnnotationsValidator Localizer="@L" />
+        <OmniRow Gap="OmniSpacing.Large">
+            <OmniColumn Span="12" MediumSpan="6">
+                <OmniStack Orientation="OmniOrientation.Vertical" Gap="OmniSpacing.Small">
+                    <OmniFormField Label="@L["Name"]" For="Name">
+                        <OmniTextBox @bind-Value="_model.Name"
+
+                            Id="Name" />
+                        <ValidationMessage For="@(() => _model.Name)" />
+                    </OmniFormField>
+                    <OmniFormField Label="@L["Description"]" For="Description">
+                        <OmniTextArea @bind-Value="_model.Description"
+
+                            Id="Description" Rows="3" />
+                    </OmniFormField>
+                </OmniStack>
+            </OmniColumn>
+            <OmniColumn Span="12" MediumSpan="6">
+                <OwnerTypeSelector Projects="@_projects"
+                    @bind-ProjectId="_model.ProjectId"
+                    @bind-EnvironmentId="_model.EnvironmentId"
+                    @bind-ProjectServerId="_model.ProjectServerId" />
+            </OmniColumn>
+        </OmniRow>
+
+        <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Small" Class="omni-u-mt-lg">
+            <OmniButton Variant="OmniButtonVariant.Primary" ButtonType="OmniButtonType.Submit" Class="@(_saving ? "btn-busy" : null)" Busy="@(_saving)"><Icon><OmniIcon Name="@MaterialIconMap.Resolve((_isNew ? "add" : "save"))" /></Icon><ChildContent><span>@(_isNew ? L["Create"] : L["Save"])</span></ChildContent></OmniButton>
+            @if (!_isNew)
+            {
+                <OmniButton Variant="OmniButtonVariant.Secondary" OnClick="@CancelPropertiesEdit"><Icon><OmniIcon Name="OmniIconName.Close" /></Icon><ChildContent><span>@L["GoBack"]</span></ChildContent></OmniButton>
+            }
+        </OmniStack>
+    </OmniTemplateForm>
+    }
+
+    @if (!_isNew && _detail is not null)
+    {
+        @* Who reads this library (R-65), above the entries: a library read by nothing is the one to delete. *@
+        <div class="resource-usage-line">
+            <span class="resource-usage-line__label">@L["UsedBy"]</span>
+            <ResourceUsageSummary Users="@_usage" Loaded="@_usageLoaded" />
+        </div>
+        <OmniHeading Level="OmniHeadingLevel.H5">@L["Entries"]</OmniHeading>
+
+        <OmniTemplateForm TModel="NewEntryModel" Model="@_newEntry" OnValidSubmit="@((EditContext context) => AddEntry((NewEntryModel)context.Model))">
+        <OmniDataAnnotationsValidator Localizer="@L" />
+        @* The key's validation message sits under the row, never inside it: inline, it appeared and
+           vanished as the key field lost focus, which moved "Add" sideways between the mouse press and
+           its release, so the click landed next to the button. *@
+        <OmniRow Gap="OmniSpacing.Small" Class="omni-u-mb-xs">
+            <OmniTextBox Id="library-new-entry-key" aria-label="@L["Key"]" @bind-Value="_newEntry.Key" @bind-Value:after="ClearPortKeyAlert"
+
+                Placeholder="@L["Key"]" />
+            <OmniTextBox Id="library-new-entry-value" aria-label="@L["Value"]" @bind-Value="_newEntry.Value"
+
+                Placeholder="@L["Value"]" />
+            <OmniButton Variant="OmniButtonVariant.Primary" ButtonType="OmniButtonType.Submit"><Icon><OmniIcon Name="OmniIconName.Add" /></Icon><ChildContent><span>@L["Add"]</span></ChildContent></OmniButton>
+            @* R-12: creates the entry with a free port as its value. Never disabled: OE's disabled item
+               ignores the click, and the click is what explains why a name without PORT_ gets no port. *@
+            <OmniOverflowMenu Label="@L["MoreActions"]">
+                <OmniMenuItem Class="@(HasPortKey || HasNoKey ? null : "menu-item-unavailable")" OnClick="@FillFreePortAsync"><Icon><OmniIcon Name="OmniIconName.Archive" /></Icon><ChildContent>@L["PortFree"]</ChildContent></OmniMenuItem>
+            </OmniOverflowMenu>
+        </OmniRow>
+        <div class="library-entry-validation">
+            <ValidationMessage For="@(() => _newEntry.Key)" />
+        </div>
+        @if (_portKeyHint)
+        {
+            <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted">@L["PortTypeKeyFirst"]</OmniText>
+        }
+        @if (_portKeyAlert)
+        {
+            <OmniAlert Severity="OmniSeverity.Warning"><Icon><OmniIcon Name="OmniIconName.Warning" /></Icon><ChildContent>@L["PortKeyMustStartWithPrefix", _newEntry.Key.Trim()]</ChildContent></OmniAlert>
+        }
+        </OmniTemplateForm>
+
+        @if (_entriesLoadFailed)
+        {
+            <OmniAlert Severity="OmniSeverity.Danger">
+                <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Small" Align="OmniAlignment.Center">
+                    <OmniText Element="OmniTextElement.Paragraph">@L["LoadFailed"]</OmniText>
+                    <OmniButton Variant="OmniButtonVariant.Secondary" OnClick="@RetryEntriesAsync"><Icon><OmniIcon Name="OmniIconName.Refresh" /></Icon><ChildContent><span>@L["Retry"]</span></ChildContent></OmniButton>
+                </OmniStack>
+            </OmniAlert>
+        }
+
+        <AetheusDataGrid FullHeight="true" @ref="_entriesGrid" Data="@_entries" Count="@_entryCount" TItem="VariableEntryDto"
+            IsLoading="@_entriesLoading" LoadData="@LoadEntriesAsync" ExportRead="@ReadEntriesExportAsync" PageSize="25"
+            AllowAltering="true" EditMode="OmniDataGridRowMode.Single" EditTrigger="OmniDataGridEditTrigger.Cell" RowEdit="@OnEntryEdit" RowUpdate="@OnEntryUpdate" AllowSorting="true"
+            AllowFiltering="true" FilterMode="OmniDataGridFilterMode.Simple" AllowColumnResize="true" Virtualize="@AetheusGrid.RemoteVirtualization" VirtualizationOverscanCount="3"
+            VirtualData="@(() => new OmniDataGridResult<VariableEntryDto>(_entries, _entryCount))">
+            <Columns>
+                <OmniDataGridColumn Frozen="true" TItem="VariableEntryDto" Property="Key" Title="@L["Key"]" Filterable="true" DefaultFilterValue="@FilterKey" >
+                    <Template Context="entry">
+                        @* Place aligned blue copy buttons before keys and values under the
+                           approved STD-BTN exception. *@
+                        <span class="library-cell">
+                            <span @onclick:stopPropagation="true">
+                                <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@(() => CopyAsync(Shown(entry).Key))" Class="library-copy-btn"
+                                            title="@L["CopyKey"]" Label="@L["CopyKey"]"><Icon><OmniIcon Name="OmniIconName.Copy" /></Icon></OmniButton>
+                            </span>
+                            <span class="library-cell-text" title="@Shown(entry).Key">@Shown(entry).Key</span>
+                        </span>
+                    </Template>
+                    <EditTemplate Context="entry">
+                        <div class="grid-edit-cell" @onkeydown="@(e => OnEntryKeyDown(e, entry))">
+                            <OmniTextBox aria-label="@L["Key"]" @bind-Value="_editEntryKey" Class="omni-u-w-100" />
+                        </div>
+                    </EditTemplate>
+                </OmniDataGridColumn>
+                <OmniDataGridColumn TItem="VariableEntryDto" Property="Value" Truncate="true" Title="@L["Value"]" MinWidth="22rem" Filterable="true" >
+                    <Template Context="entry">
+                        <span class="library-cell">
+                            <span @onclick:stopPropagation="true">
+                                <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@(() => CopyAsync(Shown(entry).Value))" Class="library-copy-btn"
+                                            title="@L["CopyValue"]" Label="@L["CopyValue"]"><Icon><OmniIcon Name="OmniIconName.Copy" /></Icon></OmniButton>
+                            </span>
+                            <span class="library-cell-text" title="@Shown(entry).Value">@Shown(entry).Value</span>
+                        </span>
+                    </Template>
+                    <EditTemplate Context="entry">
+                        <div class="grid-edit-cell" @onkeydown="@(e => OnEntryKeyDown(e, entry))">
+                            <OmniTextBox aria-label="@L["Value"]" @bind-Value="_editEntryValue" Class="omni-u-w-100" />
+                        </div>
+                    </EditTemplate>
+                </OmniDataGridColumn>
+                <OmniDataGridColumn TItem="VariableEntryDto" Title="@L["Versions"]" ExportValue="@VersionsExport" Width="90px" TextAlign="OmniAlignment.Center" Sortable="false" Filterable="false" >
+                    <Template Context="entry">
+                        <CountBadge Value="@entry.VersionCount" Variant="OmniTone.Neutral" />
+                    </Template>
+                </OmniDataGridColumn>
+                <OmniDataGridColumn TItem="VariableEntryDto" Title="" Width="160px" Sortable="false" TextAlign="OmniAlignment.End" Filterable="false" >
+                    <Template Context="entry">
+                        @* One main action (Edit), the others in the row menu (R1-4). *@
+                        <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@(() => EditEntry(entry))" title="@L["Edit"]" Label="@L["Edit"]"><Icon><OmniIcon Name="OmniIconName.Edit" /></Icon></OmniButton>
+                        <OmniOverflowMenu Label="@L["MoreActions"]">
+                            @if (CanAllocatePort(entry))
+                            {
+                                <OmniMenuItem OnClick="@(() => AllocateEntryPortAsync(entry))"><Icon><OmniIcon Name="OmniIconName.Archive" /></Icon><ChildContent>@L["PortAllocateRow"]</ChildContent></OmniMenuItem>
+                            }
+                            <OmniMenuItem OnClick="@(() => ShowVersions(entry))"><Icon><OmniIcon Name="OmniIconName.Reset" /></Icon><ChildContent>@L["History"]</ChildContent></OmniMenuItem>
+                            <OmniMenuItem Tone="OmniTone.Danger" OnClick="@(() => DeleteEntry(entry))"><Icon><OmniIcon Name="OmniIconName.Delete" /></Icon><ChildContent>@L["Delete"]</ChildContent></OmniMenuItem>
+                        </OmniOverflowMenu>
+                    </Template>
+                    <EditTemplate Context="entry">
+                        <div class="grid-edit-cell grid-edit-cell--end">
+                            <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@(() => _entriesGrid!.UpdateRow(entry))" Label="@L["Save"]" title="@L["Save"]"><Icon><OmniIcon Name="OmniIconName.Check" /></Icon></OmniButton>
+                            <OmniButton Variant="OmniButtonVariant.Secondary" OnClick="@(() => _entriesGrid!.CancelEditRow(entry))" Label="@L["Cancel"]" title="@L["Cancel"]"><Icon><OmniIcon Name="OmniIconName.Close" /></Icon></OmniButton>
+                        </div>
+                    </EditTemplate>
+                </OmniDataGridColumn>
+            </Columns>
+        </AetheusDataGrid>
+    }
+}
+</OmniStack>

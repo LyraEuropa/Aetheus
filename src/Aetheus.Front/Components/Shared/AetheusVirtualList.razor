@@ -1,0 +1,16 @@
+@* SPDX-License-Identifier: EUPL-1.2 *@
+@namespace Aetheus.Front.Components.Shared
+@typeparam TItem
+@implements IAsyncDisposable
+
+@* Size virtual spacers through the CSSOM so virtualization can operate under a CSP that refuses
+   inline style attributes while retaining the Items, ItemSize, OverscanCount and template
+   contract. *@
+<div class="aetheus-vlist" @ref="_root">
+    <div class="aetheus-vlist-spacer" @ref="_topSpacer" aria-hidden="true"></div>
+    @for (var index = Start; index < Start + Count; index++)
+    {
+        @ChildContent(Items[index])
+    }
+    <div class="aetheus-vlist-spacer" @ref="_bottomSpacer" aria-hidden="true"></div>
+</div>

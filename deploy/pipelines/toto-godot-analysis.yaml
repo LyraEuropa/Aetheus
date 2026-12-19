@@ -1,0 +1,339 @@
+# Toto Godot analysis: the GDScript and Python of the fixture through the platform's quality and security scanners
+# and both grades (recipe: docs/contracts/godot-pipeline-recipe.md). No stage names an agent system: every stage runs
+# on whichever agent is free, Linux or Windows (the Python, jscpd and Ruff containers run in the agent's Docker; the
+# complexity, lint, scanner and gate steps run in the agent itself).
+# The steps of one stage run concurrently (ADR-012), so every step that reads another's output sits in a later stage,
+# chained as application-quality chains its producers.
+name: toto-godot-analysis
+trigger: manual
+variables:
+  # The complexity step measures GDScript and Python instead of C# (PipelineQualityPublisher.LanguagesVariable).
+  AETHEUS_COMPLEXITY_LANGUAGES: "gdscript,python"
+
+stages:
+  - name: Checkout
+    group: Quality
+    execution_role: build
+    steps:
+      - name: Check out the source
+        checkout: true
+
+  - name: Complexity
+    group: Quality
+    execution_role: build
+    depends_on: [Checkout]
+    steps:
+      - name: Publish GDScript and Python complexity and GDScript architecture
+        type: complexity
+        timeout_seconds: 900
+
+  # gdtoolkit (gdlint) in the python toolchain container, installed from its hash lock.
+  - name: LintGdscript
+    group: Quality
+    execution_role: build
+    depends_on: [Complexity]
+    isolation:
+      mode: container
+      toolchain: python
+      network: bridge
+    steps:
+      - name: Lint GDScript into SARIF
+        checkout: true
+        working_directory: "$(WORKSPACE)"
+        shell: |
+          set -euo pipefail
+          # Installed in the container's home, outside the sources the other scanners read.
+          python -m pip install --require-hashes --target "$HOME/gdtoolkit" --requirement toolchains/gdlint/requirements.txt
+          mkdir -p .pipeline-quality
+          status=0
+          PYTHONPATH="$HOME/gdtoolkit" python -m gdtoolkit.linter toolchains/godot > .pipeline-quality/gdlint.txt 2>&1 || status=$?
+          cat .pipeline-quality/gdlint.txt
+          # gdlint exits 1 when it reports a problem; any other failure is not a lint result.
+          if [ "$status" -ne 0 ] && [ "$status" -ne 1 ]; then exit "$status"; fi
+          python - .pipeline-quality/gdlint.txt .pipeline-quality/gdlint.sarif "$status" <<'PY'
+          import json, re, sys
+          pattern = re.compile(r"^(?P<path>.+?):(?P<line>\d+): Error: (?P<message>.*) \((?P<rule>[a-z0-9-]+)\)$")
+          results, rules = [], set()
+          for line in open(sys.argv[1], encoding="utf-8"):
+              match = pattern.match(line.rstrip("\n"))
+              if not match:
+                  continue
+              rules.add(match["rule"])
+              results.append({
+                  "ruleId": match["rule"], "level": "warning", "message": {"text": match["message"]},
+                  "locations": [{"physicalLocation": {"artifactLocation": {"uri": match["path"]},
+                                                      "region": {"startLine": int(match["line"])}}}]})
+          sarif = {"version": "2.1.0", "runs": [{"tool": {"driver": {"name": "gdlint",
+                   "rules": [{"id": rule} for rule in sorted(rules)]}}, "results": results}]}
+          # gdlint failed (exit 1) without one problem this parser reads: an unknown output is never an empty lint.
+          if sys.argv[3] == "1" and not results:
+              sys.exit("gdlint exited 1 but reported no problem in a known format: see its output above.")
+          json.dump(sarif, open(sys.argv[2], "w", encoding="utf-8"))
+          print(f"{len(results)} gdlint findings written to {sys.argv[2]}")
+          PY
+        timeout_seconds: 900
+
+  - name: PublishGdscriptLint
+    group: Quality
+    execution_role: build
+    depends_on: [LintGdscript]
+    steps:
+      - name: Publish the GDScript lint
+        type: lint
+        target_files:
+          - ".pipeline-quality/gdlint.sarif"
+        timeout_seconds: 300
+
+  - name: LintPython
+    group: Quality
+    execution_role: build
+    depends_on: [PublishGdscriptLint]
+    steps:
+      - name: Lint Python
+        type: scanner
+        scanner: ruff
+        timeout_seconds: 900
+
+  # jscpd reads GDScript (format gdscript) beside the other languages; installed then run as application-quality does.
+  - name: InstallDuplicationDetector
+    group: Quality
+    execution_role: build
+    depends_on: [LintPython]
+    isolation:
+      mode: container
+      image: "node:26.13.1-alpine@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5"
+      shell: sh
+      network: bridge
+    steps:
+      - name: Install the pinned jscpd
+        shell: |
+          set -eu
+          INSTALL="$(mktemp -d)"
+          HOME="$INSTALL"
+          export HOME
+          npm install --prefix "$INSTALL" --cache "$INSTALL/cache" --ignore-scripts --no-audit --no-fund --no-package-lock \
+            --fetch-retries=2 --fetch-timeout=60000 jscpd@5.4.2
+          mkdir -p node_modules
+          for entry in "$INSTALL"/node_modules/* "$INSTALL"/node_modules/.[!.]*; do
+            [ -e "$entry" ] || continue
+            name="${entry##*/}"
+            [ -e "node_modules/$name" ] || cp -a "$entry" node_modules/
+          done
+          ls node_modules/jscpd/run-jscpd.js >/dev/null
+        timeout_seconds: 600
+
+  - name: MeasureDuplication
+    group: Quality
+    execution_role: build
+    depends_on: [InstallDuplicationDetector]
+    isolation:
+      mode: container
+      image: "node:26.13.1-alpine@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5"
+      shell: sh
+      network: none
+    steps:
+      - name: Measure duplication
+        type: scanner
+        scanner: jscpd
+        timeout_seconds: 1200
+
+  - name: SecurityProducers
+    group: Security
+    execution_role: build
+    depends_on: [MeasureDuplication]
+    steps:
+      - name: Produce secret findings
+        type: scanner
+        scanner: gitleaks
+        timeout_seconds: 600
+      - name: Produce SAST findings
+        type: scanner
+        scanner: opengrep
+        timeout_seconds: 900
+      - name: Produce dependency findings
+        type: scanner
+        scanner: trivy-dependencies
+        timeout_seconds: 900
+  # The grading of application-quality and application-security, rule for rule (the test
+  # TotoGodotGradeScaleTests compares them, so a drift of either side fails): the coverage rule stays, so a run without
+  # GDScript coverage shows that measure missing instead of grading without it.
+  - name: GradeQuality
+    group: Quality
+    execution_role: build
+    depends_on: [SecurityProducers]
+    steps:
+      - name: Publish summaries and calculate the versioned quality grade
+        type: analysis-gate
+        analysis_scope: quality
+        analysis_preset: recommended
+        analysis_grading:
+          version: 1
+          minimum_grade: F
+          required_domains:
+            - reliability
+            - code-quality
+            - architecture
+          rules:
+            - key: grade.quality.high
+              domain: code-quality
+              severity: high
+              direction: lower-is-better
+              a: 0
+              b: 1
+              c: 3
+              d: 5
+              e: 10
+            - key: grade.coverage.line
+              domain: reliability
+              metric: coverage.line.percent
+              category: coverage
+              direction: higher-is-better
+              a: 75
+              b: 65
+              c: 55
+              d: 40
+              e: 20
+            - key: grade.duplication
+              domain: code-quality
+              metric: duplication.percentage
+              category: duplication
+              direction: lower-is-better
+              a: 3
+              b: 5
+              c: 8
+              d: 12
+              e: 20
+            - key: grade.complexity.maximum
+              domain: code-quality
+              metric: complexity.cyclomatic.maximum
+              category: code-quality
+              direction: lower-is-better
+              a: 15
+              b: 20
+              c: 25
+              d: 35
+              e: 50
+            - key: grade.architecture.cycles
+              domain: architecture
+              metric: architecture.cycles
+              category: architecture
+              direction: lower-is-better
+              a: 0
+              b: 1
+              c: 2
+              d: 4
+              e: 8
+            - key: grade.architecture.critical
+              domain: architecture
+              severity: critical
+              category: architecture
+              direction: lower-is-better
+              a: 0
+              b: 0
+              c: 0
+              d: 0
+              e: 0
+            - key: grade.architecture.high
+              domain: architecture
+              severity: high
+              category: architecture
+              direction: lower-is-better
+              a: 0
+              b: 0
+              c: 0
+              d: 1000000
+              e: 1000000
+            - key: grade.architecture.medium
+              domain: architecture
+              severity: medium
+              category: architecture
+              direction: lower-is-better
+              a: 0
+              b: 5
+              c: 1000000
+              d: 1000000
+              e: 1000000
+            - key: grade.architecture.low
+              domain: architecture
+              severity: low
+              category: architecture
+              direction: lower-is-better
+              a: 0
+              b: 5
+              c: 1000000
+              d: 1000000
+              e: 1000000
+            - key: grade.architecture.info
+              domain: architecture
+              severity: info
+              category: architecture
+              direction: lower-is-better
+              a: 0
+              b: 5
+              c: 1000000
+              d: 1000000
+              e: 1000000
+        continue_on_error: true
+        timeout_seconds: 300
+
+  - name: GradeSecurity
+    group: Security
+    execution_role: build
+    depends_on: [GradeQuality]
+    steps:
+      - name: Publish summaries and calculate the versioned security grade
+        type: analysis-gate
+        analysis_scope: security
+        analysis_grading:
+          version: 1
+          minimum_grade: F
+          required_domains:
+            - security
+          rules:
+            - key: grade.security.critical
+              domain: security
+              severity: critical
+              direction: lower-is-better
+              a: 0
+              b: 0
+              c: 0
+              d: 0
+              e: 0
+            - key: grade.security.high
+              domain: security
+              severity: high
+              direction: lower-is-better
+              a: 0
+              b: 0
+              c: 0
+              d: 1000000
+              e: 1000000
+            - key: grade.security.medium
+              domain: security
+              severity: medium
+              direction: lower-is-better
+              a: 0
+              b: 5
+              c: 1000000
+              d: 1000000
+              e: 1000000
+            - key: grade.security.low
+              domain: security
+              severity: low
+              direction: lower-is-better
+              a: 0
+              b: 5
+              c: 1000000
+              d: 1000000
+              e: 1000000
+            - key: grade.security.info
+              domain: security
+              severity: info
+              direction: lower-is-better
+              a: 0
+              b: 5
+              c: 1000000
+              d: 1000000
+              e: 1000000
+        continue_on_error: true
+        timeout_seconds: 300

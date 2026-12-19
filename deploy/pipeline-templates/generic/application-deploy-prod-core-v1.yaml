@@ -1,0 +1,1890 @@
+# SPDX-License-Identifier: EUPL-1.2
+# The common core of the production deployment templates (R-11, ADR-057): the stages every deployment shares, written
+# once. A project does not extend it directly: `application-deploy-prod` (a monolith, one host) and
+# `application-deploy-prod-front-back` (a front and an API, two hosts) extend it by `extends: application-deploy-prod-core@1`.
+# A change to a shared stage is a new numbered version of the core, and the two templates then name that number.
+#
+# The core holds the hosts of the shape that needs the fewest: the front's own host, certificate and virtual hosts.
+# `application-deploy-prod-front-back` replaces, by their name, the three steps that name hosts (the HTTP virtual
+# hosts, the certificates, the HTTPS virtual hosts) with the ones of the front and the API. A step replaced by name
+# keeps its place in its stage, but the stage a template writes replaces the stage of the core field for field: it
+# is written again whole there, its `agent` and `depends_on` included.
+#
+# Deploys an already-qualified candidate release to production, turnkey (ADR-057, on the model of the platform's own
+# production and demo pipelines, ADR-054). Nothing is required in the project's repository but its Compose file
+# (ADR-050): the Apache virtual hosts and the environment sample are files of the project's configuration repository,
+# which the setup wizard creates, and every value comes from the project's vault and libraries.
+#
+# The project's pipeline names its Compose file in COMPOSE_FILE, the path the setup wizard detected in the repository
+# (left empty, the default deployment looks for compose.yaml, compose.yml, docker-compose.yaml or docker-compose.yml
+# at the root). DEPLOY_STRATEGY picks how the release is brought up: `replace` (the default) replaces the running
+# services of the Compose project; `bluegreen`, written by the wizard when the Compose file declares blue and green
+# ports, starts the idle colour, moves the Apache upstream to it and keeps the previous colour in reserve. A monolith
+# is limited to `replace` (the setup wizard writes nothing else for it): a blue-green deployment needs the API's own host.
+# Whether the API has its own host is no setting of the pipeline: it is the template the pipeline extends.
+#
+# The environment of the deployment: the step renders the versioned sample .pipeline/configs/env/production.env
+# (`env_template`, one NAME=#{NAME}# line per variable, no value) from the vault and the libraries `<project>.prod`
+# into a temporary file with the rights of its owner only, hands it to Docker Compose with --env-file and erases it
+# when the deployment ends, whatever the outcome. No environment file path exists on the server any more.
+# The configuration repository's sample wins over the one in the project's source, and the wizard never rewrites it:
+# when the project's own sample at the deployed commit declares entries the configuration repository's lacks, the
+# launch (and the step) is refused before the server is touched, naming each entry to add there (recette R-63).
+#
+# Its stages follow the platform's own production deployment: the candidate restored, the gate that proves it is the
+# one that was qualified, the Apache HTTP virtual hosts (so the ACME challenge can be served), the certificates, the
+# HTTPS virtual hosts, the deployment itself, the "deployed" mark, then (replacement strategy) the images the release
+# runs, saved and published with it as ApplicationImages-artifacts so a later QA starts it as V-1 without rebuilding
+# it (user decision 2026-12-11, stage Save release images), and last, past the rollback, the bounded retention of the
+# project's images (user decision 2026-12-11, stages Resolve image retention and Retain images). The steps of one stage run concurrently
+# (ADR-012), so each of those is its own stage: in one stage the release could be marked deployed before the commands
+# had run. The server is the `deployServer` parameter, the name of a server of the project (the setup wizard writes
+# the server of the project's production environment, among the project's servers): every stage that works on the host runs on it.
+# A pipeline that sets `deployEnvironment` (the wizard writes its `prod` environment there) runs those stages through that
+# environment instead, as the platform's own deployment does.
+#
+# The default replacement is the shell in APPLICATION_DEPLOY_PROD_COMMANDS (run with `sh -eu -c` from the workspace),
+# which a project replaces whole by setting that variable in its pipeline; a pipeline that sets it empty fails the
+# step and says so, before the release is marked deployed. The commands receive the library entries of `share` and
+# `prod` as environment variables, the path of the rendered environment file in DEPLOY_ENV_FILE, and the release as
+# APP_VERSION, the commit as SOURCE_COMMIT and the moment of the deployment as DEPLOYED_AT (ISO 8601 UTC, kit rule
+# DEPLOY-DEPLOYEDAT, which the Compose file hands to the front for the tooltip of its version), and the retention of
+# the Apache logs the host enforces as SERVER_LOG_RETENTION_DAYS (30 days, installed by the agent
+# installer's --enable-apache-manage; 0 on a host that enforces none), which a Compose file maps with
+# `${SERVER_LOG_RETENTION_DAYS:-}` for the privacy notice of the web analytics package. Before it starts the services, the default replacement upgrades a
+# PostgreSQL database the Compose file moves to a newer major, without loss (R-46, APPLICATION_POSTGRES_UPGRADE_COMMANDS,
+# whose comment says what a project changes and what the run does and keeps).
+name: application-deploy-prod-core-template
+trigger: manual
+parameters:
+  - name: candidateVersion
+    display_name: Candidate release version
+    display_name_fr: Version de la release candidate
+    type: string
+    required: true
+    description: The published candidate release to deploy.
+    description_fr: La release candidate publiée à déployer.
+  # The setup wizard writes this parameter again in the project's pipeline, as a choice among the project's
+  # servers with the server of its production environment as default (recette R-21). Every stage that works on
+  # the host runs on that server: none is guessed, a run without it is refused before it starts.
+  - name: deployServer
+    display_name: Production server
+    display_name_fr: Serveur de production
+    type: string
+    required: true
+    description: Name of the project's server the deployment runs on.
+    description_fr: Nom du serveur du projet sur lequel le déploiement s'exécute.
+  # User decision 2026-12-11: the deployment goes through the project's production environment, as the platform's
+  # own does (`environment: prod` on its stages). Every stage that works on the host names this environment: its
+  # servers are where the stage runs (an environment selector wins over `deployServer`), its approval is asked at
+  # launch, its lock keeps two deployments apart and its checks are evaluated before the run. The setup wizard writes
+  # it again in the project's pipeline with the environment it created (or found) for the production server. Empty,
+  # the default, names no environment: the stages run on `deployServer` exactly as before.
+  - name: deployEnvironment
+    display_name: Production environment
+    display_name_fr: Environnement de production
+    type: string
+    required: false
+    default: ""
+    advanced: true
+    description: Name of the project's environment the deployment goes through; empty runs on the production server alone.
+    description_fr: Nom de l'environnement du projet par lequel passe le déploiement ; vide, il s'exécute sur le seul serveur de production.
+variables:
+  APPLICATION_CANDIDATE_VERSION: "${{ parameters.candidateVersion }}"
+  # The name the backend reads for the release a run delivers (the `Advance main` stage, ADR-044).
+  AETHEUS_CANDIDATE_VERSION: "${{ parameters.candidateVersion }}"
+  APPLICATION_ROLLBACK_ENABLED: "true"
+  # R-28: Verify candidate proves the deploy branch contains the release from the checkout's own history. Its
+  # fallback fetch carries no credential, so on a private repository a depth-1 clone fails as soon as the branch
+  # moved past the candidate commit: the history is cloned deep enough to hold it.
+  AETHEUS_GIT_HISTORY_DEPTH: "1000"
+  # Written by the setup wizard from the project's Compose file.
+  COMPOSE_FILE: ""
+  # R-60: written `true` by the setup wizard (its option is ticked by default), `false` when the user unticks it. Absent or
+  # `false`, a release accepted and graded A to E deploys without the approval, as a pipeline created before it did.
+  APPLICATION_DEPLOY_REQUIRE_APPROVAL: "false"
+  DEPLOY_STRATEGY: "replace"
+  # The bound, in bytes, of the compressed images the stage Save release images publishes with the release (2 GiB): past
+  # it nothing is published, and the run says so.
+  APPLICATION_RELEASE_IMAGES_MAX_BYTES: "2147483648"
+  # The versioned environment sample the deployment renders (a file of the project's configuration repository).
+  DEPLOY_ENV_SAMPLE: ".pipeline/configs/env/production.env"
+  # User decision 2026-12-01: every container the deployment starts runs under a memory limit, 1 GB by default
+  # (CONTAINER_MEMORY_LIMIT) and more for the services that need it (CONTAINER_MEMORY_LIMITS, comma-separated
+  # service=size entries, for example `back=2g,worker=2g`; a size is a number with an optional b, k, m or g). A service
+  # named in CONTAINER_MEMORY_LIMITS gets that size; one whose Compose file already sets mem_limit or
+  # deploy.resources.limits.memory keeps it; every other one gets CONTAINER_MEMORY_LIMIT. A name the Compose file does
+  # not declare, or a value that is not a size, stops the deployment before anything starts. The platform alerts on a
+  # container that reaches 90 % of its limit, is killed at it, or runs without one: raise it in CONTAINER_MEMORY_LIMITS.
+  # The deployment writes these limits into an extra Compose file next to the project's own (the project's file is not
+  # changed): APPLICATION_MEMORY_LIMITS_COMMANDS reads the resolved configuration (`docker compose config`) on its
+  # standard input and writes that file at MEMORY_LIMITS_FILE.
+  CONTAINER_MEMORY_LIMIT: "1g"
+  CONTAINER_MEMORY_LIMITS: ""
+  APPLICATION_MEMORY_LIMITS_COMMANDS: |
+    set -eu
+    set -f
+    DEFAULT_LIMIT="${CONTAINER_MEMORY_LIMIT:-1g}"
+    valid_limit() {
+      LIMIT_NUMBER="${1%[bkmgBKMG]}"
+      case "$LIMIT_NUMBER" in ''|0*|*[!0-9]*) return 1 ;; esac
+    }
+    valid_limit "$DEFAULT_LIMIT" || { echo "CONTAINER_MEMORY_LIMIT must be a size such as 1g or 512m: '$DEFAULT_LIMIT'" >&2; exit 2; }
+    OVERRIDES="$(printf '%s\n' "${CONTAINER_MEMORY_LIMITS:-}" | tr ', ' '\n\n' | sed '/^$/d')"
+    for ENTRY in $OVERRIDES; do
+      case "$ENTRY" in
+        ?*=?*) ;;
+        *) echo "CONTAINER_MEMORY_LIMITS takes service=size entries separated by commas (back=2g,worker=2g): '$ENTRY'" >&2; exit 2 ;;
+      esac
+      valid_limit "${ENTRY#*=}" || { echo "CONTAINER_MEMORY_LIMITS: '${ENTRY#*=}' is not a size such as 2g (entry '$ENTRY')" >&2; exit 2; }
+    done
+    SERVICES="$(awk '
+      /^[[:space:]]*(#|$)/ { next }
+      {
+        match($0, /^ */); level = RLENGTH / 2; line = substr($0, RLENGTH + 1)
+        if (line ~ /^- /) next
+        key = line; sub(/:.*/, "", key); gsub(/["\047]/, "", key)
+        path[level] = key
+        if (level == 0 || path[0] != "services") next
+        if (level == 1) { count++; names[count] = key; limited[key] = 0; next }
+        if (level == 2 && key == "mem_limit") limited[path[1]] = 1
+        if (level == 5 && key == "memory" && path[2] == "deploy" && path[3] == "resources" && path[4] == "limits") limited[path[1]] = 1
+      }
+      END { for (i = 1; i <= count; i++) print names[i], limited[names[i]] }')"
+    override_of() {
+      FOUND=""
+      for ENTRY in $OVERRIDES; do
+        if test "${ENTRY%%=*}" = "$1"; then FOUND="${ENTRY#*=}"; fi
+      done
+      printf '%s' "$FOUND"
+    }
+    for ENTRY in $OVERRIDES; do
+      KNOWN=0
+      while read -r SERVICE LIMITED; do
+        if test "$SERVICE" = "${ENTRY%%=*}"; then KNOWN=1; fi
+      done <<SERVICES_END
+    $SERVICES
+    SERVICES_END
+      if test "$KNOWN" = 0; then
+        echo "CONTAINER_MEMORY_LIMITS names the service ${ENTRY%%=*}, which the Compose file does not declare." >&2
+        exit 2
+      fi
+    done
+    BODY="$(while read -r SERVICE LIMITED; do
+      test -n "$SERVICE" || continue
+      LIMIT="$(override_of "$SERVICE")"
+      if test -z "$LIMIT"; then
+        if test "$LIMITED" = 1; then echo ">>> $SERVICE keeps the memory limit its Compose file sets." >&2; continue; fi
+        LIMIT="$DEFAULT_LIMIT"
+      fi
+      echo ">>> $SERVICE runs with a memory limit of $LIMIT." >&2
+      printf '  "%s":\n    mem_limit: %s\n    deploy:\n      resources:\n        limits:\n          memory: %s\n' "$SERVICE" "$LIMIT" "$LIMIT"
+    done <<SERVICES_END
+    $SERVICES
+    SERVICES_END
+    )"
+    {
+      echo "# Written by the deployment: the memory limit of every service (CONTAINER_MEMORY_LIMIT, CONTAINER_MEMORY_LIMITS)."
+      if test -n "$BODY"; then printf 'services:\n%s\n' "$BODY"; else echo "services: {}"; fi
+    } > "$MEMORY_LIMITS_FILE"
+  APPLICATION_DEPLOY_PROD_COMMANDS: |
+    # Default deployment on a Docker server: the sealed source of the candidate is unpacked in a new, empty build
+    # directory under DEPLOY_DIR/releases (R-7; the project's volumes and files stay outside it, see below) and
+    # started with Docker Compose, with the environment file the step rendered. A project that deploys otherwise sets APPLICATION_DEPLOY_PROD_COMMANDS.
+    set -eu
+    if ! command -v docker >/dev/null 2>&1 || ! docker compose version >/dev/null 2>&1; then
+      echo "Docker Compose is not available on this server: install it, or set APPLICATION_DEPLOY_PROD_COMMANDS in this pipeline." >&2
+      exit 1
+    fi
+    PROJECT="${COMPOSE_PROJECT:-${APPLICATION_PREFIX:-}}"
+    if test -z "$PROJECT"; then
+      echo "No Compose project name: set COMPOSE_PROJECT in the prod library, or APPLICATION_PREFIX in this pipeline." >&2
+      exit 1
+    fi
+    if ! test -s .pipeline-artifacts/source.tar.gz; then
+      echo "The candidate payload holds no source archive (.pipeline-artifacts/source.tar.gz): set APPLICATION_DEPLOY_PROD_COMMANDS in this pipeline." >&2
+      exit 1
+    fi
+    if ! test -s "${DEPLOY_ENV_FILE:-}"; then
+      echo "The environment file was not rendered (DEPLOY_ENV_FILE is empty): the step that runs these commands renders it." >&2
+      exit 1
+    fi
+    ARCHIVE="$PWD/.pipeline-artifacts/source.tar.gz"
+    SOURCE_COMMIT=""; if [ -f .pipeline-artifacts/source-commit ]; then SOURCE_COMMIT="$(cat .pipeline-artifacts/source-commit)"; fi
+    APP_VERSION="${APPLICATION_CANDIDATE_VERSION:-}"
+    # The values the platform itself gives the Compose file: the release, the commit, the moment of the deployment
+    # (set by the step that runs these commands) and the public addresses.
+    DEPLOYED_AT="${DEPLOYED_AT:-}"
+    FRONT_URL="${PUBLIC_APP_URL:-}"
+    API_BASE_URL="${PUBLIC_API_URL:-}"
+    API_URL="${PUBLIC_API_URL:-}"
+    export SOURCE_COMMIT APP_VERSION DEPLOYED_AT FRONT_URL API_BASE_URL API_URL
+    DEPLOY_DIR="${DEPLOY_DIR:-${HOME:-/tmp}/.deployments/$PROJECT}"
+    mkdir -p "$DEPLOY_DIR"
+    DEPLOY_REAL="$(cd "$DEPLOY_DIR" && pwd -P)"
+    # R-7: every release is built in a directory of its own, created empty under DEPLOY_DIR/releases, so nothing a
+    # previous release left (a file moved in the repository, a generated file) can reach the Docker build. What must
+    # outlive a release stays outside it and is never deleted here: the Docker named volumes (the Compose project name,
+    # -p below, is the same from one release to the next, so the project keeps its volumes), DEPLOY_DIR/shared (the
+    # host directories the Compose file bind-mounts for runtime data, linked into each release, see below) and the
+    # environment file (rendered outside DEPLOY_DIR). The last release that started and the one before it are kept,
+    # for a manual rollback; the others, and the leftover of a release that failed, are removed.
+    RELEASES_DIR="$DEPLOY_REAL/releases"
+    SHARED_DIR="$DEPLOY_REAL/shared"
+    mkdir -p "$RELEASES_DIR" "$SHARED_DIR"
+    rm -f "$DEPLOY_REAL/.release-files" "$DEPLOY_REAL"/.release-files.*
+    release_pointer() { if test -f "$DEPLOY_REAL/.release-$1"; then cat "$DEPLOY_REAL/.release-$1"; fi; }
+    prune_releases() {
+      KEEP_CURRENT="$(release_pointer current)"
+      KEEP_PREVIOUS="$(release_pointer previous)"
+      for OLD_RELEASE in "$RELEASES_DIR"/*; do
+        test -d "$OLD_RELEASE" || continue
+        case "${OLD_RELEASE##*/}" in
+          "$KEEP_CURRENT"|"$KEEP_PREVIOUS") continue ;;
+        esac
+        rm -rf -- "$OLD_RELEASE"
+        echo ">>> Removed the build directory of an earlier release: ${OLD_RELEASE##*/}"
+      done
+    }
+    prune_releases
+    BUILD_DIR="$(mktemp -d "$RELEASES_DIR/$(date -u +%Y%m%d%H%M%S)-XXXXXX")"
+    chmod 755 "$BUILD_DIR"
+    # The images copy these files for the non-root user of their containers: the runner's restrictive umask
+    # must not leave them unreadable.
+    (umask 022 && tar -xzf "$ARCHIVE" -C "$BUILD_DIR")
+    cd "$BUILD_DIR"
+    if test -z "${DOTNET_SDK_VERSION:-}" && test -f global.json; then
+      DOTNET_SDK_VERSION="$(sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' global.json | head -n 1)"
+      export DOTNET_SDK_VERSION
+    fi
+    # Docker Compose reads COMPOSE_FILE itself: the project's own name is read once, then removed from the
+    # environment so the -f below is the only file.
+    COMPOSE_FILE_NAME="${COMPOSE_FILE:-}"
+    unset COMPOSE_FILE
+    if test -z "$COMPOSE_FILE_NAME"; then
+      for CANDIDATE in compose.yaml compose.yml docker-compose.yaml docker-compose.yml; do
+        if test -f "$CANDIDATE"; then COMPOSE_FILE_NAME="$CANDIDATE"; break; fi
+      done
+    fi
+    case "$COMPOSE_FILE_NAME" in
+      "") echo "No Compose file: COMPOSE_FILE is empty and none of compose.yaml, compose.yml, docker-compose.yaml or docker-compose.yml is at the root of the sealed source. Set COMPOSE_FILE in this pipeline, or APPLICATION_DEPLOY_PROD_COMMANDS." >&2; exit 1 ;;
+      /*|*..*) echo "COMPOSE_FILE must be a path inside the repository: $COMPOSE_FILE_NAME" >&2; exit 1 ;;
+    esac
+    if ! test -f "$COMPOSE_FILE_NAME"; then
+      echo "The Compose file $COMPOSE_FILE_NAME is not in the sealed source of release ${APP_VERSION:-unknown}." >&2
+      exit 1
+    fi
+    # R-7: the host paths the Compose file bind-mounts and the release does not hold are runtime data (uploads, a
+    # database directory): they live in DEPLOY_DIR/shared and are linked into this release, so the new build directory
+    # starts from them instead of from nothing. The first release that moves them takes the copy the earlier releases,
+    # which were extracted in DEPLOY_DIR itself, kept there. A bind-mounted path the release holds is source: it comes
+    # with the release. Docker named volumes need nothing: they belong to the Compose project.
+    COMPOSE_CONFIG="$(docker compose -p "$PROJECT" --env-file "$DEPLOY_ENV_FILE" -f "$COMPOSE_FILE_NAME" config)" || {
+      echo "The Compose file $COMPOSE_FILE_NAME does not resolve (docker compose config failed): the release is not started." >&2
+      exit 1
+    }
+    # User decision 2026-12-01: every service runs under a memory limit (CONTAINER_MEMORY_LIMIT, CONTAINER_MEMORY_LIMITS),
+    # written by APPLICATION_MEMORY_LIMITS_COMMANDS into a Compose file of this release that `up` reads after the project's.
+    # A project that sets APPLICATION_MEMORY_LIMITS_COMMANDS empty does without them.
+    MEMORY_LIMITS_FILE=""
+    if test -n "${APPLICATION_MEMORY_LIMITS_COMMANDS:-}"; then
+      MEMORY_LIMITS_FILE="$BUILD_DIR/.memory-limits.compose.yml"
+      printf '%s\n' "$COMPOSE_CONFIG" | MEMORY_LIMITS_FILE="$MEMORY_LIMITS_FILE" sh -eu -c "$APPLICATION_MEMORY_LIMITS_COMMANDS"
+    fi
+    BIND_SOURCES="$(printf '%s\n' "$COMPOSE_CONFIG" | sed -n 's/^[[:space:]]*source:[[:space:]]*//p' | tr -d "\"'")"
+    while IFS= read -r BIND_SOURCE; do
+      case "$BIND_SOURCE" in
+        "$BUILD_DIR"/*) BIND_REL="${BIND_SOURCE#"$BUILD_DIR"/}"; BIND_REL="${BIND_REL%/}" ;;
+        *) continue ;;
+      esac
+      case "/$BIND_REL/" in
+        //*|*/../*) continue ;;
+      esac
+      if test -e "$BUILD_DIR/$BIND_REL" || test -L "$BUILD_DIR/$BIND_REL"; then continue; fi
+      case "$BIND_REL" in
+        releases|releases/*|shared|shared/*|.release-*)
+          echo "The Compose file bind-mounts $BIND_REL, a name the deployment directory reserves (releases, shared): rename that path." >&2
+          exit 1 ;;
+      esac
+      BIND_SHARED="$SHARED_DIR/$BIND_REL"
+      if ! test -e "$BIND_SHARED"; then
+        mkdir -p "$(dirname "$BIND_SHARED")"
+        if test -e "$DEPLOY_REAL/$BIND_REL" && ! test -L "$DEPLOY_REAL/$BIND_REL"; then
+          mv -- "$DEPLOY_REAL/$BIND_REL" "$BIND_SHARED"
+          echo ">>> $BIND_REL moved to $BIND_SHARED: runtime data stays outside the release directories."
+        else
+          mkdir -p "$BIND_SHARED"
+        fi
+      fi
+      mkdir -p "$(dirname "$BUILD_DIR/$BIND_REL")"
+      ln -s "$BIND_SHARED" "$BUILD_DIR/$BIND_REL"
+      echo ">>> $BIND_REL is linked to $BIND_SHARED."
+    done <<EOF
+    $BIND_SOURCES
+    EOF
+    # The agent names the Buildx builder of a build step (BUILDX_BUILDER) without creating it when its Docker
+    # maintenance is off: an absent or unhealthy builder is (re)created here, with the host's optional cap on
+    # parallel build steps: BUILDX_MAX_PARALLELISM, a positive integer set per host (the agent's environment or a
+    # library entry), for a small host where concurrent builds exhaust the memory. A healthy builder is left alone,
+    # so changing the cap means removing the builder first (docker buildx rm <builder>).
+    case "${BUILDX_MAX_PARALLELISM:-}" in
+      '') ;;
+      0*|*[!0-9]*) echo "BUILDX_MAX_PARALLELISM must be a positive integer: '$BUILDX_MAX_PARALLELISM'" >&2; exit 2 ;;
+    esac
+    if test -n "${BUILDX_BUILDER:-}" && ! docker buildx inspect "$BUILDX_BUILDER" --bootstrap >/dev/null 2>&1; then
+      case "$BUILDX_BUILDER" in *[!a-zA-Z0-9._-]*) echo "Unsafe Buildx builder name: $BUILDX_BUILDER" >&2; exit 2 ;; esac
+      BUILDKIT_CONFIG=""
+      if test -n "${BUILDX_MAX_PARALLELISM:-}"; then
+        mkdir -p "${HOME:-/tmp}/.buildx-config"
+        BUILDKIT_CONFIG="${HOME:-/tmp}/.buildx-config/buildkitd-$BUILDX_BUILDER.toml"
+        printf '[worker.oci]\n  max-parallelism = %s\n' "$BUILDX_MAX_PARALLELISM" > "$BUILDKIT_CONFIG"
+        echo "BuildKit will run at most $BUILDX_MAX_PARALLELISM step(s) at a time on this host."
+      fi
+      if docker buildx rm --force "$BUILDX_BUILDER" >/dev/null 2>&1; then echo "Removed the stale Buildx builder $BUILDX_BUILDER."; fi
+      docker buildx create --name "$BUILDX_BUILDER" --driver docker-container ${BUILDKIT_CONFIG:+--config "$BUILDKIT_CONFIG"} --bootstrap >/dev/null
+      echo "Buildx builder $BUILDX_BUILDER created."
+    fi
+    # O-40 (wordmorrow-deploy-prod run 5090): the images are built before anything that runs is stopped, so a build that
+    # fails leaves the release that served running, and the run says so instead of claiming the site is down. The
+    # production deployment always builds the candidate's sealed source here (R-7, ADR-057: the source that was qualified):
+    # the images published with a release (stage Save release images, below) exist only once that release has run in
+    # production and only serve the QA's V-1, so a candidate without them is not refused (that would refuse every first
+    # deployment). A sealed source that no longer restores (a NuGet advisory published since, NU1901 to NU1904 as errors,
+    # never relaxed for production) is named, with what to do: a new candidate.
+    # site_probe prints what the project's public addresses answer; it returns 0 when each answers (HTTP below 500), 1 when
+    # one does not, 2 when nothing can be probed (no PUBLIC_APP_URL nor PUBLIC_API_URL, or no curl on this server).
+    site_probe() {
+      if ! command -v curl >/dev/null 2>&1; then echo "no curl on this server"; return 2; fi
+      PROBE_RESULT=2
+      PROBE_TEXT=""
+      for PROBE_URL in "${PUBLIC_APP_URL:-}" "${PUBLIC_API_URL:-}"; do
+        test -n "$PROBE_URL" || continue
+        PROBE_CODE="$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "$PROBE_URL")" || PROBE_CODE="${PROBE_CODE:-000}"
+        case "$PROBE_CODE" in
+          [1-4][0-9][0-9]) PROBE_TEXT="$PROBE_TEXT $PROBE_URL answers HTTP $PROBE_CODE;"; test "$PROBE_RESULT" = 1 || PROBE_RESULT=0 ;;
+          *) PROBE_TEXT="$PROBE_TEXT $PROBE_URL does not answer (HTTP $PROBE_CODE);"; PROBE_RESULT=1 ;;
+        esac
+      done
+      if test "$PROBE_RESULT" = 2; then echo "no public address to probe (PUBLIC_APP_URL, PUBLIC_API_URL)"; return 2; fi
+      printf '%s\n' "${PROBE_TEXT# }"
+      return "$PROBE_RESULT"
+    }
+    # build_release_images builds the images of this release, its output streamed to the log and kept for the diagnosis;
+    # on a failure it stops the run, nothing having been stopped.
+    build_release_images() {
+      BUILD_LOG="$(mktemp "${TMPDIR:-/tmp}/deploy-release-build-XXXXXX")"
+      { BUILD_STATUS=0
+        docker compose -p "$PROJECT" --env-file "$DEPLOY_ENV_FILE" -f "$COMPOSE_FILE_NAME" ${MEMORY_LIMITS_FILE:+-f "$MEMORY_LIMITS_FILE"} build || BUILD_STATUS=$?
+        echo "$BUILD_STATUS" > "$BUILD_LOG.status"; } 2>&1 | tee "$BUILD_LOG"
+      BUILD_STATUS="$(cat "$BUILD_LOG.status")" || BUILD_STATUS=1
+      if test "$BUILD_STATUS" = 0; then rm -f "$BUILD_LOG" "$BUILD_LOG.status"; return 0; fi
+      ADVISORIES="$(sed -n 's/.*error \(NU190[1-4]\): *\(Warning As Error: *\)\{0,1\}\(.*\)$/\1: \3/p' "$BUILD_LOG" | sed 's/ *\[[^]]*\]$//' | sort -u)"
+      rm -f "$BUILD_LOG" "$BUILD_LOG.status"
+      if test -n "$ADVISORIES"; then
+        printf '%s\n' "$ADVISORIES" | sed 's/^/ERROR restore: /' >&2
+        echo "ERROR the sealed source of release ${APP_VERSION:-unknown} no longer restores: NuGet audit stops on the advisory above, published after this candidate was qualified, and it is never relaxed for production. This candidate cannot be deployed any more: update the package, launch a new candidate and deploy that one." >&2
+      fi
+      RELEASE_SERVING="$(release_pointer current)"
+      if test -n "$RELEASE_SERVING"; then
+        echo "The images of release ${APP_VERSION:-unknown} could not be built (exit $BUILD_STATUS): nothing was stopped, the previous release $RELEASE_SERVING still serves." >&2
+      else
+        echo "The images of release ${APP_VERSION:-unknown} could not be built (exit $BUILD_STATUS): nothing was stopped or started." >&2
+      fi
+      PROBE_STATUS=0
+      PROBE="$(site_probe)" || PROBE_STATUS=$?
+      case "$PROBE_STATUS" in
+        0) echo "Probed: $PROBE" ;;
+        1) echo "WARNING: $PROBE This run stopped nothing: the site was not answering before it." ;;
+        *) echo "Not probed: $PROBE." ;;
+      esac >&2
+      echo "The release is not started: it is not marked as deployed." >&2
+      exit 1
+    }
+    # O-41: the build below moves the image names of the release that serves onto the new images (Compose names a service
+    # it builds <project>-<service>, or the service's image: name, front:local say, the same from one release to the
+    # next), so the R-63 restart further down could only rebuild that release from its sealed source, which may no longer
+    # restore (NU1901 to NU1904). Before anything is built, the image every container of a service the serving release
+    # builds (BUILT_SERVICES of its .release-info; a pulled image is left alone) runs is tagged
+    # rollback-images/<project>/<service>:<release that serves>, and listed in .release-images of that release's
+    # directory (service, image id, kept tag, image name the container was created with). All or nothing: a container that
+    # cannot be inspected or tagged, or two images for one service, leaves no list, and the restart then rebuilds. The kept
+    # tags of any other release of the project are removed first, so once this release serves only the previous release's
+    # remain (one tag per repository, which the image retention below keeps).
+    ROLLBACK_REPOSITORY="rollback-images/$PROJECT"
+    keep_serving_images_fail() {
+      rm -f "$KEPT_LIST.tmp"
+      echo "WARNING: the images of the release that serves are not kept for a restart: $1. If this release does not start, the previous one is rebuilt from its source." >&2
+    }
+    keep_serving_images() {
+      SERVING_RELEASE="$(release_pointer current)"
+      if test -z "$SERVING_RELEASE" || ! test -d "$RELEASES_DIR/$SERVING_RELEASE"; then return 0; fi
+      KEPT_LIST="$RELEASES_DIR/$SERVING_RELEASE/.release-images"
+      rm -f "$KEPT_LIST" "$KEPT_LIST.tmp"
+      if ! KEPT_EARLIER="$(docker image ls --filter "reference=$ROLLBACK_REPOSITORY/*" --format '{{.Repository}}:{{.Tag}}')"; then
+        echo "WARNING: the images kept for an earlier restart could not be listed (the error is above): none is removed by this run." >&2
+        KEPT_EARLIER=""
+      fi
+      for KEPT_REF in $KEPT_EARLIER; do
+        case "$KEPT_REF" in *":$SERVING_RELEASE") continue ;; esac
+        if docker image rm "$KEPT_REF" >/dev/null; then
+          echo ">>> Removed $KEPT_REF, kept for the restart of an earlier release."
+        else
+          echo "WARNING: $KEPT_REF, kept for the restart of an earlier release, could not be removed (exit $?)." >&2
+        fi
+      done
+      # Only the images the serving release's Compose file builds (BUILT_SERVICES of its .release-info) are kept: a pulled
+      # image (postgres:16-alpine say) answers to a host-wide name that another project may use, so the restart never
+      # renames it, and Compose pulls it again if it is gone (verifier of O-41, point 3).
+      if ! grep -q '^BUILT_SERVICES=' "$RELEASES_DIR/$SERVING_RELEASE/.release-info" 2>/dev/null; then
+        keep_serving_images_fail "its .release-info does not record the services its Compose file builds (BUILT_SERVICES)"; return 0
+      fi
+      KEPT_BUILT=" $(sed -n 's/^BUILT_SERVICES=//p' "$RELEASES_DIR/$SERVING_RELEASE/.release-info" | head -n 1 | tr -d '\r') "
+      # A release whose Compose file builds nothing (BUILT_SERVICES empty) has no image of its own to keep: a restart
+      # starts it from the images it pulls, with nothing to rebuild (q41n, point 3).
+      if test -z "$(printf '%s' "$KEPT_BUILT" | tr -d ' \t')"; then
+        echo ">>> Release $SERVING_RELEASE builds no image of its own (BUILT_SERVICES is empty): no image to keep for a restart."
+        return 0
+      fi
+      if ! KEPT_CONTAINERS="$(docker ps -a -q --no-trunc --filter "label=com.docker.compose.project=$PROJECT")"; then
+        keep_serving_images_fail "the containers of $PROJECT could not be listed"; return 0
+      fi
+      : > "$KEPT_LIST.tmp"
+      for KEPT_CID in $KEPT_CONTAINERS; do
+        if ! KEPT_FIELDS="$(docker inspect -f '{{index .Config.Labels "com.docker.compose.service"}}|{{index .Config.Labels "com.docker.compose.oneoff"}}|{{.Image}}|{{.Config.Image}}' "$KEPT_CID")"; then
+          keep_serving_images_fail "the container $KEPT_CID could not be inspected"; return 0
+        fi
+        KEPT_SVC="${KEPT_FIELDS%%|*}"; KEPT_REST="${KEPT_FIELDS#*|}"
+        KEPT_ONEOFF="${KEPT_REST%%|*}"; KEPT_REST="${KEPT_REST#*|}"
+        KEPT_ID="${KEPT_REST%%|*}"; KEPT_NAME="${KEPT_REST#*|}"
+        test "$KEPT_ONEOFF" != True || continue
+        case "$KEPT_SVC" in
+          ''|.*|*[!A-Za-z0-9._-]*) keep_serving_images_fail "the container $KEPT_CID carries no usable Compose service name ('$KEPT_SVC')"; return 0 ;;
+        esac
+        case "$KEPT_BUILT" in *" $KEPT_SVC "*) ;; *) continue ;; esac
+        case "$KEPT_ID" in
+          sha256:*) ;;
+          *) keep_serving_images_fail "the container $KEPT_CID of $KEPT_SVC names no image id ('$KEPT_ID')"; return 0 ;;
+        esac
+        KEPT_KNOWN="$(awk -v s="$KEPT_SVC" '$1 == s { print $2 }' "$KEPT_LIST.tmp")"
+        if test -n "$KEPT_KNOWN"; then
+          test "$KEPT_KNOWN" = "$KEPT_ID" || { keep_serving_images_fail "the containers of $KEPT_SVC run different images ($KEPT_KNOWN and $KEPT_ID)"; return 0; }
+          continue
+        fi
+        KEPT_REPO="$(printf '%s' "$KEPT_SVC" | tr 'A-Z' 'a-z' | sed 's/[^a-z0-9][^a-z0-9]*/-/g; s/^-//; s/-$//')"
+        KEPT_REF="$ROLLBACK_REPOSITORY/$KEPT_REPO:$SERVING_RELEASE"
+        if awk -v r="$KEPT_REF" '$3 == r { found = 1 } END { exit !found }' "$KEPT_LIST.tmp"; then
+          keep_serving_images_fail "two services would be kept under the same name $KEPT_REF"; return 0
+        fi
+        if ! docker tag "$KEPT_ID" "$KEPT_REF"; then
+          keep_serving_images_fail "docker tag $KEPT_ID $KEPT_REF failed (its error is above)"; return 0
+        fi
+        printf '%s %s %s %s\n' "$KEPT_SVC" "$KEPT_ID" "$KEPT_REF" "$KEPT_NAME" >> "$KEPT_LIST.tmp"
+        echo ">>> $KEPT_SVC of release $SERVING_RELEASE: image $KEPT_ID kept as $KEPT_REF for a restart."
+      done
+      if ! test -s "$KEPT_LIST.tmp"; then keep_serving_images_fail "no container of a service $PROJECT builds on this server"; return 0; fi
+      mv "$KEPT_LIST.tmp" "$KEPT_LIST"
+    }
+    keep_serving_images
+    # R-46: the PostgreSQL major upgrade (APPLICATION_POSTGRES_UPGRADE_COMMANDS, below). `plan` exits 10 when the Compose
+    # file moves a database service to a newer major, refuses a change it cannot make without loss, and is silent
+    # otherwise. An upgrade builds the images first, so the application is stopped only for the dump and the restore.
+    PG_UPGRADED=0
+    if test -n "${APPLICATION_POSTGRES_UPGRADE_COMMANDS:-}"; then
+      PG_UPGRADE_PROJECT="$PROJECT"
+      PG_UPGRADE_COMPOSE_FILE="$COMPOSE_FILE_NAME"
+      PG_UPGRADE_ENV_FILE="$DEPLOY_ENV_FILE"
+      PG_UPGRADE_BACKUP_DIR="${POSTGRES_UPGRADE_BACKUP_DIR:-$DEPLOY_REAL/postgres-upgrades}"
+      PG_UPGRADE_STATE="$DEPLOY_REAL/.postgres-upgrade-state"
+      PG_UPGRADE_PREVIOUS_DIR=""
+      PG_PREVIOUS_RELEASE="$(release_pointer current)"
+      if test -n "$PG_PREVIOUS_RELEASE"; then PG_UPGRADE_PREVIOUS_DIR="$RELEASES_DIR/$PG_PREVIOUS_RELEASE"; fi
+      export PG_UPGRADE_PROJECT PG_UPGRADE_COMPOSE_FILE PG_UPGRADE_ENV_FILE PG_UPGRADE_BACKUP_DIR PG_UPGRADE_STATE PG_UPGRADE_PREVIOUS_DIR
+      PG_PLAN=0
+      PG_UPGRADE_ACTION=plan sh -eu -c "$APPLICATION_POSTGRES_UPGRADE_COMMANDS" || PG_PLAN=$?
+      case "$PG_PLAN" in
+        0) ;;
+        10)
+          echo ">>> Building the images of release ${APP_VERSION:-unknown} before the database upgrade stops the application"
+          build_release_images
+          rm -f "$PG_UPGRADE_STATE"
+          PG_UPGRADE_ACTION=upgrade sh -eu -c "$APPLICATION_POSTGRES_UPGRADE_COMMANDS"
+          PG_UPGRADED=1 ;;
+        *) echo "The release is not started: the PostgreSQL check above refused it." >&2; exit 1 ;;
+      esac
+    fi
+    if test "$PG_UPGRADED" = 0; then
+      echo ">>> Building the images of release ${APP_VERSION:-unknown} from its sealed source, before anything that runs is stopped"
+      build_release_images
+    fi
+    echo ">>> docker compose project $PROJECT from $BUILD_DIR/$COMPOSE_FILE_NAME, release ${APP_VERSION:-unknown}"
+    if ! docker compose -p "$PROJECT" --env-file "$DEPLOY_ENV_FILE" -f "$COMPOSE_FILE_NAME" ${MEMORY_LIMITS_FILE:+-f "$MEMORY_LIMITS_FILE"} up -d --no-build --remove-orphans --wait; then
+      docker compose -p "$PROJECT" --env-file "$DEPLOY_ENV_FILE" -f "$COMPOSE_FILE_NAME" ps -a >&2 || echo "(diagnostic unavailable, exit $?)" >&2
+      docker compose -p "$PROJECT" --env-file "$DEPLOY_ENV_FILE" -f "$COMPOSE_FILE_NAME" logs --tail 50 >&2 || echo "(diagnostic unavailable, exit $?)" >&2
+      # R-46: a database this run upgraded is put back on its old volume and major, which nothing has written to.
+      if test "$PG_UPGRADED" = 1; then PG_UPGRADE_ACTION=rollback sh -eu -c "$APPLICATION_POSTGRES_UPGRADE_COMMANDS" || echo "ERROR: the PostgreSQL rollback failed too (exit $?): its messages are above." >&2; fi
+      # R-63: the replacement already stopped the release that served, so the site would stay down. The release that
+      # ran before this deployment (.release-current, its build directory kept for this) is started again with its own
+      # Compose file, from the images it ran (O-41, see keep_serving_images) or else rebuilt from its own source, with this
+      # run's environment file; the run still fails. Off when the project turned the
+      # rollback off (APPLICATION_ROLLBACK_ENABLED=false); nothing to start on the project's first deployment.
+      RELEASE_RUNNING="$(release_pointer current)"
+      if test "${APPLICATION_ROLLBACK_ENABLED:-true}" != true; then
+        echo "The rollback is off for this project (APPLICATION_ROLLBACK_ENABLED): the previous release is not started again." >&2
+      elif test -z "$RELEASE_RUNNING" || ! test -d "$RELEASES_DIR/$RELEASE_RUNNING"; then
+        echo "No previous release to start again: this is the project's first deployment from a release directory." >&2
+      else
+        PREVIOUS_BUILD_DIR="$RELEASES_DIR/$RELEASE_RUNNING"
+        PREVIOUS_COMPOSE_FILE=""
+        for CANDIDATE in "$COMPOSE_FILE_NAME" compose.yaml compose.yml docker-compose.yaml docker-compose.yml; do
+          if test -f "$PREVIOUS_BUILD_DIR/$CANDIDATE"; then PREVIOUS_COMPOSE_FILE="$CANDIDATE"; break; fi
+        done
+        PREVIOUS_LIMITS_FILE=""
+        if test -n "$MEMORY_LIMITS_FILE" && test -f "$PREVIOUS_BUILD_DIR/.memory-limits.compose.yml"; then
+          PREVIOUS_LIMITS_FILE="$PREVIOUS_BUILD_DIR/.memory-limits.compose.yml"
+        fi
+        if test -z "$PREVIOUS_COMPOSE_FILE"; then
+          echo "The previous release $RELEASE_RUNNING has no Compose file in $PREVIOUS_BUILD_DIR: it is not started again." >&2
+        else
+          echo ">>> Starting the previous release $RELEASE_RUNNING again from $PREVIOUS_BUILD_DIR/$PREVIOUS_COMPOSE_FILE" >&2
+          # The release and commit it was started with (recorded below when it started), so it does not show this run's.
+          # A release deployed before .release-info existed has none: the environment is kept as it is (never emptied).
+          PREVIOUS_APP_VERSION=""
+          PREVIOUS_SOURCE_COMMIT=""
+          if test -f "$PREVIOUS_BUILD_DIR/.release-info"; then
+            PREVIOUS_APP_VERSION="$(sed -n 's/^APP_VERSION=//p' "$PREVIOUS_BUILD_DIR/.release-info")"
+            PREVIOUS_SOURCE_COMMIT="$(sed -n 's/^SOURCE_COMMIT=//p' "$PREVIOUS_BUILD_DIR/.release-info")"
+          else
+            echo "The previous release $RELEASE_RUNNING has no recorded version (.release-info): it starts with this run's APP_VERSION and SOURCE_COMMIT." >&2
+          fi
+          # O-41: the images it ran, kept before this release was built (keep_serving_images), are given back the names
+          # its containers were created with and started with --no-build: its sealed source is not rebuilt, so an advisory
+          # published since cannot stop the restart. Every service its Compose file builds (BUILT_SERVICES of its
+          # .release-info) must have a kept image still on this server, else it is rebuilt from its source, and the log
+          # says why. A name pinned by digest (name@sha256:...) is not tagged: the kept image still answers to it. Only the
+          # services it builds are checked and renamed back: a pulled image's name is host-wide (another project may use
+          # postgres:16-alpine), so it is never moved, and Compose pulls it if it is gone (verifier of O-41, point 3).
+          PREVIOUS_BUILD=--build
+          PREVIOUS_KEPT_WHY=""
+          PREVIOUS_KEPT="$PREVIOUS_BUILD_DIR/.release-images"
+          # A release whose Compose file builds nothing (BUILT_SERVICES recorded, empty) kept no image and has nothing to
+          # rebuild: it starts with --no-build from the images it pulls (q41n, point 3).
+          PREVIOUS_BUILDS_NOTHING=0
+          if grep -q '^BUILT_SERVICES=' "$PREVIOUS_BUILD_DIR/.release-info" 2>/dev/null \
+            && test -z "$(sed -n 's/^BUILT_SERVICES=//p' "$PREVIOUS_BUILD_DIR/.release-info" | head -n 1 | tr -d ' \t\r')"; then
+            PREVIOUS_BUILDS_NOTHING=1
+          fi
+          if test "$PREVIOUS_BUILDS_NOTHING" = 1; then
+            :
+          elif ! test -s "$PREVIOUS_KEPT"; then
+            PREVIOUS_KEPT_WHY="its images were not kept before this release was built"
+          elif ! grep -q '^BUILT_SERVICES=' "$PREVIOUS_BUILD_DIR/.release-info" 2>/dev/null; then
+            PREVIOUS_KEPT_WHY="its .release-info does not record the services its Compose file builds (BUILT_SERVICES)"
+          else
+            PREVIOUS_BUILT=" $(sed -n 's/^BUILT_SERVICES=//p' "$PREVIOUS_BUILD_DIR/.release-info" | head -n 1 | tr -d '\r') "
+            for PREVIOUS_SVC in $PREVIOUS_BUILT; do
+              if ! awk -v s="$PREVIOUS_SVC" '$1 == s { found = 1 } END { exit !found }' "$PREVIOUS_KEPT"; then
+                PREVIOUS_KEPT_WHY="no image of its service $PREVIOUS_SVC was kept"; break
+              fi
+            done
+            if test -z "$PREVIOUS_KEPT_WHY"; then
+              while read -r KEPT_SVC KEPT_ID KEPT_REF KEPT_NAME; do
+                case "$PREVIOUS_BUILT" in *" $KEPT_SVC "*) ;; *) continue ;; esac
+                KEPT_NOW="$(docker image inspect -f '{{.Id}}' "$KEPT_REF" 2>/dev/null)" || KEPT_NOW=""
+                if test "$KEPT_NOW" != "$KEPT_ID"; then
+                  PREVIOUS_KEPT_WHY="the image kept for $KEPT_SVC ($KEPT_REF, $KEPT_ID) is no longer on this server"; break
+                fi
+              done < "$PREVIOUS_KEPT"
+            fi
+            if test -z "$PREVIOUS_KEPT_WHY"; then
+              while read -r KEPT_SVC KEPT_ID KEPT_REF KEPT_NAME; do
+                case "$PREVIOUS_BUILT" in *" $KEPT_SVC "*) ;; *) continue ;; esac
+                case "$KEPT_NAME" in ''|*@*|sha256:*) continue ;; esac
+                if ! docker tag "$KEPT_REF" "$KEPT_NAME"; then
+                  PREVIOUS_KEPT_WHY="docker tag $KEPT_REF $KEPT_NAME failed (its error is above)"; break
+                fi
+              done < "$PREVIOUS_KEPT"
+            fi
+          fi
+          if test "$PREVIOUS_BUILDS_NOTHING" = 1; then
+            PREVIOUS_BUILD=--no-build
+            echo ">>> The previous release $RELEASE_RUNNING builds no image of its own (BUILT_SERVICES is empty): it starts from the images its Compose file pulls, nothing is rebuilt." >&2
+          elif test -z "$PREVIOUS_KEPT_WHY"; then
+            PREVIOUS_BUILD=--no-build
+            echo ">>> The previous release $RELEASE_RUNNING starts from the images it ran (kept as $ROLLBACK_REPOSITORY/*:$RELEASE_RUNNING): its source is not rebuilt." >&2
+          else
+            echo "WARNING: the previous release $RELEASE_RUNNING is rebuilt from its source in $PREVIOUS_BUILD_DIR: $PREVIOUS_KEPT_WHY." >&2
+          fi
+          if (cd "$PREVIOUS_BUILD_DIR" && APP_VERSION="${PREVIOUS_APP_VERSION:-${APP_VERSION:-}}" SOURCE_COMMIT="${PREVIOUS_SOURCE_COMMIT:-${SOURCE_COMMIT:-}}" docker compose -p "$PROJECT" --env-file "$DEPLOY_ENV_FILE" -f "$PREVIOUS_COMPOSE_FILE" ${PREVIOUS_LIMITS_FILE:+-f "$PREVIOUS_LIMITS_FILE"} up -d "$PREVIOUS_BUILD" --remove-orphans --wait); then
+            echo "The previous release $RELEASE_RUNNING was started again: the site serves the release it served before this deployment." >&2
+          else
+            # O-40: the site is said down only once its public addresses were probed.
+            PROBE_STATUS=0
+            PROBE="$(site_probe)" || PROBE_STATUS=$?
+            case "$PROBE_STATUS" in
+              0) echo "The previous release $RELEASE_RUNNING could not be started again by this run, yet the site answers ($PROBE): check which containers of $PROJECT serve (docker compose -p $PROJECT ps); the previous release is in $PREVIOUS_BUILD_DIR." ;;
+              1) echo "The previous release $RELEASE_RUNNING could not be started again either: the site is down ($PROBE), start it by hand from $PREVIOUS_BUILD_DIR." ;;
+              *) echo "The previous release $RELEASE_RUNNING could not be started again either: the site is probably down (not probed: $PROBE), start it by hand from $PREVIOUS_BUILD_DIR." ;;
+            esac >&2
+          fi
+        fi
+      fi
+      echo "The services did not all start: the release is not marked as deployed." >&2
+      exit 1
+    fi
+    if test "$PG_UPGRADED" = 1; then
+      PG_UPGRADE_ACTION=confirm sh -eu -c "$APPLICATION_POSTGRES_UPGRADE_COMMANDS"
+      rm -f "$PG_UPGRADE_STATE"
+    fi
+    docker compose -p "$PROJECT" --env-file "$DEPLOY_ENV_FILE" -f "$COMPOSE_FILE_NAME" ps
+    # The release is up: it becomes the current one and the one it replaced the previous one (its source and Compose
+    # file stay in DEPLOY_DIR/releases for a manual rollback); the release before that is removed.
+    RELEASE_NAME="${BUILD_DIR##*/}"
+    # R-63: what this release was started with, for the run that has to start it again after a failed replacement. The
+    # services the Compose file builds (a build: section) are recorded too, for the stage that publishes the images this
+    # release runs (Save release images): Docker's containerd image store gives a locally built image a repository digest
+    # as well, so only the Compose file can tell a built image from a pulled one.
+    BUILT_SERVICES="$(printf '%s\n' "$COMPOSE_CONFIG" | awk '
+      function flush() { if (svc != "" && built) printf "%s ", svc; svc = ""; built = 0 }
+      /^[^ ]/ { flush(); in_services = ($0 == "services:"); next }
+      !in_services { next }
+      /^  [^ ]/ { flush(); svc = $0; sub(/^  /, "", svc); sub(/:.*$/, "", svc); gsub(/["\047]/, "", svc); next }
+      /^    build:/ { built = 1; next }
+      END { flush() }')"
+    printf 'APP_VERSION=%s\nSOURCE_COMMIT=%s\nBUILT_SERVICES=%s\n' "$APP_VERSION" "$SOURCE_COMMIT" "$BUILT_SERVICES" > "$BUILD_DIR/.release-info"
+    RELEASE_REPLACED="$(release_pointer current)"
+    if test -n "$RELEASE_REPLACED"; then printf '%s\n' "$RELEASE_REPLACED" > "$DEPLOY_REAL/.release-previous"; fi
+    printf '%s\n' "$RELEASE_NAME" > "$DEPLOY_REAL/.release-current"
+    prune_releases
+    echo ">>> Release $RELEASE_NAME is the current build directory in $RELEASES_DIR."
+  # R-46: the lossless PostgreSQL major-version upgrade, run by the default deployment above (and checked by the
+  # blue-green host preparation, which refuses it). A project moves its database to a newer major by changing, in its
+  # Compose file, the image of the database service (postgres:18-alpine to postgres:19-alpine) AND the name of its data
+  # volume (convention: the old name followed by -pg19, for example the key db-data to db-data-pg19, or a pinned
+  # `name: ikaeros_db-data` to `name: ikaeros_db-data-pg19`): the new major always starts on a new volume, so the old
+  # one stays untouched as the way back. The deployment that sees the change, before `up`:
+  #   - detects the service (the one whose image is postgres, or POSTGRES_UPGRADE_SERVICE), the major of the data the
+  #     running container holds (PG_VERSION) and the major of the target image (its PG_MAJOR, else its tag). Same major:
+  #     nothing (but a data volume renamed without a major change is refused, it would start empty); target older:
+  #     refused; no container yet (first deployment): nothing, unless the target volume already holds other data;
+  #   - stops the other containers of the project, takes a pg_dumpall of the running database (with the client of the
+  #     new major when it can reach it, else the old one), checks it ends with the completion mark, and records per
+  #     database the roles, the row count of every table, the sequences, the object counts and the extensions;
+  #   - stops the old database, creates the new volume, starts the new major on it in a container without network,
+  #     restores the dump, refuses any error but the expected "role already exists" of the bootstrap user, and compares
+  #     the same record on the new cluster, line for line; then `up` recreates the service on the new volume.
+  # The copy (pg_dumpall, which holds the role password hashes) stays on the server, owner-only (0600 in a 0700
+  # directory), in POSTGRES_UPGRADE_BACKUP_DIR (default DEPLOY_DIR/postgres-upgrades), with the two records; it is never
+  # printed. Neither the old volume nor the copy is ever deleted by the pipeline: the run prints where they are.
+  # Any failure before `up` restarts the old container on its untouched volume, restarts the stopped containers and
+  # removes the new volume this run created (it only held the restored copy). A failure of `up`, or of the final
+  # check, puts the database service back with the previous release's Compose file (old image, old volume); the new
+  # volume is then kept, and the next deployment refuses until it is removed by hand. A project sets this variable
+  # empty to turn the step off (its own deployment commands can also run it, with the PG_UPGRADE_* inputs). The same
+  # variable, word for word, is in application-release-fast, which deploys to the same server.
+  APPLICATION_POSTGRES_UPGRADE_COMMANDS: |
+    set -eu
+    unset COMPOSE_FILE
+    ACTION="${PG_UPGRADE_ACTION:-plan}"
+    PROJECT="${PG_UPGRADE_PROJECT:-}"
+    COMPOSE_PATH="${PG_UPGRADE_COMPOSE_FILE:-}"
+    ENV_PATH="${PG_UPGRADE_ENV_FILE:-}"
+    STATE="${PG_UPGRADE_STATE:-}"
+    BACKUP_DIR="${PG_UPGRADE_BACKUP_DIR:-}"
+    PREVIOUS_DIR="${PG_UPGRADE_PREVIOUS_DIR:-}"
+    say() { printf '>>> PostgreSQL upgrade: %s\n' "$*"; }
+    warn() { printf 'WARNING: PostgreSQL upgrade: %s\n' "$*" >&2; }
+    refuse() { printf 'PostgreSQL upgrade refused: %s\n' "$*" >&2; exit 1; }
+    state_get() { if test -n "$STATE" && test -f "$STATE"; then sed -n "s/^$1=//p" "$STATE" | tail -n 1; fi; }
+    state_put() { printf '%s=%s\n' "$1" "$2" >> "$STATE"; }
+    test -n "$PROJECT" || refuse "PG_UPGRADE_PROJECT is empty."
+    test -f "$COMPOSE_PATH" || refuse "the Compose file '$COMPOSE_PATH' does not exist."
+    case "$ACTION" in plan|upgrade|rollback|confirm) ;; *) refuse "unknown action '$ACTION'." ;; esac
+    compose() { docker compose -p "$PROJECT" ${ENV_PATH:+--env-file "$ENV_PATH"} -f "$COMPOSE_PATH" "$@"; }
+    image_env() { docker image inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$1" | sed -n "s/^$2=//p" | head -n 1; }
+    container_env() { docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$1" | sed -n "s/^$2=//p" | head -n 1; }
+    ensure_image() {
+      docker image inspect "$1" >/dev/null 2>&1 || docker pull -q "$1" >/dev/null || refuse "the image $1 cannot be pulled."
+    }
+    # The major an image runs: the PG_MAJOR of the official image (and of the images built on it), else its tag.
+    major_of_image() {
+      M="$(image_env "$1" PG_MAJOR)"
+      if test -z "$M"; then
+        TAG="${1##*/}"; TAG="${TAG%%@*}"
+        case "$TAG" in *:*) TAG="${TAG#*:}"; M="${TAG%%[!0-9]*}" ;; esac
+      fi
+      printf '%s' "$M"
+    }
+    # Of the mounts read on stdin (type|source|target), the one that holds the data directory $1.
+    data_mount() {
+      awk -F'|' -v p="$1" '{ t = $3; sub(/\/$/, "", t); if ((p == t || index(p, t "/") == 1) && length(t) > best) { best = length(t); line = $0 } } END { if (line != "") print line }'
+    }
+    # The PG_VERSION files a volume holds (its database directories excepted), as path|major.
+    volume_versions() {
+      docker run --rm --network none --entrypoint sh -v "$1:/volume:ro" "$2" -c \
+        'find /volume -maxdepth 3 -name PG_VERSION -type f ! -path "*/base/*" | while IFS= read -r f; do printf "%s|%s\n" "${f#/volume}" "$(cat "$f")"; done'
+    }
+    volume_exists() { docker volume inspect "$1" >/dev/null 2>&1; }
+    # Waits until the server of container $1 accepts connections on its loopback (the entrypoint's initialisation
+    # server listens on its socket only, so a ready loopback is the final server).
+    wait_ready() {
+      W=0
+      while test "$W" -lt 90; do
+        test "$(docker inspect -f '{{.State.Running}}' "$1" 2>/dev/null || echo false)" = true || return 1
+        if docker exec "$1" pg_isready -q -h 127.0.0.1 -d postgres -U "$2" >/dev/null 2>&1; then return 0; fi
+        W=$((W + 1))
+        sleep 2
+      done
+      return 1
+    }
+    # The container of service $1 (running or not) and what it serves: its data mount and the major of its data.
+    current_of() {
+      C_ID=""; C_MAJOR=""; C_TYPE=""; C_VOLUME=""; C_DEST=""
+      C_IDS="$(docker ps -aq --no-trunc --filter "label=com.docker.compose.project=$PROJECT" --filter "label=com.docker.compose.service=$1")"
+      test -n "$C_IDS" || return 0
+      test "$(printf '%s\n' "$C_IDS" | wc -l | tr -d ' ')" -eq 1 || refuse "the service $1 has several containers: an upgrade needs exactly one."
+      C_ID="$C_IDS"
+      C_IMAGE="$(docker inspect -f '{{.Config.Image}}' "$C_ID")"
+      C_PGDATA="$(container_env "$C_ID" PGDATA)"
+      C_USER="$(container_env "$C_ID" POSTGRES_USER)"; C_USER="${C_USER:-postgres}"
+      C_LINE="$(docker inspect -f '{{range .Mounts}}{{.Type}}|{{if .Name}}{{.Name}}{{else}}{{.Source}}{{end}}|{{.Destination}}{{println}}{{end}}' "$C_ID" | data_mount "$C_PGDATA")"
+      test -n "$C_LINE" || return 0
+      C_TYPE="${C_LINE%%|*}"; C_REST="${C_LINE#*|}"; C_VOLUME="${C_REST%%|*}"; C_DEST="${C_REST#*|}"
+      # Restarting (crash loop) and Paused containers report Running=true but take no docker exec: their data major
+      # is read from the volume, as for a stopped one, so a deployment meant to repair them is not blocked here.
+      C_STATE="$(docker inspect -f '{{.State.Running}} {{.State.Restarting}} {{.State.Paused}}' "$C_ID")"
+      case "$C_STATE" in
+        "true true "*) say "the database container of service $1 is restarting: its PostgreSQL major is read from its volume." ;;
+        "true "*" true") say "the database container of service $1 is paused: its PostgreSQL major is read from its volume." ;;
+      esac
+      if test "$C_STATE" = "true false false"; then
+        # A data directory without PG_VERSION holds no cluster yet; on a healthy running container a failing docker
+        # exec stops the step instead of passing for "no database" (that path would start the target image on an
+        # empty volume).
+        C_MAJOR="$(docker exec "$C_ID" sh -c 'if test -f "$1"; then cat "$1"; fi' sh "$C_PGDATA/PG_VERSION")"
+      else
+        C_MAJOR="$(docker run --rm --network none --entrypoint sh -v "$C_VOLUME:$C_DEST:ro" "$C_IMAGE" -c 'if test -f "$1"; then cat "$1"; fi' sh "$C_PGDATA/PG_VERSION")"
+      fi
+    }
+
+    # ── rollback and confirm: read what the upgrade of this run recorded ──
+    rollback() {
+      R_SVC="$(state_get SERVICE)"; R_OLD="$(state_get OLD_CONTAINER)"; R_USER="$(state_get DB_USER)"
+      R_OLD_VOLUME="$(state_get OLD_VOLUME)"; R_NEW_VOLUME="$(state_get NEW_VOLUME)"; R_BACKUP="$(state_get BACKUP_FILE)"
+      R_TEMP="$(state_get TEMP_CONTAINER)"
+      if test -n "$R_TEMP" && docker container inspect "$R_TEMP" >/dev/null 2>&1; then docker rm -f "$R_TEMP" >/dev/null || warn "the restore container $R_TEMP could not be removed (its error is above)."; fi
+      R_BACK=0
+      if test -n "$R_OLD" && docker container inspect "$R_OLD" >/dev/null 2>&1; then
+        say "rollback: restarting the old database container on its untouched volume $R_OLD_VOLUME"
+        if docker start "$R_OLD" >/dev/null && wait_ready "$R_OLD" "$R_USER"; then R_BACK=1; fi
+      elif test -n "$PREVIOUS_DIR" && test -f "$PREVIOUS_DIR/$COMPOSE_PATH"; then
+        say "rollback: putting the service $R_SVC back with the previous release's Compose file (old image, old volume $R_OLD_VOLUME)"
+        if (cd "$PREVIOUS_DIR" && docker compose -p "$PROJECT" ${ENV_PATH:+--env-file "$ENV_PATH"} -f "$COMPOSE_PATH" up -d --no-deps --wait "$R_SVC"); then
+          current_of "$R_SVC"
+          if test "$C_VOLUME" = "$R_OLD_VOLUME"; then R_BACK=1; fi
+        fi
+      fi
+      if test "$1" = before-up; then
+        for R_APP in $(state_get APP_CONTAINERS); do docker start "$R_APP" >/dev/null 2>&1 || warn "the container $R_APP could not be restarted."; done
+        if test "$(state_get CREATED_NEW_VOLUME)" = 1 && test -n "$R_NEW_VOLUME" && test "$R_NEW_VOLUME" != "$R_OLD_VOLUME" \
+          && volume_exists "$R_NEW_VOLUME" && test -z "$(docker ps -aq --filter "volume=$R_NEW_VOLUME")"; then
+          docker volume rm "$R_NEW_VOLUME" >/dev/null && say "rollback: removed the volume $R_NEW_VOLUME this run created (it only held the restored copy)."
+        fi
+      elif test -n "$R_NEW_VOLUME" && volume_exists "$R_NEW_VOLUME"; then
+        say "rollback: the new volume $R_NEW_VOLUME is kept (the application may have written to it); the next deployment refuses until it is removed by hand (docker volume rm $R_NEW_VOLUME) once checked."
+      fi
+      say "kept on this server, never deleted by the pipeline: the old volume $R_OLD_VOLUME (untouched) and the copy $R_BACKUP (owner-only)."
+      if test "$R_BACK" = 1; then
+        say "rollback: the database is back on its old volume $R_OLD_VOLUME."
+      else
+        printf 'PostgreSQL upgrade: the old database could not be restarted automatically: start the service %s again on the volume %s (previous release, old image).\n' "$R_SVC" "$R_OLD_VOLUME" >&2
+        return 1
+      fi
+    }
+    if test "$ACTION" = rollback; then
+      test -f "$STATE" || refuse "no upgrade state to roll back ($STATE)."
+      rollback after-up
+      exit $?
+    fi
+    if test "$ACTION" = confirm; then
+      test -f "$STATE" || refuse "no upgrade state to confirm ($STATE)."
+      current_of "$(state_get SERVICE)"
+      if test "$C_VOLUME" != "$(state_get NEW_VOLUME)" || test "$C_MAJOR" != "$(state_get NEW_MAJOR)"; then
+        printf 'PostgreSQL upgrade failed at step confirm: the service runs PostgreSQL %s on the volume %s, not %s on %s.\n' \
+          "${C_MAJOR:-?}" "${C_VOLUME:-?}" "$(state_get NEW_MAJOR)" "$(state_get NEW_VOLUME)" >&2
+        rollback after-up || warn "the automatic rollback did not complete (its messages are above)."
+        exit 1
+      fi
+      say "done: the service $(state_get SERVICE) runs PostgreSQL $C_MAJOR on the volume $C_VOLUME."
+      say "kept on this server, never deleted by the pipeline: the old volume $(state_get OLD_VOLUME) (PostgreSQL $(state_get OLD_MAJOR) data, untouched) and the copy $(state_get BACKUP_FILE) (owner-only)."
+      exit 0
+    fi
+
+    # ── plan: what the Compose file asks of each PostgreSQL service ──
+    CONFIG="$(compose config)" || refuse "the Compose file $COMPOSE_PATH does not resolve (docker compose config failed)."
+    PARSED="$(printf '%s\n' "$CONFIG" | awk -v q="'" '
+      function unq(v) {
+        sub(/^[ \t]+/, "", v); sub(/[ \t]+$/, "", v)
+        if (length(v) >= 2 && (substr(v, 1, 1) == "\"" || substr(v, 1, 1) == q) && substr(v, length(v), 1) == substr(v, 1, 1)) v = substr(v, 2, length(v) - 2)
+        return v
+      }
+      function value(s) { sub(/^[^:]*:/, "", s); return unq(s) }
+      function flush() { if (msvc != "" && mtarget != "") print "mount|" msvc "|" mtype "|" msource "|" mtarget; msvc = ""; mtype = ""; msource = ""; mtarget = "" }
+      {
+        match($0, /^ */); ind = RLENGTH; body = substr($0, ind + 1)
+        if (body == "" || substr(body, 1, 1) == "#") next
+        if (ind == 0) { flush(); top = body; sub(/:.*/, "", top); next }
+        if (top == "services") {
+          if (ind == 2) { flush(); svc = body; sub(/:.*/, "", svc); sect = ""; next }
+          if (ind == 4) { flush(); sect = body; sub(/:.*/, "", sect); if (sect == "image") print "image|" svc "|" value(body); next }
+          if (sect == "environment" && ind == 6 && body ~ /^PGDATA:/) { print "pgdata|" svc "|" value(body); next }
+          if (sect == "volumes" && (ind == 6 || ind == 8)) {
+            if (ind == 6 && substr(body, 1, 2) == "- ") { flush(); msvc = svc; body = substr(body, 3) }
+            if (body ~ /^type:/) mtype = value(body)
+            else if (body ~ /^source:/) msource = value(body)
+            else if (body ~ /^target:/) mtarget = value(body)
+          }
+          next
+        }
+        if (top == "volumes") {
+          if (ind == 2) { vkey = body; sub(/:.*/, "", vkey); next }
+          if (ind == 4 && body ~ /^name:/) print "volume|" vkey "|" value(body)
+        }
+      }
+      END { flush() }')"
+    field() { printf '%s\n' "$PARSED" | awk -F'|' -v k="$1" -v s="$2" '$1 == k && $2 == s { print $3; exit }'; }
+    if test -n "${POSTGRES_UPGRADE_SERVICE:-}"; then
+      SERVICES="$POSTGRES_UPGRADE_SERVICE"
+    else
+      SERVICES="$(printf '%s\n' "$PARSED" | awk -F'|' '$1 == "image" && $3 ~ /(^|\/)postgres(:|@|$)/ { print $2 }')"
+    fi
+    # The target of service $1: its image, major, data directory and the volume that holds it.
+    target_of() {
+      T_IMAGE="$(field image "$1")"
+      test -n "$T_IMAGE" || refuse "the service $1 of $COMPOSE_PATH names no image."
+      ensure_image "$T_IMAGE"
+      T_MAJOR="$(major_of_image "$T_IMAGE")"
+      test -n "$T_MAJOR" || refuse "the PostgreSQL major of $T_IMAGE (service $1) cannot be read: name an explicit tag, such as postgres:19-alpine."
+      T_PGDATA="$(field pgdata "$1")"
+      if test -z "$T_PGDATA"; then T_PGDATA="$(image_env "$T_IMAGE" PGDATA)"; fi
+      T_LINE="$(printf '%s\n' "$PARSED" | awk -F'|' -v s="$1" '$1 == "mount" && $2 == s { print $3 "|" $4 "|" $5 }' | data_mount "$T_PGDATA")"
+      T_TYPE="${T_LINE%%|*}"; T_REST="${T_LINE#*|}"; T_SOURCE="${T_REST%%|*}"; T_DEST="${T_REST#*|}"; T_DEST="${T_DEST%/}"
+      T_VOLUME=""
+      if test -n "$T_LINE" && test "$T_TYPE" = volume; then
+        T_VOLUME="$(field volume "$T_SOURCE")"
+        T_VOLUME="${T_VOLUME:-${PROJECT}_$T_SOURCE}"
+      fi
+    }
+    # The major of the data the target volume already holds at the target data directory, and any other cluster in it.
+    target_holds() {
+      T_HELD=""; T_OTHER=""
+      if test -n "$T_VOLUME" && volume_exists "$T_VOLUME"; then
+        T_VERSIONS="$(volume_versions "$T_VOLUME" "$T_IMAGE")"
+        T_HELD="$(printf '%s\n' "$T_VERSIONS" | awk -F'|' -v p="${T_PGDATA#"$T_DEST"}/PG_VERSION" '$1 == p { print $2; exit }')"
+        T_OTHER="$(printf '%s\n' "$T_VERSIONS" | awk -F'|' -v p="${T_PGDATA#"$T_DEST"}/PG_VERSION" 'NF == 2 && $1 != p { print "PostgreSQL " $2 " at " $1; exit }')"
+      fi
+    }
+    UPGRADE_SERVICE=""
+    for SVC in $SERVICES; do
+      target_of "$SVC"
+      current_of "$SVC"
+      if test -z "$C_ID" || test -z "$C_MAJOR"; then
+        # No database yet (first deployment): nothing to upgrade, unless the target volume already holds a cluster the
+        # target image would not start on, or would start beside, empty.
+        target_holds
+        if test -n "$T_HELD" && test "$T_HELD" != "$T_MAJOR"; then
+          refuse "the volume $T_VOLUME of service $SVC holds PostgreSQL $T_HELD data but no running container of it: the upgrade to $T_MAJOR dumps the running database, so deploy the release that runs PostgreSQL $T_HELD first."
+        fi
+        if test -z "$T_HELD" && test -n "$T_OTHER"; then
+          refuse "the volume $T_VOLUME of service $SVC holds $T_OTHER, while $T_IMAGE would start an empty cluster at $T_PGDATA: name a new volume for PostgreSQL $T_MAJOR in the Compose file, with the running database, to upgrade it."
+        fi
+        continue
+      fi
+      if test "$C_MAJOR" = "$T_MAJOR"; then
+        if test "$C_TYPE" = volume && test "$T_TYPE" = volume && test "$C_VOLUME" != "$T_VOLUME"; then
+          target_holds
+          test "$T_HELD" = "$T_MAJOR" || refuse "the Compose file moves the database of service $SVC from the volume $C_VOLUME to $T_VOLUME while its PostgreSQL major stays $T_MAJOR: it would start empty. Keep the volume $C_VOLUME (only a major upgrade moves the data to a new volume)."
+        fi
+        say "service $SVC: PostgreSQL $C_MAJOR data, image $T_IMAGE: no major change."
+        continue
+      fi
+      test "$T_MAJOR" -gt "$C_MAJOR" || refuse "the service $SVC holds PostgreSQL $C_MAJOR data and the Compose file names $T_IMAGE (PostgreSQL $T_MAJOR): a major is never downgraded."
+      test -z "$UPGRADE_SERVICE" || refuse "the Compose file moves the services $UPGRADE_SERVICE and $SVC to a newer major: upgrade them one release at a time."
+      test -n "$T_LINE" || refuse "the data directory $T_PGDATA of $T_IMAGE is on no volume of the service $SVC: mount a named volume that holds it."
+      test "$T_TYPE" = volume || refuse "the data of PostgreSQL $T_MAJOR (service $SVC) must be on a named volume, not a $T_TYPE mount."
+      if test "$C_TYPE" = volume && test "$C_VOLUME" = "$T_VOLUME"; then
+        refuse "the service $SVC moves from PostgreSQL $C_MAJOR to $T_MAJOR on the same volume $T_VOLUME: give PostgreSQL $T_MAJOR a new volume in the Compose file (convention: ${T_VOLUME}-pg$T_MAJOR, for example the volume key ${T_SOURCE}-pg$T_MAJOR, or its pinned name), the old one stays untouched as the way back."
+      fi
+      target_holds
+      if test -n "$T_HELD" || test -n "$T_OTHER"; then
+        refuse "the new volume $T_VOLUME already holds PostgreSQL data (${T_HELD:+PostgreSQL $T_HELD at $T_PGDATA}${T_OTHER}), from an earlier attempt or another use. It is kept: remove it by hand once checked (docker volume rm $T_VOLUME), or name another volume."
+      fi
+      UPGRADE_SERVICE="$SVC"
+      say "service $SVC: PostgreSQL $C_MAJOR data on $C_VOLUME, the Compose file names $T_IMAGE on the new volume $T_VOLUME: this deployment upgrades it."
+    done
+    if test -z "$UPGRADE_SERVICE"; then exit 0; fi
+    if test "$ACTION" = plan; then exit 10; fi
+
+    # ── upgrade ──
+    SVC="$UPGRADE_SERVICE"
+    target_of "$SVC"
+    current_of "$SVC"
+    test -n "$STATE" || refuse "PG_UPGRADE_STATE is empty."
+    test -n "$BACKUP_DIR" || refuse "PG_UPGRADE_BACKUP_DIR is empty."
+    case "$BACKUP_DIR" in /*) ;; *) refuse "PG_UPGRADE_BACKUP_DIR must be an absolute path: $BACKUP_DIR" ;; esac
+    umask 077
+    mkdir -p "$BACKUP_DIR"
+    chmod 700 "$BACKUP_DIR"
+    : > "$STATE"
+    STEP="preflight"
+    STARTED=0
+    WORK="$(mktemp -d "$BACKUP_DIR/.work.XXXXXX")"
+    on_exit() {
+      RC=$?
+      case "$WORK" in "$BACKUP_DIR"/.work.*) rm -rf -- "$WORK" ;; esac
+      if test "$RC" != 0 && test "$STARTED" = 1; then
+        printf 'PostgreSQL upgrade failed at step %s: the old database is restarted on its untouched volume.\n' "$STEP" >&2
+        rollback before-up || warn "the automatic rollback did not complete (its messages are above)."
+      fi
+      exit "$RC"
+    }
+    trap on_exit EXIT
+    fail_step() { printf 'PostgreSQL upgrade failed at step %s: %s\n' "$STEP" "$*" >&2; exit 1; }
+    STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
+    BASE="$BACKUP_DIR/$PROJECT-$SVC-pg$C_MAJOR-to-pg$T_MAJOR-$STAMP"
+    BACKUP_FILE="$BASE.sql"
+    TEMP_NAME="$PROJECT-$SVC-pg$T_MAJOR-upgrade"
+    state_put SERVICE "$SVC"; state_put OLD_CONTAINER "$C_ID"; state_put OLD_VOLUME "$C_VOLUME"; state_put OLD_MAJOR "$C_MAJOR"
+    state_put NEW_VOLUME "$T_VOLUME"; state_put NEW_MAJOR "$T_MAJOR"; state_put DB_USER "$C_USER"; state_put BACKUP_FILE "$BACKUP_FILE"
+    STARTED=1
+    if test "$(docker inspect -f '{{.State.Running}}' "$C_ID")" != true; then
+      say "starting the stopped PostgreSQL $C_MAJOR container to dump it"
+      docker start "$C_ID" >/dev/null || fail_step "the old database container does not start."
+    fi
+    wait_ready "$C_ID" "$C_USER" || fail_step "the old database does not accept connections."
+    # The new major's client is preferred (the PostgreSQL documentation dumps with the newer pg_dumpall); it reaches the
+    # old server on the loopback of its container. The old client, inside the container, is the fallback.
+    OLD_MODE=exec
+    if test "$(docker run --rm --network "container:$C_ID" -e PGUSER="$C_USER" "$T_IMAGE" psql -h 127.0.0.1 -d postgres -X -At -c 'SELECT 1' </dev/null 2>/dev/null)" = 1; then OLD_MODE=client; fi
+    old_sql() {
+      DB="$1"; shift
+      if test "$OLD_MODE" = client; then
+        docker run --rm -i --network "container:$C_ID" -e PGUSER="$C_USER" "$T_IMAGE" psql -h 127.0.0.1 -X -q -At -v ON_ERROR_STOP=1 -d "$DB" "$@"
+      else
+        docker exec -i "$C_ID" psql -X -q -At -v ON_ERROR_STOP=1 -U "$C_USER" -d "$DB" "$@"
+      fi
+    }
+    new_sql() { DB="$1"; shift; docker exec -i "$TEMP_NAME" psql -X -q -At -v ON_ERROR_STOP=1 -U "$C_USER" -d "$DB" "$@"; }
+    # What must be identical once restored: the roles, then per database the row count of every table, the sequences,
+    # the number of objects of each kind and the extensions.
+    record() {
+      echo "# roles"
+      "$1" postgres -c "SELECT rolname FROM pg_roles WHERE rolname !~ '^pg_' ORDER BY 1" </dev/null || return 1
+      R_DBS="$("$1" postgres -c "SELECT datname FROM pg_database WHERE datallowconn AND NOT datistemplate ORDER BY 1" </dev/null)" || return 1
+      R_IFS="$IFS"; IFS='
+    '
+      for R_DB in $R_DBS; do
+        IFS="$R_IFS"
+        echo "# database $R_DB"
+        R_COUNTS="$("$1" "$R_DB" -c "SELECT format('SELECT %L || ''|'' || count(*) FROM %I.%I;', n.nspname || '.' || c.relname, n.nspname, c.relname) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE c.relkind = 'r' AND n.nspname NOT IN ('pg_catalog', 'information_schema') AND n.nspname !~ '^pg_toast' ORDER BY 1" </dev/null)" || return 1
+        if test -n "$R_COUNTS"; then printf '%s\n' "$R_COUNTS" | "$1" "$R_DB" -f - || return 1; fi
+        "$1" "$R_DB" -c "SELECT 'sequence ' || schemaname || '.' || sequencename || '|' || coalesce(last_value::text, 'unset') FROM pg_sequences ORDER BY 1" </dev/null || return 1
+        "$1" "$R_DB" -c "SELECT 'objects ' || c.relkind::text || '|' || count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname NOT IN ('pg_catalog', 'information_schema') AND n.nspname !~ '^pg_toast' AND c.relkind IN ('r', 'p', 'v', 'm', 'S', 'i') GROUP BY c.relkind ORDER BY 1" </dev/null || return 1
+        "$1" "$R_DB" -c "SELECT 'extension ' || extname FROM pg_extension ORDER BY 1" </dev/null || return 1
+      done
+      IFS="$R_IFS"
+    }
+    DB_KB="$(old_sql postgres -c "SELECT (sum(pg_database_size(datname)) / 1024)::bigint FROM pg_database" </dev/null)" || fail_step "the size of the old database cannot be read."
+    NEED_KB=$((DB_KB + DB_KB / 5 + 65536))
+    BACKUP_FS="$(df -Pk "$BACKUP_DIR" | awk 'NR == 2 { print $1 }')"; BACKUP_FREE="$(df -Pk "$BACKUP_DIR" | awk 'NR == 2 { print $4 }')"
+    DOCKER_ROOT="$(docker info -f '{{.DockerRootDir}}')" || fail_step "the Docker daemon does not report its data directory (docker info failed)."
+    if test -n "$DOCKER_ROOT" && df -Pk "$DOCKER_ROOT" >/dev/null 2>&1; then
+      DOCKER_FS="$(df -Pk "$DOCKER_ROOT" | awk 'NR == 2 { print $1 }')"; DOCKER_FREE="$(df -Pk "$DOCKER_ROOT" | awk 'NR == 2 { print $4 }')"
+      if test "$DOCKER_FS" = "$BACKUP_FS"; then
+        test "$BACKUP_FREE" -ge $((NEED_KB * 2)) || fail_step "$BACKUP_FREE KiB free for the copy and the new volume, $((NEED_KB * 2)) KiB needed (the databases take $DB_KB KiB)."
+      else
+        test "$BACKUP_FREE" -ge "$NEED_KB" || fail_step "$BACKUP_FREE KiB free in $BACKUP_DIR for the copy, $NEED_KB KiB needed."
+        test "$DOCKER_FREE" -ge "$NEED_KB" || fail_step "$DOCKER_FREE KiB free in $DOCKER_ROOT for the new volume, $NEED_KB KiB needed."
+      fi
+    else
+      warn "the Docker data directory is not readable from here: only the space for the copy is checked."
+      test "$BACKUP_FREE" -ge "$NEED_KB" || fail_step "$BACKUP_FREE KiB free in $BACKUP_DIR for the copy, $NEED_KB KiB needed."
+    fi
+    say "PostgreSQL $C_MAJOR -> $T_MAJOR for service $SVC: $DB_KB KiB of data, dumped with the PostgreSQL $([ "$OLD_MODE" = client ] && echo "$T_MAJOR" || echo "$C_MAJOR") client."
+
+    STEP="stop the application"
+    APPS="$(docker ps -q --no-trunc --filter "label=com.docker.compose.project=$PROJECT" | grep -v -x -F "$C_ID" || [ $? -eq 1 ])"
+    state_put APP_CONTAINERS "$(printf '%s\n' "$APPS" | tr '\n' ' ')"
+    if test -n "$APPS"; then
+      say "stopping the $(printf '%s\n' "$APPS" | wc -l | tr -d ' ') other container(s) of $PROJECT so nothing writes during the copy"
+      printf '%s\n' "$APPS" | xargs docker stop -t 60 >/dev/null || fail_step "the application containers do not stop."
+    fi
+
+    STEP="dump"
+    if test "$OLD_MODE" = client; then
+      docker run --rm --network "container:$C_ID" -e PGUSER="$C_USER" "$T_IMAGE" pg_dumpall -h 127.0.0.1 -l postgres </dev/null >"$BACKUP_FILE" 2>"$WORK/dump.err" \
+        || fail_step "pg_dumpall failed: $(head -n 3 "$WORK/dump.err" | cut -c1-200)"
+    else
+      docker exec "$C_ID" pg_dumpall -U "$C_USER" -l postgres </dev/null >"$BACKUP_FILE" 2>"$WORK/dump.err" \
+        || fail_step "pg_dumpall failed: $(head -n 3 "$WORK/dump.err" | cut -c1-200)"
+    fi
+    chmod 600 "$BACKUP_FILE"
+    test -s "$BACKUP_FILE" || fail_step "the copy is empty."
+    tail -n 5 "$BACKUP_FILE" | grep -q 'PostgreSQL database cluster dump complete' || fail_step "the copy does not end with the completion mark of pg_dumpall: it is incomplete."
+    record old_sql >"$BASE.old-record" || fail_step "the record of the old database could not be taken."
+    say "copy complete: $(wc -c <"$BACKUP_FILE" | tr -d ' ') bytes, $(grep -c '|' "$BASE.old-record") counted lines in the record."
+
+    STEP="stop the old database"
+    docker stop -t 120 "$C_ID" >/dev/null || fail_step "the old database container does not stop."
+
+    STEP="create the new volume"
+    if volume_exists "$T_VOLUME"; then
+      state_put CREATED_NEW_VOLUME 0
+    else
+      docker volume create --label "com.docker.compose.project=$PROJECT" --label "com.docker.compose.volume=$T_SOURCE" "$T_VOLUME" >/dev/null \
+        || fail_step "the volume $T_VOLUME cannot be created."
+      state_put CREATED_NEW_VOLUME 1
+    fi
+
+    STEP="start PostgreSQL $T_MAJOR on the new volume"
+    if docker container inspect "$TEMP_NAME" >/dev/null 2>&1; then docker rm -f "$TEMP_NAME" >/dev/null; fi
+    # A throwaway password initialises the cluster with the same host authentication as production; the restore then
+    # puts back every role with its own password hash.
+    {
+      printf 'POSTGRES_USER=%s\n' "$C_USER"
+      printf 'POSTGRES_PASSWORD=%s\n' "$(od -An -tx1 -N24 /dev/urandom | tr -d ' \n')"
+      printf 'POSTGRES_DB=postgres\n'
+      printf 'PGDATA=%s\n' "$T_PGDATA"
+      C_AUTH="$(container_env "$C_ID" POSTGRES_HOST_AUTH_METHOD)"; if test -n "$C_AUTH"; then printf 'POSTGRES_HOST_AUTH_METHOD=%s\n' "$C_AUTH"; fi
+      C_INITDB="$(container_env "$C_ID" POSTGRES_INITDB_ARGS)"; if test -n "$C_INITDB"; then printf 'POSTGRES_INITDB_ARGS=%s\n' "$C_INITDB"; fi
+    } >"$WORK/server.env"
+    state_put TEMP_CONTAINER "$TEMP_NAME"
+    docker run -d --name "$TEMP_NAME" --network none --env-file "$WORK/server.env" -v "$T_VOLUME:$T_DEST" "$T_IMAGE" >/dev/null \
+      || fail_step "the PostgreSQL $T_MAJOR container does not start."
+    if ! wait_ready "$TEMP_NAME" "$C_USER"; then
+      docker logs --tail 20 "$TEMP_NAME" >&2 2>&1 || echo "(diagnostic unavailable, exit $?)" >&2
+      fail_step "PostgreSQL $T_MAJOR does not accept connections on the new volume."
+    fi
+
+    STEP="restore"
+    docker exec -i "$TEMP_NAME" psql -X -q -U "$C_USER" -d postgres -f - <"$BACKUP_FILE" >/dev/null 2>"$WORK/restore.err" \
+      || fail_step "psql ended with an error: $(grep -v '^CONTEXT' "$WORK/restore.err" | head -n 3 | cut -c1-200)"
+    UNEXPECTED="$(grep 'ERROR:' "$WORK/restore.err" | grep -v -F "ERROR:  role \"$C_USER\" already exists" || [ $? -eq 1 ])"
+    if test -n "$UNEXPECTED"; then
+      fail_step "$(printf '%s\n' "$UNEXPECTED" | wc -l | tr -d ' ') error(s) during the restore, the first: $(printf '%s\n' "$UNEXPECTED" | head -n 3 | cut -c1-200)"
+    fi
+    docker exec "$TEMP_NAME" vacuumdb -q -U "$C_USER" --all --analyze-only >/dev/null 2>&1 || warn "the statistics of the new cluster could not be computed (ANALYZE): run it after the deployment."
+
+    STEP="verify"
+    record new_sql >"$BASE.new-record" || fail_step "the record of the new database could not be taken."
+    if ! cmp -s "$BASE.old-record" "$BASE.new-record"; then
+      diff "$BASE.old-record" "$BASE.new-record" | head -n 20 >&2
+      fail_step "the restored database differs from the old one (record lines above: table|rows)."
+    fi
+    say "verified: $(grep -c '|' "$BASE.new-record") counted lines identical (roles, every table's row count, sequences, objects, extensions)."
+
+    STEP="stop the restore container"
+    docker stop -t 120 "$TEMP_NAME" >/dev/null || fail_step "the PostgreSQL $T_MAJOR restore container does not stop cleanly."
+    docker rm "$TEMP_NAME" >/dev/null || warn "the stopped restore container $TEMP_NAME could not be removed; the next upgrade removes it."
+    state_put TEMP_CONTAINER ""
+    STARTED=0
+    say "the new volume $T_VOLUME holds the restored PostgreSQL $T_MAJOR cluster; the deployment now starts the service on it."
+    say "kept on this server, never deleted by the pipeline: the old volume $C_VOLUME (PostgreSQL $C_MAJOR data, untouched) and the copy $BACKUP_FILE (owner-only), with its records $BASE.old-record and $BASE.new-record."
+  # Hosts are formulas over the library entries, so a domain is written once (ADR-043). HOST_PREFIX is
+  # usually empty in production; `:-` says empty is accepted.
+  APP_HOST: "$(HOST_PREFIX:-)$(APP_SUBDOMAIN:suffix=.)$(DOMAIN)"
+  API_HOST: "$(HOST_PREFIX:-)$(API_SUBDOMAIN:suffix=.)$(DOMAIN)"
+  PUBLIC_APP_URL: "https://$(APP_HOST)"
+  PUBLIC_API_URL: "https://$(API_HOST)"
+  # The names of the Apache virtual host files the deployment writes in sites-available (and enables):
+  # `<APACHE_SITE_NAME>.conf` and `<APACHE_SITE_NAME>-ssl.conf` for the front, `<APACHE_API_SITE_NAME>.conf` and
+  # `<APACHE_API_SITE_NAME>-ssl.conf` for the API (`application-deploy-prod-front-back` only). By default they are the
+  # hosts themselves, as they always were. A project whose host already has a file the deployment cannot replace (a
+  # root-owned `<host>.conf` written by hand) sets APACHE_SITE_NAME (and APACHE_API_SITE_NAME) in its library
+  # `<project>.prod` or in its pipeline, for example `portfolio`: the deployment then writes `portfolio.conf` and
+  # `portfolio-ssl.conf` and leaves the old file alone. Apache reads sites-enabled in alphabetical order and the first
+  # virtual host that matches a name answers it, so the chosen name must sort before the old file's (or the old site be
+  # disabled). A library value wins over these defaults; nesting `$(NAME:-$(OTHER))` is not supported, hence the entry.
+  APACHE_SITE_NAME: "$(APP_HOST)"
+  APACHE_API_SITE_NAME: "$(API_HOST)"
+  # The front's certificate groups the TLS stage issues and renews: groups separated by spaces, each `NAME[,ALIAS...]`,
+  # the first name naming the certificate lineage (`/etc/letsencrypt/live/<NAME>/`, the path the HTTPS vhost reads). By
+  # default the front host alone, as it always was. A project whose front also answers an alias sets TLS_HOSTS in its
+  # library `<project>.prod` or in its pipeline, for example `example.org,www.example.org`: one certificate then
+  # names both and keeps the host's lineage. `application-deploy-prod-front-back` adds the API's host after it.
+  TLS_HOSTS: "$(APP_HOST)"
+  # The names the Compose file may read that the platform gives it, written once for the blue-green steps (the
+  # replacement exports the same ones itself).
+  FRONT_URL: "$(PUBLIC_APP_URL)"
+  API_BASE_URL: "$(PUBLIC_API_URL)"
+  API_URL: "$(PUBLIC_API_URL)"
+  APP_VERSION: "$(APPLICATION_CANDIDATE_VERSION)"
+  # Blue-green: the identity of the environment the native steps act on. The state directory and the four ports are
+  # entries of the library `prod` (the wizard reserves the ports), the Apache files those of the upstream the cutover
+  # maintains. The source the colours are built from is the sealed one, unpacked by the host preparation.
+  BG_PROJECT: "$(COMPOSE_PROJECT)"
+  BG_STATE_DIR: "$(STATE_DIR)"
+  BG_ENV_FILE: "$(STATE_DIR)/deploy.env"
+  BG_COMPOSE_FILES: "$(WORKSPACE)/.release-source/$(COMPOSE_FILE),$(WORKSPACE)/.release-source/.memory-limits.compose.yml"
+  BG_PORTS: "$(PORT_FRONT_BLUE:-),$(PORT_BACK_BLUE:-),$(PORT_FRONT_GREEN:-),$(PORT_BACK_GREEN:-)"
+  BG_UPSTREAM_TEMPLATE: "$(WORKSPACE)/.bluegreen-upstream.conf"
+  BG_UPSTREAM_CONF: "$(UPSTREAM_CONF:-)"
+  BG_RELOAD_HELPER: "$(APACHE_RELOAD_HELPER:-)"
+  BG_PUBLIC_ORIGIN: "https://$(APP_HOST)"
+  BG_PUBLIC_API_ORIGIN: "https://$(API_HOST)"
+  BG_REVISION: "$(APPLICATION_CANDIDATE_VERSION)"
+  # DEPLOYED_AT (kit rule DEPLOY-DEPLOYEDAT) is published by the host preparation, like SOURCE_COMMIT, and so is
+  # SERVER_LOG_RETENTION_DAYS, the Apache log retention the host enforces.
+  BG_COMPOSE_ENV: "APP_VERSION,SOURCE_COMMIT,DEPLOYED_AT,SERVER_LOG_RETENTION_DAYS,DOTNET_SDK_VERSION,FRONT_URL,API_BASE_URL,API_URL,PORT_FRONT_BLUE,PORT_BACK_BLUE,PORT_FRONT_GREEN,PORT_BACK_GREEN"
+  # R-13: the expand/contract migration gate. The project's setting `MigrationGateEnabled` (its overview and the setup
+  # wizard) is written by the control plane into APPLICATION_MIGRATION_GATE_ENABLED at every run, over the value below, so
+  # the gate follows the setting without this pipeline being written again. The gate is a blue-green one: it runs, before
+  # the idle colour starts, only when the strategy is `bluegreen` (APPLICATION_MIGRATION_GATE_STRATEGY is the two joined,
+  # which the single comparison of a stage condition reads). It is the platform's own `bluegreen-migrate` step: the
+  # pending EF migrations are read from APPLICATION_MIGRATIONS_DIR (a path inside the sealed source), refused when an
+  # Up() drops, renames or narrows something the previous colour still reads, then applied once by the migration job the
+  # step runs in the Compose project (the `database` service and the one-shot `back-<colour>` job of the platform's
+  # blue-green convention). The default `.` is the whole sealed source: the step then finds the folder holding the single
+  # EF `*ModelSnapshot.cs`, so turning the setting on needs no path here. A project with several EF contexts sets the
+  # folder of its application; none or several found fail the run: a gate that cannot see the migrations never waves
+  # them through.
+  APPLICATION_MIGRATION_GATE_ENABLED: "false"
+  APPLICATION_MIGRATION_GATE_STRATEGY: "$(APPLICATION_MIGRATION_GATE_ENABLED)-$(DEPLOY_STRATEGY)"
+  APPLICATION_MIGRATIONS_DIR: "."
+  BG_MIGRATIONS_DIR: "$(WORKSPACE)/.release-source/$(APPLICATION_MIGRATIONS_DIR)"
+
+# Recette R3-67 and R2-21: the libraries and the vault a production deployment reads, named like the
+# platform's own (`<project>.share`, `<project>.prod`): `${{ project.slug }}` is the project's slug, so the
+# setup wizard creates them in the project under the name its runs read.
+vaults:
+  - "${{ project.slug }}.prod"
+variable_libraries:
+  - "${{ project.slug }}.share"
+  - "${{ project.slug }}.prod"
+
+stages:
+  - name: Restore candidate
+    group: Deploy
+    execution_role: deploy
+    agent: "${{ parameters.deployServer }}"
+    environment: "${{ parameters.deployEnvironment }}"
+    os: linux
+    steps:
+      - name: Restore immutable candidate payload
+        type: restore-artifacts
+        release: "$(APPLICATION_CANDIDATE_VERSION)"
+        artifact: ApplicationPayload-artifacts
+        timeout_seconds: 1800
+
+  # The deployment gate: what reaches production is the exact payload the candidate qualified. The restore
+  # already refuses a payload without its three seals or built from another commit; this stage also
+  # requires the deploy branch to contain the release commit, because the instructions of this run come
+  # from the branch while the bytes come from the release.
+  - name: Verify candidate
+    group: Deploy
+    execution_role: deploy
+    agent: "${{ parameters.deployServer }}"
+    environment: "${{ parameters.deployEnvironment }}"
+    os: linux
+    depends_on: [Restore candidate]
+    steps:
+      - name: Verify the deploy branch contains the release
+        type: aetheus
+        function: verify-release-ancestry
+        with:
+          source_commit_file: .pipeline-artifacts/source-commit
+          deploy_ref: HEAD
+        timeout_seconds: 300
+
+  # The approval before production, asked before anything changes on the server (Apache, certificates, Compose,
+  # colours). It is the run's ONE approval, whichever reason asks for it. The control plane writes
+  # RELEASE_GATE_STATUS and RELEASE_GATE_GRADE from the release of the run's own project, and RELEASE_GATE_APPROVAL,
+  # `not-required` only when nothing asks for the approval, which is:
+  #   - a release the Gate rejected or graded F, or one it cannot vouch for (recette R-24): any value but
+  #     `not-required`, and its absence (a release that does not exist, a backend that does not write it), asks for
+  #     it, so it is never skipped by default;
+  #   - APPLICATION_DEPLOY_REQUIRE_APPROVAL=true (recette R-60), the setup wizard's option "Ask my approval before the
+  #     deployment to production", ticked by default: it asks even for an accepted release graded A;
+  #   - a production environment of the project (`prod` or `production`) that requires approval, when `deployEnvironment`
+  #     is empty: the stages then name no environment and the environment's own approval could not otherwise be asked
+  #     (when they name it, that environment's approval is asked at launch instead, once).
+  # A refusal or an expiry fails the run before the deployment starts.
+  - name: Approve the production deployment
+    group: Deploy
+    execution_role: deploy
+    agent: "${{ parameters.deployServer }}"
+    environment: "${{ parameters.deployEnvironment }}"
+    os: linux
+    depends_on: [Verify candidate]
+    condition: "ne(variables['RELEASE_GATE_APPROVAL'], 'not-required')"
+    # An approval not given stays open 24 hours so it can be given later (user decision 2026-12-12).
+    approval_timeout_minutes: 1440
+    steps:
+      - name: Record the approval of the deployment
+        shell: echo "Deployment of release $(APPLICATION_CANDIDATE_VERSION) approved (Gate verdict $(RELEASE_GATE_STATUS:-unknown), grade $(RELEASE_GATE_GRADE:-unknown))."
+        timeout_seconds: 60
+
+  # Blue-green only. Unpacks the sealed source the colours are built from, writes the environment file the native
+  # steps read (erased by the last stage), and creates the Apache upstream (the Defines the virtual hosts read) on
+  # the blue ports the first time. The upstream is live state the cutover owns: it is never overwritten.
+  - name: Prepare host
+    group: Deploy
+    execution_role: deploy
+    agent: "${{ parameters.deployServer }}"
+    environment: "${{ parameters.deployEnvironment }}"
+    os: linux
+    depends_on: [Approve the production deployment]
+    condition: "eq(variables['DEPLOY_STRATEGY'], 'bluegreen')"
+    steps:
+      - name: Unpack the release and render the environment file
+        working_directory: "$(WORKSPACE)"
+        env_template: "$(DEPLOY_ENV_SAMPLE)"
+        shell: |
+          set -eu
+          fail() { echo "FATAL: $*" >&2; exit 1; }
+          for name in STATE_DIR COMPOSE_PROJECT COMPOSE_FILE UPSTREAM_DEFINE UPSTREAM_CONF UPSTREAM_LINK \
+            PORT_FRONT_BLUE PORT_BACK_BLUE PORT_FRONT_GREEN PORT_BACK_GREEN; do
+            eval "value=\${$name:-}"
+            [ -n "$value" ] || fail "$name is empty: fill it in the library prod (the setup wizard creates it), a blue-green deployment cannot start without it."
+          done
+          case "$COMPOSE_FILE" in /*|*..*) fail "COMPOSE_FILE must be a path inside the repository: $COMPOSE_FILE" ;; esac
+          case "$STATE_DIR" in /*) ;; *) fail "STATE_DIR must be an absolute path: $STATE_DIR" ;; esac
+          case "$STATE_DIR" in *..*) fail "STATE_DIR must not contain a traversal: $STATE_DIR" ;; esac
+          test -s .pipeline-artifacts/source.tar.gz || fail "The candidate payload holds no source archive (.pipeline-artifacts/source.tar.gz)."
+          rm -rf .release-source
+          mkdir .release-source
+          # Readable by the non-root user of the containers the colours build: not the runner's restrictive umask.
+          (umask 022 && tar -xzf .pipeline-artifacts/source.tar.gz -C .release-source)
+          [ -f ".release-source/$COMPOSE_FILE" ] || fail "The Compose file $COMPOSE_FILE is not in the sealed source of the release."
+          if ! test -d "$STATE_DIR"; then
+            install -d -m 700 "$STATE_DIR" 2>/dev/null \
+              || fail "The state directory $STATE_DIR cannot be created by this agent: create it once, owned by the agent's user (the blue-green journal lives there), or set STATE_DIR in the library prod to a directory it owns."
+          fi
+          test ! -L "$STATE_DIR" || fail "The state directory must not be a symbolic link: $STATE_DIR"
+          # The environment file: rendered from the versioned sample, readable by its owner only, erased by the last
+          # stage of the run.
+          umask 077
+          printf '%s' "$AETHEUS_ENV_FILE_B64" | base64 -d > "$STATE_DIR/deploy.env.tmp"
+          mv "$STATE_DIR/deploy.env.tmp" "$STATE_DIR/deploy.env"
+          # The upstream template the switch renders: only the Define name is resolved here.
+          cat > .bluegreen-upstream.conf.in <<'UPSTREAM_TEMPLATE'
+          # Managed by the deployment pipeline: the blue-green cutover of this project owns this live state; apache-config never overwrites it.
+          Define #{UPSTREAM_DEFINE}#_FRONT_PORT #{FRONT_PORT}#
+          Define #{UPSTREAM_DEFINE}#_BACK_PORT #{BACK_PORT}#
+          # Active colour: #{ACTIVE_COLOR}#
+          UPSTREAM_TEMPLATE
+          sed -e "s/#{UPSTREAM_DEFINE}#/$UPSTREAM_DEFINE/g" .bluegreen-upstream.conf.in > .bluegreen-upstream.conf
+          rm -f .bluegreen-upstream.conf.in
+          case "$UPSTREAM_DEFINE" in [A-Z]*) ;; *) fail "UPSTREAM_DEFINE must start with an upper-case letter: $UPSTREAM_DEFINE" ;; esac
+          case "$UPSTREAM_DEFINE" in *[!A-Z0-9_]*) fail "UPSTREAM_DEFINE must be upper case, digits and underscores: $UPSTREAM_DEFINE" ;; esac
+          case "$UPSTREAM_CONF" in */sites-available/?*) ;; *) fail "UPSTREAM_CONF must be a file in a sites-available directory: $UPSTREAM_CONF" ;; esac
+          case "$UPSTREAM_LINK" in */sites-enabled/?*) ;; *) fail "UPSTREAM_LINK must be a link in a sites-enabled directory: $UPSTREAM_LINK" ;; esac
+          if [ ! -f "$UPSTREAM_CONF" ]; then
+            LIVE_COLOR="$(cat "$STATE_DIR/live-color" 2>/dev/null || echo blue)"
+            case "$LIVE_COLOR" in
+              green) FRONT_PORT="$PORT_FRONT_GREEN"; BACK_PORT="$PORT_BACK_GREEN" ;;
+              *) LIVE_COLOR=blue; FRONT_PORT="$PORT_FRONT_BLUE"; BACK_PORT="$PORT_BACK_BLUE" ;;
+            esac
+            echo ">>> Creating the Apache upstream on the $LIVE_COLOR ports"
+            sed -e "s/#{FRONT_PORT}#/$FRONT_PORT/g" -e "s/#{BACK_PORT}#/$BACK_PORT/g" -e "s/#{ACTIVE_COLOR}#/$LIVE_COLOR/g" \
+              .bluegreen-upstream.conf > "$UPSTREAM_CONF.tmp"
+            mv "$UPSTREAM_CONF.tmp" "$UPSTREAM_CONF"
+          fi
+          test ! -L "$UPSTREAM_CONF" || fail "The upstream file must not be a symbolic link: $UPSTREAM_CONF"
+          [ -L "$UPSTREAM_LINK" ] || ln -s "$UPSTREAM_CONF" "$UPSTREAM_LINK"
+          SOURCE_SHA=""; if [ -f .pipeline-artifacts/source-commit ]; then SOURCE_SHA="$(cat .pipeline-artifacts/source-commit)"; fi
+          test -n "$SOURCE_SHA" || fail "The candidate payload holds no source commit (.pipeline-artifacts/source-commit)."
+          SDK_VERSION="none"
+          if [ -f .release-source/global.json ]; then
+            SDK_VERSION="$(sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' .release-source/global.json | head -n 1)"
+            SDK_VERSION="${SDK_VERSION:-none}"
+          fi
+          # R-28: the Up stage starts the idle colour with --no-build, so its images must already exist. Both colours
+          # are built here from the sealed source, under the Compose project and with the inputs the native steps
+          # use (BG_COMPOSE_ENV). Docker Compose reads COMPOSE_FILE itself: the subshell drops it so -f is the only file.
+          echo ">>> Building the blue and green images from the sealed source"
+          (
+            export SOURCE_COMMIT="$SOURCE_SHA" DOTNET_SDK_VERSION="$SDK_VERSION" APP_VERSION FRONT_URL API_BASE_URL API_URL
+            BG_FILE=".release-source/$COMPOSE_FILE"
+            unset COMPOSE_FILE
+            docker compose -p "$COMPOSE_PROJECT" --env-file "$STATE_DIR/deploy.env" -f "$BG_FILE" \
+              --profile blue --profile green build || exit 1
+            # User decision 2026-12-01: the colours run under the memory limits of the replacement (CONTAINER_MEMORY_LIMIT,
+            # CONTAINER_MEMORY_LIMITS), written by APPLICATION_MEMORY_LIMITS_COMMANDS into a Compose file the native steps
+            # read after the project's (BG_COMPOSE_FILES).
+            # A project that sets APPLICATION_MEMORY_LIMITS_COMMANDS empty does without them: the file then sets nothing.
+            if test -z "${APPLICATION_MEMORY_LIMITS_COMMANDS:-}"; then
+              printf 'services: {}\n' > .release-source/.memory-limits.compose.yml
+              exit 0
+            fi
+            BG_CONFIG="$(docker compose -p "$COMPOSE_PROJECT" --env-file "$STATE_DIR/deploy.env" -f "$BG_FILE" \
+              --profile blue --profile green config)" || exit 1
+            printf '%s\n' "$BG_CONFIG" \
+              | MEMORY_LIMITS_FILE=".release-source/.memory-limits.compose.yml" sh -eu -c "$APPLICATION_MEMORY_LIMITS_COMMANDS"          ) || fail "The colour images could not be built, or their memory limits written, from the sealed source of release $SOURCE_SHA."
+          # R-46: a PostgreSQL major upgrade stops the application for the copy, which the blue-green cutover cannot
+          # do: it is refused here, before any colour starts (a data volume renamed without a major change too).
+          if test -n "${APPLICATION_POSTGRES_UPGRADE_COMMANDS:-}"; then
+            PG_PLAN=0
+            PG_UPGRADE_ACTION=plan PG_UPGRADE_PROJECT="$COMPOSE_PROJECT" PG_UPGRADE_COMPOSE_FILE=".release-source/$COMPOSE_FILE" \
+              PG_UPGRADE_ENV_FILE="$STATE_DIR/deploy.env" sh -eu -c "$APPLICATION_POSTGRES_UPGRADE_COMMANDS" || PG_PLAN=$?
+            case "$PG_PLAN" in
+              0) ;;
+              10) fail "This release moves the database to a newer PostgreSQL major, which the blue-green deployment does not do (the copy needs the application stopped): this template upgrades it with DEPLOY_STRATEGY=replace only. Nothing was started." ;;
+              *) fail "The PostgreSQL check above refused the release." ;;
+            esac
+          fi
+          # DEPLOY-DEPLOYEDAT: the moment of this deployment (ISO 8601 UTC), taken once the images are built, which the
+          # colour started next receives (BG_COMPOSE_ENV) and its front shows in the tooltip of the version.
+          DEPLOYED_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          # The retention of the Apache logs this host enforces, read back from the policy the agent installer puts
+          # in place (install-agent-linux.sh --enable-apache-manage, APACHE_LOG_RETENTION_DAYS), handed to the colours
+          # (BG_COMPOSE_ENV) for the privacy notice of the web analytics package. 0, "not provided", when the
+          # host enforces none: the notice then states no number nobody keeps.
+          LOG_RETENTION_DAYS="$(sed -n 's/^# managed-apache-log-retention-days: \([0-9][0-9]*\)$/\1/p' /etc/logrotate.d/apache2 2>/dev/null | head -n 1)"
+          if [ -z "$LOG_RETENTION_DAYS" ]; then
+            LOG_RETENTION_DAYS=0
+            echo "WARNING: this host enforces no managed retention on its Apache logs (update the agent with --enable-apache-manage): the privacy notice states none." >&2
+          fi
+          echo "##aetheus[setvariable name=SOURCE_COMMIT]$SOURCE_SHA"
+          echo "##aetheus[setvariable name=DEPLOYED_AT]$DEPLOYED_AT"
+          echo "##aetheus[setvariable name=SERVER_LOG_RETENTION_DAYS]$LOG_RETENTION_DAYS"
+          echo "##aetheus[setvariable name=DOTNET_SDK_VERSION]$SDK_VERSION"
+          echo ">>> Host prepared for release $SOURCE_SHA, deployed at $DEPLOYED_AT, Apache logs kept $LOG_RETENTION_DAYS days."
+        outputs: [SOURCE_COMMIT, DEPLOYED_AT, SERVER_LOG_RETENTION_DAYS, DOTNET_SDK_VERSION]
+        timeout_seconds: 3600
+
+  # Apply the HTTP virtual hosts and the certificates before the HTTPS ones, so ACME validation can reach each host.
+  # The virtual hosts are files of the project's configuration repository; the core holds the front's, the template of a
+  # front and an API (`application-deploy-prod-front-back`) adds the API's by replacing the step of the same name.
+  - name: Apply HTTP vhosts
+    group: Deploy
+    execution_role: deploy
+    agent: "${{ parameters.deployServer }}"
+    environment: "${{ parameters.deployEnvironment }}"
+    os: linux
+    depends_on: [Prepare host]
+    steps:
+      # The vhost steps come first (R-82): a missing template is refused at launch, before any stage runs; here it
+      # also stops this stage before the ACME grant. The file is named APACHE_SITE_NAME (the front's host by default,
+      # see the variable).
+      - name: Apply the versioned HTTP vhosts
+        type: apache-config
+        config_files:
+          "$(APACHE_SITE_NAME).conf": ".pipeline/configs/apache/app-http.conf"
+        timeout_seconds: 600
+      # Only the certificate stage that follows needs the challenge directory to be reachable.
+      - name: Let Apache read the ACME challenge directory
+        type: aetheus
+        function: grant-acme-challenge-traversal
+        with:
+          webroot: "$(ACME_WEBROOT)"
+        timeout_seconds: 120
+
+  - name: TLS
+    group: Deploy
+    execution_role: deploy
+    agent: "${{ parameters.deployServer }}"
+    environment: "${{ parameters.deployEnvironment }}"
+    os: linux
+    depends_on: [Apply HTTP vhosts]
+    steps:
+      - name: Issue, renew and check the certificates
+        type: aetheus
+        function: ensure-tls-certificates
+        with:
+          hosts: "$(TLS_HOSTS)"
+          email: "$(CERTBOT_EMAIL:-)"
+        timeout_seconds: 900
+
+  - name: Apply Apache vhosts
+    group: Deploy
+    execution_role: deploy
+    agent: "${{ parameters.deployServer }}"
+    environment: "${{ parameters.deployEnvironment }}"
+    os: linux
+    depends_on: [TLS]
+    steps:
+      # Named APACHE_SITE_NAME like the HTTP file (the front's host by default).
+      - name: Apply the versioned HTTPS vhosts
+        type: apache-config
+        config_files:
+          "$(APACHE_SITE_NAME)-ssl.conf": ".pipeline/configs/apache/app-https.conf"
+        timeout_seconds: 600
+
+  # The replacement of the running services (the default strategy): the sealed source is started with Docker
+  # Compose and the environment file rendered below, which is erased when the step ends.
+  - name: Deploy
+    group: Deploy
+    execution_role: deploy
+    agent: "${{ parameters.deployServer }}"
+    environment: "${{ parameters.deployEnvironment }}"
+    os: linux
+    depends_on: [Apply Apache vhosts]
+    condition: "ne(variables['DEPLOY_STRATEGY'], 'bluegreen')"
+    steps:
+      - name: Run project production deployment commands
+        working_directory: "$(WORKSPACE)"
+        env_template: "$(DEPLOY_ENV_SAMPLE)"
+        shell: |
+          set -eu
+          if test -z "${APPLICATION_DEPLOY_PROD_COMMANDS:-}"; then
+            echo "No production deployment command declared: set APPLICATION_DEPLOY_PROD_COMMANDS in this pipeline." >&2
+            exit 1
+          fi
+          if test -z "$(DOMAIN)"; then
+            echo "WARNING: DOMAIN is empty in the prod library; APP_HOST and API_HOST are incomplete." >&2
+          fi
+          # The environment file: rendered from the versioned sample, readable by its owner only, and erased
+          # whatever the outcome. Naming the vault keys here is what lets the step receive them (a secret reaches
+          # only the steps whose text mentions it).
+          export DB_PASSWORD JWT_KEY ENCRYPTION_KEY ENCRYPTION_SALT
+          umask 077
+          DEPLOY_ENV_FILE="$(mktemp "$(WORKSPACE)/.deploy-env.XXXXXX")"
+          export DEPLOY_ENV_FILE
+          trap 'rm -f "$DEPLOY_ENV_FILE"' EXIT
+          printf '%s' "$AETHEUS_ENV_FILE_B64" | base64 -d > "$DEPLOY_ENV_FILE"
+          # DEPLOY-DEPLOYEDAT: the moment of this deployment (ISO 8601 UTC), taken once here so the default replacement
+          # and a project's own commands hand the same value to their Compose file.
+          DEPLOYED_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          export DEPLOYED_AT
+          # The retention of the Apache logs this host enforces (install-agent-linux.sh --enable-apache-manage, see the
+          # host preparation of the blue-green strategy), for the privacy notice; 0 when it enforces none.
+          SERVER_LOG_RETENTION_DAYS="$(sed -n 's/^# managed-apache-log-retention-days: \([0-9][0-9]*\)$/\1/p' /etc/logrotate.d/apache2 2>/dev/null | head -n 1)"
+          if [ -z "$SERVER_LOG_RETENTION_DAYS" ]; then
+            SERVER_LOG_RETENTION_DAYS=0
+            echo "WARNING: this host enforces no managed retention on its Apache logs (update the agent with --enable-apache-manage): the privacy notice states none." >&2
+          fi
+          export SERVER_LOG_RETENTION_DAYS
+          APPLICATION_CANDIDATE_VERSION="$(APPLICATION_CANDIDATE_VERSION)" \
+          APPLICATION_ROLLBACK_ENABLED="$(APPLICATION_ROLLBACK_ENABLED)" \
+            sh -eu -c "$APPLICATION_DEPLOY_PROD_COMMANDS"
+        timeout_seconds: 7200
+
+  # The blue-green cutover (DEPLOY_STRATEGY=bluegreen), with the platform's native steps: the idle colour is started
+  # and health-gated on its own ports, the Apache upstream is moved to it, the deployed application is probed, then
+  # the previous colour is kept in reserve. The migration of a database is the project's own business: its
+  # Compose file runs it.
+  # R-13: the expand/contract gate, when the project turned it on (see APPLICATION_MIGRATION_GATE_ENABLED above).
+  - name: Migrate
+    group: Deploy
+    execution_role: deploy
+    agent: "${{ parameters.deployServer }}"
+    environment: "${{ parameters.deployEnvironment }}"
+    os: linux
+    depends_on: [Apply Apache vhosts]
+    condition: "eq(variables['APPLICATION_MIGRATION_GATE_STRATEGY'], 'true-bluegreen')"
+    steps:
+      - name: Reconcile the shared schema
+        type: bluegreen-migrate
+        project: "$(BG_PROJECT)"
+        state_dir: "$(BG_STATE_DIR)"
+        env_file: "$(BG_ENV_FILE)"
+        compose_files: "$(BG_COMPOSE_FILES)"
+        ports: "$(BG_PORTS)"
+        compose_env: "$(BG_COMPOSE_ENV)"
+        migrations_dir: "$(BG_MIGRATIONS_DIR)"
+        revision: "$(BG_REVISION)"
+        timeout_seconds: 3600
+
+  - name: Up
+    group: Deploy
+    execution_role: deploy
+    agent: "${{ parameters.deployServer }}"
+    environment: "${{ parameters.deployEnvironment }}"
+    os: linux
+    depends_on: [Deploy, Migrate]
+    condition: "eq(variables['DEPLOY_STRATEGY'], 'bluegreen')"
+    steps:
+      - name: Start and health-gate the idle colour
+        type: bluegreen-up
+        # The colour serving before this deployment, `none` for the project's first one: the Rollback stage
+        # reads it to retire a failed first deployment instead of rolling it back to nothing.
+        outputs: [BLUEGREEN_LIVE_COLOR]
+        project: "$(BG_PROJECT)"
+        state_dir: "$(BG_STATE_DIR)"
+        env_file: "$(BG_ENV_FILE)"
+        compose_files: "$(BG_COMPOSE_FILES)"
+        ports: "$(BG_PORTS)"
+        compose_env: "$(BG_COMPOSE_ENV)"
+        # A transaction an earlier, ended run left open is undone before the colour is rebuilt, which puts the
+        # recorded upstream back: the step needs the same targets as the rollback.
+        upstream_conf: "$(BG_UPSTREAM_CONF)"
+        reload_helper: "$(BG_RELOAD_HELPER)"
+        timeout_seconds: 3600
+
+  - name: Switch
+    group: Deploy
+    execution_role: deploy
+    agent: "${{ parameters.deployServer }}"
+    environment: "${{ parameters.deployEnvironment }}"
+    os: linux
+    depends_on: [Up]
+    condition: "eq(variables['DEPLOY_STRATEGY'], 'bluegreen')"
+    steps:
+      - name: Point traffic at the idle colour
+        type: bluegreen-switch
+        project: "$(BG_PROJECT)"
+        state_dir: "$(BG_STATE_DIR)"
+        env_file: "$(BG_ENV_FILE)"
+        compose_files: "$(BG_COMPOSE_FILES)"
+        ports: "$(BG_PORTS)"
+        compose_env: "$(BG_COMPOSE_ENV)"
+        upstream_template: "$(BG_UPSTREAM_TEMPLATE)"
+        upstream_conf: "$(BG_UPSTREAM_CONF)"
+        reload_helper: "$(BG_RELOAD_HELPER)"
+        revision: "$(BG_REVISION)"
+        timeout_seconds: 600
+
+  - name: Evidence
+    group: Smoke
+    execution_role: deploy
+    os: linux
+    depends_on: [Switch]
+    condition: "eq(variables['DEPLOY_STRATEGY'], 'bluegreen')"
+    steps:
+      # A deployment that does not answer fails this stage, which hands control to the rollback.
+      - name: Probe the deployed application
+        type: smoke
+        origin: "$(BG_PUBLIC_ORIGIN)"
+        api_origin: "$(BG_PUBLIC_API_ORIGIN)"
+        samples: "3"
+        max_seconds: "5"
+        evidence_gate: blocking
+        timeout_seconds: 1800
+
+  - name: Record release
+    group: Release
+    execution_role: deploy
+    os: linux
+    depends_on: [Evidence]
+    steps:
+      - name: Mark the exact candidate release as deployed
+        type: release
+        version: "$(APPLICATION_CANDIDATE_VERSION)"
+        deployed: true
+        timeout_seconds: 300
+
+  # Says that this run marked the release as deployed, so that the stage which undoes it (Demote release) acts only
+  # on a release this run promoted. In a stage of its own: the steps of one stage are concurrent (ADR-012).
+  - name: Release recorded
+    group: Release
+    execution_role: deploy
+    os: linux
+    depends_on: [Record release]
+    steps:
+      - name: Remember that this run marked the release as deployed
+        outputs: [APPLICATION_RELEASE_RECORDED]
+        shell: echo "##aetheus[setvariable name=APPLICATION_RELEASE_RECORDED]true"
+        timeout_seconds: 60
+
+  # User decision 2026-12-11 (lexaidos-qa run 4814): the QA of a later release starts V-1 from the images published for
+  # it instead of rebuilding its sealed source, which stops on any NuGet advisory published since. Once the release is
+  # recorded as deployed, the images its containers run are saved (`docker save`, gzip) and published as
+  # ApplicationImages-artifacts, which the platform links to the release this run recorded (application-qa, stage Restore
+  # V-1 images). Only the images of the services the Compose file builds are kept (BUILT_SERVICES, which the default
+  # deployment records in the .release-info of the release directory): a pulled image (a database, a scanner) is pulled
+  # again by the name the Compose file gives it. All or nothing, as the QA reads them: every container of the Compose
+  # project (COMPOSE_PROJECT, else APPLICATION_PREFIX) must have been started from a release directory whose .release-info
+  # records the release's commit (SOURCE_COMMIT) and its built services, a built service must run one image, and the
+  # archives stay under APPLICATION_RELEASE_IMAGES_MAX_BYTES; otherwise nothing is published
+  # and the step says why on its error stream (a later QA then starts this release from the containers production runs
+  # on its host, or rebuilds it). The deployment is already served and recorded: a failure here never fails the run
+  # (continue_on_error), it shows on the step. Not for the blue-green strategy, whose colours are other services: its
+  # releases publish no image. Two stages because an artifacts step whose pattern matches nothing fails.
+  - name: Save release images
+    group: Release
+    execution_role: deploy
+    agent: "${{ parameters.deployServer }}"
+    environment: "${{ parameters.deployEnvironment }}"
+    os: linux
+    depends_on: [Release recorded]
+    condition: "ne(variables['DEPLOY_STRATEGY'], 'bluegreen')"
+    steps:
+      - name: Save the images the deployed release runs
+        working_directory: "$(WORKSPACE)"
+        outputs: [APPLICATION_RELEASE_IMAGES_SAVED]
+        continue_on_error: true
+        shell: |
+          set -eu
+          OUT=.pipeline-release-images
+          LIST="$OUT/images.txt"
+          RELEASE="$(APPLICATION_CANDIDATE_VERSION)"
+          rm -rf "$OUT"
+          not_published() {
+            rm -rf "$OUT"
+            echo "WARNING: the images of release $RELEASE are not published: $1. A QA that takes this release as V-1 starts it from the containers production runs when they are on its host, else rebuilds it from its sealed source." >&2
+            echo "##aetheus[setvariable name=APPLICATION_RELEASE_IMAGES_SAVED]false"
+            exit 0
+          }
+          LIMIT="${APPLICATION_RELEASE_IMAGES_MAX_BYTES:-2147483648}"
+          case "$LIMIT" in
+            ''|0*|*[!0-9]*) echo "APPLICATION_RELEASE_IMAGES_MAX_BYTES must be a positive number of bytes: '$LIMIT'" >&2; exit 2 ;;
+          esac
+          command -v docker >/dev/null 2>&1 || not_published "Docker is not available on this server"
+          PROJECT="${COMPOSE_PROJECT:-${APPLICATION_PREFIX:-}}"
+          test -n "$PROJECT" || not_published "no Compose project name (COMPOSE_PROJECT in the prod library, or APPLICATION_PREFIX)"
+          COMMIT=""; if [ -f .pipeline-artifacts/source-commit ]; then COMMIT="$(tr -d ' \r\n' < .pipeline-artifacts/source-commit)"; fi
+          test -n "$COMMIT" || not_published "the restored candidate payload records no source commit"
+          CIDS="$(docker ps -q --no-trunc --filter "label=com.docker.compose.project=$PROJECT")"
+          test -n "$CIDS" || not_published "no running container of the Compose project $PROJECT on this server (the project deploys with its own commands)"
+          mkdir -p "$OUT"
+          : > "$LIST"
+          for CID in $CIDS; do
+            SVC="$(docker inspect -f '{{index .Config.Labels "com.docker.compose.service"}}' "$CID")"
+            IMAGE="$(docker inspect -f '{{.Image}}' "$CID")"
+            case "$SVC" in
+              ''|.*|*[!A-Za-z0-9._-]*) not_published "the container $CID carries no usable Compose service name ('$SVC')" ;;
+            esac
+            DIR="$(docker inspect -f '{{index .Config.Labels "com.docker.compose.project.working_dir"}}' "$CID")" \
+              || not_published "the container $CID of $SVC could not be inspected (its error is above)"
+            INFO="$DIR/.release-info"
+            if test -z "$DIR" || ! test -s "$INFO" || ! grep -q '^BUILT_SERVICES=' "$INFO"; then
+              not_published "the container of $SVC was not started from a release directory that records its commit and its built services (.release-info with SOURCE_COMMIT and BUILT_SERVICES, written by the default deployment)"
+            fi
+            BUILT=" $(sed -n 's/^BUILT_SERVICES=//p' "$INFO" | head -n 1 | tr -d '\r') "
+            case "$BUILT" in
+              *" $SVC "*) ;;
+              *) echo ">>> $SVC runs an image its Compose file does not build ($IMAGE): not published, a QA pulls it by the name the Compose file gives it."; continue ;;
+            esac
+            RUNS="$(sed -n 's/^SOURCE_COMMIT=//p' "$INFO" | head -n 1 | tr -d ' \r\n')"
+            test -n "$RUNS" || not_published "the .release-info of $DIR records no SOURCE_COMMIT"
+            test "$RUNS" = "$COMMIT" || not_published "the container of $SVC runs commit $RUNS (read from the .release-info of $DIR), not the release's $COMMIT"
+            KNOWN="$(awk -F'|' -v s="$SVC" '$1 == s { print $2 }' "$LIST")"
+            if test -n "$KNOWN"; then
+              test "$KNOWN" = "$IMAGE" || not_published "the containers of $SVC run different images ($KNOWN and $IMAGE)"
+              continue
+            fi
+            printf '%s|%s|%s.tar.gz\n' "$SVC" "$IMAGE" "$SVC" >> "$LIST"
+          done
+          if ! test -s "$LIST"; then
+            rm -rf "$OUT"
+            echo ">>> The Compose project $PROJECT runs no image built on this server: there is no image to publish."
+            echo "##aetheus[setvariable name=APPLICATION_RELEASE_IMAGES_SAVED]false"
+            exit 0
+          fi
+          # docker save's status is carried out of the compression pipe (POSIX sh has no pipefail): a failed export must
+          # never leave a valid, empty archive behind.
+          TOTAL=0
+          while IFS='|' read -r SVC IMAGE FILE; do
+            SAVE_STATUS="$OUT/$FILE.status"
+            { SAVED=0; docker save "$IMAGE" || SAVED=$?; echo "$SAVED" > "$SAVE_STATUS"; } | gzip -1 > "$OUT/$FILE"
+            SAVED="$(cat "$SAVE_STATUS" 2>/dev/null || echo missing)"
+            rm -f "$SAVE_STATUS"
+            if test "$SAVED" != 0; then
+              rm -rf "$OUT"
+              echo "docker save $IMAGE (service $SVC) failed (exit $SAVED): no image of release $RELEASE is published." >&2
+              exit 1
+            fi
+            SIZE="$(wc -c < "$OUT/$FILE" | tr -d ' ')"
+            TOTAL=$((TOTAL + SIZE))
+            if test "$TOTAL" -gt "$LIMIT"; then
+              not_published "the compressed images reach $TOTAL bytes, over the bound of $LIMIT bytes (APPLICATION_RELEASE_IMAGES_MAX_BYTES)"
+            fi
+            echo ">>> $SVC: image $IMAGE saved, $SIZE bytes compressed."
+          done < "$LIST"
+          printf '%s\n' "$COMMIT" > "$OUT/source-commit"
+          printf '%s\n' "$RELEASE" > "$OUT/release-version"
+          echo ">>> The images of release $RELEASE (commit $COMMIT, $TOTAL bytes) are published as ApplicationImages-artifacts."
+          echo "##aetheus[setvariable name=APPLICATION_RELEASE_IMAGES_SAVED]true"
+        timeout_seconds: 3600
+
+  - name: Publish release images
+    group: Release
+    execution_role: deploy
+    agent: "${{ parameters.deployServer }}"
+    environment: "${{ parameters.deployEnvironment }}"
+    os: linux
+    depends_on: [Save release images]
+    steps:
+      - name: Publish the images of the deployed release
+        condition: "eq(variables['APPLICATION_RELEASE_IMAGES_SAVED'], 'true')"
+        continue_on_error: true
+        type: artifacts
+        artifact_name: ApplicationImages-artifacts
+        target_files:
+          - ".pipeline-release-images/**"
+        timeout_seconds: 3600
+
+  - name: Commit
+    group: Deploy
+    execution_role: deploy
+    agent: "${{ parameters.deployServer }}"
+    environment: "${{ parameters.deployEnvironment }}"
+    os: linux
+    depends_on: [Release recorded]
+    condition: "eq(variables['DEPLOY_STRATEGY'], 'bluegreen')"
+    steps:
+      - name: Close the deployment transaction
+        type: bluegreen-commit
+        project: "$(BG_PROJECT)"
+        state_dir: "$(BG_STATE_DIR)"
+        env_file: "$(BG_ENV_FILE)"
+        compose_files: "$(BG_COMPOSE_FILES)"
+        ports: "$(BG_PORTS)"
+        compose_env: "$(BG_COMPOSE_ENV)"
+        timeout_seconds: 600
+
+  - name: Rollback
+    group: Deploy
+    execution_role: deploy
+    agent: "${{ parameters.deployServer }}"
+    environment: "${{ parameters.deployEnvironment }}"
+    os: linux
+    condition: "failed()"
+    depends_on: [Commit]
+    # Exactly one of the two steps runs. A deployment that replaced a live colour is rolled back to it. The
+    # project's first deployment (Up published BLUEGREEN_LIVE_COLOR=none) has no colour to return to: the
+    # rollback refuses it, so it is retired, which puts back the recorded upstream, stops the colour and closes
+    # the transaction; left open, it would refuse every later deployment. Up never ran, or failed: the variable is
+    # absent and the rollback says there is nothing to undo.
+    steps:
+      - name: Restore the previous colour
+        type: bluegreen-rollback
+        condition: "ne(variables['BLUEGREEN_LIVE_COLOR'], 'none')"
+        project: "$(BG_PROJECT)"
+        state_dir: "$(BG_STATE_DIR)"
+        env_file: "$(BG_ENV_FILE)"
+        compose_files: "$(BG_COMPOSE_FILES)"
+        ports: "$(BG_PORTS)"
+        compose_env: "$(BG_COMPOSE_ENV)"
+        upstream_conf: "$(BG_UPSTREAM_CONF)"
+        reload_helper: "$(BG_RELOAD_HELPER)"
+        timeout_seconds: 1800
+      - name: Retire the failed first deployment
+        type: bluegreen-retire
+        condition: "eq(variables['BLUEGREEN_LIVE_COLOR'], 'none')"
+        project: "$(BG_PROJECT)"
+        state_dir: "$(BG_STATE_DIR)"
+        env_file: "$(BG_ENV_FILE)"
+        compose_files: "$(BG_COMPOSE_FILES)"
+        ports: "$(BG_PORTS)"
+        compose_env: "$(BG_COMPOSE_ENV)"
+        upstream_conf: "$(BG_UPSTREAM_CONF)"
+        reload_helper: "$(BG_RELOAD_HELPER)"
+        timeout_seconds: 1800
+
+  # The platform's own production deployment demotes the release a rollback undid, after the rollback has put the
+  # previous colour back: without it the release stays marked as deployed (and becomes the baseline of the next
+  # candidate) while the host serves the previous one. In a stage of its own, behind the Rollback stage, because the
+  # steps of one stage are concurrent (ADR-012). Only a failed run, and only a release this run marked as deployed
+  # (Release recorded): a run that failed before that point has nothing to demote, and the step never names a release
+  # this run did not promote.
+  - name: Demote release
+    group: Release
+    execution_role: deploy
+    os: linux
+    condition: "failed()"
+    depends_on: [Rollback]
+    steps:
+      - name: Demote the release this rollback undid
+        condition: "eq(variables['APPLICATION_RELEASE_RECORDED'], 'true')"
+        type: release
+        version: "$(APPLICATION_CANDIDATE_VERSION)"
+        deployed: false
+        timeout_seconds: 300
+
+  # Blue-green only: the environment file written for the native steps is erased, the run's outcome notwithstanding.
+  - name: Erase environment file
+    group: Deploy
+    execution_role: deploy
+    agent: "${{ parameters.deployServer }}"
+    environment: "${{ parameters.deployEnvironment }}"
+    os: linux
+    depends_on: [Rollback]
+    condition: "always()"
+    steps:
+      - name: Erase the rendered environment file and the unpacked source
+        condition: "eq(variables['DEPLOY_STRATEGY'], 'bluegreen')"
+        working_directory: "$(WORKSPACE)"
+        shell: |
+          set -eu
+          rm -f "$(STATE_DIR)/deploy.env" "$(STATE_DIR)/deploy.env.tmp"
+          rm -rf .release-source
+          echo ">>> The environment file is erased."
+        timeout_seconds: 300
+
+  # R-77: once the release is deployed and the environment file erased, `main` follows production, as in the platform's
+  # own production pipeline (ADR-044): the backend moves the branch onto the commit the deployed candidate was built from
+  # and tags it with the release version, without any credential on the agent. Last stage and only after a run that has
+  # not failed (`succeeded()`), so it never runs after a failed deployment and nothing it does can undo the serving
+  # release (the rollback stage is in front of it and already past). A skipped dependency (Evidence, Commit and Rollback are skipped for the
+  # `replace` strategy) does not hold it back. The step refuses, and says so on the run, a project with no internal
+  # repository holding the commit (an external repository), a strictly protected branch and a tag already on another
+  # commit; that refusal FAILS the run (owner decision 2026-10-28), so a `main` that did not follow production is
+  # never silent. The step reads the release from AETHEUS_CANDIDATE_VERSION.
+  - name: Advance main
+    group: Release
+    execution_role: deploy
+    os: linux
+    depends_on: [Erase environment file]
+    condition: "succeeded()"
+    steps:
+      - name: Advance main onto the deployed candidate commit
+        type: advance-branch
+        branch: main
+        # Tag the deployed commit with its version so the served release remains identifiable.
+        tag: "v$(APPLICATION_CANDIDATE_VERSION)"
+        timeout_seconds: 60
+
+  # User decision 2026-12-11: a production deployment bounds the images of its project, as the platform's own production deployment does
+  # (its stages Retain images and Retain image tags). Every deployment builds the project's images under
+  # the same tags, so each one left the previous build untagged, and old tags piled up as well: 240 untagged images,
+  # about 100 GB, on the production server. Once the release serves and is recorded (past the rollback: a run that
+  # failed never gets here), the images the project's Compose file builds (labelled com.docker.compose.project with the
+  # project, COMPOSE_PROJECT else APPLICATION_PREFIX) are retained with `retain-docker-images`: every image a container
+  # uses, running or stopped, is kept (the serving release, and the colour a blue-green deployment keeps in reserve,
+  # N-1), with the 2 newest tags of each repository; the other tags and the
+  # project's untagged images are removed. A pulled image (a database) and the images of other projects are never
+  # touched, and nothing is pruned host-wide. The images a replacement keeps for the restart of the release it replaced
+  # (O-41, rollback-images/<project>/<service>:<release>, one tag per repository) are kept by the same rule: only the
+  # previous release's exist once a release serves. A failure fails the run, visibly (never masked):
+  # the deployment already serves and is not undone, and Advance main, dispatched with these stages, is not held. Two
+  # stages because the steps of one stage are concurrent (ADR-012): the first names the repositories, the second
+  # retains them.
+  - name: Resolve image retention
+    group: Release
+    execution_role: deploy
+    agent: "${{ parameters.deployServer }}"
+    environment: "${{ parameters.deployEnvironment }}"
+    os: linux
+    depends_on: [Erase environment file, Save release images]
+    condition: "succeeded()"
+    steps:
+      - name: Name the image repositories the project builds
+        outputs: [APPLICATION_IMAGE_RETENTION_READY, APPLICATION_IMAGE_RETENTION_PROJECT, APPLICATION_IMAGE_RETENTION_REPOSITORIES]
+        shell: |
+          set -eu
+          PROJECT="${COMPOSE_PROJECT:-${APPLICATION_PREFIX:-}}"
+          if test -z "$PROJECT"; then
+            echo "No Compose project name (COMPOSE_PROJECT in the prod library, or APPLICATION_PREFIX): the images are not retained." >&2
+            exit 1
+          fi
+          BUILT="$(docker image ls --filter "label=com.docker.compose.project=$PROJECT" --format '{{.Repository}}')"
+          REPOSITORIES="$(printf '%s\n' "$BUILT" | sed -e '/^$/d' -e '/^<none>$/d' | sort -u | tr '\n' ' ' | sed 's/ *$//')"
+          if test -z "$REPOSITORIES"; then
+            echo ">>> Compose project $PROJECT: no tagged image it built (its services run pulled images), nothing to retain."
+            echo "##aetheus[setvariable name=APPLICATION_IMAGE_RETENTION_READY]false"
+            exit 0
+          fi
+          echo ">>> Compose project $PROJECT: images retained in $REPOSITORIES"
+          echo "##aetheus[setvariable name=APPLICATION_IMAGE_RETENTION_PROJECT]$PROJECT"
+          echo "##aetheus[setvariable name=APPLICATION_IMAGE_RETENTION_REPOSITORIES]$REPOSITORIES"
+          echo "##aetheus[setvariable name=APPLICATION_IMAGE_RETENTION_READY]true"
+        timeout_seconds: 300
+
+  - name: Retain images
+    group: Release
+    execution_role: deploy
+    agent: "${{ parameters.deployServer }}"
+    environment: "${{ parameters.deployEnvironment }}"
+    os: linux
+    depends_on: [Resolve image retention]
+    condition: "succeeded()"
+    steps:
+      - name: Apply bounded image retention
+        condition: "eq(variables['APPLICATION_IMAGE_RETENTION_READY'], 'true')"
+        type: aetheus
+        function: retain-docker-images
+        with:
+          repositories: "$(APPLICATION_IMAGE_RETENTION_REPOSITORIES)"
+          compose_project: "$(APPLICATION_IMAGE_RETENTION_PROJECT)"
+        timeout_seconds: 600

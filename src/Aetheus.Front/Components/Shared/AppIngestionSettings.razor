@@ -1,0 +1,177 @@
+@* SPDX-License-Identifier: EUPL-1.2 *@
+@inject GridExportContext ExportContext
+@namespace Aetheus.Front.Components.Shared
+@* ADR-021 phase 2: OTLP ingestion key management + per-metric alert thresholds. *@
+@* R-14: the three sections are separated by this stack's gap; each title stays with its block in a smaller one. *@
+<OmniStack>
+<OmniStack Gap="OmniSpacing.Small">
+<OmniHeading Level="OmniHeadingLevel.H5">@L["IngestionKey"]</OmniHeading>
+
+<OmniCard>
+    @if (App?.HasIngestKey == true)
+    {
+        <OmniText Element="OmniTextElement.Paragraph">
+            @L["IngestKeyConfigured"] @(App.IngestKeyCreatedAt?.ToString("g"))
+        </OmniText>
+        @if (App.IngestDroppedCount > 0)
+        {
+            <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="omni-u-text-danger">
+                @string.Format(L["IngestDroppedCount"], App.IngestDroppedCount)
+            </OmniText>
+        }
+    }
+    else
+    {
+        <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-text-muted">@L["NoIngestKey"]</OmniText>
+    }
+
+    @if (_generatedKey is not null)
+    {
+        <OmniText Element="OmniTextElement.Caption" Tone="OmniTextTone.Muted" Class="omni-u-mt-sm omni-u-text-warning">@L["IngestKeyShownOnce"]</OmniText>
+        <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Small" Align="OmniAlignment.Center" Class="omni-u-mt-xs">
+            <OmniTextBox aria-label="@L["IngestionKey"]" Value="@_generatedKey" ReadOnly="true" Class="omni-u-w-100"  ValueExpression="@(() => _generatedKey)"/>
+            <OmniButton Variant="OmniButtonVariant.Secondary" OnClick="@CopyKeyAsync" title="@L["Copy"]" Label="@L["Copy"]"><Icon><OmniIcon Name="OmniIconName.Copy" /></Icon></OmniButton>
+        </OmniStack>
+        <OmniText Element="OmniTextElement.Caption" Tone="OmniTextTone.Muted" Class="omni-u-mt-sm">
+            <code>OTEL_EXPORTER_OTLP_METRICS_ENDPOINT=@MetricsEndpoint</code><br />
+            <code>OTEL_EXPORTER_OTLP_LOGS_ENDPOINT=@LogsEndpoint</code><br />
+            <code>OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=@TracesEndpoint</code><br />
+            <code>OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf</code><br />
+            <code>OTEL_EXPORTER_OTLP_HEADERS=x-aetheus-ingest-key=&lt;key&gt;</code>
+        </OmniText>
+    }
+
+    @if (CanWrite)
+    {
+        <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Small" Class="omni-u-mt-md">
+            @* Use red for regeneration because it invalidates the existing key; initial generation
+               is the area's primary blue action. *@
+            <OmniButton Variant="@(App?.HasIngestKey == true ? OmniButtonVariant.Danger : OmniButtonVariant.Primary)" OnClick="@GenerateKeyAsync" Class="@(_busy ? "btn-busy" : null)" Busy="@(_busy)"><Icon><OmniIcon Name="OmniIconName.Key" /></Icon><ChildContent><span>@(App?.HasIngestKey == true ? L["RegenerateKey"] : L["GenerateKey"])</span></ChildContent></OmniButton>
+            @if (App?.HasIngestKey == true)
+            {
+                <OmniButton Variant="OmniButtonVariant.Danger" OnClick="@RevokeKeyAsync" title="@L["RevokeIngestKey"]"><Icon><OmniIcon Name="OmniIconName.LockOpen" /></Icon><ChildContent><span>@L["Revoke"]</span></ChildContent></OmniButton>
+            }
+        </OmniStack>
+    }
+</OmniCard>
+</OmniStack>
+
+<OmniStack Gap="OmniSpacing.Small">
+<OmniHeading Level="OmniHeadingLevel.H5">@L["WebAnalyticsConfiguration"]</OmniHeading>
+
+<OmniCard>
+    @if (_analyticsLoading)
+    {
+        <ZoneVeil />
+    }
+    else
+    {
+        <OmniStack Gap="OmniSpacing.Small">
+            <OmniSwitch @bind-Value="_analyticsEnabled" Disabled="@(!CanWrite)">@L["EnableWebAnalytics"]</OmniSwitch>
+            <OmniSwitch @bind-Value="_analyticsPublicIngestEnabled" Disabled="@(!CanWrite)">@L["EnablePublicWebAnalyticsIngest"]</OmniSwitch>
+            <OmniFormField Label="@L["AnalyticsSiteId"]" For="analytics-site-id" Required="true">
+                <OmniTextBox Id="analytics-site-id" @bind-Value="_analyticsSiteId"
+                               Disabled="@(!CanWrite)" Class="w-rem-20" />
+            </OmniFormField>
+            <OmniFormField Label="@L["AnalyticsAllowedOrigins"]" For="analytics-allowed-origins" Required="true" Help="@L["AnalyticsAllowedOriginsHint"]">
+                <OmniTextArea Id="analytics-allowed-origins" @bind-Value="_analyticsOrigins"
+                                Rows="3" Disabled="@(!CanWrite)"
+                                Placeholder="@L["AnalyticsAllowedOriginsPlaceholder"]" Class="omni-u-w-100" />
+            </OmniFormField>
+            <OmniFormField Label="@L["AnalyticsStorageBudgetBytes"]" For="analytics-storage-budget">
+                <ChildContent>
+                    <OmniNumeric Id="analytics-storage-budget" TValue="long" @bind-Value="_analyticsStorageBudgetBytes"
+                                   Minimum="1048576" Maximum="10737418240" Disabled="@(!CanWrite)" Class="w-rem-20" />
+                </ChildContent>
+                <EndContent>
+                    @* Show audience storage beside its budget so retention is understandable; reaching
+                       the budget removes the oldest raw rows rather than refusing new events. *@
+                    @if (StorageUsageText is { } storageUsage)
+                    {
+                        <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="omni-u-text-muted web-analytics-storage-usage">@storageUsage</OmniText>
+                    }
+                </EndContent>
+            </OmniFormField>
+            @if (_analyticsConfiguration is not null)
+            {
+                <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="omni-u-text-muted">
+                    @string.Format(L["AnalyticsKeyVersion"], _analyticsConfiguration.PseudonymKeyVersion,
+                        _analyticsConfiguration.PseudonymKeyCreatedAt?.ToString("g") ?? "-")
+                </OmniText>
+                @if (_analyticsConfiguration.PublicIngestEnabled)
+                {
+                    <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted">
+                        <code>@PublicAnalyticsEndpoint</code>
+                    </OmniText>
+                }
+            }
+            @if (CanWrite)
+            {
+                <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Small">
+                    <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@SaveAnalyticsConfigurationAsync" Class="@(_analyticsBusy ? "btn-busy" : null)" Busy="@(_analyticsBusy)"><Icon><OmniIcon Name="OmniIconName.Save" /></Icon><ChildContent><span>@L["Save"]</span></ChildContent></OmniButton>
+                    @* STD-BTN detection 11: Save visible, the other actions in the menu. *@
+                    @if ((_analyticsConfiguration?.PseudonymKeyVersion ?? 0) > 0)
+                    {
+                        <OmniOverflowMenu Label="@L["MoreActions"]">
+                            <OmniMenuItem OnClick="@RotateAnalyticsKeyAsync" Disabled="@_analyticsBusy"><Icon><OmniIcon Name="OmniIconName.Key" /></Icon><ChildContent>@L["RotateAnalyticsKey"]</ChildContent></OmniMenuItem>
+                        </OmniOverflowMenu>
+                    }
+                </OmniStack>
+            }
+        </OmniStack>
+    }
+</OmniCard>
+</OmniStack>
+
+<OmniStack Gap="OmniSpacing.Small">
+<OmniHeading Level="OmniHeadingLevel.H5">@L["MetricThresholds"]</OmniHeading>
+
+<OmniDataGrid Items="@_thresholds" ExportTitle="@ExportContext.Title()" ExportFields="@ExportContext.Fields()" TItem="AppMetricThresholdDto" EmptyText="@L["NoThresholds"]" ScrollMode="OmniDataGridScrollMode.Virtual" VirtualizationOverscanCount="3" MaxHeight="@AetheusGrid.ScrollMaxHeight">
+    <Columns>
+        <OmniDataGridColumn Frozen="true" TItem="AppMetricThresholdDto" Property="MetricName" Title="@L["Metric"]" Filterable="true" FilterType="OmniDataGridColumnFilterType.MultiSelect" FilterSearchable="true" />
+        <OmniDataGridColumn TItem="AppMetricThresholdDto" Property="Operator" Title="@L["Operator"]" Width="9rem" Filterable="true" FilterType="OmniDataGridColumnFilterType.MultiSelect" FormatFilterValue="@OperatorText">
+            <Template Context="t">@L.Localize(t.Operator)</Template>
+        </OmniDataGridColumn>
+        <OmniDataGridColumn TItem="AppMetricThresholdDto" Property="Threshold" Title="@L["Threshold"]" Width="7.5rem" Filterable="true" FilterType="OmniDataGridColumnFilterType.Number" FilterOperators="@GridFilterText.NumberOperators" />
+        @* The status column reads IsBreached, so it filters on breached / OK. *@
+        <OmniDataGridColumn TItem="AppMetricThresholdDto" Property="IsBreached" Title="@L["Status"]" Width="7.5rem" Sortable="false" Filterable="true" FilterType="OmniDataGridColumnFilterType.Select" FilterValues="@GridFilterText.Booleans" FormatFilterValue="@BreachedText">
+            <Template Context="t">
+                <OmniBadge Icon="@(BadgeIcon.ForState(t.IsBreached ? OmniTone.Danger : OmniTone.Success))" Fill="OmniFill.Solid" Tone="@(t.IsBreached ? OmniTone.Danger : OmniTone.Success)">@(t.IsBreached ? L["Breached"] : L["OK"])</OmniBadge>
+            </Template>
+        </OmniDataGridColumn>
+        @if (CanWrite)
+        {
+            <OmniDataGridColumn TItem="AppMetricThresholdDto" Title="" Width="3.75rem" Sortable="false" Filterable="false">
+                <Template Context="t">
+                    <OmniButton Variant="OmniButtonVariant.Danger" OnClick="@(() => DeleteThresholdAsync(t.Id))" Label="@L["Delete"]" title="@L["Delete"]"><Icon><OmniIcon Name="OmniIconName.Delete" /></Icon></OmniButton>
+                </Template>
+            </OmniDataGridColumn>
+        }
+    </Columns>
+</OmniDataGrid>
+
+@if (CanWrite)
+{
+    @* R-28: the add button is the end content of the last field, so it sits on the control's line (a field keeps
+       the height of its error line below the control, which dropped a button aligned to the stack's bottom);
+       on a narrow screen whole fields wrap, never the button alone. *@
+    <OmniStack Orientation="OmniOrientation.Horizontal" Wrap="true" Gap="OmniSpacing.Small" Align="OmniAlignment.Start" data-testid="metric-threshold-form">
+        <OmniFormField Label="@L["Metric"]" For="analytics-threshold-metric" Required="true">
+            <OmniTextBox Id="analytics-threshold-metric" @bind-Value="_newThreshold.MetricName"
+                           Class="w-rem-16" />
+        </OmniFormField>
+        <OmniFormField Label="@L["Operator"]" For="analytics-threshold-operator">
+            <OmniDropDown Id="analytics-threshold-operator" name="analytics-threshold-operator" @bind-Value="_newThreshold.Operator" Options="@(_operators.ToOptions(item => item, item => L.Localize(item)))" Class="w-rem-12" />
+        </OmniFormField>
+        <OmniFormField Label="@L["Threshold"]" For="analytics-threshold-value">
+            <ChildContent>
+                <OmniNumeric Id="analytics-threshold-value" @bind-Value="_newThreshold.Threshold" Class="w-rem-8" />
+            </ChildContent>
+            <EndContent>
+                <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@AddThresholdAsync" title="@L["AddThreshold"]"><Icon><OmniIcon Name="OmniIconName.Add" /></Icon><ChildContent><span>@L["Add"]</span></ChildContent></OmniButton>
+            </EndContent>
+        </OmniFormField>
+    </OmniStack>
+}
+</OmniStack>
+</OmniStack>

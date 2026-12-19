@@ -1,0 +1,774 @@
+// SPDX-License-Identifier: EUPL-1.2
+using System.Reflection;
+using Aetheus.Front.Tests.TestDoubles;
+using Bunit;
+using Bunit.Rendering;
+using Microsoft.AspNetCore.Components.Sections;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Aetheus.Front.Tests.Shared;
+
+public class PipelinesListTests : BunitContext
+{
+    private readonly BunitTestHelper.TestHandler _handler;
+    private IRenderedComponent<ContainerFragment>? _host;
+    private static readonly BindingFlags Priv = BindingFlags.NonPublic | BindingFlags.Instance;
+
+    public PipelinesListTests()
+    {
+        _handler = BunitTestHelper.RegisterServices(this);
+        _handler.SetJsonResponse("api/pipelines/favorites", new PipelineFavoritesDto());
+        _handler.SetJsonResponse("api/pipelines/fleet", new PaginatedResult<PipelineFleetItemDto>());
+    }
+
+    [Fact]
+    public void FavoriteState_IsLoadedAndForwardedToPipelineGrid()
+    {
+        _handler.SetJsonResponse("api/pipelines/dependencies", Groups(leaves:
+            [new PipelineDependencyDto { Id = 7, Name = "Build" }]));
+        _handler.SetJsonResponse("api/pipelines/runs/recent", new List<PipelineRunDto>());
+        _handler.SetJsonResponse("api/pipelines/favorites", new PipelineFavoritesDto { PipelineIds = [7] });
+
+        var cut = RenderList();
+
+        cut.WaitForAssertion(() =>
+        {
+            Assert.Contains("RemovePipelineFromFavorites", cut.Markup);
+            // Favourite pipelines remain rows of the shared catalogue grid.
+            Assert.Empty(cut.FindAll(".pipeline-favorites-section"));
+            var grid = Assert.Single(cut.FindComponents<PipelineDependencyGrid>()).Instance;
+            Assert.Equal(["Build"], grid.Items.Select(item => item.Name));
+            Assert.Contains(7, grid.FavoritePipelineIds);
+        });
+    }
+
+    /// <summary>The starred pipelines lead the one table, the rest keep project then name
+    /// order.</summary>
+    [Fact]
+    public void Favorites_AreSortedFirstInTheSingleCatalogue()
+    {
+        _handler.SetJsonResponse("api/pipelines/dependencies", Groups(
+            parents: [new PipelineDependencyDto { Id = 1, Name = "alpha", References = [new PipelineDependencyReferenceDto(3, "zulu")] }],
+            leaves:
+            [
+                new PipelineDependencyDto { Id = 2, Name = "bravo" },
+                new PipelineDependencyDto { Id = 3, Name = "zulu", Parents = [new PipelineDependencyReferenceDto(1, "alpha")] }
+            ]));
+        _handler.SetJsonResponse("api/pipelines/runs/recent", new List<PipelineRunDto>());
+        _handler.SetJsonResponse("api/pipelines/favorites", new PipelineFavoritesDto { PipelineIds = [3] });
+
+        var cut = RenderList();
+
+        cut.WaitForAssertion(() =>
+        {
+            var grid = Assert.Single(cut.FindComponents<PipelineDependencyGrid>()).Instance;
+            Assert.Equal(["zulu", "alpha", "bravo"], grid.Items.Select(item => item.Name));
+        });
+        Assert.Empty(cut.FindAll(".pipeline-favorites-section"));
+        Assert.DoesNotContain("FavoritePipelinesHint", cut.Markup, StringComparison.Ordinal);
+    }
+
+    /// <summary>The "with children" toggle keeps only the rows that launch other
+    /// pipelines.</summary>
+    [Fact]
+    public void WithChildrenFilter_KeepsOnlyParentRows()
+    {
+        _handler.SetJsonResponse("api/pipelines/dependencies", Groups(
+            parents: [new PipelineDependencyDto { Id = 1, Name = "release", References = [new PipelineDependencyReferenceDto(2, "deploy")] }],
+            leaves: [new PipelineDependencyDto { Id = 2, Name = "deploy" }]));
+        _handler.SetJsonResponse("api/pipelines/runs/recent", new List<PipelineRunDto>());
+        var cut = RenderList();
+        cut.WaitForState(() => cut.FindComponents<PipelineDependencyGrid>().Count == 1);
+        Assert.Equal(2, cut.FindComponent<PipelineDependencyGrid>().Instance.Items.Count);
+
+        typeof(PipelinesList).GetField("_withChildrenOnly", Priv)!.SetValue(cut.Instance, true);
+        cut.Render();
+
+        Assert.Equal(["release"], cut.FindComponent<PipelineDependencyGrid>().Instance.Items.Select(item => item.Name));
+    }
+
+    /// <summary>O-24 (d): the page opens with "pipelines with children" checked, so only the parents show; it is
+    /// the default, not a filter to clear, so no clear-filters button shows, and unchecking it shows every row.</summary>
+    [Fact]
+    public void WithChildrenFilter_IsCheckedByDefault()
+    {
+        _handler.SetJsonResponse("api/pipelines/dependencies", Groups(
+            parents: [new PipelineDependencyDto { Id = 1, Name = "release", References = [new PipelineDependencyReferenceDto(2, "deploy")] }],
+            leaves: [new PipelineDependencyDto { Id = 2, Name = "deploy" }]));
+        _handler.SetJsonResponse("api/pipelines/runs/recent", new List<PipelineRunDto>());
+
+        var cut = RenderList(defaultFilters: true);
+
+        cut.WaitForState(() => cut.FindComponents<PipelineDependencyGrid>().Count == 1);
+        Assert.Equal(["release"], cut.FindComponent<PipelineDependencyGrid>().Instance.Items.Select(item => item.Name));
+        var childrenToggle = cut.FindComponents<OmniEurope.Blazor.Components.OmniCheckBox<bool>>()
+            .Single(box => box.Markup.Contains("PipelinesWithChildren", StringComparison.Ordinal));
+        Assert.True(childrenToggle.Instance.Value);
+        Assert.DoesNotContain("ClearFilters", cut.Markup, StringComparison.Ordinal);
+
+        ShowAllPipelines(cut);
+
+        Assert.Equal(2, cut.FindComponent<PipelineDependencyGrid>().Instance.Items.Count);
+        Assert.Contains("ClearFilters", cut.Markup, StringComparison.Ordinal);
+    }
+
+    /// <summary>O-24 (d): only the pipelines hub opens filtered; a project's pipelines keep every row.</summary>
+    [Fact]
+    public void WithChildrenFilter_IsNotTheDefault_InAProject()
+    {
+        _handler.SetJsonResponse("api/pipelines/dependencies", Groups(
+            parents: [new PipelineDependencyDto { Id = 1, Name = "release", ProjectId = 4, References = [new PipelineDependencyReferenceDto(2, "deploy")] }],
+            leaves: [new PipelineDependencyDto { Id = 2, Name = "deploy", ProjectId = 4 }]));
+        _handler.SetJsonResponse("api/pipelines/runs/recent", new List<PipelineRunDto>());
+
+        var cut = RenderList(projectId: 4, defaultFilters: true);
+
+        cut.WaitForState(() => cut.FindComponents<PipelineDependencyGrid>().Count == 1);
+        Assert.Equal(2, cut.FindComponent<PipelineDependencyGrid>().Instance.Items.Count);
+    }
+
+    /// <summary>Each chip counts from the loaded data, and a click filters the table on
+    /// it.</summary>
+    [Fact]
+    public void StatusSummary_CountsFromLoadedData_AndClickFilters()
+    {
+        _handler.SetJsonResponse("api/pipelines/dependencies", Groups(leaves:
+        [
+            new PipelineDependencyDto { Id = 1, Name = "broken", RecentRuns = [Run(11, PipelineStatus.Failed), Run(10, PipelineStatus.Success)] },
+            new PipelineDependencyDto { Id = 2, Name = "busy", RecentRuns = [Run(21, PipelineStatus.WaitingForApproval)] },
+            new PipelineDependencyDto { Id = 3, Name = "fresh" },
+            new PipelineDependencyDto { Id = 4, Name = "healed", RecentRuns = [Run(41, PipelineStatus.Success), Run(40, PipelineStatus.Failed)] }
+        ]));
+        _handler.SetJsonResponse("api/pipelines/runs/recent", new List<PipelineRunDto>());
+        _handler.SetJsonResponse("api/pipelines/fleet", new PaginatedResult<PipelineFleetItemDto>
+        {
+            TotalCount = 1,
+            Items = [new() { PipelineId = 4, TemplateId = 3, TemplateName = "ci", Freshness = PipelineFleetFreshness.Outdated, PinnedVersion = 1, LatestVersion = 2 }]
+        });
+
+        var cut = RenderList();
+        // R1-21: a chip that counts nothing is not drawn (here Current and Off catalogue: no pipeline is up to date or off the catalogue).
+        cut.WaitForState(() => cut.FindAll(".pipeline-status-chip").Count > 0);
+        Assert.Equal(4, cut.FindAll(".pipeline-status-chip").Count);
+        Assert.Empty(cut.FindAll(".pipeline-status-chip-current"));
+        Assert.DoesNotContain(cut.FindAll(".pipeline-status-chip-count"), count => count.TextContent.Trim() == "0");
+
+        string Chip(string status) => cut.Find($".pipeline-status-chip-{status}").TextContent;
+        Assert.Contains("Failed", Chip("failed"), StringComparison.Ordinal);
+        Assert.Contains("1", cut.Find(".pipeline-status-chip-failed .pipeline-status-chip-count").TextContent, StringComparison.Ordinal);
+        Assert.Equal("1", cut.Find(".pipeline-status-chip-running .pipeline-status-chip-count").TextContent.Trim());
+        Assert.Equal("1", cut.Find(".pipeline-status-chip-neverrun .pipeline-status-chip-count").TextContent.Trim());
+        Assert.Equal("1", cut.Find(".pipeline-status-chip-outdated .pipeline-status-chip-count").TextContent.Trim());
+        Assert.Contains("PipelineNeverRun", Chip("neverrun"), StringComparison.Ordinal);
+        Assert.Equal(4, cut.FindComponent<PipelineDependencyGrid>().Instance.Items.Count);
+
+        cut.Find(".pipeline-status-chip-failed").Click();
+
+        cut.WaitForAssertion(() =>
+        {
+            Assert.Equal(["broken"], cut.FindComponent<PipelineDependencyGrid>().Instance.Items.Select(item => item.Name));
+            Assert.Equal("true", cut.Find(".pipeline-status-chip-failed").GetAttribute("aria-pressed"));
+        });
+
+        // A second chip adds its rows (any chosen state matches).
+        cut.Find(".pipeline-status-chip-neverrun").Click();
+        cut.WaitForAssertion(() => Assert.Equal(["broken", "fresh"],
+            cut.FindComponent<PipelineDependencyGrid>().Instance.Items.Select(item => item.Name).Order()));
+
+        // Clicking each again lifts its filter.
+        cut.Find(".pipeline-status-chip-failed").Click();
+        cut.Find(".pipeline-status-chip-neverrun").Click();
+        cut.WaitForAssertion(() => Assert.Equal(4, cut.FindComponent<PipelineDependencyGrid>().Instance.Items.Count));
+    }
+
+    /// <summary>Without a ?tab in the URL, the tab this user last opened comes back.</summary>
+    [Fact]
+    public void RememberedRunsTab_IsRestored_WhenTheUrlNamesNoTab()
+    {
+        _handler.SetJsonResponse("api/pipelines/dependencies", Groups(leaves: [new PipelineDependencyDto { Id = 7, Name = "Build" }]));
+        _handler.SetJsonResponse("api/pipelines/runs/recent", new List<PipelineRunDto>
+        {
+            new() { Id = 12, BuildNumber = 12, PipelineId = 7, PipelineName = "Build", Status = PipelineStatus.Success }
+        });
+        Services.GetRequiredService<Aetheus.Front.Tests.TestDoubles.InMemoryUserPreferences>().Seed(PreferenceKeys.PipelineListView, "runs");
+
+        var cut = RenderList();
+
+        cut.WaitForAssertion(() =>
+        {
+            Assert.Single(cut.FindComponents<PipelineRunsGrid>());
+            Assert.Empty(cut.FindComponents<PipelineDependencyGrid>());
+            Assert.Contains(">#12<", cut.Markup, StringComparison.Ordinal);
+        });
+    }
+
+    [Fact]
+    public void GlobalHeader_KeepsCreateVisible_AndPutsImportInTheMoreActionsMenu()
+    {
+        // Create is directly visible; Import belongs to the header menu.
+        _handler.SetJsonResponse("api/pipelines/dependencies", Groups(leaves: [new PipelineDependencyDto { Id = 7, Name = "Build" }]));
+        _handler.SetJsonResponse("api/pipelines/runs/recent", new List<PipelineRunDto>());
+        RenderList();
+        var host = _host!;
+
+        var create = host.WaitForElement(".pipeline-list-new-button");
+        Assert.Contains("omni-button--primary", create.ClassName, StringComparison.Ordinal);
+        Assert.DoesNotContain(host.FindAll("button"), button =>
+            button.TextContent.Contains("Import", StringComparison.Ordinal)
+            && !button.ClassList.Contains("omni-menu__item"));
+
+        host.Find(".omni-overflow-menu__trigger").Click();
+
+        // Import, then the picking of the rows of the list (a writer may pick them to update or delete).
+        var items = host.FindAll(".omni-overflow-menu__popup .omni-menu__item");
+        Assert.Equal(2, items.Count);
+        Assert.Contains("Import", items[0].TextContent, StringComparison.Ordinal);
+        Assert.Contains("FleetSelectAll", items[1].TextContent, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ExplicitUrlTab_WinsOverTheRememberedTab()
+    {
+        Services.GetRequiredService<Bunit.TestDoubles.BunitNavigationManager>().NavigateTo("/pipelines?tab=catalog");
+        _handler.SetJsonResponse("api/pipelines/dependencies", Groups(leaves: [new PipelineDependencyDto { Id = 7, Name = "Build" }]));
+        _handler.SetJsonResponse("api/pipelines/runs/recent", new List<PipelineRunDto>());
+        Services.GetRequiredService<Aetheus.Front.Tests.TestDoubles.InMemoryUserPreferences>().Seed(PreferenceKeys.PipelineListView, "runs");
+
+        var cut = RenderList();
+
+        cut.WaitForAssertion(() =>
+        {
+            Assert.Single(cut.FindComponents<PipelineDependencyGrid>());
+            Assert.Empty(cut.FindComponents<PipelineRunsGrid>());
+        });
+    }
+
+    [Fact]
+    public void ChoosingATab_RemembersItForThisUser()
+    {
+        _handler.SetJsonResponse("api/pipelines/dependencies", Groups(leaves: [new PipelineDependencyDto { Id = 7, Name = "Build" }]));
+        _handler.SetJsonResponse("api/pipelines/runs/recent", new List<PipelineRunDto>());
+        var cut = RenderList();
+        cut.WaitForState(() => ViewItems().Count == 2);
+
+        ViewItems()[1].Click();
+
+        // R1-66: the view is the user's preference, kept on the server.
+        cut.WaitForAssertion(() => Assert.Equal("runs",
+            Services.GetRequiredService<Aetheus.Front.Tests.TestDoubles.InMemoryUserPreferences>().Read<string>(PreferenceKeys.PipelineListView)));
+    }
+
+    private static PipelineRunSummaryDto Run(int id, PipelineStatus status) => new() { Id = id, Status = status };
+
+    [Fact]
+    public void TemplateFilter_ShowsOnlyPipelinesUsingSelectedModel()
+    {
+        _handler.SetJsonResponse("api/pipelines/dependencies", Groups(leaves:
+        [
+            new PipelineDependencyDto { Id = 7, Name = "Build" },
+            new PipelineDependencyDto { Id = 8, Name = "Deploy" }
+        ]));
+        _handler.SetJsonResponse("api/pipelines/runs/recent", new List<PipelineRunDto>());
+        _handler.SetJsonResponse("api/pipelines/fleet", new PaginatedResult<PipelineFleetItemDto>
+        {
+            TotalCount = 2,
+            Items =
+            [
+                new() { PipelineId = 7, TemplateId = 3, TemplateName = "ci", Freshness = PipelineFleetFreshness.Current },
+                new() { PipelineId = 8, TemplateId = 4, TemplateName = "delivery", Freshness = PipelineFleetFreshness.Current }
+            ]
+        });
+
+        var cut = RenderList(templateId: 3);
+
+        cut.WaitForAssertion(() =>
+        {
+            Assert.Contains("Build", cut.Markup, StringComparison.Ordinal);
+            Assert.DoesNotContain(">Deploy<", cut.Markup, StringComparison.Ordinal);
+            Assert.Contains("href=\"/templates/3\"", cut.Markup, StringComparison.Ordinal);
+        });
+    }
+
+    [Fact]
+    public void AutonomousFilter_ShowsOnlyPipelinesWithoutModel()
+    {
+        _handler.SetJsonResponse("api/pipelines/dependencies", Groups(leaves:
+        [
+            new PipelineDependencyDto { Id = 7, Name = "Build" },
+            new PipelineDependencyDto { Id = 8, Name = "Standalone" }
+        ]));
+        _handler.SetJsonResponse("api/pipelines/runs/recent", new List<PipelineRunDto>());
+        _handler.SetJsonResponse("api/pipelines/fleet", new PaginatedResult<PipelineFleetItemDto>
+        {
+            TotalCount = 2,
+            Items =
+            [
+                new() { PipelineId = 7, TemplateId = 3, TemplateName = "ci", Freshness = PipelineFleetFreshness.Current },
+                new() { PipelineId = 8, Freshness = PipelineFleetFreshness.OffCatalog }
+            ]
+        });
+
+        var cut = RenderList(templateId: -1);
+
+        cut.WaitForAssertion(() =>
+        {
+            Assert.DoesNotContain(">Build<", cut.Markup, StringComparison.Ordinal);
+            Assert.Contains("Standalone", cut.Markup, StringComparison.Ordinal);
+            Assert.Contains("AutonomousPipeline", cut.Markup, StringComparison.Ordinal);
+        });
+    }
+
+    [Fact]
+    public void FavoriteButton_ClickPersistsAndRendersFilledStarWithoutNetworkListener()
+    {
+        _handler.SetJsonResponse("api/pipelines/dependencies", Groups(leaves:
+            [new PipelineDependencyDto { Id = 7, Name = "Build" }]));
+        _handler.SetJsonResponse("api/pipelines/runs/recent", new List<PipelineRunDto>());
+        _handler.SetJsonResponse(
+            HttpMethod.Put,
+            "api/pipelines/7/favorite",
+            new PipelineFavoriteDto { PipelineId = 7, IsFavorite = true });
+        var cut = RenderList();
+        var button = cut.WaitForElement(
+            "button[aria-label='AddPipelineToFavorites']");
+
+        button.Click();
+
+        cut.WaitForAssertion(() =>
+        {
+            Assert.Contains(_handler.Requests, request =>
+                request.Method == HttpMethod.Put.Method
+                && request.Url.Contains("api/pipelines/7/favorite", StringComparison.Ordinal));
+            Assert.Contains("RemovePipelineFromFavorites", cut.Markup);
+        });
+    }
+
+    [Fact]
+    public void ServerScope_UsesDependencyAndRecentTables_AndPreservesServerLinks()
+    {
+        _handler.SetJsonResponse("api/pipelines/dependencies", Groups(leaves:
+        [
+            new PipelineDependencyDto
+            {
+                Id = 7,
+                Name = "Server pipeline",
+                TriggerType = PipelineTriggerType.Manual,
+                RecentRuns = [new PipelineRunSummaryDto { Id = 71, Status = PipelineStatus.Success }]
+            }
+        ]));
+        _handler.SetJsonResponse("api/pipelines/runs/recent", new List<PipelineRunDto>
+        {
+            new() { Id = 71, PipelineId = 7, PipelineName = "Server pipeline", Status = PipelineStatus.Success }
+        });
+
+        var cut = RenderList(serverId: 42);
+        cut.WaitForState(() => cut.Markup.Contains("Server pipeline"));
+
+        Assert.Contains(_handler.Requests, request => request.Url.Contains("dependencies?serverId=42"));
+        Assert.Contains(_handler.Requests, request => request.Url.Contains("runs/recent?serverId=42"));
+        Assert.Contains("href=\"/pipelines/7?serverId=42\"", cut.Markup);
+        Assert.Single(cut.FindComponents<PipelineDependencyGrid>());
+        OpenRunsTab(cut);
+        cut.WaitForAssertion(() => Assert.Contains("href=\"/pipelines/runs/71?serverId=42\"", cut.Markup));
+        Assert.Equal(42, cut.FindComponent<PipelineRunsGrid>().Instance.ServerId);
+    }
+
+    [Fact]
+    public void ProjectScope_PreservesProjectLinks()
+    {
+        _handler.SetJsonResponse("api/pipelines/dependencies", Groups(leaves:
+            [new PipelineDependencyDto { Id = 8, Name = "Project pipeline", ProjectId = 3, TriggerType = PipelineTriggerType.Webhook }]));
+        _handler.SetJsonResponse("api/pipelines/runs/recent", new List<PipelineRunDto>
+        {
+            new() { Id = 14, BuildNumber = 14, PipelineId = 8, PipelineName = "Project pipeline", Status = PipelineStatus.Success }
+        });
+
+        var cut = RenderList(projectId: 3);
+        cut.WaitForState(() => cut.Markup.Contains("Project pipeline"));
+
+        Assert.Contains(_handler.Requests, request => request.Url.Contains("api/pipelines/dependencies"));
+        Assert.Contains(_handler.Requests, request => request.Url.Contains("runs/recent?projectId=3"));
+        Assert.Contains("href=\"/pipelines/8?projectId=3\"", cut.Markup);
+        Assert.Contains("SearchPipelines", cut.Markup);
+        Assert.Contains("FavoritesOnly", cut.Markup);
+        Assert.DoesNotContain(">Type<", cut.Markup);
+        Assert.DoesNotContain("PipelineReferences", cut.Markup);
+        OpenRunsTab(cut);
+        cut.WaitForAssertion(() => Assert.Contains(">#14<", cut.Markup));
+    }
+
+    [Fact]
+    public void ProjectScope_RendersUnifiedWorkspaceAndFiltersImmediately()
+    {
+        _handler.SetJsonResponse("api/pipelines/dependencies", Groups(leaves:
+        [
+            new PipelineDependencyDto { Id = 8, Name = "Build", ProjectId = 3, TriggerType = PipelineTriggerType.Manual },
+            new PipelineDependencyDto { Id = 9, Name = "Deploy", ProjectId = 3, TriggerType = PipelineTriggerType.Webhook }
+        ]));
+        _handler.SetJsonResponse("api/pipelines/runs/recent", new List<PipelineRunDto>());
+        _handler.SetJsonResponse("api/pipelines/favorites", new PipelineFavoritesDto { PipelineIds = [8] });
+
+        var cut = RenderList(projectId: 3);
+        // Catalogue and runs use separate views of the shared grid.
+        cut.WaitForState(() => cut.FindComponents<PipelineDependencyGrid>().Count == 1);
+
+        Assert.NotNull(cut.Find(".pipeline-catalog-panel .pipeline-catalog-filters"));
+        Assert.Empty(cut.FindComponents<PipelineRunsGrid>());
+        // A select bar in the header switches the two views.
+        Assert.Empty(cut.FindAll("[role='tab']"));
+        Assert.Equal(2, ViewItems().Count);
+        Assert.True(cut.FindComponent<PipelineDependencyGrid>().Instance.FillHeight);
+
+        cut.Find(".pipeline-list-search").Input("Build");
+
+        cut.WaitForAssertion(() =>
+        {
+            var grid = cut.FindComponent<PipelineDependencyGrid>().Instance;
+            Assert.Single(grid.Items);
+            Assert.Equal("Build", grid.Items[0].Name);
+        });
+    }
+
+    [Fact]
+    public void GlobalScope_RendersParentAndResolvedReference()
+    {
+        _handler.SetJsonResponse("api/pipelines/dependencies", Groups(parents:
+        [
+            new PipelineDependencyDto
+            {
+                Id = 9,
+                Name = "release",
+                ProjectName = "Aetheus",
+                TriggerType = PipelineTriggerType.Manual,
+                References = [new PipelineDependencyReferenceDto(10, "deploy")]
+            }
+        ], leaves:
+        [
+            new PipelineDependencyDto
+            {
+                Id = 10,
+                Name = "deploy",
+                ProjectName = "Aetheus",
+                Parents = [new PipelineDependencyReferenceDto(9, "release")]
+            }
+        ]));
+        _handler.SetJsonResponse("api/pipelines/runs/recent", new List<PipelineRunDto>
+        {
+            new() { Id = 12, BuildNumber = 12, PipelineId = 10, PipelineName = "deploy", ProjectName = "Aetheus", Status = PipelineStatus.Success }
+        });
+
+        var cut = RenderList();
+        cut.WaitForState(() => cut.Markup.Contains("release"));
+
+        // Parent and leaf share the one catalogue grid; the header views are Catalogue (n) and Runs
+        // (n).
+        var tabs = ViewItems();
+        Assert.Equal(2, tabs.Count);
+        Assert.Contains("PipelineCatalogTab (2)", tabs[0].TextContent, StringComparison.Ordinal);
+        Assert.Contains("Runs (1)", tabs[1].TextContent, StringComparison.Ordinal);
+        var catalogue = Assert.Single(cut.FindComponents<PipelineDependencyGrid>()).Instance;
+        Assert.Equal(["deploy", "release"], catalogue.Items.Select(item => item.Name));
+        Assert.True(catalogue.Virtualize);
+        Assert.Contains("MoreActions", cut.Markup);
+        Assert.Contains("Run", cut.Markup);
+
+        OpenRunsTab(cut);
+        cut.WaitForAssertion(() => Assert.Contains(">#12<", cut.Markup));
+        var runsGrid = cut.FindComponent<PipelineRunsGrid>().Instance;
+        Assert.True(runsGrid.Virtualize);
+        Assert.True(runsGrid.FillHeight);
+        Assert.Contains("pipeline-grid-fill", cut.Markup);
+        Assert.DoesNotContain("aria-label=\"Pagination\"", cut.Markup);
+    }
+
+    [Fact]
+    public void ServerScope_RendersTheSameOverviewStructureAsProjectScope()
+    {
+        _handler.SetJsonResponse("api/pipelines/dependencies", Groups());
+        _handler.SetJsonResponse("api/pipelines/runs/recent", new List<PipelineRunDto>());
+        var cut = RenderList(serverId: 42);
+        cut.WaitForState(() => _handler.Requests.Any(request => request.Url.Contains("runs/recent")));
+
+        Assert.Contains("PipelineCatalogTab (0)", _host!.Markup);
+        Assert.Contains("Runs (0)", _host!.Markup);
+        Assert.DoesNotContain("progressbar", cut.Markup, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task RunningAPipeline_GoesStraightToTheNewRun_WithoutReloadingTheOverview()
+    {
+        _handler.SetJsonResponse("api/pipelines/dependencies", Groups(leaves:
+            [new PipelineDependencyDto { Id = 11, Name = "Current", TriggerType = PipelineTriggerType.Manual }]));
+        _handler.SetJsonResponse("api/pipelines/runs/recent", new List<PipelineRunDto>());
+        _handler.SetJsonResponse("api/pipelines/11/preflight", new PipelinePreflightDto());
+        _handler.SetJsonResponse("api/pipelines/11/parameters", new List<PipelineRunParameterDto>());
+        _handler.SetJsonResponse(HttpMethod.Post, "api/pipelines/11/run", new PipelineRunDto { Id = 2470, PipelineId = 11 });
+        var cut = RenderList();
+        cut.WaitForState(() => cut.Markup.Contains("Current"));
+        var overviewLoads = _handler.Requests.Count(request => request.Url.Contains("api/pipelines/dependencies"));
+
+        var method = typeof(PipelinesList).GetMethod("RunPipelineClick", Priv)!;
+        await cut.InvokeAsync(() => (Task)method.Invoke(cut.Instance, [11, null])!);
+
+        Assert.EndsWith("/pipelines/runs/2470",
+            Services.GetRequiredService<Bunit.TestDoubles.BunitNavigationManager>().Uri, StringComparison.Ordinal);
+        Assert.Equal(overviewLoads, _handler.Requests.Count(request => request.Url.Contains("api/pipelines/dependencies")));
+    }
+
+    [Fact]
+    public async Task HubEvent_ServerScope_RefreshesForNewPipelineId()
+    {
+        _handler.SetJsonResponse("api/pipelines/dependencies", Groups(leaves:
+            [new PipelineDependencyDto { Id = 11, Name = "Current", TriggerType = PipelineTriggerType.Manual }]));
+        _handler.SetJsonResponse("api/pipelines/runs/recent", new List<PipelineRunDto>());
+        var cut = RenderList(serverId: 42);
+        cut.WaitForState(() => cut.Markup.Contains("Current"));
+        var before = _handler.Requests.Count(request => request.Url.Contains("api/pipelines/dependencies"));
+        var method = typeof(PipelinesList).GetMethod("OnPipelineHubEvent", Priv)!;
+
+        await cut.InvokeAsync(() => (Task)method.Invoke(cut.Instance, [999])!);
+        cut.WaitForAssertion(() => Assert.True(
+            _handler.Requests.Count(request => request.Url.Contains("api/pipelines/dependencies")) > before));
+    }
+
+    [Fact]
+    public async Task HubEvent_ProjectScope_RefreshesForNewPipelineId()
+    {
+        _handler.SetJsonResponse("api/pipelines/dependencies", Groups());
+        _handler.SetJsonResponse("api/pipelines/runs/recent", new List<PipelineRunDto>());
+        var cut = RenderList(projectId: 7);
+        cut.WaitForState(() => _handler.Requests.Any(request => request.Url.Contains("api/pipelines/dependencies")));
+        var before = _handler.Requests.Count(request => request.Url.Contains("api/pipelines/dependencies"));
+        _handler.SetJsonResponse("api/pipelines/runs/recent", new List<PipelineRunDto>
+        {
+            new() { Id = 123, BuildNumber = 123, PipelineId = 999, PipelineName = "Live pipeline", Status = PipelineStatus.Running }
+        });
+        var method = typeof(PipelinesList).GetMethod("OnPipelineHubEvent", Priv)!;
+
+        await cut.InvokeAsync(() => (Task)method.Invoke(cut.Instance, [999])!);
+
+        cut.WaitForAssertion(() => Assert.True(
+            _handler.Requests.Count(request => request.Url.Contains("api/pipelines/dependencies")) > before));
+        // The run id cell now prefixes the id with "#" since it shares its column with the row actions.
+        OpenRunsTab(cut);
+        cut.WaitForAssertion(() => Assert.Contains(">#123<", cut.Markup));
+    }
+
+    [Fact]
+    public async Task PipelineProgressEvent_RefreshesGlobalRecentRuns()
+    {
+        _handler.SetJsonResponse("api/pipelines/dependencies", Groups());
+        _handler.SetJsonResponse("api/pipelines/runs/recent", new List<PipelineRunDto>());
+        var cut = RenderList();
+        cut.WaitForState(() => _handler.Requests.Any(request => request.Url.Contains("runs/recent")));
+        var before = _handler.Requests.Count(request => request.Url.Contains("runs/recent"));
+        var method = typeof(PipelinesList).GetMethod("OnPipelineProgressEvent", Priv)!;
+
+        await cut.InvokeAsync(() => (Task)method.Invoke(cut.Instance, [])!);
+
+        cut.WaitForAssertion(() => Assert.True(
+            _handler.Requests.Count(request => request.Url.Contains("runs/recent")) > before));
+    }
+
+    /// <summary>Reloads preserve visible runs instead of replacing the page with a
+    /// loader.</summary>
+    [Fact]
+    public async Task AReloadAfterTheFirstLoad_KeepsThePageInsteadOfThePageWideLoader()
+    {
+        _handler.SetJsonResponse("api/pipelines/dependencies", Groups(leaves:
+            [new PipelineDependencyDto { Id = 7, Name = "Build" }]));
+        _handler.SetJsonResponse("api/pipelines/runs/recent", new List<PipelineRunDto>());
+        var cut = RenderList();
+        cut.WaitForAssertion(() => Assert.Contains("Build", cut.Markup, StringComparison.Ordinal));
+
+        var pending = new TaskCompletionSource<PipelineDependencyGroupsDto>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _handler.SetAsyncJsonResponse(HttpMethod.Get, "api/pipelines/dependencies", _ => pending.Task);
+        var method = typeof(PipelinesList).GetMethod("OnPipelineProgressEvent", Priv)!;
+        var reload = cut.InvokeAsync(() => (Task)method.Invoke(cut.Instance, [])!);
+
+        // Awaited without blocking: the reload runs on the renderer, which a blocking wait would starve.
+        await _handler.WhenRequestedAsync(
+            request => request.Url.Contains("api/pipelines/dependencies", StringComparison.Ordinal), 2, "the overview read again");
+        Assert.Equal(2, _handler.Requests.Count(request => request.Url.Contains("api/pipelines/dependencies")));
+        // Any render while the reload is in flight - a run event, a toast - showed the loader.
+        cut.Render();
+        Assert.Empty(cut.FindAll(".aetheus-loader.omni-logo-loader--large"));
+        Assert.Contains("Build", cut.Markup, StringComparison.Ordinal);
+
+        pending.SetResult(Groups(leaves: [new PipelineDependencyDto { Id = 7, Name = "Build" }]));
+        await reload;
+    }
+
+    [Fact]
+    public async Task PipelineProgressEvent_RefreshesProjectRecentRuns()
+    {
+        _handler.SetJsonResponse("api/pipelines/dependencies", Groups());
+        _handler.SetJsonResponse("api/pipelines/runs/recent", new List<PipelineRunDto>());
+        var cut = RenderList(projectId: 7);
+        cut.WaitForState(() => _handler.Requests.Any(request => request.Url.Contains("runs/recent?projectId=7")));
+        var before = _handler.Requests.Count(request => request.Url.Contains("runs/recent?projectId=7"));
+        var method = typeof(PipelinesList).GetMethod("OnPipelineProgressEvent", Priv)!;
+
+        await cut.InvokeAsync(() => (Task)method.Invoke(cut.Instance, [])!);
+
+        cut.WaitForAssertion(() => Assert.True(
+            _handler.Requests.Count(request => request.Url.Contains("runs/recent?projectId=7")) > before));
+    }
+
+    [Fact]
+    public void RecentRuns_AreDefensivelyLimitedToTwenty()
+    {
+        _handler.SetJsonResponse("api/pipelines/dependencies", Groups());
+        _handler.SetJsonResponse("api/pipelines/runs/recent", Enumerable.Range(1, 25)
+            .Select(id => new PipelineRunDto
+            {
+                Id = id,
+                PipelineId = 1,
+                PipelineName = "CI",
+                Status = PipelineStatus.Success,
+                StartedAt = new DateTime(2026, 1, 1).AddMinutes(id)
+            })
+            .ToList());
+
+        var cut = RenderList();
+        OpenRunsTab(cut);
+        cut.WaitForState(() => cut.FindComponents<PipelineRunsGrid>().Count == 1
+            && cut.FindComponent<PipelineRunsGrid>().Instance.Items.Count == 20);
+
+        Assert.Equal(20, cut.FindComponent<PipelineRunsGrid>().Instance.Items.Count);
+    }
+
+    [Fact]
+    public async Task ClearFilters_ResetsSearchAndTrigger()
+    {
+        _handler.SetJsonResponse("api/pipelines/dependencies", Groups());
+        _handler.SetJsonResponse("api/pipelines/runs/recent", new List<PipelineRunDto>());
+        var cut = RenderList();
+        typeof(PipelinesList).GetField("_search", Priv)!.SetValue(cut.Instance, "build");
+        typeof(PipelinesList).GetField("_triggerFilters", Priv)!.SetValue(cut.Instance, (IReadOnlyList<PipelineTriggerType>)[PipelineTriggerType.Schedule]);
+        typeof(PipelinesList).GetField("_favoritesOnly", Priv)!.SetValue(cut.Instance, true);
+
+        await cut.InvokeAsync(() => (Task)typeof(PipelinesList).GetMethod("ClearFilters", Priv)!.Invoke(cut.Instance, [])!);
+
+        Assert.Null(typeof(PipelinesList).GetField("_search", Priv)!.GetValue(cut.Instance));
+        Assert.Empty((IReadOnlyList<PipelineTriggerType>)typeof(PipelinesList).GetField("_triggerFilters", Priv)!.GetValue(cut.Instance)!);
+        Assert.False((bool)typeof(PipelinesList).GetField("_favoritesOnly", Priv)!.GetValue(cut.Instance)!);
+    }
+
+    [Fact]
+    public async Task NewPipeline_NavigatesToCreatePage()
+    {
+        _handler.SetJsonResponse("api/pipelines/dependencies", Groups());
+        _handler.SetJsonResponse("api/pipelines/runs/recent", new List<PipelineRunDto>());
+        var cut = RenderList();
+
+        await cut.InvokeAsync(() => typeof(PipelinesList).GetMethod("NewPipeline", Priv)!.Invoke(cut.Instance, []));
+
+        Assert.Contains("pipelines/setup", Services.GetRequiredService<Bunit.TestDoubles.BunitNavigationManager>().Uri);
+    }
+
+    /// <summary>The runs grid is the second view, picked in the page header, and renders only once
+    /// it is open.</summary>
+    private void OpenRunsTab(IRenderedComponent<PipelinesList> cut)
+    {
+        cut.WaitForState(() => ViewItems().Count == 2);
+        ViewItems()[1].Click();
+        cut.WaitForState(() => cut.FindComponents<PipelineRunsGrid>().Count == 1);
+    }
+
+    /// <summary>The view switch sits in the page header (the host's outlet), not in the
+    /// list.</summary>
+    private IReadOnlyList<AngleSharp.Dom.IElement> ViewItems() =>
+        _host!.FindAll(".pipeline-view-switch .omni-select-bar__item");
+
+    [Fact]
+    public async Task R2100_LeavingThePageWhileItLoads_DoesNotUseTheDisposedLiveLifetime()
+    {
+        // Leaving before overview loading completes must prevent access to the disposed
+        // live-lifetime source.
+        var overview = new TaskCompletionSource<PipelineDependencyGroupsDto>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _handler.SetAsyncJsonResponse(HttpMethod.Get, "api/pipelines/dependencies", _ => overview.Task);
+        _handler.SetJsonResponse("api/pipelines/runs/recent", new List<PipelineRunDto>());
+        var cut = RenderList();
+
+        await cut.InvokeAsync(() => cut.Instance.DisposeAsync().AsTask());
+        var renders = cut.RenderCount;
+        overview.SetResult(Groups(leaves: [new PipelineDependencyDto { Id = 7, Name = "Build" }]));
+
+        // The resumed load ends with the render that follows the initialisation: either it comes, or the
+        // load failed on the disposed lifetime first and the renderer reported it.
+        var unhandled = Renderer.UnhandledException;
+        var loaded = cut.WhenRenderedAsync(() => cut.RenderCount > renders);
+        var first = await Task.WhenAny(unhandled, loaded);
+        Assert.True(first != unhandled, $"Unhandled after the page was left: {(first == unhandled ? await unhandled : null)}");
+        await loaded;
+    }
+
+    /// <summary> Back on the list, the catalogue and its search are there at once, without the
+    /// page-wide loader, while the overview is read again behind them. </summary>
+    [Fact]
+    public async Task R2087_ComingBack_ShowsTheListAndItsSearchAtOnce()
+    {
+        _handler.SetJsonResponse("api/pipelines/dependencies", Groups(leaves:
+            [new PipelineDependencyDto { Id = 7, Name = "Build" }, new PipelineDependencyDto { Id = 8, Name = "Deploy" }]));
+        _handler.SetJsonResponse("api/pipelines/runs/recent", new List<PipelineRunDto>());
+        var first = RenderList();
+        first.WaitForState(() => first.FindComponents<PipelineDependencyGrid>().Count == 1);
+        typeof(PipelinesList).GetField("_search", Priv)!.SetValue(first.Instance, "build");
+        // Leaving the page disposes it, which keeps what it showed.
+        await DisposeComponentsAsync();
+
+        var overview = new TaskCompletionSource<PipelineDependencyGroupsDto>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _handler.SetAsyncJsonResponse(HttpMethod.Get, "api/pipelines/dependencies", _ => overview.Task);
+        var back = RenderList();
+
+        Assert.Empty(back.FindAll(".aetheus-loader"));
+        var grid = Assert.Single(back.FindComponents<PipelineDependencyGrid>()).Instance;
+        Assert.Equal(["Build"], grid.Items.Select(item => item.Name));
+        Assert.Equal("build", typeof(PipelinesList).GetField("_search", Priv)!.GetValue(back.Instance));
+        overview.SetResult(Groups(leaves: [new PipelineDependencyDto { Id = 7, Name = "Build" }]));
+    }
+
+    /// <summary>The list is rendered next to the header outlet its hosts give it, as a real page does.</summary>
+    /// <summary>O-24: the page opens on the pipelines with children; these tests read every row unless
+    /// <paramref name="defaultFilters"/> keeps the page's own defaults.</summary>
+    private IRenderedComponent<PipelinesList> RenderList(int? projectId = null, int? serverId = null, int? templateId = null, bool defaultFilters = false)
+    {
+        _host = Render(builder =>
+        {
+            builder.OpenComponent<SectionOutlet>(0);
+            builder.AddAttribute(1, nameof(SectionOutlet.SectionName), PageHeaderActions.SectionName);
+            builder.CloseComponent();
+            builder.OpenComponent<PipelinesList>(2);
+            builder.AddAttribute(3, nameof(PipelinesList.ProjectId), projectId);
+            builder.AddAttribute(4, nameof(PipelinesList.ServerId), serverId);
+            builder.AddAttribute(5, nameof(PipelinesList.TemplateId), templateId);
+            builder.CloseComponent();
+        });
+        var cut = _host.FindComponent<PipelinesList>();
+        if (!defaultFilters) ShowAllPipelines(cut);
+        return cut;
+    }
+
+    private static void ShowAllPipelines(IRenderedComponent<PipelinesList> cut)
+    {
+        typeof(PipelinesList).GetField("_withChildrenOnly", Priv)!.SetValue(cut.Instance, false);
+        cut.Render();
+    }
+
+    private static PaginatedResult<PipelineDependencyDto> Page(params PipelineDependencyDto[] items) => new()
+    {
+        Items = items.ToList(),
+        TotalCount = items.Length,
+        Page = 1,
+        PageSize = 25
+    };
+
+    private static PipelineDependencyGroupsDto Groups(
+        List<PipelineDependencyDto>? parents = null,
+        List<PipelineDependencyDto>? leaves = null) => new()
+        {
+            Parents = parents ?? [],
+            Leaves = leaves ?? []
+        };
+}

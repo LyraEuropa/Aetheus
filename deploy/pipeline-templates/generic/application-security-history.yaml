@@ -1,0 +1,150 @@
+# SPDX-License-Identifier: EUPL-1.2
+# Secret scan of the repository's Git history, the nightly extension of application-security.
+#
+# Scanning every reachable commit costs minutes and answers a question about the repository, not about
+# the change a candidate packages: the current-tree scan of application-security catches the secret a
+# commit adds. So only the nightly triggers this pipeline. Like the current-tree scan, it reads
+# .gitleaks.toml at the repository root when there is one, and Gitleaks' built-in rules otherwise
+# (recette R3-63): nothing is required in the repository.
+# Its stages follow the platform's own history pipeline (ADR-054): checkout, proof that the checkout is the
+# requested immutable revision and holds the whole history, the CI manifest restored (the analysis gate uploads
+# its summary with the provenance of that artifact, and has none without it), the scan, the grade.
+name: application-security-history-template
+trigger: manual
+parameters:
+  # ADR-065 (PLAN-002): where every stage runs. On windows the scanners run in the same Linux containers (OpenGrep's
+  # verified binary included) through the agent's Docker, so the findings are the same; a scanner stage goes to an agent
+  # that reports Docker, and is refused at placement when none of the eligible agents does.
+  - name: agentOs
+    display_name: Agent system
+    display_name_fr: Système de l'agent
+    type: choice
+    allowed_values: [any, linux, windows]
+    default: any
+    advanced: true
+    description: The system of the agent every stage runs on. windows runs the scanners in Linux containers of the agent's Docker (ADR-065). any (the default, O-34) names no system, so each stage goes to an online agent that can take it, Linux or Windows, by the fair choice, and a stage that needs Docker goes to an agent that reports it.
+    description_fr: Le système de l'agent sur lequel tournent toutes les étapes. windows lance les scanners dans des conteneurs Linux du Docker de l'agent (ADR-065). any (le défaut, O-34) ne nomme aucun système, donc chaque étape va à un agent en ligne qui peut la faire, Linux ou Windows, par le choix équitable, et une étape qui demande Docker va à un agent qui l'annonce.
+variables:
+  APPLICATION_CI_PIPELINE: application-ci
+  # The checkout holds this many commits (the platform clones depth 1 otherwise): the history scan
+  # covers what the checkout holds, so the depth is what makes it a history scan. It is fetched by the
+  # authenticated checkout itself: once the checkout ends its credentials are gone, so the function cannot
+  # fetch what the checkout left out.
+  AETHEUS_GIT_HISTORY_DEPTH: "100000"
+
+stages:
+  - name: Checkout
+    group: Security
+    execution_role: build
+    os: "${{ parameters.agentOs }}"
+    steps:
+      - name: Check out the exact source
+        checkout: true
+
+  # After the checkout, in its own stage: the steps of one stage are concurrent. head defaults to
+  # BUILD_SOURCEVERSION. The whole history is what this pipeline is for: in mode full the function unshallows
+  # the checkout and refuses to scan a history it does not hold (the history scanner defaults to full too).
+  - name: Verify source
+    group: Security
+    execution_role: build
+    os: "${{ parameters.agentOs }}"
+    depends_on: [Checkout]
+    steps:
+      - name: Verify immutable source
+        type: aetheus
+        function: verify-immutable-source
+        with:
+          mode: full
+        timeout_seconds: 600
+
+  - name: Restore CI manifest
+    group: Security
+    execution_role: build
+    os: "${{ parameters.agentOs }}"
+    depends_on: [Verify source]
+    steps:
+      - name: Restore exact CI artifact manifest
+        type: restore-artifacts
+        artifact: ArtifactManifest-artifacts
+        artifact_source_pipeline: "$(APPLICATION_CI_PIPELINE)"
+        timeout_seconds: 300
+
+  - name: Scan git history
+    group: Security
+    execution_role: build
+    os: "${{ parameters.agentOs }}"
+    depends_on: [Restore CI manifest]
+    steps:
+      - name: Produce Git-history secret evidence
+        type: scanner
+        scanner: gitleaks-history
+        timeout_seconds: 1800
+
+  # The generic grade counts open findings, never weighted (owner decision of 2026-10-17, ADR-030
+  # amendment of that date): a project that wants the weighted score overrides this step in its own
+  # pipeline. Every rule is required and the scale is the one of application-security (owner decision of
+  # 2026-10-25, recette R-73 and R-74): no open finding is an A, the first one costs the A, then the grade
+  # falls with the severity, never to an E: info, low and medium (B up to 5, C from 6, never worse), high
+  # (a D from the first one, whatever the count), critical (F). Every ladder is written to its fifth threshold, with
+  # 1000000 for the ones that stop (the grade they keep), as in application-security.
+  - name: Grade security history
+    group: Security
+    execution_role: build
+    os: "${{ parameters.agentOs }}"
+    depends_on: [Scan git history]
+    steps:
+      - name: Publish summaries and calculate the versioned security grade
+        type: analysis-gate
+        analysis_scope: security
+        analysis_grading:
+          version: 1
+          minimum_grade: F
+          required_domains:
+            - security
+          rules:
+            - key: grade.security.critical
+              domain: security
+              severity: critical
+              direction: lower-is-better
+              a: 0
+              b: 0
+              c: 0
+              d: 0
+              e: 0
+            - key: grade.security.high
+              domain: security
+              severity: high
+              direction: lower-is-better
+              a: 0
+              b: 0
+              c: 0
+              d: 1000000
+              e: 1000000
+            - key: grade.security.medium
+              domain: security
+              severity: medium
+              direction: lower-is-better
+              a: 0
+              b: 5
+              c: 1000000
+              d: 1000000
+              e: 1000000
+            - key: grade.security.low
+              domain: security
+              severity: low
+              direction: lower-is-better
+              a: 0
+              b: 5
+              c: 1000000
+              d: 1000000
+              e: 1000000
+            - key: grade.security.info
+              domain: security
+              severity: info
+              direction: lower-is-better
+              a: 0
+              b: 5
+              c: 1000000
+              d: 1000000
+              e: 1000000
+        timeout_seconds: 300

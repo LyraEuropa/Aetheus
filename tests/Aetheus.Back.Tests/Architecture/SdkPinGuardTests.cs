@@ -1,0 +1,126 @@
+// kit-model SdkPinGuardTests 2
+// SPDX-License-Identifier: EUPL-1.2
+//
+// Guard test for rule STD-SDKPIN (docs/code-rules.md): the three Microsoft.CodeAnalysis.* packages
+// must never be newer than the Roslyn version shipped by the compiler of the global.json SDK floor. An
+// analyzer compiled against a newer Roslyn than the host compiler is rejected (CS9057) on every machine
+// still at the floor; an older one is legal (Roslyn loads older analyzers, and EF Core Design 11.0.x
+// itself requires 5.9.0 on the 11.0.1xx floor), as in verify-rules.ps1 and docs/code-rules.md.
+// Version 2: 11.0.1xx band added; only a pin newer than the floor compiler fails.
+//
+// Copy as is into a test project (NUnit) and adjust only the namespace. It walks up from the test
+// binary to the repository root (the folder holding global.json), so no path constant is needed.
+// The guard checks the PIN, never the floor itself: bumping global.json is a deliberate commit that
+// moves both files together.
+// Keep the first line of this file in the copy: it tells the kit's verify-rules.ps1 which version of
+// the model the copy implements (STD-KITCOPY).
+//
+// Aetheus copy: the NUnit assertions are written in xUnit, the test framework of this project.
+
+using System;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using Xunit;
+
+namespace Aetheus.Back.Tests.Architecture;
+
+public sealed class SdkPinGuardTests
+{
+    /// <summary>SDK feature band of the floor -> Roslyn version its compiler ships.</summary>
+    private static readonly (string Band, string Roslyn)[] RoslynByBand =
+    [
+        ("9.0.1", "4.12.0"),
+        ("10.0.1", "5.0.0"),
+        ("10.0.2", "5.3.0"),
+        ("10.0.3", "5.6.0"),
+        ("10.0.4", "5.9.0"),
+        ("11.0.1", "5.12.0"),
+    ];
+
+    private static readonly string[] PinnedPackages =
+    [
+        "Microsoft.CodeAnalysis.CSharp",
+        "Microsoft.CodeAnalysis.CSharp.Workspaces",
+        "Microsoft.CodeAnalysis.Workspaces.Common",
+    ];
+
+    [Fact]
+    public void CodeAnalysisPackagesMatchTheSdkFloorCompiler()
+    {
+        var root = FindRepositoryRoot();
+        var floor = ReadSdkFloor(Path.Combine(root, "global.json"));
+        var expected = ExpectedRoslyn(floor);
+
+        var packagesProps = Path.Combine(root, "Directory.Packages.props");
+        Assert.True(File.Exists(packagesProps),
+            $"Directory.Packages.props introuvable a la racine du depot ({root}).");
+
+        var content = File.ReadAllText(packagesProps);
+        var mismatches = PinnedPackages
+            .Select(package => (Package: package, Version: ReadPackageVersion(content, package)))
+            .Where(entry => entry.Version is not null && IsNewer(entry.Version, expected))
+            .Select(entry => $"{entry.Package} = {entry.Version} (au plus {expected})")
+            .ToArray();
+
+        Assert.True(mismatches.Length == 0,
+            $"Plancher SDK {floor} : Roslyn au plus {expected} (CS9057 au plancher sinon). Trop recent -> "
+            + string.Join(" ; ", mismatches)
+            + ". Voir STD-SDKPIN dans docs/code-rules.md.");
+    }
+
+    /// <summary>True when <paramref name="pinned"/> is newer than <paramref name="ceiling"/> (a prerelease suffix is ignored).</summary>
+    private static bool IsNewer(string pinned, string ceiling) =>
+        Version.Parse(pinned.Split('-')[0]) > Version.Parse(ceiling);
+
+    private static string ExpectedRoslyn(string floor)
+    {
+        var match = RoslynByBand.FirstOrDefault(entry => floor.StartsWith(entry.Band, StringComparison.Ordinal));
+        Assert.True(match.Roslyn is not null,
+            $"Plancher SDK {floor} absent de la table STD-SDKPIN : completer RoslynByBand et la table de docs/code-rules.md.");
+        return match.Roslyn;
+    }
+
+    private static string ReadSdkFloor(string globalJsonPath)
+    {
+        Assert.True(File.Exists(globalJsonPath), $"global.json introuvable : {globalJsonPath}");
+        using var document = JsonDocument.Parse(File.ReadAllText(globalJsonPath));
+        var version = document.RootElement.GetProperty("sdk").GetProperty("version").GetString();
+        Assert.False(string.IsNullOrEmpty(version), "global.json : sdk.version vide.");
+        return version!;
+    }
+
+    /// <summary>Version of a PackageVersion/PackageReference entry, or null when the package is absent.</summary>
+    private static string? ReadPackageVersion(string content, string package)
+    {
+        var pattern = @"<Package(?:Version|Reference)\s+Include=""" + Regex.Escape(package)
+            + @"""\s+Version=""([^""]+)""";
+        var match = Regex.Match(content, pattern);
+        return match.Success ? match.Groups[1].Value : null;
+    }
+
+    private static string FindRepositoryRoot()
+    {
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "global.json")))
+        {
+            directory = directory.Parent;
+        }
+
+        Assert.True(directory is not null, "Aucun global.json trouve en remontant depuis le binaire de test.");
+        return directory!.FullName;
+    }
+
+    // Aetheus extension beyond the kit model (candidate for the model): the model skips a package that
+    // is not pinned, this copy also requires the three packages to be pinned, as its earlier version did.
+
+    [Fact]
+    public void CodeAnalysisPackagesArePinned()
+    {
+        var content = File.ReadAllText(Path.Combine(FindRepositoryRoot(), "Directory.Packages.props"));
+        var unpinned = PinnedPackages.Where(package => ReadPackageVersion(content, package) is null).ToArray();
+        Assert.True(unpinned.Length == 0,
+            $"Directory.Packages.props n'epingle pas : {string.Join(", ", unpinned)}. Voir STD-SDKPIN dans docs/code-rules.md.");
+    }
+}

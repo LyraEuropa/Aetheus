@@ -1,0 +1,156 @@
+<Project Sdk="Microsoft.NET.Sdk.BlazorWebAssembly">
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <RootNamespace>Meridian</RootNamespace>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Version>0.4.0</Version>
+    <AssemblyVersion>0.4.0.0</AssemblyVersion>
+    <FileVersion>0.4.0.0</FileVersion>
+    <!-- Every language's globalization data, a megabyte and a half of it, used to be downloaded so
+         that Program.cs could switch culture once the host was built: the runtime rejects such a
+         change without this flag, whatever shard it holds, and the application rendered nothing.
+         The change is what it refuses, not the shard, so the runtime is now started in fr-FR
+         instead (applicationCulture, in app-startup.js) and only the shard carrying French is
+         fetched. Setting this back to true would download the other two for nothing. -->
+    <BlazorWebAssemblyLoadAllGlobalizationData>false</BlazorWebAssemblyLoadAllGlobalizationData>
+    <!-- The published service worker precaches the runtime, and the runtime file names carry a
+         content fingerprint, so that list cannot be written by hand. This makes the build emit
+         wwwroot/service-worker-assets.js with every published asset and its integrity hash, and
+         with a version that changes whenever any of them does: that version is what names the
+         cache, so a new deployment downloads itself in the background instead of being ignored. -->
+    <ServiceWorkerAssetsManifest>service-worker-assets.js</ServiceWorkerAssetsManifest>
+
+    <!-- Where the library's own clone lives when it is checked out beside this repository. Set it
+         on the command line (-p:OmniEuropeBlazorProject=...) to point elsewhere, or to a path that
+         does not exist to force the published package back in. -->
+    <OmniEuropeBlazorProject Condition="'$(OmniEuropeBlazorProject)' == ''">$(MSBuildThisFileDirectory)../../../OmniEurope/OmniEurope.Blazor/src/OmniEurope.Blazor/OmniEurope.Blazor.csproj</OmniEuropeBlazorProject>
+    <!-- Same pattern for OmniEurope.Documents (Word editing and Word to PDF in the browser): the clone
+         wins when it exists. A worktree sits deeper than the main checkout, so this default does not
+         reach the clone from there: set the OmniEuropeDocumentsProject environment variable (or
+         -p:OmniEuropeDocumentsProject=...) to its .csproj. The package version in
+         Directory.Packages.props is a placeholder the clone overrides. -->
+    <OmniEuropeDocumentsProject Condition="'$(OmniEuropeDocumentsProject)' == ''">$(MSBuildThisFileDirectory)../../../OmniEurope/OmniEurope.Documents/src/OmniEurope.Documents/OmniEurope.Documents.csproj</OmniEuropeDocumentsProject>
+    <OmniEuropeBlazorAnalyzersProject>$([System.IO.Path]::GetDirectoryName('$(OmniEuropeBlazorProject)'))/../OmniEurope.Blazor.Analyzers/OmniEurope.Blazor.Analyzers.csproj</OmniEuropeBlazorAnalyzersProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Development keeps a service worker that caches nothing, so a rebuilt file is visible on the
+         first reload; publishing swaps in the one that precaches. Both answer on /service-worker.js,
+         which is the URL pwa.js registers and the one browsers already hold. -->
+    <ServiceWorker Include="wwwroot\service-worker.js" PublishedContent="wwwroot\service-worker.published.js" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.DevServer" PrivateAssets="all" />
+    <!-- The screen sharing module talks to its signaling hub with the SignalR client (MIT). -->
+    <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" />
+    <PackageReference Include="Microsoft.Extensions.Http" />
+    <PackageReference Include="Microsoft.Extensions.Localization" />
+    <!-- The library the site is built on. It is normally consumed as a package, so a checkout
+         needs nothing outside the repository. While the library itself is being worked on next
+         door, the local clone wins: the ProjectReference takes over whenever that path exists, so
+         an edit there reaches the next build with no publish step in between. Every other checkout,
+         and the CI, keeps the package. -->
+    <PackageReference Include="OmniEurope.Blazor" Condition="!Exists('$(OmniEuropeBlazorProject)')" />
+    <ProjectReference Include="$(OmniEuropeBlazorProject)" Condition="Exists('$(OmniEuropeBlazorProject)')" />
+    <!-- The package ships its OE0001 analyzer, which refuses at compile time an attribute a
+         component has no parameter for; a ProjectReference does not bring it, so the clone's
+         analyzer project is referenced beside the library. -->
+    <!-- The Documents module reads, fills and converts Word files in the browser. The assembly is
+         lazy loaded (BlazorWebAssemblyLazyLoad below), so the 11 MB it carries with its bundled
+         fonts is fetched on the first visit to /documents and not at start-up. -->
+    <PackageReference Include="OmniEurope.Documents" Condition="!Exists('$(OmniEuropeDocumentsProject)')" />
+    <ProjectReference Include="$(OmniEuropeDocumentsProject)" Condition="Exists('$(OmniEuropeDocumentsProject)')" />
+    <!-- The extra free fonts are an assembly of their own, lazy loaded with the library. From the
+         package it comes inside OmniEurope.Documents, so only the clone needs the reference. -->
+    <ProjectReference Include="$([System.IO.Path]::GetDirectoryName('$(OmniEuropeDocumentsProject)'))/../OmniEurope.Documents.Fonts/OmniEurope.Documents.Fonts.csproj" Condition="Exists('$(OmniEuropeDocumentsProject)')" />
+    <ProjectReference Include="$(OmniEuropeBlazorAnalyzersProject)" Condition="Exists('$(OmniEuropeBlazorProject)') And Exists('$(OmniEuropeBlazorAnalyzersProject)')" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Meridian.Shared\Meridian.Shared.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Not in the boot manifest: LazyDocumentLibraryLoader fetches it on the first visit to /documents. -->
+    <BlazorWebAssemblyLazyLoad Include="OmniEurope.Documents.wasm" />
+    <BlazorWebAssemblyLazyLoad Include="OmniEurope.Documents.Fonts.wasm" />
+  </ItemGroup>
+
+  <!-- The service worker must precache the Magic Survival images, otherwise the module renders
+       offline with broken pictures: caching on first use only covers what the user already saw.
+       The list is generated at build time so adding an image never needs a manual edit. Each entry
+       carries a content hash: the service worker serves these pictures cache first, so without one
+       a picture recut behind the same name stays stale in every browser that already holds it, for
+       as long as the cache lives. An inline task keeps the path separator correct without
+       depending on the host shell. -->
+  <UsingTask TaskName="WriteAssetManifestTask" TaskFactory="RoslynCodeTaskFactory"
+             AssemblyFile="$(MSBuildToolsPath)\Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <SourceDirectory ParameterType="System.String" Required="true" />
+      <UrlPrefix ParameterType="System.String" Required="true" />
+      <OutputFile ParameterType="System.String" Required="true" />
+    </ParameterGroup>
+    <Task>
+      <Using Namespace="System.IO" />
+      <Using Namespace="System.Linq" />
+      <Using Namespace="System.Security.Cryptography" />
+      <Using Namespace="System.Text" />
+      <Code Type="Fragment" Language="cs"><![CDATA[
+if (Directory.Exists(SourceDirectory))
+{
+    // Path.GetRelativePath is unavailable to this inline task, which compiles against
+    // netstandard2.0, so the prefix is trimmed manually.
+    var root = Path.GetFullPath(SourceDirectory).TrimEnd('\\', '/');
+    var entries = new List<string>();
+    using (var sha = SHA256.Create())
+    {
+        foreach (var file in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories)
+            .OrderBy(path => path, StringComparer.Ordinal))
+        {
+            var url = UrlPrefix + file.Substring(root.Length).TrimStart('\\', '/').Replace('\\', '/');
+            byte[] digest;
+            using (var stream = File.OpenRead(file))
+            {
+                digest = sha.ComputeHash(stream);
+            }
+
+            // Sixteen hex characters: this only has to tell one build's picture from the next,
+            // and the manifest is downloaded on every load.
+            var builder = new StringBuilder(16);
+            for (var index = 0; index < 8; index++)
+            {
+                builder.Append(digest[index].ToString("x2"));
+            }
+
+            entries.Add("{\"p\":\"" + url + "\",\"h\":\"" + builder + "\"}");
+        }
+    }
+
+    var json = "[" + string.Join(",", entries) + "]";
+    if (!File.Exists(OutputFile) || File.ReadAllText(OutputFile) != json)
+    {
+        File.WriteAllText(OutputFile, json);
+    }
+}
+      ]]></Code>
+    </Task>
+  </UsingTask>
+
+  <Target Name="GenerateMagicSurvivalAssetManifest" BeforeTargets="BeforeBuild">
+    <WriteAssetManifestTask SourceDirectory="$(MSBuildProjectDirectory)/wwwroot/magic-survival"
+                            UrlPrefix="/magic-survival/"
+                            OutputFile="$(MSBuildProjectDirectory)/wwwroot/magic-survival-assets.json" />
+  </Target>
+
+  <!-- Same reason for Path of Exile: its 451 card illustrations were copied in so the module reads
+       the same offline as online, and caching them on first use would only cover the cards the user
+       already opened. -->
+  <Target Name="GeneratePathOfExileAssetManifest" BeforeTargets="BeforeBuild">
+    <WriteAssetManifestTask SourceDirectory="$(MSBuildProjectDirectory)/wwwroot/poe-images"
+                            UrlPrefix="/poe-images/"
+                            OutputFile="$(MSBuildProjectDirectory)/wwwroot/poe-assets.json" />
+  </Target>
+</Project>

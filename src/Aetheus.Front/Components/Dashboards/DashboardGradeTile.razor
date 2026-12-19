@@ -1,0 +1,30 @@
+@* SPDX-License-Identifier: EUPL-1.2 *@
+@* R14-5: how many projects stand at each grade, as a donut (OE chart) with its legend. Only the grades some
+   project has are drawn, each in the colour of its grade (app.css, grade-donut-slot-*). The tile is one of the
+   dashboard's equal tiles; it spans two columns of the grid. *@
+<OmniCard Class="dashboard-tile dashboard-grade-tile" DoubleWidth="true" data-testid="dashboard-grade-tile">
+    <OmniStack Orientation="OmniOrientation.Horizontal" Wrap="true" Align="OmniAlignment.Center" Justify="OmniJustification.Between" Class="omni-u-mb-sm" Gap="OmniSpacing.Large">
+        <OmniStack Orientation="OmniOrientation.Horizontal" Align="OmniAlignment.Center" Gap="OmniSpacing.Small" Class="dashboard-tile-title">
+            <OmniIcon Name="OmniIconName.ChartDonut" />
+            <OmniHeading Level="OmniHeadingLevel.H5" Class="omni-u-m-0">@L["DashboardGradesTitle"]</OmniHeading>
+        </OmniStack>
+        <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Small" Align="OmniAlignment.Center">
+            <StatusCountBadge Count="@GradedProjectCount" Label="@L["DashboardGradesGraded"]" Tone="OmniTone.Neutral" Icon="OmniIconName.Folder" />
+        </OmniStack>
+    </OmniStack>
+    @if (_loading)
+    {
+        <ZoneVeil />
+    }
+    else if (_grades.Count == 0)
+    {
+        <EmptyState Icon="folder" Title="@L[_loadFailed ? "GridLoadFailed" : "DashboardGradesEmpty"]" />
+    }
+    else
+    {
+        <OmniChart Label="@L["DashboardGradesChart"]" Class="@ChartClass" AspectRatio="1.6" MaxHeight="18rem" data-testid="dashboard-grade-donut">
+            <OmniPieSeries Data="@Slices" Donut="true" SliceGap="2" Title="@L["Projects"]" />
+            <OmniLegend Label="@L["DashboardGradesTitle"]" Items="@LegendItems" />
+        </OmniChart>
+    }
+</OmniCard>

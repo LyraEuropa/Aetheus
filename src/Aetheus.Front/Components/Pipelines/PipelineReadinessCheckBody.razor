@@ -1,0 +1,59 @@
+@* SPDX-License-Identifier: EUPL-1.2 *@
+@* The body of one readiness finding: its title with the explanation as a tooltip, the items
+   (each with what it is for, as a tooltip) and the fix. *@
+<OmniStack Gap="OmniSpacing.Small">
+    <OmniStack Orientation="OmniOrientation.Horizontal" Align="OmniAlignment.Center" Gap="OmniSpacing.Small">
+        <strong>@L[PipelineReadinessText.TitleKey(Check.Kind)]</strong>
+        <PipelineInfoTip Text="@L[PipelineReadinessText.HintKey(Check.Kind)].Value" />
+    </OmniStack>
+    @* R-10 / R-52: a finding with empty values has its table drawn by the host (PipelineReadinessChecks), under
+       the finding and over its full width, never in this column, which sits after the finding's icon. *@
+    @* R-56: the same holds for the undefined variables, a table of the host as well. *@
+    @if (Check.EmptyValues.Count == 0 && Check.UndefinedVariables.Count == 0 && Check.Items.Count > 0)
+    {
+        <ul class="pipeline-setup-readiness-items">
+            @foreach (var item in Check.Items)
+            {
+                <li>
+                    @if (PipelineReadinessText.ItemOwnerHref(Check, item, ReturnUrl) is { } ownerHref)
+                    {
+                        <OmniLink Href="@ownerHref" data-testid="setup-readiness-item-link"><code>@item</code></OmniLink>
+                    }
+                    else if (PipelineCommandVariableText.IsKnown(item))
+                    {
+                        @* R-25: a command variable is said in words; its name stays in the tooltip, for the YAML. *@
+                        <span data-testid="setup-readiness-item-label">@PipelineCommandVariableText.Label(L, item)</span>
+                        <PipelineInfoTip Text="@item" />
+                    }
+                    else
+                    {
+                        <code>@item</code>
+                    }
+                    @if (PipelineReadinessText.ItemRoleKey(Check.Kind, item) is { } role)
+                    {
+                        <span data-testid="setup-readiness-item-role"> : @L[role]</span>
+                    }
+                    @if (ItemPurpose(item) is { } purpose)
+                    {
+                        <PipelineInfoTip Text="@purpose" />
+                    }
+                    @if (PipelineReadinessText.ItemCreationKey(Check.Kind) is { } creationKey)
+                    {
+                        <OmniLink Href="@PipelineReadinessText.ItemCreationHref(Check.Kind, item, ProjectId, ReturnUrl)"
+                                  data-testid="setup-readiness-item-create"><OmniIcon Name="OmniIconName.ArrowRight" /> @L[creationKey]</OmniLink>
+                    }
+                </li>
+            }
+        </ul>
+    }
+    @if (Check.Kind == PipelineSetupReadinessKind.NoRepository)
+    {
+        <div>
+            <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@CreateRepositoryAsync" data-testid="setup-readiness-create-repository"><Icon><OmniIcon Name="OmniIconName.Add" /></Icon><ChildContent><span>@L["CreateGitRepository"]</span></ChildContent></OmniButton>
+        </div>
+    }
+    else if (Check.EmptyValues.Count == 0 && Check.UndefinedVariables.Count == 0 && PipelineReadinessText.RemediationHref(Check.Kind, ProjectId, ReturnUrl, EnvironmentReturnUrl) is { } href)
+    {
+        <OmniLink Href="@href"><OmniIcon Name="OmniIconName.ArrowRight" /> @L[PipelineReadinessText.RemediationKey(Check.Kind)!]</OmniLink>
+    }
+</OmniStack>

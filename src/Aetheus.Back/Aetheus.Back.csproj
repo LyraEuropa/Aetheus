@@ -1,0 +1,113 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Aetheus.Back.Tests" />
+    <!-- The agent release series this backend adopts (ADR-062): only releases whose major.minor equals it. -->
+    <AssemblyMetadata Include="AetheusAgentVersionPrefix" Value="$(AetheusAgentVersionPrefix)" />
+    <InternalsVisibleTo Include="Aetheus.Back.IntegrationTests" />
+  </ItemGroup>
+
+  <!-- ADR-062: the agent series this backend adopts, beside the published application, so that the pipelines
+       holding only the image (aetheus-qa-extended, aetheus-deploy-prod) restore the agent release of that
+       series without reading the source. -->
+  <Target Name="WriteAgentVersionPrefix" AfterTargets="Publish">
+    <Error Condition="'$(AetheusAgentVersionPrefix)' == ''" Text="AetheusAgentVersionPrefix is not set: the published backend would name no agent series." />
+    <WriteLinesToFile File="$(PublishDir)aetheus-agent-version-prefix" Lines="$(AetheusAgentVersionPrefix)" Overwrite="true" WriteOnlyWhenDifferent="true" />
+  </Target>
+
+  <PropertyGroup Condition="'$(DotNetWatchBuild)' == 'true'">
+    <!-- Agent archives change during startup and must not trigger a watch restart. -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);wwwroot/downloads/**</DefaultItemExcludes>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Asp.Versioning.Http" />
+    <PackageReference Include="Asp.Versioning.Mvc" />
+    <PackageReference Include="BCrypt.Net-Next" />
+    <PackageReference Include="Cronos" />
+    <PackageReference Include="DnsClient" />
+    <PackageReference Include="MailKit" />
+    <PackageReference Include="HtmlSanitizer" />
+    <PackageReference Include="Google.Protobuf" />
+    <PackageReference Include="Grpc.Tools" PrivateAssets="All" />
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
+    <PackageReference Include="Microsoft.Bcl.Cryptography" />
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+    <!-- Direct ref keeps the patched compatible Microsoft.OpenApi 2.x release ahead of the older
+         transitive dependency. The 3.x line breaks the .NET 10 OpenAPI source generator. -->
+    <PackageReference Include="Microsoft.OpenApi" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <PackageReference Include="Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore" />
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
+    <PackageReference Include="NuGet.Packaging" />
+    <PackageReference Include="NuGet.Versioning" />
+    <!-- Direct ref keeps the patched release ahead of the vulnerable transitive one (MailKit, NuGet.Packaging). -->
+    <!-- Decision of 2026-10-07: the administration Performance page reads this collector (ApiPerformanceReport). -->
+    <PackageReference Include="OmniEurope.Diagnostics" />
+    <PackageReference Include="Otp.NET" />
+    <PackageReference Include="YamlDotNet" />
+  </ItemGroup>
+
+  <!-- Mail templates (recette R1-75): OmniMailRenderer and OmniMailTheme render every platform mail on the
+       server. Same source switch as the front (UseLocalOmniEurope, Directory.Build.props). -->
+  <ItemGroup Condition="'$(UseLocalOmniEurope)' != 'true'">
+    <PackageReference Include="OmniEurope.Blazor" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(UseLocalOmniEurope)' == 'true'">
+    <ProjectReference Include="$(OmniEuropeBlazorLocalProject)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Aetheus.Shared\Aetheus.Shared.csproj" />
+    <ProjectReference Include="..\Aetheus.Telemetry\Aetheus.Telemetry.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Protobuf Include="Protos\opentelemetry\proto\**\*.proto"
+              ProtoRoot="Protos"
+              GrpcServices="None" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Aetheus.Analyzers\Aetheus.Analyzers.csproj"
+                      OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="..\..\deploy\pipelines\toto-conformance-fixture\common\**\*.template">
+      <LogicalName>TotoConformance/Templates/common/%(RecursiveDir)%(Filename)</LogicalName>
+      <WithCulture>false</WithCulture>
+    </EmbeddedResource>
+    <EmbeddedResource Include="..\..\deploy\pipelines\toto-conformance-fixture\v1\**\*.template">
+      <LogicalName>TotoConformance/Templates/v1/%(RecursiveDir)%(Filename)</LogicalName>
+      <WithCulture>false</WithCulture>
+    </EmbeddedResource>
+    <EmbeddedResource Include="..\..\deploy\pipelines\toto-conformance-fixture\v2\**\*.template">
+      <LogicalName>TotoConformance/Templates/v2/%(RecursiveDir)%(Filename)</LogicalName>
+      <WithCulture>false</WithCulture>
+    </EmbeddedResource>
+    <EmbeddedResource Include="..\..\deploy\pipelines\toto-vulnerable-fixture\**\*.template">
+      <LogicalName>TotoConformance/Templates/vulnerable/%(RecursiveDir)%(Filename)</LogicalName>
+      <WithCulture>false</WithCulture>
+    </EmbeddedResource>
+    <EmbeddedResource Include="..\..\deploy\pipelines\toto-*.yaml">
+      <LogicalName>TotoConformance/Pipelines/%(Filename)%(Extension)</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="..\..\deploy\pipelines\toto-conformance-fixture\common\deploy\scripts\*.mjs">
+      <LogicalName>TotoConformance/Templates/common/deploy/scripts/%(Filename)%(Extension)</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="..\..\deploy\pipeline-templates\*.yaml">
+      <LogicalName>DeliveryPipelineTemplates/%(Filename)%(Extension)</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="..\..\deploy\config-templates\apache\*.conf">
+      <LogicalName>ProjectConfigTemplates/apache/%(Filename)%(Extension)</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="..\..\deploy\pipeline-templates\generic\*.yaml">
+      <LogicalName>DeliveryPipelineTemplates/generic/%(Filename)%(Extension)</LogicalName>
+    </EmbeddedResource>
+  </ItemGroup>
+
+</Project>

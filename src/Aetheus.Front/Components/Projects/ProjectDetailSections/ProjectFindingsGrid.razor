@@ -1,0 +1,10 @@
+@* SPDX-License-Identifier: EUPL-1.2 *@
+@* The findings of one project as a grid read from the server (R-12): the one list the Quality page's Findings and Fixed
+   tabs and the project overview's Constats tab all show. Column headers own filtering; the grid's own MD button is the
+   only export. *@
+<AetheusDataGrid ShowFooterBar="true" @ref="_grid" Data="@_findings" Count="@_findingCount" TItem="AnalysisFindingDto" LoadData="LoadFindingsAsync" ExportRead="@ReadFindingsAsync" ExportName="@L["AnalysisFindings"]" RowClick="OpenFinding" AllowSorting="true" AllowFiltering="true" FilterMode="OmniDataGridFilterMode.Simple" PageSize="25" class="analysis-table aetheus-clickable-rows aetheus-grid-fullheight" AllowColumnResize="true" Virtualize="@AetheusGrid.RemoteVirtualization" VirtualData="@(() => new OmniDataGridResult<AnalysisFindingDto>(_findings, _findingCount))" FullHeight="true" VirtualizationOverscanCount="3">
+    <Columns>
+        @* The one definition of a findings list, shared with the Gate tab of a run. *@
+        <AnalysisFindingColumns Defaults="@_defaults" ShowStatus="@(!Fixed)" />
+    </Columns>
+</AetheusDataGrid>

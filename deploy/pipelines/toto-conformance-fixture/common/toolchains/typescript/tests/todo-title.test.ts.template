@@ -1,0 +1,19 @@
+// SPDX-License-Identifier: EUPL-1.2
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { checkTitle, MaxTitleLength, priorityOf } from '../src/todo-title.ts';
+
+test('a title is trimmed and its inner spaces collapsed', () => {
+  assert.deepEqual(checkTitle('  buy   milk '), { valid: true, title: 'buy milk' });
+});
+
+test('a missing, empty or too long title is refused with its reason', () => {
+  assert.deepEqual(checkTitle(undefined), { valid: false, reason: 'missing' });
+  assert.deepEqual(checkTitle('   '), { valid: false, reason: 'empty' });
+  assert.deepEqual(checkTitle('x'.repeat(MaxTitleLength + 1)), { valid: false, reason: 'too-long' });
+});
+
+test('a title starting with an exclamation mark is high priority', () => {
+  assert.equal(priorityOf('!call'), 'high');
+  assert.equal(priorityOf('call'), 'normal');
+});

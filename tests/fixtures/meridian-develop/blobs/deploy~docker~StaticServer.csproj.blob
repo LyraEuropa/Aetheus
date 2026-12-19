@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>Meridian.StaticServer</RootNamespace>
+    <AssemblyName>StaticServer</AssemblyName>
+    <EnableAetheusWebAnalytics Condition="'$(EnableAetheusWebAnalytics)' == ''">false</EnableAetheusWebAnalytics>
+    <DefineConstants Condition="'$(EnableAetheusWebAnalytics)' == 'true'">$(DefineConstants);AETHEUS_WEB_ANALYTICS</DefineConstants>
+    <!-- Deliberately outside Meridian.slnx: this host ships the front, it is not part of the
+         application. Building the solution must not depend on it, and it must not be able to
+         reference Meridian.Front, whose published output it only serves as plain files. -->
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.Server" />
+    <!-- Audience measurement, off unless the deployment sets AETHEUS_WEB_ANALYTICS_ENABLED. The package comes from the
+         Aetheus internal registry, so it is restored only by the deployed image (Dockerfile.front passes
+         -p:EnableAetheusWebAnalytics=true); a local build, ylaunch's E2E one included, restores nothing of Aetheus. -->
+    <PackageReference Include="Aetheus.WebAnalytics" Condition="'$(EnableAetheusWebAnalytics)' == 'true'" />
+  </ItemGroup>
+
+</Project>

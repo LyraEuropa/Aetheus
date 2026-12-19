@@ -1,0 +1,16 @@
+@* SPDX-License-Identifier: EUPL-1.2 *@
+@page "/pipelines/runs/{RunId:int}/approvals/{ApprovalId:int}"
+@*
+    Recette R-24, R-65: the address the Approve, Reject and Comment buttons of an approval request mail open. It is
+    no page any more: it takes the action, once, through the authenticated API, then lands on the run that executes
+    (the run page holds the approval banner and its comment field). An old link without an action lands there too.
+*@
+
+<PageTitle>@L["ApprovalLinkTitle"] - Aetheus</PageTitle>
+
+<OmniStack>
+    <OmniPageHeader Title="@L["ApprovalLinkTitle"]" ShowBack="true" BackHref="@($"/pipelines/runs/{RunId}")">
+        <Icon><OmniIcon Name="OmniIconName.CheckCircle" /></Icon>
+    </OmniPageHeader>
+    <VeilHold Busy="true" />
+</OmniStack>

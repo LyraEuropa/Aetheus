@@ -1,0 +1,51 @@
+# =============================================================================
+# Dockerfile - Aetheus Agent (.NET 10 Worker Service)
+# =============================================================================
+# NOTE: not referenced by any compose file — the agent normally installs onto a host via
+# install-agent-linux.sh, not as a container. Kept for containerized agent smoke-testing. The build
+# below is Central-Package-Management aware: Directory.Packages.props / Directory.Build.props /
+# NuGet.config MUST be present before `dotnet restore`, or restore fails (PackageReference entries
+# carry no Version=). The csproj files sit one level below these props (/src/<proj>), so MSBuild walks
+# up to /src and finds them there.
+# =============================================================================
+FROM mcr.microsoft.com/dotnet/sdk:11.0.101@sha256:6a14ece77c00a311b43289dd63ba7ae5aec70242374648fb9c32e629a1434f7d AS build
+WORKDIR /src
+
+# CPM + build conventions — required for restore to resolve centrally-managed versions.
+COPY Directory.Packages.props Directory.Build.props NuGet.config ./
+COPY scanner-manifest.json /scanner-manifest.json
+COPY .aetheus/security-rules/opengrep/ /.aetheus/security-rules/opengrep/
+
+COPY src/Aetheus.Shared/Aetheus.Shared.csproj Aetheus.Shared/
+COPY src/Aetheus.Analyzers/Aetheus.Analyzers.csproj Aetheus.Analyzers/
+COPY src/Aetheus.Agent.Core/Aetheus.Agent.Core.csproj Aetheus.Agent.Core/
+COPY src/Aetheus.Agent.Linux/Aetheus.Agent.Linux.csproj Aetheus.Agent.Linux/
+RUN dotnet restore Aetheus.Agent.Linux/Aetheus.Agent.Linux.csproj
+
+COPY src/Aetheus.Shared/ Aetheus.Shared/
+COPY src/Aetheus.Analyzers/ Aetheus.Analyzers/
+COPY src/Aetheus.Agent.Core/ Aetheus.Agent.Core/
+COPY src/Aetheus.Agent.Linux/ Aetheus.Agent.Linux/
+
+RUN dotnet publish Aetheus.Agent.Linux/Aetheus.Agent.Linux.csproj -c Release -o /app/publish
+
+FROM mcr.microsoft.com/dotnet/aspnet:11.0.1@sha256:ec42ae2b180bd5ac1bb71d9aa746edacde13428a75ebc4d859917742a63edc30 AS runtime
+WORKDIR /app
+
+# Picks up the base image's pending security updates, like Dockerfile.back and Dockerfile.front: OpenSSL,
+# apt (CVE-2026-109518) and glibc (CVE-2026-136270, libc6, libc-bin and libc-gconv-modules-extra fixed in
+# 2.43-2ubuntu2.8).
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends openssl libssl3t64 apt libapt-pkg7.0 \
+        libc6 libc-bin libc-gconv-modules-extra \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY --from=build /app/publish .
+
+RUN useradd -r -s /bin/false aetheus-agent \
+    && mkdir -p /var/lib/aetheus-agent \
+    && chown aetheus-agent:aetheus-agent /var/lib/aetheus-agent
+
+USER aetheus-agent
+
+ENTRYPOINT ["dotnet", "Aetheus.Agent.Linux.dll"]

@@ -1,0 +1,231 @@
+@* SPDX-License-Identifier: EUPL-1.2 *@
+@page "/releases/{ReleaseId:int}"
+
+<PageTitle>@PageTitleText - Aetheus</PageTitle>
+
+@if (_loading)
+{
+    <VeilHold Busy="true" />
+}
+else if (_release is null)
+{
+    <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-text-muted">@L["ReleaseNotFound"]</OmniText>
+}
+else
+{
+    @* R-31 (user decision of 2026-10-27): the header no longer carries the release name; the full name is in
+       the Source tile, with its Copier button. *@
+    <OmniPageHeader Title="@L["Release"]" ShowBack="true" Subtitle="@Breadcrumb.Subtitle()">
+        <Icon><OmniIcon Name="@MaterialIconMap.Resolve("new_releases")" /></Icon>
+        <Badges>
+            <OmniBadge Icon="@(BadgeIcon.Of(OmniIconName.Folder))" Fill="OmniFill.Solid" Tone="OmniTone.Neutral"><EntityNameLink Kind="EntityNameKind.Project" Id="_release.ProjectId" Name="@_release.ProjectName" /></OmniBadge>
+            <ReleaseStatusBadge Status="@_release.Status" />
+            <NumberBadge Fill="OmniFill.Solid" Tone="OmniTone.Neutral">@($"#{_release.BuildNumber}")</NumberBadge>
+        </Badges>
+        <ActionsContent>
+            @* STD-BTN detection 11: Rerun visible on an archived release, the other actions in the menu;
+               otherwise Rollback is the visible action, omitted when rollback is unavailable. *@
+            @if (IsArchived)
+            {
+                <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@RelaunchFromCommitAsync" Disabled="@(!_canWrite || !CanRelaunch)" title="@RelaunchTitle" Label="@L["Rerun"]"><Icon><OmniIcon Name="OmniIconName.Play" /></Icon><ChildContent><span>@L["Rerun"]</span></ChildContent></OmniButton>
+            }
+            else if (CanRollback)
+            {
+                <OmniButton Variant="OmniButtonVariant.Danger" OnClick="@RollbackAsync" Disabled="@(!CanRollbackRelease)" title="@RollbackDisabledReason" Label="@L["Rollback"]"><Icon><OmniIcon Name="OmniIconName.ArrowUUpLeft" /></Icon><ChildContent><span>@L["Rollback"]</span></ChildContent></OmniButton>
+            }
+            @* Recette R-13: a recorded status that is wrong is put back from the menu, never a second button. *@
+            @* R-72: Redeploy sits in the menu whatever the visible action is; without a kept artifact it says why. *@
+            @if (RedeployOffered || CanRestoreStatus || (IsArchived && CanRollback))
+            {
+                <OmniOverflowMenu Label="@L["MoreActions"]">
+                    @if (RedeployOffered)
+                    {
+                        <OmniMenuItem OnClick="@RedeployAsync" Disabled="@(!CanRedeploy)" title="@RedeployTitle" data-testid="release-redeploy"><Icon><OmniIcon Name="OmniIconName.Reset" /></Icon><ChildContent>@L["Redeploy"]</ChildContent></OmniMenuItem>
+                    }
+                    @if (IsArchived && CanRollback)
+                    {
+                        <OmniMenuItem Tone="OmniTone.Danger" OnClick="@RollbackAsync" Disabled="@(!CanRollbackRelease)" title="@RollbackDisabledReason"><Icon><OmniIcon Name="OmniIconName.ArrowUUpLeft" /></Icon><ChildContent>@L["Rollback"]</ChildContent></OmniMenuItem>
+                    }
+                    @if (CanRestoreStatus)
+                    {
+                        <OmniMenuItem OnClick="@RestoreStatusAsync"><Icon><OmniIcon Name="OmniIconName.Restore" /></Icon><ChildContent>@L["ReleaseStatusRestore"]</ChildContent></OmniMenuItem>
+                    }
+                </OmniOverflowMenu>
+            }
+        </ActionsContent>
+    </OmniPageHeader>
+
+    <OmniStack>
+    @* Decision D2: say what an archived release lost and what it kept. *@
+    @if (IsArchived)
+    {
+        <OmniAlert Severity="OmniSeverity.Info" Title="@L["ReleaseArchivedTitle"]">@L["ReleaseArchivedHint"]</OmniAlert>
+    }
+
+    @* Source (where it comes from) vs Deliverables (what it ships / where it targets) *@
+    @* R-5: source, lifecycle and deliverables are OE tiles of one OmniTileGrid (same width, same height). *@
+    @* R-78: Source is a double tile so a pipeline name stays on one line; the grid follows its own width
+       (MinColumnWidth, a double tile spans two columns), and the tiles keep equal heights (R-45). *@
+    <OmniTileGrid Columns="@(HasDeliverables ? 4 : 3)" MinColumnWidth="14rem" Gap="OmniSpacing.Large">
+            <OmniCard DoubleWidth="true">
+                <div class="detail-panel-title">
+                    <OmniIcon Name="OmniIconName.Graph"Class="run-tile-icon omni-u-text-accent" />
+                    <OmniText Element="OmniTextElement.Strong" Class="omni-u-m-0">@L["Source"]</OmniText>
+                </div>
+                @* R-31: both Copier buttons (name and tag) are blue (Primary), a user exception to the copy-is-minor rule. *@
+                <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Large" Align="OmniAlignment.Center" Justify="OmniJustification.Between" Class="detail-row">
+                    <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-text-muted"><OmniIcon Name="OmniIconName.Package" Class="run-tile-icon" /> @L["Name"]</OmniText>
+                    <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Small" Align="OmniAlignment.Center">
+                        <OmniText Element="OmniTextElement.Paragraph" Class="text-mono" data-testid="release-name">@_release.Version</OmniText>
+                        <OmniButton Variant="OmniButtonVariant.Primary" Size="OmniControlSize.Small" OnClick="@CopyVersionAsync" title="@L["Copy"]" Label="@L["Copy"]" data-testid="release-copy-version"><Icon><OmniIcon Name="OmniIconName.Copy" /></Icon></OmniButton>
+                    </OmniStack>
+                </OmniStack>
+                @if (_release.Branches.Count > 0)
+                {
+                    @foreach (var branch in _release.Branches)
+                    {
+                        <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Large" Align="OmniAlignment.Center" Justify="OmniJustification.Between" Class="detail-row">
+                            <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-text-muted"><OmniIcon Name="OmniIconName.GitFork" Class="run-tile-icon" /> @L["Branch"]</OmniText>
+                            <a href="/git-repositories/branches/@branch.Id" class="detail-value-link">@branch.Name</a>
+                        </OmniStack>
+                    }
+                }
+                else if (!string.IsNullOrEmpty(_release.BranchName))
+                {
+                    <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Large" Align="OmniAlignment.Center" Justify="OmniJustification.Between" Class="detail-row">
+                        <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-text-muted"><OmniIcon Name="OmniIconName.GitFork" Class="run-tile-icon" /> @L["Branch"]</OmniText>
+                        <a href="@($"/git-repositories?projectId={_release.ProjectId}")" class="detail-value-link">@_release.BranchName</a>
+                    </OmniStack>
+                }
+                @if (_release.Commits.Count > 0)
+                {
+                    @foreach (var commit in _release.Commits)
+                    {
+                        <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Large" Align="OmniAlignment.Center" Justify="OmniJustification.Between" Class="detail-row">
+                            <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-text-muted"><OmniIcon Name="OmniIconName.GitCommit" Class="run-tile-icon" /> @L["Commit"]</OmniText>
+                            <ShortId Value="@commit.Sha" Href="@($"/git-repositories/commits/{commit.Id}")" Copyable="false" Class="text-mono" />
+                        </OmniStack>
+                    }
+                }
+                else if (!string.IsNullOrEmpty(_release.CommitHash))
+                {
+                    <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Large" Align="OmniAlignment.Center" Justify="OmniJustification.Between" Class="detail-row">
+                        <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-text-muted"><OmniIcon Name="OmniIconName.GitCommit" Class="run-tile-icon" /> @L["Commit"]</OmniText>
+                        <ShortId Value="@_release.CommitHash" Href="@BareCommitHref" Copyable="false" Class="text-mono" />
+                    </OmniStack>
+                }
+                @if (!string.IsNullOrEmpty(_release.TagName))
+                {
+                    <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Large" Align="OmniAlignment.Center" Justify="OmniJustification.Between" Class="detail-row">
+                        <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-text-muted"><OmniIcon Name="OmniIconName.Tag" Class="run-tile-icon" /> @L["Tag"]</OmniText>
+                        <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Small" Align="OmniAlignment.Center">
+                            <OmniText Element="OmniTextElement.Paragraph"><ShortId Value="@_release.TagName" Href="@TagHref" Copyable="false" /></OmniText>
+                            <OmniButton Variant="OmniButtonVariant.Primary" Size="OmniControlSize.Small" OnClick="@CopyTagAsync" title="@L["Copy"]" Label="@L["Copy"]" data-testid="release-copy-tag"><Icon><OmniIcon Name="OmniIconName.Copy" /></Icon></OmniButton>
+                        </OmniStack>
+                    </OmniStack>
+                }
+                @* The run that CREATED the release, never the last run that recorded it. *@
+                <ReleaseCreatorRows Release="@_release" Provenance="@_provenance" />
+
+                <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Large" Align="OmniAlignment.Center" Justify="OmniJustification.Between" Class="detail-row">
+                    <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-text-muted"><OmniIcon Name="OmniIconName.Folder" Class="run-tile-icon" /> @L["Project"]</OmniText>
+                    <a href="/projects/@_release.ProjectId" class="detail-value-link">@_release.ProjectName</a>
+                </OmniStack>
+            </OmniCard>
+
+        @* The dates sit in one card beside the source, and the deliverables in a third. *@
+            <OmniCard>
+                <div class="detail-panel-title">
+                    <OmniIcon Name="OmniIconName.CalendarBlank" Class="run-tile-icon omni-u-text-accent" />
+                    <OmniText Element="OmniTextElement.Strong" Class="omni-u-m-0">@L["Lifecycle"]</OmniText>
+                </div>
+                @if (_release.DetectedAt.Year > 2000)
+                {
+                    <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Large" Align="OmniAlignment.Center" Justify="OmniJustification.Between" Class="detail-row">
+                        <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-text-muted"><OmniIcon Name="OmniIconName.Search" Class="run-tile-icon" /> @L["Detected"]</OmniText>
+                        <OmniText Element="OmniTextElement.Paragraph">@_release.DetectedAt.ToString("g")</OmniText>
+                    </OmniStack>
+                }
+                @if (_release.PublishedAt.HasValue)
+                {
+                    <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Large" Align="OmniAlignment.Center" Justify="OmniJustification.Between" Class="detail-row">
+                        <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-text-muted"><OmniIcon Name="OmniIconName.Upload" Class="run-tile-icon" /> @L["Published"]</OmniText>
+                        <OmniText Element="OmniTextElement.Paragraph">@_release.PublishedAt.Value.ToString("g")</OmniText>
+                    </OmniStack>
+                }
+                @if (_release.PromotedAt.HasValue)
+                {
+                    <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Large" Align="OmniAlignment.Center" Justify="OmniJustification.Between" Class="detail-row">
+                        <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-text-muted"><OmniIcon Name="OmniIconName.RocketLaunch" Class="run-tile-icon" /> @L["Promoted"]</OmniText>
+                        <OmniText Element="OmniTextElement.Paragraph">@_release.PromotedAt.Value.ToString("g")</OmniText>
+                    </OmniStack>
+                }
+                @if (_release.ArchivedAt.HasValue)
+                {
+                    <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Large" Align="OmniAlignment.Center" Justify="OmniJustification.Between" Class="detail-row">
+                        <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-text-muted"><OmniIcon Name="OmniIconName.Archive" Class="run-tile-icon" /> @L["ReleaseArchivedAt"]</OmniText>
+                        <OmniText Element="OmniTextElement.Paragraph">@_release.ArchivedAt.Value.ToString("g")</OmniText>
+                    </OmniStack>
+                }
+                    <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Large" Align="OmniAlignment.Center" Justify="OmniJustification.Between" Class="detail-row">
+                        <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-text-muted"><OmniIcon Name="OmniIconName.Info" Class="run-tile-icon" /> @L["Status"]</OmniText>
+                        <ReleaseStatusBadge Status="@_release.Status" />
+                    </OmniStack>
+            </OmniCard>
+        @if (HasDeliverables)
+        {
+                <OmniCard>
+                    <div class="detail-panel-title">
+                        <OmniIcon Name="OmniIconName.Archive" Class="run-tile-icon omni-u-text-accent" />
+                        <OmniText Element="OmniTextElement.Strong" Class="omni-u-m-0">@L["Deliverables"]</OmniText>
+                    </div>
+                    @foreach (var artifact in _release.Artifacts)
+                    {
+                        <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Large" Align="OmniAlignment.Center" Justify="OmniJustification.Between" Class="detail-row">
+                            <a href="/artifacts/@artifact.Id" class="detail-value-link"><OmniIcon Name="OmniIconName.Archive" Class="run-tile-icon omni-u-text-accent" /> @artifact.Name</a>
+                            <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="omni-u-text-muted">@DisplayFormatting.Size(artifact.SizeBytes)</OmniText>
+                        </OmniStack>
+                    }
+                    @if (!string.IsNullOrEmpty(_release.EnvironmentName))
+                    {
+                        <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Large" Align="OmniAlignment.Center" Justify="OmniJustification.Between" Class="detail-row">
+                            <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-text-muted"><OmniIcon Name="OmniIconName.Cloud" Class="run-tile-icon omni-u-text-warning" /> @L["Environment"]</OmniText>
+                            <OmniText Element="OmniTextElement.Paragraph">@_release.EnvironmentName</OmniText>
+                        </OmniStack>
+                    }
+                </OmniCard>
+        }
+    </OmniTileGrid>
+
+    @* Later uses, and what the build consumed (apart from the deliverables). *@
+    @if (_provenance is not null)
+    {
+        <ReleaseProvenancePanel Provenance="@_provenance" />
+    }
+
+    @* Changelog as Timeline *@
+    @if (VisibleChangelogEntries.Count > 0)
+    {
+        <OmniCard Class="omni-u-p-lg">
+            <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Small" Align="OmniAlignment.Center" Class="omni-u-mb-md">
+                <OmniIcon Name="OmniIconName.Reset" />
+                <OmniText Element="OmniTextElement.Strong" Class="omni-u-m-0">@L["Changelog"]</OmniText>
+            </OmniStack>
+            <OmniTimeline Class="release-changelog-timeline" Label="@L["Changelog"]">
+                    @foreach (var entry in VisibleChangelogEntries)
+                    {
+                        <OmniTimelineItem>
+                                <div class="release-cl-content">
+                                    @if (!string.IsNullOrEmpty(entry.Type))
+                                    {
+                                        <OmniBadge Icon="@(BadgeIcon.For(GetChangelogBadge(entry.Type)))" Fill="OmniFill.Solid" Tone="@GetChangelogBadge(entry.Type)" Class="release-cl-badge">@entry.Type</OmniBadge>
+                                    }
+                                    <span class="release-cl-text">@entry.Text</span>
+                                </div>
+                        </OmniTimelineItem>
+                    }
+            </OmniTimeline>
+        </OmniCard>
+    }
+    </OmniStack>
+}

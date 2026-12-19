@@ -1,0 +1,22 @@
+@* SPDX-License-Identifier: EUPL-1.2 *@
+@* R-29, R-24: what stands beside a project grade badge, written directly after it without parentheses: the pipeline run
+   the grade comes from (pipeline icon, pipeline name and run number, linked to the run's Gate tab), then, for a grade
+   below A, each reason in plain words. An A shows its run only; a grade without letter shows its reasons (none). *@
+@if (HasRun || Reasons.Count > 0)
+{
+    <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Small" Align="OmniAlignment.Center" Wrap="true"
+               Class="project-grade-cause" data-testid="project-grade-cause">
+        @if (HasRun)
+        {
+            <OmniIcon Name="@MaterialIconMap.Resolve("account_tree")" Label="@L["Pipeline"]" />
+            <OmniLink Href="@($"/pipelines/runs/{RunId}?projectId={ProjectId}&tab=gate")" Class="project-grade-cause-link">@PipelineLabel</OmniLink>
+        }
+        @if (Lowered)
+        {
+            @foreach (var reason in Reasons)
+            {
+                <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="omni-u-m-0" data-testid="project-grade-reason">@ProjectGradeReasonText.For(L, reason)</OmniText>
+            }
+        }
+    </OmniStack>
+}

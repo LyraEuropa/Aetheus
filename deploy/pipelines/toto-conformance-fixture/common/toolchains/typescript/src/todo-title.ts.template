@@ -1,0 +1,15 @@
+// SPDX-License-Identifier: EUPL-1.2
+export const MaxTitleLength = 80;
+
+export type TitleCheck = { readonly valid: true; readonly title: string } | { readonly valid: false; readonly reason: string };
+
+/** Normalizes a todo title and says why it is refused, so the TypeScript conformance has real branches to measure. */
+export function checkTitle(raw: string | null | undefined): TitleCheck {
+  if (raw === null || raw === undefined) return { valid: false, reason: 'missing' };
+  const title = raw.trim().replace(/\s+/g, ' ');
+  if (title.length === 0) return { valid: false, reason: 'empty' };
+  if (title.length > MaxTitleLength) return { valid: false, reason: 'too-long' };
+  return { valid: true, title };
+}
+
+export const priorityOf = (title: string): 'high' | 'normal' => (title.startsWith('!') ? 'high' : 'normal');

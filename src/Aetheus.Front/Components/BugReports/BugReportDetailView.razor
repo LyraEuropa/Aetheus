@@ -1,0 +1,101 @@
+@* SPDX-License-Identifier: EUPL-1.2 *@
+@* One bug report in full: who, where, what they wrote, the screenshot, and the two states of the application. *@
+@using Microsoft.AspNetCore.Components.Sections
+@if (_loading)
+{
+    <VeilHold Busy="true" />
+}
+else if (_report is null)
+{
+    <EmptyState Icon="bug_report" Title="@L["BugReportNotFound"]" />
+}
+else
+{
+    @* The main action sits in the project header, on the title line. *@
+    <SectionContent SectionName="@PageHeaderActions.SectionName">
+        <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@ToggleStatusAsync" Class="@(_changing ? "btn-busy" : null)" Busy="@_changing" data-testid="bug-report-toggle-status" Label="@ToggleText" title="@ToggleText">
+            <Icon><OmniIcon Name="@(_report.Status == BugReportStatus.Open ? OmniIconName.Check : OmniIconName.Sync)" /></Icon><ChildContent><span>@ToggleText</span></ChildContent>
+        </OmniButton>
+    </SectionContent>
+
+    <OmniStack Class="bug-report-detail">
+        <OmniStack Orientation="OmniOrientation.Horizontal" Wrap="true" Align="OmniAlignment.Center" Gap="OmniSpacing.Small">
+            <OmniBadge Icon="@(BadgeIcon.ForState(StatusTone))" Fill="OmniFill.Solid" Tone="@StatusTone" data-testid="bug-report-status">@StatusText</OmniBadge>
+            <OmniText Element="OmniTextElement.Strong" Class="omni-u-m-0">@_report.AppName @_report.AppVersion</OmniText>
+        </OmniStack>
+
+        <OmniCard>
+            <HeaderContent><OmniText Element="OmniTextElement.Strong" Class="omni-u-m-0">@L["Details"]</OmniText></HeaderContent>
+            <ChildContent>
+                <OmniDescriptionList Columns="2">
+                    <OmniDescriptionItem Term="@L["BugReportReceivedAt"]">@_report.ReceivedAt.ToString("G")</OmniDescriptionItem>
+                    <OmniDescriptionItem Term="@L["BugReportReportedAt"]">@_report.ReportedAt.ToString("G")</OmniDescriptionItem>
+                    <OmniDescriptionItem Term="@L["BugReportApp"]">@_report.AppName</OmniDescriptionItem>
+                    <OmniDescriptionItem Term="@L["BugReportVersion"]">@_report.AppVersion</OmniDescriptionItem>
+                    <OmniDescriptionItem Term="@L["BugReportEnvironment"]">@_report.Environment</OmniDescriptionItem>
+                    <OmniDescriptionItem Term="@L["BugReportUser"]">@_report.UserName (@_report.UserId)</OmniDescriptionItem>
+                    <OmniDescriptionItem Term="@L["BugReportRoles"]">@string.Join(", ", _report.UserRoles)</OmniDescriptionItem>
+                    <OmniDescriptionItem Term="@L["BugReportPage"]">@_report.PageTitle</OmniDescriptionItem>
+                    @* The address is shown as text, never as a link: it comes from the reporting application. *@
+                    <OmniDescriptionItem Term="@L["BugReportPageUrl"]"><span class="text-mono">@_report.PageUrl</span></OmniDescriptionItem>
+                    @if (_report.ClosedAt is { } closedAt)
+                    {
+                        <OmniDescriptionItem Term="@L["BugReportClosedAt"]">@closedAt.ToString("G") (@_report.ClosedBy)</OmniDescriptionItem>
+                    }
+                </OmniDescriptionList>
+            </ChildContent>
+        </OmniCard>
+
+        <OmniCard>
+            <HeaderContent><OmniText Element="OmniTextElement.Strong" Class="omni-u-m-0">@L["BugReportDescription"]</OmniText></HeaderContent>
+            <ChildContent>
+                <OmniStack data-testid="bug-report-description">
+                    @foreach (var line in Lines(_report.Description))
+                    {
+                        <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-m-0">@line</OmniText>
+                    }
+                </OmniStack>
+            </ChildContent>
+        </OmniCard>
+
+        @if (!string.IsNullOrWhiteSpace(_report.VoiceTranscript))
+        {
+            <OmniCard>
+                <HeaderContent><OmniText Element="OmniTextElement.Strong" Class="omni-u-m-0">@L["BugReportVoiceTranscript"]</OmniText></HeaderContent>
+                <ChildContent>
+                    <OmniStack>
+                        @foreach (var line in Lines(_report.VoiceTranscript))
+                        {
+                            <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-m-0">@line</OmniText>
+                        }
+                    </OmniStack>
+                </ChildContent>
+            </OmniCard>
+        }
+
+        <OmniCard>
+            <HeaderContent><OmniText Element="OmniTextElement.Strong" Class="omni-u-m-0">@L["BugReportScreenshot"]</OmniText></HeaderContent>
+            <ChildContent>
+                @if (_screenshotUrl is not null)
+                {
+                    <OmniImage Source="@_screenshotUrl" Alt="@L["BugReportScreenshot"]" data-testid="bug-report-screenshot" />
+                }
+                else
+                {
+                    <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted">@L["BugReportNoScreenshot"]</OmniText>
+                }
+            </ChildContent>
+        </OmniCard>
+
+        <UrlSyncedTabs Slugs="@(new[] { "js", "dotnet" })">
+            <Tabs>
+            <OmniTabsItem Key="js" Title="@L["BugReportJsState"]"><ChildContent>
+                <OmniCodeViewer Code="@_jsState" Title="@L["BugReportJsState"]" Language="json" ShowWrapToggle="true" />
+            </ChildContent></OmniTabsItem>
+            <OmniTabsItem Key="dotnet" Title="@L["BugReportDotnetState"]"><ChildContent>
+                <OmniCodeViewer Code="@_dotnetState" Title="@L["BugReportDotnetState"]" Language="json" ShowWrapToggle="true" />
+            </ChildContent></OmniTabsItem>
+            </Tabs>
+        </UrlSyncedTabs>
+    </OmniStack>
+}

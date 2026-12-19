@@ -1,0 +1,2236 @@
+# SPDX-License-Identifier: EUPL-1.2
+# Validates the immutable CI payload, on the model of the platform's own QA pipeline (ADR-054), with the
+# fewest changes that make it generic: the payload of the release (V) and the retained one before it (V-1)
+# are restored, the tests run on the sealed source unless its CI already ran them, then the project's
+# production Compose file is deployed as a disposable stack on the runner (V-1 first when there is one, then V
+# on its database), the deployed services are probed, the project's browser end-to-end commands run against it when it declares
+# them, V-1 is brought back on V's database (the rollback proof), and the stack is destroyed whatever the
+# outcome. Nothing is required in the project's repository but its Compose file (ADR-050).
+#
+# What runs, and what is said when it does not (recette R-19, never a green that claims more than it did):
+#   - V integration suite: the default for a .NET repository restores, builds and tests every solution of the
+#     sealed source (.pipeline-artifacts/source.tar.gz) in a clean directory, with the SDK global.json pins, unless
+#     the payload records that its CI already ran and passed them (O-26, tests once per commit): it then names them and
+#     runs nothing again. APPLICATION_QA_COMMANDS replaces it whole. A QA whose tests validate nothing fails. The
+#     disposable stack is prepared beside this suite (O-26): it does not read the suite's result.
+#   - Deploy V-1, Deploy V, probes, Roll back to V-1: only when the Compose file is known (COMPOSE_FILE,
+#     written by the setup wizard from the production setup) and Docker Compose is on the runner. Otherwise
+#     the run says on its error stream that no disposable environment was deployed. V is built from its sealed
+#     source. V-1 is not rebuilt when an image of it exists (APPLICATION_QA_V1_IMAGES, user decision 2026-12-11): it
+#     starts from the images production runs when they are on this host and proved to be V-1's commit, else from the
+#     images the production deployment published with V-1's release (ApplicationImages-artifacts, restored by the
+#     stage Restore V-1 images), proved the same way; otherwise the run says why on its error stream and V-1 is built
+#     from its sealed source as before; when that build stops on a NuGet advisory published since V-1 was released, the
+#     step fails and names the advisory (NuGet audit is never relaxed for V-1). When V's Compose file moves the
+#     database to a newer PostgreSQL major on a new volume, Deploy V carries V-1's data over with the production
+#     upgrade (R-46, APPLICATION_POSTGRES_UPGRADE_COMMANDS) before V starts, and the rollback brings V-1 back on its
+#     own untouched volume. The teardown removes everything that carries the stack's Compose project label, whichever
+#     Compose file (V's or V-1's) created it.
+#   - V E2E suite: the browser tests need what only the project knows (its URLs, its mail catcher...), so they
+#     run only from APPLICATION_QA_E2E_COMMANDS, with QA_FRONT_URL and QA_BACK_URL pointing at the stack;
+#     without it, and when the sealed source holds no browser test project, the run warns that the browser tests were
+#     not run. The setup wizard writes the command of the Playwright or Cypress tests it finds in the repository, or
+#     `none` when it read the repository and found none (recette R-59): `none` is a declared choice, valid only when the
+#     sealed source holds no browser test project (a .NET test project that references Microsoft.Playwright, a
+#     package.json that declares Playwright or Cypress); the run then says no browser test is declared and raises no
+#     warning. When the sealed source does hold one and the command is empty or `none`, the stage FAILS and names the
+#     project directory: a QA green without its browser tests proved nothing (recette R-15). With
+#     APPLICATION_QA_E2E_IMAGE set (the wizard writes it), the commands run in that browser image in their own
+#     network namespace (on the stack's Compose networks, with 127.0.0.1 forwarded to the stack's published ports, so a host
+#     network change never reaches the browser, lot 26), with the sealed source mounted: the agent needs Docker and nothing else
+#     (recette R-20). When the commands fail, the evidence they left (traces, screenshots, videos, results) and the logs of the
+#     stack's front, back and mail catcher containers are kept before the stack is destroyed (lot 25). Once the commands
+#     ended, the .trx result files they left in .e2e-results of the source are counted (passed, failed, skipped), in
+#     the log and as the step output variables QA_E2E_TESTS_PASSED, QA_E2E_TESTS_FAILED and QA_E2E_TESTS_SKIPPED (recette R-15).
+#   - APPLICATION_QA_E2E_ENV (recette R-17): the browser image receives only QA_SOURCE, QA_FRONT_URL, QA_BACK_URL, the three
+#     variables of the mail and accounts convention below (recette R-18) and the .NET variables. The project lists here, space or comma separated, the names of the pipeline variables its browser
+#     tests also read (test accounts, mail catcher URL, project options); each is handed over by name (`docker run --env
+#     NAME`, the value comes from the step environment, so it never shows on a command line or in the log, and a secret
+#     stays masked). A name with no pipeline variable that the disposable stack's environment holds (.qa-env: a throwaway
+#     secret the stage drew for it, such as the role passwords a Compose file seeds accounts from, recette L11) is handed over
+#     the same way with the stack's value, never printed. Nothing else of the step environment reaches the container. A name
+#     that is malformed, reserved (HOME, PATH, QA_SOURCE, QA_FRONT_URL, QA_BACK_URL, QA_MAIL_API_URL, QA_ADMIN_EMAIL,
+#     QA_ADMIN_PASSWORD, DOTNET*, ...) or neither a pipeline variable nor a value of the stack fails the stage.
+#   - Mail and accounts of an application with user accounts (recette R-18): a convention shared with the projects and checked
+#     by /conformite, so such a QA is green with no hand edit. These names are never renamed.
+#       * Mail catcher: "Prepare QA stack" starts a Mailpit container (APPLICATION_QA_MAIL_IMAGE, pinned by digest) beside the
+#         stack, outside the project's Compose file, named <stack>-mailcatcher, labelled qa.mail-catcher=<stack>. It joins the
+#         stack's Compose network(s) as qa-mailcatcher (SMTP 1025, no auth, no TLS) after every `compose up`; its HTTP API is
+#         published on 127.0.0.1 on a host port Docker allocates (no fixed port). Docker allocates that port again each time the
+#         catcher joins or leaves a network that sorts before "bridge" (Atlas run 3514: 127.0.0.1:32770 refused), so the URL
+#         is never kept from the preparation: the V E2E suite stage reads the live port, checks /readyz, and rewrites
+#         QA_MAIL_API_URL in .qa-e2e-env before the browser tests start. The teardown removes the catcher first, whatever the
+#         outcome; the stale-leftovers stage removes it for a killed run.
+#       * For each name the Compose file reads: SMTP_HOST=qa-mailcatcher, SMTP_PORT=1025, SMTP_FROM=qa-<run>@qa.test,
+#         SMTP_STARTTLS=false, SMTP_USER and SMTP_PASSWORD empty (these six win over a library, a vault or a Compose default);
+#         ADMIN_EMAIL=qa-admin-<run>@qa.test and ADMIN_PASSWORD, a throwaway value never printed (a value the qa library or
+#         vault gives to these two names is used instead).
+#       * Browser tests (image and agent alike) also get QA_MAIL_API_URL (the live catcher's API on 127.0.0.1, /api/v1/messages),
+#         QA_ADMIN_EMAIL and QA_ADMIN_PASSWORD (the administrator the application got), kept in .qa-e2e-env of the workspace.
+#   - On a first release there is no V-1 (no earlier release of the project is recorded as deployed, so the V-1 restore
+#     finds no retained payload): V-1 is not deployed and the rollback is attested on the error stream as skipped, not
+#     exercised, never reported as done.
+#
+# The disposable stack's environment: every variable the Compose file reads gets the value of the run (the
+# library <project>.qa, the vault <project>.qa, the release, the commit, the SDK of global.json, free ports of
+# the runner); a variable with no value and no default in the file gets a throwaway value drawn for this run
+# (listed by name in the log, never the value), so the stack never shares a name, a port or a secret with
+# production. The secrets the step receives are the ones its text names (DB_PASSWORD, JWT_KEY, ENCRYPTION_KEY,
+# ENCRYPTION_SALT, SMOKE_ADMIN_PASSWORD).
+#
+# The steps of one stage run concurrently (ADR-012), so every step that reads what another writes sits in a
+# later stage. The wizard enables the QA in the candidate only when the user chose it (APPLICATION_QA_ENABLED).
+name: application-qa-template
+trigger: manual
+parameters:
+  - name: performance
+    display_name: Run the optional performance smoke
+    display_name_fr: Lancer le test de performance facultatif
+    description: Passes APPLICATION_PERFORMANCE_ENABLED=true to the project's QA commands, which run their performance smoke when they have one.
+    description_fr: Transmet APPLICATION_PERFORMANCE_ENABLED=true aux commandes de QA du projet, qui lancent leur test de performance s'il existe.
+    type: boolean
+    default: "false"
+variables:
+  APPLICATION_CI_PIPELINE: application-ci
+  APPLICATION_ROLLBACK_ENABLED: "true"
+  APPLICATION_PERFORMANCE_ENABLED: "${{ parameters.performance }}"
+  # The project's production Compose file, written by the setup wizard; empty, no stack is deployed.
+  COMPOSE_FILE: ""
+  # The production Compose project whose running images V-1 starts from (APPLICATION_QA_V1_IMAGES); empty, <slug>-prod,
+  # the COMPOSE_PROJECT the setup wizard writes in the prod library. Set it when production uses another name.
+  APPLICATION_QA_V1_PRODUCTION_PROJECT: ""
+  # O-41 (wordmorrow-qa run 5098): the images production runs for V-1 when its containers carry no commit marker (a
+  # release deployed before .release-info, SOURCE_COMMIT and image labels existed), attested by the operator in the
+  # library <slug>.qa as commit=<V-1's commit>,<service>=sha256:<image id>,... (the step that cannot prove them prints the
+  # exact value, whole). It holds for that commit only, covers only a container with no marker naming V-1's commit (a
+  # .release-info or SOURCE_COMMIT that names another commit still refuses; an org.opencontainers.image.revision label
+  # that names another commit, which a base image passes on, counts as no marker, so the attestation does cover it), and
+  # the container must run exactly the attested image id; the log, the summary and the step outputs of Deploy V-1 say V-1
+  # was attested, not proved, and the run carries the warning QaV1Attested. Empty: no attestation. NuGet audit is never
+  # relaxed and V-1 is never skipped by it.
+  APPLICATION_QA_V1_ATTESTED_IMAGES: ""
+  # The project's browser end-to-end commands, run against the deployed stack; empty, none run and the run warns;
+  # `none`, the project declares it has no browser test: none run, no warning.
+  APPLICATION_QA_E2E_COMMANDS: ""
+  # The browser image those commands run in (recette R-20), written by the setup wizard with the commands: an official,
+  # pinned Playwright or Cypress image that carries the browser and its system libraries. Empty, the commands run on the
+  # agent itself, which then needs the browser's libraries.
+  APPLICATION_QA_E2E_IMAGE: ""
+  # Names of the pipeline variables the browser image also receives (recette R-17), space or comma separated; empty, none.
+  # A name with no pipeline variable gets the value the disposable stack received (.qa-env), a throwaway secret included (L11).
+  APPLICATION_QA_E2E_ENV: ""
+  # The mail catcher (recette R-18, see the header): Mailpit pinned by digest; raise the tag and the digest together.
+  APPLICATION_QA_MAIL_IMAGE: "axllent/mailpit:v1.34.0@sha256:23a2ef85bc50853ab3093645d1d64679afd8887e89da5e48a88940c172591a4e"
+  # Published by the Find pinned SDK stage.
+  APPLICATION_DOTNET_SDK_NEEDED: "false"
+  # run_tests, in the commands below, runs one test command. Its output streams to the log as usual (a copy is kept in
+  # TEST_LOG, which its caller removes); when it fails, the tests that failed (name and message, as the runner printed
+  # them) are repeated at the end of the step, each line marked ERROR so the run page's failed-step card shows them:
+  # the runner prints a failure where it happens, far above the summary, and the card otherwise holds only the exit
+  # code (recette R-72). The exit code is the runner's own. The comments live here, out of the commands, which a
+  # Windows test harness hands to Git's bash.exe on a command line that launcher cuts at 8191 characters.
+  # PLAN-006 (owner decision of 2026-11-05), as the platform's own QA does for its integration suite: the failed tests
+  # of a test project run once more, alone, through a filter on their test methods (run_test_project below). A test
+  # that passes on that rerun is flaky: named in the log and in .pipeline-test-results/flaky-tests.txt of the workspace,
+  # published as QA_CURRENT_INTEGRATION_FLAKY_TESTS (step "Name the flaky V integration tests") and graded by the
+  # candidate (grade-candidate-from-gates), it no longer fails the QA on its own; a test that fails twice still does.
+  # Nothing is rerun above 20 failed tests (a break, not flakiness), nor when a failed test names no fully qualified
+  # method (Namespace.Class.Method) a filter can carry: the first failures then stand. The rerun is graded from its TRX,
+  # where every rerun method must have passed and none failed: VSTest always writes one; on Microsoft.Testing.Platform
+  # the filter (--filter-method) is xunit v3's, so an xunit v3 project writes xunit's own TRX and any other the TRX
+  # report extension's, without which its rerun fails and the first failures stand. In the awk program, "none" is an
+  # unset variable: the empty string.
+  # Recette R-35: a test project is a project file that names a test SDK or framework, unless it declares
+  # <IsTestProject>false</IsTestProject> (a BenchmarkDotNet executable, say): that one is built, never run as tests,
+  # and is no browser test project either.
+  # O-26 (tests once per commit): when the restored payload says which test projects the CI default ran and passed
+  # (.pipeline-artifacts/test-evidence/tested-projects.txt, sealed in the payload of this very commit, see
+  # application-ci.yaml), the default names them and does not run them a third time: a failed test already failed that
+  # CI, so no payload exists for it, and the stages below still build V from the sealed source (Deploy V). A payload
+  # without that list (a project with its own CI commands, or a payload built before this change) keeps the run below.
+  APPLICATION_QA_COMMANDS: |
+    # Default QA of a .NET repository: the tests run again on the exact source sealed in the payload, unpacked
+    # into a clean directory, so a payload that does not build or does not pass on its own is refused.
+    set -eu
+    if ! test -s .pipeline-artifacts/source.tar.gz; then
+      echo "The payload holds no source archive (.pipeline-artifacts/source.tar.gz): set APPLICATION_QA_COMMANDS in this pipeline." >&2
+      exit 1
+    fi
+    # O-26: the CI that built this payload already ran and passed these tests on this source (see the comments above).
+    if test -s .pipeline-artifacts/test-evidence/tested-projects.txt; then
+      echo ">>> The CI that built this payload ran and passed the tests of these projects on this same source; they are not run a third time:"
+      sed 's/^/>>>   /' .pipeline-artifacts/test-evidence/tested-projects.txt
+      exit 0
+    fi
+    DOTNET="${DOTNET:-dotnet}"
+    if ! command -v "$DOTNET" >/dev/null 2>&1; then
+      echo "The .NET SDK is not available on this agent: install it, or set APPLICATION_QA_COMMANDS in this pipeline." >&2
+      exit 1
+    fi
+    export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
+    # PLAN-006: the flaky tests of the single rerun below, in the workspace (the tests run in .pipeline-qa-source).
+    FLAKY_LIST="$PWD/.pipeline-test-results/flaky-tests.txt"
+    rm -f "$FLAKY_LIST"
+    rm -rf .pipeline-qa-source
+    mkdir -p .pipeline-qa-source
+    tar -xzf .pipeline-artifacts/source.tar.gz -C .pipeline-qa-source
+    cd .pipeline-qa-source
+    SOLUTIONS="$(find . -maxdepth 1 \( -name '*.sln' -o -name '*.slnx' \) | sort)"
+    if test -z "$SOLUTIONS"; then
+      SOLUTIONS="$(find . -maxdepth 3 \( -name '*.sln' -o -name '*.slnx' \) -not -path '*/node_modules/*' | sort)"
+    fi
+    if test -z "$SOLUTIONS"; then
+      echo "No solution (*.sln or *.slnx) within three levels of the sealed source: set APPLICATION_QA_COMMANDS in this pipeline." >&2
+      exit 1
+    fi
+    TEST_RUNNER=vstest
+    if grep -qs 'Microsoft.Testing.Platform' global.json; then TEST_RUNNER=mtp; fi
+    # run_tests: recette R-72, see the comment above this variable.
+    run_tests() {
+      TEST_LOG="$(mktemp)"
+      TEST_RC="$TEST_LOG.rc"
+      { if "$@"; then echo 0 > "$TEST_RC"; else echo "$?" > "$TEST_RC"; fi; } | tee "$TEST_LOG"
+      TEST_STATUS="$(cat "$TEST_RC")"
+      if test "$TEST_STATUS" -ne 0; then
+        echo "ERROR The tests that failed (repeated from the run above):" >&2
+        # show 1: a Microsoft.Testing.Platform block ("failed Name (3ms)", message indented, ends at the first
+        # stack frame or unindented line); show 2: a VSTest block ("  Failed Name [3 ms]", ends at its stack trace).
+        # The VSTest line is matched on its exact two-space indent and its duration: a logger line such as EF Core's
+        # "      Failed executing DbCommand (38ms) [Parameters=...]" is no failed test (Wordmorrow QA run 4019).
+        awk '
+          /^(failed|error|timeout|canceled) / { count++; show = (count <= 20) ? 1 : 0; if (show) print "ERROR " $0; next }
+          /^  Failed [^ ].* \[(< )?[0-9]+ [a-z]+( [0-9]+ [a-z]+)*\]$/ { count++; show = (count <= 20) ? 2 : 0; if (show) print "ERROR " $0; next }
+          show == 1 && /^ +from / { next }
+          show == 1 && (/^ +at / || /^[^ ]/) { show = 0; next }
+          show == 2 && /^ +Stack Trace:/ { show = 0; next }
+          show && NF { print "ERROR " $0 }
+          END { if (count > 20) print "ERROR " (count - 20) " more failed test(s) are not repeated here: see the run above." }
+        ' "$TEST_LOG" >&2
+      fi
+      rm -f "$TEST_RC"
+      return "$TEST_STATUS"
+    }
+    run_test_project() {
+      PROJECT="$1"; FIRST_STATUS=0
+      if test "$TEST_RUNNER" = mtp; then
+        run_tests "$DOTNET" test --project "$PROJECT" --configuration Release --no-build || FIRST_STATUS=$?
+      else
+        run_tests "$DOTNET" test "$PROJECT" --configuration Release --no-build || FIRST_STATUS=$?
+      fi
+      FIRST_LOG="$TEST_LOG"
+      if test "$FIRST_STATUS" -eq 0 || { test "$TEST_RUNNER" = mtp && test "$FIRST_STATUS" -eq 8; }; then rm -f "$FIRST_LOG"; return "$FIRST_STATUS"; fi
+      FAILED="$(awk '/^(failed|error|timeout|canceled) / || /^  Failed [^ ].* \[(< )?[0-9]+ [a-z]+( [0-9]+ [a-z]+)*\]$/ { n = $0; sub(/^ *([Ff]ailed|error|timeout|canceled) /, none, n); sub(/[( \[].*$/, none, n)
+        if (n !~ /^[A-Za-z0-9_][A-Za-z0-9_.+`]*$/ || n !~ /[A-Za-z0-9_`]\.[A-Za-z0-9_]/) n = "-"; print n }' "$FIRST_LOG")"
+      rm -f "$FIRST_LOG"
+      COUNT="$(printf '%s\n' "$FAILED" | grep -c . || [ $? -eq 1 ])"
+      METHODS="$(printf '%s\n' "$FAILED" | grep . | sort -u || [ $? -eq 1 ])"
+      if test -z "$METHODS" || test "$COUNT" -gt 20 || printf '%s\n' "$METHODS" | grep -qx -- -; then
+        echo "WARNING: $PROJECT: $COUNT failed test(s), not rerun: the failures stand." >&2
+        return "$FIRST_STATUS"
+      fi
+      echo "$PROJECT: rerunning its $COUNT failed test(s) once: $(printf '%s\n' "$METHODS" | tr '\n' ' ')"
+      RERUN_DIR="$(mktemp -d)"; RERUN_STATUS=0
+      if test "$TEST_RUNNER" = mtp; then
+        TRX=--report-trx; if grep -qi 'xunit\.v3' "$PROJECT"; then TRX=--report-xunit-trx; fi
+        # xunit v3 refuses --filter-method beside a project default filter (TestingPlatformCommandLineArguments);
+        # the rerun selects exact methods, so the global property clears that default scope (R-34).
+        set -- -p:TestingPlatformCommandLineArguments= --filter-method; for M in $METHODS; do set -- "$@" "$M"; done
+        "$DOTNET" test --project "$PROJECT" --configuration Release --no-build --results-directory "$RERUN_DIR" "$TRX" "$TRX-filename" rerun.trx "$@" || RERUN_STATUS=$?
+      else
+        FILTER="$(printf '%s\n' "$METHODS" | awk '{ if (NR > 1) printf "|"; printf "FullyQualifiedName=%s", $0 }')"
+        "$DOTNET" test "$PROJECT" --configuration Release --no-build --results-directory "$RERUN_DIR" --logger "trx;LogFileName=rerun.trx" --filter "$FILTER" || RERUN_STATUS=$?
+      fi
+      T="$RERUN_DIR/rerun.trx"; VERDICT=flaky; Q='"'
+      if test "$RERUN_STATUS" -ne 0 || ! test -s "$T" || grep -qE 'outcome="(Failed|Error|Timeout|Aborted)"' "$T"; then VERDICT=failed; fi
+      for M in $METHODS; do
+        P="$(printf '%s' "$M" | sed 's/[.+]/[&]/g')"
+        grep -E "testName=$Q$P[$Q(]" "$T" 2>/dev/null | grep -q 'outcome="Passed"' || VERDICT=failed
+      done
+      rm -rf "$RERUN_DIR"
+      if test "$VERDICT" = failed; then echo "$PROJECT: the rerun did not pass: the failures stand." >&2; return "$FIRST_STATUS"; fi
+      mkdir -p "$(dirname "$FLAKY_LIST")"
+      for M in $METHODS; do echo "WARNING: Flaky test in $PROJECT: $M failed, then passed on its rerun." >&2; printf '%s\n' "$M" >> "$FLAKY_LIST"; done
+      return 0
+    }
+    printf '%s\n' "$SOLUTIONS" | while IFS= read -r SOLUTION; do
+      echo ">>> $SOLUTION"
+      "$DOTNET" restore "$SOLUTION" -p:Configuration=Release
+      "$DOTNET" build "$SOLUTION" --configuration Release --no-restore
+      # POSIX sh, no pipefail: the status is sort's, 0 on an empty list (the no-match of grep never reaches
+      # it); the empty list is judged just below.
+      TEST_PROJECTS="$(grep -rlE 'Microsoft\.NET\.Test\.Sdk|Microsoft\.Testing\.Platform|xunit|nunit|MSTest|TUnit|IsTestProject' \
+        --include='*.csproj' --include='*.fsproj' --include='*.vbproj' "$(dirname "$SOLUTION")" | while IFS= read -r F; do grep -qiE '<IsTestProject>[[:space:]]*false' "$F" || echo "$F"; done | sort)"
+      # Browser end-to-end projects (Playwright, Selenium) drive a running application: they run in the V E2E
+      # suite stage, from the project's own commands, not here.
+      TESTED=0
+      for PROJECT in $TEST_PROJECTS; do
+        if grep -qE 'Microsoft\.Playwright|Selenium\.WebDriver' "$PROJECT"; then
+          echo "WARNING: $PROJECT is a browser end-to-end test project: it is not run here (see the V E2E suite stage)." >&2
+          continue
+        fi
+        TESTED=1
+        # Exit code 8 of Microsoft.Testing.Platform (no test ran) fails the step like any other failure.
+        run_test_project "$PROJECT" || exit $?
+      done
+      # A QA that validated nothing is never reported green.
+      if test "$TESTED" -eq 0; then
+        echo "$SOLUTION holds no test project this QA can run: it would validate nothing. Add tests, or set APPLICATION_QA_COMMANDS in this pipeline." >&2
+        exit 1
+      fi
+    done
+  # Read by the steps that build V-1. .qa-env carries the SDK of V's global.json (DOTNET_SDK_VERSION, the build
+  # argument of the image), but V-1 is built from its own sealed source, which may pin another SDK (V moved to a new
+  # .NET major): the image must then be built with V-1's pin, or the restore stops on "Install the [x] .NET SDK"
+  # (Wordmorrow candidate run 3291). Compose prefers a variable of the shell to the same name in --env-file, so the
+  # pin of V-1 is exported after the isolation; a V-1 without a pin keeps the value of .qa-env.
+  APPLICATION_QA_V1_SDK: |
+    QA_V1_SDK_VERSION="$(sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' global.json 2>/dev/null | head -n 1)"
+    if test -n "$QA_V1_SDK_VERSION"; then
+      DOTNET_SDK_VERSION="$QA_V1_SDK_VERSION"; export DOTNET_SDK_VERSION
+      echo ">>> V-1 is built with the SDK its own global.json pins: $QA_V1_SDK_VERSION"
+    fi
+  # Read by the steps that start V-1 (Deploy V-1, Roll back to V-1), from .qa-v1. V-1 is a release production ran, so
+  # it is started from images, never rebuilt from its sealed source when an image of it exists: a rebuild of an old
+  # source stops at the first NuGet advisory published since it was released (wordmorrow-qa run 4802: NU1903 and NU1902
+  # as errors in V-1's restore; lexaidos-qa run 4814: NU1903 on Microsoft.Bcl.Cryptography 10.0.2), and the images
+  # production ran are the exact target of a real rollback. User decision 2026-12-11 (option a): V-1 reuses the images
+  # already published for it. Three sources, in this order, each all or nothing; the first that proves every service
+  # V-1's Compose file builds is used, and V-1 comes up with QA_V1_BUILD=--no-build:
+  #   1. The images production runs on this host (qa_v1_production_images): for every built service, the running
+  #      containers of that service in the production Compose project (APPLICATION_QA_V1_PRODUCTION_PROJECT, else
+  #      <slug>-prod, the COMPOSE_PROJECT the setup wizard writes in the prod library) must run the commit of the retained
+  #      V-1 payload (.nminus1/.pipeline-artifacts/source-commit): the SOURCE_COMMIT of the .release-info the default
+  #      deployment writes in the release directory a container was started from (its com.docker.compose.project.working_dir
+  #      label), else the SOURCE_COMMIT of the container's environment, else the org.opencontainers.image.revision label
+  #      of its image; a container with none of these markers runs V-1 only when APPLICATION_QA_V1_ATTESTED_IMAGES
+  #      attests its exact image id for V-1's commit (O-41, see that variable).
+  #   2. The images published with V-1's release (qa_v1_published_images): the production deployment saves the images
+  #      its containers run once the release is recorded (application-deploy-prod-core, stage Save release images) and
+  #      publishes them as ApplicationImages-artifacts, linked to that release; the stage Restore V-1 images brings them
+  #      into .nminus1-images. Its source-commit must be V-1's commit, it must hold one image (by id) of every built
+  #      service, and docker load must give exactly that id. Loaded on any host: production need not run here.
+  #   3. Otherwise V-1 is built from its sealed source as before, and the reason of each source is written on the error
+  #      stream. A release deployed before the production deployment published its images (every release sealed until
+  #      then), or deployed by a blue-green strategy or a project's own deployment commands, has none: it falls to 3 unless
+  #      production runs it on this host. Redeploying such a release with the current deployment publishes its images,
+  #      but only while its sealed source still builds: the deployment rebuilds it, and an advisory published since stops
+  #      that build as it stops this one (O-41, the message of qa_v1_up names what works instead).
+  # The image a source gives is tagged with the name the disposable stack gives the service (<stack>-<service>, or the
+  # service's own image name, never moved when it already names another image on this host). The stack's tag is never
+  # the last tag of an image a container outside the stack uses (see below). Deploy V builds V under the same names, so
+  # the rollback sets the tags again (an image already loaded is not loaded twice).
+  APPLICATION_QA_V1_IMAGES: |
+    QA_V1_BUILD=--build
+    QA_V1_WHY=""
+    # How V-1's images were vouched for (verifier of O-41, point 1), published by Deploy V-1 as its step outputs
+    # QA_V1_EVIDENCE and QA_V1_ATTESTED_SERVICES (qa_v1_record_evidence), kept with the step run: production-images-proved,
+    # production-images-attested (one service or more attested, not proved: also a named run warning, QaV1Attested, on
+    # the QA run and on the candidate that triggered it), published-images-proved, images-named-by-compose, or
+    # rebuilt-from-source. An empty QA_V1_ATTESTED_SERVICES (no service attested) is not kept: the control plane keeps a
+    # step output only when it has a value (TaskOutputVariableParser), and nothing reads this one: QA_V1_EVIDENCE
+    # already says whether a service was attested.
+    QA_V1_EVIDENCE=rebuilt-from-source
+    QA_V1_ATTESTED_SERVICES=""
+    qa_v1_record_evidence() {
+      echo "##aetheus[setvariable name=QA_V1_EVIDENCE]$QA_V1_EVIDENCE"
+      echo "##aetheus[setvariable name=QA_V1_ATTESTED_SERVICES]$QA_V1_ATTESTED_SERVICES"
+      if test "$QA_V1_EVIDENCE" = production-images-attested; then
+        echo "##aetheus[setvariable name=RUN_WARNING]V-1 (commit $QA_V1_COMMIT) was started from production images attested by APPLICATION_QA_V1_ATTESTED_IMAGES, not proved by a commit marker, for the services $QA_V1_ATTESTED_SERVICES: the rollback test ran on images the operator vouched for. The log of Deploy V-1 names each image."
+        echo "##aetheus[setvariable name=RUN_WARNING_CODE]QaV1Attested"
+      fi
+    }
+    # QA_V1_COMMIT, QA_V1_NAMES (the image names Compose gives V-1's services) and QA_V1_BUILT (service|image, the image
+    # empty without an image: key, of every service that has a build: section), shared by the two image sources.
+    qa_v1_compose_services() {
+      QA_V1_COMMIT=""; if [ -f ../.nminus1/.pipeline-artifacts/source-commit ]; then QA_V1_COMMIT="$(tr -d ' \r\n' < ../.nminus1/.pipeline-artifacts/source-commit)"; fi
+      if test -z "$QA_V1_COMMIT"; then QA_V1_WHY="the retained V-1 payload records no source commit"; return 1; fi
+      QA_V1_CONFIG="$(docker compose -p "$STACK" --env-file ../.qa-env -f "$CF" config 2>&1)" \
+        || { QA_V1_WHY="docker compose config of V-1 failed: $QA_V1_CONFIG"; return 1; }
+      QA_V1_NAMES="$(docker compose -p "$STACK" --env-file ../.qa-env -f "$CF" config --images 2>&1)" \
+        || { QA_V1_WHY="docker compose config --images of V-1 failed: $QA_V1_NAMES"; return 1; }
+      QA_V1_BUILT="$(printf '%s\n' "$QA_V1_CONFIG" | awk '
+        function flush() { if (svc != "" && built) print svc "|" image; svc = ""; built = 0; image = "" }
+        /^[^ ]/ { flush(); in_services = ($0 == "services:"); next }
+        !in_services { next }
+        /^  [^ ]/ { flush(); svc = $0; sub(/^  /, "", svc); sub(/:.*$/, "", svc); gsub(/["\047]/, "", svc); next }
+        /^    build:/ { built = 1; next }
+        /^    image:/ { image = $0; sub(/^    image:[ ]*/, "", image); gsub(/["\047]/, "", image); next }
+        END { flush() }')"
+    }
+    # The name the stack gives the built service of QA_V1_ENTRY: QA_V1_SVC, QA_V1_NAME, QA_V1_OWN_NAME (1 when the
+    # Compose file names the image itself).
+    qa_v1_service_name() {
+      QA_V1_SVC="${QA_V1_ENTRY%%|*}"
+      QA_V1_NAME="${QA_V1_ENTRY#*|}"
+      QA_V1_OWN_NAME=1
+      if test -z "$QA_V1_NAME"; then QA_V1_NAME="$STACK-$QA_V1_SVC"; QA_V1_OWN_NAME=0; fi
+      if ! printf '%s\n' "$QA_V1_NAMES" | grep -qxF -e "$QA_V1_NAME" -e "$QA_V1_NAME:latest"; then
+        QA_V1_WHY="Compose does not name the image of the service $QA_V1_SVC $QA_V1_NAME"; return 1
+      fi
+    }
+    # An image the service's own name already names on this host is never moved to another one.
+    qa_v1_own_name_free() {
+      if test "$QA_V1_OWN_NAME" -eq 1; then
+        QA_V1_HELD=""
+        if docker image inspect "$QA_V1_NAME" >/dev/null 2>&1; then
+          QA_V1_HELD="$(docker image inspect -f '{{.Id}}' "$QA_V1_NAME" 2>&1)" \
+            || { QA_V1_WHY="the image $QA_V1_NAME could not be inspected: $QA_V1_HELD"; return 1; }
+        fi
+        if test -n "$QA_V1_HELD" && test "$QA_V1_HELD" != "$QA_V1_IMAGE"; then
+          QA_V1_WHY="the image name $QA_V1_NAME of the service $QA_V1_SVC already names another image on this host, which is not moved"; return 1
+        fi
+      fi
+    }
+    # Tags every service|image|name of QA_V1_TAGS; $1 says where the images come from.
+    qa_v1_tag_all() {
+      for QA_V1_TAG in $QA_V1_TAGS; do
+        QA_V1_SVC="${QA_V1_TAG%%|*}"; QA_V1_REST="${QA_V1_TAG#*|}"
+        QA_V1_IMAGE="${QA_V1_REST%%|*}"; QA_V1_NAME="${QA_V1_REST#*|}"
+        QA_V1_OUT="$(docker tag "$QA_V1_IMAGE" "$QA_V1_NAME" 2>&1)" \
+          || { QA_V1_WHY="docker tag $QA_V1_IMAGE $QA_V1_NAME failed: $QA_V1_OUT"; return 1; }
+        echo ">>> V-1 service $QA_V1_SVC starts from $1, $QA_V1_IMAGE, as $QA_V1_NAME."
+      done
+    }
+    # O-41 (wordmorrow-qa run 5098): QA_V1_ATTESTED, the image APPLICATION_QA_V1_ATTESTED_IMAGES attests for the service $1
+    # of V-1, empty when it names none or attests another commit than V-1's.
+    qa_v1_attested_image() {
+      QA_V1_ATTESTED=""
+      test -n "${APPLICATION_QA_V1_ATTESTED_IMAGES:-}" || return 0
+      test "$QA_V1_ATT_COMMIT" = "$QA_V1_COMMIT" || return 0
+      for QA_V1_ATT in $(printf '%s' "$APPLICATION_QA_V1_ATTESTED_IMAGES" | tr ',' ' '); do
+        case "$QA_V1_ATT" in "$1"=sha256:*) QA_V1_ATTESTED="${QA_V1_ATT#*=}" ;; esac
+      done
+    }
+    qa_v1_production_images() {
+      QA_V1_PROD="${APPLICATION_QA_V1_PRODUCTION_PROJECT:-${STACK%-qa-rollback-*}-prod}"
+      QA_V1_TAGS=""
+      QA_V1_UNPROVED=""
+      QA_V1_OTHER_LABELS=""
+      QA_V1_ATTESTED_SERVICES=""
+      QA_V1_PROVED_SERVICES=""
+      QA_V1_ATT_COMMIT=""
+      if test -n "${APPLICATION_QA_V1_ATTESTED_IMAGES:-}"; then
+        QA_V1_ATT_COMMIT="$(printf '%s\n' "$APPLICATION_QA_V1_ATTESTED_IMAGES" | tr ', ' '\n\n' | sed -n 's/^commit=//p' | head -n 1)"
+        if test "$QA_V1_ATT_COMMIT" != "$QA_V1_COMMIT"; then
+          echo "WARNING: APPLICATION_QA_V1_ATTESTED_IMAGES attests commit ${QA_V1_ATT_COMMIT:-none}, not V-1's $QA_V1_COMMIT: it is ignored (an attestation holds for one V-1 only)." >&2
+        fi
+      fi
+      for QA_V1_ENTRY in $QA_V1_BUILT; do
+        qa_v1_service_name || return 1
+        QA_V1_SVC_UNPROVED=0
+        QA_V1_SVC_ATTESTED=0
+        QA_V1_SVC_LABEL=""
+        QA_V1_SVC_OTHER_COMMIT=""
+        QA_V1_CIDS="$(docker ps -q --no-trunc --filter "label=com.docker.compose.project=$QA_V1_PROD" --filter "label=com.docker.compose.service=$QA_V1_SVC" 2>&1)" \
+          || { QA_V1_WHY="the containers of the production Compose project $QA_V1_PROD could not be listed: $QA_V1_CIDS"; return 1; }
+        if test -z "$QA_V1_CIDS"; then
+          QA_V1_WHY="no running container of the service $QA_V1_SVC in the production Compose project $QA_V1_PROD on this host"; return 1
+        fi
+        QA_V1_IMAGE=""
+        for QA_V1_CID in $QA_V1_CIDS; do
+          QA_V1_CIMAGE="$(docker inspect -f '{{.Image}}' "$QA_V1_CID" 2>&1)" \
+            || { QA_V1_WHY="the production container $QA_V1_CID could not be inspected: $QA_V1_CIMAGE"; return 1; }
+          QA_V1_DIR="$(docker inspect -f '{{index .Config.Labels "com.docker.compose.project.working_dir"}}' "$QA_V1_CID" 2>&1)" \
+            || { QA_V1_WHY="the production container $QA_V1_CID could not be inspected: $QA_V1_DIR"; return 1; }
+          QA_V1_RUNS=""
+          if test -n "$QA_V1_DIR" && test -f "$QA_V1_DIR/.release-info"; then
+            QA_V1_RUNS="$(sed -n 's/^SOURCE_COMMIT=//p' "$QA_V1_DIR/.release-info" | head -n 1 | tr -d ' \r\n')"
+          fi
+          QA_V1_FROM="the .release-info of $QA_V1_DIR"
+          if test -z "$QA_V1_RUNS"; then
+            QA_V1_RUNS="$(docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$QA_V1_CID" | sed -n 's/^SOURCE_COMMIT=//p' | head -n 1 | tr -d ' \r\n')"
+            QA_V1_FROM="the environment of the container"
+          fi
+          if test -z "$QA_V1_RUNS"; then
+            QA_V1_RUNS="$(docker image inspect -f '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$QA_V1_CIMAGE" 2>/dev/null | tr -d ' \r\n')" || QA_V1_RUNS=""
+            # A base image may carry its own upstream revision label, inherited by the image built on it: the label only
+            # proves V-1 when it names V-1's commit, it never refuses (another value counts as no marker, and the reason
+            # given below names it: verifier of O-41, point 4). Docker prints `<no value>` for a label the image does not
+            # carry, and the tr above strips its space: `<novalue>` is that absence, never a commit (q41n, point 1).
+            if test "$QA_V1_RUNS" != "$QA_V1_COMMIT"; then
+              case "$QA_V1_RUNS" in
+                ''|'<novalue>') QA_V1_SVC_LABEL="; the image of $QA_V1_SVC carries no org.opencontainers.image.revision label" ;;
+                *)
+                  QA_V1_SVC_LABEL="; the org.opencontainers.image.revision label of the image of $QA_V1_SVC names commit $QA_V1_RUNS, not V-1's (a label a base image passes on to the image built on it: it neither proves nor refuses V-1)"
+                  QA_V1_SVC_OTHER_COMMIT="$QA_V1_RUNS" ;;
+              esac
+              QA_V1_RUNS=""
+            fi
+            QA_V1_FROM="the label org.opencontainers.image.revision of its image"
+          fi
+          if test -z "$QA_V1_RUNS"; then
+            # No commit marker at all (a release deployed before them): only an attestation for V-1 names its image.
+            qa_v1_attested_image "$QA_V1_SVC"
+            if test -z "$QA_V1_ATTESTED"; then
+              QA_V1_SVC_UNPROVED=1
+            elif test "$QA_V1_ATTESTED" != "$QA_V1_CIMAGE"; then
+              QA_V1_WHY="the production container of $QA_V1_SVC runs the image $QA_V1_CIMAGE, not $QA_V1_ATTESTED, the image APPLICATION_QA_V1_ATTESTED_IMAGES attests for V-1's $QA_V1_COMMIT"; return 1
+            else
+              QA_V1_SVC_ATTESTED=1
+            fi
+          elif test "$QA_V1_RUNS" != "$QA_V1_COMMIT"; then
+            QA_V1_WHY="the production container of $QA_V1_SVC runs commit $QA_V1_RUNS (read from $QA_V1_FROM), not V-1's $QA_V1_COMMIT"; return 1
+          fi
+          if test -n "$QA_V1_IMAGE" && test "$QA_V1_IMAGE" != "$QA_V1_CIMAGE"; then
+            QA_V1_WHY="the production containers of $QA_V1_SVC run different images"; return 1
+          fi
+          QA_V1_IMAGE="$QA_V1_CIMAGE"
+        done
+        if test "$QA_V1_SVC_UNPROVED" = 1; then
+          QA_V1_UNPROVED="$QA_V1_UNPROVED $QA_V1_SVC=$QA_V1_IMAGE"
+          QA_V1_OTHER_LABELS="$QA_V1_OTHER_LABELS$QA_V1_SVC_LABEL"
+          continue
+        fi
+        if test "$QA_V1_SVC_ATTESTED" = 1; then
+          # A revision label of another commit is a marker, of another commit: the line says which (q41n, point 2).
+          if test -n "$QA_V1_SVC_OTHER_COMMIT"; then
+            QA_V1_MARKER="carries no commit marker naming V-1's commit (its org.opencontainers.image.revision label names commit $QA_V1_SVC_OTHER_COMMIT, which neither proves nor refuses V-1)"
+          else
+            QA_V1_MARKER="carries no commit marker"
+          fi
+          echo ">>> V-1 service $QA_V1_SVC: the production image $QA_V1_IMAGE $QA_V1_MARKER; it is the image APPLICATION_QA_V1_ATTESTED_IMAGES attests for V-1's $QA_V1_COMMIT (an attestation, not a proof by a marker)." >&2
+          QA_V1_ATTESTED_SERVICES="${QA_V1_ATTESTED_SERVICES:+$QA_V1_ATTESTED_SERVICES,}$QA_V1_SVC"
+        else
+          QA_V1_PROVED_SERVICES="${QA_V1_PROVED_SERVICES:+$QA_V1_PROVED_SERVICES,}$QA_V1_SVC"
+        fi
+        # The stack's tag must never be the last tag of the image production runs: the teardown's `down --rmi local` cannot
+        # remove the last tag of an image a container uses (Docker 29, Compose 5: "Resource is still in use", the tag
+        # stays), and the QA never forces it. An image production runs only by its id (its tag moved to a later build) is
+        # not reused.
+        if test "$QA_V1_OWN_NAME" -eq 0; then
+          QA_V1_PROD_TAGS="$(docker image inspect -f '{{join .RepoTags " "}}' "$QA_V1_IMAGE" 2>&1)" \
+            || { QA_V1_WHY="the tags of the production image $QA_V1_IMAGE could not be read: $QA_V1_PROD_TAGS"; return 1; }
+          QA_V1_KEPT=""
+          for QA_V1_PROD_TAG in $QA_V1_PROD_TAGS; do
+            case "$QA_V1_PROD_TAG" in "$STACK"-*) ;; *) QA_V1_KEPT="$QA_V1_PROD_TAG" ;; esac
+          done
+          if test -z "$QA_V1_KEPT"; then
+            QA_V1_WHY="the image production runs for $QA_V1_SVC ($QA_V1_IMAGE) carries no tag of its own (production's tag moved to another image), so the stack's tag would be its last one, which the teardown cannot remove without force"; return 1
+          fi
+        fi
+        qa_v1_own_name_free || return 1
+        QA_V1_TAGS="$QA_V1_TAGS $QA_V1_SVC|$QA_V1_IMAGE|$QA_V1_NAME"
+      done
+      if test -n "$QA_V1_UNPROVED"; then
+        # The whole value to set (verifier of O-41, point 5): the entries already attested for this V-1 are kept, so the
+        # value copied verbatim drops none of them; an attestation of another commit holds for another V-1 and is not kept.
+        QA_V1_ATT_KEPT=""
+        if test -n "${APPLICATION_QA_V1_ATTESTED_IMAGES:-}" && test "$QA_V1_ATT_COMMIT" = "$QA_V1_COMMIT"; then
+          for QA_V1_ATT in $(printf '%s' "$APPLICATION_QA_V1_ATTESTED_IMAGES" | tr ',' ' '); do
+            case "$QA_V1_ATT" in commit=*) continue ;; esac
+            case "$QA_V1_UNPROVED " in *" ${QA_V1_ATT%%=*}="*) continue ;; esac
+            QA_V1_ATT_KEPT="$QA_V1_ATT_KEPT,$QA_V1_ATT"
+          done
+        fi
+        QA_V1_WHY="the commit the production containers of$(printf '%s\n' "$QA_V1_UNPROVED" | sed 's/=[^ ]*//g') run cannot be read (no SOURCE_COMMIT in a .release-info of their Compose working directory nor in their environment, and no org.opencontainers.image.revision label naming V-1's commit on their image$QA_V1_OTHER_LABELS: a release deployed before these markers). If production serves V-1 (check the version it serves: APP_VERSION on the server page, or lastDeployment of GET /api/projects/{id}/status), attest the images it runs with the entry APPLICATION_QA_V1_ATTESTED_IMAGES=commit=$QA_V1_COMMIT$QA_V1_ATT_KEPT$(printf '%s' "$QA_V1_UNPROVED" | tr ' ' ',') in the library ${STACK%-qa-rollback-*}.qa (the whole value to set, the entries already attested for this V-1 included), then launch the candidate again: the QA starts V-1 from exactly these images, and refuses any other"
+        return 1
+      fi
+      qa_v1_tag_all "the image production runs" || return 1
+      # Verifier of O-41, point 1: a service started from an attested image is never announced as proved.
+      if test -n "$QA_V1_ATTESTED_SERVICES"; then
+        QA_V1_EVIDENCE=production-images-attested
+        echo ">>> V-1 runs the images of the production Compose project $QA_V1_PROD, attested (not proved) to be commit $QA_V1_COMMIT for the services $QA_V1_ATTESTED_SERVICES by APPLICATION_QA_V1_ATTESTED_IMAGES; $(if test -n "$QA_V1_PROVED_SERVICES"; then printf 'proved by a commit marker for %s' "$QA_V1_PROVED_SERVICES"; else printf 'no service is proved by a commit marker'; fi): nothing is rebuilt."
+      else
+        QA_V1_EVIDENCE=production-images-proved
+        echo ">>> V-1 runs the images of the production Compose project $QA_V1_PROD, proved to be commit $QA_V1_COMMIT: nothing is rebuilt."
+      fi
+    }
+    # The images this run loaded and that were not on the host before, removed again when the published images cannot
+    # all be used (they carry no tag, so nothing else refers to them).
+    qa_v1_unload() {
+      for QA_V1_LOADED_ID in $QA_V1_LOADED_IDS; do
+        docker image rm "$QA_V1_LOADED_ID" >/dev/null || echo "WARNING: the V-1 image $QA_V1_LOADED_ID this run loaded could not be removed (its error is above)." >&2
+      done
+      QA_V1_LOADED_IDS=""
+    }
+    qa_v1_published_images() {
+      QA_V1_PUB=../.nminus1-images/.pipeline-release-images
+      QA_V1_LOADED_IDS=""
+      if ! test -s "$QA_V1_PUB/images.txt"; then
+        QA_V1_WHY="no image was published with V-1's release (no ApplicationImages-artifacts: it was deployed before the production deployment published its images, or by a blue-green strategy or the project's own deployment commands)"; return 1
+      fi
+      QA_V1_PUB_COMMIT=""; if [ -f "$QA_V1_PUB/source-commit" ]; then QA_V1_PUB_COMMIT="$(tr -d ' \r\n' < "$QA_V1_PUB/source-commit")"; fi
+      if test "$QA_V1_PUB_COMMIT" != "$QA_V1_COMMIT"; then
+        QA_V1_WHY="the images published with V-1's release are of commit ${QA_V1_PUB_COMMIT:-unknown}, not V-1's $QA_V1_COMMIT"; return 1
+      fi
+      QA_V1_TAGS=""
+      for QA_V1_ENTRY in $QA_V1_BUILT; do
+        qa_v1_service_name || { qa_v1_unload; return 1; }
+        QA_V1_LINES="$(awk -F'|' -v s="$QA_V1_SVC" '$1 == s' "$QA_V1_PUB/images.txt")"
+        if test "$(printf '%s\n' "$QA_V1_LINES" | grep -c .)" -ne 1; then
+          QA_V1_WHY="the images published with V-1's release hold no single image of the service $QA_V1_SVC"; qa_v1_unload; return 1
+        fi
+        QA_V1_REST="${QA_V1_LINES#*|}"
+        QA_V1_IMAGE="${QA_V1_REST%%|*}"; QA_V1_FILE="${QA_V1_REST#*|}"
+        case "$QA_V1_IMAGE" in
+          sha256:*) ;;
+          *) QA_V1_WHY="the image recorded for the service $QA_V1_SVC is not an image id: $QA_V1_IMAGE"; qa_v1_unload; return 1 ;;
+        esac
+        case "$QA_V1_FILE" in
+          ''|.*|*/*|*[!A-Za-z0-9._-]*) QA_V1_WHY="the archive name recorded for the service $QA_V1_SVC is not a plain file name: $QA_V1_FILE"; qa_v1_unload; return 1 ;;
+        esac
+        if ! test -s "$QA_V1_PUB/$QA_V1_FILE"; then
+          QA_V1_WHY="the archive $QA_V1_FILE of the service $QA_V1_SVC is missing from the published images"; qa_v1_unload; return 1
+        fi
+        if ! docker image inspect "$QA_V1_IMAGE" >/dev/null 2>&1; then
+          QA_V1_OUT="$(docker load -i "$QA_V1_PUB/$QA_V1_FILE" 2>&1)" \
+            || { QA_V1_WHY="docker load of $QA_V1_FILE (service $QA_V1_SVC) failed: $QA_V1_OUT"; qa_v1_unload; return 1; }
+          QA_V1_LOADED_IDS="$QA_V1_LOADED_IDS $(printf '%s\n' "$QA_V1_OUT" | sed -n 's/^Loaded image ID: //p' | tr '\n' ' ')"
+          if ! docker image inspect "$QA_V1_IMAGE" >/dev/null 2>&1; then
+            QA_V1_WHY="loading $QA_V1_FILE did not give the image $QA_V1_IMAGE recorded for the service $QA_V1_SVC (docker load said: $QA_V1_OUT)"; qa_v1_unload; return 1
+          fi
+          echo ">>> V-1 service $QA_V1_SVC: image $QA_V1_IMAGE loaded from the images published with V-1's release."
+        fi
+        # As for the images production runs: the stack's tag is never the last tag of an image a container outside the
+        # stack uses, which the teardown could not remove. A freshly loaded image is used by no container.
+        if test "$QA_V1_OWN_NAME" -eq 0; then
+          QA_V1_PUB_TAGS="$(docker image inspect -f '{{join .RepoTags " "}}' "$QA_V1_IMAGE" 2>&1)" \
+            || { QA_V1_WHY="the tags of the image $QA_V1_IMAGE could not be read: $QA_V1_PUB_TAGS"; qa_v1_unload; return 1; }
+          QA_V1_KEPT=""
+          for QA_V1_PUB_TAG in $QA_V1_PUB_TAGS; do
+            case "$QA_V1_PUB_TAG" in "$STACK"-*) ;; *) QA_V1_KEPT="$QA_V1_PUB_TAG" ;; esac
+          done
+          if test -z "$QA_V1_KEPT"; then
+            QA_V1_USERS="$(docker ps -a --no-trunc --filter "ancestor=$QA_V1_IMAGE" --format '{{.Label "com.docker.compose.project"}}' 2>&1)" \
+              || { QA_V1_WHY="the containers that use the image $QA_V1_IMAGE could not be listed: $QA_V1_USERS"; qa_v1_unload; return 1; }
+            if printf '%s\n' "$QA_V1_USERS" | grep -v -x -F -e "$STACK" | grep -q .; then
+              QA_V1_WHY="the image $QA_V1_IMAGE of the service $QA_V1_SVC is used by a container outside the stack and carries no tag of its own, so the stack's tag would be its last one, which the teardown cannot remove without force"; qa_v1_unload; return 1
+            fi
+          fi
+        fi
+        qa_v1_own_name_free || { qa_v1_unload; return 1; }
+        QA_V1_TAGS="$QA_V1_TAGS $QA_V1_SVC|$QA_V1_IMAGE|$QA_V1_NAME"
+      done
+      qa_v1_tag_all "the image published with V-1's release" || { qa_v1_unload; return 1; }
+      echo ">>> V-1 runs the images published with its release, proved to be commit $QA_V1_COMMIT: nothing is rebuilt."
+    }
+    if qa_v1_compose_services; then
+      if test -z "$QA_V1_BUILT"; then
+        QA_V1_BUILD=--no-build
+        QA_V1_EVIDENCE=images-named-by-compose
+        echo ">>> V-1's Compose file builds no image: its services start from the images they name."
+      elif qa_v1_production_images; then
+        QA_V1_BUILD=--no-build
+      else
+        # Nothing of production's images is used: a service attested before another failed attests nothing.
+        QA_V1_ATTESTED_SERVICES=""
+        QA_V1_PROD_WHY="$QA_V1_WHY"
+        echo ">>> V-1 does not start from the images production runs on this host: $QA_V1_PROD_WHY."
+        if qa_v1_published_images; then
+          QA_V1_BUILD=--no-build
+          QA_V1_EVIDENCE=published-images-proved
+        else
+          QA_V1_WHY="the images production runs: $QA_V1_PROD_WHY; the images published with V-1's release: $QA_V1_WHY"
+        fi
+      fi
+    fi
+    if test "$QA_V1_BUILD" = --build; then
+      echo "WARNING: V-1 is built from its sealed source, not started from images: $QA_V1_WHY." >&2
+    fi
+    # qa_v1_up brings V-1 up with QA_V1_BUILD, its output streamed to the log and kept. lexaidos-qa run 4814: no image of V-1
+    # could be used, so V-1 was built from its sealed source, and its restore stopped on a NuGet advisory published after it
+    # was released (NU1903 as an error). NuGet audit is never relaxed for V-1, and a QA whose rollback target does not start
+    # never passes: the step still fails, but it names each advisory and says what to do.
+    qa_v1_up() {
+      QA_V1_UP_LOG=../.qa-v1-up.log
+      rm -f "$QA_V1_UP_LOG" "$QA_V1_UP_LOG.status"
+      { QA_V1_UP_STATUS=0
+        docker compose -p "$STACK" --env-file ../.qa-env -f "$CF" up -d "$QA_V1_BUILD" --remove-orphans --wait --wait-timeout 900 || QA_V1_UP_STATUS=$?
+        echo "$QA_V1_UP_STATUS" > "$QA_V1_UP_LOG.status"; } 2>&1 | tee "$QA_V1_UP_LOG"
+      QA_V1_UP_STATUS="$(cat "$QA_V1_UP_LOG.status" 2>/dev/null || echo 1)"
+      if test "$QA_V1_UP_STATUS" = 0; then return 0; fi
+      if test "$QA_V1_BUILD" = --build; then
+        QA_V1_ADVISORIES="$(sed -n 's/.*error \(NU190[1-4]\): *\(Warning As Error: *\)\{0,1\}\(.*\)$/\1: \3/p' "$QA_V1_UP_LOG" | sed 's/ *\[[^]]*\]$//' | sort -u)"
+        if test -n "$QA_V1_ADVISORIES"; then
+          printf '%s\n' "$QA_V1_ADVISORIES" | sed 's/^/ERROR V-1 restore: /' >&2
+          echo "ERROR V-1 (commit ${QA_V1_COMMIT:-unknown}) cannot be rebuilt from its sealed source: its NuGet restore stops on the advisory above, published after V-1 was released, and NuGet audit is never relaxed for V-1. No image of V-1 could be used instead: $QA_V1_WHY. The rollback target cannot be started, so this QA fails, and so will the QA of every later candidate while this release stays V-1. Redeploying V-1's release does not help: the production deployment builds the same sealed source, stops on the same advisory before stopping anything, and publishes no image. What makes V-1 startable: (1) the images production runs, when this QA runs on the server where production runs V-1 and its containers there run V-1's commit (the reason given above for them says what was missing; for a release deployed before the commit markers it gives the APPLICATION_QA_V1_ATTESTED_IMAGES entry to set in the library of this QA once production is checked to serve V-1); (2) else, a decision of the project's owner, which gives up the QA of that one candidate: update the package, publish one candidate without its QA (APPLICATION_QA_ENABLED=false in the candidate pipeline, application-candidate v2 to v7), which is then released without a disposable deployment, so with no rollback test from V-1, no browser end-to-end test and no test or probe against the deployed version (only its CI tests run), and deploy it with the production deployment, which publishes the images of that release; it becomes V-1, and the next QA starts it from those images on any host. A fast release does not replace V-1: it retains no payload, and V-1 is the last deployed release that has one. If this project was never in production, the release recorded as deployed (V-1) is wrong and must be corrected before the QA can attest a first release." >&2
+        fi
+      fi
+      return 1
+    }
+  # Read from the workspace by every step that runs Docker Compose on the stack. Compose prefers a variable of the
+  # shell to the same name in --env-file, so a run variable or library entry of the same name (an empty DOMAIN of
+  # the qa library, say) would replace the value written for the disposable stack: each name of .qa-env is
+  # removed from the environment, except the ones Docker itself reads (the file got their value from it).
+  APPLICATION_QA_ENV_ISOLATION: |
+    for QA_ENV_NAME in $(cut -d= -f1 .qa-env 2>/dev/null); do
+      case "$QA_ENV_NAME" in PATH|HOME|USER|SHELL|TMPDIR|DOCKER_*|BUILDX_*|COMPOSE_*) ;; *) unset "$QA_ENV_NAME" ;; esac
+    done
+  # Read by the steps that build the stack. The agent names the Buildx builder of a build step (BUILDX_BUILDER)
+  # without creating it when its Docker maintenance is off: an absent or unhealthy builder is (re)created here,
+  # with the host's optional cap on parallel build steps: BUILDX_MAX_PARALLELISM, a positive integer set per host
+  # (the agent's environment or a library entry), for a small host where concurrent builds exhaust the memory. A
+  # healthy builder is left alone, so changing the cap means removing the builder first (docker buildx rm <builder>).
+  APPLICATION_QA_BUILDX_SETUP: |
+    case "${BUILDX_MAX_PARALLELISM:-}" in
+      '') ;;
+      0*|*[!0-9]*) echo "BUILDX_MAX_PARALLELISM must be a positive integer: '$BUILDX_MAX_PARALLELISM'" >&2; exit 2 ;;
+    esac
+    if test -n "${BUILDX_BUILDER:-}" && ! docker buildx inspect "$BUILDX_BUILDER" --bootstrap >/dev/null 2>&1; then
+      case "$BUILDX_BUILDER" in *[!a-zA-Z0-9._-]*) echo "Unsafe Buildx builder name: $BUILDX_BUILDER" >&2; exit 2 ;; esac
+      BUILDKIT_CONFIG=""
+      if test -n "${BUILDX_MAX_PARALLELISM:-}"; then
+        mkdir -p "${HOME:-/tmp}/.buildx-config"
+        BUILDKIT_CONFIG="${HOME:-/tmp}/.buildx-config/buildkitd-$BUILDX_BUILDER.toml"
+        printf '[worker.oci]\n  max-parallelism = %s\n' "$BUILDX_MAX_PARALLELISM" > "$BUILDKIT_CONFIG"
+        echo "BuildKit will run at most $BUILDX_MAX_PARALLELISM step(s) at a time on this host."
+      fi
+      if docker buildx rm --force "$BUILDX_BUILDER" >/dev/null 2>&1; then echo "Removed the stale Buildx builder $BUILDX_BUILDER."; fi
+      docker buildx create --name "$BUILDX_BUILDER" --driver docker-container ${BUILDKIT_CONFIG:+--config "$BUILDKIT_CONFIG"} --bootstrap >/dev/null
+      echo "Buildx builder $BUILDX_BUILDER created."
+    fi
+  # Recette R-18, for the steps that run `compose up`: the catcher joins the stack's networks after every `up` (they exist
+  # only then) and leaves before the next (Compose cannot recreate a network while a container is attached to it). Already
+  # attached or detached is not an error; any other refusal is.
+  APPLICATION_QA_MAIL_CATCHER: |
+    QA_MAIL_CATCHER="$STACK-mailcatcher"
+    qa_mail_detach() {
+      for QA_NET in $(docker network ls -q --filter "label=com.docker.compose.project=$STACK"); do
+        QA_OUT="$(docker network disconnect "$QA_NET" "$QA_MAIL_CATCHER" 2>&1)" || case "$QA_OUT" in
+          *"is not connected"*) ;;
+          *) echo "The mail catcher could not leave the network $QA_NET: $QA_OUT" >&2; return 1 ;;
+        esac
+      done
+    }
+    qa_mail_attach() {
+      QA_COUNT=0
+      for QA_NET in $(docker network ls -q --filter "label=com.docker.compose.project=$STACK"); do
+        QA_OUT="$(docker network connect --alias qa-mailcatcher "$QA_NET" "$QA_MAIL_CATCHER" 2>&1)" || case "$QA_OUT" in
+          *"already exists"*) ;;
+          *) echo "The mail catcher could not join the network $QA_NET: $QA_OUT" >&2; return 1 ;;
+        esac
+        QA_COUNT=$((QA_COUNT + 1))
+      done
+      test "$QA_COUNT" -gt 0 || echo "WARNING: the stack $STACK has no Compose network: the application cannot reach the mail catcher." >&2
+    }
+    # The catcher's API is published on a host port Docker allocates, and Docker allocates it again every time the catcher
+    # joins or leaves a network whose name sorts before "bridge" (a Compose network of a project whose name starts with
+    # a letter up to "b", the one that becomes the container's gateway then takes the port mapping over): the port read when the
+    # catcher started is refused (Atlas run 3514, 127.0.0.1:32770) once the stack was brought up. The URL is therefore read
+    # from the live container, in QA_MAIL_API_URL, at the moment it is used, never kept from before the stack was up.
+    qa_mail_api_url() {
+      QA_MAIL_PORT="$(docker port "$QA_MAIL_CATCHER" 8025/tcp 2>/dev/null | head -n 1 | sed 's/.*://')"
+      case "$QA_MAIL_PORT" in
+        ''|*[!0-9]*) echo "Docker publishes no host port for the HTTP API of the mail catcher $QA_MAIL_CATCHER (${QA_MAIL_PORT:-none}): it is not running." >&2; return 1 ;;
+      esac
+      QA_MAIL_API_URL="http://127.0.0.1:$QA_MAIL_PORT"
+    }
+  # Recette lot 26 (Atlas run 3575): the browser tests no longer share the host's network. In a container on `--network host`
+  # Chromium sees every interface change of the host (Docker creating or removing a bridge or a veth for ANY other container)
+  # as a network change and aborts every request in flight with net::ERR_NETWORK_CHANGED; the Blazor WebAssembly loader then
+  # fails to download appsettings.json and _framework/*.wasm, never starts, and a random test times out after 90 s. The browser
+  # container now has its OWN network namespace, on the stack's own Compose network(s), so the host's interfaces are invisible
+  # to it. The tests keep the exact origins they receive (QA_FRONT_URL, QA_BACK_URL, QA_MAIL_API_URL, http://127.0.0.1:<port>,
+  # which the application's own configuration and its CORS rules name): inside the container a small forwarder listens on
+  # 127.0.0.1:<the same port> and relays to the container that publishes that host port, by its Docker DNS name and its
+  # container port. The stack's ports are published on the host's loopback in general (127.0.0.1:<port>:<port>), which the
+  # host gateway of a bridge cannot reach, so the forwarder goes through the Compose network, never through the host.
+  # The forwarder is Perl (APPLICATION_QA_BROWSER_FORWARDER), which every Playwright image ships (perl-base of Ubuntu, with
+  # IO::Socket and IO::Select), so nothing is downloaded or installed. qa_browser_target prints "<host port>=<container>:<container
+  # port>" for a URL of the stack, and fails, naming the URL, when no container of the stack publishes that port.
+  APPLICATION_QA_BROWSER_NET: |
+    qa_browser_target() {
+      case "$1" in
+        http://127.0.0.1:[0-9]*) ;;
+        *) echo "The browser tests reach the stack on http://127.0.0.1:<port> only: '$1' cannot be forwarded into their own network." >&2; return 1 ;;
+      esac
+      QA_BT_PORT="${1##*:}"
+      case "$QA_BT_PORT" in *[!0-9]*) echo "The URL $1 has no numeric port." >&2; return 1 ;; esac
+      for QA_BT_C in $(docker ps --filter "label=com.docker.compose.project=$STACK" --format '{{.Names}}'); do
+        QA_BT_CP="$(docker port "$QA_BT_C" 2>/dev/null | sed -n "s#^\([0-9][0-9]*\)/tcp -> .*:$QA_BT_PORT\$#\1#p" | head -n 1)"
+        if test -n "$QA_BT_CP"; then echo "$QA_BT_PORT=$QA_BT_C:$QA_BT_CP"; return 0; fi
+      done
+      echo "No container of the stack $STACK publishes the host port $QA_BT_PORT of $1: the browser tests, which run in their own network, could not reach it." >&2
+      return 1
+    }
+  APPLICATION_QA_BROWSER_FORWARDER: |
+    use strict;
+    use warnings;
+    use IO::Socket::INET;
+    use IO::Select;
+    my (%to, $sel);
+    $sel = IO::Select->new;
+    for my $arg (@ARGV) {
+      my ($port, $target) = $arg =~ /^(\d+)=(\S+:\d+)$/ or die "forwarder: bad argument $arg\n";
+      my $l = IO::Socket::INET->new(LocalAddr => '127.0.0.1', LocalPort => $port, Listen => 128, ReuseAddr => 1)
+        or die "forwarder: cannot listen on 127.0.0.1:$port: $!\n";
+      $to{fileno $l} = $target;
+      $sel->add($l);
+      print "forwarder: 127.0.0.1:$port -> $target\n";
+    }
+    $| = 1;
+    my $pid = fork;
+    die "forwarder: cannot fork: $!\n" unless defined $pid;
+    exit 0 if $pid;
+    $SIG{CHLD} = 'IGNORE';
+    $SIG{PIPE} = 'IGNORE';
+    while (1) {
+      for my $l ($sel->can_read) {
+        my $c = $l->accept or next;
+        my $kid = fork;
+        if (defined $kid && $kid == 0) { relay($c, $to{fileno $l}); exit 0 }
+        close $c;
+      }
+    }
+    sub relay {
+      my ($c, $target) = @_;
+      my $u = IO::Socket::INET->new(PeerAddr => $target, Timeout => 10) or exit 1;
+      my %peer = (fileno($c) => $u, fileno($u) => $c);
+      my $s = IO::Select->new($c, $u);
+      while ($s->count) {
+        for my $f ($s->can_read) {
+          my $o = $peer{fileno $f};
+          my $n = sysread($f, my $buf, 65536);
+          if (!$n) { $s->remove($f); shutdown($o, 1); next }
+          for (my $off = 0; $off < $n;) {
+            my $w = syswrite($o, $buf, $n - $off, $off);
+            exit 0 unless defined $w;
+            $off += $w;
+          }
+        }
+      }
+    }
+  # Recette lot 25: when the browser tests fail, the stack is destroyed by the next stages, so what explains the failure is
+  # kept first, by the E2E step itself: the traces, screenshots, videos and result files the tests left in the sealed source
+  # (.e2e-results, playwright-report, test-results, trace*.zip; the sealed source is a fresh extraction of the CI payload and .e2e-results was emptied before the run) are copied to
+  # qa-e2e-evidence of the workspace, which the teardown keeps, and listed with their sizes; the last 300 log lines of the
+  # stack's front and back containers and of the mail catcher follow, under `>>>` headers. Logs only: the containers'
+  # environment is never read (no `docker inspect`), because it holds the secrets of the stack. A failure of this function
+  # never changes the status of the step. $1 is the sealed source; E2E_STATUS and QA_MAIL_CATCHER are set by the step.
+  APPLICATION_QA_E2E_EVIDENCE: |
+    qa_e2e_evidence() {
+      QA_EV_SRC="$1"
+      QA_EV_DIR="$WORKSPACE/qa-e2e-evidence"
+      echo ">>> The browser tests failed (status $E2E_STATUS): evidence kept before the stack is destroyed."
+      rm -rf "$QA_EV_DIR"
+      mkdir -p "$QA_EV_DIR"
+      QA_EV_FILES="$(cd "$QA_EV_SRC" && find . \( -name node_modules -o -name .git \) -prune -o -type f \
+        \( -path '*/.e2e-results/*' -o -path '*/playwright-report/*' -o -path '*/test-results/*' -o -name 'trace*.zip' \) -print | sort)"
+      if test -z "$QA_EV_FILES"; then
+        echo ">>> Evidence files: the browser tests left no result, trace, screenshot or video in the sealed source."
+      else
+        echo ">>> Evidence files, copied to $QA_EV_DIR (a file over 50 MB is listed and not copied):"
+        printf '%s\n' "$QA_EV_FILES" | while IFS= read -r QA_EV_F; do
+          QA_EV_SIZE="$(wc -c < "$QA_EV_SRC/$QA_EV_F")"
+          if test "$QA_EV_SIZE" -gt 52428800; then echo "    $QA_EV_F ($QA_EV_SIZE bytes) not copied"; continue; fi
+          mkdir -p "$QA_EV_DIR/$(dirname "$QA_EV_F")"
+          cp "$QA_EV_SRC/$QA_EV_F" "$QA_EV_DIR/$QA_EV_F"
+          echo "    $QA_EV_F ($QA_EV_SIZE bytes)"
+        done
+      fi
+      echo ">>> Containers of the stack $STACK"
+      docker ps -a --filter "label=com.docker.compose.project=$STACK" --format 'table {{.Names}}\t{{.Status}}\t{{.Ports}}' 2>&1 || echo "(diagnostic unavailable, exit $?)" >&2
+      QA_EV_SEEN=" "
+      for QA_EV_URL in "$QA_FRONT_URL" "$QA_BACK_URL"; do
+        test -n "$QA_EV_URL" || continue
+        QA_EV_TARGET="$(qa_browser_target "$QA_EV_URL" 2>/dev/null)" || { echo ">>> No container of the stack publishes $QA_EV_URL: no log to show for it."; continue; }
+        QA_EV_C="${QA_EV_TARGET#*=}"; QA_EV_C="${QA_EV_C%:*}"
+        case "$QA_EV_SEEN" in *" $QA_EV_C "*) continue ;; esac
+        QA_EV_SEEN="$QA_EV_SEEN$QA_EV_C "
+        echo ">>> docker logs --tail 300 $QA_EV_C (for $QA_EV_URL)"
+        docker logs --tail 300 "$QA_EV_C" 2>&1 || echo ">>> The logs of $QA_EV_C are not available."
+      done
+      echo ">>> docker logs --tail 300 $QA_MAIL_CATCHER (mail catcher)"
+      docker logs --tail 300 "$QA_MAIL_CATCHER" 2>&1 || echo ">>> The logs of $QA_MAIL_CATCHER are not available."
+    }
+  # R-46 in the QA (ikeiros-qa run 4908): "Deploy V on the baseline database" carries V-1's data to V the way the production
+  # deployment does when V's Compose file moves the database to a newer PostgreSQL major and a new data volume. Without it,
+  # Compose created V's new volume empty and recreated only the database service: V's back, its configuration unchanged,
+  # kept running from V-1's start (it migrates only at its own start), and V served an empty database (42P01). The variable
+  # below is the production one word for word (application-deploy-prod-core and application-release-fast hold the same
+  # text): copy any change of it to the three templates. It is run with the same inputs and actions as the production
+  # replacement (plan, upgrade, then confirm, or rollback when `up` fails): the other containers of the stack are stopped
+  # before the dump and started again by `up` once the database holds the restored data, so V's back migrates that data at
+  # its start. The copy and the state stay in the workspace (.qa-postgres-upgrades, .qa-postgres-upgrade-state), owner-only,
+  # and the teardown removes them with the stack. A project sets the variable empty to turn it off (the run then warns).
+  APPLICATION_POSTGRES_UPGRADE_COMMANDS: |
+    set -eu
+    unset COMPOSE_FILE
+    ACTION="${PG_UPGRADE_ACTION:-plan}"
+    PROJECT="${PG_UPGRADE_PROJECT:-}"
+    COMPOSE_PATH="${PG_UPGRADE_COMPOSE_FILE:-}"
+    ENV_PATH="${PG_UPGRADE_ENV_FILE:-}"
+    STATE="${PG_UPGRADE_STATE:-}"
+    BACKUP_DIR="${PG_UPGRADE_BACKUP_DIR:-}"
+    PREVIOUS_DIR="${PG_UPGRADE_PREVIOUS_DIR:-}"
+    say() { printf '>>> PostgreSQL upgrade: %s\n' "$*"; }
+    warn() { printf 'WARNING: PostgreSQL upgrade: %s\n' "$*" >&2; }
+    refuse() { printf 'PostgreSQL upgrade refused: %s\n' "$*" >&2; exit 1; }
+    state_get() { if test -n "$STATE" && test -f "$STATE"; then sed -n "s/^$1=//p" "$STATE" | tail -n 1; fi; }
+    state_put() { printf '%s=%s\n' "$1" "$2" >> "$STATE"; }
+    test -n "$PROJECT" || refuse "PG_UPGRADE_PROJECT is empty."
+    test -f "$COMPOSE_PATH" || refuse "the Compose file '$COMPOSE_PATH' does not exist."
+    case "$ACTION" in plan|upgrade|rollback|confirm) ;; *) refuse "unknown action '$ACTION'." ;; esac
+    compose() { docker compose -p "$PROJECT" ${ENV_PATH:+--env-file "$ENV_PATH"} -f "$COMPOSE_PATH" "$@"; }
+    image_env() { docker image inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$1" | sed -n "s/^$2=//p" | head -n 1; }
+    container_env() { docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$1" | sed -n "s/^$2=//p" | head -n 1; }
+    ensure_image() {
+      docker image inspect "$1" >/dev/null 2>&1 || docker pull -q "$1" >/dev/null || refuse "the image $1 cannot be pulled."
+    }
+    # The major an image runs: the PG_MAJOR of the official image (and of the images built on it), else its tag.
+    major_of_image() {
+      M="$(image_env "$1" PG_MAJOR)"
+      if test -z "$M"; then
+        TAG="${1##*/}"; TAG="${TAG%%@*}"
+        case "$TAG" in *:*) TAG="${TAG#*:}"; M="${TAG%%[!0-9]*}" ;; esac
+      fi
+      printf '%s' "$M"
+    }
+    # Of the mounts read on stdin (type|source|target), the one that holds the data directory $1.
+    data_mount() {
+      awk -F'|' -v p="$1" '{ t = $3; sub(/\/$/, "", t); if ((p == t || index(p, t "/") == 1) && length(t) > best) { best = length(t); line = $0 } } END { if (line != "") print line }'
+    }
+    # The PG_VERSION files a volume holds (its database directories excepted), as path|major.
+    volume_versions() {
+      docker run --rm --network none --entrypoint sh -v "$1:/volume:ro" "$2" -c \
+        'find /volume -maxdepth 3 -name PG_VERSION -type f ! -path "*/base/*" | while IFS= read -r f; do printf "%s|%s\n" "${f#/volume}" "$(cat "$f")"; done'
+    }
+    volume_exists() { docker volume inspect "$1" >/dev/null 2>&1; }
+    # Waits until the server of container $1 accepts connections on its loopback (the entrypoint's initialisation
+    # server listens on its socket only, so a ready loopback is the final server).
+    wait_ready() {
+      W=0
+      while test "$W" -lt 90; do
+        test "$(docker inspect -f '{{.State.Running}}' "$1" 2>/dev/null || echo false)" = true || return 1
+        if docker exec "$1" pg_isready -q -h 127.0.0.1 -d postgres -U "$2" >/dev/null 2>&1; then return 0; fi
+        W=$((W + 1))
+        sleep 2
+      done
+      return 1
+    }
+    # The container of service $1 (running or not) and what it serves: its data mount and the major of its data.
+    current_of() {
+      C_ID=""; C_MAJOR=""; C_TYPE=""; C_VOLUME=""; C_DEST=""
+      C_IDS="$(docker ps -aq --no-trunc --filter "label=com.docker.compose.project=$PROJECT" --filter "label=com.docker.compose.service=$1")"
+      test -n "$C_IDS" || return 0
+      test "$(printf '%s\n' "$C_IDS" | wc -l | tr -d ' ')" -eq 1 || refuse "the service $1 has several containers: an upgrade needs exactly one."
+      C_ID="$C_IDS"
+      C_IMAGE="$(docker inspect -f '{{.Config.Image}}' "$C_ID")"
+      C_PGDATA="$(container_env "$C_ID" PGDATA)"
+      C_USER="$(container_env "$C_ID" POSTGRES_USER)"; C_USER="${C_USER:-postgres}"
+      C_LINE="$(docker inspect -f '{{range .Mounts}}{{.Type}}|{{if .Name}}{{.Name}}{{else}}{{.Source}}{{end}}|{{.Destination}}{{println}}{{end}}' "$C_ID" | data_mount "$C_PGDATA")"
+      test -n "$C_LINE" || return 0
+      C_TYPE="${C_LINE%%|*}"; C_REST="${C_LINE#*|}"; C_VOLUME="${C_REST%%|*}"; C_DEST="${C_REST#*|}"
+      # Restarting (crash loop) and Paused containers report Running=true but take no docker exec: their data major
+      # is read from the volume, as for a stopped one, so a deployment meant to repair them is not blocked here.
+      C_STATE="$(docker inspect -f '{{.State.Running}} {{.State.Restarting}} {{.State.Paused}}' "$C_ID")"
+      case "$C_STATE" in
+        "true true "*) say "the database container of service $1 is restarting: its PostgreSQL major is read from its volume." ;;
+        "true "*" true") say "the database container of service $1 is paused: its PostgreSQL major is read from its volume." ;;
+      esac
+      if test "$C_STATE" = "true false false"; then
+        # A data directory without PG_VERSION holds no cluster yet; on a healthy running container a failing docker
+        # exec stops the step instead of passing for "no database" (that path would start the target image on an
+        # empty volume).
+        C_MAJOR="$(docker exec "$C_ID" sh -c 'if test -f "$1"; then cat "$1"; fi' sh "$C_PGDATA/PG_VERSION")"
+      else
+        C_MAJOR="$(docker run --rm --network none --entrypoint sh -v "$C_VOLUME:$C_DEST:ro" "$C_IMAGE" -c 'if test -f "$1"; then cat "$1"; fi' sh "$C_PGDATA/PG_VERSION")"
+      fi
+    }
+
+    # ── rollback and confirm: read what the upgrade of this run recorded ──
+    rollback() {
+      R_SVC="$(state_get SERVICE)"; R_OLD="$(state_get OLD_CONTAINER)"; R_USER="$(state_get DB_USER)"
+      R_OLD_VOLUME="$(state_get OLD_VOLUME)"; R_NEW_VOLUME="$(state_get NEW_VOLUME)"; R_BACKUP="$(state_get BACKUP_FILE)"
+      R_TEMP="$(state_get TEMP_CONTAINER)"
+      if test -n "$R_TEMP" && docker container inspect "$R_TEMP" >/dev/null 2>&1; then docker rm -f "$R_TEMP" >/dev/null || warn "the restore container $R_TEMP could not be removed (its error is above)."; fi
+      R_BACK=0
+      if test -n "$R_OLD" && docker container inspect "$R_OLD" >/dev/null 2>&1; then
+        say "rollback: restarting the old database container on its untouched volume $R_OLD_VOLUME"
+        if docker start "$R_OLD" >/dev/null && wait_ready "$R_OLD" "$R_USER"; then R_BACK=1; fi
+      elif test -n "$PREVIOUS_DIR" && test -f "$PREVIOUS_DIR/$COMPOSE_PATH"; then
+        say "rollback: putting the service $R_SVC back with the previous release's Compose file (old image, old volume $R_OLD_VOLUME)"
+        if (cd "$PREVIOUS_DIR" && docker compose -p "$PROJECT" ${ENV_PATH:+--env-file "$ENV_PATH"} -f "$COMPOSE_PATH" up -d --no-deps --wait "$R_SVC"); then
+          current_of "$R_SVC"
+          if test "$C_VOLUME" = "$R_OLD_VOLUME"; then R_BACK=1; fi
+        fi
+      fi
+      if test "$1" = before-up; then
+        for R_APP in $(state_get APP_CONTAINERS); do docker start "$R_APP" >/dev/null 2>&1 || warn "the container $R_APP could not be restarted."; done
+        if test "$(state_get CREATED_NEW_VOLUME)" = 1 && test -n "$R_NEW_VOLUME" && test "$R_NEW_VOLUME" != "$R_OLD_VOLUME" \
+          && volume_exists "$R_NEW_VOLUME" && test -z "$(docker ps -aq --filter "volume=$R_NEW_VOLUME")"; then
+          docker volume rm "$R_NEW_VOLUME" >/dev/null && say "rollback: removed the volume $R_NEW_VOLUME this run created (it only held the restored copy)."
+        fi
+      elif test -n "$R_NEW_VOLUME" && volume_exists "$R_NEW_VOLUME"; then
+        say "rollback: the new volume $R_NEW_VOLUME is kept (the application may have written to it); the next deployment refuses until it is removed by hand (docker volume rm $R_NEW_VOLUME) once checked."
+      fi
+      say "kept on this server, never deleted by the pipeline: the old volume $R_OLD_VOLUME (untouched) and the copy $R_BACKUP (owner-only)."
+      if test "$R_BACK" = 1; then
+        say "rollback: the database is back on its old volume $R_OLD_VOLUME."
+      else
+        printf 'PostgreSQL upgrade: the old database could not be restarted automatically: start the service %s again on the volume %s (previous release, old image).\n' "$R_SVC" "$R_OLD_VOLUME" >&2
+        return 1
+      fi
+    }
+    if test "$ACTION" = rollback; then
+      test -f "$STATE" || refuse "no upgrade state to roll back ($STATE)."
+      rollback after-up
+      exit $?
+    fi
+    if test "$ACTION" = confirm; then
+      test -f "$STATE" || refuse "no upgrade state to confirm ($STATE)."
+      current_of "$(state_get SERVICE)"
+      if test "$C_VOLUME" != "$(state_get NEW_VOLUME)" || test "$C_MAJOR" != "$(state_get NEW_MAJOR)"; then
+        printf 'PostgreSQL upgrade failed at step confirm: the service runs PostgreSQL %s on the volume %s, not %s on %s.\n' \
+          "${C_MAJOR:-?}" "${C_VOLUME:-?}" "$(state_get NEW_MAJOR)" "$(state_get NEW_VOLUME)" >&2
+        rollback after-up || warn "the automatic rollback did not complete (its messages are above)."
+        exit 1
+      fi
+      say "done: the service $(state_get SERVICE) runs PostgreSQL $C_MAJOR on the volume $C_VOLUME."
+      say "kept on this server, never deleted by the pipeline: the old volume $(state_get OLD_VOLUME) (PostgreSQL $(state_get OLD_MAJOR) data, untouched) and the copy $(state_get BACKUP_FILE) (owner-only)."
+      exit 0
+    fi
+
+    # ── plan: what the Compose file asks of each PostgreSQL service ──
+    CONFIG="$(compose config)" || refuse "the Compose file $COMPOSE_PATH does not resolve (docker compose config failed)."
+    PARSED="$(printf '%s\n' "$CONFIG" | awk -v q="'" '
+      function unq(v) {
+        sub(/^[ \t]+/, "", v); sub(/[ \t]+$/, "", v)
+        if (length(v) >= 2 && (substr(v, 1, 1) == "\"" || substr(v, 1, 1) == q) && substr(v, length(v), 1) == substr(v, 1, 1)) v = substr(v, 2, length(v) - 2)
+        return v
+      }
+      function value(s) { sub(/^[^:]*:/, "", s); return unq(s) }
+      function flush() { if (msvc != "" && mtarget != "") print "mount|" msvc "|" mtype "|" msource "|" mtarget; msvc = ""; mtype = ""; msource = ""; mtarget = "" }
+      {
+        match($0, /^ */); ind = RLENGTH; body = substr($0, ind + 1)
+        if (body == "" || substr(body, 1, 1) == "#") next
+        if (ind == 0) { flush(); top = body; sub(/:.*/, "", top); next }
+        if (top == "services") {
+          if (ind == 2) { flush(); svc = body; sub(/:.*/, "", svc); sect = ""; next }
+          if (ind == 4) { flush(); sect = body; sub(/:.*/, "", sect); if (sect == "image") print "image|" svc "|" value(body); next }
+          if (sect == "environment" && ind == 6 && body ~ /^PGDATA:/) { print "pgdata|" svc "|" value(body); next }
+          if (sect == "volumes" && (ind == 6 || ind == 8)) {
+            if (ind == 6 && substr(body, 1, 2) == "- ") { flush(); msvc = svc; body = substr(body, 3) }
+            if (body ~ /^type:/) mtype = value(body)
+            else if (body ~ /^source:/) msource = value(body)
+            else if (body ~ /^target:/) mtarget = value(body)
+          }
+          next
+        }
+        if (top == "volumes") {
+          if (ind == 2) { vkey = body; sub(/:.*/, "", vkey); next }
+          if (ind == 4 && body ~ /^name:/) print "volume|" vkey "|" value(body)
+        }
+      }
+      END { flush() }')"
+    field() { printf '%s\n' "$PARSED" | awk -F'|' -v k="$1" -v s="$2" '$1 == k && $2 == s { print $3; exit }'; }
+    if test -n "${POSTGRES_UPGRADE_SERVICE:-}"; then
+      SERVICES="$POSTGRES_UPGRADE_SERVICE"
+    else
+      SERVICES="$(printf '%s\n' "$PARSED" | awk -F'|' '$1 == "image" && $3 ~ /(^|\/)postgres(:|@|$)/ { print $2 }')"
+    fi
+    # The target of service $1: its image, major, data directory and the volume that holds it.
+    target_of() {
+      T_IMAGE="$(field image "$1")"
+      test -n "$T_IMAGE" || refuse "the service $1 of $COMPOSE_PATH names no image."
+      ensure_image "$T_IMAGE"
+      T_MAJOR="$(major_of_image "$T_IMAGE")"
+      test -n "$T_MAJOR" || refuse "the PostgreSQL major of $T_IMAGE (service $1) cannot be read: name an explicit tag, such as postgres:19-alpine."
+      T_PGDATA="$(field pgdata "$1")"
+      if test -z "$T_PGDATA"; then T_PGDATA="$(image_env "$T_IMAGE" PGDATA)"; fi
+      T_LINE="$(printf '%s\n' "$PARSED" | awk -F'|' -v s="$1" '$1 == "mount" && $2 == s { print $3 "|" $4 "|" $5 }' | data_mount "$T_PGDATA")"
+      T_TYPE="${T_LINE%%|*}"; T_REST="${T_LINE#*|}"; T_SOURCE="${T_REST%%|*}"; T_DEST="${T_REST#*|}"; T_DEST="${T_DEST%/}"
+      T_VOLUME=""
+      if test -n "$T_LINE" && test "$T_TYPE" = volume; then
+        T_VOLUME="$(field volume "$T_SOURCE")"
+        T_VOLUME="${T_VOLUME:-${PROJECT}_$T_SOURCE}"
+      fi
+    }
+    # The major of the data the target volume already holds at the target data directory, and any other cluster in it.
+    target_holds() {
+      T_HELD=""; T_OTHER=""
+      if test -n "$T_VOLUME" && volume_exists "$T_VOLUME"; then
+        T_VERSIONS="$(volume_versions "$T_VOLUME" "$T_IMAGE")"
+        T_HELD="$(printf '%s\n' "$T_VERSIONS" | awk -F'|' -v p="${T_PGDATA#"$T_DEST"}/PG_VERSION" '$1 == p { print $2; exit }')"
+        T_OTHER="$(printf '%s\n' "$T_VERSIONS" | awk -F'|' -v p="${T_PGDATA#"$T_DEST"}/PG_VERSION" 'NF == 2 && $1 != p { print "PostgreSQL " $2 " at " $1; exit }')"
+      fi
+    }
+    UPGRADE_SERVICE=""
+    for SVC in $SERVICES; do
+      target_of "$SVC"
+      current_of "$SVC"
+      if test -z "$C_ID" || test -z "$C_MAJOR"; then
+        # No database yet (first deployment): nothing to upgrade, unless the target volume already holds a cluster the
+        # target image would not start on, or would start beside, empty.
+        target_holds
+        if test -n "$T_HELD" && test "$T_HELD" != "$T_MAJOR"; then
+          refuse "the volume $T_VOLUME of service $SVC holds PostgreSQL $T_HELD data but no running container of it: the upgrade to $T_MAJOR dumps the running database, so deploy the release that runs PostgreSQL $T_HELD first."
+        fi
+        if test -z "$T_HELD" && test -n "$T_OTHER"; then
+          refuse "the volume $T_VOLUME of service $SVC holds $T_OTHER, while $T_IMAGE would start an empty cluster at $T_PGDATA: name a new volume for PostgreSQL $T_MAJOR in the Compose file, with the running database, to upgrade it."
+        fi
+        continue
+      fi
+      if test "$C_MAJOR" = "$T_MAJOR"; then
+        if test "$C_TYPE" = volume && test "$T_TYPE" = volume && test "$C_VOLUME" != "$T_VOLUME"; then
+          target_holds
+          test "$T_HELD" = "$T_MAJOR" || refuse "the Compose file moves the database of service $SVC from the volume $C_VOLUME to $T_VOLUME while its PostgreSQL major stays $T_MAJOR: it would start empty. Keep the volume $C_VOLUME (only a major upgrade moves the data to a new volume)."
+        fi
+        say "service $SVC: PostgreSQL $C_MAJOR data, image $T_IMAGE: no major change."
+        continue
+      fi
+      test "$T_MAJOR" -gt "$C_MAJOR" || refuse "the service $SVC holds PostgreSQL $C_MAJOR data and the Compose file names $T_IMAGE (PostgreSQL $T_MAJOR): a major is never downgraded."
+      test -z "$UPGRADE_SERVICE" || refuse "the Compose file moves the services $UPGRADE_SERVICE and $SVC to a newer major: upgrade them one release at a time."
+      test -n "$T_LINE" || refuse "the data directory $T_PGDATA of $T_IMAGE is on no volume of the service $SVC: mount a named volume that holds it."
+      test "$T_TYPE" = volume || refuse "the data of PostgreSQL $T_MAJOR (service $SVC) must be on a named volume, not a $T_TYPE mount."
+      if test "$C_TYPE" = volume && test "$C_VOLUME" = "$T_VOLUME"; then
+        refuse "the service $SVC moves from PostgreSQL $C_MAJOR to $T_MAJOR on the same volume $T_VOLUME: give PostgreSQL $T_MAJOR a new volume in the Compose file (convention: ${T_VOLUME}-pg$T_MAJOR, for example the volume key ${T_SOURCE}-pg$T_MAJOR, or its pinned name), the old one stays untouched as the way back."
+      fi
+      target_holds
+      if test -n "$T_HELD" || test -n "$T_OTHER"; then
+        refuse "the new volume $T_VOLUME already holds PostgreSQL data (${T_HELD:+PostgreSQL $T_HELD at $T_PGDATA}${T_OTHER}), from an earlier attempt or another use. It is kept: remove it by hand once checked (docker volume rm $T_VOLUME), or name another volume."
+      fi
+      UPGRADE_SERVICE="$SVC"
+      say "service $SVC: PostgreSQL $C_MAJOR data on $C_VOLUME, the Compose file names $T_IMAGE on the new volume $T_VOLUME: this deployment upgrades it."
+    done
+    if test -z "$UPGRADE_SERVICE"; then exit 0; fi
+    if test "$ACTION" = plan; then exit 10; fi
+
+    # ── upgrade ──
+    SVC="$UPGRADE_SERVICE"
+    target_of "$SVC"
+    current_of "$SVC"
+    test -n "$STATE" || refuse "PG_UPGRADE_STATE is empty."
+    test -n "$BACKUP_DIR" || refuse "PG_UPGRADE_BACKUP_DIR is empty."
+    case "$BACKUP_DIR" in /*) ;; *) refuse "PG_UPGRADE_BACKUP_DIR must be an absolute path: $BACKUP_DIR" ;; esac
+    umask 077
+    mkdir -p "$BACKUP_DIR"
+    chmod 700 "$BACKUP_DIR"
+    : > "$STATE"
+    STEP="preflight"
+    STARTED=0
+    WORK="$(mktemp -d "$BACKUP_DIR/.work.XXXXXX")"
+    on_exit() {
+      RC=$?
+      case "$WORK" in "$BACKUP_DIR"/.work.*) rm -rf -- "$WORK" ;; esac
+      if test "$RC" != 0 && test "$STARTED" = 1; then
+        printf 'PostgreSQL upgrade failed at step %s: the old database is restarted on its untouched volume.\n' "$STEP" >&2
+        rollback before-up || warn "the automatic rollback did not complete (its messages are above)."
+      fi
+      exit "$RC"
+    }
+    trap on_exit EXIT
+    fail_step() { printf 'PostgreSQL upgrade failed at step %s: %s\n' "$STEP" "$*" >&2; exit 1; }
+    STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
+    BASE="$BACKUP_DIR/$PROJECT-$SVC-pg$C_MAJOR-to-pg$T_MAJOR-$STAMP"
+    BACKUP_FILE="$BASE.sql"
+    TEMP_NAME="$PROJECT-$SVC-pg$T_MAJOR-upgrade"
+    state_put SERVICE "$SVC"; state_put OLD_CONTAINER "$C_ID"; state_put OLD_VOLUME "$C_VOLUME"; state_put OLD_MAJOR "$C_MAJOR"
+    state_put NEW_VOLUME "$T_VOLUME"; state_put NEW_MAJOR "$T_MAJOR"; state_put DB_USER "$C_USER"; state_put BACKUP_FILE "$BACKUP_FILE"
+    STARTED=1
+    if test "$(docker inspect -f '{{.State.Running}}' "$C_ID")" != true; then
+      say "starting the stopped PostgreSQL $C_MAJOR container to dump it"
+      docker start "$C_ID" >/dev/null || fail_step "the old database container does not start."
+    fi
+    wait_ready "$C_ID" "$C_USER" || fail_step "the old database does not accept connections."
+    # The new major's client is preferred (the PostgreSQL documentation dumps with the newer pg_dumpall); it reaches the
+    # old server on the loopback of its container. The old client, inside the container, is the fallback.
+    OLD_MODE=exec
+    if test "$(docker run --rm --network "container:$C_ID" -e PGUSER="$C_USER" "$T_IMAGE" psql -h 127.0.0.1 -d postgres -X -At -c 'SELECT 1' </dev/null 2>/dev/null)" = 1; then OLD_MODE=client; fi
+    old_sql() {
+      DB="$1"; shift
+      if test "$OLD_MODE" = client; then
+        docker run --rm -i --network "container:$C_ID" -e PGUSER="$C_USER" "$T_IMAGE" psql -h 127.0.0.1 -X -q -At -v ON_ERROR_STOP=1 -d "$DB" "$@"
+      else
+        docker exec -i "$C_ID" psql -X -q -At -v ON_ERROR_STOP=1 -U "$C_USER" -d "$DB" "$@"
+      fi
+    }
+    new_sql() { DB="$1"; shift; docker exec -i "$TEMP_NAME" psql -X -q -At -v ON_ERROR_STOP=1 -U "$C_USER" -d "$DB" "$@"; }
+    # What must be identical once restored: the roles, then per database the row count of every table, the sequences,
+    # the number of objects of each kind and the extensions.
+    record() {
+      echo "# roles"
+      "$1" postgres -c "SELECT rolname FROM pg_roles WHERE rolname !~ '^pg_' ORDER BY 1" </dev/null || return 1
+      R_DBS="$("$1" postgres -c "SELECT datname FROM pg_database WHERE datallowconn AND NOT datistemplate ORDER BY 1" </dev/null)" || return 1
+      R_IFS="$IFS"; IFS='
+    '
+      for R_DB in $R_DBS; do
+        IFS="$R_IFS"
+        echo "# database $R_DB"
+        R_COUNTS="$("$1" "$R_DB" -c "SELECT format('SELECT %L || ''|'' || count(*) FROM %I.%I;', n.nspname || '.' || c.relname, n.nspname, c.relname) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE c.relkind = 'r' AND n.nspname NOT IN ('pg_catalog', 'information_schema') AND n.nspname !~ '^pg_toast' ORDER BY 1" </dev/null)" || return 1
+        if test -n "$R_COUNTS"; then printf '%s\n' "$R_COUNTS" | "$1" "$R_DB" -f - || return 1; fi
+        "$1" "$R_DB" -c "SELECT 'sequence ' || schemaname || '.' || sequencename || '|' || coalesce(last_value::text, 'unset') FROM pg_sequences ORDER BY 1" </dev/null || return 1
+        "$1" "$R_DB" -c "SELECT 'objects ' || c.relkind::text || '|' || count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname NOT IN ('pg_catalog', 'information_schema') AND n.nspname !~ '^pg_toast' AND c.relkind IN ('r', 'p', 'v', 'm', 'S', 'i') GROUP BY c.relkind ORDER BY 1" </dev/null || return 1
+        "$1" "$R_DB" -c "SELECT 'extension ' || extname FROM pg_extension ORDER BY 1" </dev/null || return 1
+      done
+      IFS="$R_IFS"
+    }
+    DB_KB="$(old_sql postgres -c "SELECT (sum(pg_database_size(datname)) / 1024)::bigint FROM pg_database" </dev/null)" || fail_step "the size of the old database cannot be read."
+    NEED_KB=$((DB_KB + DB_KB / 5 + 65536))
+    BACKUP_FS="$(df -Pk "$BACKUP_DIR" | awk 'NR == 2 { print $1 }')"; BACKUP_FREE="$(df -Pk "$BACKUP_DIR" | awk 'NR == 2 { print $4 }')"
+    DOCKER_ROOT="$(docker info -f '{{.DockerRootDir}}')" || fail_step "the Docker daemon does not report its data directory (docker info failed)."
+    if test -n "$DOCKER_ROOT" && df -Pk "$DOCKER_ROOT" >/dev/null 2>&1; then
+      DOCKER_FS="$(df -Pk "$DOCKER_ROOT" | awk 'NR == 2 { print $1 }')"; DOCKER_FREE="$(df -Pk "$DOCKER_ROOT" | awk 'NR == 2 { print $4 }')"
+      if test "$DOCKER_FS" = "$BACKUP_FS"; then
+        test "$BACKUP_FREE" -ge $((NEED_KB * 2)) || fail_step "$BACKUP_FREE KiB free for the copy and the new volume, $((NEED_KB * 2)) KiB needed (the databases take $DB_KB KiB)."
+      else
+        test "$BACKUP_FREE" -ge "$NEED_KB" || fail_step "$BACKUP_FREE KiB free in $BACKUP_DIR for the copy, $NEED_KB KiB needed."
+        test "$DOCKER_FREE" -ge "$NEED_KB" || fail_step "$DOCKER_FREE KiB free in $DOCKER_ROOT for the new volume, $NEED_KB KiB needed."
+      fi
+    else
+      warn "the Docker data directory is not readable from here: only the space for the copy is checked."
+      test "$BACKUP_FREE" -ge "$NEED_KB" || fail_step "$BACKUP_FREE KiB free in $BACKUP_DIR for the copy, $NEED_KB KiB needed."
+    fi
+    say "PostgreSQL $C_MAJOR -> $T_MAJOR for service $SVC: $DB_KB KiB of data, dumped with the PostgreSQL $([ "$OLD_MODE" = client ] && echo "$T_MAJOR" || echo "$C_MAJOR") client."
+
+    STEP="stop the application"
+    APPS="$(docker ps -q --no-trunc --filter "label=com.docker.compose.project=$PROJECT" | grep -v -x -F "$C_ID" || [ $? -eq 1 ])"
+    state_put APP_CONTAINERS "$(printf '%s\n' "$APPS" | tr '\n' ' ')"
+    if test -n "$APPS"; then
+      say "stopping the $(printf '%s\n' "$APPS" | wc -l | tr -d ' ') other container(s) of $PROJECT so nothing writes during the copy"
+      printf '%s\n' "$APPS" | xargs docker stop -t 60 >/dev/null || fail_step "the application containers do not stop."
+    fi
+
+    STEP="dump"
+    if test "$OLD_MODE" = client; then
+      docker run --rm --network "container:$C_ID" -e PGUSER="$C_USER" "$T_IMAGE" pg_dumpall -h 127.0.0.1 -l postgres </dev/null >"$BACKUP_FILE" 2>"$WORK/dump.err" \
+        || fail_step "pg_dumpall failed: $(head -n 3 "$WORK/dump.err" | cut -c1-200)"
+    else
+      docker exec "$C_ID" pg_dumpall -U "$C_USER" -l postgres </dev/null >"$BACKUP_FILE" 2>"$WORK/dump.err" \
+        || fail_step "pg_dumpall failed: $(head -n 3 "$WORK/dump.err" | cut -c1-200)"
+    fi
+    chmod 600 "$BACKUP_FILE"
+    test -s "$BACKUP_FILE" || fail_step "the copy is empty."
+    tail -n 5 "$BACKUP_FILE" | grep -q 'PostgreSQL database cluster dump complete' || fail_step "the copy does not end with the completion mark of pg_dumpall: it is incomplete."
+    record old_sql >"$BASE.old-record" || fail_step "the record of the old database could not be taken."
+    say "copy complete: $(wc -c <"$BACKUP_FILE" | tr -d ' ') bytes, $(grep -c '|' "$BASE.old-record") counted lines in the record."
+
+    STEP="stop the old database"
+    docker stop -t 120 "$C_ID" >/dev/null || fail_step "the old database container does not stop."
+
+    STEP="create the new volume"
+    if volume_exists "$T_VOLUME"; then
+      state_put CREATED_NEW_VOLUME 0
+    else
+      docker volume create --label "com.docker.compose.project=$PROJECT" --label "com.docker.compose.volume=$T_SOURCE" "$T_VOLUME" >/dev/null \
+        || fail_step "the volume $T_VOLUME cannot be created."
+      state_put CREATED_NEW_VOLUME 1
+    fi
+
+    STEP="start PostgreSQL $T_MAJOR on the new volume"
+    if docker container inspect "$TEMP_NAME" >/dev/null 2>&1; then docker rm -f "$TEMP_NAME" >/dev/null; fi
+    # A throwaway password initialises the cluster with the same host authentication as production; the restore then
+    # puts back every role with its own password hash.
+    {
+      printf 'POSTGRES_USER=%s\n' "$C_USER"
+      printf 'POSTGRES_PASSWORD=%s\n' "$(od -An -tx1 -N24 /dev/urandom | tr -d ' \n')"
+      printf 'POSTGRES_DB=postgres\n'
+      printf 'PGDATA=%s\n' "$T_PGDATA"
+      C_AUTH="$(container_env "$C_ID" POSTGRES_HOST_AUTH_METHOD)"; if test -n "$C_AUTH"; then printf 'POSTGRES_HOST_AUTH_METHOD=%s\n' "$C_AUTH"; fi
+      C_INITDB="$(container_env "$C_ID" POSTGRES_INITDB_ARGS)"; if test -n "$C_INITDB"; then printf 'POSTGRES_INITDB_ARGS=%s\n' "$C_INITDB"; fi
+    } >"$WORK/server.env"
+    state_put TEMP_CONTAINER "$TEMP_NAME"
+    docker run -d --name "$TEMP_NAME" --network none --env-file "$WORK/server.env" -v "$T_VOLUME:$T_DEST" "$T_IMAGE" >/dev/null \
+      || fail_step "the PostgreSQL $T_MAJOR container does not start."
+    if ! wait_ready "$TEMP_NAME" "$C_USER"; then
+      docker logs --tail 20 "$TEMP_NAME" >&2 2>&1 || echo "(diagnostic unavailable, exit $?)" >&2
+      fail_step "PostgreSQL $T_MAJOR does not accept connections on the new volume."
+    fi
+
+    STEP="restore"
+    docker exec -i "$TEMP_NAME" psql -X -q -U "$C_USER" -d postgres -f - <"$BACKUP_FILE" >/dev/null 2>"$WORK/restore.err" \
+      || fail_step "psql ended with an error: $(grep -v '^CONTEXT' "$WORK/restore.err" | head -n 3 | cut -c1-200)"
+    UNEXPECTED="$(grep 'ERROR:' "$WORK/restore.err" | grep -v -F "ERROR:  role \"$C_USER\" already exists" || [ $? -eq 1 ])"
+    if test -n "$UNEXPECTED"; then
+      fail_step "$(printf '%s\n' "$UNEXPECTED" | wc -l | tr -d ' ') error(s) during the restore, the first: $(printf '%s\n' "$UNEXPECTED" | head -n 3 | cut -c1-200)"
+    fi
+    docker exec "$TEMP_NAME" vacuumdb -q -U "$C_USER" --all --analyze-only >/dev/null 2>&1 || warn "the statistics of the new cluster could not be computed (ANALYZE): run it after the deployment."
+
+    STEP="verify"
+    record new_sql >"$BASE.new-record" || fail_step "the record of the new database could not be taken."
+    if ! cmp -s "$BASE.old-record" "$BASE.new-record"; then
+      diff "$BASE.old-record" "$BASE.new-record" | head -n 20 >&2
+      fail_step "the restored database differs from the old one (record lines above: table|rows)."
+    fi
+    say "verified: $(grep -c '|' "$BASE.new-record") counted lines identical (roles, every table's row count, sequences, objects, extensions)."
+
+    STEP="stop the restore container"
+    docker stop -t 120 "$TEMP_NAME" >/dev/null || fail_step "the PostgreSQL $T_MAJOR restore container does not stop cleanly."
+    docker rm "$TEMP_NAME" >/dev/null || warn "the stopped restore container $TEMP_NAME could not be removed; the next upgrade removes it."
+    state_put TEMP_CONTAINER ""
+    STARTED=0
+    say "the new volume $T_VOLUME holds the restored PostgreSQL $T_MAJOR cluster; the deployment now starts the service on it."
+    say "kept on this server, never deleted by the pipeline: the old volume $C_VOLUME (PostgreSQL $C_MAJOR data, untouched) and the copy $BACKUP_FILE (owner-only), with its records $BASE.old-record and $BASE.new-record."
+  QA_PORT: "$(BUILD_RUN_PORT)"
+  # Hosts are formulas over the library entries, so a domain is written once (ADR-043). The QA domain may be
+  # empty: the disposable stack is reached on the runner's loopback.
+  APP_HOST: "$(HOST_PREFIX:-)$(APP_SUBDOMAIN:suffix=.)$(DOMAIN:-)"
+  API_HOST: "$(HOST_PREFIX:-)$(API_SUBDOMAIN:suffix=.)$(DOMAIN:-)"
+  PUBLIC_APP_URL: "https://$(APP_HOST)"
+  PUBLIC_API_URL: "https://$(API_HOST)"
+
+# Recette R3-67: the QA identity and secrets, named like the platform's own (`<project>.share`,
+# `<project>.qa` libraries, `<project>.qa` Vault): `${{ project.slug }}` is the project's slug, so the setup
+# wizard creates them in the project under the name its runs read.
+vaults:
+  - "${{ project.slug }}.qa"
+variable_libraries:
+  - "${{ project.slug }}.share"
+  - "${{ project.slug }}.qa"
+
+stages:
+  - name: Restore V payload
+    group: QA
+    execution_role: build
+    os: linux
+    steps:
+      - name: Restore exact V artifact
+        type: restore-artifacts
+        artifact: ApplicationPayload-artifacts
+        artifact_source_pipeline: "$(APPLICATION_CI_PIPELINE)"
+        timeout_seconds: 1800
+
+  # The previous deployed payload, for the rollback proof; a first release has none.
+  - name: Restore V-1 payload
+    group: QA
+    execution_role: build
+    os: linux
+    steps:
+      - name: Restore exact retained V-1 artifact
+        type: restore-artifacts
+        release: previous-deployed
+        artifact: ApplicationPayload-artifacts
+        target_directory: .nminus1
+        allow_missing: true
+        timeout_seconds: 1800
+
+  # The images the production deployment published with that same release (ApplicationImages-artifacts, user decision
+  # 2026-12-11), so V-1 starts from them instead of being rebuilt (APPLICATION_QA_V1_IMAGES). The release is the one the
+  # stage above restored (previous-deployed resolves the release before the artifact). A release deployed before the
+  # deployment published its images has none: the step completes without restoring, and the V-1 steps say what they do
+  # without them. The archive carries no delivery contract (the payload above does): no baseline is exported from it.
+  - name: Restore V-1 images
+    group: QA
+    execution_role: build
+    os: linux
+    steps:
+      - name: Restore the images published with V-1's release
+        type: restore-artifacts
+        release: previous-deployed
+        artifact: ApplicationImages-artifacts
+        target_directory: .nminus1-images
+        allow_missing: true
+        deployed_baseline: none
+        timeout_seconds: 3600
+
+  # Names the disposable stack and its database after the project and the run, for every later stage:
+  # QA_APP, QA_DB_USER, QA_DB_NAME and QA_STACK (<slug>-qa-rollback-<run>).
+  - name: QA identity
+    group: QA
+    execution_role: build
+    os: linux
+    steps:
+      - name: Name the disposable QA stack
+        type: aetheus
+        function: qa-stack-identity
+        timeout_seconds: 60
+
+  # The SDK global.json pins, read from the sealed source and resolved as the platform's own QA does
+  # (ensure-dotnet-sdk): a runner without .NET installs it under the agent's home. A .NET source without
+  # global.json (R-30) gets the SDK channel of its TargetFramework, read from the project files of the seal.
+  - name: Find pinned SDK
+    group: QA
+    execution_role: build
+    os: linux
+    depends_on: [Restore V payload]
+    steps:
+      - name: Look for the SDK manifest of the sealed source
+        working_directory: "$(WORKSPACE)"
+        outputs: [APPLICATION_DOTNET_SDK_NEEDED]
+        shell: |
+          set -eu
+          rm -rf .pipeline-qa-sdk .pipeline-qa-sdk.list
+          mkdir -p .pipeline-qa-sdk
+          # Only the files that name the SDK come out of the seal: the manifest and the project files.
+          if test -s .pipeline-artifacts/source.tar.gz; then
+            tar -tzf .pipeline-artifacts/source.tar.gz \
+              | grep -E '(^|/)(global\.json|Directory\.Build\.props|[^/]+\.(csproj|fsproj|vbproj|sln|slnx))$' > .pipeline-qa-sdk.list || [ $? -eq 1 ]
+            if test -s .pipeline-qa-sdk.list; then
+              tar -xzf .pipeline-artifacts/source.tar.gz -C .pipeline-qa-sdk -T .pipeline-qa-sdk.list
+            fi
+          fi
+          if test -s .pipeline-qa-sdk/global.json && grep -q '"version"' .pipeline-qa-sdk/global.json; then
+            echo "##aetheus[setvariable name=APPLICATION_DOTNET_SDK_NEEDED]true"
+          elif test -s .pipeline-qa-sdk.list; then
+            echo "No global.json in the sealed source pins an SDK: the SDK channel of the repository's TargetFramework is provided."
+            echo "##aetheus[setvariable name=APPLICATION_DOTNET_SDK_NEEDED]true"
+          else
+            echo "No global.json and no .NET project in the sealed source: the dotnet of the runner's PATH is used."
+            echo "##aetheus[setvariable name=APPLICATION_DOTNET_SDK_NEEDED]false"
+          fi
+        timeout_seconds: 120
+
+  - name: Pinned SDK
+    group: QA
+    execution_role: build
+    os: linux
+    depends_on: [Find pinned SDK]
+    condition: "eq(variables['APPLICATION_DOTNET_SDK_NEEDED'], 'true')"
+    steps:
+      - name: Resolve the pinned .NET SDK
+        type: aetheus
+        function: ensure-dotnet-sdk
+        with:
+          global_json: .pipeline-qa-sdk/global.json
+          project_root: .pipeline-qa-sdk
+        timeout_seconds: 900
+
+  - name: V integration suite
+    group: QA
+    execution_role: build
+    os: linux
+    depends_on: [Restore V payload, Restore V-1 payload, QA identity, Pinned SDK]
+    steps:
+      - name: Run project QA commands
+        working_directory: "$(WORKSPACE)"
+        shell: |
+          set -eu
+          if test -z "${APPLICATION_QA_COMMANDS:-}"; then
+            echo "No QA command declared: set APPLICATION_QA_COMMANDS in this pipeline." >&2
+            exit 1
+          fi
+          # Naming the vault keys here is what lets the step receive them (a secret reaches only the steps
+          # whose text mentions it).
+          export DB_PASSWORD JWT_KEY ENCRYPTION_KEY ENCRYPTION_SALT SMOKE_ADMIN_PASSWORD
+          # Every build of the QA commands compiles in its own processes: the shared compiler server and reused MSBuild
+          # nodes outlive a run and serve every project of the agent (corrupt Razor output, see application-ci.yaml).
+          export UseSharedCompilation=false MSBUILDDISABLENODEREUSE=1 DOTNET_CLI_USE_MSBUILD_SERVER=0
+          QA_MODE=Bootstrap
+          if test -s .nminus1/.pipeline-artifacts/source-commit; then QA_MODE=NMinusOne; fi
+          QA_MODE="$QA_MODE" \
+          APPLICATION_ROLLBACK_ENABLED="$(APPLICATION_ROLLBACK_ENABLED)" \
+          APPLICATION_PERFORMANCE_ENABLED="$(APPLICATION_PERFORMANCE_ENABLED)" \
+            sh -eu -c "$APPLICATION_QA_COMMANDS"
+        timeout_seconds: 18000
+
+  # The disposable stack: the sources of V (and V-1) unpacked, free ports, and the environment of the Compose
+  # file written for this run only. QA_STACK_DEPLOYED says whether the stages below have a stack to act on.
+  # O-26: it reads none of the V integration suite's output, so it starts beside it, once what it does read is there
+  # (the V and V-1 payloads, the V-1 images Deploy V-1 starts from, the stack's identity and the SDK).
+  - name: Prepare QA stack
+    group: QA
+    execution_role: build
+    os: linux
+    depends_on: [Restore V payload, Restore V-1 payload, Restore V-1 images, QA identity, Pinned SDK]
+    steps:
+      - name: Write the disposable stack environment
+        working_directory: "$(WORKSPACE)"
+        outputs: [QA_STACK_DEPLOYED, QA_MODE]
+        shell: |
+          set -eu
+          STACK="${QA_STACK:?QA_STACK is published by the QA identity stage}"
+          # Docker Compose reads COMPOSE_FILE itself: the name is kept, then removed so -f is the only file.
+          COMPOSE_PATH="${COMPOSE_FILE:-}"; unset COMPOSE_FILE
+          QA_MODE=Bootstrap
+          if test -s .nminus1/.pipeline-artifacts/source.tar.gz; then QA_MODE=NMinusOne; fi
+          echo "##aetheus[setvariable name=QA_MODE]$QA_MODE"
+          if test -z "$COMPOSE_PATH"; then
+            echo "WARNING: COMPOSE_FILE is empty in this pipeline: no disposable environment is deployed, so nothing was validated against a running application." >&2
+            echo "##aetheus[setvariable name=QA_STACK_DEPLOYED]false"
+            # The run stays a success (the QA commands above did run), but it must not read as a validation: the
+            # control plane puts the RUN_WARNING output on the run page, and on the run that triggered this one
+            # (the candidate).
+            echo "##aetheus[setvariable name=RUN_WARNING]No QA environment was deployed (COMPOSE_FILE is empty in this pipeline): nothing was validated against a running application. Only the project's QA commands ran."
+            # The name of the warning, so the run page says it in the user's language (resource
+            # LaunchProblem_RunWarning_QaComposeFileEmpty).
+            echo "##aetheus[setvariable name=RUN_WARNING_CODE]QaComposeFileEmpty"
+            exit 0
+          fi
+          case "$COMPOSE_PATH" in /*|*..*) echo "COMPOSE_FILE must be a path inside the repository: $COMPOSE_PATH" >&2; exit 1 ;; esac
+          if ! command -v docker >/dev/null 2>&1 || ! docker compose version >/dev/null 2>&1; then
+            # The pipeline declares a Compose file: a runner that cannot run it fails the QA, it never passes it untested.
+            echo "Docker Compose is not available on this runner, so the declared disposable environment ($COMPOSE_PATH) cannot be deployed: run the QA on a runner with Docker Compose." >&2
+            exit 1
+          fi
+          rm -rf .qa-v .qa-v1
+          mkdir -p .qa-v
+          tar -xzf .pipeline-artifacts/source.tar.gz -C .qa-v
+          if test "$QA_MODE" = NMinusOne; then
+            mkdir -p .qa-v1
+            tar -xzf .nminus1/.pipeline-artifacts/source.tar.gz -C .qa-v1
+          fi
+          # The images copy these files for the non-root user of their containers: the runner's restrictive umask
+          # (and a payload sealed under one) must not leave them unreadable.
+          chmod -R a+rX .qa-v
+          if test -d .qa-v1; then chmod -R a+rX .qa-v1; fi
+          # lexaidos-qa run 4287: a Compose file that writes a literal container_name (lexaidos-db) could not start V-1, because
+          # the project's production container holds that name on this host, and the retained V-1 keeps it until production
+          # is renamed. In these throwaway copies only, a literal name another container already holds (it could never start
+          # here) becomes $STACK-name; a name built from variables and a free literal name stay as written (a project may use
+          # its own container name as a host name). The services still reach each other by service name.
+          qa_free_container_names() {
+            QA_CF="$1/$COMPOSE_PATH"
+            # A copy without the Compose file has nothing to rename (V's absence is reported just below).
+            QA_CNS="$(sed -n 's/^[[:space:]]*container_name:[[:space:]]*//p' "$QA_CF" 2>/dev/null)" || return 0
+            while IFS= read -r QA_CN; do
+              QA_CN="$(printf '%s\n' "$QA_CN" | sed 's/[[:space:]]#.*//; s/[[:space:]]*$//')"
+              case "$QA_CN" in
+                \"*\") QA_CN="${QA_CN#\"}"; QA_CN="${QA_CN%\"}" ;;
+                \'*\') QA_CN="${QA_CN#\'}"; QA_CN="${QA_CN%\'}" ;;
+              esac
+              case "$QA_CN" in
+                ''|*'$'*) continue ;;
+                *[!A-Za-z0-9_.-]*)
+                  echo "The container name '$QA_CN' of $QA_CF holds characters outside [A-Za-z0-9_.-]: the disposable stack cannot be given a name of its own for it." >&2
+                  return 1 ;;
+              esac
+              docker container inspect "$QA_CN" >/dev/null 2>&1 || continue
+              QA_CN_RE="$(printf '%s\n' "$QA_CN" | sed 's/[.]/\\./g')"
+              sed "s|^\([[:space:]]*container_name:[[:space:]]*[\"']\{0,1\}\)$QA_CN_RE\([\"']\{0,1\}\([[:space:]].*\)\{0,1\}\)\$|\1$STACK-$QA_CN\2|" "$QA_CF" > "$QA_CF.qa-names"
+              cat "$QA_CF.qa-names" > "$QA_CF"
+              rm -f "$QA_CF.qa-names"
+              echo ">>> The container name $QA_CN of $QA_CF is held by another container on this host: the disposable stack uses $STACK-$QA_CN."
+            done <<QA_CONTAINER_NAMES
+          $QA_CNS
+          QA_CONTAINER_NAMES
+          }
+          case "$STACK" in *[!A-Za-z0-9_.-]*) echo "The QA stack name $STACK holds characters outside [A-Za-z0-9_.-]." >&2; exit 1 ;; esac
+          qa_free_container_names .qa-v
+          if test -d .qa-v1; then qa_free_container_names .qa-v1; fi
+          # Every variable the Compose file reads, and whether each occurrence carries a default.
+          if ! COMPOSE_TEXT="$(cat ".qa-v/$COMPOSE_PATH" 2>/dev/null)"; then
+            echo "The Compose file $COMPOSE_PATH is not in the sealed source of V." >&2
+            exit 1
+          fi
+          # The retained V-1 is started from the same .qa-env: the names its Compose file reads count too (wordmorrow-qa 4332:
+          # V-1 read ${ENV:?}, V no longer did, and V-1 failed on a missing ENV).
+          if V1_COMPOSE_TEXT="$(cat ".qa-v1/$COMPOSE_PATH" 2>/dev/null)"; then
+            COMPOSE_TEXT="$(printf '%s\n%s\n' "$COMPOSE_TEXT" "$V1_COMPOSE_TEXT")"
+          fi
+          NAMES="$(printf '%s\n' "$COMPOSE_TEXT" | grep -o '\${[A-Za-z_][A-Za-z0-9_]*' | cut -c3- | sort -u)"
+          export DB_PASSWORD JWT_KEY ENCRYPTION_KEY ENCRYPTION_SALT SMOKE_ADMIN_PASSWORD
+          RUN="${BUILD_BUILDID:?BUILD_BUILDID is required}"
+          # The SDK global.json pins, empty for a repository without one.
+          SDK_VERSION="$(sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' .qa-v/global.json 2>/dev/null | head -n 1)"
+          # Free ports of the runner (R-97). A run owns 20 ports: 20000 + (run port - 20000 + k * 2000) % 40000 for k = 0..19,
+          # the class of its id modulo 2000 over the range of BUILD_RUN_PORT, its own port first. Two runs whose ids differ by
+          # less than 2000, every run active at the same time, never share a port, without a lock and whatever the other run's
+          # pipeline (one that binds BUILD_RUN_PORT alone binds the first port of its own class). Walking upward from the run's
+          # own port took the next run's port: lexaidos-qa 4698 and atlas-qa 4699 both wrote 24699, and V-1 of 4699 failed on
+          # "port is already allocated". A port bound on the host or already taken by this stack is skipped, within the class.
+          QA_RUN_PORT="$(QA_PORT)"
+          case "$QA_RUN_PORT" in ''|*[!0-9]*) echo "The run port '$QA_RUN_PORT' is not a number." >&2; exit 1 ;; esac
+          if test "$QA_RUN_PORT" -lt 20000 || test "$QA_RUN_PORT" -gt 59999; then
+            echo "The run port $QA_RUN_PORT is outside 20000-59999, the range whose ports the QA runs share out by run id." >&2
+            exit 1
+          fi
+          free_port() {
+            QA_SLOT=0
+            while test "$QA_SLOT" -lt 20; do
+              NEXT_PORT=$((20000 + (QA_RUN_PORT - 20000 + QA_SLOT * 2000) % 40000))
+              QA_SLOT=$((QA_SLOT + 1))
+              if ! ss -ltnH 2>/dev/null | awk '{print $4}' | grep -qE "[:.]$NEXT_PORT\$" && ! grep -qx "$NEXT_PORT" .qa-ports 2>/dev/null; then
+                echo "$NEXT_PORT" >> .qa-ports
+                echo "$NEXT_PORT"
+                return 0
+              fi
+            done
+            echo "The 20 ports of run $RUN ($QA_RUN_PORT, then every 2000th port of 20000-59999) are all bound on this host or taken by this stack: the Compose files of V and V-1 declare more port names than a run owns, or other services hold them." >&2
+            return 1
+          }
+          # Twice as many hexadecimal characters as random bytes asked for.
+          throwaway() { od -An -N"$1" -tx1 /dev/urandom | tr -d ' \n'; }
+          rm -f .qa-ports .qa-env .qa-env.tmp .qa-front-url .qa-back-url .qa-e2e-env .qa-e2e-env.tmp
+          umask 077
+          # Recette R-18, the administrator: the qa library's or vault's value, else a .test address and a throwaway password.
+          ADMIN_EMAIL_VALUE="${ADMIN_EMAIL:-}"
+          test -n "$ADMIN_EMAIL_VALUE" || ADMIN_EMAIL_VALUE="qa-admin-$RUN@qa.test"
+          ADMIN_PASSWORD_VALUE="${ADMIN_PASSWORD:-}"
+          test -n "$ADMIN_PASSWORD_VALUE" || ADMIN_PASSWORD_VALUE="Qa1-$(throwaway 16)"
+          case "$ADMIN_EMAIL_VALUE$ADMIN_PASSWORD_VALUE" in *"'"*) echo "The administrator e-mail or password holds a single quote, which the stack environment file cannot carry." >&2; exit 1 ;; esac
+          GENERATED=""
+          # Ports first: the URLs below are formulas over them.
+          for NAME in $NAMES; do
+            case "$NAME" in
+              PORT*|*_PORT|*_PORT_*) ;;
+              *) continue ;;
+            esac
+            case "$NAME" in *SMTP*|*MAIL*|*DB*|*DATABASE*) continue ;; esac
+            PORT="$(free_port next)" || exit 1
+            printf "%s='%s'\n" "$NAME" "$PORT" >> .qa-env.tmp
+            case "$NAME" in
+              *FRONT*) test -s .qa-front-url || echo "http://127.0.0.1:$PORT" > .qa-front-url ;;
+              *BACK*|*API*) test -s .qa-back-url || echo "http://127.0.0.1:$PORT" > .qa-back-url ;;
+            esac
+          done
+          FRONT_URL_VALUE=""; if [ -f .qa-front-url ]; then FRONT_URL_VALUE="$(cat .qa-front-url)"; fi
+          BACK_URL_VALUE="$(cat .qa-back-url 2>/dev/null || echo "$FRONT_URL_VALUE")"
+          for NAME in $NAMES; do
+            grep -q "^$NAME=" .qa-env.tmp 2>/dev/null && continue
+            # Recette R-18: fixed QA values (mail catcher, administrator) skip the generation below, Compose defaults included.
+            QA_FIXED=1
+            case "$NAME" in
+              SMTP_HOST) VALUE="qa-mailcatcher" ;;
+              SMTP_PORT) VALUE="1025" ;;
+              SMTP_FROM) VALUE="qa-$RUN@qa.test" ;;
+              SMTP_STARTTLS) VALUE="false" ;;
+              SMTP_USER|SMTP_PASSWORD) VALUE="" ;;
+              ADMIN_EMAIL) VALUE="$ADMIN_EMAIL_VALUE" ;;
+              ADMIN_PASSWORD)
+                VALUE="$ADMIN_PASSWORD_VALUE"
+                if test -z "${ADMIN_PASSWORD:-}"; then GENERATED="$GENERATED ADMIN_PASSWORD"; fi
+                ;;
+              *) QA_FIXED=0 ;;
+            esac
+            if test "$QA_FIXED" -eq 1; then
+              printf "%s='%s'\n" "$NAME" "$VALUE" >> .qa-env.tmp
+              continue
+            fi
+            case "$NAME" in
+              APP_VERSION) VALUE="qa-$RUN" ;;
+              SOURCE_COMMIT) VALUE="$(tr -d ' \r\n' < .pipeline-artifacts/source-commit)" ;;
+              DOTNET_SDK_VERSION) VALUE="$SDK_VERSION" ;;
+              FRONT_URL|PUBLIC_APP_URL|APP_URL) VALUE="$FRONT_URL_VALUE" ;;
+              API_BASE_URL|API_URL|PUBLIC_API_URL|BACK_URL) VALUE="$BACK_URL_VALUE" ;;
+              *)
+                eval "VALUE=\${$NAME:-}"
+                ;;
+            esac
+            if test -z "$VALUE"; then
+              # A default in the files of V and V-1 (${NAME:-x} or ${NAME-x}) is left to Compose; a name one of them reads without default is generated.
+              if ! printf '%s\n' "$COMPOSE_TEXT" | grep -qE "[$][{]$NAME([:]?[?]|[}])"; then
+                continue
+              fi
+              # The application and environment names (container names are often built from them) say
+              # which stack this is; everything else is a throwaway value of the right shape.
+              # Contract, relied on by projects (user request relayed from Wordmorrow, 2026-11-10), to keep stable, for a
+              # name the pipeline's own variables give no value:
+              #  (a) an environment name (ENV, ENVIRONMENT, APP_ENV, DEPLOY_ENV) that the Compose file references without a
+              #      default receives "qa";
+              #  (b) a *PASSWORD* variable that the Compose file references without a default receives a random throwaway
+              #      value (also *SECRET*, *KEY*, *TOKEN*, *SALT*), written to .qa-env, which a project's E2E command reads
+              #      from "$WORKSPACE/.qa-env". Wordmorrow relies on both: its stack recognises itself from ENV=qa, and its
+              #      E2E command reads WORDMORROW_QA_ADMIN_PASSWORD from .qa-env.
+              case "$NAME" in
+                APPNAME|APP_NAME|PROJECT_NAME) VALUE="$STACK" ;;
+                ENV|ENVIRONMENT|APP_ENV|DEPLOY_ENV) VALUE="qa" ;;
+                *PASSWORD*|*SECRET*|*KEY*|*TOKEN*|*SALT*) VALUE="Qa1-$(throwaway 16)" ;;
+                *EMAIL*|*_FROM|*FROM_*|*MAIL_FROM*) VALUE="qa-$RUN@example.com" ;;
+                *HOST*) VALUE="localhost" ;;
+                *USER*) VALUE="qa$(throwaway 4)" ;;
+                *URL*) VALUE="$FRONT_URL_VALUE" ;;
+                *) VALUE="qa$(throwaway 5)" ;;
+              esac
+              GENERATED="$GENERATED $NAME"
+            fi
+            case "$VALUE" in *"'"*) echo "The value of $NAME holds a single quote, which the stack environment file cannot carry." >&2; exit 1 ;; esac
+            printf "%s='%s'\n" "$NAME" "$VALUE" >> .qa-env.tmp
+          done
+          touch .qa-env.tmp
+          mv .qa-env.tmp .qa-env
+          # Recette R-18: the mail catcher (see the header); one left by an earlier attempt of this run is replaced.
+          eval "$APPLICATION_QA_MAIL_CATCHER"
+          MAIL_IMAGE="${APPLICATION_QA_MAIL_IMAGE:?APPLICATION_QA_MAIL_IMAGE is empty in this pipeline}"
+          test -z "$(docker ps -aq --filter "label=qa.mail-catcher=$STACK")" || docker rm -f "$QA_MAIL_CATCHER" >/dev/null
+          if ! docker run -d --name "$QA_MAIL_CATCHER" --label "qa.mail-catcher=$STACK" \
+              -e MP_SMTP_AUTH_ACCEPT_ANY=1 -e MP_SMTP_AUTH_ALLOW_INSECURE=1 -p 127.0.0.1::8025 \
+              --memory 256m --pids-limit 256 --security-opt no-new-privileges --cap-drop ALL "$MAIL_IMAGE" >/dev/null; then
+            echo "The mail catcher $MAIL_IMAGE could not be started: the QA of an application with user accounts needs it." >&2
+            exit 1
+          fi
+          qa_mail_api_url || exit 1
+          MAIL_API_URL="$QA_MAIL_API_URL"
+          MAIL_TRIES=0
+          until curl -fs -o /dev/null --max-time 3 "$MAIL_API_URL/readyz"; do
+            MAIL_TRIES=$((MAIL_TRIES + 1))
+            if test "$MAIL_TRIES" -ge 20; then
+              docker logs --tail 50 "$QA_MAIL_CATCHER" >&2 || echo "(diagnostic unavailable, exit $?)" >&2
+              echo "The mail catcher does not answer on $MAIL_API_URL." >&2
+              exit 1
+            fi
+            sleep 1
+          done
+          # For the V E2E suite stage (outside the mounted source, removed with the stack). The API URL written here is the one of
+          # the catcher before the stack is up: the V E2E suite stage reads the live one again and rewrites this line (see
+          # qa_mail_api_url above).
+          {
+            printf "QA_MAIL_API_URL='%s'\n" "$MAIL_API_URL"
+            printf "QA_ADMIN_EMAIL='%s'\n" "$ADMIN_EMAIL_VALUE"
+            printf "QA_ADMIN_PASSWORD='%s'\n" "$ADMIN_PASSWORD_VALUE"
+          } > .qa-e2e-env
+          echo ">>> Mail catcher $QA_MAIL_CATCHER: SMTP qa-mailcatcher:1025, API $MAIL_API_URL, administrator $ADMIN_EMAIL_VALUE."
+          echo ">>> Disposable stack $STACK from $COMPOSE_PATH, mode $QA_MODE"
+          echo ">>> Variables of the Compose file: $(echo $NAMES | tr '\n' ' ')"
+          test -z "$GENERATED" || echo ">>> Throwaway values drawn for this run only:$GENERATED"
+          echo ">>> Front: ${FRONT_URL_VALUE:-none}, back: ${BACK_URL_VALUE:-none}"
+          echo "##aetheus[setvariable name=QA_STACK_DEPLOYED]true"
+        timeout_seconds: 600
+
+  # PLAN-006: the tests that failed and then passed on their project's single rerun (the default QA's
+  # flaky-tests.txt, which a project's own commands may write too) did not fail the V integration suite, so they
+  # are published by name: the candidate grades them (grade-candidate-from-gates). An absent list publishes nothing.
+  # O-26: a stage of its own after the suite, now that the stack is prepared beside the suite instead of after it.
+  - name: V integration flaky tests
+    group: QA
+    execution_role: build
+    os: linux
+    depends_on: [V integration suite]
+    steps:
+      - name: Name the flaky V integration tests
+        type: aetheus
+        function: publish-failed-tests
+        with:
+          variable: QA_CURRENT_INTEGRATION_FLAKY_TESTS
+          sources: .pipeline-test-results/flaky-tests.txt
+        timeout_seconds: 60
+
+  - name: Deploy V-1
+    group: QA
+    execution_role: build
+    os: linux
+    depends_on: [Prepare QA stack]
+    condition: "eq(variables['QA_STACK_DEPLOYED'], 'true')"
+    steps:
+      - name: Deploy V-1 baseline or attest first-release bootstrap
+        working_directory: "$(WORKSPACE)"
+        shell: |
+          set -eu
+          if test "${QA_MODE:-Bootstrap}" != NMinusOne; then
+            echo "WARNING: Bootstrap attestation: no earlier release of this project is recorded as deployed (no retained V-1 payload: first release), so V-1 is not deployed, there is no baseline and the rollback is skipped, not exercised." >&2
+            exit 0
+          fi
+          STACK="${QA_STACK:?QA_STACK is published by the QA identity stage}"
+          # Docker Compose reads COMPOSE_FILE itself: the name is kept, then removed so -f is the only file.
+          CF="${COMPOSE_FILE:-}"; unset COMPOSE_FILE
+          eval "$APPLICATION_QA_ENV_ISOLATION"
+          eval "$APPLICATION_QA_MAIL_CATCHER"
+          cd .qa-v1
+          # The images production runs, else the images published with V-1's release, when proved to be V-1; else a build from the sealed source (see the variable).
+          eval "$APPLICATION_QA_V1_IMAGES"
+          # Kept with the step run, and a named run warning when V-1 was attested rather than proved (see the variable).
+          qa_v1_record_evidence
+          if test "$QA_V1_BUILD" = --build; then
+            eval "$APPLICATION_QA_V1_SDK"
+            eval "$APPLICATION_QA_BUILDX_SETUP"
+          fi
+          qa_mail_detach
+          if ! qa_v1_up; then
+            docker compose -p "$STACK" --env-file ../.qa-env -f "$CF" ps -a >&2 || echo "(diagnostic unavailable, exit $?)" >&2
+            docker compose -p "$STACK" --env-file ../.qa-env -f "$CF" logs --no-color --tail 100 >&2 || echo "(diagnostic unavailable, exit $?)" >&2
+            # Runs 4026/4036: a service that crashes on start restarted in a loop until the teardown, queued behind other steps on
+            # the agent, and every restart disturbed the host's network for the other runs. Stopped here, kept for the teardown.
+            if ! docker compose -p "$STACK" --env-file ../.qa-env -f "$CF" stop --timeout 10 >&2; then
+              echo "ERROR docker compose stop of $STACK failed (its error is above): its containers may restart until the teardown." >&2
+            fi
+            echo "V-1 did not start in the disposable stack." >&2
+            exit 1
+          fi
+          qa_mail_attach
+        timeout_seconds: 3600
+
+  - name: Deploy V
+    group: QA
+    execution_role: build
+    os: linux
+    depends_on: [Deploy V-1]
+    condition: "eq(variables['QA_STACK_DEPLOYED'], 'true')"
+    steps:
+      - name: Deploy V on the baseline database
+        working_directory: "$(WORKSPACE)"
+        shell: |
+          set -eu
+          STACK="${QA_STACK:?QA_STACK is published by the QA identity stage}"
+          # Docker Compose reads COMPOSE_FILE itself: the name is kept, then removed so -f is the only file.
+          CF="${COMPOSE_FILE:-}"; unset COMPOSE_FILE
+          eval "$APPLICATION_QA_ENV_ISOLATION"
+          eval "$APPLICATION_QA_MAIL_CATCHER"
+          cd .qa-v
+          eval "$APPLICATION_QA_BUILDX_SETUP"
+          qa_mail_detach
+          # R-46, as the production replacement runs it (see APPLICATION_POSTGRES_UPGRADE_COMMANDS): `plan` exits 10 when V's
+          # Compose file moves the database of V-1 to a newer major, refuses what production would refuse (a data volume
+          # renamed without a major change, a downgrade) and is silent otherwise. V's images are built first, then the
+          # upgrade stops the stack's other containers, dumps V-1's database, restores it on V's new volume and checks it;
+          # `up` below then starts the database on that volume and V's services after it (they migrate the restored data).
+          PG_UPGRADED=0
+          if test -n "${APPLICATION_POSTGRES_UPGRADE_COMMANDS:-}"; then
+            QA_WORK="$(cd .. && pwd)"
+            PG_UPGRADE_PROJECT="$STACK"
+            PG_UPGRADE_COMPOSE_FILE="$CF"
+            PG_UPGRADE_ENV_FILE="$QA_WORK/.qa-env"
+            PG_UPGRADE_BACKUP_DIR="$QA_WORK/.qa-postgres-upgrades"
+            PG_UPGRADE_STATE="$QA_WORK/.qa-postgres-upgrade-state"
+            # Only this run's upgrade may tell the rollback stage that V-1 goes back to its own volume.
+            rm -f "$PG_UPGRADE_STATE"
+            # The rollback after a failed `up` puts the database back with V-1's Compose file (old image, old volume).
+            PG_UPGRADE_PREVIOUS_DIR=""
+            if test "${QA_MODE:-Bootstrap}" = NMinusOne && test -d "$QA_WORK/.qa-v1"; then PG_UPGRADE_PREVIOUS_DIR="$QA_WORK/.qa-v1"; fi
+            export PG_UPGRADE_PROJECT PG_UPGRADE_COMPOSE_FILE PG_UPGRADE_ENV_FILE PG_UPGRADE_BACKUP_DIR PG_UPGRADE_STATE PG_UPGRADE_PREVIOUS_DIR
+            PG_PLAN=0
+            PG_UPGRADE_ACTION=plan sh -eu -c "$APPLICATION_POSTGRES_UPGRADE_COMMANDS" || PG_PLAN=$?
+            case "$PG_PLAN" in
+              0) echo ">>> PostgreSQL major check of V: no upgrade to run on the baseline database." ;;
+              10)
+                echo ">>> Building the images of V before the database upgrade stops V-1"
+                docker compose -p "$STACK" --env-file ../.qa-env -f "$CF" build
+                rm -f "$PG_UPGRADE_STATE"
+                PG_UPGRADE_ACTION=upgrade sh -eu -c "$APPLICATION_POSTGRES_UPGRADE_COMMANDS"
+                PG_UPGRADED=1 ;;
+              *) echo "V is not started: the PostgreSQL check above refused it, as the production deployment would refuse this release." >&2; exit 1 ;;
+            esac
+          else
+            echo "WARNING: APPLICATION_POSTGRES_UPGRADE_COMMANDS is empty for this project: a PostgreSQL major change of V is not carried over, V may start on an empty database." >&2
+          fi
+          if ! docker compose -p "$STACK" --env-file ../.qa-env -f "$CF" up -d --build --remove-orphans --wait --wait-timeout 900; then
+            docker compose -p "$STACK" --env-file ../.qa-env -f "$CF" ps -a >&2 || echo "(diagnostic unavailable, exit $?)" >&2
+            docker compose -p "$STACK" --env-file ../.qa-env -f "$CF" logs --no-color --tail 100 >&2 || echo "(diagnostic unavailable, exit $?)" >&2
+            # R-46: a database this run upgraded is put back on V-1's volume and major, which nothing has written to.
+            if test "$PG_UPGRADED" = 1; then PG_UPGRADE_ACTION=rollback sh -eu -c "$APPLICATION_POSTGRES_UPGRADE_COMMANDS" || echo "ERROR: the PostgreSQL rollback failed too (exit $?): its messages are above." >&2; fi
+            # Runs 4026/4036: a service that crashes on start restarted in a loop until the teardown, queued behind other steps on
+            # the agent, and every restart disturbed the host's network for the other runs. Stopped here, kept for the teardown.
+            if ! docker compose -p "$STACK" --env-file ../.qa-env -f "$CF" stop --timeout 10 >&2; then
+              echo "ERROR docker compose stop of $STACK failed (its error is above): its containers may restart until the teardown." >&2
+            fi
+            echo "V did not start in the disposable stack." >&2
+            exit 1
+          fi
+          if test "$PG_UPGRADED" = 1; then
+            PG_UPGRADE_ACTION=confirm sh -eu -c "$APPLICATION_POSTGRES_UPGRADE_COMMANDS"
+            # The state is kept for the rollback stage, which says where V-1 goes back to.
+          fi
+          qa_mail_attach
+          docker compose -p "$STACK" --env-file ../.qa-env -f "$CF" ps
+        timeout_seconds: 3600
+
+  # Every port the stack publishes is asked over HTTP: a server error, or no port answering at all, fails the
+  # stage. A port that does not answer is named (a service may publish a non-HTTP port).
+  - name: V deployed probes
+    group: QA
+    execution_role: build
+    os: linux
+    depends_on: [Deploy V]
+    condition: "eq(variables['QA_STACK_DEPLOYED'], 'true')"
+    steps:
+      - name: Probe the deployed V
+        working_directory: "$(WORKSPACE)"
+        shell: |
+          set -eu
+          STACK="${QA_STACK:?QA_STACK is published by the QA identity stage}"
+          CF="${COMPOSE_FILE:-}"; unset COMPOSE_FILE
+          eval "$APPLICATION_QA_ENV_ISOLATION"
+          # A failed probe shows the state and the last lines of every service, so the cause is in the run.
+          stack_state() {
+            (cd .qa-v && docker compose -p "$STACK" --env-file ../.qa-env -f "$CF" ps -a >&2 \
+              && docker compose -p "$STACK" --env-file ../.qa-env -f "$CF" logs --no-color --tail 80 >&2) \
+              || echo "WARNING: the state of the stack could not be read." >&2
+          }
+          ANSWERED=0
+          for PORT in $(cat .qa-ports 2>/dev/null); do
+            CODE=000
+            for ATTEMPT in 1 2 3 4 5 6 7 8 9 10 11 12; do
+              CURL_EXIT=0
+              CODE="$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "http://127.0.0.1:$PORT/")" || CURL_EXIT=$?
+              case "$CODE" in 000|502|503|504) sleep 5 ;; *) break ;; esac
+            done
+            case "$CODE" in
+              000) echo "WARNING: nothing answers HTTP on port $PORT (curl exit $CURL_EXIT)." >&2 ;;
+              5*) echo "Port $PORT answers HTTP $CODE: the deployed V is in error." >&2; stack_state; exit 1 ;;
+              *) echo "Port $PORT answers HTTP $CODE."; ANSWERED=$((ANSWERED + 1)) ;;
+            esac
+          done
+          test "$ANSWERED" -gt 0 || { echo "No port of the deployed V answers HTTP." >&2; stack_state; exit 1; }
+        timeout_seconds: 900
+
+  - name: V E2E suite
+    group: QA
+    execution_role: build
+    os: linux
+    depends_on: [V deployed probes]
+    condition: "eq(variables['QA_STACK_DEPLOYED'], 'true')"
+    steps:
+      - name: Run the project's browser tests against V
+        working_directory: "$(WORKSPACE)"
+        shell: |
+          set -eu
+          # Recette R-15: the browser test projects of the sealed source (a .NET test project that references
+          # Microsoft.Playwright, or a package.json that declares Playwright or Cypress), as directories relative to
+          # its root (`.` is the root itself). Without a command to run them the QA would be green without them.
+          QA_V_SOURCE="$WORKSPACE/.qa-v"
+          BROWSER_TEST_DIRS="$(
+            {
+              find "$QA_V_SOURCE" \( -name node_modules -o -name .git -o -name bin -o -name obj \) -prune -o -type f \
+                \( -name '*.csproj' -o -name '*.fsproj' -o -name '*.vbproj' \) -print 2>/dev/null | while IFS= read -r PROJECT_FILE; do
+                if grep -qE "Include[[:space:]]*=[[:space:]]*[\"']Microsoft\.Playwright" "$PROJECT_FILE" \
+                  && grep -qiE 'Microsoft\.NET\.Test\.Sdk|Microsoft\.Testing\.|Microsoft\.Playwright\.(NUnit|MSTest|Xunit)|xunit|nunit|MSTest|TUnit|IsTestProject' "$PROJECT_FILE" \
+                  && ! grep -qiE '<IsTestProject>[[:space:]]*false' "$PROJECT_FILE"; then
+                  dirname "$PROJECT_FILE"
+                fi
+              done
+              find "$QA_V_SOURCE" \( -name node_modules -o -name .git -o -name bin -o -name obj \) -prune -o -type f -name package.json -print 2>/dev/null | while IFS= read -r PACKAGE_FILE; do
+                if grep -qE '"(@playwright/test|playwright|cypress)"[[:space:]]*:' "$PACKAGE_FILE"; then dirname "$PACKAGE_FILE"; fi
+              done
+            } | sed "s|^$QA_V_SOURCE/||; s|^$QA_V_SOURCE\$|.|" | sort -u | tr '\n' ' ' | sed 's/ *$//; s/ /, /g'
+          )"
+          E2E_DECLARED="${APPLICATION_QA_E2E_COMMANDS:-}"
+          if test -n "$BROWSER_TEST_DIRS" && { test -z "$E2E_DECLARED" || test "$E2E_DECLARED" = none; }; then
+            if test -z "$E2E_DECLARED"; then E2E_DECLARED_AS="empty"; else E2E_DECLARED_AS="none"; fi
+            echo "ERROR: the sealed source holds a browser test project ($BROWSER_TEST_DIRS) but APPLICATION_QA_E2E_COMMANDS is $E2E_DECLARED_AS: this QA would pass without running it against the deployed V. Declare its command in this pipeline's variables (the pipeline setup wizard writes it); none is valid only when the repository holds no browser test project." >&2
+            exit 1
+          fi
+          if test -z "${APPLICATION_QA_E2E_COMMANDS:-}"; then
+            echo "WARNING: no browser end-to-end command is declared (APPLICATION_QA_E2E_COMMANDS): the browser tests were not run against the deployed V. Set it in this pipeline's variables, or to none when the project has no browser test." >&2
+            # Recette R-23 (W8): a stderr line alone left the run a silent success. The control plane puts the
+            # RUN_WARNING output on the run page and on the candidate that triggered this run, said in the user's
+            # language through its name (resource LaunchProblem_RunWarning_QaE2eCommandMissing).
+            echo "##aetheus[setvariable name=RUN_WARNING]No browser end-to-end command is declared (APPLICATION_QA_E2E_COMMANDS): the browser tests were not run against the deployed version. Set it in this pipeline's variables, or to none when the project has no browser test."
+            echo "##aetheus[setvariable name=RUN_WARNING_CODE]QaE2eCommandMissing"
+            exit 0
+          fi
+          # Recette R-59: `none` is the project's declared choice (the setup wizard writes it when it read the repository
+          # and found no Playwright or Cypress test): no browser test was declared, the run says so and does not warn.
+          if test "$APPLICATION_QA_E2E_COMMANDS" = none; then
+            echo "No browser end-to-end test is declared for this project (APPLICATION_QA_E2E_COMMANDS is none): none was run against the deployed V."
+            exit 0
+          fi
+          QA_FRONT_URL=""; if [ -f .qa-front-url ]; then QA_FRONT_URL="$(cat .qa-front-url)"; fi
+          QA_BACK_URL=""; if [ -f .qa-back-url ]; then QA_BACK_URL="$(cat .qa-back-url)"; fi
+          # Recette R-18: the catcher's API and the administrator, left by Prepare QA stack; without them the stage fails.
+          test -s .qa-e2e-env || { echo "ERROR: .qa-e2e-env is missing: the Prepare QA stack step left no mail catcher and administrator." >&2; exit 1; }
+          # The catcher's API port changes when the catcher joins the stack's networks (see qa_mail_api_url): the live one
+          # is read now, checked, and replaces the line the preparation wrote before the stack was up (recette R-18, Atlas run 3514).
+          STACK="${QA_STACK:?QA_STACK is published by the QA identity stage}"
+          eval "$APPLICATION_QA_MAIL_CATCHER"
+          qa_mail_api_url || exit 1
+          QA_MAIL_TRIES=0
+          until curl -fs -o /dev/null --max-time 3 "$QA_MAIL_API_URL/readyz"; do
+            QA_MAIL_TRIES=$((QA_MAIL_TRIES + 1))
+            if test "$QA_MAIL_TRIES" -ge 10; then
+              docker ps -a --filter "label=qa.mail-catcher=$STACK" >&2 || echo "(diagnostic unavailable, exit $?)" >&2
+              docker logs --tail 50 "$QA_MAIL_CATCHER" >&2 || echo "(diagnostic unavailable, exit $?)" >&2
+              echo "ERROR: the mail catcher $QA_MAIL_CATCHER does not answer on $QA_MAIL_API_URL: the browser tests would fail on every e-mail." >&2
+              exit 1
+            fi
+            sleep 1
+          done
+          umask 077
+          { grep -v '^QA_MAIL_API_URL=' .qa-e2e-env || [ $? -eq 1 ]; printf "QA_MAIL_API_URL='%s'\n" "$QA_MAIL_API_URL"; } > .qa-e2e-env.tmp
+          mv .qa-e2e-env.tmp .qa-e2e-env
+          echo ">>> Mail catcher API for the browser tests: $QA_MAIL_API_URL"
+          . ./.qa-e2e-env
+          export QA_MAIL_API_URL QA_ADMIN_EMAIL QA_ADMIN_PASSWORD
+          # Results of an earlier attempt never count for this one.
+          E2E_RESULTS_DIR="$QA_V_SOURCE/.e2e-results"
+          rm -rf "$E2E_RESULTS_DIR"
+          E2E_STATUS=0
+          if test -z "${APPLICATION_QA_E2E_IMAGE:-}"; then
+            # The browser tests build on the agent in their own processes: the shared compiler server and reused MSBuild
+            # nodes outlive a run and serve every project of the agent (corrupt Razor output, see application-ci.yaml).
+            export UseSharedCompilation=false MSBUILDDISABLENODEREUSE=1 DOTNET_CLI_USE_MSBUILD_SERVER=0
+            # The commands read DOTNET from the environment: the SDK the "Pinned SDK" stage resolved, else the agent's dotnet.
+            if test -n "${DOTNET:-}"; then
+              echo ">>> .NET SDK of the browser tests: $DOTNET, resolved by the Pinned SDK stage."
+            else
+              echo ">>> .NET SDK of the browser tests: the dotnet of the agent PATH, because the Pinned SDK stage resolved none."
+            fi
+            QA_FRONT_URL="$QA_FRONT_URL" QA_BACK_URL="$QA_BACK_URL" QA_SOURCE="$WORKSPACE/.qa-v" \
+              sh -eu -c "$APPLICATION_QA_E2E_COMMANDS" || E2E_STATUS=$?
+          else
+            # Recette R-20: the browser and its system libraries (libgbm, libnss...) come with the image, as they do for the
+            # platform's own browser tests (the Playwright image of deploy/docker/Dockerfile.e2e), so nothing is installed
+            # on the agent. The stack publishes its ports on the host and the container reaches them through its own network
+            # (lot 26, below), not the host's. It runs as the agent's own user so the files it writes in the sealed source stay removable by the agent.
+            command -v docker >/dev/null 2>&1 || { echo "Docker is not available on this agent: the browser tests run in the image $APPLICATION_QA_E2E_IMAGE." >&2; exit 1; }
+            echo ">>> Browser tests in $APPLICATION_QA_E2E_IMAGE against front $QA_FRONT_URL, back ${QA_BACK_URL:-none}"
+            # The sealed source's global.json may pin an SDK the image does not ship: the container builds with the SDK the
+            # "Pinned SDK" stage resolved for this run (DOTNET), its real directory mounted read-only, DOTNET and DOTNET_ROOT
+            # naming it and PATH starting with it. Without a resolved SDK (no .NET file in the source) the image's dotnet stays.
+            # The first command of an SDK in a CLI home that has not used it yet verifies the SDK's installed workloads (the
+            # agent's own builds install some there, wasm-tools for one), and that check rewrites the workload installation
+            # records inside the SDK directory: read-only in the container, it failed with "An issue was encountered verifying
+            # workloads". So the check runs here, on the agent that owns the SDK and can write those records, in a CLI home
+            # of this step (DOTNET_CLI_HOME); the container gets that CLI home, writable, for the very SDK it verified, so it
+            # has nothing left to verify and writes nothing into the SDK. A failed check shows here, in this step's log.
+            COMMANDS="$APPLICATION_QA_E2E_COMMANDS"
+            SDK_BIN=""
+            QA_DOTNET_CLI_HOME="$WORKSPACE/.qa-dotnet-cli-home"
+            rm -rf "$QA_DOTNET_CLI_HOME"
+            if test -n "${DOTNET:-}" && test -e "$DOTNET"; then SDK_BIN="$(readlink -f "$DOTNET")"; fi
+            set --
+            if test -n "$SDK_BIN" && test -x "$SDK_BIN"; then
+              echo ">>> .NET SDK of the browser tests: $SDK_BIN, resolved by the Pinned SDK stage and mounted read-only, the SDK the sealed source selects (not the image's)."
+              mkdir -p "$QA_DOTNET_CLI_HOME"
+              echo ">>> Workload check of that SDK, on the agent (the container cannot write the SDK's workload records):"
+              DOTNET_CLI_HOME="$QA_DOTNET_CLI_HOME" DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1 "$SDK_BIN" workload --version
+              set -- -v "$(dirname "$SDK_BIN"):/pipeline-dotnet:ro" -e DOTNET=/pipeline-dotnet/dotnet -e DOTNET_ROOT=/pipeline-dotnet \
+                -v "$QA_DOTNET_CLI_HOME:/pipeline-dotnet-home" -e DOTNET_CLI_HOME=/pipeline-dotnet-home
+              COMMANDS="PATH=\"/pipeline-dotnet:\$PATH\"; export PATH; $COMMANDS"
+            else
+              echo ">>> .NET SDK of the browser tests: the image's own, because the Pinned SDK stage resolved none (no .NET file in the sealed source)."
+            fi
+            # Recette R-18: the catcher's API and the administrator, by name too (no value on a command line or in the log).
+            set -- "$@" --env QA_MAIL_API_URL --env QA_ADMIN_EMAIL --env QA_ADMIN_PASSWORD
+            # Recette R-17: the variables the project declared in APPLICATION_QA_E2E_ENV (names only) reach the container as
+            # `--env NAME`: docker reads the value from this step's environment, so no value is written on a command line
+            # (process list) or in the log. The list is the whole bound: nothing else of the step environment is passed.
+            # Globbing is off while the list is split, so a name such as `*` is refused instead of naming the files here.
+            set -f
+            for E2E_ENV_NAME in $(printf '%s' "${APPLICATION_QA_E2E_ENV:-}" | tr ',' ' '); do
+              case "$E2E_ENV_NAME" in
+                *[!A-Za-z0-9_]*|[0-9]*) echo "ERROR: APPLICATION_QA_E2E_ENV names '$E2E_ENV_NAME', which is not a valid variable name." >&2; exit 1 ;;
+                HOME|PATH|PWD|USER|SHELL|WORKSPACE|QA_SOURCE|QA_FRONT_URL|QA_BACK_URL|QA_MAIL_API_URL|QA_ADMIN_EMAIL|QA_ADMIN_PASSWORD|DOTNET|DOTNET_*|APPLICATION_QA_E2E_*)
+                  echo "ERROR: APPLICATION_QA_E2E_ENV names '$E2E_ENV_NAME', which the platform reserves for itself." >&2; exit 1 ;;
+              esac
+              # A pipeline variable wins, as before. Else (recette L11, Astranya run 3973) the value the QA stage gave the disposable
+              # stack in .qa-env, a throwaway secret it drew included (role passwords the Compose file seeds accounts from):
+              # exported in this step only, then handed by name like the others, so it is never printed.
+              if ! eval "test -n \"\${$E2E_ENV_NAME+set}\""; then
+                if ! grep -q "^$E2E_ENV_NAME=" .qa-env 2>/dev/null; then
+                  echo "ERROR: APPLICATION_QA_E2E_ENV names '$E2E_ENV_NAME', but this pipeline has no variable of that name." >&2; exit 1
+                fi
+                E2E_ENV_VALUE="$(sed -n "s/^$E2E_ENV_NAME='\(.*\)'\$/\1/p" .qa-env | head -n 1)"
+                export "$E2E_ENV_NAME=$E2E_ENV_VALUE"
+                E2E_ENV_VALUE=""
+                E2E_ENV_FROM_STACK="${E2E_ENV_FROM_STACK:+$E2E_ENV_FROM_STACK }$E2E_ENV_NAME"
+              fi
+              set -- "$@" --env "$E2E_ENV_NAME"
+              E2E_ENV_PASSED="${E2E_ENV_PASSED:+$E2E_ENV_PASSED }$E2E_ENV_NAME"
+            done
+            set +f
+            if test -n "${E2E_ENV_PASSED:-}"; then echo ">>> Variables handed to the browser image (APPLICATION_QA_E2E_ENV, by name): $E2E_ENV_PASSED"; fi
+            if test -n "${E2E_ENV_FROM_STACK:-}"; then echo ">>> Of these, given the value the QA stack received (no pipeline variable of that name): $E2E_ENV_FROM_STACK"; fi
+            # Recette lot 26 (see APPLICATION_QA_BROWSER_NET): the container has its own network namespace on the stack's Compose
+            # network(s), never `--network host`, so a host interface change cannot abort Chromium's requests with
+            # net::ERR_NETWORK_CHANGED. The forwarder (Perl, from the image) starts first and listens on 127.0.0.1 on the very ports of
+            # QA_FRONT_URL, QA_BACK_URL and QA_MAIL_API_URL, relaying to the containers that publish them, so the origins are unchanged.
+            # A target that cannot be found, a network that cannot be joined or a port that cannot be bound fails the stage, never a
+            # silent fallback to the host network. `--ipc host` stays: it shares the host's /dev/shm with Chromium (Playwright's
+            # advice against its crashes) and carries no network. The container is created, joined to every network of the stack
+            # (the catcher does the same), then started and attached; `--rm` removes it when it ends.
+            eval "$APPLICATION_QA_BROWSER_NET"
+            QA_FWD=""
+            for QA_FWD_URL in "$QA_FRONT_URL" "$QA_BACK_URL"; do
+              test -n "$QA_FWD_URL" || continue
+              QA_FWD_ONE="$(qa_browser_target "$QA_FWD_URL")" || exit 1
+              case " $QA_FWD " in *" ${QA_FWD_ONE%%=*}="*) ;; *) QA_FWD="${QA_FWD:+$QA_FWD }$QA_FWD_ONE" ;; esac
+            done
+            QA_FWD="${QA_FWD:+$QA_FWD }${QA_MAIL_API_URL##*:}=$QA_MAIL_CATCHER:8025"
+            QA_BROWSER_NETS="$(docker network ls -q --filter "label=com.docker.compose.project=$STACK")"
+            test -n "$QA_BROWSER_NETS" || { echo "The stack $STACK has no Compose network: the browser tests could not reach it from their own network." >&2; exit 1; }
+            QA_BROWSER_NET1="$(printf '%s\n' "$QA_BROWSER_NETS" | head -n 1)"
+            QA_BROWSER="$STACK-browser-tests"
+            if docker container inspect "$QA_BROWSER" >/dev/null 2>&1; then docker rm -f "$QA_BROWSER" >/dev/null; fi
+            printf '%s\n' "$APPLICATION_QA_BROWSER_FORWARDER" > "$WORKSPACE/.qa-forwarder.pl"
+            COMMANDS="perl /qa-forwarder.pl $QA_FWD; $COMMANDS"
+            echo ">>> Browser tests in their own network, forwarding 127.0.0.1 to the stack: $QA_FWD"
+            # The role label lets the agent name this container (the QA browser tests of a live run) as such.
+            docker create --rm --init --name "$QA_BROWSER" --network "$QA_BROWSER_NET1" --ipc host --pids-limit 1024 --label pipeline.role=qa-browser-tests \
+              --security-opt no-new-privileges --user "$(id -u):$(id -g)" \
+              -v "$WORKSPACE/.qa-v:/src" -v "$WORKSPACE/.qa-forwarder.pl:/qa-forwarder.pl:ro" -w /src \
+              -e HOME=/tmp -e QA_SOURCE=/src -e "QA_FRONT_URL=$QA_FRONT_URL" -e "QA_BACK_URL=$QA_BACK_URL" \
+              -e DOTNET_CLI_TELEMETRY_OPTOUT=1 -e DOTNET_NOLOGO=1 "$@" \
+              "$APPLICATION_QA_E2E_IMAGE" sh -eu -c "$COMMANDS" >/dev/null
+            for QA_BROWSER_NET in $QA_BROWSER_NETS; do
+              test "$QA_BROWSER_NET" != "$QA_BROWSER_NET1" || continue
+              docker network connect "$QA_BROWSER_NET" "$QA_BROWSER" || { docker rm -f "$QA_BROWSER" >/dev/null 2>&1; exit 1; }
+            done
+            docker start --attach "$QA_BROWSER" || E2E_STATUS=$?
+            rm -f "$WORKSPACE/.qa-forwarder.pl"
+            rm -rf "$QA_DOTNET_CLI_HOME"
+          fi
+          # Recette lot 25: only a failure keeps evidence (see APPLICATION_QA_E2E_EVIDENCE); the step still fails with the commands' status.
+          if test "$E2E_STATUS" -ne 0; then
+            eval "$APPLICATION_QA_BROWSER_NET"
+            eval "$APPLICATION_QA_E2E_EVIDENCE"
+            qa_e2e_evidence "$QA_V_SOURCE" || echo "WARNING: the evidence of the failed browser tests could not be fully collected." >&2
+          fi
+          # Recette R-15: the counters of the browser tests, from the .trx result files the commands left in .e2e-results of the
+          # sealed source (the command the setup wizard writes for a .NET project does): passed, failed, skipped, in the log and
+          # as step output variables. A failure of the commands still counts what ran, then the step fails with the commands' status.
+          E2E_TRX="$(find "$E2E_RESULTS_DIR" -name '*.trx' -size +0 2>/dev/null | sort | tr '\n' ' ')"
+          if test -z "$E2E_TRX"; then
+            echo ">>> Browser test counters: no .trx result file in .e2e-results of the source, so none is reported (the command of a .NET project written by the setup wizard leaves one there)."
+          else
+            E2E_OUTCOMES="$(cat $E2E_TRX | grep -oE '<UnitTestResult [^>]*outcome="[A-Za-z]+"' | sed 's/.*outcome="//; s/"$//')"
+            E2E_PASSED="$(printf '%s\n' "$E2E_OUTCOMES" | grep -cE '^Passed$' || [ $? -eq 1 ])"
+            E2E_FAILED="$(printf '%s\n' "$E2E_OUTCOMES" | grep -cE '^(Failed|Error|Timeout|Aborted|Disconnected)$' || [ $? -eq 1 ])"
+            E2E_SKIPPED="$(printf '%s\n' "$E2E_OUTCOMES" | grep -cE '^(NotExecuted|Inconclusive|Pending)$' || [ $? -eq 1 ])"
+            echo ">>> Browser test counters: $E2E_PASSED passed, $E2E_FAILED failed, $E2E_SKIPPED skipped."
+            echo "##aetheus[setvariable name=QA_E2E_TESTS_PASSED]$E2E_PASSED"
+            echo "##aetheus[setvariable name=QA_E2E_TESTS_FAILED]$E2E_FAILED"
+            echo "##aetheus[setvariable name=QA_E2E_TESTS_SKIPPED]$E2E_SKIPPED"
+          fi
+          exit "$E2E_STATUS"
+        timeout_seconds: 7200
+
+  # The rollback proof: V-1's code brought back on the database V migrated, then probed again.
+  - name: Roll back to V-1
+    group: QA
+    execution_role: build
+    os: linux
+    depends_on: [V E2E suite]
+    condition: "eq(variables['QA_STACK_DEPLOYED'], 'true')"
+    steps:
+      - name: Roll back to V-1 or attest bootstrap
+        working_directory: "$(WORKSPACE)"
+        shell: |
+          set -eu
+          if test "${QA_MODE:-Bootstrap}" != NMinusOne; then
+            echo "WARNING: Bootstrap attestation: first release, no V-1 to roll back to; the rollback is skipped, not exercised." >&2
+            exit 0
+          fi
+          if test "${APPLICATION_ROLLBACK_ENABLED:-true}" != true; then
+            echo "WARNING: the rollback is disabled for this project (APPLICATION_ROLLBACK_ENABLED): it was not exercised." >&2
+            exit 0
+          fi
+          STACK="${QA_STACK:?QA_STACK is published by the QA identity stage}"
+          # Docker Compose reads COMPOSE_FILE itself: the name is kept, then removed so -f is the only file.
+          CF="${COMPOSE_FILE:-}"; unset COMPOSE_FILE
+          eval "$APPLICATION_QA_ENV_ISOLATION"
+          eval "$APPLICATION_QA_MAIL_CATCHER"
+          cd .qa-v1
+          # The images production runs, else the images published with V-1's release, when proved to be V-1; else a build from the sealed source (see the variable).
+          eval "$APPLICATION_QA_V1_IMAGES"
+          if test "$QA_V1_BUILD" = --build; then
+            eval "$APPLICATION_QA_V1_SDK"
+            eval "$APPLICATION_QA_BUILDX_SETUP"
+          fi
+          qa_mail_detach
+          if ! qa_v1_up; then
+            docker compose -p "$STACK" --env-file ../.qa-env -f "$CF" logs --no-color --tail 100 >&2 || echo "(diagnostic unavailable, exit $?)" >&2
+            # Runs 4026/4036: a service that crashes on start restarted in a loop until the teardown, queued behind other steps on
+            # the agent, and every restart disturbed the host's network for the other runs. Stopped here, kept for the teardown.
+            if ! docker compose -p "$STACK" --env-file ../.qa-env -f "$CF" stop --timeout 10 >&2; then
+              echo "ERROR docker compose stop of $STACK failed (its error is above): its containers may restart until the teardown." >&2
+            fi
+            echo "V-1 does not start on the database of V: rolling back would fail." >&2
+            exit 1
+          fi
+          qa_mail_attach
+          # R-46: when Deploy V upgraded the database to a newer major, V-1's Compose file names its own old volume, which
+          # the upgrade left untouched: V-1 comes back on it, as the production rollback of an upgrade does (never a
+          # downgrade of V's data). What V wrote after the upgrade is not on it.
+          QA_PG_OLD_VOLUME="$(sed -n 's/^OLD_VOLUME=//p' ../.qa-postgres-upgrade-state 2>/dev/null | tail -n 1)"
+          if test -n "$QA_PG_OLD_VOLUME"; then
+            echo "WARNING: the rollback returned V-1 to its own PostgreSQL $(sed -n 's/^OLD_MAJOR=//p' ../.qa-postgres-upgrade-state | tail -n 1) volume $QA_PG_OLD_VOLUME, left untouched by the upgrade of V to PostgreSQL $(sed -n 's/^NEW_MAJOR=//p' ../.qa-postgres-upgrade-state | tail -n 1), as the production rollback of an upgrade does: V-1 was not run on V's database." >&2
+          fi
+          ANSWERED=0
+          for PORT in $(cat ../.qa-ports 2>/dev/null); do
+            CURL_EXIT=0
+            CODE="$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "http://127.0.0.1:$PORT/")" || CURL_EXIT=$?
+            case "$CODE" in
+              000) echo "WARNING: nothing answers HTTP on port $PORT after the rollback (curl exit $CURL_EXIT)." >&2 ;;
+              5*) echo "Port $PORT answers HTTP $CODE after the rollback." >&2; exit 1 ;;
+              *) echo "Port $PORT answers HTTP $CODE after the rollback."; ANSWERED=$((ANSWERED + 1)) ;;
+            esac
+          done
+          test "$ANSWERED" -gt 0 || { echo "No port answers HTTP after the rollback to V-1." >&2; exit 1; }
+        timeout_seconds: 3600
+
+  - name: Tear down QA stack
+    group: QA
+    execution_role: build
+    os: linux
+    condition: always()
+    depends_on: [V integration suite, Prepare QA stack, Deploy V-1, Deploy V, V deployed probes, V E2E suite, Roll back to V-1]
+    steps:
+      - name: Destroy the disposable QA stack
+        working_directory: "$(WORKSPACE)"
+        shell: |
+          set -eu
+          STACK="${QA_STACK:-}"
+          CF="${COMPOSE_FILE:-}"; unset COMPOSE_FILE
+          eval "$APPLICATION_QA_ENV_ISOLATION"
+          # L12 (Ikeiros QA): a teardown that fails says why and lists what is left of the stack, then fails the step,
+          # so the run log alone explains it. A list Docker cannot give is said, never taken for an empty one.
+          qa_teardown_list() {
+            QA_LEFT_KIND="$1"; shift
+            if QA_LEFT_ITEMS="$("$@" 2>&1)"; then
+              if test -n "$QA_LEFT_ITEMS"; then
+                printf '%s\n' "$QA_LEFT_ITEMS" | sed "s/^/ERROR   $QA_LEFT_KIND: /" >&2
+                QA_LEFT=$((QA_LEFT + 1))
+              fi
+            else
+              echo "ERROR   the ${QA_LEFT_KIND}s could not be listed: $QA_LEFT_ITEMS" >&2
+              QA_LEFT=$((QA_LEFT + 1))
+            fi
+          }
+          qa_teardown_fail() {
+            echo "ERROR The teardown of $STACK failed: $1" >&2
+            echo "ERROR What is left of $STACK:" >&2
+            QA_LEFT=0
+            qa_teardown_list container docker ps -a --filter "label=com.docker.compose.project=$STACK" --format '{{.Names}} ({{.Status}})'
+            qa_teardown_list "mail catcher" docker ps -a --filter "label=qa.mail-catcher=$STACK" --format '{{.Names}} ({{.Status}})'
+            qa_teardown_list "browser tests container" docker ps -a --filter "name=^$STACK-browser-tests\$" --format '{{.Names}} ({{.Status}})'
+            qa_teardown_list volume docker volume ls -q --filter "label=com.docker.compose.project=$STACK"
+            qa_teardown_list network docker network ls --filter "label=com.docker.compose.project=$STACK" --format '{{.Name}}'
+            test "$QA_LEFT" -gt 0 || echo "ERROR   no container, volume or network carries the labels of $STACK." >&2
+            exit 1
+          }
+          # Recette R-18: the mail catcher goes first (it holds the stack's network), even when no stack was deployed.
+          if test -n "$STACK" && command -v docker >/dev/null 2>&1; then
+            for MAIL_CATCHER_ID in $(docker ps -aq --filter "label=qa.mail-catcher=$STACK"); do
+              docker rm -f "$MAIL_CATCHER_ID" >/dev/null || qa_teardown_fail "docker rm -f could not remove the mail catcher $MAIL_CATCHER_ID (its error is above)."
+            done
+            test -z "$(docker ps -aq --filter "label=qa.mail-catcher=$STACK")" || qa_teardown_fail "a mail catcher is still there after its removal."
+            echo ">>> Mail catcher of $STACK removed."
+            # Lot 26: the browser tests' container joins the stack's networks too; one left by a killed run would hold them.
+            if docker container inspect "$STACK-browser-tests" >/dev/null 2>&1; then
+              docker rm -f "$STACK-browser-tests" >/dev/null || qa_teardown_fail "docker rm -f could not remove the browser tests container $STACK-browser-tests (its error is above)."
+            fi
+            # R-46: the restore container of a database upgrade (<stack>-<service>-pg<major>-upgrade, no Compose label) that
+            # a killed run left would hold the stack's new data volume.
+            for QA_PG_TEMP in $(docker ps -aq --filter "name=^$STACK-.*-pg[0-9]*-upgrade\$"); do
+              docker rm -f "$QA_PG_TEMP" >/dev/null || qa_teardown_fail "docker rm -f could not remove the PostgreSQL upgrade container $QA_PG_TEMP (its error is above)."
+            done
+          fi
+          if test -n "$STACK" && test "${QA_STACK_DEPLOYED:-false}" = true; then
+            (cd .qa-v && docker compose -p "$STACK" --env-file ../.qa-env -f "$CF" down -v --remove-orphans --rmi local) \
+              || qa_teardown_fail "docker compose down of $STACK did not finish (its error is above)."
+            # ikeiros-qa run 4908: `down` with V's Compose file removes only what that file declares, so a volume of V-1's
+            # file that V's no longer names (the PostgreSQL data volume V renamed for a major upgrade, R-46) was left. What
+            # is left of the stack is removed by its Compose project label, an exact match on this run's disposable name
+            # (<app>-qa-rollback-<run>): nothing outside the stack is ever touched.
+            case "$STACK" in
+              *-qa-rollback-[0-9]*) ;;
+              *) qa_teardown_fail "the stack name '$STACK' is not a disposable QA name (<app>-qa-rollback-<run>): nothing is removed by label." ;;
+            esac
+            for QA_LEFT_ID in $(docker ps -aq --filter "label=com.docker.compose.project=$STACK"); do
+              echo ">>> Removing the container $(docker inspect -f '{{.Name}}' "$QA_LEFT_ID" 2>/dev/null || echo "$QA_LEFT_ID") of $STACK, left by another Compose file of the run."
+              docker rm -f -v "$QA_LEFT_ID" >/dev/null || qa_teardown_fail "docker rm -f could not remove the container $QA_LEFT_ID of $STACK (its error is above)."
+            done
+            for QA_LEFT_VOLUME in $(docker volume ls -q --filter "label=com.docker.compose.project=$STACK"); do
+              echo ">>> Removing the volume $QA_LEFT_VOLUME of $STACK, left by another Compose file of the run (V-1's)."
+              docker volume rm "$QA_LEFT_VOLUME" >/dev/null || qa_teardown_fail "docker volume rm could not remove the volume $QA_LEFT_VOLUME of $STACK (its error is above)."
+            done
+            for QA_LEFT_NET in $(docker network ls -q --filter "label=com.docker.compose.project=$STACK"); do
+              echo ">>> Removing the network $(docker network inspect -f '{{.Name}}' "$QA_LEFT_NET" 2>/dev/null || echo "$QA_LEFT_NET") of $STACK, left by another Compose file of the run."
+              docker network rm "$QA_LEFT_NET" >/dev/null || qa_teardown_fail "docker network rm could not remove the network $QA_LEFT_NET of $STACK (its error is above)."
+            done
+            test -z "$(docker ps -aq --filter "label=com.docker.compose.project=$STACK")" \
+              || qa_teardown_fail "containers of $STACK are still there after docker compose down."
+            test -z "$(docker volume ls -q --filter "label=com.docker.compose.project=$STACK")" \
+              || qa_teardown_fail "volumes of $STACK are still there after docker compose down."
+            # `down --rmi local` exits 0 when an image is still in use and keeps its tag: a tag of the stack left behind is
+            # said, never forced off (it may be the tag of an image production runs).
+            if QA_LEFT_TAGS="$(docker image ls --filter "reference=$STACK-*" --format '{{.Repository}}:{{.Tag}}' 2>&1)"; then
+              if test -n "$QA_LEFT_TAGS"; then
+                echo "WARNING: docker compose down left these image tags of $STACK (an image still in use keeps its last tag, never forced off): $(printf '%s ' $QA_LEFT_TAGS)" >&2
+              fi
+            else
+              echo "WARNING: the image tags of $STACK could not be listed after docker compose down: $QA_LEFT_TAGS" >&2
+            fi
+            echo ">>> Disposable stack $STACK destroyed."
+          else
+            echo "No disposable stack was deployed by this run: nothing to tear down."
+          fi
+          rm -rf .qa-v .qa-v1 .pipeline-qa-source .pipeline-qa-sdk .qa-postgres-upgrades
+          rm -f .qa-env .qa-env.tmp .qa-ports .qa-front-url .qa-back-url .qa-e2e-env .qa-e2e-env.tmp .qa-forwarder.pl .qa-v1-up.log .qa-v1-up.log.status .qa-postgres-upgrade-state
+        timeout_seconds: 900
+
+  # A QA stack of an earlier run that never reached its teardown (a cancelled or killed run) still holds its containers,
+  # networks and volumes: they are removed here, the current and newer runs kept. Only when this run deployed a stack,
+  # which is when the identity stage named the project the leftovers are searched under (<project>-qa).
+  - name: Remove earlier QA leftovers
+    group: QA
+    execution_role: build
+    os: linux
+    depends_on: [Tear down QA stack]
+    condition: "eq(variables['QA_STACK_DEPLOYED'], 'true')"
+    steps:
+      - name: Remove the Compose leftovers of earlier QA runs
+        type: aetheus
+        function: prune-stale-qa-compose
+        with:
+          project_prefix: "$(QA_APP)-qa"
+          run_id: "$(BUILD_BUILDID)"
+        timeout_seconds: 600

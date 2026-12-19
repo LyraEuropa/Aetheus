@@ -1,0 +1,76 @@
+@* SPDX-License-Identifier: EUPL-1.2 *@
+@namespace Aetheus.Front.Components.Projects
+@* ADR-021 phases 2-4: OTLP telemetry (metrics/logs/errors/ingestion) for the project's monitored apps. *@
+@if (_loading)
+{
+    <ZoneVeil />
+}
+else if (_apps.Count == 0)
+{
+    <EmptyState Icon="insights" Title="@L["NoMonitoredApps"]" />
+}
+else
+{
+    <OmniStack>
+    @{
+        // R-31: label and picker on one line (the field lays them out in a row), the label naming the picker through For.
+        // R-30: how often the application sends its metrics is the « ? » help of the label, not a permanent line.
+        RenderFragment appPicker = @<OmniFormField Label="@L["Application"]" For="telemetry-application" Help="@_intervalSetting" Class="telemetry-app-field" data-testid="telemetry-app-field">
+            <OmniDropDown Id="telemetry-application" TValue="int?" name="telemetry-application" @bind-Value="_selectedAppId" Options="@(_apps.ToOptions(item => (int?)item.Id, item => item.Name))"
+                            @bind-Value:after="OnAppChangedAsync" Class="w-rem-20" />
+        </OmniFormField>;
+    }
+    @* R-24: the picker on the left and the probe button on the right share one row (wrapping on a narrow screen);
+       the alerts of the button stay under that row. Without the right to write there is no button, so the picker stands alone. *@
+    @if (_canWrite && _selectedApp is not null)
+    {
+        <AppImmediateActions App="_selectedApp" Leading="appPicker" />
+    }
+    else
+    {
+        @appPicker
+    }
+
+    @if (_selectedApp is not null)
+    {
+        @* Only what departs from the setting is stated under the picker (an application not following the server's interval). *@
+        @if (_interval is not null)
+        {
+            <TelemetrySendIntervalNote AppId="_selectedApp.Id" Interval="_interval" ShowSetting="false" />
+        }
+        @* R-26: what the setup prepared and what still lacks for each signal, from the saved settings; absent once
+           nothing is missing. *@
+        <AppCollectionChecklist App="_selectedApp" Version="_settingsVersion" />
+        @* Plain OmniTabs (local state, listed as an exact exception in UrlSyncedTabsAuditTests): the
+           sub-tabs are scoped to the application picked above, which the URL does not carry, so a
+           ?tab= slug alone would not name what is shown. *@
+        <OmniTabs>
+                <OmniTabsItem Title="@L["Visitors"]"><Icon><OmniIcon Name="@MaterialIconMap.Resolve(("groups"))" /></Icon><ChildContent>
+                    <AppWebAnalyticsView AppId="_selectedApp.Id" ProjectId="_selectedApp.ProjectId" />
+                </ChildContent></OmniTabsItem>
+                @* The top pages grid has its own sub-tab. *@
+                <OmniTabsItem Key="pages" Title="@L["WebAnalyticsPagesTab"]"><Icon><OmniIcon Name="OmniIconName.Document" /></Icon><ChildContent>
+                    <AppWebAnalyticsPagesView AppId="_selectedApp.Id" />
+                </ChildContent></OmniTabsItem>
+                @* Show route performance first and load the metric explorer only when opened. *@
+                <OmniTabsItem Key="performance" Title="@L["Performance"]"><Icon><OmniIcon Name="@MaterialIconMap.Resolve(("speed"))" /></Icon><ChildContent>
+                    <AppPerformanceView AppId="_selectedApp.Id" AppName="@_selectedApp.Name" />
+                </ChildContent></OmniTabsItem>
+                @* Display application database size and its largest tables. *@
+                <OmniTabsItem Key="database" Title="@L["AppDatabaseTab"]"><Icon><OmniIcon Name="@MaterialIconMap.Resolve(("storage"))" /></Icon><ChildContent>
+                    <AppDatabaseSizeView AppId="_selectedApp.Id" />
+                </ChildContent></OmniTabsItem>
+                <OmniTabsItem Title="@L["Logs"]"><Icon><OmniIcon Name="@MaterialIconMap.Resolve(("terminal"))" /></Icon><ChildContent>
+                    <AppLogsView AppId="_selectedApp.Id" ProjectId="_selectedApp.ProjectId" AppName="@_selectedApp.Name" />
+                </ChildContent></OmniTabsItem>
+                <OmniTabsItem Title="@L["Errors"]"><Icon><OmniIcon Name="@MaterialIconMap.Resolve(("bug_report"))" /></Icon><ChildContent>
+                    <AppErrorsView AppId="_selectedApp.Id" ProjectId="_selectedApp.ProjectId" AppName="@_selectedApp.Name" />
+                </ChildContent></OmniTabsItem>
+                <OmniTabsItem Title="@L["Ingestion"]"><Icon><OmniIcon Name="@MaterialIconMap.Resolve(("settings_input_antenna"))" /></Icon><ChildContent>
+                    <AppIngestionSettings AppId="_selectedApp.Id" App="_selectedApp" CanWrite="_canWrite"
+                                          OnChanged="@OnTelemetryChangedAsync" />
+                </ChildContent></OmniTabsItem>
+        </OmniTabs>
+    }
+    </OmniStack>
+}

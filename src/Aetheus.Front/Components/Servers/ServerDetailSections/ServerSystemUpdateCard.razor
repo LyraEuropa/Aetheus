@@ -1,0 +1,22 @@
+@* SPDX-License-Identifier: EUPL-1.2 *@
+@* R15-8: "Mettre à jour le serveur", Linux servers only (the overview does not place it for a Windows server). The same
+   package update as the nightly one (O-36), ordered now; it never reboots. The button is disabled, with its reason, without
+   the system upgrade permission (server.system.upgrade), without the agent's update grant, or while the agent is offline. *@
+<OmniCard Class="server-system-update-card">
+    <OmniStack>
+        <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Small" Align="OmniAlignment.Center" Wrap="true">
+            <OmniIcon Name="OmniIconName.Download" Class="omni-u-text-muted" />
+            <OmniText Element="OmniTextElement.Strong" Class="omni-u-m-0 flex-1">@L["ServerSystemUpdateTitle"]</OmniText>
+            <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@AskAsync" Disabled="@(DisabledReason is not null)" Busy="@Busy"
+                        Class="server-system-update-button" title="@(DisabledReason ?? L["ServerSystemUpdateButton"])">
+                <Icon><OmniIcon Name="OmniIconName.Download" /></Icon><ChildContent><span>@L["ServerSystemUpdateButton"]</span></ChildContent>
+            </OmniButton>
+        </OmniStack>
+        <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="omni-u-m-0">@L["ServerSystemUpdateHint"]</OmniText>
+        @if (DisabledReason is { } reason)
+        {
+            <OmniText Element="OmniTextElement.Small" Class="omni-u-m-0 server-system-update-disabled">@reason</OmniText>
+        }
+        <ServerTaskFollower @ref="_follower" ServerId="@Server.Id" NamePrefix="@ServerTaskNames.SystemUpdateOnDemand" />
+    </OmniStack>
+</OmniCard>

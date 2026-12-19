@@ -1,0 +1,102 @@
+# SPDX-License-Identifier: EUPL-1.2
+# Static security evidence for an external application, where the platform deploys nothing and writes nothing
+# into the repository (recette R1-33): the minimum the platform can run on a repository as it is.
+#
+# Only the scanners that read nothing from the analysed repository but its source run here: Gitleaks
+# (the repository's .gitleaks.toml when it has one, Gitleaks' built-in rules otherwise, recette R3-63),
+# OpenGrep (its rules are the platform's own, mounted beside the source), the dependency scan and the IaC
+# scan (an ignore file is honoured when present, never required). No project command is run. The four
+# scans are independent, so they share a stage; the grade reads all four and sits in the stage after them
+# (ADR-012: the steps of a stage run together).
+name: application-security-external-template
+trigger: manual
+parameters:
+  # ADR-065 (PLAN-002): where every stage runs. On windows the scanners run in the same Linux containers (OpenGrep's
+  # verified binary included) through the agent's Docker, so the findings are the same; a scanner stage goes to an agent
+  # that reports Docker, and is refused at placement when none of the eligible agents does.
+  - name: agentOs
+    display_name: Agent system
+    display_name_fr: Système de l'agent
+    type: choice
+    allowed_values: [any, linux, windows]
+    default: any
+    advanced: true
+    description: The system of the agent every stage runs on. windows runs the scanners in Linux containers of the agent's Docker (ADR-065). any (the default, O-34) names no system, so each stage goes to an online agent that can take it, Linux or Windows, by the fair choice, and a stage that needs Docker goes to an agent that reports it.
+    description_fr: Le système de l'agent sur lequel tournent toutes les étapes. windows lance les scanners dans des conteneurs Linux du Docker de l'agent (ADR-065). any (le défaut, O-34) ne nomme aucun système, donc chaque étape va à un agent en ligne qui peut la faire, Linux ou Windows, par le choix équitable, et une étape qui demande Docker va à un agent qui l'annonce.
+
+stages:
+  - name: Scan source
+    group: Security
+    execution_role: build
+    os: "${{ parameters.agentOs }}"
+    steps:
+      - name: Scan secrets
+        type: scanner
+        scanner: gitleaks
+        timeout_seconds: 600
+      - name: Scan code (SAST)
+        type: scanner
+        scanner: opengrep
+        retry_count: 1
+        timeout_seconds: 1200
+      - name: Scan dependencies
+        type: scanner
+        scanner: trivy-dependencies
+        retry_count: 1
+        timeout_seconds: 1200
+      - name: Scan IaC
+        type: scanner
+        scanner: trivy-iac
+        timeout_seconds: 900
+
+  # The rules every security pipeline uses, all required (see application-security for the scale).
+  - name: Grade security
+    group: Security
+    execution_role: build
+    os: "${{ parameters.agentOs }}"
+    depends_on: [Scan source]
+    steps:
+      - name: Publish summaries and calculate the versioned security grade
+        type: analysis-gate
+        analysis_scope: security
+        analysis_grading:
+          version: 1
+          minimum_grade: F
+          required_domains:
+            - security
+          rules:
+            - key: grade.security.critical
+              domain: security
+              severity: critical
+              direction: lower-is-better
+              a: 0
+              b: 0
+              c: 0
+              d: 0
+              e: 0
+            - key: grade.security.high
+              domain: security
+              severity: high
+              direction: lower-is-better
+              a: 0
+              b: 0
+              c: 0
+            - key: grade.security.medium
+              domain: security
+              severity: medium
+              direction: lower-is-better
+              a: 0
+              b: 5
+            - key: grade.security.low
+              domain: security
+              severity: low
+              direction: lower-is-better
+              a: 0
+              b: 5
+            - key: grade.security.info
+              domain: security
+              severity: info
+              direction: lower-is-better
+              a: 0
+              b: 5
+        timeout_seconds: 300

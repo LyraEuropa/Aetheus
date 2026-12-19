@@ -1,0 +1,48 @@
+@* SPDX-License-Identifier: EUPL-1.2 *@
+@namespace Aetheus.Front.Components.Shared
+@* Show the measured database and largest-table sizes with their 24-hour change so supervision
+   exposes storage growth. *@
+@if (_loading)
+{
+    <ZoneVeil />
+}
+else if (_loadFailed)
+{
+    <EmptyState Icon="error" Title="@L["LoadFailed"]" />
+}
+else if (_report is null || _report.MeasuredAt is null)
+{
+    @* R-26: no icon and no generic hint; R-27: the precise cause, when the server knows it, is the only line under the title. *@
+    <EmptyState Icon="@null" Title="@L["AppDatabaseNoData"]" Description="@NoDataDescription" data-testid="app-database-no-data" />
+}
+else
+{
+    @* The same OE key-figure tiles as the Performance tab: half the row from the small breakpoint, a third
+       from the large one, one per line on a phone. *@
+    @* R-14: the tiles, the grid and its note are separated by this stack's gap, not by margins. *@
+    <OmniStack>
+    <OmniTileGrid Columns="3" Class="tiles-above-grid">
+        <OmniStatTile Class="app-performance-tile" Value="@TotalText" Title="@L["AppDatabaseTotal"]" Detail="@TotalTrendText" data-testid="app-database-total" />
+        <OmniStatTile Class="app-performance-tile" Value="@LargestSizeText" Title="@L["AppDatabaseLargestTable"]" Detail="@LargestNameText" data-testid="app-database-largest" />
+        <OmniStatTile Class="app-performance-tile" Value="@MeasuredAtText" Title="@L["AppDatabaseMeasuredAt"]" Detail="@DatabaseNameText" data-testid="app-database-measured" />
+    </OmniTileGrid>
+
+    <AetheusDataGrid FullHeight="true" Data="@_report.Tables" TItem="AppDatabaseTableSizeDto" KeyProperty="" Virtualize="true" EmptyText="@L["AppDatabaseNoTables"]">
+        <Columns>
+            <OmniDataGridColumn Class="omni-data-grid__cell--text" Frozen="true" TItem="AppDatabaseTableSizeDto" Property="Name" Title="@L["AppDatabaseTable"]" Filterable="true">
+                <Template Context="table"><code>@TableName(table)</code></Template>
+            </OmniDataGridColumn>
+            <OmniDataGridColumn TItem="AppDatabaseTableSizeDto" Property="TotalBytes" Title="@L["Size"]" Width="8rem" TextAlign="OmniAlignment.End" Filterable="true" FilterType="OmniDataGridColumnFilterType.Number" FilterOperators="@GridFilterText.NumberOperators">
+                <Template Context="table">@Bytes(table.TotalBytes)</Template>
+            </OmniDataGridColumn>
+            <OmniDataGridColumn TItem="AppDatabaseTableSizeDto" Property="EstimatedRows" Title="@L["AppDatabaseRows"]" Width="9rem" TextAlign="OmniAlignment.End" Filterable="true" FilterType="OmniDataGridColumnFilterType.Number" FilterOperators="@GridFilterText.NumberOperators">
+                <Template Context="table">@Rows(table.EstimatedRows)</Template>
+            </OmniDataGridColumn>
+            <OmniDataGridColumn TItem="AppDatabaseTableSizeDto" Property="TotalBytesDayBefore" Title="@L["AppDatabaseTrend"]" Width="8rem" TextAlign="OmniAlignment.End" Sortable="false" Filterable="false">
+                <Template Context="table"><span data-testid="app-database-trend">@Trend(table.TotalBytes, table.TotalBytesDayBefore)</span></Template>
+            </OmniDataGridColumn>
+        </Columns>
+    </AetheusDataGrid>
+    <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted">@L["AppDatabaseNote"]</OmniText>
+    </OmniStack>
+}

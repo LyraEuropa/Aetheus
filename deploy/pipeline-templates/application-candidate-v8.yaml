@@ -1,0 +1,320 @@
+# SPDX-License-Identifier: EUPL-1.2
+# v8 (O-34, user order of 2026-12-13 repeated on 2026-12-15: every step runs on the agent that is available). Against v7,
+# the three run parameters agentOs, qualityAgentOs and securityAgentOs accept any and default to it: v6 and v7 defaulted
+# them to linux, so every candidate and the CI, Quality and Security it triggered were pinned to the Linux agent and the
+# Windows agent only ever got work a run asked for. On any the candidate's own stages name no system (each goes to a
+# capable online agent by the fair choice) and nothing is handed down, so each child follows its own default: any from
+# the generic templates of O-34 on (application-ci, application-quality, application-security), linux for an older
+# pinned child, which keeps running as before. linux and windows are now both handed down as the child's agentOs run
+# parameter by twin trigger steps ("... on a Linux agent", "... on a Windows agent"), so a run that asks for linux gets
+# linux children whatever their default. Quality and Security stages that need Docker still go only to an agent that
+# reports it. QA stays on a Linux agent (its Compose stack, PLAN-002 L7). The rest is v7, below. v1 to v7 are unchanged.
+## v7 (PLAN-002, ADR-065), for projects onboarded through the setup wizard. Against v6, the Security gate runs on the
+# agent system its run chooses too: a third run parameter, securityAgentOs (linux by default), places it as
+# qualityAgentOs places the Quality gate, and a windows choice reaches the child as its agentOs run parameter (twin
+# trigger steps chosen by condition, as for the CI and the Quality). On a Windows agent the scanners run in the same
+# Linux containers through the agent's Docker (OpenGrep's verified binary included), so the findings match a Linux run;
+# a Windows agent that does not report Docker is refused at placement with the reason. The child must declare agentOs
+# (application-security from its PLAN-002 version), else the launch is refused ("Unknown parameter 'agentOs'"). QA
+# still runs on a Linux agent (its Compose stack on Windows is PLAN-002 L7). With securityAgentOs on windows the
+# Security (Windows) and the QA (Linux) keep both agents busy. A run that leaves the three parameters alone triggers its
+# children exactly as v6 did. The rest is v6, below. v1 to v6 are unchanged: the pipelines pinned to them keep running.
+#
+# v6 (O-16, ADR-064 "Pipelines sur les deux agents"), for projects onboarded through the setup wizard. Against v5, the
+# candidate runs on the agent systems its run chooses, through two run parameters, both linux by default:
+# - agentOs places the candidate's own stages (baseline, bootstrap check, verdict, release) and the CI it triggers;
+# - qualityAgentOs places the Quality gate it triggers.
+# Security and QA have no Windows path and always run on a Linux agent: their scanners and QA stack are Linux
+# containers or Linux x64 binaries (OpenGrep), and their child runs show the Linux agent they ran on (ADR-064 inventory).
+# A Windows choice is handed to the child pipeline as its own agentOs run parameter, so the child (application-ci, and
+# application-quality from its O-16 version) must declare it; a child that does not refuses the launch with "Unknown
+# parameter 'agentOs'". On linux nothing is handed down, by a twin trigger step chosen by condition: a run that leaves
+# both parameters alone triggers its children exactly as v5 did, whatever version they extend.
+# With qualityAgentOs on windows, the Quality gate runs on the Windows agent while QA runs on a Linux one: the two
+# agents work at the same time (QA starts with Quality, as soon as the CI has finished).
+# The rest is v5, below. v1 to v5 are unchanged: the pipelines pinned to them keep running as they did.
+#
+# v5 (recette R-33), for projects onboarded through the setup wizard. Against v4, one change: the release carries a real
+# version instead of c-<commit>, computed by Aetheus on the machinery it versions itself with (release_number: allocate).
+# - APPLICATION_VERSION_PREFIX names the series (major.minor, "0.1" by default, written again by the wizard); Aetheus
+#   allocates the next number of that series for every run, so the version is <prefix>.<n> (0.1.0, 0.1.1, ...). Raising
+#   the prefix ("1.0") opens a new series counted from 0, as raising VersionPrefix does for Aetheus.
+# - The run parameter applicationVersion, left empty by default (the launch dialog shows the version it would take),
+#   sets the version itself: a SemVer major.minor.patch with an optional -suffix (1.0.0, 1.0.0-rc.1). It wins over the
+#   allocation, and such a run takes no number.
+# - A version a release of the project already carries is refused at the launch, before anything is built.
+# The backend writes the version as the run variable APPLICATION_VERSION; this template names the release with it
+# (CANDIDATE_VERSION), publishes it as APP_VERSION (shown on the run) and hands both to the CI it triggers, which builds
+# with it (/p:Version) and seals it in the delivery contract. The deployment restores the release by that name and
+# passes it to the Compose file as APP_VERSION; "Advance main" tags the deployed commit v<version>.
+# The rest is v4, below. v1 to v4 are unchanged: the pipelines pinned to them keep running as they did.
+#
+# v4 (recette R-23, W8), for projects onboarded through the setup wizard. Against v3, one stage: Candidate verdict.
+# The release v3 published carried no grade and no verdict although the Quality and Security gates had graded the
+# candidate, so every deployment stopped on the approval of a release "not qualified". The gates now publish their
+# grade (ANALYSIS_QUALITY_GRADE, ANALYSIS_SECURITY_GRADE, handed up by the trigger steps) and the function
+# grade-candidate-from-gates turns them into CANDIDATE_ASSURANCE_GRADE (the worst grade) and CANDIDATE_DEPLOYABLE
+# (whether it reaches AETHEUS_DEPLOY_MINIMUM_GRADE, else E), which the release step reads like the platform's own
+# seal. A release graded F, refused or without a grade still asks for the approval of its deployment (R-24).
+# The rest is v3 (recette R2-1). Against v2, its stages and their order are the platform's own candidate (ADR-054):
+# - the deployed baseline is the one in service (current-deployed), restored before anything is built, and
+#   a bootstrap, the first release of a project, is accepted unless the run says otherwise (parameter
+#   allowBootstrap);
+# - Security follows Quality instead of running beside it, and QA starts as soon as the CI has finished
+#   (it needs only the payload); the candidate waits for the three;
+# - the baseline identity is exported by the restore itself (DELIVERY_BASELINE_*), so no step of this
+#   template needs Node or a project script.
+# Quality, Security and QA run only for the pipelines the project has (APPLICATION_*_ENABLED, written by the
+# wizard); a stage skipped that way counts as done for the next one. The wizard turns QA off when the project
+# declares no QA command, because the QA pipeline refuses to run without one (recette R2-7 and R2-8).
+# Still left out: the sealed assurance contract. It grades test gates the platform's own CI records in run
+# variables, which a generic project does not publish; here a failing gate fails its stage, the verdict above
+# comes from the analysis gates, and the candidate is published only when every stage that ran has passed.
+# v1, v2 and v3 are unchanged: the pipelines pinned to them keep running as they did.
+name: application-candidate-template
+trigger: manual
+release_number: allocate
+parameters:
+  - name: performance
+    display_name: Run the optional performance smoke
+    type: boolean
+    default: "false"
+  - name: allowBootstrap
+    display_name: Accept this release as the first one when no deployed baseline exists
+    type: boolean
+    default: "true"
+  # R-33: empty, Aetheus allocates <APPLICATION_VERSION_PREFIX>.<n>; given, it is the version (read by the backend).
+  - name: applicationVersion
+    display_name: Release version (empty for the next one)
+    display_name_fr: Version de la release (vide pour la suivante)
+    type: string
+    default: ""
+    description: A version major.minor.patch with an optional -suffix (for example 1.0.0). Left empty, Aetheus allocates the next version of the APPLICATION_VERSION_PREFIX series. A version already published for the project is refused.
+    description_fr: Une version majeur.mineur.correctif avec un suffixe -xxx facultatif (par exemple 1.0.0). Laissée vide, Aetheus attribue la version suivante de la série APPLICATION_VERSION_PREFIX. Une version déjà publiée pour le projet est refusée.
+  # O-16 (ADR-064): where the candidate's own stages and its CI run.
+  - name: agentOs
+    display_name: Agent system (candidate and CI)
+    display_name_fr: Système de l'agent (candidate et CI)
+    type: choice
+    allowed_values: [any, linux, windows]
+    default: any
+    advanced: true
+    description: The system of the agent the candidate's own stages and the CI it triggers run on. Quality and Security have their own parameters; QA runs on a Linux agent. any (the default, O-34) names no system, so the stage goes to a capable online agent by the fair choice and the child follows its own default.
+    description_fr: Le système de l'agent sur lequel tournent les étapes de la candidate et la CI qu'elle lance. La qualité et la sécurité ont leur propre paramètre ; la QA tourne sur un agent Linux. any (le défaut, O-34) ne nomme aucun système, donc l'étape va à un agent en ligne capable par le choix équitable et l'enfant suit son propre défaut.
+  # O-16 (ADR-064): where the Quality gate runs; windows beside a Linux QA keeps both agents busy at once.
+  - name: qualityAgentOs
+    display_name: Agent system (Quality)
+    display_name_fr: Système de l'agent (qualité)
+    type: choice
+    allowed_values: [any, linux, windows]
+    default: any
+    advanced: true
+    description: The system of the agent the Quality gate runs on. On windows it runs beside the QA, which stays on a Linux agent; its duplication is measured in a Linux container of the agent's Docker (ADR-065). any (the default, O-34) names no system, so the stage goes to a capable online agent by the fair choice and the child follows its own default.
+    description_fr: Le système de l'agent sur lequel tourne la qualité. Sous windows elle tourne en même temps que la QA, qui reste sur un agent Linux ; sa duplication est mesurée dans un conteneur Linux du Docker de l'agent (ADR-065). any (le défaut, O-34) ne nomme aucun système, donc l'étape va à un agent en ligne capable par le choix équitable et l'enfant suit son propre défaut.
+  # PLAN-002 (ADR-065): where the Security gate runs; its scanners are Linux containers on both systems.
+  - name: securityAgentOs
+    display_name: Agent system (Security)
+    display_name_fr: Système de l'agent (sécurité)
+    type: choice
+    allowed_values: [any, linux, windows]
+    default: any
+    advanced: true
+    description: The system of the agent the Security gate runs on. On windows its scanners run in Linux containers of the agent's Docker, the same images as on Linux (ADR-065); an agent without Docker is refused. any (the default, O-34) names no system, so the stage goes to a capable online agent by the fair choice and the child follows its own default.
+    description_fr: Le système de l'agent sur lequel tourne la sécurité. Sous windows ses scanners tournent dans des conteneurs Linux du Docker de l'agent, les mêmes images que sous Linux (ADR-065) ; un agent sans Docker est refusé. any (le défaut, O-34) ne nomme aucun système, donc l'étape va à un agent en ligne capable par le choix équitable et l'enfant suit son propre défaut.
+variables:
+  # O-16: the run's choices, read by the conditions of the twin trigger steps below.
+  APPLICATION_AGENT_OS: "${{ parameters.agentOs }}"
+  APPLICATION_QUALITY_AGENT_OS: "${{ parameters.qualityAgentOs }}"
+  APPLICATION_SECURITY_AGENT_OS: "${{ parameters.securityAgentOs }}"
+  APPLICATION_CI_PIPELINE: application-ci
+  APPLICATION_QUALITY_PIPELINE: application-quality
+  APPLICATION_SECURITY_PIPELINE: application-security
+  APPLICATION_QA_PIPELINE: application-qa
+  APPLICATION_ARTIFACT_NAME: ApplicationPayload-artifacts
+  APPLICATION_QUALITY_ENABLED: "true"
+  APPLICATION_SECURITY_ENABLED: "true"
+  APPLICATION_QA_ENABLED: "true"
+  # R-33: the series the release numbers count in; APPLICATION_VERSION is written by the backend at the launch.
+  APPLICATION_VERSION_PREFIX: "0.1"
+  CANDIDATE_VERSION: "$(APPLICATION_VERSION)"
+  APP_VERSION: "$(APPLICATION_VERSION)"
+  DELIVERY_BASELINE_BOOTSTRAP: "true"
+  DELIVERY_BASELINE_CANDIDATE_VERSION: ""
+  DELIVERY_BASELINE_SOURCE_SHA: ""
+  DELIVERY_BASELINE_CONTRACT_SHA256: ""
+
+stages:
+  - name: Baseline
+    group: Source
+    execution_role: build
+    os: "${{ parameters.agentOs }}"
+    steps:
+      - name: Restore factually deployed baseline contract
+        type: restore-artifacts
+        release: current-deployed
+        artifact: "$(APPLICATION_ARTIFACT_NAME)"
+        target_directory: .delivery-baseline
+        allow_missing: true
+        timeout_seconds: 1200
+
+  - name: Check bootstrap allowed
+    group: Source
+    execution_role: build
+    os: "${{ parameters.agentOs }}"
+    depends_on: [Baseline]
+    steps:
+      - name: Refuse unauthorized bootstrap before CI
+        # bootstrap defaults to the DELIVERY_BASELINE_BOOTSTRAP the restore above published.
+        type: aetheus
+        function: authorize-baseline-bootstrap
+        with:
+          allow_bootstrap: "${{ parameters.allowBootstrap }}"
+        timeout_seconds: 60
+
+  - name: CI
+    group: Build
+    execution_role: build
+    os: "${{ parameters.agentOs }}"
+    depends_on: [Check bootstrap allowed]
+    steps:
+      # O-34: exactly one of the three trigger steps runs; on any it hands nothing down, so the child takes its own default.
+      - name: Build, test and package exact source
+        condition: "eq(variables['APPLICATION_AGENT_OS'], 'any')"
+        type: trigger
+        pipeline: "$(APPLICATION_CI_PIPELINE)"
+        variables:
+          DELIVERY_BASELINE_BOOTSTRAP: "$(DELIVERY_BASELINE_BOOTSTRAP)"
+          DELIVERY_BASELINE_CANDIDATE_VERSION: "$(DELIVERY_BASELINE_CANDIDATE_VERSION)"
+          DELIVERY_BASELINE_SOURCE_SHA: "$(DELIVERY_BASELINE_SOURCE_SHA)"
+          DELIVERY_BASELINE_CONTRACT_SHA256: "$(DELIVERY_BASELINE_CONTRACT_SHA256)"
+          APPLICATION_VERSION: "$(APPLICATION_VERSION)"
+          APP_VERSION: "$(APPLICATION_VERSION)"
+        timeout_seconds: 7200
+      - name: Build, test and package exact source on a Windows agent
+        condition: "eq(variables['APPLICATION_AGENT_OS'], 'windows')"
+        type: trigger
+        pipeline: "$(APPLICATION_CI_PIPELINE)"
+        parameters:
+          agentOs: windows
+        variables:
+          DELIVERY_BASELINE_BOOTSTRAP: "$(DELIVERY_BASELINE_BOOTSTRAP)"
+          DELIVERY_BASELINE_CANDIDATE_VERSION: "$(DELIVERY_BASELINE_CANDIDATE_VERSION)"
+          DELIVERY_BASELINE_SOURCE_SHA: "$(DELIVERY_BASELINE_SOURCE_SHA)"
+          DELIVERY_BASELINE_CONTRACT_SHA256: "$(DELIVERY_BASELINE_CONTRACT_SHA256)"
+          APPLICATION_VERSION: "$(APPLICATION_VERSION)"
+          APP_VERSION: "$(APPLICATION_VERSION)"
+        timeout_seconds: 7200
+      - name: Build, test and package exact source on a Linux agent
+        condition: "eq(variables['APPLICATION_AGENT_OS'], 'linux')"
+        type: trigger
+        pipeline: "$(APPLICATION_CI_PIPELINE)"
+        parameters:
+          agentOs: linux
+        variables:
+          DELIVERY_BASELINE_BOOTSTRAP: "$(DELIVERY_BASELINE_BOOTSTRAP)"
+          DELIVERY_BASELINE_CANDIDATE_VERSION: "$(DELIVERY_BASELINE_CANDIDATE_VERSION)"
+          DELIVERY_BASELINE_SOURCE_SHA: "$(DELIVERY_BASELINE_SOURCE_SHA)"
+          DELIVERY_BASELINE_CONTRACT_SHA256: "$(DELIVERY_BASELINE_CONTRACT_SHA256)"
+          APPLICATION_VERSION: "$(APPLICATION_VERSION)"
+          APP_VERSION: "$(APPLICATION_VERSION)"
+        timeout_seconds: 7200
+
+  - name: Quality
+    group: Quality
+    execution_role: build
+    os: "${{ parameters.agentOs }}"
+    depends_on: [CI]
+    condition: "eq(variables['APPLICATION_QUALITY_ENABLED'], 'true')"
+    steps:
+      - name: Produce quality evidence and evaluate its gate
+        condition: "eq(variables['APPLICATION_QUALITY_AGENT_OS'], 'any')"
+        type: trigger
+        pipeline: "$(APPLICATION_QUALITY_PIPELINE)"
+        timeout_seconds: 7200
+      - name: Produce quality evidence on a Windows agent and evaluate its gate
+        condition: "eq(variables['APPLICATION_QUALITY_AGENT_OS'], 'windows')"
+        type: trigger
+        pipeline: "$(APPLICATION_QUALITY_PIPELINE)"
+        parameters:
+          agentOs: windows
+        timeout_seconds: 7200
+      - name: Produce quality evidence on a Linux agent and evaluate its gate
+        condition: "eq(variables['APPLICATION_QUALITY_AGENT_OS'], 'linux')"
+        type: trigger
+        pipeline: "$(APPLICATION_QUALITY_PIPELINE)"
+        parameters:
+          agentOs: linux
+        timeout_seconds: 7200
+
+  # Serialize scanner-heavy Security after Quality to respect the runner's resource limits. securityAgentOs places the
+  # security child (ADR-065); QA runs on a Linux agent whatever the parameters say (PLAN-002 L7).
+  - name: Security
+    group: Security
+    execution_role: build
+    os: "${{ parameters.agentOs }}"
+    depends_on: [Quality]
+    condition: "eq(variables['APPLICATION_SECURITY_ENABLED'], 'true')"
+    steps:
+      - name: Produce security evidence and evaluate its gate
+        condition: "eq(variables['APPLICATION_SECURITY_AGENT_OS'], 'any')"
+        type: trigger
+        pipeline: "$(APPLICATION_SECURITY_PIPELINE)"
+        timeout_seconds: 7200
+      - name: Produce security evidence on a Windows agent and evaluate its gate
+        condition: "eq(variables['APPLICATION_SECURITY_AGENT_OS'], 'windows')"
+        type: trigger
+        pipeline: "$(APPLICATION_SECURITY_PIPELINE)"
+        parameters:
+          agentOs: windows
+        timeout_seconds: 7200
+      - name: Produce security evidence on a Linux agent and evaluate its gate
+        condition: "eq(variables['APPLICATION_SECURITY_AGENT_OS'], 'linux')"
+        type: trigger
+        pipeline: "$(APPLICATION_SECURITY_PIPELINE)"
+        parameters:
+          agentOs: linux
+        timeout_seconds: 7200
+
+  # QA needs only the CI payload, so it starts as soon as the CI has succeeded; the candidate below still
+  # joins every gate.
+  - name: QA
+    group: QA
+    execution_role: build
+    os: "${{ parameters.agentOs }}"
+    depends_on: [CI]
+    condition: "eq(variables['APPLICATION_QA_ENABLED'], 'true')"
+    steps:
+      - name: Validate V, rollback V-1 and teardown
+        type: trigger
+        pipeline: "$(APPLICATION_QA_PIPELINE)"
+        variables:
+          APPLICATION_PERFORMANCE_ENABLED: "${{ parameters.performance }}"
+        timeout_seconds: 18000
+
+  # The grades of the gates that ran become the release's verdict; a stage skipped because the project has no such
+  # pipeline is left out of it (its APPLICATION_*_ENABLED is false).
+  - name: Candidate verdict
+    group: Release
+    execution_role: build
+    os: "${{ parameters.agentOs }}"
+    depends_on: [QA, Quality, Security]
+    steps:
+      - name: Grade the candidate from its Quality and Security gates
+        type: aetheus
+        function: grade-candidate-from-gates
+        timeout_seconds: 60
+
+  - name: Candidate
+    group: Release
+    execution_role: build
+    os: "${{ parameters.agentOs }}"
+    depends_on: [Candidate verdict]
+    steps:
+      - name: Publish immutable undeployed candidate
+        type: release
+        version: "$(CANDIDATE_VERSION)"
+        changelog: true
+        deployed: false
+        artifact: "$(APPLICATION_ARTIFACT_NAME)"
+        artifact_source_pipeline: "$(APPLICATION_CI_PIPELINE)"
+        timeout_seconds: 300

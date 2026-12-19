@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Placeholder values for the local information page only (R-14): never published by a non-Debug build. -->
+    <Content Update="appsettings.Development.json" CopyToPublishDirectory="Never" Condition="'$(Configuration)' != 'Debug'" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.Server" />
+    <ProjectReference Include="..\..\src\Aetheus.WebAnalytics\Aetheus.WebAnalytics.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,30 @@
+# Managed by Aetheus (install-agent-linux.sh --enable-apache-manage); the distribution's file is restored by --disable-apache-manage.
+# managed-apache-log-retention-days: #{APACHE_LOG_RETENTION_DAYS}#
+# Every Apache log of this host, the access and error logs of the virtual hosts Aetheus deploys
+# (${APACHE_LOG_DIR}/<host>_access.log, <host>_error.log, <host>_ssl_access.log, <host>_ssl_error.log)
+# included, is kept #{APACHE_LOG_RETENTION_DAYS}# days at most: one file per day, the oldest one removed.
+# This file replaces the distribution's /etc/logrotate.d/apache2 in place, so exactly one policy matches
+# each log (a second policy on the same files makes logrotate fail with "duplicate log entry").
+# ifempty, not notifempty: an idle site's log is still rotated every day, so its older days still leave
+# after #{APACHE_LOG_RETENTION_DAYS}# rotations (maxage is only checked when a log is rotated).
+/var/log/apache2/*.log {
+	daily
+	missingok
+	rotate #{APACHE_LOG_RETENTION_DAYS}#
+	maxage #{APACHE_LOG_RETENTION_DAYS}#
+	compress
+	delaycompress
+	ifempty
+	create 640 root adm
+	sharedscripts
+	prerotate
+		if [ -d /etc/logrotate.d/httpd-prerotate ]; then
+			run-parts /etc/logrotate.d/httpd-prerotate
+		fi
+	endscript
+	postrotate
+		if pgrep -f ^/usr/sbin/apache2 > /dev/null; then
+			invoke-rc.d apache2 reload 2>&1 | logger -t apache2.logrotate
+		fi
+	endscript
+}

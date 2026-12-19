@@ -1,0 +1,19 @@
+@* SPDX-License-Identifier: EUPL-1.2 *@
+@namespace Aetheus.Front.Components.Projects
+@* Show one bar per sample bucket for 24-hour availability, using app.css classes backed by OE
+   status colours. Tooltips explain each bar. *@
+@if (_bars.Count == 0)
+{
+    <span class="omni-u-text-muted">@L["NotAvailable"]</span>
+}
+else
+{
+    <svg class="availability-sparkline" width="96" height="18" viewBox="0 0 96 18" role="img" aria-label="@Summary">
+        <title>@Summary</title>
+        @foreach (var bar in _bars)
+        {
+            <rect x="@bar.X" y="0" width="@bar.W" height="18" rx="1"
+                  class="@(bar.IsUp ? "availability-sparkline-bar availability-sparkline-bar--up" : "availability-sparkline-bar availability-sparkline-bar--down")" />
+        }
+    </svg>
+}

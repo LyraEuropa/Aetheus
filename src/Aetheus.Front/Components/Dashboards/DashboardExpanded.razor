@@ -1,0 +1,49 @@
+@* SPDX-License-Identifier: EUPL-1.2 *@
+@page "/dashboard/{Table}"
+
+@* One of the four home tiles on a page of its own: the same table, in big (full page, more rows per page). *@
+<PageTitle>@TitleText - Aetheus</PageTitle>
+
+@if (_kind is null)
+{
+    <EmptyState Icon="search_off" Title="@L["NotFound"]" data-testid="dashboard-expanded-unknown">
+        <ActionContent>
+            <OmniLink Href="/"><OmniIcon Name="OmniIconName.ArrowLeft" /> @L["Dashboard"]</OmniLink>
+        </ActionContent>
+    </EmptyState>
+}
+else
+{
+    <OmniPageHeader Title="@TitleText" ShowBack="true" Subtitle="@Breadcrumb.Subtitle()">
+        <Icon><OmniIcon Name="@HeaderIcon" /></Icon>
+    </OmniPageHeader>
+
+    @if (Permissions.IsLoaded && !CanView)
+    {
+        <MinimalDashboard />
+    }
+    else
+    {
+        @if (_loadFailed)
+        {
+            <OmniAlert Severity="OmniSeverity.Danger">@L["GridLoadFailed"]</OmniAlert>
+        }
+        @switch (_kind)
+        {
+            case DashboardTable.Servers:
+                <DashboardServersGrid @ref="_serversGrid" Servers="@(_dashboard?.Servers)" IsLoading="@_loading" Large="true" />
+                break;
+            case DashboardTable.Runs:
+                <PipelineRunsGrid Items="@(_runs ?? [])" OrderByCompletion="true" GroupByProject="true" FillHeight="true" Virtualize="true"
+                    IsLoading="@_loading" CssClass="dashboard-clickable-grid"
+                    EmptyTitleKey="EmptyDashboardRuns" EmptyDescriptionKey="EmptyDashboardRuns" />
+                break;
+            case DashboardTable.Projects:
+                <DashboardProjectsGrid @ref="_projectsGrid" Projects="@_projects" IsLoading="@_loading" Large="true" />
+                break;
+            case DashboardTable.Applications:
+                <MonitoredAppsStatusGrid Applications="@(_appSummary?.Applications)" IsLoading="@_loading" Large="true" Alphabetical="true" />
+                break;
+        }
+    }
+}

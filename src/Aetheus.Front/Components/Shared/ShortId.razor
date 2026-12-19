@@ -1,0 +1,21 @@
+@* SPDX-License-Identifier: EUPL-1.2 *@
+@namespace Aetheus.Front.Components.Shared
+@* Use one short identifier form while keeping the full value available on hover and copy so dense
+   lists remain readable; link only when the identified object has a known page. *@
+<span class="@CssClass" title="@Value">
+    @if (string.IsNullOrEmpty(Href))
+    {
+        <span class="short-id__text">@Shortened</span>
+    }
+    else
+    {
+        <a href="@Href" class="short-id__text" @onclick:stopPropagation="true" @onkeydown:stopPropagation="true">@Shortened</a>
+    }
+    @if (ShowCopy)
+    {
+        <span @onclick:stopPropagation="true" @onkeydown:stopPropagation="true" class="short-id__copy">
+            <OmniButton Variant="OmniButtonVariant.Secondary" OnClick="@CopyAsync" Class="short-id__copy-btn"
+                        title="@L["Copy"]" Label="@L["Copy"]"><Icon><OmniIcon Name="OmniIconName.Copy" /></Icon></OmniButton>
+        </span>
+    }
+</span>

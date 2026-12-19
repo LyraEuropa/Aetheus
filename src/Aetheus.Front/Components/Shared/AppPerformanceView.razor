@@ -1,0 +1,91 @@
+@* SPDX-License-Identifier: EUPL-1.2 *@
+@namespace Aetheus.Front.Components.Shared
+@* Show the route summary before individual timings and load the metric explorer only on demand so
+   the overview stays focused and inexpensive. *@
+@* R-14: the summary tiles, the route grid and the explorer are separated by this stack's gap, not by margins. *@
+<OmniStack>
+@if (_loading)
+{
+    <ZoneVeil />
+}
+else if (_loadFailed)
+{
+    <EmptyState Icon="error" Title="@L["LoadFailed"]" />
+}
+else if (_report is null || _report.MeasuredAt is null)
+{
+    @* R-26: no icon and no generic hint; R-27: the precise cause, when the server knows it, is the only line under the title. *@
+    <EmptyState Icon="@null" Title="@L["AppPerformanceNoData"]" Description="@NoDataDescription" data-testid="app-performance-no-data" />
+}
+else
+{
+    @* Use equal-height responsive tiles so the summary remains readable on phones; show the last
+       export time with its measurement window to make freshness explicit. *@
+    <OmniTileGrid Columns="4" Class="tiles-above-grid tiles-scroll-row">
+        <OmniStatTile Class="app-performance-tile" Value="@LastSentText" Title="@L["AppPerformanceLastSent"]" Detail="@WindowText" data-testid="app-performance-window" />
+        <OmniStatTile Class="app-performance-tile" Value="@RoutesCountText" Title="@L["AppPerformanceRoutes"]" />
+        <OmniStatTile Class="app-performance-tile" Value="@TotalRequestsText" Title="@L["AppPerformanceRequests"]" />
+        <OmniStatTile Class="app-performance-tile" Value="@SlowestP95Text" Title="@L["AppPerformanceSlowestRoute"]" Detail="@SlowestRouteText" />
+    </OmniTileGrid>
+
+    @* Export the displayed measurement context and every filtered route through the grid's footer
+       so the file remains interpretable outside the page. *@
+    <AetheusDataGrid FullHeight="true" Data="@_report.Routes" TItem="AppRouteTimingDto" KeyProperty="Route" Virtualize="true" EmptyText="@L["PerformanceNoSamples"]"
+                     ShowFooterBar="true" ExportTitle="@ExportTitle"
+                     ExportFields="@ExportFields" ExportFileName="@ExportFileName">
+        <Columns>
+            <OmniDataGridColumn Frozen="true" TItem="AppRouteTimingDto" Property="Method" Title="@L["Method"]" Width="6rem" Filterable="true" FilterType="OmniDataGridColumnFilterType.MultiSelect" />
+            <OmniDataGridColumn TItem="AppRouteTimingDto" Property="Route" Title="@L["Route"]" Filterable="true" >
+                <Template Context="route"><code>@route.Route</code></Template>
+            </OmniDataGridColumn>
+            <OmniDataGridColumn TItem="AppRouteTimingDto" Property="Count" Title="@L["PerformanceCalls"]" Width="6rem" TextAlign="OmniAlignment.End" Filterable="true" FilterType="OmniDataGridColumnFilterType.Number" FilterOperators="@GridFilterText.NumberOperators" />
+            <OmniDataGridColumn TItem="AppRouteTimingDto" Property="P50Ms" Title="@L["PerformanceP50"]" ExportValue="@P50Export" Width="6rem" TextAlign="OmniAlignment.End" Filterable="true" FilterType="OmniDataGridColumnFilterType.Number" FilterOperators="@GridFilterText.NumberOperators" >
+                <Template Context="route">@Milliseconds(route.P50Ms)</Template>
+            </OmniDataGridColumn>
+            <OmniDataGridColumn TItem="AppRouteTimingDto" Property="P95Ms" Title="@L["PerformanceP95"]" ExportValue="@P95Export" Width="6rem" TextAlign="OmniAlignment.End" Filterable="true" FilterType="OmniDataGridColumnFilterType.Number" FilterOperators="@GridFilterText.NumberOperators" >
+                <Template Context="route">
+                    @* A percentile taken on too few calls is the maximum; it reads as an order of
+                       magnitude. *@
+                    @if (IsOrderOfMagnitude(route, P95MinimumCalls))
+                    {
+                        <OmniText Tone="OmniTextTone.Muted" title="@FewCallsHint(P95MinimumCalls)" data-testid="app-performance-few-calls">@Milliseconds(route.P95Ms)</OmniText>
+                    }
+                    else
+                    {
+                        @Milliseconds(route.P95Ms)
+                    }
+                </Template>
+            </OmniDataGridColumn>
+            <OmniDataGridColumn TItem="AppRouteTimingDto" Property="P99Ms" Title="@L["PerformanceP99"]" ExportValue="@P99Export" Width="6rem" TextAlign="OmniAlignment.End" Filterable="true" FilterType="OmniDataGridColumnFilterType.Number" FilterOperators="@GridFilterText.NumberOperators" >
+                <Template Context="route">
+                    @if (IsOrderOfMagnitude(route, P99MinimumCalls))
+                    {
+                        <OmniText Tone="OmniTextTone.Muted" title="@FewCallsHint(P99MinimumCalls)" data-testid="app-performance-few-calls">@Milliseconds(route.P99Ms)</OmniText>
+                    }
+                    else
+                    {
+                        @Milliseconds(route.P99Ms)
+                    }
+                </Template>
+            </OmniDataGridColumn>
+            <OmniDataGridColumn TItem="AppRouteTimingDto" Property="MaxMs" Title="@L["Maximum"]" ExportValue="@MaxExport" Width="6rem" TextAlign="OmniAlignment.End" Filterable="true" FilterType="OmniDataGridColumnFilterType.Number" FilterOperators="@GridFilterText.NumberOperators" >
+                <Template Context="route">@Milliseconds(route.MaxMs)</Template>
+            </OmniDataGridColumn>
+        </Columns>
+    </AetheusDataGrid>
+}
+
+@if (_report is not null && _report.MeasuredAt is not null && !_loading && !_loadFailed)
+{
+@* The explorer is rendered only once opened: its metric list is not read for a reader who never asks. *@
+<OmniFieldset Collapsible="true" @bind-Expanded="_explorerExpanded">
+    <Legend>@L["AppPerformanceExplore"]</Legend>
+    <ChildContent>
+        @if (_explorerExpanded)
+        {
+            <AppMetricsView AppId="AppId" />
+        }
+    </ChildContent>
+</OmniFieldset>
+}
+</OmniStack>

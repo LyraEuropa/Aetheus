@@ -1,0 +1,100 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <PackageReference Include="coverlet.MTP" />
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" />
+    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
+    <PackageReference Include="NetArchTest.Rules" />
+    <PackageReference Include="NSubstitute" />
+    <!-- Direct ref keeps the patched release ahead of the vulnerable transitive one (MimeKit, via Aetheus.Back, which no longer pins it: the web framework prunes it). -->
+    <PackageReference Include="System.Security.Cryptography.Pkcs" />
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="Microsoft.Testing.Extensions.TrxReport" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+    <!-- xunit.v3 ships Xunit.TestResult, which collides with the domain entity under the global
+         `using Xunit`. Alias the unqualified name back to the entity (no test uses Xunit.TestResult). -->
+    <Using Include="Aetheus.Back.Data.Entities.TestResult" Alias="TestResult" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Aetheus.Back\Aetheus.Back.csproj" />
+    <ProjectReference Include="..\..\src\Aetheus.Agent.Core\Aetheus.Agent.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Content Include="..\fixtures\agent-protocol\*.json"
+             Link="fixtures\agent-protocol\%(Filename)%(Extension)"
+             CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- A real eslint-complexity report: the platform's pinned ESLint 10.17.0 and its configuration (application-quality) run on the folder of the toto-typescript project (toolchains/typescript mounted at /src, hence the /src/src/... paths), recorded 2026-12-13. It is not the output of the toto-typescript pipeline, which scans from the repository root. -->
+    <Content Include="..\fixtures\eslint-complexity\*"
+             Link="fixtures\eslint-complexity\%(Filename)%(Extension)"
+             CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The locked dependency tree of the platform's JavaScript complexity analyzer, which the install stages embed. -->
+    <Content Include="..\..\deploy\tools\javascript-complexity-analyzer\package*.json"
+             Link="fixtures\javascript-complexity-analyzer\%(Filename)%(Extension)"
+             CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Real OSV records as the API publishes them (recorded 2026-11-01). -->
+    <Content Include="..\fixtures\osv\*"
+             Link="fixtures\osv\%(Filename)%(Extension)"
+             CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The tree of the Atlas repository on develop (git ls-tree -r) and the few files the setup probe reads, replayed by RecordedRepositoryTree. -->
+    <Content Include="..\fixtures\meridian-develop\tree.txt"
+             Link="fixtures\meridian-develop\tree.txt"
+             CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\fixtures\meridian-develop\blobs\*"
+             Link="fixtures\meridian-develop\blobs\%(Filename)%(Extension)"
+             CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Lock files in the shape their own tool writes, read by the inventory reader tests. -->
+    <Content Include="..\fixtures\inventory\*"
+             Link="fixtures\inventory\%(Filename)%(Extension)"
+             CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Manifests and lock files copied from this repository (and one Composer pair written by hand), read by the dependency bump tests.
+         The .fixture suffix keeps scanners and the inventory reader from taking them for the repository's own dependencies. -->
+    <Content Include="..\fixtures\dependency-bump\*.fixture"
+             Link="fixtures\dependency-bump\%(Filename)%(Extension)"
+             CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Real files recorded from the public runtime sources of the vulnerability watch. -->
+    <Content Include="..\fixtures\runtime-advisories\*"
+             Link="fixtures\runtime-advisories\%(Filename)%(Extension)"
+             CopyToOutputDirectory="PreserveNewest" />
+    <!-- Answers recorded from the real package registries, read by PackageVersionListTests. -->
+    <None Update="PackageFeeds\Recorded\*" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Tests that only exist on one OS: see tests/Shared/PlatformSpecificTests.cs. -->
+    <Compile Include="..\Shared\PlatformSpecificTests.cs" Link="Shared\PlatformSpecificTests.cs" />
+    <!-- A leader or non-leader PostgreSQL lease double, shared with Aetheus.Back.IntegrationTests. -->
+    <Compile Include="..\Shared\LeaderLeaseDouble.cs" Link="Shared\LeaderLeaseDouble.cs" />
+    <!-- A throwaway signing key for the agent release signature tests (ADR-063). -->
+    <Compile Include="..\Shared\AgentReleaseTestKey.cs" Link="Shared\AgentReleaseTestKey.cs" />
+    <!-- Exercises the real SARIF parser with output written by the accessibility suite. -->
+    <Compile Include="..\Aetheus.E2E\AccessibilitySarif.cs" Link="Shared\AccessibilitySarif.cs" />
+  </ItemGroup>
+
+</Project>

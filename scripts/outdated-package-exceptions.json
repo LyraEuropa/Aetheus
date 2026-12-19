@@ -1,0 +1,4 @@
+{
+  "_comment": "Recette R-535 (2026-10-01): package references the launcher's outdated-NuGet guard does not count, each with its reason and its end condition. An exception is never permanent: once the solution targets untilTargetFramework or later, the guard reports it as expired and counts the package again, so the pin is revisited instead of forgotten. Empty since 2026-11-20: the EF Core exceptions ended when Npgsql.EntityFrameworkCore.PostgreSQL 11.0.0 shipped stable (ADR-048).",
+  "exceptions": []
+}

@@ -1,0 +1,630 @@
+// SPDX-License-Identifier: EUPL-1.2
+using System.Globalization;
+using System.Text.Json;
+using Aetheus.Back.Components.AgentUpdate;
+using Aetheus.Back.Components.AppBackups;
+using Aetheus.Back.Components.Artifacts;
+using Aetheus.Back.Components.Tasks;
+using Aetheus.Back.Data.Entities;
+using Microsoft.Extensions.Configuration;
+using static Aetheus.Back.Components.Pipelines.PipelineRunHelpers;
+
+namespace Aetheus.Back.Components.Pipelines;
+
+/// <summary>
+/// The two steps that bring something back onto the runner before the run can use it: restoring
+/// pipeline artifacts, and restoring an application backup.
+/// </summary>
+public interface IPipelineArtifactTaskFactory
+{
+    Task CreateRestoreArtifactsTaskAsync(
+        int runId, Server legServer, PipelineStepRun stepRun, PipelineStepDefinition stepDef,
+        Dictionary<string, string> legVars, CancellationToken ct);
+
+    Task CreateBackupRestoreTaskAsync(
+        int runId, Server legServer, PipelineStepRun stepRun, PipelineStepDefinition stepDef,
+        Dictionary<string, string> legVars, CancellationToken ct);
+
+    /// <summary>
+    /// Resolves the artifact a step points at - same run, another pipeline's run, or a release.
+    /// Public because the release step resolves the same thing and must not grow its own version of it.
+    /// </summary>
+    Task<(PipelineArtifact? Artifact, PipelineProblem? Error)> ResolveArtifactSourceAsync(
+        int runId, Dictionary<string, string> variables, PipelineStepDefinition stepDef,
+        CancellationToken ct);
+}
+
+/// <summary>
+/// Resolves what a restore step needs and dispatches it. Unlike the other factories this one may also
+/// legitimately COMPLETE a step without dispatching anything: an optional producer that never ran
+/// leaves nothing to restore, and saying so is the honest outcome rather than a failure. What it
+/// never does is advance or finalize the run.
+/// </summary>
+public sealed class PipelineArtifactTaskFactory(
+    IPipelineRepository repo,
+    IArtifactRepository artifactRepo,
+    IEncryptionService encryption,
+    TimeProvider timeProvider,
+    IBackupRepository? backupRepo = null,
+    IPublishedAgentReleaseStore? agentReleases = null,
+    IAdoptableAgentReleaseFinder? agentReleaseFinder = null,
+    IConfiguration? configuration = null) : IPipelineArtifactTaskFactory
+{
+    public async Task CreateRestoreArtifactsTaskAsync(
+        int runId, Server legServer, PipelineStepRun stepRun, PipelineStepDefinition stepDef,
+        Dictionary<string, string> legVars, CancellationToken ct)
+    {
+        var now = timeProvider.GetUtcNow().UtcDateTime;
+        var releaseSelector = SubstituteVariables(stepDef.Release ?? string.Empty, legVars).Trim();
+        var (artifact, error) = await ResolveArtifactSourceAsync(runId, legVars, stepDef, ct).ConfigureAwait(false);
+        if (artifact is null)
+        {
+            await HandleMissingRestoreArtifactAsync(
+                runId, legServer, stepRun, stepDef, legVars, releaseSelector, error, now, ct).ConfigureAwait(false);
+            return;
+        }
+        var targetDirectory = SubstituteVariables(stepDef.TargetDirectory ?? string.Empty, legVars).Trim();
+        if (!PipelinePathValidation.IsSafeRelativeDirectory(targetDirectory))
+        {
+            await FailRestoreArtifactsAsync(
+                runId, legServer, stepRun, PipelineArtifactProblems.TargetDirectoryUnsafe(), now, ct)
+                .ConfigureAwait(false);
+            return;
+        }
+        if (artifact.Sha256 is not { Length: 64 } artifactSha256
+            || artifactSha256.Any(character => !Uri.IsHexDigit(character)))
+        {
+            await FailRestoreArtifactsAsync(
+                runId, legServer, stepRun,
+                PipelineArtifactProblems.InvalidSha256(artifact.Name), now, ct).ConfigureAwait(false);
+            return;
+        }
+        CreateRestoreArtifactsTask(
+            runId, legServer, stepRun, stepDef, legVars, artifact, artifactSha256,
+            releaseSelector, targetDirectory);
+    }
+
+    private async Task HandleMissingRestoreArtifactAsync(
+        int runId,
+        Server server,
+        PipelineStepRun stepRun,
+        PipelineStepDefinition stepDefinition,
+        Dictionary<string, string> legVars,
+        string releaseSelector,
+        PipelineProblem? error,
+        DateTime now,
+        CancellationToken ct)
+    {
+        if (stepDefinition.AllowMissing && IsOptionalProducerArtifactUnavailable(stepDefinition, error))
+        {
+            // An optional artifact that does not exist yet (a first successful nightly has no
+            // earlier evidence) is the expected case the step was declared for, not a run-level
+            // warning. The step says it, in its own status; the steps that grade the comparison
+            // record it as unavailable.
+            await CompleteMissingRestoreArtifactAsync(
+                runId, server, stepRun,
+                $"Nothing to restore: the optional artifact '{stepDefinition.Artifact}' of {stepDefinition.ArtifactSourcePipeline} does not exist yet, so there is nothing to compare with ({error?.English.TrimEnd('.')}). The checks that read it record it as unavailable.",
+                runNotice: false, now, ct).ConfigureAwait(false);
+            return;
+        }
+        var canBootstrap = stepDefinition.AllowMissing
+            && PipelineReleaseArtifactRules.IsBootstrapSelector(releaseSelector)
+            && error?.Code == PipelineProblemCodes.ArtifactReleaseNotRetained;
+        if (!canBootstrap)
+        {
+            await FailRestoreArtifactsAsync(
+                runId, server, stepRun, error ?? PipelineArtifactProblems.Unresolved(), now, ct)
+                .ConfigureAwait(false);
+            return;
+        }
+        var currentRun = await repo.GetPipelineRunWithPipelineAsync(runId, ct).ConfigureAwait(false);
+        var projectId = currentRun?.Pipeline is null
+            ? null
+            : await repo.GetPipelineProjectIdAsync(currentRun.Pipeline, ct).ConfigureAwait(false);
+        var hasPriorContract = projectId is not null
+            && await IsMissingArtifactRequiredByPriorContractAsync(
+                releaseSelector, projectId.Value, currentRun?.CommitHash,
+                stepDefinition.Artifact, ct).ConfigureAwait(false);
+        if (projectId is null || hasPriorContract)
+        {
+            await FailRestoreArtifactsAsync(runId, server, stepRun, error!, now, ct).ConfigureAwait(false);
+            return;
+        }
+        // The release the selector names exists and retains other artifacts, only not this one (a release deployed
+        // before its deployment published its images, lexaidos-qa run 4814): the baseline is there, so the run notice
+        // "no baseline" would be false. The step says what it did not restore; the steps that read it say how they do
+        // without it.
+        var artifactName = SubstituteVariables(stepDefinition.Artifact ?? string.Empty, legVars).Trim();
+        if (artifactName.Length > 0
+            && await ReleaseRetainsOtherArtifactsAsync(
+                releaseSelector, projectId.Value, currentRun?.CommitHash, ct).ConfigureAwait(false))
+        {
+            await CompleteMissingRestoreArtifactAsync(
+                runId, server, stepRun,
+                $"Nothing to restore: the release that '{releaseSelector}' resolves to retains no artifact '{artifactName}' (allow_missing). The steps that read it say how they do without it.",
+                runNotice: false, now, ct).ConfigureAwait(false);
+            return;
+        }
+        await CompleteMissingRestoreArtifactAsync(
+            runId, server, stepRun,
+            "the selected release contract does not require this retained artifact; explicit fallback selected.",
+            runNotice: true, now, ct)
+            .ConfigureAwait(false);
+    }
+
+    /// <summary>Whether the release the selector resolves to exists with at least one retained artifact: the same
+    /// lookup as the restore, without the artifact name.</summary>
+    private async Task<bool> ReleaseRetainsOtherArtifactsAsync(
+        string selector, int projectId, string? commitHash, CancellationToken ct)
+    {
+        var (anyArtifact, _) = await PipelineReleaseArtifactRules.FindAsync(
+            artifactRepo, projectId, commitHash, selector, null, ct).ConfigureAwait(false);
+        return anyArtifact is not null;
+    }
+
+    private Task<bool> IsMissingArtifactRequiredByPriorContractAsync(
+        string selector,
+        int projectId,
+        string? commitHash,
+        string? artifactName,
+        CancellationToken ct) =>
+        PipelineReleaseArtifactRules.IsRequiredByPriorContractAsync(
+            artifactRepo, selector, projectId, commitHash, artifactName, ct);
+
+    private async Task FailRestoreArtifactsAsync(
+        int runId,
+        Server server,
+        PipelineStepRun stepRun,
+        PipelineProblem reason,
+        DateTime now,
+        CancellationToken ct)
+    {
+        stepRun.ServerId = server.Id;
+        MarkSystemStepFailed(stepRun, TaskFailureCodes.ToolError, reason.English, now);
+        await repo.AppendRunWarningsAsync(
+            runId, [PipelineStepFailureWarning.RestoreArtifacts(stepRun.StepName, reason)], ct).ConfigureAwait(false);
+    }
+
+    private async Task CompleteMissingRestoreArtifactAsync(
+        int runId,
+        Server server,
+        PipelineStepRun stepRun,
+        string reason,
+        bool runNotice,
+        DateTime now,
+        CancellationToken ct)
+    {
+        stepRun.ServerId = server.Id;
+        stepRun.Status = TaskExecutionStatus.Success;
+        stepRun.StartedAt ??= now;
+        stepRun.CompletedAt = now;
+        stepRun.SkippedReason = reason.Length <= 1000 ? reason : reason[..1000];
+        if (runNotice)
+        {
+            // R-16: no baseline to restore on a project's first release is information, not a warning of the
+            // run; the front says it in French from this code (the detail is for the log reader).
+            await repo.AppendRunWarningsAsync(
+                runId,
+                [PipelineRunNotices.Compose(PipelineRunNotices.BaselineAbsent, $"Restore-artifacts step '{stepRun.StepName}': {reason}")],
+                ct).ConfigureAwait(false);
+        }
+    }
+
+    private void CreateRestoreArtifactsTask(
+        int runId,
+        Server server,
+        PipelineStepRun stepRun,
+        PipelineStepDefinition stepDefinition,
+        Dictionary<string, string> legVariables,
+        PipelineArtifact artifact,
+        string artifactSha256,
+        string releaseSelector,
+        string targetDirectory)
+    {
+        var restoreVars = new Dictionary<string, string>(legVariables, StringComparer.OrdinalIgnoreCase)
+        {
+            ["AETHEUS_RESTORE_ARTIFACT_ID"] = artifact.Id.ToString(),
+            ["AETHEUS_RESTORE_RUN_ID"] = runId.ToString(),
+            ["AETHEUS_RESTORE_ARTIFACT_SHA256"] = artifactSha256,
+            ["AETHEUS_RESTORE_ARTIFACT_SIZE_BYTES"] = artifact.SizeBytes.ToString(),
+            ["AETHEUS_WORKING_DIR"] = legVariables.GetValueOrDefault("WORKSPACE", ""),
+            ["AETHEUS_RESTORE_RELEASE_SELECTOR"] = releaseSelector
+        };
+        if (!string.IsNullOrWhiteSpace(targetDirectory))
+            restoreVars["AETHEUS_RESTORE_TARGET_DIR"] = targetDirectory;
+        // Only the explicit opt-out travels: an absent variable is the agent's fail-closed default.
+        if (PipelineDeployedBaseline.IsOptedOut(stepDefinition.DeployedBaseline))
+            restoreVars[PipelineDeployedBaseline.EnvironmentVariable] = PipelineDeployedBaseline.None;
+
+        // The selector is substituted exactly as ResolveSelector substitutes it, so a templated
+        // `artifact_source_selector: "$(VAR)"` that resolved the artifact as latest-successful is also
+        // recognised as latest-successful here, instead of being refused on the raw "$(VAR)" text.
+        var artifactSourceSelector = SubstituteVariables(
+            stepDefinition.ArtifactSourceSelector ?? string.Empty, legVariables).Trim();
+        if (ExpectedSourceCommitFor(legVariables, releaseSelector, artifactSourceSelector)
+            is { } expectedSourceCommit)
+            restoreVars["AETHEUS_RESTORE_EXPECTED_SOURCE_COMMIT"] = expectedSourceCommit;
+
+        stepRun.ServerId = server.Id;
+        var restoreTask = new ServerTask
+        {
+            ServerId = server.Id,
+            Name = stepRun.StepName,
+            Command = artifact.Name,
+            PipelineRunId = runId,
+            PipelineStepRunId = stepRun.Id,
+            EnvironmentVariables = TaskEnvProtection.Protect(encryption, JsonSerializer.Serialize(restoreVars)),
+            TimeoutSeconds = stepDefinition.EffectiveTimeoutSeconds(),
+            Operation = OperationKind.PipelineRestoreArtifacts
+        };
+        repo.TrackTask(restoreTask);
+        ArtifactInputRecorder.Track(repo, runId, stepRun, artifact, ArtifactInputKind.Restore, null,
+            timeProvider.GetUtcNow().UtcDateTime);
+        MarkStepDispatched(stepRun, restoreTask);
+    }
+
+    public async Task<(PipelineArtifact? Artifact, PipelineProblem? Error)> ResolveArtifactSourceAsync(
+        int runId, Dictionary<string, string> variables, PipelineStepDefinition stepDef,
+        CancellationToken ct)
+    {
+        var releaseSelector = SubstituteVariables(stepDef.Release ?? string.Empty, variables).Trim();
+        var artifactName = SubstituteVariables(stepDef.Artifact ?? string.Empty, variables).Trim();
+        var sourcePipelineName = SubstituteVariables(stepDef.ArtifactSourcePipeline ?? string.Empty, variables).Trim();
+        if (!string.IsNullOrWhiteSpace(releaseSelector))
+            return await ResolveReleaseArtifactAsync(
+                runId, releaseSelector, artifactName, sourcePipelineName, ct).ConfigureAwait(false);
+
+        if (string.IsNullOrWhiteSpace(artifactName) || string.IsNullOrWhiteSpace(sourcePipelineName))
+            return (null, PipelineArtifactProblems.SourceRequired());
+
+        var (selector, selectorError) = ResolveSelector(stepDef, variables);
+        if (selectorError is not null) return (null, selectorError);
+
+        var context = await ResolveArtifactContextAsync(runId, ct).ConfigureAwait(false);
+        if (context.Error is not null) return (null, context.Error);
+
+        // Opt-in only: a step that asks for nothing keeps the lineage-then-same-commit resolution
+        // below untouched. Asking for latest-successful deliberately gives both of them up.
+        if (string.Equals(selector, LatestSuccessfulSelector, StringComparison.OrdinalIgnoreCase))
+        {
+            var latestArtifact = await artifactRepo.FindLatestSuccessfulPipelineArtifactAsync(
+                context.Context!.ProjectId, sourcePipelineName, artifactName, ct).ConfigureAwait(false);
+            return latestArtifact is null
+                ? (null, PipelineArtifactProblems.NeverProduced(artifactName, sourcePipelineName))
+                : (latestArtifact, null);
+        }
+        if (string.Equals(selector, AdoptableAgentReleaseSelector, StringComparison.OrdinalIgnoreCase))
+            return await ResolveAdoptableAgentReleaseAsync(
+                context.Context!.ProjectId, artifactName, sourcePipelineName,
+                SubstituteVariables(stepDef.AgentSeries ?? string.Empty, variables).Trim(), ct).ConfigureAwait(false);
+
+        var lineageRootRunId = ResolveLineageRootRunId(runId, variables);
+        var sourceRunId = await repo.FindTriggeredRunIdByPipelineNameAsync(
+            lineageRootRunId, sourcePipelineName, ct).ConfigureAwait(false);
+        if (sourceRunId is { } verifiedRunId)
+            return await ResolveTriggeredArtifactAsync(
+                verifiedRunId, context.Context!, artifactName, sourcePipelineName, ct).ConfigureAwait(false);
+        var existingArtifact = await artifactRepo.FindSuccessfulPipelineArtifactByCommitAsync(
+            context.Context!.ProjectId, sourcePipelineName, context.Context.Run.CommitHash!, artifactName, ct).ConfigureAwait(false);
+        return existingArtifact is null
+            ? (null, PipelineArtifactProblems.NotFoundAtCommit(artifactName, sourcePipelineName, context.Context.Run.CommitHash))
+            : (existingArtifact, null);
+    }
+
+    internal const string SameCommitSelector = "same-commit";
+    internal const string LatestSuccessfulSelector = "latest-successful";
+
+    /// <summary>The agent release a backend of the step's agent_series adopts (ADR-062): the same source
+    /// rules (successful run, site-administrator owner and initiator, develop or main, commit reachable
+    /// from that branch, recorded SHA-256), so that QA tests the release the fleet is offered.</summary>
+    internal const string AdoptableAgentReleaseSelector = "adoptable-agent-release";
+
+    /// <summary>The agent release a backend of the step's <c>agent_series</c> would adopt, chosen by the
+    /// agent release catalog itself among the published releases held to the artifact and pipeline the
+    /// step names and to this run's project. Never a fall-back to another lookup: with no adoptable
+    /// release the step has nothing to test, and says so.</summary>
+    private async Task<(PipelineArtifact? Artifact, PipelineProblem? Error)> ResolveAdoptableAgentReleaseAsync(
+        int projectId, string artifactName, string sourcePipelineName, string seriesText, CancellationToken ct)
+    {
+        if (!AgentReleaseSeries.TryParse(seriesText, out var series))
+            return (null, PipelineArtifactProblems.AgentSeriesInvalid(seriesText));
+        if (agentReleases is null || agentReleaseFinder is null)
+            return (null, PipelineArtifactProblems.NoAdoptableAgentRelease(artifactName, sourcePipelineName, series.ToString()));
+
+        var sourcePipelines = AdoptableSourcePipelines(sourcePipelineName);
+        var scoped = new StepScopedAgentReleases(agentReleases, artifactRepo, projectId, artifactName, sourcePipelines);
+        var adoptable = await agentReleaseFinder.FindAdoptableAsync(scoped, series, ct).ConfigureAwait(false);
+        return adoptable is not null && scoped.RowOf(adoptable.ArtifactId) is { } artifact
+            ? (artifact, null)
+            : (null, PipelineArtifactProblems.NoAdoptableAgentRelease(
+                artifactName, string.Join(" or ", sourcePipelines), series.ToString()));
+    }
+
+    /// <summary>The pipelines whose releases the step may see. A step that names one of the pipelines the
+    /// backend's agent release catalog adopts from (the agent pipeline and the fast release pipeline, see
+    /// <see cref="AgentReleaseSourceSettings.SourcePipelines"/>) sees all of them, so that it tests the
+    /// release the fleet is offered whichever of them published it, from the one configured list. A step
+    /// that names any other pipeline keeps that pipeline alone, as before.</summary>
+    private IReadOnlyList<string> AdoptableSourcePipelines(string stepPipelineName)
+    {
+        var adopted = AgentReleaseSourceSettings.SourcePipelines(configuration ?? new ConfigurationBuilder().Build());
+        return adopted.Contains(stepPipelineName, StringComparer.Ordinal) ? adopted : [stepPipelineName];
+    }
+
+    /// <summary>The published agent releases narrowed to the rows of this step: the artifact it names, the
+    /// pipelines it may see (<see cref="AdoptableSourcePipelines"/>), the run's project, and the SHA-256
+    /// and size the store listed. Reads and retention go to the real store.</summary>
+    private sealed class StepScopedAgentReleases(
+        IPublishedAgentReleaseStore inner,
+        IArtifactRepository artifactRepo,
+        int projectId,
+        string artifactName,
+        IReadOnlyList<string> sourcePipelineNames) : IPublishedAgentReleaseStore
+    {
+        private readonly Dictionary<int, PipelineArtifact> _rows = [];
+
+        public PipelineArtifact? RowOf(int artifactId) => _rows.GetValueOrDefault(artifactId);
+
+        public async Task<IReadOnlyList<PublishedAgentReleaseArtifact>> ListAsync(CancellationToken ct)
+        {
+            var listed = new List<PublishedAgentReleaseArtifact>();
+            foreach (var published in await inner.ListAsync(ct).ConfigureAwait(false))
+            {
+                var artifact = await artifactRepo.FindAsync(published.ArtifactId, ct).ConfigureAwait(false);
+                if (artifact is not null
+                    && artifact.ProjectId == projectId
+                    && string.Equals(artifact.Name, artifactName, StringComparison.Ordinal)
+                    && artifact.Pipeline is { } pipeline
+                    && sourcePipelineNames.Contains(pipeline.Name, StringComparer.Ordinal)
+                    && string.Equals(artifact.Sha256, published.Sha256, StringComparison.OrdinalIgnoreCase)
+                    && artifact.SizeBytes == published.SizeBytes)
+                {
+                    _rows[published.ArtifactId] = artifact;
+                    listed.Add(published);
+                }
+            }
+            return listed;
+        }
+
+        public Task<Stream?> OpenAsync(int artifactId, CancellationToken ct) => inner.OpenAsync(artifactId, ct);
+
+        public Task RetainAsync(int artifactId, AgentReleaseSeries series, CancellationToken ct) =>
+            inner.RetainAsync(artifactId, series, ct);
+    }
+
+    /// <summary>The step's artifact source selector, defaulted and validated. An unknown value is an
+    /// error rather than a fall-back to the default: silently widening or narrowing a provenance
+    /// lookup because a name was misspelled is exactly the failure this selector must not have.</summary>
+    private static (string Selector, PipelineProblem? Error) ResolveSelector(
+        PipelineStepDefinition stepDef, Dictionary<string, string> variables)
+    {
+        var selector = SubstituteVariables(stepDef.ArtifactSourceSelector ?? string.Empty, variables).Trim();
+        if (selector.Length == 0) return (SameCommitSelector, null);
+        if (IsKnownSelector(selector))
+            return (selector, null);
+        return (selector, PipelineArtifactProblems.SelectorInvalid(
+            selector, SameCommitSelector, LatestSuccessfulSelector, AdoptableAgentReleaseSelector));
+    }
+
+    /// <summary>The selectors <c>artifact_source_selector</c> accepts, the definition validator's list too.</summary>
+    internal static bool IsKnownSelector(string selector) =>
+        string.Equals(selector, SameCommitSelector, StringComparison.OrdinalIgnoreCase)
+        || string.Equals(selector, LatestSuccessfulSelector, StringComparison.OrdinalIgnoreCase)
+        || string.Equals(selector, AdoptableAgentReleaseSelector, StringComparison.OrdinalIgnoreCase);
+
+    private async Task<(ArtifactResolutionContext? Context, PipelineProblem? Error)> ResolveArtifactContextAsync(
+        int runId, CancellationToken ct)
+    {
+        var currentRun = await repo.GetPipelineRunWithPipelineAsync(runId, ct).ConfigureAwait(false);
+        if (currentRun?.Pipeline is null || !IsGitCommitHash(currentRun.CommitHash))
+            return (null, PipelineArtifactProblems.NoVerifiedCommit());
+        var projectId = await repo.GetPipelineProjectIdAsync(currentRun.Pipeline, ct).ConfigureAwait(false);
+        return projectId is null
+            ? (null, PipelineArtifactProblems.NoProject())
+            : (new ArtifactResolutionContext(currentRun, projectId.Value), null);
+    }
+
+    private static int ResolveLineageRootRunId(int runId, IReadOnlyDictionary<string, string> variables) =>
+        variables.TryGetValue("UPSTREAM_RUN_ID", out var parentRunIdText)
+        && int.TryParse(parentRunIdText, out var parentRunId)
+        && parentRunId > 0
+            ? parentRunId
+            : runId;
+
+    private async Task<(PipelineArtifact? Artifact, PipelineProblem? Error)> ResolveTriggeredArtifactAsync(
+        int sourceRunId,
+        ArtifactResolutionContext context,
+        string artifactName,
+        string sourcePipelineName,
+        CancellationToken ct)
+    {
+        var sourceRun = await repo.GetPipelineRunWithPipelineAsync(sourceRunId, ct).ConfigureAwait(false);
+        var sourceProjectId = sourceRun?.Pipeline is null
+            ? null
+            : await repo.GetPipelineProjectIdAsync(sourceRun.Pipeline, ct).ConfigureAwait(false);
+        if (sourceProjectId != context.ProjectId)
+            return (null, PipelineArtifactProblems.SourceRunOtherProject());
+        if (!string.Equals(sourceRun?.CommitHash, context.Run.CommitHash, StringComparison.OrdinalIgnoreCase))
+            return (null, PipelineArtifactProblems.SourceRunOtherCommit());
+        // A Rejected source ran every control to the end and sealed what it found (recette R1-80): its
+        // artifacts are complete, and what it found travels in its outputs. Only this lineage lookup
+        // (the run this very pipeline triggered) accepts it; the same-commit and latest-successful
+        // lookups above and below stay Success-only.
+        if (sourceRun?.Status is not (PipelineStatus.Success or PipelineStatus.Rejected))
+            return (null, PipelineArtifactProblems.SourceRunNotSucceeded());
+        var artifact = await artifactRepo.FindRunArtifactByNameAsync(
+            sourceRunId, artifactName, ct).ConfigureAwait(false);
+        return artifact?.ProjectId == context.ProjectId
+            ? (artifact, null)
+            : (null, PipelineArtifactProblems.NotFoundOnRun(artifactName, sourcePipelineName, sourceRunId));
+    }
+
+    private sealed record ArtifactResolutionContext(PipelineRun Run, int ProjectId);
+
+    private async Task<(PipelineArtifact? Artifact, PipelineProblem? Error)> ResolveReleaseArtifactAsync(
+        int runId,
+        string releaseSelector,
+        string artifactName,
+        string sourcePipelineName,
+        CancellationToken ct)
+    {
+        if (!string.IsNullOrWhiteSpace(sourcePipelineName))
+            return (null, PipelineArtifactProblems.ReleaseWithSourcePipeline());
+        var releaseRun = await repo.GetPipelineRunWithPipelineAsync(runId, ct).ConfigureAwait(false);
+        var projectId = releaseRun?.Pipeline is null
+            ? null
+            : await repo.GetPipelineProjectIdAsync(releaseRun.Pipeline, ct).ConfigureAwait(false);
+        if (projectId is null)
+            return (null, PipelineArtifactProblems.NoProject());
+
+        return await PipelineReleaseArtifactRules.FindAsync(
+            artifactRepo, projectId.Value, releaseRun?.CommitHash, releaseSelector, artifactName, ct)
+            .ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// D-04: the revision a restored artifact must prove it was built from, or null when there is
+    /// nothing to prove.
+    ///
+    /// The restore does this itself rather than each consumer rewriting the comparison in shell
+    /// afterwards. That is the whole correction: a consumer that forgot the verification stage used
+    /// to scan, grade or ship another commit's build with no warning at all, which is exactly what
+    /// the sealed delivery contract exists to prevent. Nothing is declared in YAML, so nothing can
+    /// be left out.
+    ///
+    /// A release selector is the one legitimate exception: restoring what is currently published or
+    /// deployed in order to compare against it means the artifact is EXPECTED to carry a different
+    /// commit, and demanding the run's own revision there would refuse every baseline comparison.
+    /// </summary>
+    internal static string? ExpectedSourceCommitFor(
+        IReadOnlyDictionary<string, string> legVariables,
+        string? releaseSelector,
+        string? artifactSourceSelector = null)
+    {
+        ArgumentNullException.ThrowIfNull(legVariables);
+        // ANY release selector, not just the four symbolic ones. The rule below already says why:
+        // restoring a release means the artifact is EXPECTED to carry a different commit. A named
+        // release is the same case - it names a build, and a build has its own revision.
+        //
+        // Restricting the exemption to the symbolic selectors made aetheus-deploy-prod work only
+        // while develop had not moved since the candidate was qualified. Run 2323 deployed candidate
+        // c-384f63d4 from develop at 61a6b12a and every candidate restore was refused with "built
+        // from 384f63d4, but this run was launched on 61a6b12a", which is the normal situation:
+        // deploy-prod reads its instructions from develop HEAD and promotes an older, qualified
+        // release. verify-release-ancestry.sh is what proves the two are related, not this check.
+        if (!string.IsNullOrWhiteSpace(releaseSelector)) return null;
+        // latest-successful is the second legitimate exception, and it was missing. The resolution
+        // above says it "deliberately gives up" lineage AND same-commit lookup: it takes the newest
+        // successful run of another pipeline, which by construction was built from another commit.
+        // Demanding this run's revision of it refused every such restore outright.
+        //
+        // aetheus-deploy-prod restores the nightly qualification verdict exactly this way (its own
+        // comment says a nightly runs on develop HEAD of that night, never on the commit being
+        // deployed), so run 2321 failed on "the restored artifact carries no source-commit" and no
+        // production deployment could complete. allow_missing did not save it: a refusal is not an
+        // absence.
+        if (string.Equals(artifactSourceSelector?.Trim(), LatestSuccessfulSelector, StringComparison.OrdinalIgnoreCase))
+            return null;
+        // The adoptable agent release is the third: the agent has its own pipeline and commit (ADR-062),
+        // and its provenance is proved by the agent release store (branch reachability, recorded digest).
+        if (string.Equals(artifactSourceSelector?.Trim(), AdoptableAgentReleaseSelector, StringComparison.OrdinalIgnoreCase))
+            return null;
+        var commit = legVariables.GetValueOrDefault("BUILD_SOURCEVERSION");
+        return string.IsNullOrWhiteSpace(commit) ? null : commit;
+    }
+
+
+    private static bool IsOptionalProducerArtifactUnavailable(
+        PipelineStepDefinition step,
+        PipelineProblem? error) =>
+        !string.IsNullOrWhiteSpace(step.ArtifactSourcePipeline)
+        && PipelineArtifactProblems.IsProducerArtifactUnavailable(error);
+
+    public async Task CreateBackupRestoreTaskAsync(
+        int runId, Server legServer, PipelineStepRun stepRun, PipelineStepDefinition stepDef,
+        Dictionary<string, string> legVars, CancellationToken ct)
+    {
+        async Task FailAsync(string reason)
+        {
+            var now = timeProvider.GetUtcNow().UtcDateTime;
+            stepRun.ServerId = legServer.Id;
+            MarkSystemStepFailed(stepRun, TaskFailureCodes.ToolError, reason, now);
+            await repo.AppendRunWarningsAsync(
+                runId, [PipelineStepFailureWarning.RestoreBackup(stepRun.StepName, reason)], ct).ConfigureAwait(false);
+        }
+
+        var selector = PipelineCommandBuilder.Substitute(stepDef.BackupRun ?? string.Empty, legVars);
+        if (!int.TryParse(selector, out var backupRunId))
+        {
+            await FailAsync("backup_run must resolve to a verified backup run id.").ConfigureAwait(false);
+            return;
+        }
+
+        var backup = backupRepo is null ? null
+            : await backupRepo.FindRunWithPolicyAsync(backupRunId, ct).ConfigureAwait(false);
+        if (!IsUsableBackup(backup, legServer.Id))
+        {
+            await FailAsync("the selected backup is not successful, verified, or owned by this target server.").ConfigureAwait(false);
+            return;
+        }
+        var verifiedBackup = backup!;
+
+        // A verified archive is still not interchangeable between projects.  Resolve the project
+        // from the run being executed (rather than trusting the YAML or a caller-provided id) before
+        // exposing the archive and DB credentials to the agent.
+        var run = await repo.GetPipelineRunWithPipelineAsync(runId, ct).ConfigureAwait(false);
+        var runProjectId = run?.Pipeline is null
+            ? null
+            : await repo.GetPipelineProjectIdAsync(run.Pipeline, ct).ConfigureAwait(false);
+        if (runProjectId is null || runProjectId != verifiedBackup.BackupPolicy!.ProjectId)
+        {
+            await FailAsync("the selected backup belongs to a different project.").ConfigureAwait(false);
+            return;
+        }
+
+        var restoreVars = BuildBackupRestoreVariables(verifiedBackup, legVars);
+
+        stepRun.ServerId = legServer.Id;
+        var restoreTask = new ServerTask
+        {
+            ServerId = legServer.Id,
+            Name = stepRun.StepName,
+            Command = verifiedBackup.Id.ToString(),
+            PipelineRunId = runId,
+            PipelineStepRunId = stepRun.Id,
+            EnvironmentVariables = TaskEnvProtection.Protect(encryption, JsonSerializer.Serialize(restoreVars)),
+            TimeoutSeconds = stepDef.EffectiveTimeoutSeconds(),
+            Operation = OperationKind.BackupRestore
+        };
+        repo.TrackTask(restoreTask);
+        MarkStepDispatched(stepRun, restoreTask);
+    }
+
+    private static bool IsUsableBackup(BackupRun? backup, int serverId) =>
+        backup?.BackupPolicy is not null
+        && backup.ServerId == serverId
+        && backup.Status == BackupRunStatus.Succeeded
+        && backup.RestoreCheckStatus == RestoreCheckStatus.Verified
+        && !string.IsNullOrWhiteSpace(backup.ArchivePath);
+
+    private Dictionary<string, string> BuildBackupRestoreVariables(
+        BackupRun backup, IReadOnlyDictionary<string, string> legVars)
+    {
+        var policy = backup.BackupPolicy!;
+        var variables = new Dictionary<string, string>(legVars, StringComparer.OrdinalIgnoreCase)
+        {
+            [BackupConstants.EngineEnvVar] = policy.DbEngine.ToString(),
+            [BackupConstants.PolicyIdEnvVar] = policy.Id.ToString(),
+            [BackupConstants.RunIdEnvVar] = backup.Id.ToString(),
+            [BackupConstants.ArchivePathEnvVar] = backup.ArchivePath!
+        };
+        if (!string.IsNullOrWhiteSpace(policy.DbHost)) variables[BackupConstants.DbHostEnvVar] = policy.DbHost;
+        if (policy.DbPort is not null) variables[BackupConstants.DbPortEnvVar] = policy.DbPort.Value.ToString();
+        if (!string.IsNullOrWhiteSpace(policy.DbName)) variables[BackupConstants.DbNameEnvVar] = policy.DbName;
+        if (!string.IsNullOrWhiteSpace(policy.DbUser)) variables[BackupConstants.DbUserEnvVar] = policy.DbUser;
+        if (!string.IsNullOrWhiteSpace(policy.DbPasswordEncrypted))
+            variables[BackupConstants.DbPasswordEnvVar] = encryption.DecryptValue(policy.DbPasswordEncrypted);
+        return variables;
+    }
+
+}

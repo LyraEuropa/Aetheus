@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Aetheus</title>
+    <base href="/" />
+    <link rel="preload" id="webassembly" />
+    <!-- Loads the unmodified OmniEurope.Blazor stylesheet before application overrides (ADR-046). -->
+    <link rel="stylesheet" href="_content/OmniEurope.Blazor/omnieurope.blazor.css" />
+    <link rel="stylesheet" href="css/app#[.{fingerprint}].css" />
+    <link rel="icon" type="image/svg+xml" href="aetheus-icon.svg" />
+    <script type="importmap"></script>
+    <!-- OE replays the saved OmniThemeScope snapshot for the boot splash (the appearance, the text and
+     control sizes of the last look drawn in this browser) and returns theme ownership to the scope
+     when the splash disappears (STD-SHELL); it also sets the document language from the saved
+     culture, or the browser language, so accessibility metadata matches the rendered application. -->
+    <script src="_content/OmniEurope.Blazor/omni-boot.js" data-theme-snapshot-key="aetheus:theme" data-theme-hold="#app-splash" data-language-key="aetheus_lang"></script>
+    <script>
+        (function() {
+            // Removes the obsolete application-owned theme-token snapshot; OE manages the boot
+            // snapshot.
+            try { localStorage.removeItem('aetheus_theme_tokens'); } catch (e) { /* blocked storage */ }
+        })();
+    </script>
+</head>
+
+<body>
+    <div id="app"></div>
+
+    <!-- Boot splash lives OUTSIDE #app so Blazor's first render into #app never replaces it:
+         the same DOM node animates continuously from first paint until JS fades it out
+         (Aetheus.hideSplash) once the app is ready - no node-swap animation flash.
+         The plane svg is INLINED (not an <img>) so its internal loops can be held paused on the
+         neutral start frame during the WASM boot (which stalls the main thread and would otherwise
+         stutter the animation); JS removes `is-paused` once the runtime is up, and the loop begins
+         exactly where the static frame sat - no size/position/tilt jump. -->
+    <div id="app-splash" class="app-splash is-paused">
+        <svg class="app-splash-logo" viewBox="0 0 160 160" xmlns="http://www.w3.org/2000/svg">
+            <g class="p-ship">
+                <g class="p-drift">
+                    <g transform="translate(80,80) scale(0.92) translate(-80,-80)">
+                        <g transform="translate(102,58) rotate(45)">
+                            <g class="p-roll">
+                                <path d="M0,-69 L62,69 L0,22 L-62,69 Z" fill="#1D4ED8"/>
+                                <path d="M0,-44 L0,14" stroke="#93C5FD" stroke-width="5" stroke-linecap="round" fill="none"/>
+                                <g stroke="#60A5FA" stroke-width="5" stroke-linecap="round" fill="none">
+                                    <line class="p-jet" x1="0" y1="36" x2="0" y2="100"/>
+                                    <line class="p-jet p-jet-left" x1="-31" y1="48" x2="-44" y2="88"/>
+                                    <line class="p-jet p-jet-right" x1="31" y1="48" x2="44" y2="88"/>
+                                </g>
+                            </g>
+                        </g>
+                    </g>
+                </g>
+            </g>
+        </svg>
+    </div>
+
+    <div id="app-start-error" class="app-start-error" role="alert" hidden>
+        <div class="app-start-error__content">
+            <p id="app-start-error-message"></p>
+            <button id="app-start-retry" type="button"></button>
+        </div>
+    </div>
+
+    <div id="blazor-error-ui">
+        <span id="blazor-error-message">An unhandled error has occurred.</span>
+        <a href="." class="reload">Reload</a>
+        <span class="dismiss">🗙</span>
+    </div>
+    <!-- Cache-bust the hand-written scripts: they are NOT fingerprinted like the WASM assets, so a
+         changed layout.js would otherwise stay stale in the browser (a new function like
+         Aetheus.scrollToBottom would be "undefined" and its buttons silently no-op). Bump ?v= on any
+         edit to these files. -->
+    <script src="js/layout.js?v=21"></script>
+    <script src="js/offline-registration.js?v=1"></script>
+    <script src="js/docker-interop.js?v=3"></script>
+    <script src="js/monaco-frame-host.js?v=3"></script>
+    <script src="lib/dagre/dagre.min.js"></script>
+    <script src="js/visual-pipeline.js?v=3"></script>
+    <script type="module" src="js/aetheus-analytics-bootstrap.js?v=6"></script>
+    <script src="_framework/blazor.webassembly#[.{fingerprint}].js" autostart="false"></script>
+    <script>
+        // Boot the runtime with the saved UI culture so its satellite resource assembly
+        // (e.g. fr-FR/Aetheus.Front.resources) is downloaded AT BOOT. Setting the culture
+        // later from Program.cs is too late: the framework has already loaded resources for the
+        // browser-default culture, so a saved language that differs from the browser locale would
+        // silently fall back to the base (English) strings. Omit the option when nothing is saved
+        // so the browser's own language is used.
+        (function () {
+            var lang = localStorage.getItem('aetheus_lang');
+            // Only forward a well-formed culture name (e.g. "en", "fr-FR"). A malformed or legacy
+            // localStorage value must never reach Blazor.start, or it could fail the whole boot
+            // (white screen). An unknown-but-well-formed culture is handled gracefully by .NET.
+            var valid = lang && /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(lang);
+            // Nothing saved: boot in one of the two languages the app ships, as Settings already reads
+            // it (any "fr*" is French). The bare browser culture "fr" found no Aetheus resources (only
+            // fr-FR exists) and showed English, while OmniEurope, French by default, showed French:
+            // one screen in two languages ("Autres actions" beside "More actions").
+            var browser = navigator.language || 'en';
+            var culture = valid ? lang : (/^fr/i.test(browser) ? 'fr-FR' : 'en');
+            // The framework's own "unhandled error" bar is shown before and outside any Blazor component, so
+            // it cannot use the localizer: it is written in the language the app boots in.
+            if (/^fr/i.test(culture)) {
+                var errorMessage = document.getElementById('blazor-error-message');
+                var errorReload = document.querySelector('#blazor-error-ui .reload');
+                if (errorMessage) errorMessage.textContent = 'Une erreur inattendue est survenue.';
+                if (errorReload) errorReload.textContent = 'Recharger';
+            }
+            function showStartError() {
+                var splash = document.getElementById('app-splash');
+                var panel = document.getElementById('app-start-error');
+                if (!splash || !panel || !panel.hidden) return;
+                splash.remove();
+                var french = /^fr/i.test(culture);
+                document.getElementById('app-start-error-message').textContent = french
+                    ? 'L’application n’a pas pu démarrer. Certains fichiers nécessaires sont indisponibles.'
+                    : 'The application could not start. Some required files are unavailable.';
+                var retry = document.getElementById('app-start-retry');
+                retry.textContent = french ? 'Réessayer' : 'Retry';
+                retry.addEventListener('click', function () { window.location.reload(); });
+                panel.hidden = false;
+            }
+            window.addEventListener('error', function (event) {
+                if (/\/_framework\//.test(event.filename || '')) showStartError();
+            });
+            window.addEventListener('unhandledrejection', function (event) {
+                if (/\/_framework\//.test(String(event.reason))) showStartError();
+            });
+            if (typeof Blazor === 'undefined') {
+                showStartError();
+                return;
+            }
+            try {
+                Blazor.start({ applicationCulture: culture }).then(function () {
+                    // Un-pause the plane only after the runtime has left the main thread free.
+                    var splash = document.getElementById('app-splash');
+                    if (splash) splash.classList.remove('is-paused');
+                }).catch(showStartError);
+            } catch (error) {
+                showStartError();
+            }
+        })();
+    </script>
+</body>
+
+</html>

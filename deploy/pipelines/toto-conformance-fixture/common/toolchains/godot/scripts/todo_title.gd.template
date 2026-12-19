@@ -1,0 +1,19 @@
+class_name TodoTitle
+extends RefCounted
+## A todo title: trimmed, never empty, at most MAX_LENGTH characters.
+
+const MAX_LENGTH := 80
+
+
+static func normalize(raw: String) -> String:
+	var title := raw.strip_edges()
+	if title.is_empty():
+		return ""
+	if title.length() > MAX_LENGTH:
+		title = title.substr(0, MAX_LENGTH)
+	return title
+
+
+static func is_valid(raw: String) -> bool:
+	var title := normalize(raw)
+	return not title.is_empty() and title.length() <= MAX_LENGTH

@@ -1,0 +1,222 @@
+// SPDX-License-Identifier: EUPL-1.2
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
+using System.Text;
+using Aetheus.Agent.Core.Toolchains;
+
+namespace Aetheus.Agent.Core.Executors;
+
+internal static class ToolchainCacheManager
+{
+    private const int MaxEntriesPerToolchain = 8;
+    private const long MaxBytesPerToolchain = 10L * 1024 * 1024 * 1024;
+
+    // Audit AC-7: the cache directories a running step has mounted, with the number of steps holding each. Pruning
+    // and the size reset never delete one of them: two container steps of one trust domain may run side by side.
+    private static readonly Dictionary<string, int> MountedPaths = new(StringComparer.Ordinal);
+    private static readonly Lock MountGate = new();
+
+    /// <summary>Creates the step's cache directories and holds them until the returned lease is disposed, which the
+    /// caller does once its container has ended.</summary>
+    internal static ToolchainCacheLease CreateMounts(
+        string workDirectory,
+        ContainerSpec spec,
+        ToolchainResolution resolution,
+        string homePath,
+        ILogger logger,
+        TimeProvider timeProvider) =>
+        new(CreateMountsCore(workDirectory, spec, resolution, homePath, logger, timeProvider, OperatingSystem.IsWindows()), Release);
+
+    /// <summary>Lets the mounted cache directories be pruned again.</summary>
+    internal static void Release(IEnumerable<string> hostPaths)
+    {
+        lock (MountGate)
+        {
+            foreach (var path in hostPaths)
+            {
+                if (!MountedPaths.TryGetValue(path, out var holders))
+                    continue;
+                if (holders <= 1)
+                    MountedPaths.Remove(path);
+                else
+                    MountedPaths[path] = holders - 1;
+            }
+        }
+    }
+
+    private static bool IsMounted(string path)
+    {
+        lock (MountGate)
+            return MountedPaths.ContainsKey(path);
+    }
+
+    // The mount creation itself, with the platform decision injected so it is asserted on any platform. Each returned
+    // host directory is held as mounted (see Release) from the moment it is created.
+    internal static IReadOnlyList<KeyValuePair<string, string>> CreateMountsCore(
+        string workDirectory,
+        ContainerSpec spec,
+        ToolchainResolution resolution,
+        string homePath,
+        ILogger logger,
+        TimeProvider timeProvider,
+        bool isWindows)
+    {
+        if (isWindows)
+            return [];
+
+        // One creation at a time: a concurrent step's prune must see this step's directory as held before it decides.
+        lock (MountGate)
+            return CreateHeldMounts(workDirectory, spec, resolution, homePath, logger, timeProvider);
+    }
+
+    private static List<KeyValuePair<string, string>> CreateHeldMounts(
+        string workDirectory,
+        ContainerSpec spec,
+        ToolchainResolution resolution,
+        string homePath,
+        ILogger logger,
+        TimeProvider timeProvider)
+    {
+        var mounts = new List<KeyValuePair<string, string>>(resolution.Caches.Count);
+        var cacheNamespace = BuildNamespace(
+            spec.CacheTrustDomain ?? $"run-{spec.WorkspaceKey}",
+            RuntimeInformation.OSArchitecture);
+        foreach (var cache in resolution.Caches)
+        {
+            EnsureMountParents(homePath, cache.Target, logger);
+            var cacheRoot = Path.Combine(
+                workDirectory,
+                "toolchain-cache",
+                cacheNamespace,
+                cache.Name);
+            var hostPath = Path.Combine(cacheRoot, cache.Key);
+            if (Directory.Exists(hostPath)
+                && (File.GetAttributes(hostPath) & FileAttributes.ReparsePoint) != 0)
+                Directory.Delete(hostPath);
+            if (Directory.Exists(hostPath)
+                && !IsMounted(hostPath)
+                && GetDirectorySize(hostPath, MaxBytesPerToolchain + 1) > MaxBytesPerToolchain)
+                Directory.Delete(hostPath, recursive: true);
+            Directory.CreateDirectory(hostPath);
+            SetCurrentLastWriteTimeUtc(hostPath, timeProvider);
+            TrySetOwnerOnly(hostPath, logger);
+            MountedPaths[hostPath] = MountedPaths.GetValueOrDefault(hostPath) + 1;
+            PruneEntries(cacheRoot, hostPath, MaxEntriesPerToolchain, MaxBytesPerToolchain);
+            mounts.Add(new KeyValuePair<string, string>(hostPath, cache.Target));
+        }
+        return mounts;
+    }
+
+    internal static string BuildNamespace(string trustDomain, Architecture architecture)
+    {
+        var digest = SHA256.HashData(Encoding.UTF8.GetBytes(trustDomain));
+        return $"{architecture.ToString().ToLowerInvariant()}-{Convert.ToHexStringLower(digest)[..24]}";
+    }
+
+    internal static void SetCurrentLastWriteTimeUtc(string directory, TimeProvider timeProvider) =>
+        Directory.SetLastWriteTimeUtc(directory, timeProvider.GetUtcNow().UtcDateTime);
+
+    internal static void PruneEntries(
+        string cacheRoot,
+        string currentPath,
+        int maxEntries,
+        long maxBytes)
+    {
+        if (!Directory.Exists(cacheRoot))
+            return;
+
+        var entries = Directory.EnumerateDirectories(cacheRoot)
+            .Where(path => !string.Equals(path, currentPath, StringComparison.OrdinalIgnoreCase))
+            .Select(path => new
+            {
+                Path = path,
+                LastWrite = Directory.GetLastWriteTimeUtc(path),
+                IsLink = (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0,
+                Bytes = GetDirectorySize(path, maxBytes + 1)
+            })
+            .OrderByDescending(entry => entry.LastWrite)
+            .ToList();
+        var retainedBytes = GetDirectorySize(currentPath, maxBytes + 1)
+            + entries.Sum(entry => entry.Bytes);
+        var retainedCount = entries.Count + 1;
+        foreach (var entry in entries.OrderBy(item => item.LastWrite))
+        {
+            if (retainedCount <= maxEntries && retainedBytes <= maxBytes)
+                break;
+            // A directory another running step has mounted stays; the next older one goes instead.
+            if (IsMounted(entry.Path))
+                continue;
+            Directory.Delete(entry.Path, recursive: !entry.IsLink);
+            retainedCount--;
+            retainedBytes -= entry.Bytes;
+        }
+    }
+
+    private static long GetDirectorySize(string root, long stopAfter)
+    {
+        if ((File.GetAttributes(root) & FileAttributes.ReparsePoint) != 0)
+            return 0;
+
+        long total = 0;
+        var pending = new Stack<string>();
+        pending.Push(root);
+        while (pending.TryPop(out var directory))
+        {
+            foreach (var path in Directory.EnumerateFileSystemEntries(directory))
+            {
+                var attributes = File.GetAttributes(path);
+                if ((attributes & FileAttributes.ReparsePoint) != 0)
+                    continue;
+                if ((attributes & FileAttributes.Directory) != 0)
+                {
+                    pending.Push(path);
+                    continue;
+                }
+
+                total = checked(total + new FileInfo(path).Length);
+                if (total > stopAfter)
+                    return total;
+            }
+        }
+        return total;
+    }
+
+    private static void EnsureMountParents(string homePath, string target, ILogger logger)
+    {
+        const string containerHomePrefix = "/home/aetheus/";
+        if (!target.StartsWith(containerHomePrefix, StringComparison.Ordinal))
+            return;
+
+        var segments = target[containerHomePrefix.Length..]
+            .Split('/', StringSplitOptions.RemoveEmptyEntries);
+        var current = homePath;
+        for (var i = 0; i < segments.Length - 1; i++)
+        {
+            current = Path.Combine(current, segments[i]);
+            Directory.CreateDirectory(current);
+            TrySetOwnerOnly(current, logger);
+        }
+    }
+
+    private static void TrySetOwnerOnly(string directory, ILogger logger) =>
+        OwnerOnlyDirectory.TrySet(directory, (exception, failedDirectory) =>
+            logger.LogWarning(
+                exception,
+                "Could not restrict toolchain cache directory {Directory} to owner-only permissions",
+                failedDirectory));
+}
+
+/// <summary>The cache mounts of one container step, held (never pruned) until disposed.</summary>
+internal sealed class ToolchainCacheLease(
+    IReadOnlyList<KeyValuePair<string, string>> mounts, Action<IEnumerable<string>> release) : IDisposable
+{
+    private int _released;
+
+    public IReadOnlyList<KeyValuePair<string, string>> Mounts { get; } = mounts;
+
+    public void Dispose()
+    {
+        if (Interlocked.Exchange(ref _released, 1) == 0)
+            release(Mounts.Select(static mount => mount.Key));
+    }
+}

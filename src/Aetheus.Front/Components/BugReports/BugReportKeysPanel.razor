@@ -1,0 +1,74 @@
+@* SPDX-License-Identifier: EUPL-1.2 *@
+@* The ingestion keys of a project: generated here, shown once, listed by their leading fragment, revoked here. *@
+<OmniStack>
+    <OmniText Element="OmniTextElement.Paragraph">@L["BugReportKeysIntro"]</OmniText>
+
+    @if (_revealedKey is not null)
+    {
+        <OmniCard>
+            <OmniStack Orientation="OmniOrientation.Vertical" Gap="OmniSpacing.Medium">
+                <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Small" Align="OmniAlignment.Center">
+                    <OmniIcon Name="OmniIconName.Warning" />
+                    <OmniText Element="OmniTextElement.Strong" Class="omni-u-m-0">@L["BugReportKeyRevealTitle"]</OmniText>
+                </OmniStack>
+                <OmniText Element="OmniTextElement.Paragraph">@L["BugReportKeyRevealWarning"]</OmniText>
+                <OmniTextBox Value="@_revealedKey" ReadOnly="true" Class="omni-u-w-100" aria-label="@L["BugReportKeys"]" ValueExpression="@(() => _revealedKey)" data-testid="bug-report-revealed-key" />
+                <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Small">
+                    <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@CopyRevealedAsync" title="@L["Copy"]" Label="@L["Copy"]"><Icon><OmniIcon Name="OmniIconName.Copy" /></Icon></OmniButton>
+                    <OmniButton Variant="OmniButtonVariant.Secondary" OnClick="@DismissReveal"><Icon><OmniIcon Name="OmniIconName.Close" /></Icon><ChildContent><span>@L["Close"]</span></ChildContent></OmniButton>
+                </OmniStack>
+            </OmniStack>
+        </OmniCard>
+    }
+
+    <OmniTemplateForm TModel="NewKeyModel" Model="@_form" OnValidSubmit="@CreateAsync">
+        <OmniDataAnnotationsValidator Localizer="@L" />
+        <OmniRow Gap="OmniSpacing.Large" Align="OmniAlignment.End">
+            <OmniFormField Label="@L["BugReportKeyName"]" For="BugReportKeyName">
+                <OmniTextBox @bind-Value="_form.Name" Id="BugReportKeyName" maxlength="64" />
+                <ValidationMessage For="@(() => _form.Name)" />
+            </OmniFormField>
+            <OmniButton Variant="OmniButtonVariant.Primary" ButtonType="OmniButtonType.Submit" Class="@(_creating ? "btn-busy" : null)" Busy="@_creating" title="@L["BugReportKeyCreate"]"><Icon><OmniIcon Name="OmniIconName.Add" /></Icon><ChildContent><span>@L["Create"]</span></ChildContent></OmniButton>
+        </OmniRow>
+    </OmniTemplateForm>
+
+    <AetheusDataGrid FullHeight="true" IsLoading="@_loading" Data="@_keys" TItem="BugReportKeyDto" KeyProperty="Id" Virtualize="true"
+        aria-label="@L["BugReportKeys"]">
+        <EmptyTemplate>
+            <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-text-muted omni-u-p-lg">@L["BugReportKeysEmpty"]</OmniText>
+        </EmptyTemplate>
+        <Columns>
+            <OmniDataGridColumn Frozen="true" TItem="BugReportKeyDto" Property="Name" Filterable="true" Title="@L["BugReportKeyName"]" />
+            <OmniDataGridColumn TItem="BugReportKeyDto" Property="KeyPrefix" Filterable="true" Title="@L["BugReportKeyPrefix"]" Width="10rem">
+                <Template Context="key"><span class="text-mono">@key.KeyPrefix</span></Template>
+            </OmniDataGridColumn>
+            <OmniDataGridColumn TItem="BugReportKeyDto" Property="CreatedBy" Filterable="true" Title="@L["BugReportKeyCreatedBy"]" Width="10rem" />
+            <OmniDataGridColumn TItem="BugReportKeyDto" Property="CreatedAt" Title="@L["BugReportKeyCreatedAt"]" FormatString="{0:g}" Width="10rem" Filterable="true" FilterType="OmniDataGridColumnFilterType.DateRange" FilterIncludesTime="true" />
+            <OmniDataGridColumn TItem="BugReportKeyDto" Property="LastUsedAt" Title="@L["BugReportKeyLastUsed"]" Width="10rem">
+                <Template Context="key">
+                    @if (key.LastUsedAt is { } used)
+                    {
+                        @used.ToString("g")
+                    }
+                    else
+                    {
+                        <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted">@L["BugReportKeyNever"]</OmniText>
+                    }
+                </Template>
+            </OmniDataGridColumn>
+            <OmniDataGridColumn TItem="BugReportKeyDto" Title="@L["BugReportStatus"]" Width="8rem" Sortable="false" Filterable="false">
+                <Template Context="key">
+                    <OmniBadge Icon="@(BadgeIcon.ForState(KeyTone(key)))" Fill="OmniFill.Solid" Tone="@KeyTone(key)">@(key.RevokedAt is null ? L["BugReportKeyActive"] : L["BugReportKeyRevoked"])</OmniBadge>
+                </Template>
+            </OmniDataGridColumn>
+            <OmniDataGridColumn TItem="BugReportKeyDto" Title="@L["Actions"]" Width="90px" Sortable="false" Filterable="false">
+                <Template Context="key">
+                    @if (key.RevokedAt is null)
+                    {
+                        <OmniButton Variant="OmniButtonVariant.Danger" OnClick="@(() => RevokeAsync(key))" Label="@L["BugReportKeyRevoke"]" title="@L["BugReportKeyRevoke"]"><Icon><OmniIcon Name="OmniIconName.Prohibit" /></Icon></OmniButton>
+                    }
+                </Template>
+            </OmniDataGridColumn>
+        </Columns>
+    </AetheusDataGrid>
+</OmniStack>

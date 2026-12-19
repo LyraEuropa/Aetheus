@@ -1,0 +1,12 @@
+@* SPDX-License-Identifier: EUPL-1.2 *@
+@* The project header supplies the follow state before its menu opens. Hide the entry while unknown
+   to avoid displaying the wrong action. *@
+
+@if (State.Subscribed is { } subscribed)
+{
+    <OmniMenuItem OnClick="State.ToggleAsync" Disabled="@State.Busy"
+                          title="@(subscribed ? L["NotificationUnsubscribeHint"] : L["NotificationSubscribeHint"])">
+        <Icon><OmniIcon Name="@(subscribed ? OmniIconName.BellSlash : OmniIconName.Bell)" /></Icon>
+        <ChildContent>@(subscribed ? L["Unsubscribe"] : L["Subscribe"])</ChildContent>
+    </OmniMenuItem>
+}

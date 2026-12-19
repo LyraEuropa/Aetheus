@@ -1,0 +1,945 @@
+# SPDX-License-Identifier: EUPL-1.2
+# Quality evidence for a repository in any language, graded on one versioned scale.
+#
+# The project's quality commands, shell written in its pipeline in APPLICATION_QUALITY_COMMANDS (run with
+# `sh -eu -c` from the workspace), do what only the project knows (run its tests with coverage, run its
+# own linter) and may leave two files for the platform to publish:
+#   .pipeline-quality/coverage.cobertura.xml   line coverage, Cobertura format
+#   .pipeline-quality/lint.sarif               lint findings, SARIF format
+# Nothing is required in the repository (ADR-050, recette R3-64). The template carries a default for a .NET
+# repository (recette R2-1, R2-25): it runs the tests of every solution under Microsoft's dotnet-coverage,
+# which needs nothing in the test projects, and publishes the merged line coverage of the solution's own non-test
+# assemblies as the Cobertura report above; no lint report comes from it. A value the project sets replaces
+# it whole. Without commands (the project sets it empty) the step says so and neither report is published
+# (their stages are skipped), and the grade shows them absent.
+# The platform adds what needs no project knowledge: C# complexity, JavaScript and TypeScript complexity (for a
+# repository without .NET), Python (Ruff) and Java (PMD) lint, each one run only for a language the source holds. An
+# npm project (package.json and package-lock.json, no .NET) gets the pinned Node.js of the agent's system first on the
+# PATH of its commands.
+#
+# Its stages follow the platform's own quality pipeline (ADR-054): checkout, the languages found in the
+# source, the restored CI evidence, the project's commands, then the evidence published one producer at a
+# time and the grade. Without commands the step says so on the error stream: the grade then rests on the
+# platform's scanners alone, which the log must not let pass for a full analysis (recette R2-10).
+#
+# The steps of one stage run concurrently (ADR-012): every step reading another's output sits in a
+# later stage, and the producers are chained so a small runner never holds more than two of them.
+#
+# O-16 (ADR-064, "Pipelines sur les deux agents"), as application-ci: every stage runs on the agent system the agentOs
+# parameter names, any by default since O-34 (each stage goes to a capable online agent, Linux or Windows, by the fair
+# choice; agentOs linux keeps the former placement). On a Windows agent,
+# each POSIX shell step has a twin "(Windows)" step that hands the same commands to Git for Windows' bash, chosen by
+# AGENT_PLATFORM. The typed steps (checkout, functions, artifact restore, coverage, complexity, grade) run in the agent's
+# own process on both systems. ADR-065 (PLAN-002): the duplication is measured on windows too. jscpd runs in its Linux
+# container (isolation: container) through the Linux engine of the signed-in user's Docker Desktop, the same image as on
+# a Linux agent, so the same measure; a Windows agent that does not report Docker is refused at placement with the
+# reason, never skipped in silence (an unmeasured duplication would read as missing, or worse as 0). The Python and
+# Java linters (Lint source) are container scanners too: on windows they need Docker on the agent as well.
+name: application-quality-template
+trigger: manual
+parameters:
+  - name: agentOs
+    display_name: Agent system
+    display_name_fr: Système de l'agent
+    type: choice
+    allowed_values: [any, linux, windows]
+    default: any
+    advanced: true
+    description: The system of the agent every stage runs on. windows runs the quality on a Windows agent, its POSIX commands in Git for Windows' bash and its duplication measure in a Linux container of the agent's Docker (ADR-065). any (the default, O-34) names no system, so each stage goes to an online agent that can take it, Linux or Windows, by the fair choice, and a stage that needs Docker goes to an agent that reports it.
+    description_fr: Le système de l'agent sur lequel tournent toutes les étapes. windows lance la qualité sur un agent Windows, ses commandes POSIX dans le bash de Git pour Windows et sa mesure de duplication dans un conteneur Linux du Docker de l'agent (ADR-065). any (le défaut, O-34) ne nomme aucun système, donc chaque étape va à un agent en ligne qui peut la faire, Linux ou Windows, par le choix équitable, et une étape qui demande Docker va à un agent qui l'annonce.
+variables:
+  # O-16: the run's agent system, kept for the project pipelines that read it.
+  APPLICATION_AGENT_OS: "${{ parameters.agentOs }}"
+  APPLICATION_CI_PIPELINE: application-ci
+  APPLICATION_QUALITY_COVERAGE_REPORT: "false"
+  APPLICATION_QUALITY_LINT_REPORT: "false"
+  # Published by the Find JavaScript scope stage. APPLICATION_NODE_PROJECT is true for an npm project (package.json and
+  # package-lock.json at the root, no .NET project): the pinned Node.js and its npm are then resolved for this agent's
+  # system (ensure-node-runtime: linux-x64 archive or win-x64 zip, each checked against its SHA-256) and put first on the
+  # PATH of the project's quality commands, which can run npm ci and the tests with coverage on any agent.
+  # APPLICATION_JAVASCRIPT_COMPLEXITY_NEEDED is true for a repository holding JavaScript or TypeScript and no .NET
+  # project: its complexity is measured by the eslint-complexity scanner (the C# step measures a .NET repository, whose
+  # JavaScript stays out of the measure, as before).
+  APPLICATION_NODE_PROJECT: "false"
+  APPLICATION_JAVASCRIPT_COMPLEXITY_NEEDED: "false"
+  # Published by the Find pinned SDK stage.
+  APPLICATION_DOTNET_SDK_NEEDED: "false"
+  # Recette R-35: a test project is a project file that names a test SDK or framework, unless it declares
+  # <IsTestProject>false</IsTestProject> (a BenchmarkDotNet executable, say): that one is built, never run as tests.
+  # O-26 (tests once per commit): when the restored payload carries the coverage the CI default measured while it ran
+  # the tests (.pipeline-artifacts/test-evidence/coverage.cobertura.xml, sealed in the payload of this very commit, see
+  # application-ci.yaml), that coverage is published and the tests are not run a second time: the measure is the same
+  # (same pinned dotnet-coverage, same modules, same exclusions), only the paths it names are moved from the CI's
+  # workspace to this one so the files read as before. A payload without it (a project with its own CI commands, or a
+  # payload built before this change) keeps the run below, so the quality always gets its coverage. So does a CI
+  # coverage without valid line totals (lines-valid above 0, lines-covered not above it, read from the report's root
+  # element): dotnet-coverage writes one when none of the measured modules was loaded by the tests it watched ("No code
+  # coverage data available. Profiler was not initialized."), and the platform refuses to publish it ("Coverage report
+  # is empty, malformed or has invalid line totals": OE packages, runs 5415, 5417 and 5419 of 2026-12-17, whose CI ran
+  # on the Windows agent). It is named in a warning and the tests run here under coverage.
+  # D18-wc18: a solution that targets Windows (a project with a net*-windows target framework, or UseMaui, UseWPF or
+  # UseWindowsForms true) builds on a Windows agent only (NETSDK1100, NETSDK1147: oe-diagnostics-quality 5428). Off
+  # Windows, when the CI sealed no coverage with line totals for it, the step fails and says so: its coverage is
+  # never measured on a system that cannot build it, and never passed over in silence.
+  # In the run below: the tool's launcher finds the runtime through DOTNET_ROOT when the SDK is not at a standard
+  # location, and a test that starts `dotnet` itself finds it first on the PATH: both name the directory of the SDK
+  # the quality uses (the pinned one), never the agent's own (oe-installer-quality 5439: a test ran `dotnet
+  # oe-installer.dll` with the 10.0 runtime of /usr/share/dotnet, "Framework 'Microsoft.NETCore.App' 11.0.0 not
+  # found"); a repository with no test project has nothing to run (the test command would fail on it) and says so;
+  # only the assemblies of this solution's own non-test projects are measured (recette R-18), as the test assemblies
+  # would count their own lines as covered, and the NuGet and third-party assemblies the test process loads
+  # (Docker.DotNet, Testcontainers, bunit...) would drown the project's figure; on a Windows agent dotnet ends its lines
+  # with CR LF, so the CR is dropped, or it would end every project path. Source-generated code ([LoggerMessage],
+  # [GeneratedRegex], the OpenAPI XML comment support...) is not the project's code, so it does not count either
+  # (Lexaidos, 2026-11-25): its sources live under obj/. Razor markup still counts (its lines map to the .razor file),
+  # and so does every hand-written source. Browser end-to-end projects (Playwright, Selenium) drive a running
+  # application, which this default does not start: they are built, named and not run, so their lines are not in the
+  # figure either. Exit code 8 of Microsoft.Testing.Platform means the project holds no test: said, never reported as
+  # a pass.
+  # run_tests runs one test command. Its output streams to the log as usual (a copy is kept); when it fails, the tests
+  # that failed (name and message, as the runner printed them) are repeated at the end of the step, each line marked
+  # ERROR so the run page's failed-step card shows them (recette R-72); the exit code is the runner's own. In its awk
+  # program, show 1 is a Microsoft.Testing.Platform block ("failed Name (3ms)", message indented, ends at the first stack
+  # frame or unindented line) and show 2 a VSTest block ("  Failed Name [3 ms]", ends at its stack trace).
+  APPLICATION_QUALITY_COMMANDS: |
+    # Default quality of a .NET repository (see the comments above): the coverage the CI measured, else the tests of
+    # every solution run with line coverage collected by Microsoft's dotnet-coverage, merged into the Cobertura report
+    # the grade reads. A project with its own quality commands sets APPLICATION_QUALITY_COMMANDS.
+    set -eu
+    EVIDENCE=.pipeline-artifacts/test-evidence
+    coverage_lines() { sed -n "s/.*<coverage [^>]*$2=\"\([0-9][0-9]*\)\".*/\1/p" "$1" | head -n 1; }
+    REUSE=false
+    if test -s "$EVIDENCE/coverage.cobertura.xml"; then
+      CI_COVERED="$(coverage_lines "$EVIDENCE/coverage.cobertura.xml" lines-covered)"
+      CI_VALID="$(coverage_lines "$EVIDENCE/coverage.cobertura.xml" lines-valid)"
+      if test -n "$CI_VALID" && test -n "$CI_COVERED" && test "$CI_VALID" -gt 0 && test "$CI_COVERED" -le "$CI_VALID"; then
+        REUSE=true
+      else
+        echo "WARNING: the coverage the CI measured has no valid line totals (lines-covered '$CI_COVERED', lines-valid '$CI_VALID'): no module of the solution was measured there. The tests run here again, under coverage." >&2
+      fi
+    fi
+    if test "$REUSE" = true; then
+      echo ">>> The tests ran once, under coverage, in the CI that built this payload: that coverage is published, the tests are not run again."
+      mkdir -p .pipeline-quality
+      CI_ROOT="$(cat "$EVIDENCE/workspace")" HERE="$PWD" awk '
+        { if (ENVIRON["CI_ROOT"] == "") { print; next }
+          out = ""; while ((i = index($0, ENVIRON["CI_ROOT"])) > 0) { out = out substr($0, 1, i - 1) ENVIRON["HERE"]; $0 = substr($0, i + length(ENVIRON["CI_ROOT"])) }
+          print out $0 }' "$EVIDENCE/coverage.cobertura.xml" > .pipeline-quality/coverage.cobertura.xml
+      exit 0
+    fi
+    DOTNET="${DOTNET:-dotnet}"
+    if ! command -v "$DOTNET" >/dev/null 2>&1; then
+      echo "The .NET SDK is not available on this agent: install it, or set APPLICATION_QUALITY_COMMANDS in this pipeline." >&2
+      exit 1
+    fi
+    export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1 DOTNET_COVERAGE_TELEMETRY_OPTOUT=1 DOTNET_COVERAGE_NOLOGO=1
+    DOTNET_ROOT="$(dirname "$(readlink -f "$(command -v "$DOTNET")")")"
+    PATH="$DOTNET_ROOT:$PATH"
+    export DOTNET_ROOT PATH
+    SOLUTIONS="$(find . -maxdepth 1 \( -name '*.sln' -o -name '*.slnx' \) | sort)"
+    if test -z "$SOLUTIONS"; then
+      SOLUTIONS="$(find . -maxdepth 3 \( -name '*.sln' -o -name '*.slnx' \) -not -path './.pipeline-artifacts/*' -not -path '*/node_modules/*' | sort)"
+    fi
+    if test -z "$SOLUTIONS"; then
+      echo "No solution (*.sln or *.slnx) within three levels of the repository: set APPLICATION_QUALITY_COMMANDS in this pipeline." >&2
+      exit 1
+    fi
+    RAW=.pipeline-quality/raw
+    TOOLS="$PWD/.pipeline-quality/tools"
+    rm -rf "$RAW" "$TOOLS"
+    mkdir -p "$RAW"
+    "$DOTNET" tool install dotnet-coverage --version 18.12.0 --tool-path "$TOOLS"
+    TEST_RUNNER=vstest
+    if grep -qs 'Microsoft.Testing.Platform' global.json; then TEST_RUNNER=mtp; fi
+    run_tests() {
+      TEST_LOG="$(mktemp)"
+      TEST_RC="$TEST_LOG.rc"
+      { if "$@"; then echo 0 > "$TEST_RC"; else echo "$?" > "$TEST_RC"; fi; } | tee "$TEST_LOG"
+      TEST_STATUS="$(cat "$TEST_RC")"
+      if test "$TEST_STATUS" -ne 0; then
+        echo "ERROR The tests that failed (repeated from the run above):" >&2
+        awk '
+          /^(failed|error|timeout|canceled) / { count++; show = (count <= 20) ? 1 : 0; if (show) print "ERROR " $0; next }
+          /^  Failed [^ ].* \[(< )?[0-9]+ [a-z]+( [0-9]+ [a-z]+)*\]$/ { count++; show = (count <= 20) ? 2 : 0; if (show) print "ERROR " $0; next }
+          show == 1 && /^ +from / { next }
+          show == 1 && (/^ +at / || /^[^ ]/) { show = 0; next }
+          show == 2 && /^ +Stack Trace:/ { show = 0; next }
+          show && NF { print "ERROR " $0 }
+          END { if (count > 20) print "ERROR " (count - 20) " more failed test(s) are not repeated here: see the run above." }
+        ' "$TEST_LOG" >&2
+      fi
+      rm -f "$TEST_LOG" "$TEST_RC"
+      return "$TEST_STATUS"
+    }
+    printf '%s\n' "$SOLUTIONS" | while IFS= read -r SOLUTION; do
+      echo ">>> $SOLUTION"
+      WINDOWS_PROJECTS="$("$DOTNET" sln "$SOLUTION" list | tail -n +3 | tr '\\' '/' | tr -d '\r' | while IFS= read -r PROJECT; do
+        ! grep -qsE '<TargetFrameworks?>[^<]*-windows|<Use(Maui|WPF|WindowsForms)>[[:space:]]*true' "$(dirname "$SOLUTION")/$PROJECT" || printf '%s ' "$PROJECT"; done)"
+      case "$(uname -s)" in
+        MINGW*|MSYS*|CYGWIN*) ;;
+        *) if test -n "$WINDOWS_PROJECTS"; then
+             echo "ERROR $SOLUTION targets Windows ($WINDOWS_PROJECTS): it builds on a Windows agent only, and the CI of this payload sealed no coverage with line totals for it. Its coverage is not measured here: run this quality on a Windows agent (agentOs windows), or fix the coverage of its Windows CI." >&2
+             exit 1
+           fi ;;
+      esac
+      "$DOTNET" restore "$SOLUTION" -p:Configuration=Release
+      "$DOTNET" build "$SOLUTION" --configuration Release --no-restore
+      # POSIX sh, no pipefail: the status is sort's, 0 on an empty list (the no-match of grep never reaches
+      # it); the empty list is judged just below.
+      TEST_PROJECTS="$(grep -rlE 'Microsoft\.NET\.Test\.Sdk|Microsoft\.Testing\.Platform|xunit|nunit|MSTest|TUnit|IsTestProject' \
+        --include='*.csproj' --include='*.fsproj' --include='*.vbproj' "$(dirname "$SOLUTION")" | while IFS= read -r F; do grep -qiE '<IsTestProject>[[:space:]]*false' "$F" || echo "$F"; done | sort)"
+      if test -z "$TEST_PROJECTS"; then
+        echo "WARNING: $SOLUTION holds no test project: it was built and nothing was tested." >&2
+        continue
+      fi
+      SETTINGS="$RAW/settings.xml"
+      MODULES="$RAW/modules.xml"
+      SOLUTION_DIRECTORY="$(dirname "$SOLUTION")"
+      "$DOTNET" sln "$SOLUTION" list | tail -n +3 | tr '\\' '/' | tr -d '\r' | while IFS= read -r PROJECT; do
+        PROPERTIES="$("$DOTNET" msbuild "$SOLUTION_DIRECTORY/$PROJECT" -nologo -p:Configuration=Release \
+          -getProperty:IsTestProject -getProperty:IsTestingPlatformApplication -getProperty:AssemblyName | tr -d ' \r\n')"
+        case "$PROPERTIES" in
+          *'"IsTestProject":"true"'*|*'"IsTestingPlatformApplication":"true"'*) ;;
+          *)
+            ASSEMBLY="$(printf '%s' "$PROPERTIES" | sed 's/.*"AssemblyName":"\([^"]*\)".*/\1/' | sed 's/\./\\./g')"
+            printf '<ModulePath>.*[\\\\/]%s\\.dll$</ModulePath>\n' "$ASSEMBLY" ;;
+        esac
+      done > "$MODULES"
+      if ! test -s "$MODULES"; then
+        echo "WARNING: $SOLUTION holds no non-test project to measure: its coverage is not collected." >&2
+        continue
+      fi
+      echo ">>> Coverage measured on: $(sed 's/.*\]\(.*\)\\\.dll.*/\1/' "$MODULES" | tr -d '\\' | tr '\n' ' ')"
+      {
+        echo '<Configuration><CodeCoverage><ModulePaths><Include>'
+        cat "$MODULES"
+        echo '</Include></ModulePaths>'
+        printf '%s\n' '<Sources><Exclude><Source>.*[\\/]obj[\\/].*</Source></Exclude></Sources>'
+        echo '</CodeCoverage></Configuration>'
+      } > "$SETTINGS"
+      TESTED=0
+      for PROJECT in $TEST_PROJECTS; do
+        if grep -qE 'Microsoft\.Playwright|Selenium\.WebDriver' "$PROJECT"; then
+          echo "WARNING: $PROJECT is a browser end-to-end test project: it needs a running application, so it was built and not run." >&2
+          continue
+        fi
+        TESTED=1
+        REPORT="$RAW/coverage-$(printf '%s' "$PROJECT" | tr -c 'A-Za-z0-9' '_').cobertura.xml"
+        TEST_STATUS=0
+        if test "$TEST_RUNNER" = mtp; then
+          run_tests "$TOOLS/dotnet-coverage" collect --nologo --output-format cobertura --settings "$SETTINGS" --output "$REPORT" \
+            "$DOTNET" test --project "$PROJECT" --configuration Release --no-build || TEST_STATUS=$?
+        else
+          run_tests "$TOOLS/dotnet-coverage" collect --nologo --output-format cobertura --settings "$SETTINGS" --output "$REPORT" \
+            "$DOTNET" test "$PROJECT" --configuration Release --no-build || TEST_STATUS=$?
+        fi
+        if test "$TEST_RUNNER" = mtp && test "$TEST_STATUS" -eq 8; then
+          echo "WARNING: $PROJECT ran no test." >&2
+        elif test "$TEST_STATUS" -ne 0; then
+          exit "$TEST_STATUS"
+        fi
+      done
+      if test "$TESTED" -eq 0; then
+        echo "WARNING: $SOLUTION holds only browser end-to-end test projects: it was built and nothing was tested." >&2
+      fi
+    done
+    if find "$RAW" -name '*.cobertura.xml' | grep -q .; then
+      "$TOOLS/dotnet-coverage" merge --nologo --output-format cobertura --output .pipeline-quality/coverage.cobertura.xml "$RAW"/*.cobertura.xml
+    else
+      echo "WARNING: no coverage report was produced; the grade shows the coverage as absent." >&2
+    fi
+    rm -rf "$RAW" "$TOOLS"
+
+stages:
+  - name: Checkout
+    group: Quality
+    execution_role: build
+    os: "${{ parameters.agentOs }}"
+    steps:
+      - name: Check out the source
+        checkout: true
+
+  # Functions run after the checkout, in their own stage: the steps of one stage are concurrent. The
+  # languages found publish HAS_DOTNET, HAS_JAVASCRIPT, HAS_PYTHON and HAS_JAVA, which condition the
+  # producers below.
+  - name: Toolchain
+    group: Quality
+    execution_role: build
+    os: "${{ parameters.agentOs }}"
+    depends_on: [Checkout]
+    steps:
+      - name: Resolve source languages
+        type: aetheus
+        function: detect-project-languages
+        with:
+          root: "."
+
+  # The SDK global.json pins, resolved as the platform's own quality pipeline does (ensure-dotnet-sdk): a
+  # runner without .NET installs it under the agent's home. Without global.json, a .NET repository gets the
+  # SDK channel of its TargetFramework (R-30); one with no .NET file keeps the dotnet of the PATH.
+  - name: Find pinned SDK
+    group: Quality
+    execution_role: build
+    os: "${{ parameters.agentOs }}"
+    depends_on: [Checkout]
+    steps:
+      - name: Look for the SDK manifest
+        condition: "ne(variables['AGENT_PLATFORM'], 'Windows')"
+        working_directory: "$(WORKSPACE)"
+        outputs: [APPLICATION_DOTNET_SDK_NEEDED]
+        shell: |
+          set -eu
+          if test -s global.json && grep -q '"version"' global.json; then
+            echo "##aetheus[setvariable name=APPLICATION_DOTNET_SDK_NEEDED]true"
+          elif find . -maxdepth 4 \( -name node_modules -o -name .git -o -name bin -o -name obj \) -prune -o \( -name '*.csproj' -o -name '*.fsproj' -o -name '*.vbproj' -o -name '*.sln' -o -name '*.slnx' -o -name Directory.Build.props \) -print | grep -q .; then
+            echo "No global.json pins an SDK: the SDK channel of the repository's TargetFramework is provided."
+            echo "##aetheus[setvariable name=APPLICATION_DOTNET_SDK_NEEDED]true"
+          else
+            echo "No global.json and no .NET project: the dotnet of the runner's PATH is used."
+            echo "##aetheus[setvariable name=APPLICATION_DOTNET_SDK_NEEDED]false"
+          fi
+        timeout_seconds: 60
+      # O-16: every "(Windows)" twin is the same commands, written into a file and run by Git for Windows' bash. A twin
+      # holds no "&&": the backend rewrites that operator for PowerShell, which would reach the bash text.
+      - name: Look for the SDK manifest (Windows)
+        condition: "eq(variables['AGENT_PLATFORM'], 'Windows')"
+        working_directory: "$(WORKSPACE)"
+        outputs: [APPLICATION_DOTNET_SDK_NEEDED]
+        shell: |
+          $ErrorActionPreference = 'Stop'
+          $bash = Join-Path $env:ProgramFiles 'Git\bin\bash.exe'
+          if (-not (Test-Path -LiteralPath $bash)) { throw 'Git for Windows is not installed on this agent: the Windows steps of this template run their POSIX commands in its bash (ADR-064).' }
+          $script = Join-Path ([System.IO.Path]::GetTempPath()) ('pipeline-step-' + [guid]::NewGuid().ToString('N') + '.sh')
+          [System.IO.File]::WriteAllText($script, @'
+          set -eu
+          if grep -qs '"version"' global.json; then
+            echo "##aetheus[setvariable name=APPLICATION_DOTNET_SDK_NEEDED]true"
+          elif find . -maxdepth 4 \( -name node_modules -o -name .git -o -name bin -o -name obj \) -prune -o \( -name '*.csproj' -o -name '*.fsproj' -o -name '*.vbproj' -o -name '*.sln' -o -name '*.slnx' -o -name Directory.Build.props \) -print | grep -q .; then
+            echo "No global.json pins an SDK: the SDK channel of the repository's TargetFramework is provided."
+            echo "##aetheus[setvariable name=APPLICATION_DOTNET_SDK_NEEDED]true"
+          else
+            echo "No global.json and no .NET project: the dotnet of the runner's PATH is used."
+            echo "##aetheus[setvariable name=APPLICATION_DOTNET_SDK_NEEDED]false"
+          fi
+          '@)
+          $ErrorActionPreference = 'Continue'
+          & $bash -eu ($script -replace '\\', '/')
+          $status = $LASTEXITCODE
+          Remove-Item -LiteralPath $script -Force
+          exit $status
+        timeout_seconds: 60
+
+  - name: Pinned SDK
+    group: Quality
+    execution_role: build
+    os: "${{ parameters.agentOs }}"
+    depends_on: [Find pinned SDK]
+    condition: "eq(variables['APPLICATION_DOTNET_SDK_NEEDED'], 'true')"
+    steps:
+      - name: Resolve the pinned .NET SDK
+        type: aetheus
+        function: ensure-dotnet-sdk
+        with:
+          project_root: "."
+        timeout_seconds: 900
+
+  # The JavaScript scope reads the languages the Toolchain stage found, so it sits in the stage after it. A twin holds no
+  # "&&": the backend rewrites that operator for PowerShell, which would reach the bash text.
+  - name: Find JavaScript scope
+    group: Quality
+    execution_role: build
+    os: "${{ parameters.agentOs }}"
+    depends_on: [Toolchain]
+    steps:
+      - name: Find the npm project and the JavaScript complexity scope
+        condition: "ne(variables['AGENT_PLATFORM'], 'Windows')"
+        working_directory: "$(WORKSPACE)"
+        outputs: [APPLICATION_NODE_PROJECT, APPLICATION_JAVASCRIPT_COMPLEXITY_NEEDED]
+        shell: |
+          set -eu
+          if test "$(HAS_DOTNET)" = true; then
+            echo "A .NET repository: the C# complexity step measures it, its JavaScript stays out of the measure."
+            echo "##aetheus[setvariable name=APPLICATION_NODE_PROJECT]false"
+            echo "##aetheus[setvariable name=APPLICATION_JAVASCRIPT_COMPLEXITY_NEEDED]false"
+            exit 0
+          fi
+          if test -s package.json; then
+            if test -s package-lock.json; then
+              echo "An npm project: the pinned Node.js and its npm come first on the PATH of the quality commands."
+              echo "##aetheus[setvariable name=APPLICATION_NODE_PROJECT]true"
+            else
+              echo "package.json without package-lock.json: no locked npm project, the pinned Node.js is not resolved." >&2
+              echo "##aetheus[setvariable name=APPLICATION_NODE_PROJECT]false"
+            fi
+          else
+            echo "##aetheus[setvariable name=APPLICATION_NODE_PROJECT]false"
+          fi
+          echo "##aetheus[setvariable name=APPLICATION_JAVASCRIPT_COMPLEXITY_NEEDED]$(HAS_JAVASCRIPT)"
+        timeout_seconds: 60
+      - name: Find the npm project and the JavaScript complexity scope (Windows)
+        condition: "eq(variables['AGENT_PLATFORM'], 'Windows')"
+        working_directory: "$(WORKSPACE)"
+        outputs: [APPLICATION_NODE_PROJECT, APPLICATION_JAVASCRIPT_COMPLEXITY_NEEDED]
+        shell: |
+          $ErrorActionPreference = 'Stop'
+          $bash = Join-Path $env:ProgramFiles 'Git\bin\bash.exe'
+          if (-not (Test-Path -LiteralPath $bash)) { throw 'Git for Windows is not installed on this agent: the Windows steps of this template run their POSIX commands in its bash (ADR-064).' }
+          $script = Join-Path ([System.IO.Path]::GetTempPath()) ('pipeline-step-' + [guid]::NewGuid().ToString('N') + '.sh')
+          [System.IO.File]::WriteAllText($script, @'
+          set -eu
+          if test "$(HAS_DOTNET)" = true; then
+            echo "A .NET repository: the C# complexity step measures it, its JavaScript stays out of the measure."
+            echo "##aetheus[setvariable name=APPLICATION_NODE_PROJECT]false"
+            echo "##aetheus[setvariable name=APPLICATION_JAVASCRIPT_COMPLEXITY_NEEDED]false"
+            exit 0
+          fi
+          if test -s package.json; then
+            if test -s package-lock.json; then
+              echo "An npm project: the pinned Node.js and its npm come first on the PATH of the quality commands."
+              echo "##aetheus[setvariable name=APPLICATION_NODE_PROJECT]true"
+            else
+              echo "package.json without package-lock.json: no locked npm project, the pinned Node.js is not resolved." >&2
+              echo "##aetheus[setvariable name=APPLICATION_NODE_PROJECT]false"
+            fi
+          else
+            echo "##aetheus[setvariable name=APPLICATION_NODE_PROJECT]false"
+          fi
+          echo "##aetheus[setvariable name=APPLICATION_JAVASCRIPT_COMPLEXITY_NEEDED]$(HAS_JAVASCRIPT)"
+          '@)
+          $ErrorActionPreference = 'Continue'
+          & $bash -eu ($script -replace '\\', '/')
+          $status = $LASTEXITCODE
+          Remove-Item -LiteralPath $script -Force
+          exit $status
+        timeout_seconds: 60
+
+  # The pinned Node.js of an npm project, for the system of the agent the stage landed on (ensure-node-runtime publishes
+  # NODE and NODE_BIN_DIR), put first on the PATH of the project's quality commands below.
+  - name: Node toolchain
+    group: Quality
+    execution_role: build
+    os: "${{ parameters.agentOs }}"
+    depends_on: [Find JavaScript scope]
+    condition: "eq(variables['APPLICATION_NODE_PROJECT'], 'true')"
+    steps:
+      - name: Resolve the pinned Node.js
+        type: aetheus
+        function: ensure-node-runtime
+        timeout_seconds: 900
+
+  - name: Restore CI evidence
+    group: Quality
+    execution_role: build
+    os: "${{ parameters.agentOs }}"
+    depends_on: [Checkout]
+    steps:
+      - name: Restore immutable CI payload
+        type: restore-artifacts
+        artifact: ApplicationPayload-artifacts
+        artifact_source_pipeline: "$(APPLICATION_CI_PIPELINE)"
+        timeout_seconds: 1800
+
+  - name: Quality
+    group: Quality
+    execution_role: build
+    os: "${{ parameters.agentOs }}"
+    depends_on: [Toolchain, Pinned SDK, Node toolchain, Restore CI evidence]
+    steps:
+      - name: Run project quality commands
+        condition: "ne(variables['AGENT_PLATFORM'], 'Windows')"
+        working_directory: "$(WORKSPACE)"
+        outputs:
+          - APPLICATION_QUALITY_COVERAGE_REPORT
+          - APPLICATION_QUALITY_LINT_REPORT
+        shell: |
+          set -eu
+          mkdir -p .pipeline-quality
+          # Every build of the quality commands compiles in its own processes: the shared compiler server and reused
+          # MSBuild nodes outlive a run and serve every project of the agent (corrupt Razor output, see application-ci.yaml).
+          export UseSharedCompilation=false MSBUILDDISABLENODEREUSE=1 DOTNET_CLI_USE_MSBUILD_SERVER=0
+          if test "$(APPLICATION_NODE_PROJECT)" = true; then
+            test -n "${NODE_BIN_DIR:-}" || { echo "ERROR an npm project, but no pinned Node.js was resolved (the Node toolchain stage publishes NODE_BIN_DIR)." >&2; exit 1; }
+            PATH="$NODE_BIN_DIR:$PATH"
+            export PATH
+            echo "npm project: Node.js $(node --version) and npm $(npm --version) come first on the PATH."
+          fi
+          if test -n "${APPLICATION_QUALITY_COMMANDS:-}"; then
+            sh -eu -c "$APPLICATION_QUALITY_COMMANDS"
+          else
+            echo "WARNING: no quality command is declared (APPLICATION_QUALITY_COMMANDS is empty)." >&2
+            echo "WARNING: no coverage or lint report comes from the project; only the platform's scanners analyse it." >&2
+          fi
+          present() { if test -s "$1"; then echo true; else echo false; fi; }
+          echo "##aetheus[setvariable name=APPLICATION_QUALITY_COVERAGE_REPORT]$(present .pipeline-quality/coverage.cobertura.xml)"
+          echo "##aetheus[setvariable name=APPLICATION_QUALITY_LINT_REPORT]$(present .pipeline-quality/lint.sarif)"
+        timeout_seconds: 7200
+      # APPLICATION_QUALITY_COMMANDS runs in Git for Windows' sh, so the default .NET quality above and a project's own
+      # POSIX commands run unchanged on a Windows agent.
+      - name: Run project quality commands (Windows)
+        condition: "eq(variables['AGENT_PLATFORM'], 'Windows')"
+        working_directory: "$(WORKSPACE)"
+        outputs:
+          - APPLICATION_QUALITY_COVERAGE_REPORT
+          - APPLICATION_QUALITY_LINT_REPORT
+        shell: |
+          $ErrorActionPreference = 'Stop'
+          $bash = Join-Path $env:ProgramFiles 'Git\bin\bash.exe'
+          if (-not (Test-Path -LiteralPath $bash)) { throw 'Git for Windows is not installed on this agent: the Windows steps of this template run their POSIX commands in its bash (ADR-064).' }
+          $script = Join-Path ([System.IO.Path]::GetTempPath()) ('pipeline-step-' + [guid]::NewGuid().ToString('N') + '.sh')
+          [System.IO.File]::WriteAllText($script, @'
+          set -eu
+          mkdir -p .pipeline-quality
+          export UseSharedCompilation=false MSBUILDDISABLENODEREUSE=1 DOTNET_CLI_USE_MSBUILD_SERVER=0
+          if test "$(APPLICATION_NODE_PROJECT)" = true; then
+            test -n "${NODE_BIN_DIR:-}" || { echo "ERROR an npm project, but no pinned Node.js was resolved (the Node toolchain stage publishes NODE_BIN_DIR)." >&2; exit 1; }
+            PATH="$(cygpath -u "$NODE_BIN_DIR"):$PATH"
+            export PATH
+            echo "npm project: Node.js $(node --version) and npm $(npm --version) come first on the PATH."
+          fi
+          if test -n "${APPLICATION_QUALITY_COMMANDS:-}"; then
+            sh -eu -c "$APPLICATION_QUALITY_COMMANDS"
+          else
+            echo "WARNING: no quality command is declared (APPLICATION_QUALITY_COMMANDS is empty)." >&2
+            echo "WARNING: no coverage or lint report comes from the project; only the platform's scanners analyse it." >&2
+          fi
+          present() { if test -s "$1"; then echo true; else echo false; fi; }
+          echo "##aetheus[setvariable name=APPLICATION_QUALITY_COVERAGE_REPORT]$(present .pipeline-quality/coverage.cobertura.xml)"
+          echo "##aetheus[setvariable name=APPLICATION_QUALITY_LINT_REPORT]$(present .pipeline-quality/lint.sarif)"
+          '@)
+          $ErrorActionPreference = 'Continue'
+          & $bash -eu ($script -replace '\\', '/')
+          $status = $LASTEXITCODE
+          Remove-Item -LiteralPath $script -Force
+          exit $status
+        timeout_seconds: 7200
+
+  - name: Publish coverage
+    group: Quality
+    execution_role: build
+    os: "${{ parameters.agentOs }}"
+    depends_on: [Quality]
+    condition: "eq(variables['APPLICATION_QUALITY_COVERAGE_REPORT'], 'true')"
+    steps:
+      - name: Publish coverage evidence
+        type: coverage
+        target_files:
+          - ".pipeline-quality/coverage.cobertura.xml"
+        # A coverage threshold is never expressed here: the grade below scales it.
+        min_coverage: 0
+
+  - name: Publish lint
+    group: Quality
+    execution_role: build
+    os: "${{ parameters.agentOs }}"
+    depends_on: [Publish coverage]
+    condition: "eq(variables['APPLICATION_QUALITY_LINT_REPORT'], 'true')"
+    steps:
+      - name: Publish lint evidence
+        type: lint
+        target_files:
+          - ".pipeline-quality/lint.sarif"
+        timeout_seconds: 300
+
+  - name: Measure complexity
+    group: Quality
+    execution_role: build
+    os: "${{ parameters.agentOs }}"
+    depends_on: [Publish lint]
+    condition: "eq(variables['HAS_DOTNET'], 'true')"
+    steps:
+      - name: Publish complexity and architecture evidence
+        type: complexity
+        timeout_seconds: 900
+
+  # Run producers only for detected languages; a skipped dependency still permits unrelated language
+  # producers to proceed.
+  - name: Lint source
+    group: Quality
+    execution_role: build
+    os: "${{ parameters.agentOs }}"
+    depends_on: [Measure complexity]
+    steps:
+      - name: Lint Python
+        condition: "eq(variables['HAS_PYTHON'], 'true')"
+        type: scanner
+        scanner: ruff
+        timeout_seconds: 1200
+      - name: Check Java quality
+        condition: "eq(variables['HAS_JAVA'], 'true')"
+        type: scanner
+        scanner: pmd-java
+        timeout_seconds: 1200
+
+  # JavaScript and TypeScript complexity (FireHistory onboarding, 2026-12-13): the C# step above reads C# only, so a
+  # repository of JavaScript or TypeScript without .NET is measured by the eslint-complexity scanner, the same measure
+  # (cyclomatic complexity of every function, grade.complexity.maximum below, functions above 15 named as findings).
+  # Nothing is required in the repository (ADR-050): the pinned ESLint, the TypeScript parser and the TypeScript it
+  # needs are installed in node_modules/.complexity-analyzer, apart from the project's own packages (a project's
+  # TypeScript 7 or ESLint config never changes the measure), with a configuration of the platform that enables only
+  # the core complexity rule at a maximum of 0 (every function reported with its complexity), ignores no inline
+  # directive (noInlineConfig: a disable comment cannot hide a function) and leaves out build outputs, dependencies and
+  # minified files. The ESLint version is the scanner manifest's (eslint-complexity 10.17.0) and its whole dependency
+  # tree is locked (npm ci from the lockfile below, each package checked by its integrity), both checked by a test.
+  # The installation and the scan run in the scanner manifest's image, so the analyzer runs on the Node it was installed
+  # with. As for the duplication below, the installation has the network and the scan none, both in Linux containers,
+  # on a Linux agent or through the Docker of a Windows agent (ADR-065). A file ESLint cannot parse fails the scan: its
+  # functions would otherwise be left out of the measure in silence.
+  - name: Install JavaScript complexity analyzer
+    group: Quality
+    execution_role: build
+    os: "${{ parameters.agentOs }}"
+    isolation:
+      mode: container
+      image: "node:26.13.1-alpine@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5"
+      shell: sh
+      network: bridge
+      memory: 2g
+      cpus: "2.0"
+    depends_on: [Lint source]
+    condition: "eq(variables['APPLICATION_JAVASCRIPT_COMPLEXITY_NEEDED'], 'true')"
+    steps:
+      - name: Install the pinned ESLint complexity analyzer
+        shell: |
+          set -eu
+          TOOL=node_modules/.complexity-analyzer
+          INSTALL="$(mktemp -d)"
+          HOME="$INSTALL"
+          export HOME
+          rm -rf "$TOOL"
+          mkdir -p "$TOOL"
+          # The whole dependency tree of the analyzer is locked: package.json and package-lock.json are the ones of
+          # deploy/tools/javascript-complexity-analyzer in the platform's repository (a test keeps them equal), and npm ci
+          # installs exactly those versions, each checked against its sha512 integrity, or fails.
+          cat > "$TOOL/package.json" <<'PACKAGE'
+          {"name":"javascript-complexity-analyzer","version":"1.0.0","private":true,"license":"EUPL-1.2","dependencies":{"@typescript-eslint/parser":"8.75.0","eslint":"10.17.0","typescript":"6.0.3"}}
+          PACKAGE
+          cat > "$TOOL/package-lock.json" <<'LOCK'
+          {"name":"javascript-complexity-analyzer","version":"1.0.0","lockfileVersion":3,"requires":true,"packages":{
+          "":{"name":"javascript-complexity-analyzer","version":"1.0.0","license":"EUPL-1.2","dependencies":{"@typescript-eslint/parser":"8.75.0","eslint":"10.17.0","typescript":"6.0.3"}},
+          "node_modules/@cacheable/memory":{"version":"2.2.0","resolved":"https://registry.npmjs.org/@cacheable/memory/-/memory-2.2.0.tgz","integrity":"sha512-CTLKqLItRCEixEAewD3/j9DB3/o96gpTPD4eJ1v+DGOlxZRZncRQkGYqqnAGCscYd6RNeXfGeiuCphsPtqyIfQ==","license":"MIT","dependencies":{"@cacheable/utils":"^2.5.0","@keyv/bigmap":"^1.3.1","hookified":"^1.15.1","keyv":"^5.6.0"}},
+          "node_modules/@cacheable/utils":{"version":"2.5.0","resolved":"https://registry.npmjs.org/@cacheable/utils/-/utils-2.5.0.tgz","integrity":"sha512-buipgOVDkkPXNR5+xBpDw7Zk2n1EvU7qBJCNUcL7rhQ//kfpOXPAvQ511Os0vpLYJ1pZnvudNytkQt2hst3wqA==","license":"MIT","dependencies":{"hashery":"^1.5.1","keyv":"^5.6.0"}},
+          "node_modules/@eslint-community/eslint-utils":{"version":"4.10.1","resolved":"https://registry.npmjs.org/@eslint-community/eslint-utils/-/eslint-utils-4.10.1.tgz","integrity":"sha512-cuadcxVFE8sDK6iWJbs8Sn0av2Nrh2QSGQhVlBW9AaAHqHwjWsZHT8LJ4hFGPh7ASBV2deFdM7H/DPjulmh8rg==","license":"MIT","dependencies":{"eslint-visitor-keys":"^3.4.3"},"engines":{"node":"^12.22.0 || ^14.17.0 || >=16.0.0"},"funding":{"url":"https://opencollective.com/eslint"},"peerDependencies":{"eslint":"^6.0.0 || ^7.0.0 || >=8.0.0"}},
+          "node_modules/@eslint-community/eslint-utils/node_modules/eslint-visitor-keys":{"version":"3.4.3","resolved":"https://registry.npmjs.org/eslint-visitor-keys/-/eslint-visitor-keys-3.4.3.tgz","integrity":"sha512-wpc+LXeiyiisxPlEkUzU6svyS1frIO3Mgxj1fdy7Pm8Ygzguax2N3Fa/D/ag1WqbOprdI+uY6wMUl8/a2G+iag==","license":"Apache-2.0","engines":{"node":"^12.22.0 || ^14.17.0 || >=16.0.0"},"funding":{"url":"https://opencollective.com/eslint"}},
+          "node_modules/@eslint-community/regexpp":{"version":"4.12.4","resolved":"https://registry.npmjs.org/@eslint-community/regexpp/-/regexpp-4.12.4.tgz","integrity":"sha512-1qH3WeISXHFS8P3QI0lntHlMrlfTh1OarxlRbPNDEkSCqoyXC3apBE7MDyRKOL8HpuW48aQtff30wvEFww/4ww==","license":"MIT","engines":{"node":"^12.0.0 || ^14.0.0 || >=16.0.0"}},
+          "node_modules/@eslint/config-array":{"version":"0.23.7","resolved":"https://registry.npmjs.org/@eslint/config-array/-/config-array-0.23.7.tgz","integrity":"sha512-Ix1tmZjA7/OmE7ROAfORe83hVnqlDzLpZVHFjHQt5mvLm1U03qMexpaxKqFIL362QV32SoPaZqmKQr3tdqFY2w==","license":"Apache-2.0","dependencies":{"@eslint/object-schema":"^3.0.5","debug":"^4.3.1","minimatch":"^11.0.5"},"engines":{"node":"^20.19.0 || ^22.13.0 || >=24"}},
+          "node_modules/@eslint/config-helpers":{"version":"0.7.0","resolved":"https://registry.npmjs.org/@eslint/config-helpers/-/config-helpers-0.7.0.tgz","integrity":"sha512-DObd/KKUsU+FaFv4PLxSRenpXfQWmPXXP3pPZ6/K1PCrMu2vQpMDMuQe/BqYeoLcz8ro0bVDF1RxOJgfVEdhUw==","license":"Apache-2.0","dependencies":{"@eslint/core":"^1.2.1"},"engines":{"node":"^20.19.0 || ^22.13.0 || >=24"}},
+          "node_modules/@eslint/core":{"version":"1.2.1","resolved":"https://registry.npmjs.org/@eslint/core/-/core-1.2.1.tgz","integrity":"sha512-MwcE1P+AZ4C6DWlpin/OmOA54mmIZ/+xZuJiQd4SyB29oAJjN30UW9wkKNptW2ctp4cEsvhlLY/CsQ1uoHDloQ==","license":"Apache-2.0","dependencies":{"@types/json-schema":"^7.0.15"},"engines":{"node":"^20.19.0 || ^22.13.0 || >=24"}},
+          "node_modules/@eslint/object-schema":{"version":"3.0.5","resolved":"https://registry.npmjs.org/@eslint/object-schema/-/object-schema-3.0.5.tgz","integrity":"sha512-vqTaUEgxzm+YDSdElad6PiRoX4t8VGDjCtt05zn4nU810UIx/uNEV7/lZJ6KwFThKZOzOxzXy48da+No7HZaMw==","license":"Apache-2.0","engines":{"node":"^20.19.0 || ^22.13.0 || >=24"}},
+          "node_modules/@eslint/plugin-kit":{"version":"0.7.3","resolved":"https://registry.npmjs.org/@eslint/plugin-kit/-/plugin-kit-0.7.3.tgz","integrity":"sha512-IkO+/KEUvwbVpiURZg+P7zF74z5Jxe0UgJxVni+RtoHQ6IZieXaO02kmadomap/q+l6bc/jdPGGqTjhuZnuz1Q==","license":"Apache-2.0","dependencies":{"@eslint/core":"^1.2.1","levn":"^0.4.1"},"engines":{"node":"^20.19.0 || ^22.13.0 || >=24"}},
+          "node_modules/@humanfs/core":{"version":"0.19.2","resolved":"https://registry.npmjs.org/@humanfs/core/-/core-0.19.2.tgz","integrity":"sha512-UhXNm+CFMWcbChXywFwkmhqjs3PRCmcSa/hfBgLIb7oQ5HNb1wS0icWsGtSAUNgefHeI+eBrA8I1fxmbHsGdvA==","license":"Apache-2.0","dependencies":{"@humanfs/types":"^0.15.0"},"engines":{"node":">=18.18.0"}},
+          "node_modules/@humanfs/node":{"version":"0.16.8","resolved":"https://registry.npmjs.org/@humanfs/node/-/node-0.16.8.tgz","integrity":"sha512-gE1eQNZ3R++kTzFUpdGlpmy8kDZD/MLyHqDwqjkVQI0JMdI1D51sy1H958PNXYkM2rAac7e5/CnIKZrHtPh3BQ==","license":"Apache-2.0","dependencies":{"@humanfs/core":"^0.19.2","@humanfs/types":"^0.15.0","@humanwhocodes/retry":"^0.4.0"},"engines":{"node":">=18.18.0"}},
+          "node_modules/@humanfs/types":{"version":"0.15.0","resolved":"https://registry.npmjs.org/@humanfs/types/-/types-0.15.0.tgz","integrity":"sha512-ZZ1w0aoQkwuUuC7Yf+7sdeaNfqQiiLcSRbfI08oAxqLtpXQr9AIVX7Ay7HLDuiLYAaFPu8oBYNq/QIi9URHJ3Q==","license":"Apache-2.0","engines":{"node":">=18.18.0"}},
+          "node_modules/@humanwhocodes/module-importer":{"version":"1.0.1","resolved":"https://registry.npmjs.org/@humanwhocodes/module-importer/-/module-importer-1.0.1.tgz","integrity":"sha512-bxveV4V8v5Yb4ncFTT3rPSgZBOpCkjfK0y4oVVVJwIuDVBRMDXrPyXRL988i5ap9m9bnyEEjWfm5WkBmtffLfA==","license":"Apache-2.0","engines":{"node":">=12.22"},"funding":{"type":"github","url":"https://github.com/sponsors/nzakas"}},
+          "node_modules/@humanwhocodes/retry":{"version":"0.4.3","resolved":"https://registry.npmjs.org/@humanwhocodes/retry/-/retry-0.4.3.tgz","integrity":"sha512-bV0Tgo9K4hfPCek+aMAn81RppFKv2ySDQeMoSZuvTASywNTnVJCArCZE2FWqpvIatKu7VMRLWlR1EazvVhDyhQ==","license":"Apache-2.0","engines":{"node":">=18.18"},"funding":{"type":"github","url":"https://github.com/sponsors/nzakas"}},
+          "node_modules/@isaacs/nonrecursive-glob-match":{"version":"1.1.0","resolved":"https://registry.npmjs.org/@isaacs/nonrecursive-glob-match/-/nonrecursive-glob-match-1.1.0.tgz","integrity":"sha512-GPm/Dbvk5RLmhRnxXIa7nTpK0xtl4E0wj0MslsuNiJ1FIROU+2+9lgUC/dgF7Ey4QCWhfEsgxilMRMCdHPfDfw==","license":"BlueOak-1.0.0"},
+          "node_modules/@keyv/bigmap":{"version":"1.3.1","resolved":"https://registry.npmjs.org/@keyv/bigmap/-/bigmap-1.3.1.tgz","integrity":"sha512-WbzE9sdmQtKy8vrNPa9BRnwZh5UF4s1KTmSK0KUVLo3eff5BlQNNWDnFOouNpKfPKDnms9xynJjsMYjMaT/aFQ==","license":"MIT","dependencies":{"hashery":"^1.4.0","hookified":"^1.15.0"},"engines":{"node":">= 18"},"peerDependencies":{"keyv":"^5.6.0"}},
+          "node_modules/@keyv/serialize":{"version":"1.1.1","resolved":"https://registry.npmjs.org/@keyv/serialize/-/serialize-1.1.1.tgz","integrity":"sha512-dXn3FZhPv0US+7dtJsIi2R+c7qWYiReoEh5zUntWCf4oSpMNib8FDhSoed6m3QyZdx5hK7iLFkYk3rNxwt8vTA==","license":"MIT"},
+          "node_modules/@types/estree":{"version":"1.0.11","resolved":"https://registry.npmjs.org/@types/estree/-/estree-1.0.11.tgz","integrity":"sha512-YBdNe5JcjYR0sPhJW1QIeRCmI11YhYvaRuGCs9+WCeTTb+Yhb2BE2XMe5/wAqF10FK5g3+q1PDhQABfT7aX0gg==","license":"MIT"},
+          "node_modules/@types/json-schema":{"version":"7.0.15","resolved":"https://registry.npmjs.org/@types/json-schema/-/json-schema-7.0.15.tgz","integrity":"sha512-5+fP8P8MFNC+AyZCDxrB2pkZFPGzqQWUzpSeuuVLvm8VMcorNYavBqoFcxK8bQz4Qsbn4oUEEem4wDLfcysGHA==","license":"MIT"},
+          "node_modules/@typescript-eslint/parser":{"version":"8.75.0","resolved":"https://registry.npmjs.org/@typescript-eslint/parser/-/parser-8.75.0.tgz","integrity":"sha512-mhMAw99nJSrdPR+UWSy7UDvBGpfMGE9hPujCEY1vmYKj4QHos5numYOkRn+5qRmHyKX5LVjBtHVNZZNU+rmHJQ==","license":"MIT","dependencies":{"@typescript-eslint/scope-manager":"8.75.0","@typescript-eslint/types":"8.75.0","@typescript-eslint/typescript-estree":"8.75.0","@typescript-eslint/visitor-keys":"8.75.0","debug":"^4.4.3"},"engines":{"node":"^18.18.0 || ^20.9.0 || >=21.1.0"},"funding":{"type":"opencollective","url":"https://opencollective.com/typescript-eslint"},"peerDependencies":{"eslint":"^8.57.0 || ^9.0.0 || ^10.0.0","typescript":">=4.8.4 <6.1.0"}},
+          "node_modules/@typescript-eslint/project-service":{"version":"8.75.0","resolved":"https://registry.npmjs.org/@typescript-eslint/project-service/-/project-service-8.75.0.tgz","integrity":"sha512-3D9zcinMobQCS9X/hdSJORXEgdzG57172peZak1I3bJiHQaZqBFyhDWdf+oUUcnOtytrL/vCZGUqGF40QsfEIQ==","license":"MIT","dependencies":{"@typescript-eslint/tsconfig-utils":"^8.75.0","@typescript-eslint/types":"^8.75.0","debug":"^4.4.3"},"engines":{"node":"^18.18.0 || ^20.9.0 || >=21.1.0"},"funding":{"type":"opencollective","url":"https://opencollective.com/typescript-eslint"},"peerDependencies":{"typescript":">=4.8.4 <6.1.0"}},
+          "node_modules/@typescript-eslint/scope-manager":{"version":"8.75.0","resolved":"https://registry.npmjs.org/@typescript-eslint/scope-manager/-/scope-manager-8.75.0.tgz","integrity":"sha512-c3F79eSLeoPUA1fHaazW9yaGGWms685tI776J97YYaQhcf+k5FggeOeQdc8TAkXixsSOMSbwFkCzCG21Dc/xeg==","license":"MIT","dependencies":{"@typescript-eslint/types":"8.75.0","@typescript-eslint/visitor-keys":"8.75.0"},"engines":{"node":"^18.18.0 || ^20.9.0 || >=21.1.0"},"funding":{"type":"opencollective","url":"https://opencollective.com/typescript-eslint"}},
+          "node_modules/@typescript-eslint/tsconfig-utils":{"version":"8.75.0","resolved":"https://registry.npmjs.org/@typescript-eslint/tsconfig-utils/-/tsconfig-utils-8.75.0.tgz","integrity":"sha512-e5qNxB9FM2WS11K68FG6wG8IOqu7chP+UF8a9iRE3qqUCn3xyJfTYtwV9UGkkjeYnIfRRhEKgAKLUuEJw/Wb5A==","license":"MIT","engines":{"node":"^18.18.0 || ^20.9.0 || >=21.1.0"},"funding":{"type":"opencollective","url":"https://opencollective.com/typescript-eslint"},"peerDependencies":{"typescript":">=4.8.4 <6.1.0"}},
+          "node_modules/@typescript-eslint/types":{"version":"8.75.0","resolved":"https://registry.npmjs.org/@typescript-eslint/types/-/types-8.75.0.tgz","integrity":"sha512-bDZr54iF5Mv8+sgb4bMmR/mnEDW2MC8Ge0ZtCTWyHNOtNgYWrV4QzJsw6/pTXmpduX6TSKKExuX/ylh4rFIePg==","license":"MIT","engines":{"node":"^18.18.0 || ^20.9.0 || >=21.1.0"},"funding":{"type":"opencollective","url":"https://opencollective.com/typescript-eslint"}},
+          "node_modules/@typescript-eslint/typescript-estree":{"version":"8.75.0","resolved":"https://registry.npmjs.org/@typescript-eslint/typescript-estree/-/typescript-estree-8.75.0.tgz","integrity":"sha512-/YV664D7yeU8cQDrEFZTBJQYJVHcCBS1KF5SvpxBdrLlSxC1Y/UYFZ63sg5EvsKa4ttmyVtWJ6esDn0oiShwiw==","license":"MIT","dependencies":{"@typescript-eslint/project-service":"8.75.0","@typescript-eslint/tsconfig-utils":"8.75.0","@typescript-eslint/types":"8.75.0","@typescript-eslint/visitor-keys":"8.75.0","debug":"^4.4.3","minimatch":"^11.0.1","semver":"^7.7.3","tinyglobby":"^0.2.15","ts-api-utils":"^2.5.0"},"engines":{"node":"^18.18.0 || ^20.9.0 || >=21.1.0"},"funding":{"type":"opencollective","url":"https://opencollective.com/typescript-eslint"},"peerDependencies":{"@typescript/native":"npm:typescript@>=7.1.0-dev.20261009.1 || >=7.1.0-beta <7.1.0-dev","typescript":">=4.8.4 <6.1.0"},"peerDependenciesMeta":{"@typescript/native":{"optional":true}}},
+          "node_modules/@typescript-eslint/visitor-keys":{"version":"8.75.0","resolved":"https://registry.npmjs.org/@typescript-eslint/visitor-keys/-/visitor-keys-8.75.0.tgz","integrity":"sha512-uuz/zMKujKQzgU4k5ehS/H85l1tWgRq6W4Lk2YsQqPeNwM4YuiP1ri/jlhow3UZvGOdbVuphzKLojMml5YTEJQ==","license":"MIT","dependencies":{"@typescript-eslint/types":"8.75.0","eslint-visitor-keys":"^5.0.0"},"engines":{"node":"^18.18.0 || ^20.9.0 || >=21.1.0"},"funding":{"type":"opencollective","url":"https://opencollective.com/typescript-eslint"}},
+          "node_modules/acorn":{"version":"8.19.2","resolved":"https://registry.npmjs.org/acorn/-/acorn-8.19.2.tgz","integrity":"sha512-UlXz1bm+5jr58+6wbIbp2doUeFW8j+aQzLQjdP5o3jymYJ4GzQcYgqEKrMXG+4GSaQ3UB6pF6TmtxQwLmLq6gA==","license":"MIT","bin":{"acorn":"bin/acorn"},"engines":{"node":">=0.4.0"}},
+          "node_modules/acorn-jsx":{"version":"5.3.2","resolved":"https://registry.npmjs.org/acorn-jsx/-/acorn-jsx-5.3.2.tgz","integrity":"sha512-rq9s+JNhf0IChjtDXxllJ7g41oZk5SlXtp0LHwyA5cejwn7vKmKp4pPri6YEePv2PU65sAsegbXtIinmDFDXgQ==","license":"MIT","peerDependencies":{"acorn":"^6.0.0 || ^7.0.0 || ^8.0.0"}},
+          "node_modules/ajv":{"version":"6.15.0","resolved":"https://registry.npmjs.org/ajv/-/ajv-6.15.0.tgz","integrity":"sha512-fgFx7Hfoq60ytK2c7DhnF8jIvzYgOMxfugjLOSMHjLIPgenqa7S7oaagATUq99mV6IYvN2tRmC0wnTYX6iPbMw==","license":"MIT","dependencies":{"fast-deep-equal":"^3.1.1","fast-json-stable-stringify":"^2.0.0","json-schema-traverse":"^0.4.1","uri-js":"^4.2.2"},"funding":{"type":"github","url":"https://github.com/sponsors/epoberezkin"}},
+          "node_modules/balanced-match":{"version":"4.0.4","resolved":"https://registry.npmjs.org/balanced-match/-/balanced-match-4.0.4.tgz","integrity":"sha512-BLrgEcRTwX2o6gGxGOCNyMvGSp35YofuYzw9h1IMTRmKqttAZZVU67bdb9Pr2vUHA8+j3i2tJfjO6C6+4myGTA==","license":"MIT","engines":{"node":"18 || 20 || >=22"}},
+          "node_modules/brace-expansion":{"version":"5.1.4","resolved":"https://registry.npmjs.org/brace-expansion/-/brace-expansion-5.1.4.tgz","integrity":"sha512-67xbBmHsLUybwUsV3GakzDq/IcaE7bdwqj3BVasf47RkxthHS8jWUTDVydoODGiIUJbsgqDlII9SAIA83YlfHQ==","license":"MIT","dependencies":{"balanced-match":"^4.0.2"},"engines":{"node":"20 || >=22"}},
+          "node_modules/cacheable":{"version":"2.5.0","resolved":"https://registry.npmjs.org/cacheable/-/cacheable-2.5.0.tgz","integrity":"sha512-60cyAOytib/OzBw1JNSoSV/boK1AtHryDIjvVBk7XbN4ugfkM3+Sry7fEjNgPMGgOjuaZPAp8ruZ0Cxafwyq9g==","license":"MIT","dependencies":{"@cacheable/memory":"^2.2.0","@cacheable/utils":"^2.5.0","hookified":"^1.15.0","keyv":"^5.6.0","qified":"^0.10.1"}},
+          "node_modules/cross-spawn":{"version":"7.1.2","resolved":"https://registry.npmjs.org/cross-spawn/-/cross-spawn-7.1.2.tgz","integrity":"sha512-8BPK2r+sKWC8sDinRwLwrFMq2lXTBBwzYYEB9LiCznfMurOi4FOvQflq3XOLGG+HPdMSVpe+k/s96+AtDEOgPg==","license":"MIT","dependencies":{"path-key":"^3.1.0","shebang-command":"^2.0.0","which":"^2.0.1"},"engines":{"node":">= 8"}},
+          "node_modules/debug":{"version":"4.4.3","resolved":"https://registry.npmjs.org/debug/-/debug-4.4.3.tgz","integrity":"sha512-RGwwWnwQvkVfavKVt22FGLw+xYSdzARwm0ru6DhTVA3umU5hZc28V3kO4stgYryrTlLpuvgI9GiijltAjNbcqA==","license":"MIT","dependencies":{"ms":"^2.1.3"},"engines":{"node":">=6.0"},"peerDependenciesMeta":{"supports-color":{"optional":true}}},
+          "node_modules/deep-is":{"version":"0.1.4","resolved":"https://registry.npmjs.org/deep-is/-/deep-is-0.1.4.tgz","integrity":"sha512-oIPzksmTg4/MriiaYGO+okXDT7ztn/w3Eptv/+gSIdMdKsJo0u4CfYNFJPy+4SKMuCqGw2wxnA+URMg3t8a/bQ==","license":"MIT"},
+          "node_modules/escape-string-regexp":{"version":"4.0.0","resolved":"https://registry.npmjs.org/escape-string-regexp/-/escape-string-regexp-4.0.0.tgz","integrity":"sha512-TtpcNJ3XAzx3Gq8sWRzJaVajRs0uVxA2YAkdb1jm2YkPz4G6egUFAyA3n5vtEIZefPk5Wa4UXbKuS5fKkJWdgA==","license":"MIT","engines":{"node":">=10"},"funding":{"url":"https://github.com/sponsors/sindresorhus"}},
+          "node_modules/eslint":{"version":"10.17.0","resolved":"https://registry.npmjs.org/eslint/-/eslint-10.17.0.tgz","integrity":"sha512-R1P81bAAOJ6qFbOHejCVcrTNSYJkXGLeCbl5Uv6nCUmJwZ5VhCMp/69aFerVxFLe2hfD14vudMFsI9JeLmoMgQ==","license":"MIT","workspaces":["packages/*"],"dependencies":{"@eslint-community/eslint-utils":"^4.8.0","@eslint-community/regexpp":"^4.12.2","@eslint/config-array":"^0.23.7","@eslint/config-helpers":"^0.7.0","@eslint/core":"^1.2.1","@eslint/plugin-kit":"^0.7.3","@humanfs/node":"^0.16.8","@humanwhocodes/module-importer":"^1.0.1","@humanwhocodes/retry":"^0.4.2","@types/estree":"^1.0.6","ajv":"^6.14.0","cross-spawn":"^7.0.6","debug":"^4.3.2","escape-string-regexp":"^4.0.0","eslint-scope":"^9.1.3","eslint-visitor-keys":"^5.0.1","espree":"^11.2.0","esquery":"^1.7.0","esutils":"^2.0.2","fast-deep-equal":"^3.1.3","file-entry-cache":"11.1.5 || >11.1.6 <12","find-up":"^5.0.0","glob-parent":"^6.0.2","ignore":"^5.2.0","imurmurhash":"^0.1.4","is-glob":"^4.0.0","json-stable-stringify-without-jsonify":"^1.0.1","minimatch":"^11.0.5","natural-compare":"^1.4.0","optionator":"^0.9.3"},"bin":{"eslint":"bin/eslint.js"},"engines":{"node":"^20.19.0 || ^22.13.0 || >=24"},"funding":{"url":"https://eslint.org/donate"},"peerDependencies":{"jiti":"*"},"peerDependenciesMeta":{"jiti":{"optional":true}}},
+          "node_modules/eslint-scope":{"version":"9.1.3","resolved":"https://registry.npmjs.org/eslint-scope/-/eslint-scope-9.1.3.tgz","integrity":"sha512-2xcpwhZm063GTeitwFjQM9AXfCFCNVJVMbvCmNbFs1H+Q8RTx/VkH3HvfvDmDAvg3xiThSTqZ7XcTMsLsHfitQ==","license":"BSD-2-Clause","dependencies":{"@types/estree":"^1.0.8","estraverse":"^5.2.0"},"engines":{"node":"^20.19.0 || ^22.13.0 || >=24"},"funding":{"url":"https://opencollective.com/eslint"}},
+          "node_modules/eslint-visitor-keys":{"version":"5.0.1","resolved":"https://registry.npmjs.org/eslint-visitor-keys/-/eslint-visitor-keys-5.0.1.tgz","integrity":"sha512-tD40eHxA35h0PEIZNeIjkHoDR4YjjJp34biM0mDvplBe//mB+IHCqHDGV7pxF+7MklTvighcCPPZC7ynWyjdTA==","license":"Apache-2.0","engines":{"node":"^20.19.0 || ^22.13.0 || >=24"},"funding":{"url":"https://opencollective.com/eslint"}},
+          "node_modules/espree":{"version":"11.2.0","resolved":"https://registry.npmjs.org/espree/-/espree-11.2.0.tgz","integrity":"sha512-7p3DrVEIopW1B1avAGLuCSh1jubc01H2JHc8B4qqGblmg5gI9yumBgACjWo4JlIc04ufug4xJ3SQI8HkS/Rgzw==","license":"BSD-2-Clause","dependencies":{"acorn":"^8.16.0","acorn-jsx":"^5.3.2","eslint-visitor-keys":"^5.0.1"},"engines":{"node":"^20.19.0 || ^22.13.0 || >=24"},"funding":{"url":"https://opencollective.com/eslint"}},
+          "node_modules/esquery":{"version":"1.7.0","resolved":"https://registry.npmjs.org/esquery/-/esquery-1.7.0.tgz","integrity":"sha512-Ap6G0WQwcU/LHsvLwON1fAQX9Zp0A2Y6Y/cJBl9r/JbW90Zyg4/zbG6zzKa2OTALELarYHmKu0GhpM5EO+7T0g==","license":"BSD-3-Clause","dependencies":{"estraverse":"^5.1.0"},"engines":{"node":">=0.10"}},
+          "node_modules/estraverse":{"version":"5.3.0","resolved":"https://registry.npmjs.org/estraverse/-/estraverse-5.3.0.tgz","integrity":"sha512-MMdARuVEQziNTeJD8DgMqmhwR11BRQ/cBP+pLtYdSTnf3MIO8fFeiINEbX36ZdNlfU/7A9f3gUw49B3oQsvwBA==","license":"BSD-2-Clause","engines":{"node":">=4.0"}},
+          "node_modules/esutils":{"version":"2.0.3","resolved":"https://registry.npmjs.org/esutils/-/esutils-2.0.3.tgz","integrity":"sha512-kVscqXk4OCp68SZ0dkgEKVi6/8ij300KBWTJq32P/dYeWTSwK41WyTxalN1eRmA5Z9UU/LX9D7FWSmV9SAYx6g==","license":"BSD-2-Clause","engines":{"node":">=0.10.0"}},
+          "node_modules/fast-deep-equal":{"version":"3.1.3","resolved":"https://registry.npmjs.org/fast-deep-equal/-/fast-deep-equal-3.1.3.tgz","integrity":"sha512-f3qQ9oQy9j2AhBe/H9VC91wLmKBCCU/gDOnKNAYG5hswO7BLKj09Hc5HYNz9cGI++xlpDCIgDaitVs03ATR84Q==","license":"MIT"},
+          "node_modules/fast-json-stable-stringify":{"version":"2.1.0","resolved":"https://registry.npmjs.org/fast-json-stable-stringify/-/fast-json-stable-stringify-2.1.0.tgz","integrity":"sha512-lhd/wF+Lk98HZoTCtlVraHtfh5XYijIjalXck7saUtuanSDyLMxnHhSXEDJqHxD7msR8D0uCmqlkwjCV8xvwHw==","license":"MIT"},
+          "node_modules/fast-levenshtein":{"version":"2.0.6","resolved":"https://registry.npmjs.org/fast-levenshtein/-/fast-levenshtein-2.0.6.tgz","integrity":"sha512-DCXu6Ifhqcks7TZKY3Hxp3y6qphY5SJZmrWMDrKcERSOXWQdMhU9Ig/PYrzyw/ul9jOIyh0N4M0tbC5hodg8dw==","license":"MIT"},
+          "node_modules/fdir":{"version":"6.5.0","resolved":"https://registry.npmjs.org/fdir/-/fdir-6.5.0.tgz","integrity":"sha512-tIbYtZbucOs0BRGqPJkshJUYdL+SDH7dVM8gjy+ERp3WAUjLEFJE+02kanyHtwjWOnwrKYBiwAmM0p4kLJAnXg==","license":"MIT","engines":{"node":">=12.0.0"},"peerDependencies":{"picomatch":"^3 || ^4"},"peerDependenciesMeta":{"picomatch":{"optional":true}}},
+          "node_modules/file-entry-cache":{"version":"11.1.5","resolved":"https://registry.npmjs.org/file-entry-cache/-/file-entry-cache-11.1.5.tgz","integrity":"sha512-+PFTHITI08JIGhnNpGNI8T8inUpgZfk3GNEqfT9R2zZV2iFXg3CvqzSl/uEhs7TSGujYRELEANyDvS8Fj7+S7Q==","license":"MIT","dependencies":{"flat-cache":"^6.1.23"}},
+          "node_modules/find-up":{"version":"5.0.0","resolved":"https://registry.npmjs.org/find-up/-/find-up-5.0.0.tgz","integrity":"sha512-78/PXT1wlLLDgTzDs7sjq9hzz0vXD+zn+7wypEe4fXQxCmdmqfGsEPQxmiCSQI3ajFV91bVSsvNtrJRiW6nGng==","license":"MIT","dependencies":{"locate-path":"^6.0.0","path-exists":"^4.0.0"},"engines":{"node":">=10"},"funding":{"url":"https://github.com/sponsors/sindresorhus"}},
+          "node_modules/flat-cache":{"version":"6.1.23","resolved":"https://registry.npmjs.org/flat-cache/-/flat-cache-6.1.23.tgz","integrity":"sha512-f++BY9pTk+983xK1FLzlLpmM0i0z+jHmx3QESGkURMXujQZz1k5wzwX6hjnQ8goaD0B+sYnDK1yZ6MTyZfUaqA==","license":"MIT","dependencies":{"cacheable":"^2.5.0","flatted":"^3.4.2","hookified":"^1.15.0"}},
+          "node_modules/flatted":{"version":"3.6.1","resolved":"https://registry.npmjs.org/flatted/-/flatted-3.6.1.tgz","integrity":"sha512-y+dSAAo8rcx1/R6Z3XbZkNN2bou7nx+EhemVqSpklBZdLCxJbtCG4WnuGXrDanpFht8umbN0+4BLlf8wtDoLhg==","license":"ISC"},
+          "node_modules/glob-parent":{"version":"6.0.2","resolved":"https://registry.npmjs.org/glob-parent/-/glob-parent-6.0.2.tgz","integrity":"sha512-XxwI8EOhVQgWp6iDL+3b0r86f4d6AX6zSU55HfB4ydCEuXLXc5FcYeOu+nnGftS4TEju/11rt4KJPTMgbfmv4A==","license":"ISC","dependencies":{"is-glob":"^4.0.3"},"engines":{"node":">=10.13.0"}},
+          "node_modules/hashery":{"version":"1.5.1","resolved":"https://registry.npmjs.org/hashery/-/hashery-1.5.1.tgz","integrity":"sha512-iZyKG96/JwPz1N55vj2Ie2vXbhu440zfUfJvSwEqEbeLluk7NnapfGqa7LH0mOsnDxTF85Mx8/dyR6HfqcbmbQ==","license":"MIT","dependencies":{"hookified":"^1.15.0"},"engines":{"node":">=20"}},
+          "node_modules/hookified":{"version":"1.15.1","resolved":"https://registry.npmjs.org/hookified/-/hookified-1.15.1.tgz","integrity":"sha512-MvG/clsADq1GPM2KGo2nyfaWVyn9naPiXrqIe4jYjXNZQt238kWyOGrsyc/DmRAQ+Re6yeo6yX/yoNCG5KAEVg==","license":"MIT"},
+          "node_modules/ignore":{"version":"5.3.2","resolved":"https://registry.npmjs.org/ignore/-/ignore-5.3.2.tgz","integrity":"sha512-hsBTNUqQTDwkWtcdYI2i06Y/nUBEsNEDJKjWdigLvegy8kDuJAS8uRlpkkcQpyEXL0Z/pjDy5HBmMjRCJ2gq+g==","license":"MIT","engines":{"node":">= 4"}},
+          "node_modules/imurmurhash":{"version":"0.1.4","resolved":"https://registry.npmjs.org/imurmurhash/-/imurmurhash-0.1.4.tgz","integrity":"sha512-JmXMZ6wuvDmLiHEml9ykzqO6lwFbof0GG4IkcGaENdCRDDmMVnny7s5HsIgHCbaq0w2MyPhDqkhTUgS2LU2PHA==","license":"MIT","engines":{"node":">=0.8.19"}},
+          "node_modules/is-extglob":{"version":"2.1.1","resolved":"https://registry.npmjs.org/is-extglob/-/is-extglob-2.1.1.tgz","integrity":"sha512-SbKbANkN603Vi4jEZv49LeVJMn4yGwsbzZworEoyEiutsN3nJYdbO36zfhGJ6QEDpOZIFkDtnq5JRxmvl3jsoQ==","license":"MIT","engines":{"node":">=0.10.0"}},
+          "node_modules/is-glob":{"version":"4.0.3","resolved":"https://registry.npmjs.org/is-glob/-/is-glob-4.0.3.tgz","integrity":"sha512-xelSayHH36ZgE7ZWhli7pW34hNbNl8Ojv5KVmkJD4hBdD3th8Tfk9vYasLM+mXWOZhFkgZfxhLSnrwRr4elSSg==","license":"MIT","dependencies":{"is-extglob":"^2.1.1"},"engines":{"node":">=0.10.0"}},
+          "node_modules/isexe":{"version":"2.0.0","resolved":"https://registry.npmjs.org/isexe/-/isexe-2.0.0.tgz","integrity":"sha512-RHxMLp9lnKHGHRng9QFhRCMbYAcVpn69smSGcq3f36xjgVVWThj4qqLbTLlq7Ssj8B+fIQ1EuCEGI2lKsyQeIw==","license":"ISC"},
+          "node_modules/json-schema-traverse":{"version":"0.4.1","resolved":"https://registry.npmjs.org/json-schema-traverse/-/json-schema-traverse-0.4.1.tgz","integrity":"sha512-xbbCH5dCYU5T8LcEhhuh7HJ88HXuW3qsI3Y0zOZFKfZEHcpWiHU/Jxzk629Brsab/mMiHQti9wMP+845RPe3Vg==","license":"MIT"},
+          "node_modules/json-stable-stringify-without-jsonify":{"version":"1.0.1","resolved":"https://registry.npmjs.org/json-stable-stringify-without-jsonify/-/json-stable-stringify-without-jsonify-1.0.1.tgz","integrity":"sha512-Bdboy+l7tA3OGW6FjyFHWkP5LuByj1Tk33Ljyq0axyzdk9//JSi2u3fP1QSmd1KNwq6VOKYGlAu87CisVir6Pw==","license":"MIT"},
+          "node_modules/keyv":{"version":"5.6.0","resolved":"https://registry.npmjs.org/keyv/-/keyv-5.6.0.tgz","integrity":"sha512-CYDD3SOtsHtyXeEORYRx2qBtpDJFjRTGXUtmNEMGyzYOKj1TE3tycdlho7kA1Ufx9OYWZzg52QFBGALTirzDSw==","license":"MIT","dependencies":{"@keyv/serialize":"^1.1.1"}},
+          "node_modules/levn":{"version":"0.4.1","resolved":"https://registry.npmjs.org/levn/-/levn-0.4.1.tgz","integrity":"sha512-+bT2uH4E5LGE7h/n3evcS/sQlJXCpIp6ym8OWJ5eV6+67Dsql/LaaT7qJBAt2rzfoa/5QBGBhxDix1dMt2kQKQ==","license":"MIT","dependencies":{"prelude-ls":"^1.2.1","type-check":"~0.4.0"},"engines":{"node":">= 0.8.0"}},
+          "node_modules/locate-path":{"version":"6.0.0","resolved":"https://registry.npmjs.org/locate-path/-/locate-path-6.0.0.tgz","integrity":"sha512-iPZK6eYjbxRu3uB4/WZ3EsEIMJFMqAoopl3R+zuq0UjcAm/MO6KCweDgPfP3elTztoKP3KtnVHxTn2NHBSDVUw==","license":"MIT","dependencies":{"p-locate":"^5.0.0"},"engines":{"node":">=10"},"funding":{"url":"https://github.com/sponsors/sindresorhus"}},
+          "node_modules/minimatch":{"version":"11.0.13","resolved":"https://registry.npmjs.org/minimatch/-/minimatch-11.0.13.tgz","integrity":"sha512-TWcAlkmh2ownNpGJH476QHAIPg4OOf/tp1RsGS6xsvdc9xmrhRvImOZamqTrcW6z22e/DAuMnGwGPS0loIE88w==","license":"BlueOak-1.0.0","dependencies":{"@isaacs/nonrecursive-glob-match":"^1.1.0","brace-expansion":"^5.0.12"},"engines":{"node":"20 || >=22"},"funding":{"url":"https://github.com/sponsors/isaacs"}},
+          "node_modules/ms":{"version":"2.1.3","resolved":"https://registry.npmjs.org/ms/-/ms-2.1.3.tgz","integrity":"sha512-6FlzubTLZG3J2a/NVCAleEhjzq5oxgHyaCU9yYXvcLsvoVaHJq/s5xXI6/XXP6tz7R9xAOtHnSO/tXtF3WRTlA==","license":"MIT"},
+          "node_modules/natural-compare":{"version":"1.4.0","resolved":"https://registry.npmjs.org/natural-compare/-/natural-compare-1.4.0.tgz","integrity":"sha512-OWND8ei3VtNC9h7V60qff3SVobHr996CTwgxubgyQYEpg290h9J0buyECNNJexkFm5sOajh5G116RYA1c8ZMSw==","license":"MIT"},
+          "node_modules/optionator":{"version":"0.9.4","resolved":"https://registry.npmjs.org/optionator/-/optionator-0.9.4.tgz","integrity":"sha512-6IpQ7mKUxRcZNLIObR0hz7lxsapSSIYNZJwXPGeF0mTVqGKFIXj1DQcMoT22S3ROcLyY/rz0PWaWZ9ayWmad9g==","license":"MIT","dependencies":{"deep-is":"^0.1.3","fast-levenshtein":"^2.0.6","levn":"^0.4.1","prelude-ls":"^1.2.1","type-check":"^0.4.0","word-wrap":"^1.2.5"},"engines":{"node":">= 0.8.0"}},
+          "node_modules/p-limit":{"version":"3.1.0","resolved":"https://registry.npmjs.org/p-limit/-/p-limit-3.1.0.tgz","integrity":"sha512-TYOanM3wGwNGsZN2cVTYPArw454xnXj5qmWF1bEoAc4+cU/ol7GVh7odevjp1FNHduHc3KZMcFduxU5Xc6uJRQ==","license":"MIT","dependencies":{"yocto-queue":"^0.1.0"},"engines":{"node":">=10"},"funding":{"url":"https://github.com/sponsors/sindresorhus"}},
+          "node_modules/p-locate":{"version":"5.0.0","resolved":"https://registry.npmjs.org/p-locate/-/p-locate-5.0.0.tgz","integrity":"sha512-LaNjtRWUBY++zB5nE/NwcaoMylSPk+S+ZHNB1TzdbMJMny6dynpAGt7X/tl/QYq3TIeE6nxHppbo2LGymrG5Pw==","license":"MIT","dependencies":{"p-limit":"^3.0.2"},"engines":{"node":">=10"},"funding":{"url":"https://github.com/sponsors/sindresorhus"}},
+          "node_modules/path-exists":{"version":"4.0.0","resolved":"https://registry.npmjs.org/path-exists/-/path-exists-4.0.0.tgz","integrity":"sha512-ak9Qy5Q7jYb2Wwcey5Fpvg2KoAc/ZIhLSLOSBmRmygPsGwkVVt0fZa0qrtMz+m6tJTAHfZQ8FnmB4MG4LWy7/w==","license":"MIT","engines":{"node":">=8"}},
+          "node_modules/path-key":{"version":"3.1.1","resolved":"https://registry.npmjs.org/path-key/-/path-key-3.1.1.tgz","integrity":"sha512-ojmeN0qd+y0jszEtoY48r0Peq5dwMEkIlCOu6Q5f41lfkswXuKtYrhgoTpLnyIcHm24Uhqx+5Tqm2InSwLhE6Q==","license":"MIT","engines":{"node":">=8"}},
+          "node_modules/picomatch":{"version":"4.0.7","resolved":"https://registry.npmjs.org/picomatch/-/picomatch-4.0.7.tgz","integrity":"sha512-qcJu88Q2IWqJsDD529JKMdwGm/dvInW4HvQnRwiH9JtihJvzGOscDtHE3x1pBKeUOTysQ8kVmLnJ2kJu7yhcGA==","license":"MIT","engines":{"node":">=12"},"funding":{"url":"https://github.com/sponsors/jonschlinkert"}},
+          "node_modules/prelude-ls":{"version":"1.2.1","resolved":"https://registry.npmjs.org/prelude-ls/-/prelude-ls-1.2.1.tgz","integrity":"sha512-vkcDPrRZo1QZLbn5RLGPpg/WmIQ65qoWWhcGKf/b5eplkkarX0m9z8ppCat4mlOqUsWpyNuYgO3VRyrYHSzX5g==","license":"MIT","engines":{"node":">= 0.8.0"}},
+          "node_modules/punycode":{"version":"2.3.1","resolved":"https://registry.npmjs.org/punycode/-/punycode-2.3.1.tgz","integrity":"sha512-vYt7UD1U9Wg6138shLtLOvdAu+8DsC/ilFtEVHcH+wydcSpNE20AfSOduf6MkRFahL5FY7X1oU7nKVZFtfq8Fg==","license":"MIT","engines":{"node":">=6"}},
+          "node_modules/qified":{"version":"0.10.1","resolved":"https://registry.npmjs.org/qified/-/qified-0.10.1.tgz","integrity":"sha512-+Owyggi9IxT1ePKGafcI87ubSmxol6smwJ+RAHDQlx9+9cPwFWDiKFFCPuWhr9ignlGpZ9vDQLw67N4dcTVFEA==","license":"MIT","dependencies":{"hookified":"^2.1.1"},"engines":{"node":">=20"}},
+          "node_modules/qified/node_modules/hookified":{"version":"2.2.0","resolved":"https://registry.npmjs.org/hookified/-/hookified-2.2.0.tgz","integrity":"sha512-p/LgFzRN5FeoD3DLS6bkUapeye6E4SI6yJs6KetENd18S+FBthqYq2amJUWpt5z0EQwwHemidjY5OqJGEKm5uA==","license":"MIT"},
+          "node_modules/semver":{"version":"7.8.6","resolved":"https://registry.npmjs.org/semver/-/semver-7.8.6.tgz","integrity":"sha512-9lpSSU4Mly3mrtruwLs1eLK6+gzbzqeBFwRNjIjE+9LuDpWdYctrQlQ3ej1Ilgi7gknpsTRnPoLP8DpCHqHIJw==","license":"ISC","bin":{"semver":"bin/semver.js"},"engines":{"node":">=10"}},
+          "node_modules/shebang-command":{"version":"2.0.0","resolved":"https://registry.npmjs.org/shebang-command/-/shebang-command-2.0.0.tgz","integrity":"sha512-kHxr2zZpYtdmrN1qDjrrX/Z1rR1kG8Dx+gkpK1G4eXmvXswmcE1hTWBWYUzlraYw1/yZp6YuDY77YtvbN0dmDA==","license":"MIT","dependencies":{"shebang-regex":"^3.0.0"},"engines":{"node":">=8"}},
+          "node_modules/shebang-regex":{"version":"3.0.0","resolved":"https://registry.npmjs.org/shebang-regex/-/shebang-regex-3.0.0.tgz","integrity":"sha512-7++dFhtcx3353uBaq8DDR4NuxBetBzC7ZQOhmTQInHEd6bSrXdiEyzCvG07Z44UYdLShWUyXt5M/yhz8ekcb1A==","license":"MIT","engines":{"node":">=8"}},
+          "node_modules/tinyglobby":{"version":"0.2.17","resolved":"https://registry.npmjs.org/tinyglobby/-/tinyglobby-0.2.17.tgz","integrity":"sha512-wXR/dYpcqKmfWpEdZjiKJOwCNFndD0DMnrW/cYjVGttEkBfVgcLFHoNrlj47mjOVic9yyNu65alsgF4NQyTa2g==","license":"MIT","dependencies":{"fdir":"^6.5.0","picomatch":"^4.0.4"},"engines":{"node":">=12.0.0"},"funding":{"url":"https://github.com/sponsors/SuperchupuDev"}},
+          "node_modules/ts-api-utils":{"version":"2.5.0","resolved":"https://registry.npmjs.org/ts-api-utils/-/ts-api-utils-2.5.0.tgz","integrity":"sha512-OJ/ibxhPlqrMM0UiNHJ/0CKQkoKF243/AEmplt3qpRgkW8VG7IfOS41h7V8TjITqdByHzrjcS/2si+y4lIh8NA==","license":"MIT","engines":{"node":">=18.12"},"peerDependencies":{"typescript":">=4.8.4"}},
+          "node_modules/type-check":{"version":"0.4.0","resolved":"https://registry.npmjs.org/type-check/-/type-check-0.4.0.tgz","integrity":"sha512-XleUoc9uwGXqjWwXaUTZAmzMcFZ5858QA2vvx1Ur5xIcixXIP+8LnFDgRplU30us6teqdlskFfu+ae4K79Ooew==","license":"MIT","dependencies":{"prelude-ls":"^1.2.1"},"engines":{"node":">= 0.8.0"}},
+          "node_modules/typescript":{"version":"6.0.3","resolved":"https://registry.npmjs.org/typescript/-/typescript-6.0.3.tgz","integrity":"sha512-y2TvuxSZPDyQakkFRPZHKFm+KKVqIisdg9/CZwm9ftvKXLP8NRWj38/ODjNbr43SsoXqNuAisEf1GdCxqWcdBw==","license":"Apache-2.0","bin":{"tsc":"bin/tsc","tsserver":"bin/tsserver"},"engines":{"node":">=14.17"}},
+          "node_modules/uri-js":{"version":"4.4.1","resolved":"https://registry.npmjs.org/uri-js/-/uri-js-4.4.1.tgz","integrity":"sha512-7rKUyy33Q1yc98pQ1DAmLtwX109F7TIfWlW1Ydo8Wl1ii1SeHieeh0HHfPeL2fMXK6z0s8ecKs9frCuLJvndBg==","license":"BSD-2-Clause","dependencies":{"punycode":"^2.1.0"}},
+          "node_modules/which":{"version":"2.0.2","resolved":"https://registry.npmjs.org/which/-/which-2.0.2.tgz","integrity":"sha512-BLI3Tl1TW3Pvl70l3yq3Y64i+awpwXqsGBYWkkqMtnbXgrMD+yj7rhW0kuEDxzJaYXGjEW5ogapKNMEKNMjibA==","license":"ISC","dependencies":{"isexe":"^2.0.0"},"bin":{"node-which":"bin/node-which"},"engines":{"node":">= 8"}},
+          "node_modules/word-wrap":{"version":"1.2.5","resolved":"https://registry.npmjs.org/word-wrap/-/word-wrap-1.2.5.tgz","integrity":"sha512-BN22B5eaMMI9UMtjrGd5g5eCYPpCPDUy0FJXbYsaT5zYxjFOckS53SQDE3pWkVoWpHXVb3BrYcEN4Twa55B5cA==","license":"MIT","engines":{"node":">=0.10.0"}},
+          "node_modules/yocto-queue":{"version":"0.1.0","resolved":"https://registry.npmjs.org/yocto-queue/-/yocto-queue-0.1.0.tgz","integrity":"sha512-rVksvsnNCdJ/ohGc6xgPwyN8eheCxsiLM8mxuE/t/mOVqJewPuO1miLpTHQiRgTKCLexL4MeAFVagts7HmNZ2Q==","license":"MIT","engines":{"node":">=10"},"funding":{"url":"https://github.com/sponsors/sindresorhus"}}
+          }}
+          LOCK
+          npm ci --prefix "$TOOL" --cache "$INSTALL/cache" --ignore-scripts --no-audit --no-fund \
+            --no-update-notifier --fetch-retries=2 --fetch-timeout=60000
+          cat > "$TOOL/eslint.config.mjs" <<'CONFIG'
+          import parser from '@typescript-eslint/parser';
+          const measure = { complexity: ['warn', { max: 0 }] };
+          export default [
+            { ignores: ['**/node_modules/**', '**/dist/**', '**/build/**', '**/out/**', '**/coverage/**', '**/vendor/**',
+              '**/wwwroot/lib/**', '**/bin/**', '**/obj/**', '**/*.min.js', '**/*.bundle.js', '.pipeline-*/**',
+              '.analysis-*/**', '.qa-*/**', 'web-ext-artifacts/**'] },
+            { linterOptions: { noInlineConfig: true, reportUnusedDisableDirectives: 'off' } },
+            { files: ['**/*.{js,mjs,ts,mts,cts}'], languageOptions: { parser, sourceType: 'module' }, rules: measure },
+            { files: ['**/*.cjs'], languageOptions: { parser, sourceType: 'commonjs' }, rules: measure },
+            { files: ['**/*.{jsx,tsx}'], languageOptions: { parser, sourceType: 'module', parserOptions: { ecmaFeatures: { jsx: true } } }, rules: measure },
+          ];
+          CONFIG
+          rm -rf "$INSTALL"
+          ls "$TOOL/node_modules/eslint/bin/eslint.js" >/dev/null || { echo "ESLint was installed without its launcher." >&2; exit 1; }
+          echo "The ESLint complexity analyzer is in $TOOL."
+        timeout_seconds: 600
+
+  - name: Measure JavaScript complexity
+    group: Quality
+    execution_role: build
+    os: "${{ parameters.agentOs }}"
+    isolation:
+      mode: container
+      image: "node:26.13.1-alpine@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5"
+      shell: sh
+      network: none
+      memory: 2g
+      cpus: "2.0"
+    depends_on: [Install JavaScript complexity analyzer]
+    condition: "eq(variables['APPLICATION_JAVASCRIPT_COMPLEXITY_NEEDED'], 'true')"
+    steps:
+      - name: Measure JavaScript and TypeScript complexity
+        type: scanner
+        scanner: eslint-complexity
+        timeout_seconds: 1200
+
+  # Duplication (recette R-21): the platform measures it with jscpd, which it runs from node_modules/jscpd of the
+  # workspace (the scanner manifest names that path), a locked npm tool of the project. A repository of any
+  # language does not carry it, so it is installed here, at the exact version the platform's own quality pipeline
+  # locks (jscpd 5 is a native binary: one wrapper package and the binary package of the platform, no other
+  # dependency), without lifecycle scripts, beside the sources and never saved in them; a project that already
+  # installs jscpd keeps its own. Both stages run in the Docker-visible container workspace, as the platform's own
+  # quality pipeline does for its JavaScript analysis: the installation has the network, the scanner none. After
+  # every other container stage, never beside one (the container steps of one run share one workspace). On a Windows
+  # agent they run in the same Linux image through the agent's Docker (ADR-065).
+  - name: Install duplication detector
+    group: Quality
+    execution_role: build
+    os: "${{ parameters.agentOs }}"
+    isolation:
+      mode: container
+      image: "node:26.13.1-alpine@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5"
+      shell: sh
+      network: bridge
+      memory: 2g
+      cpus: "2.0"
+    depends_on: [Measure JavaScript complexity]
+    steps:
+      - name: Install the pinned jscpd
+        shell: |
+          set -eu
+          INSTALL="$(mktemp -d)"
+          HOME="$INSTALL"
+          export HOME
+          npm install --prefix "$INSTALL" --cache "$INSTALL/cache" --ignore-scripts --no-audit --no-fund --no-package-lock \
+            --fetch-retries=2 --fetch-timeout=60000 jscpd@5.4.2
+          # Merged entry by entry without overwriting: a jscpd the project installs itself stays the project's.
+          # BusyBox `cp -an "$INSTALL/node_modules/." node_modules/` copies nothing and still exits 0 (recette R-27).
+          mkdir -p node_modules
+          for entry in "$INSTALL"/node_modules/* "$INSTALL"/node_modules/.[!.]*; do
+            [ -e "$entry" ] || continue
+            name="${entry##*/}"
+            [ -e "node_modules/$name" ] || cp -a "$entry" node_modules/
+          done
+          ls node_modules/jscpd/run-jscpd.js >/dev/null || { echo "jscpd was installed without its launcher." >&2; exit 1; }
+          echo "jscpd is in node_modules."
+        timeout_seconds: 600
+
+  - name: Check duplication
+    group: Quality
+    execution_role: build
+    os: "${{ parameters.agentOs }}"
+    isolation:
+      mode: container
+      image: "node:26.13.1-alpine@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5"
+      shell: sh
+      network: none
+      memory: 2g
+      cpus: "2.0"
+    depends_on: [Install duplication detector]
+    steps:
+      # jscpd reads the C#, JavaScript, TypeScript, Python and Java sources; a repository with none of them gets the
+      # scanner's own "not applicable" report, and the grade lists the duplication as not measured.
+      - name: Measure duplication
+        type: scanner
+        scanner: jscpd
+        timeout_seconds: 1200
+
+  # Every rule is required and every domain counts (owner decision of 2026-10-25, recette R-73 and R-74,
+  # ADR-030 amendment of that date): coverage, duplication and complexity keep their own thresholds, being
+  # measures and not findings, and the architecture is graded on its findings. A measure whose step was
+  # skipped or published nothing (a repository in a language without that evidence) does not turn the grade
+  # into an A nor hide it: the grade is the one of what was observed, and the Gate tab lists the missing
+  # measure with the step that should have produced it. Findings are counted by severity, never weighted
+  # (owner decision of 2026-10-17, ADR-030 amendment of that date). The architecture follows the scale of
+  # application-security: no open finding is an A, the first one costs the A whatever its severity (one rule
+  # per severity, so the lines add up to the findings of the run), then the grade falls with the severity,
+  # never to an E: info, low and medium (B up to 5, C from 6, never worse), high (a D from the first one,
+  # whatever the count), critical (F). Every ladder is written to its fifth threshold, with 1000000 for the ones
+  # that stop (the grade they keep): the production backend of the platform refused a ladder that stops short, and
+  # with it the whole grading (2026-10-27). The duplication is measured by the two stages above, on a Linux agent as on
+  # a Windows one (ADR-065): it shows as missing only for a repository with no C#, JavaScript, TypeScript, Python or Java
+  # source.
+  - name: Grade quality
+    group: Quality
+    execution_role: build
+    os: "${{ parameters.agentOs }}"
+    depends_on: [Check duplication]
+    steps:
+      - name: Publish summaries and calculate the versioned quality grade
+        type: analysis-gate
+        analysis_scope: quality
+        analysis_preset: recommended
+        analysis_grading:
+          version: 1
+          minimum_grade: F
+          required_domains:
+            - reliability
+            - code-quality
+            - architecture
+          rules:
+            - key: grade.quality.high
+              domain: code-quality
+              severity: high
+              direction: lower-is-better
+              a: 0
+              b: 1
+              c: 3
+              d: 5
+              e: 10
+            - key: grade.coverage.line
+              domain: reliability
+              metric: coverage.line.percent
+              category: coverage
+              direction: higher-is-better
+              a: 75
+              b: 65
+              c: 55
+              d: 40
+              e: 20
+            - key: grade.duplication
+              domain: code-quality
+              metric: duplication.percentage
+              category: duplication
+              direction: lower-is-better
+              a: 3
+              b: 5
+              c: 8
+              d: 12
+              e: 20
+            - key: grade.complexity.maximum
+              domain: code-quality
+              metric: complexity.cyclomatic.maximum
+              category: code-quality
+              direction: lower-is-better
+              a: 15
+              b: 20
+              c: 25
+              d: 35
+              e: 50
+            # The cycles between the project's assemblies, a measure of the same complexity step as the maximum above
+            # (a repository the step cannot read leaves it missing, listed by the Gate tab).
+            - key: grade.architecture.cycles
+              domain: architecture
+              metric: architecture.cycles
+              category: architecture
+              direction: lower-is-better
+              a: 0
+              b: 1
+              c: 2
+              d: 4
+              e: 8
+            - key: grade.architecture.critical
+              domain: architecture
+              severity: critical
+              category: architecture
+              direction: lower-is-better
+              a: 0
+              b: 0
+              c: 0
+              d: 0
+              e: 0
+            - key: grade.architecture.high
+              domain: architecture
+              severity: high
+              category: architecture
+              direction: lower-is-better
+              a: 0
+              b: 0
+              c: 0
+              d: 1000000
+              e: 1000000
+            - key: grade.architecture.medium
+              domain: architecture
+              severity: medium
+              category: architecture
+              direction: lower-is-better
+              a: 0
+              b: 5
+              c: 1000000
+              d: 1000000
+              e: 1000000
+            - key: grade.architecture.low
+              domain: architecture
+              severity: low
+              category: architecture
+              direction: lower-is-better
+              a: 0
+              b: 5
+              c: 1000000
+              d: 1000000
+              e: 1000000
+            - key: grade.architecture.info
+              domain: architecture
+              severity: info
+              category: architecture
+              direction: lower-is-better
+              a: 0
+              b: 5
+              c: 1000000
+              d: 1000000
+              e: 1000000
+        timeout_seconds: 300

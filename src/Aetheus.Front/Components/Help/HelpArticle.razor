@@ -1,0 +1,34 @@
+@* SPDX-License-Identifier: EUPL-1.2 *@
+@page "/help/{PageKey}"
+
+<PageTitle>@(_article?.Title ?? L["HelpCenter"]) - Aetheus</PageTitle>
+
+@if (_article is null)
+{
+    <VeilHold Busy="true" />
+}
+else
+{
+    @* The header carries the back action (R-117) and, when the article names a page, Open as its one main action (R-109). *@
+    <OmniPageHeader Title="@_article.Title" ShowBack="true" Subtitle="@Breadcrumb.Subtitle()" Icon="@MaterialIconMap.HeaderIcon(_article.Icon)">
+        <ActionsContent>
+            @if (_pageRoute is not null)
+            {
+                <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@(() => Nav.NavigateTo(_pageRoute))" title="@L["GoToPage"]" Label="@L["Open"]"><Icon><OmniIcon Name="OmniIconName.OpenExternal" /></Icon><ChildContent><span>@L["Open"]</span></ChildContent></OmniButton>
+            }
+        </ActionsContent>
+    </OmniPageHeader>
+
+    <OmniStack Gap="OmniSpacing.ExtraLarge">
+        <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-text-muted">@_article.Description</OmniText>
+
+        @foreach (var helpSection in _article.Sections)
+        {
+            <OmniCard>
+                <OmniHeading Level="OmniHeadingLevel.H5" Class="omni-u-mb-sm">@helpSection.Title</OmniHeading>
+                @* nosemgrep: aetheus.razor.markupstring-dynamic - RenderContent renders Markdown with raw HTML disabled *@
+                <div class="markdown-content help-section-content">@((MarkupString)RenderContent(helpSection.Content))</div>
+            </OmniCard>
+        }
+    </OmniStack>
+}

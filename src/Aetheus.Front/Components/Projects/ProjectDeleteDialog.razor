@@ -1,0 +1,165 @@
+@* SPDX-License-Identifier: EUPL-1.2 *@
+@* Deleting a project removes everything it owns, so the confirmation counts it first and asks for
+   the project's name before the Delete button wakes up. Recette R-97: it also asks the agents what the
+   project deployed on its servers. Recette R-49: the most useful counts stay in sight, the rest behind
+   "Afficher plus". Recette R-1: the page veil is held while Supprimer asks (content mounted). Recette R-74 (user
+   decision 2026-11-27, it replaces the end report of recette R-50): once the server accepts, the dialog closes on the
+   projects list, whose tile follows the deletion. Recette R-51: a project already deleted and waiting for its server
+   cleanup comes back here to relaunch it. *@
+<VeilHold Busy="@_deleting" />
+<div data-testid="project-delete-zone" class="project-delete-dialog">
+<div class="project-delete-dialog__body">
+<OmniStack Gap="OmniSpacing.Large">
+    @* User choice of 2026-11-21 (it overrides "veil, not loader" for this dialog): what is loading is said at the top,
+       outside the folded "Afficher plus", by a text and an indeterminate bar; it goes away when the loading ends, and
+       the folded part only shows what was loaded. *@
+    @if (LoadingText is { } loadingText)
+    {
+        <OmniStack Gap="OmniSpacing.Small" Class="project-deletion-loading" data-testid="project-deletion-loading">
+            <OmniText>@loadingText</OmniText>
+            <OmniProgressBar Indeterminate="true" ShowValue="false" Label="@loadingText" />
+        </OmniStack>
+    }
+    @if (_preview is null)
+    {
+        @if (!_loading)
+        {
+            <OmniAlert Severity="OmniSeverity.Danger">@L["ProjectDeletionPreviewFailed"]</OmniAlert>
+        }
+    }
+    else
+    {
+        @if (Resuming)
+        {
+            <OmniAlert Severity="OmniSeverity.Warning" Title="@L["ProjectDeletionPending"]">@L["ProjectDeletionResumeIntro"]</OmniAlert>
+        }
+        else
+        {
+            <OmniAlert Severity="OmniSeverity.Danger" Title="@L["ProjectDeletionIrreversible"]">@L["ProjectDeletionIntro"]</OmniAlert>
+        }
+        @if (_preview.Items.Count == 0)
+        {
+            <p>@L["ProjectDeletionNothingElse"]</p>
+        }
+        else if (MainItems.Any())
+        {
+            <OmniDescriptionList Columns="2" Class="project-deletion-counts">
+                @foreach (var item in MainItems)
+                {
+                    <OmniDescriptionItem Term="@L.Localize(item.Kind)">@item.Count</OmniDescriptionItem>
+                }
+            </OmniDescriptionList>
+        }
+        @if (LoadingText is null && (OtherItems.Any() || _preview.Servers.Count > 0))
+        {
+            @* Recette R-49: the rest of the counts and what the agents found, folded until asked for, and drawn once everything is loaded. *@
+            <OmniFieldset Collapsible="true" Expanded="false" Class="project-deletion-more">
+                <Legend>@L["ProjectDeletionShowMore"]</Legend>
+                <ChildContent>
+                    <OmniStack Gap="OmniSpacing.Medium">
+                        @if (OtherItems.Any())
+                        {
+                            <OmniDescriptionList Columns="2" Class="project-deletion-other-counts">
+                                @foreach (var item in OtherItems)
+                                {
+                                    <OmniDescriptionItem Term="@L.Localize(item.Kind)">@item.Count</OmniDescriptionItem>
+                                }
+                            </OmniDescriptionList>
+                        }
+                        @foreach (var server in _preview.Servers)
+                        {
+                            <OmniCard Class="project-deletion-server">
+                                <HeaderContent><OmniHeading Level="OmniHeadingLevel.H6" Class="omni-u-m-0">@server.ServerName</OmniHeading></HeaderContent>
+                                <ChildContent>
+                                    <OmniStack>
+                                    @if (server.MissingCapabilities.Count > 0)
+                                    {
+                                        <OmniAlert Severity="OmniSeverity.Warning">@L["ProjectDeletionServerMissingCapabilities", string.Join(", ", server.MissingCapabilities)]</OmniAlert>
+                                    }
+                                    @if (server.State != ProjectDeletionServerState.Ready)
+                                    {
+                                        <OmniAlert Severity="OmniSeverity.Warning">@StateText(server.State)</OmniAlert>
+                                    }
+                                    else if (TaskOf(server.ServerId) is not { } task)
+                                    {
+                                        <OmniAlert Severity="OmniSeverity.Danger">@L["ProjectDeletionServerNotAsked"]</OmniAlert>
+                                    }
+                                    else
+                                    {
+                                        <OmniStack>
+                                            @if (task.Resources.Count == 0 && task.Unreadable.Count == 0 && task.Failure is null)
+                                            {
+                                                <p>@L["ProjectDeletionServerNothing"]</p>
+                                            }
+                                            @foreach (var (environment, kinds) in Groups(task))
+                                            {
+                                                <OmniDescriptionList Class="project-deletion-environment">
+                                                    <OmniDescriptionItem Term="@L["ProjectDeletionEnvironment"]"><strong>@(environment ?? L["ProjectDeletionProjectWide"])</strong></OmniDescriptionItem>
+                                                    @foreach (var kind in kinds)
+                                                    {
+                                                        <OmniDescriptionItem Term="@L.Localize(kind.Key)">
+                                                            <ul class="project-deletion-resources">
+                                                                @foreach (var resource in kind)
+                                                                {
+                                                                    <li><code>@resource.Name</code></li>
+                                                                }
+                                                            </ul>
+                                                        </OmniDescriptionItem>
+                                                    }
+                                                </OmniDescriptionList>
+                                            }
+                                            @if (task.Unreadable.Count > 0)
+                                            {
+                                                <OmniAlert Severity="OmniSeverity.Warning" Title="@L["ProjectDeletionServerUnreadable"]">
+                                                    <ul>
+                                                        @foreach (var unreadable in task.Unreadable)
+                                                        {
+                                                            <li>@L.Localize(unreadable.Kind) (@unreadable.Scope) : @unreadable.Reason</li>
+                                                        }
+                                                    </ul>
+                                                </OmniAlert>
+                                            }
+                                            @if (task.Failure is { Length: > 0 } failure)
+                                            {
+                                                <OmniAlert Severity="OmniSeverity.Danger" Title="@L["ProjectDeletionServerFailed"]"><pre>@failure</pre></OmniAlert>
+                                            }
+                                        </OmniStack>
+                                    }
+                                    </OmniStack>
+                                </ChildContent>
+                            </OmniCard>
+                        }
+                    </OmniStack>
+                </ChildContent>
+            </OmniFieldset>
+        }
+        @if (_discoveryRefused)
+        {
+            <OmniAlert Severity="OmniSeverity.Danger">@L["ProjectDeletionServerRequestFailed"]</OmniAlert>
+        }
+        @if (HasRefusedValues)
+        {
+            <p class="project-deletion-refused">@L["ProjectDeletionRefusedSentence"]</p>
+        }
+        @if (_preview.ActiveRunCount > 0)
+        {
+            <OmniAlert Severity="OmniSeverity.Warning" Class="project-deletion-active-runs">@string.Format(L["ProjectDeletionActiveRuns"], _preview.ActiveRunCount)</OmniAlert>
+        }
+        @if (NeedsVolumeAcknowledgement)
+        {
+            <OmniCheckBox @bind-Value="_volumesAcknowledged" Id="project-delete-volumes-ack">@L["ProjectDeletionVolumesAcknowledge"]</OmniCheckBox>
+        }
+        @if (!Resuming)
+        {
+            <OmniFormField Label="@string.Format(L["ProjectDeletionTypeName"], _preview.ProjectName)" For="project-delete-confirm" Required="true"
+                           Help="@L["ProjectDeletionTypeNameHelp"]">
+                <OmniTextBox @bind-Value="_confirmation" Id="project-delete-confirm" />
+            </OmniFormField>
+        }
+    }
+</OmniStack>
+</div>
+    <Aetheus.Front.Components.Shared.DialogFooter OnCancel="@(() => Dialog.Close())">
+        <OmniButton Variant="OmniButtonVariant.Danger" OnClick="@DeleteAsync" Disabled="@(!CanDelete)" Busy="@_deleting" Id="project-delete-submit"><Icon><OmniIcon Name="@(Resuming ? OmniIconName.Sync : OmniIconName.Delete)" /></Icon><ChildContent><span>@(Resuming ? L["ProjectDeletionRelaunchDeletion"] : L["Delete"])</span></ChildContent></OmniButton>
+    </Aetheus.Front.Components.Shared.DialogFooter>
+</div>

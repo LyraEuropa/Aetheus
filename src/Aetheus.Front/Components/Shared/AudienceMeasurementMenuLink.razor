@@ -1,0 +1,7 @@
+@* SPDX-License-Identifier: EUPL-1.2 *@
+@* Link to the audience-measurement information page served by the static host (not a Blazor route).
+   Shown only when the host reports the page as enabled. *@
+@if (_visible)
+{
+    <OmniLink Href="/privacy/audience-measurement" NewTab="true" Class="audience-measurement-link">@L["AudienceMeasurementLink"]</OmniLink>
+}

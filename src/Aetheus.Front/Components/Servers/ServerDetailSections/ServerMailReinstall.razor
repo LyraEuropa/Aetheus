@@ -1,0 +1,35 @@
+@* SPDX-License-Identifier: EUPL-1.2 *@
+@using Microsoft.AspNetCore.Components.Sections
+@* The header offers reinstallation for any existing mail stack, including partial setup, beside
+   other mail actions. Purge results remain visible after the stack is removed. *@
+<SectionContent SectionName="@PageHeaderActions.SectionName">
+    @if (StackDetected && _taskId is null)
+    {
+        <OmniButton Variant="OmniButtonVariant.Danger" OnClick="@PurgeAsync" Busy="@Running" Disabled="@(!CanPurge)" Class="mail-reinstall-button" title="@(DisabledReason ?? L["MailReinstall"].Value)" Label="@L["MailReinstallAction"]"><Icon><OmniIcon Name="OmniIconName.Delete" /></Icon><ChildContent><span>@L["MailReinstallAction"]</span></ChildContent></OmniButton>
+        <SectionOutlet SectionName="@HeaderMenuSection" />
+    }
+</SectionContent>
+@if (_taskId is not null || _outcome is not null)
+{
+    <OmniStack Class="mail-reinstall">
+        @* During erasure, one progress banner (R-116, R-37: no veil, the page stays usable, no loader) replaces actions and status content;
+           the result occupies that position at completion. *@
+        @if (_taskId is not null)
+        {
+            <OmniAlert Severity="OmniSeverity.Info" Class="mail-reinstall-running">
+                <div class="mail-reinstall-running__line">
+                    <span>@L["MailReinstallRunning"]</span>
+                    <span class="mail-reinstall-running__elapsed">@Elapsed</span>
+                </div>
+            </OmniAlert>
+        }
+        @if (_outcome is { } outcome)
+        {
+            <OmniAlert Severity="@(outcome.Succeeded ? OmniSeverity.Success : OmniSeverity.Danger)" Class="mail-reinstall-outcome">
+                @(outcome.Succeeded
+                    ? L["MailReinstallSucceeded"].Value
+                    : string.Format(L["MailReinstallFailed"], L.Localize(outcome.Status), outcome.LastLine))
+            </OmniAlert>
+        }
+    </OmniStack>
+}

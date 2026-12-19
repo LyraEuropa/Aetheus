@@ -1,0 +1,45 @@
+// SPDX-License-Identifier: EUPL-1.2
+
+namespace Aetheus.Agent.Core.Operations;
+
+public sealed class PipelineArtifactOperationExecutor(
+    IServerApiClient apiClient,
+    ILogger<PipelineArtifactOperationExecutor> logger,
+    TimeProvider timeProvider) : EnvironmentOperationExecutor
+{
+    public override bool CanHandle(OperationKind kind) => kind is
+        OperationKind.PipelineCollectArtifacts or
+        OperationKind.PipelineCreateRelease or
+        OperationKind.PipelineSubstituteVariables or
+        OperationKind.PipelinePublishCoverage or
+        OperationKind.PipelinePublishLint or
+        OperationKind.PipelinePublishComplexity or
+        OperationKind.PipelinePublishMutation or
+        OperationKind.PipelineRestoreArtifacts;
+
+    public override async Task<ExecutorResult> ExecuteAsync(
+        OperationKind kind, string target, IReadOnlyDictionary<string, string> envVars,
+        int timeoutSeconds, Func<string, TaskLogLevel, Task> onOutput, CancellationToken cancellationToken)
+    {
+        return kind switch
+        {
+            OperationKind.PipelineCollectArtifacts => await PipelineArtifactCollector.CollectAsync(
+                apiClient, logger, target, envVars, onOutput, cancellationToken).ConfigureAwait(false),
+            OperationKind.PipelineCreateRelease => await PipelineReleasePublisher.PublishAsync(
+                apiClient, logger, target, envVars, onOutput, cancellationToken).ConfigureAwait(false),
+            OperationKind.PipelineSubstituteVariables => await PipelineVariableSubstituter.SubstituteAsync(
+                target, envVars, onOutput, cancellationToken).ConfigureAwait(false),
+            OperationKind.PipelinePublishCoverage => await PipelineCoveragePublisher.PublishAsync(
+                apiClient, logger, timeProvider, target, envVars, onOutput, cancellationToken).ConfigureAwait(false),
+            OperationKind.PipelinePublishLint => await PipelineQualityPublisher.PublishLintAsync(
+                apiClient, logger, timeProvider, target, envVars, onOutput, cancellationToken).ConfigureAwait(false),
+            OperationKind.PipelinePublishComplexity => await PipelineQualityPublisher.PublishComplexityAsync(
+                apiClient, logger, timeProvider, envVars, onOutput, cancellationToken).ConfigureAwait(false),
+            OperationKind.PipelinePublishMutation => await PipelineMutationPublisher.PublishAsync(
+                apiClient, logger, timeProvider, target, envVars, onOutput, cancellationToken).ConfigureAwait(false),
+            OperationKind.PipelineRestoreArtifacts => await PipelineArtifactRestorer.RestoreAsync(
+                apiClient, logger, envVars, onOutput, cancellationToken).ConfigureAwait(false),
+            _ => new ExecutorResult(-1, false)
+        };
+    }
+}

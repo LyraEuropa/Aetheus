@@ -1,0 +1,40 @@
+@* SPDX-License-Identifier: EUPL-1.2 *@
+@* What the agent really runs with, memory limits of its cgroup included (incident of 2026-11-27), read without SSH. *@
+<OmniCard>
+    <HeaderContent><OmniText Element="OmniTextElement.Strong" Class="omni-u-m-0">@L["AgentConfig_Title"]</OmniText></HeaderContent>
+    <ChildContent>
+        @if (Configuration is not { } configuration)
+        {
+            <OmniText Element="OmniTextElement.Paragraph" Tone="OmniTextTone.Muted" Class="omni-u-m-0">@L["AgentConfig_NotReported"]</OmniText>
+        }
+        else
+        {
+            <OmniStack Gap="OmniSpacing.Medium">
+                <OmniDescriptionList Columns="2">
+                    <OmniDescriptionItem Term="@L["AgentConfig_ServerUrl"]">@OrNotReported(configuration.ServerUrl)</OmniDescriptionItem>
+                    <OmniDescriptionItem Term="@L["AgentConfig_RunAsUser"]">@OrNotReported(configuration.RunAsUser)</OmniDescriptionItem>
+                    <OmniDescriptionItem Term="@L["AgentConfig_InstallDirectory"]">@OrNotReported(configuration.InstallDirectory)</OmniDescriptionItem>
+                    <OmniDescriptionItem Term="@L["AgentConfig_WorkDirectory"]">@OrNotReported(configuration.WorkDirectory)</OmniDescriptionItem>
+                    <OmniDescriptionItem Term="@L["AgentConfig_PostureVersion"]">@OrNotReported(configuration.PostureVersion)</OmniDescriptionItem>
+                    <OmniDescriptionItem Term="@L["AgentConfig_HeartbeatInterval"]">@HeartbeatText(configuration.HeartbeatIntervalSeconds)</OmniDescriptionItem>
+                </OmniDescriptionList>
+                <OmniText Element="OmniTextElement.Strong" Class="omni-u-m-0">@L["AgentConfig_MemoryTitle"]</OmniText>
+                @if (configuration.MemoryLimits is not { } limits)
+                {
+                    <OmniText Element="OmniTextElement.Paragraph" Tone="OmniTextTone.Muted" Class="omni-u-m-0">@L["AgentConfig_MemoryUnreadable"]</OmniText>
+                }
+                else
+                {
+                    <OmniDescriptionList Columns="2">
+                        <OmniDescriptionItem Term="@L["AgentConfig_MemoryMax"]">@LimitText(limits.MemoryMax, limits.RecordedMemoryMax)</OmniDescriptionItem>
+                        <OmniDescriptionItem Term="@L["AgentConfig_MemoryHigh"]">@LimitText(limits.MemoryHigh, limits.RecordedMemoryHigh)</OmniDescriptionItem>
+                        <OmniDescriptionItem Term="@L["AgentConfig_MemorySwapMax"]">@LimitText(limits.MemorySwapMax, limits.RecordedMemorySwapMax)</OmniDescriptionItem>
+                        <OmniDescriptionItem Term="@L["AgentConfig_Overrides"]">@OverridesText(limits)</OmniDescriptionItem>
+                        <OmniDescriptionItem Term="@L["AgentConfig_Cgroup"]">@OrNotReported(limits.CgroupPath)</OmniDescriptionItem>
+                        <OmniDescriptionItem Term="@L["AgentConfig_TaskIsolation"]">@TaskIsolationText(limits)</OmniDescriptionItem>
+                    </OmniDescriptionList>
+                }
+            </OmniStack>
+        }
+    </ChildContent>
+</OmniCard>

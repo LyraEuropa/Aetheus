@@ -1,0 +1,15 @@
+@* SPDX-License-Identifier: EUPL-1.2 *@
+@* R-37 / R-23 (ADR-063): what the generation of the agent release signing key pair gives back. Only the public half is
+   here: the private key was stored in the vault by the server and is never shown or sent back. *@
+<OmniStack Gap="OmniSpacing.Large">
+    <OmniAlert Severity="OmniSeverity.Success">@L["AgentSigningKeyStored"]</OmniAlert>
+    @if (!string.IsNullOrEmpty(OwnerName))
+    {
+        <OmniAlert Id="agent-signing-owner-warning" Severity="OmniSeverity.Warning">@string.Format(L["AgentSigningKeyOwnedWarning"], OwnerName)</OmniAlert>
+    }
+    <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-m-0">@L["AgentSigningKeyInstruction"]</OmniText>
+    <OmniCodeBlock Id="agent-signing-public-entry" Code="@Key.PublicEntryJson" Language="json" Title="@L["AgentSigningKeyPublicEntry"]" Wrap="true" />
+    <OmniCodeBlock Id="agent-signing-key-id" Code="@Key.KeyId" Title="@L["AgentSigningKeyId"]" Wrap="true" />
+    <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-m-0">@string.Format(L["AgentSigningKeyPublicStored"], AgentSigningVaultKeys.PublicKey)</OmniText>
+    <DialogFooter OnCancel="@(() => Dialog.Close())" CancelText="@L["Close"]" />
+</OmniStack>

@@ -1,0 +1,154 @@
+@* SPDX-License-Identifier: EUPL-1.2 *@
+@* PLAN-010 lot 1: what the agent read of sshd and of the authorized keys. A value the agent could not read is shown as unknown,
+   never as a safe default. R15-6 (2026-12-15): rewritten to be read at a glance. The state of the configuration is one compact
+   list (setting, value, where it is set); what the agent cannot read is said ONCE, in one notice with its remedy, never beside
+   every value. The keys are listed per account, one line per key (type, then the fingerprint on its own). The recent changes
+   are grouped by when they were detected, each one a sentence in the reader's language. The reference dates fit in one line.
+   R-48, R-49: three stacked blocks that wrap, so nothing sits in fixed columns on a phone. *@
+
+<OmniCard Class="ssh-config-card">
+    <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Small" Align="OmniAlignment.Center" Wrap="true" Class="omni-u-mb-md">
+        <OmniIcon Name="OmniIconName.LockKey" Class="omni-u-text-muted" />
+        <OmniText Element="OmniTextElement.Strong" Class="omni-u-m-0 flex-1">@L["SshConfiguration"]</OmniText>
+        @if (Status is null)
+        {
+            <OmniBadge Icon="@(BadgeIcon.Of(OmniIconName.Question))" Tone="OmniTone.Neutral">@L["SshNotCollected"]</OmniBadge>
+        }
+    </OmniStack>
+
+    @if (Status is null)
+    {
+        <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-text-muted omni-u-m-0 ssh-not-collected">@L["SshNotCollectedHint"]</OmniText>
+    }
+    else
+    {
+        var snapshot = Status.Snapshot;
+        <section class="ssh-section ssh-state">
+            <OmniStack Gap="OmniSpacing.Medium">
+            <OmniHeading Level="OmniHeadingLevel.H6" Class="omni-u-m-0">@L["SshConfigurationState"]</OmniHeading>
+            @if (UnknownSettingsNotice(snapshot) is { } notice)
+            {
+                <OmniAlert Severity="OmniSeverity.Warning" Class="ssh-unreadable-files">
+                    <span class="ssh-wrap">@notice</span>
+                </OmniAlert>
+            }
+            <OmniDescriptionList Columns="1" Class="ssh-settings">
+                @foreach (var setting in Settings(snapshot))
+                {
+                    <OmniDescriptionItem Term="@setting.Name" Class="@($"ssh-setting-{setting.Name.ToLowerInvariant()}")">
+                        <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Small" Align="OmniAlignment.Center" Wrap="true">
+                            @if (setting.Tone is { } tone)
+                            {
+                                <OmniBadge Icon="@(BadgeIcon.For(tone))" Tone="@tone">@SettingText(setting.Value)</OmniBadge>
+                            }
+                            else
+                            {
+                                <code class="ssh-wrap">@SettingText(setting.Value)</code>
+                            }
+                            @if (SourceText(setting.Value) is { Length: > 0 } source)
+                            {
+                                <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="omni-u-m-0 ssh-wrap ssh-setting-source">@source</OmniText>
+                            }
+                        </OmniStack>
+                    </OmniDescriptionItem>
+                }
+            </OmniDescriptionList>
+            </OmniStack>
+        </section>
+
+        <section class="ssh-section ssh-keys omni-u-mt-lg">
+            <OmniStack Gap="OmniSpacing.Medium">
+            <OmniHeading Level="OmniHeadingLevel.H6" Class="omni-u-m-0">@L["SshAuthorizedKeys"]</OmniHeading>
+            @if (UnreadableKeyFiles(snapshot) is { Count: > 0 } unreadable)
+            {
+                <OmniAlert Severity="OmniSeverity.Warning" Class="ssh-keys-unreadable">
+                    <span class="ssh-wrap">@string.Format(L["SshKeysUnreadableNotice"], string.Join(", ", unreadable))</span>
+                </OmniAlert>
+            }
+            <OmniStack Orientation="OmniOrientation.Vertical" Gap="OmniSpacing.Medium">
+                @foreach (var account in KeyAccounts(snapshot))
+                {
+                    <div class="ssh-account">
+                        <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Small" Align="OmniAlignment.Center" Wrap="true" Class="omni-u-mb-xs">
+                            <OmniIcon Name="OmniIconName.User" Class="omni-u-text-muted" />
+                            <OmniText Element="OmniTextElement.Strong" Class="omni-u-m-0 ssh-account-name">@account.User</OmniText>
+                            @* A count over files the agent cannot read would say "0 keys" for keys that are unknown: no count then; the notice above says it. *@
+                            @if (account.Files.All(f => f.State != AuthorizedKeysFileState.Unreadable))
+                            {
+                                <NumberBadge Fill="OmniFill.Outline" Tone="OmniTone.Neutral">@string.Format(L["SshKeyCount"], account.Files.Sum(f => f.Keys.Count))</NumberBadge>
+                            }
+                        </OmniStack>
+                        <OmniStack Orientation="OmniOrientation.Vertical" Gap="OmniSpacing.Small">
+                            @foreach (var file in account.Files.Where(f => f.State != AuthorizedKeysFileState.Unreadable))
+                            {
+                                <div class="ssh-keys-file">
+                                    <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Small" Align="OmniAlignment.Center" Wrap="true">
+                                        <OmniIcon Name="OmniIconName.Document" Class="omni-u-text-muted" />
+                                        <code class="ssh-keys-path ssh-wrap">@file.Path</code>
+                                        @if (file.Keys.Count == 0)
+                                        {
+                                            <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="omni-u-m-0">@L["SshFileNoKey"]</OmniText>
+                                        }
+                                    </OmniStack>
+                                    @if (file.Keys.Count > 0)
+                                    {
+                                        <ul class="ssh-key-list">
+                                            @foreach (var key in file.Keys)
+                                            {
+                                                <li class="ssh-key">
+                                                    <OmniBadge Icon="@(BadgeIcon.Of(OmniIconName.Key))" Tone="OmniTone.Neutral" Class="ssh-key-type">@key.KeyType</OmniBadge>
+                                                    <code class="ssh-key-fingerprint ssh-wrap">@key.Fingerprint</code>
+                                                </li>
+                                            }
+                                        </ul>
+                                    }
+                                </div>
+                            }
+                        </OmniStack>
+                    </div>
+                }
+                @if (snapshot.AuthorizedKeys.All(f => f.State == AuthorizedKeysFileState.Absent))
+                {
+                    <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="omni-u-m-0 ssh-no-keys">@L["SshNoAuthorizedKeys"]</OmniText>
+                }
+            </OmniStack>
+            </OmniStack>
+        </section>
+
+        <section class="ssh-section ssh-changes omni-u-mt-lg">
+            <OmniHeading Level="OmniHeadingLevel.H6" Class="omni-u-mb-sm">@L["SshRecentChanges"]</OmniHeading>
+            @if (Status.RecentChanges.Count == 0)
+            {
+                <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="omni-u-m-0 ssh-no-change">@L["SshNoChangeSinceBaseline"]</OmniText>
+            }
+            else
+            {
+                <OmniStack Orientation="OmniOrientation.Vertical" Gap="OmniSpacing.Medium">
+                    @foreach (var group in ChangeGroups(Status.RecentChanges))
+                    {
+                        <div class="ssh-change-group">
+                            <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="omni-u-m-0 omni-u-mb-xs ssh-change-when" title="@group.At.ToString("F")">
+                                @string.Format(L["SshChangeDetected"], RelativeTime.FormatAgo(L, group.At, Clock), group.At.ToString("g"))
+                            </OmniText>
+                            <OmniStack Orientation="OmniOrientation.Vertical" Gap="OmniSpacing.XSmall">
+                                @foreach (var change in group.Changes)
+                                {
+                                    <div class="ssh-change">
+                                        <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Small" Align="OmniAlignment.Start" Wrap="true">
+                                            <OmniBadge Icon="@(BadgeIcon.ForState(ChangeTone(change.Severity)))" Tone="@ChangeTone(change.Severity)">@ChangeSeverityText(change.Severity)</OmniBadge>
+                                            <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-m-0 ssh-wrap ssh-change-text">@ChangeText(change)</OmniText>
+                                        </OmniStack>
+                                    </div>
+                                }
+                            </OmniStack>
+                        </div>
+                    }
+                </OmniStack>
+            }
+        </section>
+
+        @* R-50: when the agent last reported, so a reading that looks stale can be told from a quiet host; the reference dates
+           beside it, on one line. *@
+        <OmniText Element="OmniTextElement.Caption" Tone="OmniTextTone.Muted" Class="omni-u-mt-md ssh-last-report">@FooterText()</OmniText>
+    }
+</OmniCard>

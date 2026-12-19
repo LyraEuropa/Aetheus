@@ -1,0 +1,633 @@
+#!/bin/sh
+# SPDX-License-Identifier: EUPL-1.2
+# aetheus-certbot-helper-version: 11
+# Aetheus Agent certbot-manage helper - root-owned, invoked via /etc/sudoers.d/aetheus-certbot.
+# Args: $1 = verb (renew|renew-all|delete|revoke|normalize|renewal-check|remove-name), $2 = cert lineage name
+# (only for renew, delete, revoke and remove-name), $3 = the name remove-name takes out of the certificate.
+# renewal-check takes no name (every lineage) or one or more lineage names (only those, one after the other).
+set -eu
+ACME_WEBROOT=#{ACME_WEBROOT}#
+RENEWAL_DIR=/etc/letsencrypt/renewal
+ACME_ALIAS=/etc/apache2/conf-enabled/aetheus-acme-webroot.conf
+APACHE_DIR=/etc/apache2
+ACME_CONF=/etc/apache2/conf-available/aetheus-acme-webroot.conf
+STATE_DIR=/var/lib/aetheus-certbot
+# grep tries each line on its own, so one valid line used to let a multi-line argument through whole
+# (audit DEP-002). A carriage return or line feed refuses the argument before any pattern is tried;
+# argv and the environment cannot carry NUL, so the pattern then judges the whole argument.
+NL='
+'
+CR="$(printf '\r')"
+one_line() { case "$1" in *"$NL"*|*"$CR"*) return 1 ;; esac; }
+valid_name() { one_line "$1" && printf '%s' "$1" | grep -Eq '^[a-zA-Z0-9][a-zA-Z0-9._-]{0,199}$'; }
+valid_domain() { one_line "$1" && printf '%s' "$1" | grep -Eq '^[a-zA-Z0-9][a-zA-Z0-9.-]{0,252}$'; }
+# The names a lineage covers, as certbot lists them, lower case, on one line. certbot labels that line
+# "Domains:" up to 5.1 and "Identifiers:" from 5.2 (cert_manager.py, human_readable_cert_info), so both are
+# read. Nothing is printed on stdout when certbot succeeded and listed no such certificate; certbot's own
+# stdout and stderr (the last 20 non-blank lines) are then shown on stderr, so the task log says what certbot
+# printed instead of a bare "not found" (recette R-54). When certbot itself fails (a lock held by another
+# run, an unreadable renewal file...), its own output and exit code are shown on stderr and the function
+# fails: that failure must never be reported as "certificate not found" (recette R-124).
+certificate_names() {
+    cn_out="$(mktemp)"
+    cn_err="$(mktemp)"
+    cn_rc=0
+    certbot certificates --cert-name "$1" >"$cn_out" 2>"$cn_err" || cn_rc=$?
+    if [ "$cn_rc" -ne 0 ]; then
+        echo "certbot could not list certificate $1 (exit code $cn_rc):" >&2
+        cat "$cn_err" "$cn_out" >&2
+        rm -f "$cn_out" "$cn_err"
+        return 1
+    fi
+    cn_names="$(sed -n 's/^[[:space:]]*\(Domains\|Identifiers\):[[:space:]]*//p' "$cn_out" | head -n 1 | tr 'A-Z' 'a-z' | tr -d '\r')"
+    if [ -z "$cn_names" ]; then
+        echo "certbot exited 0 for certificate $1 but its output names no Domains or Identifiers line; its last output lines:" >&2
+        {
+            sed 's/^/stdout: /' "$cn_out"
+            sed 's/^/stderr: /' "$cn_err"
+        } | tr -d '\000-\010\013-\037' | grep -Ev '^std(out|err):[[:space:]]*$' | tail -n 20 | cut -c 1-300 >&2
+    fi
+    rm -f "$cn_out" "$cn_err"
+    printf '%s\n' "$cn_names"
+}
+# authenticator value of a renewal file ("" when absent).
+renewal_authenticator() {
+    sed -n 's/^[[:space:]]*authenticator[[:space:]]*=[[:space:]]*//p' "$1" | head -n 1 | tr -d '\r '
+}
+# Every web root a renewal file names: webroot_path plus each [[webroot_map]] entry, one per line.
+renewal_webroots() {
+    awk -F '=' '
+        /^\[\[webroot_map\]\]/ { in_map = 1; next }
+        /^\[/ { in_map = 0 }
+        in_map && NF > 1 { print $2 }
+        /^[[:space:]]*webroot_path[[:space:]]*=/ { print $2 }
+    ' "$1" | tr ',' '\n' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//' | tr -d '\r' | grep -v '^$' | sort -u
+}
+# Turns the output of `certbot renew --dry-run` (stdin) into the record lines the agent reads, after the
+# exit code in the renewal-check file. $1 = certbot exit code, $2 = seconds the run took.
+#   failed=<lineage><TAB><reason>   one per lineage certbot reported as failed
+#   output=<line>                   only when $1 is not 0: a header, then the last meaningful lines, so the
+#                                   cause stays visible whatever certbot printed (no known message needed)
+# The messages are certbot's own (renewal.py and the end-of-run summary); a detail the authenticator
+# printed just before "Failed to renew certificate" ("Some challenges have failed." alone says nothing)
+# is appended to that reason, and a reason that ends with a colon continues on the next line (the missing
+# web root of a domain is reported that way). Only POSIX awk features, mawk (Debian) included.
+renewal_record() {
+    # BEGIN renewal-record-awk
+    awk -v rc="$1" -v seconds="$2" '
+    function clip(text, max) { return length(text) > max ? substr(text, 1, max) : text }
+    function trim(text) { sub(/^[ \t]+/, "", text); sub(/[ \t]+$/, "", text); return text }
+    function after(text, marker) { return trim(substr(text, index(text, marker) + length(marker))) }
+    function record(name, reason) {
+        gsub(/\t/, " ", name)
+        if (name == "") return
+        if (!(name in known)) {
+            if (count >= 256) return
+            order[++count] = name; known[name] = 1; why[name] = ""
+        }
+        if (why[name] == "" && reason != "") why[name] = clip(reason, 500)
+    }
+    function fail(name, reason) {
+        if (reason ~ /:$/) { record(name, reason); cont = name; return }
+        if (reason != "" && detail != "") reason = reason " (" detail ")"
+        detail = ""
+        record(name, reason)
+    }
+    function meaningful(text) {
+        if (text ~ /^[ \t]*$/ || text ~ /^[- ]+$/) return 0
+        if (text ~ /^Saving debug log to / || text ~ /^Processing / || text ~ /^Simulating renewal of /) return 0
+        if (text ~ /^Account registered/ || text ~ /^\*\* DRY RUN/) return 0
+        return 1
+    }
+    {
+        line = $0
+        if (meaningful(line)) { ring[total % 15] = clip(trim(line), 300); total++ }
+        if (cont != "") {
+            if (trim(line) != "") why[cont] = clip(why[cont] " " trim(line), 500)
+            cont = ""
+            next
+        }
+        if (line ~ /^Processing .*\.conf[ \t]*$/) { detail = ""; domain = ""; next }
+        if (line ~ /^[ \t]+Domain:/) { domain = after(line, "Domain:"); next }
+        if (line ~ /^[ \t]+Detail:/) {
+            if (detail == "") detail = (domain != "" ? domain ": " : "") after(line, "Detail:")
+            next
+        }
+        if (line ~ /^Failed to renew certificate [^ ]+ with error: /) {
+            fail($5, after(line, " with error: ")); next
+        }
+        if (line ~ /^Attempting to renew cert \(/ && index(line, "produced an unexpected error: ")) {
+            name = line; sub(/^Attempting to renew cert \(/, "", name); sub(/\).*/, "", name)
+            fail(name, after(line, "produced an unexpected error: ")); next
+        }
+        if (line ~ /^Renewal configuration file / && index(line, "(cert: ") && index(line, "produced an unexpected error: ")) {
+            name = substr(line, index(line, "(cert: ") + 7); sub(/\).*/, "", name)
+            fail(name, after(line, "produced an unexpected error: ")); next
+        }
+        if (line ~ /^Renewal configuration file [^ ]+ is broken/) {
+            name = $4; sub(/^.*\//, "", name); sub(/\.conf$/, "", name)
+            record(name, "renewal configuration file is broken."); cont = name; next
+        }
+        if (index(line, "/live/") && line ~ /^[ \t]+\// && line ~ /fullchain\.pem \(failure\)[ \t]*$/) {
+            name = substr(line, index(line, "/live/") + 6); sub(/\/.*/, "", name)
+            record(name, ""); next
+        }
+        if (line ~ /^[ \t]+\/.*\.conf \(parsefail\)[ \t]*$/) {
+            name = trim(line); sub(/ .*/, "", name); sub(/^.*\//, "", name); sub(/\.conf$/, "", name)
+            record(name, ""); next
+        }
+    }
+    END {
+        for (i = 1; i <= count; i++) printf "failed=%s\t%s\n", clip(order[i], 255), why[order[i]]
+        if (rc != 0) {
+            printf "output=certbot renew --dry-run ran for %s s and exited with code %s\n", seconds, rc
+            for (i = (total > 15 ? total - 15 : 0); i < total; i++) printf "output=%s\n", ring[i % 15]
+        }
+    }'
+    # END renewal-record-awk
+}
+# Brings the server-level ACME conf (the alias and the proxy exclusions of the challenge path) to the
+# content this helper ships, so a host whose conf predates it is repaired before any lineage is converted:
+# without the exclusions a vhost that proxies everything answers the challenge itself and the dry run of
+# the conversion fails. Apache is tested and reloaded only when the content changes. A conf Apache rejects
+# or cannot load is put back as it was and the function fails, so no lineage is converted against a
+# half-applied server.
+refresh_acme_conf() {
+    rac_new="$(mktemp)"
+    cat > "$rac_new" <<CONF
+#{include:certbot/aetheus-acme-webroot.conf}#
+CONF
+    if [ -f "$ACME_CONF" ] && cmp -s "$rac_new" "$ACME_CONF"; then
+        rm -f "$rac_new"
+        return 0
+    fi
+    rac_old="$(mktemp)"
+    rac_had=0
+    if [ -f "$ACME_CONF" ]; then cp "$ACME_CONF" "$rac_old"; rac_had=1; fi
+    cat "$rac_new" > "$ACME_CONF"
+    rm -f "$rac_new"
+    rac_error=""
+    if ! a2enconf aetheus-acme-webroot >/dev/null; then
+        rac_error="could not enable the new ACME configuration in Apache"
+    elif ! apache2ctl configtest; then
+        rac_error="Apache rejected the new ACME configuration"
+    elif ! systemctl reload apache2; then
+        rac_error="Apache could not reload the new ACME configuration"
+    fi
+    if [ -n "$rac_error" ]; then
+        if [ "$rac_had" -eq 1 ]; then cat "$rac_old" > "$ACME_CONF"; else rm -f "$ACME_CONF"; fi
+        rm -f "$rac_old"
+        echo "$rac_error: the previous one was restored and no lineage was converted." >&2
+        return 1
+    fi
+    rm -f "$rac_old"
+    echo "ACME configuration updated: the challenge path is served from $ACME_WEBROOT on every virtual host."
+}
+# Reads one Apache config file ($2) and handles its RewriteRule lines that proxy ([P] or [proxy]) in server
+# or virtual host context. The server-wide alias cannot reach those: mod_rewrite translates the URI first,
+# so the challenge goes to the application whatever ProxyPass exclusion the server carries (a rule that
+# matches the path also short-circuits mod_alias, so the rule must not match it). What keeps the challenge
+# out is a RewriteCond ahead of the rule. $1 = mode:
+#   scan     prints the line number of each such rule that has no condition naming the challenge yet
+#   protect  prints the whole file with that condition (and a marker comment) added ahead of each of them,
+#            ahead of the rule's own conditions, which keeps an [OR] chain intact
+# A rule whose own conditions require a websocket upgrade (RewriteCond %{HTTP:Upgrade} websocket, with no [OR]
+# among them) is neither reported nor changed: the challenge is a plain GET and never reaches it.
+# Rules in Directory, Location, Files or If sections are left alone (their per-directory rewrite does not
+# take the challenge away from the alias; proved on Apache 2.4.58), and so are rules that do not proxy.
+# Only POSIX awk features, mawk (Debian) included.
+rewrite_guard() {
+    # BEGIN rewrite-guard-awk
+    awk -v mode="$1" '
+    function proxies(text,   n, parts, last, m, flags, i, flag) {
+        n = split(text, parts, /[ \t]+/)
+        if (n < 4) return 0
+        last = parts[n]
+        if (last !~ /^\[.*\]$/) return 0
+        m = split(tolower(substr(last, 2, length(last) - 2)), flags, ",")
+        for (i = 1; i <= m; i++) {
+            flag = flags[i]; sub(/=.*/, "", flag)
+            if (flag == "p" || flag == "proxy") return 1
+        }
+        return 0
+    }
+    # RewriteCond %{HTTP:Upgrade} <pattern> where the pattern requires "websocket" (not negated).
+    function upgrades_websocket(text,   n, parts, pattern) {
+        n = split(text, parts, /[ \t]+/)
+        if (n < 3 || tolower(parts[2]) != "%{http:upgrade}") return 0
+        pattern = tolower(parts[3]); gsub(/"/, "", pattern)
+        if (substr(pattern, 1, 1) == "!") return 0
+        return index(pattern, "websocket") > 0
+    }
+    # The condition carries the OR (or ornext) flag, which makes the conditions around it alternatives.
+    function has_or(text,   n, parts, last, m, flags, i) {
+        n = split(text, parts, /[ \t]+/)
+        last = parts[n]
+        if (n < 4 || last !~ /^\[.*\]$/) return 0
+        m = split(tolower(substr(last, 2, length(last) - 2)), flags, ",")
+        for (i = 1; i <= m; i++) if (flags[i] == "or" || flags[i] == "ornext") return 1
+        return 0
+    }
+    BEGIN {
+        split("virtualhost ifmodule ifdefine ifversion ifdirective iffile ifsection macro", names, " ")
+        for (i in names) allowed[names[i]] = 1
+    }
+    { raw[NR] = $0 }
+    END {
+        i = 1; depth = 0; outside = 0; grouped = 0
+        while (i <= NR) {
+            start = i
+            text = raw[i]; sub(/\r$/, "", text)
+            while (text ~ /\\$/ && i < NR) { sub(/\\$/, " ", text); i++; piece = raw[i]; sub(/\r$/, "", piece); text = text piece }
+            i++
+            sub(/^[ \t]+/, "", text); sub(/[ \t]+$/, "", text)
+            if (text == "" || text ~ /^#/) continue
+            if (text ~ /^<\//) {
+                if (depth > 0) { if (!(stack[depth] in allowed)) outside--; depth-- }
+                grouped = 0; continue
+            }
+            if (text ~ /^</) {
+                name = text; sub(/^</, "", name); sub(/[^A-Za-z].*$/, "", name); name = tolower(name)
+                stack[++depth] = name
+                if (!(name in allowed)) outside++
+                grouped = 0; continue
+            }
+            directive = tolower(text); sub(/[ \t].*$/, "", directive)
+            if (directive == "rewritecond") {
+                if (!grouped) { groupStart = start; grouped = 1; guarded = 0; websocket = 0; ored = 0 }
+                if (index(text, "acme-challenge") > 0) guarded = 1
+                if (upgrades_websocket(text)) websocket = 1
+                if (has_or(text)) ored = 1
+                continue
+            }
+            # A rule whose conditions require a websocket upgrade never sees the challenge (a plain GET):
+            # unless an [OR] makes that condition optional, the rule is left alone (recette R-11).
+            if (directive == "rewriterule" && outside == 0 && proxies(text)) {
+                at = grouped ? groupStart : start
+                if (!(grouped && (guarded || (websocket && !ored)))) {
+                    if (mode == "scan") printf "%d\n", at
+                    else {
+                        match(raw[at], /^[ \t]*/); indent = substr(raw[at], 1, RLENGTH)
+                        before[at] = before[at] indent "# aetheus-acme-webroot: keeps the ACME challenge out of the proxy rule below (it is served from the web root)\n"
+                        before[at] = before[at] indent "RewriteCond %{REQUEST_URI} !^/\\.well-known/acme-challenge/\n"
+                    }
+                }
+            }
+            grouped = 0
+        }
+        if (mode != "scan") for (j = 1; j <= NR; j++) { if (j in before) printf "%s", before[j]; print raw[j] }
+    }' "$2"
+    # END rewrite-guard-awk
+}
+# The Apache configuration files in effect: the ones Apache reports as included (when it can say so), plus
+# the enabled sites and conf snippets, one per line.
+apache_config_files() {
+    {
+        apache2ctl -t -D DUMP_INCLUDES 2>/dev/null | sed -n 's/^[[:space:]]*([^)]*)[[:space:]]*//p'
+        for acf_file in "$APACHE_DIR"/sites-enabled/* "$APACHE_DIR"/conf-enabled/*; do
+            [ -e "$acf_file" ] && printf '%s\n' "$acf_file"
+        done
+    } | sort -u
+}
+# Resolves a config file to the real file that may hold a virtual host rule: a regular file that is neither a
+# module file nor the Aetheus ACME conf itself. Prints nothing otherwise.
+apache_rule_file() {
+    arf_real="$(readlink -f "$1" 2>/dev/null)" || return 0
+    [ -f "$arf_real" ] || return 0
+    case "$arf_real" in
+        "$(readlink -f "$ACME_CONF")"|"$(readlink -f "$APACHE_DIR")"/mods-*) return 0 ;;
+    esac
+    printf '%s\n' "$arf_real"
+}
+# The same file when this helper may edit it, that is when it lives under the Apache directory.
+editable_apache_file() {
+    eaf_real="$(apache_rule_file "$1")"
+    case "$eaf_real" in
+        "$(readlink -f "$APACHE_DIR")"/*) printf '%s\n' "$eaf_real" ;;
+    esac
+}
+# Adds the challenge condition ahead of every proxying RewriteRule that lacks it, in the Apache files that
+# are server or virtual host configuration. Idempotent: a rule already preceded by a condition naming the
+# challenge is left alone, so a second run changes nothing and does not reload Apache. Reversible: the file
+# as found is kept once in $STATE_DIR/vhost-originals, and the added lines carry an aetheus-acme-webroot
+# comment. Apache is tested and reloaded when a file changed; a rejected test or a failed reload puts every
+# file back and fails the function, so no lineage is converted against a half-applied server.
+protect_proxy_rewrite_rules() {
+    ppr_work="$(mktemp -d)"
+    apache_config_files > "$ppr_work/files"
+    ppr_count=0
+    ppr_error=""
+    while IFS= read -r ppr_listed; do
+        ppr_real="$(editable_apache_file "$ppr_listed")"
+        [ -n "$ppr_real" ] || continue
+        rewrite_guard protect "$ppr_real" > "$ppr_work/new" || continue
+        cmp -s "$ppr_work/new" "$ppr_real" && continue
+        ppr_count=$((ppr_count + 1))
+        mkdir -p "$STATE_DIR/vhost-originals"
+        chmod 700 "$STATE_DIR/vhost-originals"
+        ppr_kept="$STATE_DIR/vhost-originals/$(printf '%s' "$ppr_real" | tr '/' '_')"
+        [ -e "$ppr_kept" ] || cp -p "$ppr_real" "$ppr_kept"
+        cp -p "$ppr_real" "$ppr_work/old.$ppr_count"
+        printf '%s\n' "$ppr_real" > "$ppr_work/path.$ppr_count"
+        # cp, never a shell redirection: a redirection opens the file with O_CREAT, which fs.protected_regular=2
+        # (Ubuntu's default) refuses even to root for a file another user owns in a group-writable sticky
+        # directory, as the agent's own vhosts in sites-available are. cp opens an existing file without it.
+        # The caller runs this function under ||, where set -e is off: every failure is checked here.
+        if ! cp "$ppr_work/new" "$ppr_real"; then
+            ppr_count=$((ppr_count - 1))
+            ppr_error="Could not write the ACME challenge condition into $ppr_real"
+            break
+        fi
+        echo "ACME challenge kept out of the proxying RewriteRule of $ppr_real"
+    done < "$ppr_work/files"
+    if [ -z "$ppr_error" ] && [ "$ppr_count" -eq 0 ]; then rm -rf "$ppr_work"; return 0; fi
+    if [ -z "$ppr_error" ]; then
+        if ! apache2ctl configtest; then
+            ppr_error="Apache rejected the ACME challenge condition added to its RewriteRule lines"
+        elif ! systemctl reload apache2; then
+            ppr_error="Apache could not reload the ACME challenge condition added to its RewriteRule lines"
+        fi
+    fi
+    if [ -n "$ppr_error" ]; then
+        ppr_i=1
+        while [ "$ppr_i" -le "$ppr_count" ]; do
+            ppr_back="$(cat "$ppr_work/path.$ppr_i")"
+            cp "$ppr_work/old.$ppr_i" "$ppr_back" || ppr_error="$ppr_error (and $ppr_back could not be restored)"
+            ppr_i=$((ppr_i + 1))
+        done
+        rm -rf "$ppr_work"
+        echo "$ppr_error: the previous files were restored and no lineage was converted." >&2
+        return 1
+    fi
+    rm -rf "$ppr_work"
+}
+# Records where a proxying RewriteRule still lets the challenge reach the application (files this helper may
+# not edit, or rules it left alone), one "rule=<file>:<line>" per rule, for the agent to report. Silent on a
+# host without Apache.
+record_unprotected_rewrite_rules() {
+    command -v apache2ctl >/dev/null 2>&1 || return 0
+    mkdir -p "$STATE_DIR"
+    chmod 755 "$STATE_DIR"
+    rur_work="$(mktemp -d)"
+    apache_config_files > "$rur_work/files"
+    : > "$rur_work/out"
+    while IFS= read -r rur_listed; do
+        rur_real="$(apache_rule_file "$rur_listed")"
+        [ -n "$rur_real" ] || continue
+        rewrite_guard scan "$rur_real" | while IFS= read -r rur_line; do
+            printf 'rule=%s:%s\n' "$rur_real" "$rur_line"
+        done >> "$rur_work/out"
+    done < "$rur_work/files"
+    chmod 644 "$rur_work/out"
+    mv -f "$rur_work/out" "$STATE_DIR/acme-proxy-rules"
+    rm -rf "$rur_work"
+}
+# Recette R-13: certbot writes its full account of a run (the ACME error type and detail, the traceback) to its
+# own log, not to the output the task shows. This prints, to the task log, the warning and error entries of that
+# log with the lines that continue them, plus the entries that name a failed challenge or a traceback, so the cause can be
+# read in the interface without a shell on the server. certbot starts a fresh letsencrypt.log on every run, so
+# this is the run that has just ended. At most 60 lines, the last ones, each at most 400 characters.
+CERTBOT_LOG=/var/log/letsencrypt/letsencrypt.log
+certbot_log_detail() {
+    if [ ! -r "$CERTBOT_LOG" ]; then
+        echo "certbot's own log $CERTBOT_LOG is not readable: no detail from it."
+        return 0
+    fi
+    cld_lines="$(awk '
+        /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9] [0-9:,]+:[A-Z]+:/ {
+            keep = ($0 ~ /:(ERROR|CRITICAL|WARNING):/ || $0 ~ /Challenge failed|Failed authorization|Some challenges|Failed to renew|Traceback was|Type: |Detail: /)
+            if (keep) print
+            next
+        }
+        keep { print }
+    ' "$CERTBOT_LOG" | tr -d '\000-\010\013-\037' | tail -n 60 | cut -c 1-400)"
+    echo "--- certbot's own log ($CERTBOT_LOG), relevant lines of this run ---"
+    if [ -n "$cld_lines" ]; then printf '%s\n' "$cld_lines"; else echo "(no warning, error or failed-challenge entry)"; fi
+    echo "--- end of certbot's own log ---"
+}
+# Recette R-13 and R-19: the dry run of the named lineages only, one after the other (certbot renew --dry-run
+# --cert-name). The result is merged into the recorded state, never written over it: the failures of the
+# lineages not retested stay, a retested lineage that passes leaves the failure list, one that fails stays
+# (or joins it). The verdict is "passed" only when no failure remains, a failed earlier run that named no
+# lineage still counting as one. With no earlier record there is nothing to merge into: a pass is then only
+# in the task log (a few lineages alone are not the server's verdict), a failure is recorded. $@ = lineage names.
+renewal_check_names() {
+    rcn_state="$STATE_DIR/renewal-check"
+    rcn_work="$(mktemp -d)"
+    : > "$rcn_work/failed"
+    : > "$rcn_work/output"
+    rcn_rc=0
+    for rcn_name in "$@"; do
+        rcn_started=$(date +%s)
+        rcn_run=0
+        certbot renew --dry-run --cert-name "$rcn_name" --non-interactive >"$rcn_work/run.log" 2>&1 || rcn_run=$?
+        rcn_ended=$(date +%s)
+        cat "$rcn_work/run.log"
+        if [ "$rcn_run" -eq 0 ]; then
+            echo "renewal-check $rcn_name: the dry run passed."
+            continue
+        fi
+        rcn_rc="$rcn_run"
+        echo "renewal-check $rcn_name: the dry run failed (certbot exit code $rcn_run)."
+        certbot_log_detail
+        tr -d '\000-\010\013-\037' < "$rcn_work/run.log" | renewal_record "$rcn_run" "$((rcn_ended - rcn_started))" > "$rcn_work/record"
+        grep '^failed=' "$rcn_work/record" > "$rcn_work/run-failed" || true
+        # The retested lineage stays in the list even when certbot named no failure for it.
+        if ! awk -F '\t' -v wanted="failed=$rcn_name" '$1 == wanted { found = 1 } END { exit !found }' "$rcn_work/run-failed"; then
+            printf 'failed=%s\t\n' "$rcn_name" >> "$rcn_work/run-failed"
+        fi
+        cat "$rcn_work/run-failed" >> "$rcn_work/failed"
+        grep '^output=' "$rcn_work/record" > "$rcn_work/output" || true
+    done
+    finished=$(date +%s)
+    have_prior=0
+    prior_rc=0
+    prior_named=0
+    : > "$rcn_work/prior-failed"
+    : > "$rcn_work/prior-output"
+    if [ -f "$rcn_state" ]; then
+        have_prior=1
+        prior_rc="$(sed -n 's/^exit_code=//p' "$rcn_state" | head -n 1 | tr -cd '0-9')"
+        prior_rc="${prior_rc:-0}"
+        prior_named="$(grep -c '^failed=' "$rcn_state" || true)"
+        awk -F '\t' -v names=" $* " '/^failed=/ { n = substr($1, 8); if (index(names, " " n " ") == 0) print }' "$rcn_state" > "$rcn_work/prior-failed"
+        grep '^output=' "$rcn_state" > "$rcn_work/prior-output" || true
+    fi
+    if [ "$have_prior" -eq 0 ] && [ "$rcn_rc" -eq 0 ]; then
+        echo "No earlier full dry run is recorded: this result covers only the lineages named above and is not recorded as the server's verdict."
+        rm -rf "$rcn_work"
+        exit 0
+    fi
+    remaining=0
+    if [ -s "$rcn_work/prior-failed" ]; then remaining=1; fi
+    if [ "$prior_rc" -ne 0 ] && [ "$prior_named" -eq 0 ]; then remaining=1; fi
+    record_rc="$rcn_rc"
+    if [ "$rcn_rc" -eq 0 ] && [ "$remaining" -eq 1 ]; then record_rc=1; fi
+    {
+        printf 'checked_at=%s\nexit_code=%s\n' "$finished" "$record_rc"
+        cat "$rcn_work/prior-failed" "$rcn_work/failed"
+        if [ "$rcn_rc" -ne 0 ]; then cat "$rcn_work/output"; elif [ "$remaining" -eq 1 ]; then cat "$rcn_work/prior-output"; fi
+    } > "$STATE_DIR/renewal-check.tmp"
+    rm -rf "$rcn_work"
+    chmod 644 "$STATE_DIR/renewal-check.tmp"
+    mv -f "$STATE_DIR/renewal-check.tmp" "$rcn_state"
+    record_unprotected_rewrite_rules || true
+    exit "$rcn_rc"
+}
+# Prints the helper version before anything else, so it answers on a host where certbot is missing too.
+[ "${1:-}" != "version" ] || { echo "aetheus-certbot-helper-version: 11"; exit 0; }
+command -v certbot >/dev/null 2>&1 || { echo "certbot not installed" >&2; exit 1; }
+verb="${1:-}"
+case "$verb" in
+  normalize)
+    # Without the Aetheus ACME alias Apache does not serve the web root, so standalone lineages
+    # (a server without a web site) are left alone: converting them would break their renewal.
+    if [ ! -f "$ACME_ALIAS" ]; then
+        echo "Aetheus ACME alias not enabled in Apache: no lineage converted."
+        exit 0
+    fi
+    if ! reconfigure_help="$(certbot reconfigure --help 2>&1)"; then
+        echo "certbot reconfigure is unavailable (certbot 2.3 or newer is required); certbot said:" >&2
+        printf '%s\n' "$reconfigure_help" | tail -n 5 >&2
+        exit 1
+    fi
+    mkdir -p "$ACME_WEBROOT/.well-known/acme-challenge"
+    refresh_acme_conf || exit 1
+    protect_proxy_rewrite_rules || exit 1
+    record_unprotected_rewrite_rules
+    failed=0
+    converted=0
+    for conf in "$RENEWAL_DIR"/*.conf; do
+        [ -f "$conf" ] || continue
+        name=$(basename "$conf" .conf)
+        valid_name "$name" || { echo "skipping lineage with an invalid name: $name" >&2; failed=1; continue; }
+        if [ "$(renewal_authenticator "$conf")" = webroot ] && [ "$(renewal_webroots "$conf")" = "$ACME_WEBROOT" ]; then
+            echo "$name: already renews through $ACME_WEBROOT"
+            continue
+        fi
+        # reconfigure runs a dry-run renewal with the new settings and only saves them when it passes.
+        if certbot reconfigure --cert-name "$name" --webroot --webroot-path "$ACME_WEBROOT" --non-interactive; then
+            echo "$name: now renews through $ACME_WEBROOT"
+            converted=$((converted + 1))
+        else
+            echo "$name: reconfigure failed, previous renewal settings kept" >&2
+            failed=1
+        fi
+    done
+    echo "normalize: $converted lineage(s) converted"
+    exit "$failed" ;;
+  renewal-check)
+    # A real renewal rehearsal against the staging CA; its outcome is recorded for the agent collector.
+    # With lineage names, only those are rehearsed, one after the other, and merged into the recorded state.
+    shift
+    [ "$#" -le 64 ] || { echo "too many cert names (64 at most)" >&2; exit 2; }
+    for rc_name in "$@"; do valid_name "$rc_name" || { echo "invalid cert name" >&2; exit 2; }; done
+    mkdir -p "$STATE_DIR"
+    chmod 755 "$STATE_DIR"
+    [ "$#" -eq 0 ] || renewal_check_names "$@"
+    rc=0
+    # Recette R3-56 and R1-7: certbot's output is kept (and still printed, for the journal) so each lineage
+    # that fails the rehearsal is recorded with its reason, one "failed=<name><TAB><reason>" line, for the
+    # page. When the run fails, the last meaningful lines of the output follow as "output=<line>" lines, so
+    # the cause is visible even when no known message matched.
+    log="$(mktemp)"
+    started=$(date +%s)
+    certbot renew --dry-run --non-interactive >"$log" 2>&1 || rc=$?
+    finished=$(date +%s)
+    cat "$log"
+    # Recette R-13: certbot's own log, so the cause of a failure reads in the task without a shell on the server.
+    if [ "$rc" -ne 0 ]; then certbot_log_detail; fi
+    {
+        printf 'checked_at=%s\nexit_code=%s\n' "$finished" "$rc"
+        # Control characters other than tab and line feed (carriage return, escape) are dropped first.
+        tr -d '\000-\010\013-\037' < "$log" | renewal_record "$rc" "$((finished - started))"
+    } > "$STATE_DIR/renewal-check.tmp"
+    rm -f "$log"
+    chmod 644 "$STATE_DIR/renewal-check.tmp"
+    mv -f "$STATE_DIR/renewal-check.tmp" "$STATE_DIR/renewal-check"
+    record_unprotected_rewrite_rules || true
+    exit "$rc" ;;
+  renew-all)
+    certbot renew --non-interactive ;;
+  renew)
+    name="${2:-}"; valid_name "$name" || { echo "invalid cert name" >&2; exit 2; }
+    certbot renew --cert-name "$name" --non-interactive ;;
+  delete)
+    name="${2:-}"; valid_name "$name" || { echo "invalid cert name" >&2; exit 2; }
+    # The local certificate mode of aetheus-certbot-issue writes a self-signed pair straight into the
+    # live directory, with no renewal file: certbot does not know that lineage and cannot delete it
+    # (recette R-97). Only such a pair is removed here, and only when its subject is its own issuer;
+    # a lineage certbot manages, or any CA-issued certificate, still goes through certbot.
+    live="/etc/letsencrypt/live/$name"
+    if [ ! -e "$RENEWAL_DIR/$name.conf" ] && [ -f "$live/fullchain.pem" ] && [ ! -L "$live/fullchain.pem" ]; then
+        subject=$(openssl x509 -in "$live/fullchain.pem" -noout -subject 2>/dev/null) || subject=""
+        issuer=$(openssl x509 -in "$live/fullchain.pem" -noout -issuer 2>/dev/null) || issuer=""
+        if [ -n "$subject" ] && [ "${subject#subject}" = "${issuer#issuer}" ]; then
+            rm -rf -- "$live"
+            echo "local self-signed certificate $name removed."
+            exit 0
+        fi
+    fi
+    # Recette R-48: certbot takes one global lock per host, so a delete started during a dry run failed with a bare
+    # exit code 1. A held lock is waited for (AETHEUS_CERTBOT_LOCK_WAIT_SECONDS, 60 by default, every
+    # AETHEUS_CERTBOT_LOCK_RETRY_SECONDS, 5 by default); when it is still held the certificate is untouched and the helper
+    # exits 75 (busy), so the caller can say so and the cleanup can be run again. A lineage certbot does not know
+    # exits 76. Certbot's own output goes to stderr in every failure case, so the task log carries the cause.
+    lock_wait="${AETHEUS_CERTBOT_LOCK_WAIT_SECONDS:-60}"; lock_retry="${AETHEUS_CERTBOT_LOCK_RETRY_SECONDS:-5}"
+    case "$lock_wait" in ''|*[!0-9]*) lock_wait=60 ;; esac
+    case "$lock_retry" in ''|*[!0-9]*|0) lock_retry=5 ;; esac
+    del_out="$(mktemp)"
+    waited=0
+    while :; do
+        del_rc=0
+        certbot delete --cert-name "$name" --non-interactive >"$del_out" 2>&1 || del_rc=$?
+        if [ "$del_rc" -eq 0 ]; then cat "$del_out"; rm -f "$del_out"; exit 0; fi
+        if grep -qi 'another instance of certbot is already running' "$del_out"; then
+            if [ "$waited" -lt "$lock_wait" ]; then sleep "$lock_retry"; waited=$((waited + lock_retry)); continue; fi
+            cat "$del_out" >&2; rm -f "$del_out"
+            echo "certbot is still busy after $waited seconds: certificate $name was not touched." >&2
+            exit 75
+        fi
+        cat "$del_out" >&2
+        if grep -qi 'no certificate found with name' "$del_out"; then rm -f "$del_out"; exit 76; fi
+        rm -f "$del_out"
+        exit "$del_rc"
+    done ;;
+  revoke)
+    name="${2:-}"; valid_name "$name" || { echo "invalid cert name" >&2; exit 2; }
+    certbot revoke --cert-name "$name" --delete-after-revoke --non-interactive ;;
+  remove-name)
+    # Recette R-12: reissue the lineage with every name it covers but one. Only a name the certificate holds
+    # can go, never its last one, and the lineage is reissued in place (same name), never deleted: when
+    # certbot fails, the current certificate stays as it was. Through the ACME web root, like normalize.
+    name="${2:-}"; valid_name "$name" || { echo "invalid cert name" >&2; exit 2; }
+    drop="${3:-}"; valid_domain "$drop" || { echo "invalid domain name" >&2; exit 2; }
+    drop=$(printf '%s' "$drop" | tr 'A-Z' 'a-z')
+    if [ ! -f "$ACME_ALIAS" ]; then
+        echo "Aetheus ACME alias not enabled in Apache: $name cannot be reissued through the web root." >&2
+        exit 1
+    fi
+    names="$(certificate_names "$name")" || exit 1
+    [ -n "$names" ] || { echo "certificate $name not found" >&2; exit 1; }
+    # The names are split on blanks but never globbed: a wildcard name ("*.example.com") must reach the check
+    # below as written, not as the file names it would match in the working directory.
+    set -f
+    set --
+    found=0
+    kept=""
+    for domain in $names; do
+        valid_domain "$domain" || { echo "certificate $name holds a name this helper refuses to pass on: $domain" >&2; exit 1; }
+        if [ "$domain" = "$drop" ]; then found=1; continue; fi
+        set -- "$@" -d "$domain"
+        kept="$kept $domain"
+    done
+    [ "$found" -eq 1 ] || { echo "certificate $name does not cover $drop" >&2; exit 1; }
+    [ "$#" -gt 0 ] || { echo "$drop is the last name of $name: delete the certificate instead" >&2; exit 1; }
+    mkdir -p "$ACME_WEBROOT/.well-known/acme-challenge"
+    certbot certonly --cert-name "$name" --webroot --webroot-path "$ACME_WEBROOT" --non-interactive --agree-tos \
+        --renew-with-new-domains "$@" \
+        || { echo "certbot could not reissue $name without $drop: the certificate was left as it was" >&2; exit 1; }
+    echo "$name reissued without $drop, now covering:$kept" ;;
+  *)
+    echo "unknown certbot-manage verb: $verb" >&2; exit 2 ;;
+esac

@@ -1,0 +1,215 @@
+# =============================================================================
+# remote-bluegreen.compose.yml - Aetheus persistent blue-green base
+# =============================================================================
+# One explicitly validated project, ONE shared database + two app colors (blue/green).
+# Production uses aetheus-prod and the scheduled demo layers demo-bluegreen.override.yml
+# over this base with its own project, database and ports.
+# The database and the named volumes (db-data/git-repos/dp-keys/artifacts/packages) are
+# SHARED across colors, so the DB, the migrated internal git mirror, the data-
+# protection keys, artifacts and packages are preserved on every colour switch.
+#
+# Colours are Compose PROFILES: `--profile blue up` brings up the database (no
+# profile -> always started) + back-blue + front-blue only, leaving the live
+# colour untouched. deploy-prod deploys the IDLE colour, readiness-checks it, flips
+# the Apache upstream, then stops the OLD colour.
+#
+# Ports (host side, distinct per colour so both can run during the overlap):
+#   blue : front 10025 / back 10026     green : front 10027 / back 10028
+# Ephemeral Candidate QA keeps using remote.compose.yml (single front/back) - do NOT merge the two.
+services:
+
+  database:
+    container_name: ${APPNAME}-${ENV}-database
+    image: postgres:18.7-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
+    environment:
+      - POSTGRES_DB=${DB_NAME:-aetheus}
+      - POSTGRES_USER=${DB_USER}
+      - POSTGRES_PASSWORD=${DB_PASSWORD}
+      - PGDATA=/var/lib/postgresql/data
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER} -d ${DB_NAME:-aetheus}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks:
+      - backend
+    # Memory limit (user decision 2026-12-01, DockerContainerMemory alert): measured 342 MB prod / 157 MB demo, limit about 3x.
+    mem_limit: ${DB_MEM_LIMIT:-1g}
+    restart: unless-stopped
+
+  back-blue:
+    <<: &back-common
+      image: ${AETHEUS_BACK_IMAGE:-aetheus-back:local}
+      build:
+        context: ../..
+        dockerfile: deploy/docker/Dockerfile.back
+        args:
+          - APP_VERSION=${APP_VERSION}
+          - SOURCE_COMMIT=${SOURCE_COMMIT}
+      environment:
+        - ASPNETCORE_ENVIRONMENT=Production
+        - DataProtection__KeyPath=/app/data/dp-keys
+        - Database__SkipMigrations=true
+        - AETHEUS_RUN_MIGRATIONS=false
+        - ConnectionStrings__Default=Host=${APPNAME}-${ENV}-database;Port=5432;Database=${DB_NAME:-aetheus};Username=${DB_USER};Password=${DB_PASSWORD}
+        - Auth__JwtKey=${JWT_KEY}
+        # The persistent administrator (sign-in e-mail, empty = the seed default admin@aetheus.local, and
+        # password), from the environment file and nowhere else. DbInitializer
+        # hashes this into the seeded `admin` user on a first run, so it must be the durable secret:
+        # when the deployment's throwaway identity arrived under these names instead, a new
+        # environment got a permanent administrator nobody could ever log in as.
+        - Auth__AdminEmail=${ADMIN_EMAIL:-}
+        - Auth__AdminPassword=${ADMIN_PASSWORD}
+        # The run-scoped, self-expiring identity the deployment smoke authenticates with. Separate
+        # names so it can never be mistaken for the pair above.
+        - Auth__DeploymentBootstrapUser=${DEPLOYMENT_BOOTSTRAP_USER:-}
+        - Auth__DeploymentBootstrapPassword=${DEPLOYMENT_BOOTSTRAP_PASSWORD:-}
+        - Auth__BootstrapStamp=${BOOTSTRAP_STAMP:-bootstrap}
+        - Auth__DeploymentBootstrapExpiresAtUtc=${DEPLOYMENT_BOOTSTRAP_EXPIRES_AT_UTC:-}
+        - Auth__EncryptionKey=${ENCRYPTION_KEY}
+        - Auth__EncryptionSalt=${ENCRYPTION_SALT}
+        # The key the control plane derives the deployment smoke identity from. Dedicated, because
+        # production refuses the Auth__EncryptionKey fallback: sharing the data key would turn one
+        # leak into two. Provisioned by prod-deploy-prepare.sh, which back-fills it when an older
+        # environment file predates the requirement.
+        - Deployment__BootstrapIdentityKey=${DEPLOYMENT_BOOTSTRAP_IDENTITY_KEY}
+        # Uses the dedicated clone-token signing key backfilled by prod-deploy-prepare.sh. An absent
+        # value retains the backend's Auth__EncryptionKey fallback.
+        - GitLight__RunTokenKey=${GIT_RUN_TOKEN_KEY:-}
+        - Cors__Origins__0=${FRONT_URL}
+        - Cors__Origins__1=${FRONT_URL_ACCEPT}
+        - Cors__Origins__2=${FRONT_URL_PROD}
+        - App__Version=${APP_VERSION}
+        - Aetheus__PublicApiBaseUrl=${API_BASE_URL}
+        # The base of the clone URLs the UI shows. Empty (the default) keeps the API's; production sets
+        # the app's, whose vhost proxies /git/ to this backend.
+        - GitLight__CloneBaseUrl=${GIT_CLONE_BASE_URL:-}
+        # Where a deployed application pushes its telemetry. Without it the control plane skips the
+        # whole OTEL injection and every deployment ran with telemetry disabled, which is why
+        # Supervision showed a live application and no metrics at all. Ingestion is served by the API
+        # itself, so it is the same base URL.
+        - AppMonitoring__IngestBaseUrl=${API_BASE_URL}
+        - AETHEUS_TELEMETRY_ENABLED=${AETHEUS_TELEMETRY_ENABLED:-false}
+        - AETHEUS_TELEMETRY_LOGS_ENABLED=${AETHEUS_TELEMETRY_LOGS_ENABLED:-false}
+        - AETHEUS_TELEMETRY_APPLICATION_ID=${AETHEUS_TELEMETRY_APPLICATION_ID:-0}
+        - OTEL_SERVICE_NAME=${OTEL_SERVICE_NAME:-Aetheus}
+        - OTEL_EXPORTER_OTLP_METRICS_ENDPOINT=${OTEL_EXPORTER_OTLP_METRICS_ENDPOINT:-}
+        - OTEL_EXPORTER_OTLP_LOGS_ENDPOINT=${OTEL_EXPORTER_OTLP_LOGS_ENDPOINT:-}
+        - OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=${OTEL_EXPORTER_OTLP_TRACES_ENDPOINT:-}
+        - OTEL_EXPORTER_OTLP_PROTOCOL=${OTEL_EXPORTER_OTLP_PROTOCOL:-http/protobuf}
+        - OTEL_EXPORTER_OTLP_HEADERS=${OTEL_EXPORTER_OTLP_HEADERS:-}
+        - ArtifactStorage__ProjectQuotaBytes=${ARTIFACT_PROJECT_QUOTA_BYTES:-21474836480}
+      volumes:
+        - git-repos:/app/data/git-repos
+        - dp-keys:/app/data/dp-keys
+        - artifacts:/app/data/artifacts
+        - packages:/app/data/packages
+        # System logs survive a recreation of the container. Each color writes its own file there (the
+        # file name carries the container host name), so the two never append to the same file.
+        - logs:/app/logs
+      depends_on:
+        database:
+          condition: service_healthy
+      healthcheck:
+        # Readiness includes PostgreSQL. Liveness alone can stay green while the shared database is stopped.
+        test: ["CMD", "curl", "-sf", "http://127.0.0.1:8080/health/ready"]
+        interval: 30s
+        timeout: 5s
+        retries: 3
+        start_period: 120s
+      mem_limit: ${BACK_MEM_LIMIT:-2g}
+      networks:
+        - default
+        - backend
+      restart: unless-stopped
+    container_name: ${APPNAME}-${ENV}-blue-back
+    hostname: ${APPNAME}-${ENV}-blue-back
+    ports:
+      - "127.0.0.1:${PORT_BACK_BLUE:-10026}:8080"
+    profiles: ["blue"]
+
+  back-green:
+    <<: *back-common
+    container_name: ${APPNAME}-${ENV}-green-back
+    hostname: ${APPNAME}-${ENV}-green-back
+    ports:
+      - "127.0.0.1:${PORT_BACK_GREEN:-10028}:8080"
+    profiles: ["green"]
+
+  front-blue:
+    <<: &front-common
+      image: ${AETHEUS_FRONT_IMAGE:-aetheus-front:local}
+      build:
+        context: ../..
+        dockerfile: deploy/docker/Dockerfile.front
+      environment:
+        - ASPNETCORE_ENVIRONMENT=Production
+        - API_BASE_URL=${API_BASE_URL}
+        - APP_VERSION=${APP_VERSION}
+        # DEPLOY-DEPLOYEDAT: the moment of the deployment (ISO 8601 UTC), for the tooltip of the version; empty = none.
+        - DEPLOYED_AT=${DEPLOYED_AT:-}
+        - AETHEUS_WEB_ANALYTICS_ENABLED=${AETHEUS_WEB_ANALYTICS_ENABLED:-false}
+        - AETHEUS_WEB_ANALYTICS_APPLICATION_ID=${AETHEUS_WEB_ANALYTICS_APPLICATION_ID:-0}
+        - AETHEUS_WEB_ANALYTICS_SITE_ID=${AETHEUS_WEB_ANALYTICS_SITE_ID:-}
+        - AETHEUS_WEB_ANALYTICS_INGEST_ENDPOINT=${AETHEUS_WEB_ANALYTICS_INGEST_ENDPOINT:-}
+        - AETHEUS_WEB_ANALYTICS_INGEST_KEY=${AETHEUS_WEB_ANALYTICS_INGEST_KEY:-}
+        - AETHEUS_WEB_ANALYTICS_PSEUDONYMIZATION_KEY=${AETHEUS_WEB_ANALYTICS_PSEUDONYMIZATION_KEY:-}
+        - AETHEUS_WEB_ANALYTICS_PSEUDONYMIZATION_KEY_VERSION=${AETHEUS_WEB_ANALYTICS_PSEUDONYMIZATION_KEY_VERSION:-1}
+        # Information page /privacy/audience-measurement (R-14, R-3). The package holds a default for each of
+        # these three values and an empty variable keeps it; the page is served only when all three resolve
+        # to a non-empty text, otherwise it answers 404, the menu link stays hidden and one warning is logged.
+        # Purpose, legal basis and telemetry retention are fixed by the package; whether the page and the
+        # telemetry section are shown is decided by the static server settings (deploy/docker/appsettings.json).
+        - AETHEUS_WEB_ANALYTICS_CONTROLLER_NAME=${AETHEUS_WEB_ANALYTICS_CONTROLLER_NAME:-}
+        - AETHEUS_WEB_ANALYTICS_CONTACT=${AETHEUS_WEB_ANALYTICS_CONTACT:-}
+        - AETHEUS_WEB_ANALYTICS_HOSTING_DESCRIPTION=${AETHEUS_WEB_ANALYTICS_HOSTING_DESCRIPTION:-}
+      healthcheck:
+        # Serving the site, not merely listening: the deploy reads this index to check the published
+        # WASM, so anything less would report ready while the probe that follows still fails. Without
+        # this block `up --wait` returned as soon as the container ran, and run 2218 died on curl (7)
+        # against a front that had been up for less than a second.
+        test: ["CMD", "curl", "-sf", "http://127.0.0.1:8080/"]
+        interval: 10s
+        timeout: 5s
+        retries: 12
+        # The static host has no database to wait for, so it is ready far sooner than the backend.
+        start_period: 30s
+      mem_limit: ${FRONT_MEM_LIMIT:-256m}
+      restart: unless-stopped
+    container_name: ${APPNAME}-${ENV}-blue-front
+    ports:
+      - "127.0.0.1:${PORT_FRONT_BLUE:-10025}:8080"
+    depends_on:
+      back-blue:
+        condition: service_healthy
+    profiles: ["blue"]
+
+  front-green:
+    <<: *front-common
+    container_name: ${APPNAME}-${ENV}-green-front
+    ports:
+      - "127.0.0.1:${PORT_FRONT_GREEN:-10027}:8080"
+    depends_on:
+      back-green:
+        condition: service_healthy
+    profiles: ["green"]
+
+networks:
+  backend:
+    driver: bridge
+
+volumes:
+  db-data:
+    name: ${APPNAME}-${ENV}-db-data
+  git-repos:
+    name: ${APPNAME}-${ENV}-git-repos
+  dp-keys:
+    name: ${APPNAME}-${ENV}-dp-keys
+  artifacts:
+    name: ${APPNAME}-${ENV}-artifacts
+  packages:
+    name: ${APPNAME}-${ENV}-packages
+  logs:
+    name: ${APPNAME}-${ENV}-logs

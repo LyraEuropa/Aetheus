@@ -1,0 +1,178 @@
+@* SPDX-License-Identifier: EUPL-1.2 *@
+
+@if (_loading)
+{
+    <ZoneVeil />
+}
+else
+{
+    @* R-110: the tabs and their panel are separated by this stack's gap. *@
+    <OmniStack Class="@($"analysis-quality-workspace {(ShowsFindingsGrid ? "analysis-quality-findings" : string.Empty)}")">
+        <UrlSyncedTabs Slugs="@QualitySectionSlugs" RenderAllPanels="true"
+                       @bind-SelectedIndex="_qualitySectionIndex"
+                       Change="OnQualitySectionChangedAsync"
+                       class="analysis-workspace-tabs">
+            <Tabs>
+                <OmniTabsItem Key="overview" Title="@L["AnalysisOverview"]"><Icon><OmniIcon Name="@MaterialIconMap.Resolve(("insights"))" /></Icon></OmniTabsItem>
+                <OmniTabsItem Key="findings" Title="@CountedTabTitle.For(L["AnalysisFindings"], _summary.OpenCount)"><Icon><OmniIcon Name="@MaterialIconMap.Resolve(("policy"))" /></Icon></OmniTabsItem>
+                @* R-26: every fixed finding of the project, counted in the title. *@
+                <OmniTabsItem Key="fixed" Title="@CountedTabTitle.For(L["AnalysisFixedFindings"], _summary.FixedCount)"><Icon><OmniIcon Name="OmniIconName.ShieldCheck" /></Icon></OmniTabsItem>
+                @* R-14: the open CVE of the project, what feeds the watch and how fresh it is. *@
+                <OmniTabsItem Key="cve" Title="@L["CveWatchTab"]"><Icon><OmniIcon Name="OmniIconName.ShieldWarning" /></Icon></OmniTabsItem>
+            </Tabs>
+        </UrlSyncedTabs>
+
+        <OmniStack Class="analysis-workspace-panel" role="tabpanel">
+        @if (_qualitySectionIndex == 0)
+        {
+                @* R-25: the grade block of a run's Gate tab (AnalysisGradeBreakdown: plain rows, each with a
+                   "?" tooltip holding its whole detail) with the finding counts as tiles beside it, then the facts of the
+                   analysis as small tiles, each one a link or a button. *@
+                <OmniCard Class="analysis-run-gate-overview analysis-grade-overview omni-u-p-md">
+                    <OmniStack>
+                        <div class="analysis-run-gate-heading">
+                            <OmniIcon Name="OmniIconName.ShieldCheck" />
+                            <div>
+                                <OmniHeading Level="OmniHeadingLevel.H5" Class="omni-u-m-0">@L["Quality"]</OmniHeading>
+                            </div>
+                        </div>
+                        @if (_summary.Grade is null)
+                        {
+                            <OmniText Element="OmniTextElement.Span">@L["AnalysisGradeNotConfigured"]</OmniText>
+                        }
+                        else
+                        {
+                            @* R-29: the grade of the rows below is the build grade (latest finished graded run, lowered by the open
+                               findings); R-24: below A it says why. Beside it, the deployed grade: the sealed verdict of the deployed
+                               release (R-12, R-20), its sentence naming the release and run, or why there is no letter, and its reasons. *@
+                            @if (_summary.Grade.OverallGrade is null)
+                            {
+                                @* Recettes R-73, R-74: a grade is never "incomplete"; without any measure there is no letter yet. *@
+                                <OmniText Element="OmniTextElement.Span" data-testid="quality-grade-no-measure">@L["AnalysisGradeNoMeasure"]</OmniText>
+                            }
+                            else
+                            {
+                                <OmniText Element="OmniTextElement.Span" data-testid="quality-grade-build">@L["ProjectBuildGradeHelp"]</OmniText>
+                                @if (AnalysisGradeBreakdown.MissingMeasureCount(_summary.Grade) is > 0 and var missingMeasures)
+                                {
+                                    <OmniText Element="OmniTextElement.Span" data-testid="quality-grade-partial">@string.Format(L["AnalysisGradePartial"], missingMeasures)</OmniText>
+                                }
+                                <ProjectGradeCause Grade="@_summary.Grade.OverallGrade" ProjectId="@ProjectId" Reasons="@(_summary.Grade.Reasons ?? [])" />
+                            }
+                            @if (_summary.Grade.Qualification is { } qualification)
+                            {
+                                <OmniText Element="OmniTextElement.Span" data-testid="quality-grade-qualification">@ProjectGradeLabel.For(L, qualification)</OmniText>
+                                <ProjectGradeCause Grade="@qualification.Grade" ProjectId="@ProjectId" Reasons="@qualification.Reasons" />
+                            }
+                        }
+                    </OmniStack>
+                    <div class="@(_summary.Grade is not null && HasCountTiles ? "analysis-run-gate-layout" : "analysis-run-gate-layout analysis-run-gate-layout--figures-only")">
+                        <AnalysisGradeBreakdown Grade="@_summary.Grade" GateGrade="@_summary.Grade?.OverallGrade"
+                                                GateLabel="@L["AnalysisGlobalGrade"].Value" GateCriterion="@L["AnalysisProjectGradeCriterion"].Value"
+                                                CrapScore="@_complexity.LastOrDefault()?.Crap" />
+                        @* A count tile shows only when its count is at least one. *@
+                        @if (HasCountTiles)
+                        {
+                            <OmniTileGrid Columns="1" Gap="OmniSpacing.Small" Class="analysis-run-gate-metrics analysis-summary-row">
+                                @if (_summary.OpenCount > 0)
+                                {
+                                    <OmniStatTile Size="OmniControlSize.Large" WrapTitle="true" Value="@($"{_summary.OpenCount}")" Title="@L["AnalysisOpenFindings"]" OnClick="@(() => OpenFindingsAsync(status: AnalysisFindingStatus.Open))" data-quality-shortcut="open">
+                                        <Icon><OmniIcon Name="OmniIconName.Bug" /></Icon>
+                                    </OmniStatTile>
+                                }
+                                @if (_summary.NewCount > 0)
+                                {
+                                    <OmniStatTile Size="OmniControlSize.Large" WrapTitle="true" Value="@($"{_summary.NewCount}")" Title="@L["AnalysisNewFindings"]" OnClick="@(() => OpenFindingsAsync(isNew: true))" data-quality-shortcut="new">
+                                        <Icon><OmniIcon Name="OmniIconName.Sparkle" /></Icon>
+                                    </OmniStatTile>
+                                }
+                                @if (_summary.CriticalCount > 0)
+                                {
+                                    <OmniStatTile Size="OmniControlSize.Large" WrapTitle="true" Class="analysis-critical" Value="@($"{_summary.CriticalCount}")" Title="@L["Critical"]" OnClick="@(() => OpenFindingsAsync(status: AnalysisFindingStatus.Open, severity: AnalysisSeverity.Critical))" data-quality-shortcut="critical">
+                                        <Icon><OmniIcon Name="OmniIconName.ShieldWarning" /></Icon>
+                                    </OmniStatTile>
+                                }
+                                @if (_summary.HighCount > 0)
+                                {
+                                    <OmniStatTile Size="OmniControlSize.Large" WrapTitle="true" Class="analysis-high" Value="@($"{_summary.HighCount}")" Title="@L["High"]" OnClick="@(() => OpenFindingsAsync(status: AnalysisFindingStatus.Open, severity: AnalysisSeverity.High))" data-quality-shortcut="high">
+                                        <Icon><OmniIcon Name="OmniIconName.Warning" /></Icon>
+                                    </OmniStatTile>
+                                }
+                            </OmniTileGrid>
+                        }
+                    </div>
+
+                    @* The facts of the analysis, in the tile size of a run's overview but smaller. A tile that leads
+                       somewhere is itself the link or the button; one without a known target stays a plain tile. *@
+                    <OmniTileGrid Columns="6" MinColumnWidth="@QualityTileMinColumnWidth" Gap="OmniSpacing.Small" Class="analysis-grade-meta-tiles">
+                        <OmniStatTile Value="@(ShortHash(_summary.Grade?.CommitHash) ?? L["NotAvailable"])" Title="@L["Commit"]" Href="@CommitTileHref">
+                            <Icon><OmniIcon Name="OmniIconName.GitCommit" /></Icon>
+                        </OmniStatTile>
+                        <OmniStatTile Value="@(_summary.Grade?.EvaluatedAt?.ToString("g") ?? L["NotAvailable"])" Title="@L["Date"]" Href="@CommitTileHref">
+                            <Icon><OmniIcon Name="OmniIconName.CalendarBlank" /></Icon>
+                        </OmniStatTile>
+                        @if (_summary.LastAnalysisRunId is { } lastRunId)
+                        {
+                            <OmniStatTile Value="@($"#{_summary.LastAnalysisRunNumber}")" Title="@L["LastRun"]" Href="@($"/pipelines/runs/{lastRunId}")">
+                                <Icon><OmniIcon Name="OmniIconName.Play" /></Icon>
+                            </OmniStatTile>
+                        }
+                        @if (_summary.LatestReleaseId is { } latestReleaseId)
+                        {
+                            <OmniStatTile Value="@LatestReleaseText" Title="@L["LatestRelease"]" Href="@($"/releases/{latestReleaseId}")">
+                                <Icon><OmniIcon Name="OmniIconName.Package" /></Icon>
+                            </OmniStatTile>
+                        }
+                        @* R-26: the fixed findings have their own tab. *@
+                        @if (_summary.FixedCount > 0)
+                        {
+                            <OmniStatTile Value="@($"{_summary.FixedCount}")" Title="@L["Fixed"]" OnClick="@(() => SelectQualitySection(FixedSectionIndex))" data-quality-shortcut="fixed">
+                                <Icon><OmniIcon Name="OmniIconName.ShieldCheck" /></Icon>
+                            </OmniStatTile>
+                        }
+                        <OmniStatTile Class="analysis-summary-static" Value="@LastAnalysisText" Title="@L["AnalysisLastRun"]" OnClick="@(() => OpenFindingsAsync(status: AnalysisFindingStatus.Open))">
+                            <Icon><OmniIcon Name="OmniIconName.Timer" /></Icon>
+                        </OmniStatTile>
+                    </OmniTileGrid>
+                </OmniCard>
+
+                @if (!HasAny)
+                {
+                    <EmptyState Icon="insights" Title="@L["NoQualityData"]" Description="@L["NoQualityDataDescription"]" />
+                }
+                else
+                {
+                    @* R-3: the trend charts are OE cards of one OmniTileGrid (same width, same height). *@
+                    <OmniTileGrid Columns="@(ChartLargeSpan == 12 ? 1 : 2)" Gap="OmniSpacing.Large">
+                        @if (_tests.Count >= 2)
+                        {
+                            <OmniCard>
+                                <OmniText Element="OmniTextElement.Strong">@L["TestTrend"]</OmniText>
+                                <OmniChart Label="@L["TestTrend"]" AspectRatio="@ChartAspectRatio"><OmniLineSeries Data="@TestPassedPoints" Title="@L["Passed"]" ColorIndex="2" /><OmniLineSeries Data="@TestFailedPoints" Title="@L["Failed"]" ColorIndex="3" /><OmniCategoryAxis Labels="@OmniChartData.Labels(TestPassedPoints)" /><OmniLegend Items="@(new[] { L["Passed"].Value, L["Failed"].Value })" /></OmniChart>
+                            </OmniCard>
+                        }
+                        @if (_complexity.Count >= 2)
+                        {
+                            <OmniCard>
+                                <OmniText Element="OmniTextElement.Strong">@L["ComplexityTrend"]</OmniText>
+                                <OmniChart Label="@L["ComplexityTrend"]" AspectRatio="@ChartAspectRatio"><OmniLineSeries Data="@ComplexityCrapPoints" Title="@L["Crap"]" ColorIndex="3" /><OmniLineSeries Data="@ComplexityAveragePoints" Title="@L["AvgCyclomatic"]" ColorIndex="0" /><OmniCategoryAxis Labels="@OmniChartData.Labels(ComplexityCrapPoints)" /><OmniLegend Items="@(new[] { L["Crap"].Value, L["AvgCyclomatic"].Value })" /></OmniChart>
+                            </OmniCard>
+                        }
+                    </OmniTileGrid>
+                }
+                @* PLAN-007 (R-9): the automatic dependency updates of the project, with the runs on their branches. *@
+                <ProjectDependencyUpdatesPanel ProjectId="@ProjectId" />
+        }
+        else if (_qualitySectionIndex == CveSectionIndex)
+        {
+                <ProjectCveWatchPanel ProjectId="@ProjectId" />
+        }
+        else
+        {
+                @* The Findings and Fixed tabs are one shared findings grid (R-26, R-12), keyed by the tab so each
+                   starts from its own rows. *@
+                <ProjectFindingsGrid @key="_qualitySectionIndex" @ref="_findingsGrid" ProjectId="@ProjectId" Fixed="@OnFixedTab" Defaults="@_findingDefaults" />
+        }
+        </OmniStack>
+    </OmniStack>
+}

@@ -1,0 +1,39 @@
+@* SPDX-License-Identifier: EUPL-1.2 *@
+@* The dashboard's projects table, shared by the home tile and the enlarged page (Large), so both always show
+   the same columns. *@
+<AetheusDataGrid @ref="_grid" ExportName="@L["Projects"]" Data="@_rows" TItem="ProjectDto" PageSize="@(Large ? DashboardServersGrid.LargePageSize : 20)" Virtualize="@(Large || (_rows?.Count ?? 0) > 20)" FullHeight="@Large"
+    IsLoading="@IsLoading"
+    EmptyText="@L["NoRecords"]" RowClick="@(project => Nav.NavigateTo($"/projects/{project.Id}"))"
+    class="dashboard-clickable-grid dashboard-projects-grid">
+    <EmptyTemplate>
+        <EmptyState Icon="folder" Title="@L["EmptyDashboardProjects"]" />
+    </EmptyTemplate>
+    <Columns>
+        <OmniDataGridColumn Class="omni-data-grid__cell--text" Frozen="true" TItem="ProjectDto" Property="Name" Title="@L["Name"]" Filterable="true" >
+            <Template Context="project">
+                <span @onclick:stopPropagation="true" @onkeydown:stopPropagation="true">
+                    <OmniLink Href="@($"/projects/{project.Id}")">@project.Name</OmniLink>
+                </span>
+            </Template>
+        </OmniDataGridColumn>
+        <OmniDataGridColumn TItem="ProjectDto" Property="Description" Truncate="true" Title="@L["Description"]" MinWidth="6rem" Filterable="true" />
+        <OmniDataGridColumn TItem="ProjectDto" Title="@L["Version"]" Width="13rem" MinWidth="8rem">
+            <Template Context="project">
+                <ProjectVersionCell Project="@project" Compact="true" />
+            </Template>
+        </OmniDataGridColumn>
+        @* The project's latest grade: the deployed release's, else the newest candidate's, else the build (quality) grade. A
+           project with none shows an empty cell, never a placeholder letter. The tooltip names which grade it is. *@
+        <OmniDataGridColumn TItem="ProjectDto" Property="LatestGrade" Title="@L["AnalysisGrade"]" Width="6rem" MinWidth="5rem">
+            <Template Context="project">
+                @if (project.LatestGrade is { } grade)
+                {
+                    <span data-testid="project-latest-grade" data-grade-source="@project.LatestGradeSource">
+                        <GradeBadge Value="@grade" Title="@GradeSourceLabel(project.LatestGradeSource)" />
+                    </span>
+                }
+            </Template>
+        </OmniDataGridColumn>
+        <OmniDataGridColumn TItem="ProjectDto" Property="PipelineCount" Title="@L["Pipelines"]" Width="6.5rem" Filterable="true" FilterType="OmniDataGridColumnFilterType.Number" FilterOperators="@GridFilterText.NumberOperators" />
+    </Columns>
+</AetheusDataGrid>

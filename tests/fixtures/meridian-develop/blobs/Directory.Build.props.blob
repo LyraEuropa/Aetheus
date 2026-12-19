@@ -1,0 +1,27 @@
+<Project>
+  <!-- The kit's GEN001 to GEN008 convention analyzers live in the OmniEurope.Blazor clone
+       (eng/OmniEurope.Analyzers) and are not shipped in its package, so they are referenced as an
+       analyzer project, the way Meridian.Front already references OE0001: OutputItemType="Analyzer",
+       ReferenceOutputAssembly="false". The clone beside this repository wins; from a worktree it is
+       out of reach by relative path, so the default falls back to its usual absolute location
+       (override with -p:OmniEuropeAnalyzersProject=... or an environment variable of that name).
+       Without any clone the analyzers are simply absent, as OE0001 is. Test and E2E projects are
+       not held to the production conventions. Severities live in .editorconfig. -->
+  <PropertyGroup>
+    <OmniEuropeAnalyzersProject Condition="'$(OmniEuropeAnalyzersProject)' == ''">$(MSBuildThisFileDirectory)../OmniEurope/OmniEurope.Blazor/eng/OmniEurope.Analyzers/OmniEurope.Analyzers.csproj</OmniEuropeAnalyzersProject>
+    <OmniEuropeAnalyzersProject Condition="!Exists('$(OmniEuropeAnalyzersProject)')">../OmniEurope/OmniEurope.Blazor/eng/OmniEurope.Analyzers/OmniEurope.Analyzers.csproj</OmniEuropeAnalyzersProject>
+    <MeridianWireGenAnalyzers Condition="!$(MSBuildProjectName.EndsWith('.Tests')) And !$(MSBuildProjectName.EndsWith('.E2E')) And Exists('$(OmniEuropeAnalyzersProject)')">true</MeridianWireGenAnalyzers>
+  </PropertyGroup>
+
+  <!-- .editorconfig cannot change the severity of a diagnostic reported on an additional file, which is
+       how GEN004 sees the .razor files, so every GEN rule is also promoted here. -->
+  <PropertyGroup Condition="'$(MeridianWireGenAnalyzers)' == 'true'">
+    <WarningsAsErrors>$(WarningsAsErrors);GEN001;GEN002;GEN003;GEN004;GEN005;GEN006;GEN007;GEN008</WarningsAsErrors>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(MeridianWireGenAnalyzers)' == 'true'">
+    <ProjectReference Include="$(OmniEuropeAnalyzersProject)" OutputItemType="Analyzer" ReferenceOutputAssembly="false" PrivateAssets="all" />
+    <!-- GEN004 (no inline @code) reads the .razor files as additional files. -->
+    <AdditionalFiles Include="**\*.razor" Exclude="bin\**;obj\**" />
+  </ItemGroup>
+</Project>

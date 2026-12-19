@@ -1,0 +1,45 @@
+@* SPDX-License-Identifier: EUPL-1.2 *@
+@* The pipeline and the run that created the release, inside the Source card. When the creator was
+   never recorded, the last run that recorded the release is shown under its own label, never
+   passed off as the creator. *@
+@if (Provenance?.CreatedBy is { } creator)
+{
+    <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Large" Align="OmniAlignment.Center" Justify="OmniJustification.Between" Class="detail-row">
+        <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-text-muted"><OmniIcon Name="OmniIconName.Path" Class="run-tile-icon" /> @L["ReleaseCreatedByPipeline"]</OmniText>
+        <a href="/pipelines/@creator.PipelineId" class="detail-value-link">@creator.PipelineName</a>
+    </OmniStack>
+    <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Large" Align="OmniAlignment.Center" Justify="OmniJustification.Between" Class="detail-row">
+        <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-text-muted"><OmniIcon Name="OmniIconName.Play" Class="run-tile-icon" /> @L["ReleaseCreatedByRun"]</OmniText>
+        <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Small" Align="OmniAlignment.Center">
+            <a href="/pipelines/runs/@creator.RunId" class="detail-value-link">#@creator.BuildNumber</a>
+            <PipelineRunStatusBadge Status="creator.Status" />
+        </OmniStack>
+    </OmniStack>
+}
+else
+{
+    <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Large" Align="OmniAlignment.Center" Justify="OmniJustification.Between" Class="detail-row">
+        <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-text-muted"><OmniIcon Name="OmniIconName.Path" Class="run-tile-icon" /> @L["ReleaseCreatedBy"]</OmniText>
+        <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="omni-u-text-muted" title="@L["ReleaseCreatorNotRecordedHelp"]">@L["ReleaseCreatorNotRecorded"]</OmniText>
+    </OmniStack>
+    @if (LastRecordedRunId is { } lastRunId)
+    {
+        <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Large" Align="OmniAlignment.Center" Justify="OmniJustification.Between" Class="detail-row">
+            <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-text-muted" title="@L["ReleaseLastRecordedByHelp"]"><OmniIcon Name="OmniIconName.Play" Class="run-tile-icon" /> @L["ReleaseLastRecordedBy"]</OmniText>
+            <a href="/pipelines/runs/@lastRunId" class="detail-value-link">@PipelineRunPresentation.Label(L["PipelineRun"].Value, Provenance?.LastRecordedBy?.BuildNumber)</a>
+        </OmniStack>
+    }
+}
+@if (Provenance is not null)
+{
+    @foreach (var run in Provenance.BuildRuns)
+    {
+        <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Large" Align="OmniAlignment.Center" Justify="OmniJustification.Between" Class="detail-row">
+            <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-text-muted" title="@L["ReleaseDeliverablesBuiltByHelp"]"><OmniIcon Name="OmniIconName.Wrench" Class="run-tile-icon" /> @L["ReleaseDeliverablesBuiltBy"]</OmniText>
+            <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Small" Align="OmniAlignment.Center">
+                <a href="/pipelines/@run.PipelineId" class="detail-value-link">@run.PipelineName</a>
+                <a href="/pipelines/runs/@run.RunId" class="detail-value-link">#@run.BuildNumber</a>
+            </OmniStack>
+        </OmniStack>
+    }
+}

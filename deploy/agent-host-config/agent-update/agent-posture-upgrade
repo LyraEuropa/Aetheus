@@ -1,0 +1,246 @@
+#!/bin/sh
+set -eu
+
+request_file="/var/lib/aetheus-agent/.agent-posture-upgrade-request"
+running_file="/var/lib/aetheus-agent/.agent-posture-upgrade-running"
+failed_request_file="/var/lib/aetheus-agent/.agent-posture-upgrade-failed-request"
+result_file="/var/lib/aetheus-agent/.agent-posture-upgrade-result"
+server_url_file="/etc/aetheus-agent-update-url"
+posture_file="/etc/aetheus-agent-posture-version"
+install_dir="/opt/aetheus-agent"
+work_dir="/var/lib/aetheus-agent"
+upgrade_dir=""
+rollback_ready=0
+outcome="failed"
+phase="claim"
+target_version="unknown"
+target_sha="unknown"
+target_commit="unknown"
+enable_capabilities=""
+enable_patch_manage=0
+enable_package_manage=0
+enable_service_enable=0
+enable_cron_manage=0
+enable_rkhunter_manage=0
+enable_apache_manage=0
+enable_certbot_manage=0
+enable_portsentry_manage=0
+enable_firewall_manage=0
+enable_mail_setup=0
+enable_teamspeak_setup=0
+
+write_result() {
+    result_tmp="$result_file.tmp.$$"
+    printf '%s\t%s\t%s\t%s\t%s\t%s\n' \
+        "$outcome" "$target_version" "$target_sha" "$target_commit" "$phase" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+        > "$result_tmp"
+    chown root:root "$result_tmp"
+    chmod 644 "$result_tmp"
+    mv -f -- "$result_tmp" "$result_file"
+}
+
+restore_previous_agent() {
+    [ "$rollback_ready" -eq 1 ] || return 0
+    find "$install_dir" -mindepth 1 -maxdepth 1 ! -name appsettings.json \
+        -exec rm -rf -- {} +
+    cp -a "$rollback"/. "$install_dir"/
+    # Same ownership as the installer's own_install_dir: the installer and its templates keep the owner
+    # cp -a restored (root's on a hardened host), the folder stays root's, group-writable and sticky.
+    find "$install_dir" -mindepth 1 -maxdepth 1 ! -name install-agent-linux.sh ! -name agent-host-config \
+        -exec chown -R aetheus-agent:aetheus-agent {} +
+    chown root:aetheus-agent "$install_dir"
+    chmod 1775 "$install_dir"
+    # The restored agent expects the posture version it was installed with: leaving the version the failed
+    # install wrote would make an older agent refuse every later UI update.
+    if [ -f "$upgrade_dir/posture.previous" ]; then
+        cp -f -- "$upgrade_dir/posture.previous" "$posture_file"
+        chown root:root "$posture_file"
+        chmod 644 "$posture_file"
+    elif [ -f "$upgrade_dir/posture.absent" ]; then
+        rm -f -- "$posture_file"
+    fi
+    rm -f -- "$work_dir/.agent-update-pending"
+    systemctl daemon-reload
+    systemctl start aetheus-agent
+}
+
+cleanup() {
+    [ -z "$upgrade_dir" ] || rm -rf -- "$upgrade_dir"
+}
+
+finish() {
+    exit_code="$?"
+    trap - EXIT HUP INT TERM
+    if [ "$outcome" != success ]; then
+        restore_previous_agent || true
+        if [ -f "$running_file" ]; then
+            mv -f -- "$running_file" "$failed_request_file"
+        fi
+        write_result || true
+    fi
+    cleanup
+    exit "$exit_code"
+}
+
+# Whether $1 is one plain URL the root update supervisor may download from: HTTPS, or plain HTTP only to
+# this host's loopback (http://localhost, http://127.0.0.1 or http://[::1], then an optional :port and an
+# optional /path, nothing else: http://localhost.evil.com or http://127.0.0.1.nip.io is another host).
+# The same function, word for word, is in install-agent-linux.sh and agent-posture-upgrade (test-enforced).
+update_server_url_valid() {
+    case "$1" in
+        *[!]A-Za-z0-9.:/_~%[-]*) return 1 ;;
+        https://?*) return 0 ;;
+        http://*) ;;
+        *) return 1 ;;
+    esac
+    _usuv_rest="${1#http://}"
+    case "$_usuv_rest" in
+        localhost|localhost[:/]*) _usuv_rest="${_usuv_rest#localhost}" ;;
+        127.0.0.1|127.0.0.1[:/]*) _usuv_rest="${_usuv_rest#127.0.0.1}" ;;
+        "[::1]"|"[::1]"[:/]*) _usuv_rest="${_usuv_rest#"[::1]"}" ;;
+        *) return 1 ;;
+    esac
+    case "$_usuv_rest" in
+        :*)
+            _usuv_rest="${_usuv_rest#:}"
+            _usuv_port="${_usuv_rest%%/*}"
+            case "$_usuv_port" in ''|*[!0-9]*) return 1 ;; esac
+            _usuv_rest="${_usuv_rest#"$_usuv_port"}"
+            ;;
+    esac
+    case "$_usuv_rest" in ''|/*) return 0 ;; esac
+    return 1
+}
+
+# Whether $1 is a strict release version: MAJOR.MINOR.PATCH digits, then an optional -suffix of
+# [0-9A-Za-z.-] with no '..'. It goes into the download path, so no '/' and no '..' may reach it: a
+# request cannot make root fetch another file the server serves.
+release_version_valid() {
+    _rvv_core="${1%%-*}"
+    _rvv_suffix="${1#"$_rvv_core"}"
+    case "$_rvv_core" in ''|*[!0-9.]*|.*|*.|*..*) return 1 ;; esac
+    [ "$(printf '%s' "$_rvv_core" | tr -cd .)" = ".." ] || return 1
+    case "$_rvv_suffix" in
+        '') return 0 ;;
+        -|*[!0-9A-Za-z.-]*|*..*) return 1 ;;
+    esac
+    return 0
+}
+
+[ -f "$request_file" ] || exit 0
+trap finish EXIT HUP INT TERM
+[ ! -e "$running_file" ] || exit 9
+mv -- "$request_file" "$running_file"
+
+tab="$(printf '\t')"
+IFS="$tab" read -r target_version archive_name archive_size target_sha target_commit enable_capabilities extra < "$running_file"
+release_version_valid "$target_version" || { phase="invalid-version"; exit 10; }
+[ "$archive_name" = "aetheus-agent-linux-x64-v$target_version.tar.gz" ] || { phase="invalid-archive-name"; exit 11; }
+case "$archive_size" in ''|*[!0-9]*) phase="invalid-archive-size"; exit 12 ;; esac
+[ "$archive_size" -gt 0 ] || { phase="invalid-archive-size"; exit 12; }
+[ "${#target_sha}" -eq 64 ] || { phase="invalid-archive-sha"; exit 13; }
+case "$target_sha" in *[!0-9a-fA-F]*) phase="invalid-archive-sha"; exit 13 ;; esac
+case "${#target_commit}" in 40|64) ;; *) phase="invalid-commit"; exit 14 ;; esac
+case "$target_commit" in *[!0-9a-fA-F]*) phase="invalid-commit"; exit 14 ;; esac
+[ -z "${extra:-}" ] || { phase="invalid-request-fields"; exit 15; }
+
+# Optional sixth field (R3-58, ADR-051): the capabilities the UI asked this update to grant. It is a
+# closed whitelist of fixed tokens, each mapped to one fixed installer flag below. The field is never
+# interpolated into a command, and any other token fails the whole update before it touches the host.
+case "${enable_capabilities:-}" in
+    *[!a-z,-]*|,*|*,|*,,*) phase="invalid-capabilities"; exit 20 ;;
+esac
+if [ -n "${enable_capabilities:-}" ]; then
+    old_ifs="$IFS"
+    IFS=','
+    for capability in $enable_capabilities; do
+        case "$capability" in
+            patch-manage) enable_patch_manage=1 ;;
+            package-manage) enable_package_manage=1 ;;
+            service-enable) enable_service_enable=1 ;;
+            cron-manage) enable_cron_manage=1 ;;
+            rkhunter-manage) enable_rkhunter_manage=1 ;;
+            apache-manage) enable_apache_manage=1 ;;
+            certbot-manage) enable_certbot_manage=1 ;;
+            portsentry-manage) enable_portsentry_manage=1 ;;
+            firewall-manage) enable_firewall_manage=1 ;;
+            mail-setup) enable_mail_setup=1 ;;
+            teamspeak-setup) enable_teamspeak_setup=1 ;;
+            *) IFS="$old_ifs"; phase="invalid-capabilities"; exit 20 ;;
+        esac
+    done
+    IFS="$old_ifs"
+fi
+
+# Let the running agent publish the handoff result before this root-owned unit replaces it.
+sleep 5
+# The download URL is trusted only from the file root pinned at install time: present, a regular file,
+# owned by root and writable by nobody else. The agent can write appsettings.json and the request, never
+# this file, so it cannot point this root unit at another server.
+if [ ! -f "$server_url_file" ] || [ -L "$server_url_file" ] \
+    || [ -n "$(find "$server_url_file" -maxdepth 0 \( ! -user 0 -o -perm -g+w -o -perm -o+w \) -print)" ]; then
+    phase="untrusted-server-url"; exit 21
+fi
+server_url="$(head -n 1 "$server_url_file" | tr -d '\r\n')"
+update_server_url_valid "$server_url" || { phase="invalid-server-url"; exit 16; }
+# HTTPS end to end: neither the URL nor any redirect may use another protocol. Plain HTTP is allowed
+# only for the first request to this host's own loopback (a development back), never after a redirect.
+case "$server_url" in
+    https://*) download_protocol="=https" ;;
+    *) download_protocol="=http" ;;
+esac
+
+upgrade_dir="$(mktemp -d /var/tmp/aetheus-agent-upgrade.XXXXXX)"
+archive="$upgrade_dir/agent.tar.gz"
+payload="$upgrade_dir/payload"
+rollback="$upgrade_dir/rollback"
+mkdir -p "$payload" "$rollback"
+
+phase="download"
+curl -fSL --proto "$download_protocol" --proto-redir =https --retry 5 --retry-all-errors --retry-delay 2 --connect-timeout 15 --max-time 300 \
+    "$server_url/downloads/releases/$target_version/$archive_name" -o "$archive"
+[ "$(stat -c %s "$archive")" = "$archive_size" ] || { phase="size-mismatch"; exit 17; }
+[ "$(sha256sum "$archive" | cut -d ' ' -f1)" = "$(printf '%s' "$target_sha" | tr 'A-F' 'a-f')" ] \
+    || { phase="sha256-mismatch"; exit 18; }
+if tar -tzf "$archive" | grep -Eq '(^/|(^|/)\.\.(/|$))'; then
+    phase="unsafe-archive"; exit 19
+fi
+phase="extract"
+tar -xzf "$archive" -C "$payload"
+test -f "$payload/install-agent-linux.sh"
+test -f "$payload/Aetheus.Agent.Linux.dll" || test -f "$payload/Aetheus.Agent.Linux"
+
+# Preserve a last-known-good binary tree independently from the agent-owned staging area.
+find "$install_dir" -mindepth 1 -maxdepth 1 ! -name appsettings.json \
+    -exec cp -a {} "$rollback/" \;
+if [ -f "$posture_file" ]; then
+    cp -p -- "$posture_file" "$upgrade_dir/posture.previous"
+else
+    : > "$upgrade_dir/posture.absent"
+fi
+rollback_ready=1
+
+phase="install"
+# Each accepted token adds its one literal installer flag (R1-5, ADR-055); nothing from the request
+# reaches the argv.
+set -- --upgrade --yes
+[ "$enable_patch_manage" -eq 0 ] || set -- "$@" --enable-patch-manage
+[ "$enable_package_manage" -eq 0 ] || set -- "$@" --enable-package-manage
+[ "$enable_service_enable" -eq 0 ] || set -- "$@" --enable-service-enable
+[ "$enable_cron_manage" -eq 0 ] || set -- "$@" --enable-cron-manage
+[ "$enable_rkhunter_manage" -eq 0 ] || set -- "$@" --enable-rkhunter-manage
+[ "$enable_apache_manage" -eq 0 ] || set -- "$@" --enable-apache-manage
+[ "$enable_certbot_manage" -eq 0 ] || set -- "$@" --enable-certbot-manage
+[ "$enable_portsentry_manage" -eq 0 ] || set -- "$@" --enable-portsentry-manage
+[ "$enable_firewall_manage" -eq 0 ] || set -- "$@" --enable-firewall-manage
+[ "$enable_mail_setup" -eq 0 ] || set -- "$@" --enable-mail-setup
+[ "$enable_teamspeak_setup" -eq 0 ] || set -- "$@" --enable-teamspeak-setup
+sh "$payload/install-agent-linux.sh" "$@"
+phase="service-health"
+systemctl is-active --quiet aetheus-agent
+outcome="success"
+phase="complete"
+write_result
+rm -f -- "$running_file" "$failed_request_file"
+rollback_ready=0
+exit 0

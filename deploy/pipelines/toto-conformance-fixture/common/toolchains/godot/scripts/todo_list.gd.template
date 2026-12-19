@@ -1,0 +1,26 @@
+class_name TodoList
+extends RefCounted
+## An ordered list of valid todo titles.
+
+var _titles: Array[String] = []
+
+
+func add(raw: String) -> bool:
+	if not TodoTitle.is_valid(raw):
+		return false
+	_titles.append(TodoTitle.normalize(raw))
+	return true
+
+
+func count() -> int:
+	return _titles.size()
+
+
+func describe() -> String:
+	match _titles.size():
+		0:
+			return "empty"
+		1:
+			return "one todo"
+		_:
+			return "%d todos" % _titles.size()

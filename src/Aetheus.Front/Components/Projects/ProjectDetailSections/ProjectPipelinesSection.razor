@@ -1,0 +1,26 @@
+@* SPDX-License-Identifier: EUPL-1.2 *@
+@implements IDisposable
+@if (Pipelines is null)
+{
+    <ZoneVeil />
+}
+else
+{
+    @* Recette R-124: the New button lives in the project header now (the pipelines list adds it to
+       the layout's actions), so the section no longer spends a row of its own on it. *@
+    @* Recette R1-28: what would make a run of these pipelines fail, above them. Recette R3-68: the verdict is
+       read before the list is drawn, so the banners are part of the first render and the grid does not jump.
+       The wait is bounded (ReadinessWait): a verdict that is slow or never answers does not keep the list on its
+       loader, the banners then join it when they arrive. *@
+    <Aetheus.Front.Components.Pipelines.ProjectPipelinesReadiness ProjectId="@ProjectId" Loaded="@OnReadinessLoaded" />
+    @if (_listShown)
+    {
+        @* R-11: the pipelines of the external repository, imported read-only (nothing drawn without one). *@
+        <Aetheus.Front.Components.Pipelines.ExternalPipelinesPanel ProjectId="@ProjectId" />
+        <PipelinesList ProjectId="ProjectId" />
+    }
+    else
+    {
+        <ZoneVeil />
+    }
+}

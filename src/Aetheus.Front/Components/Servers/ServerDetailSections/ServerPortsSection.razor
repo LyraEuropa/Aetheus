@@ -1,0 +1,129 @@
+@* SPDX-License-Identifier: EUPL-1.2 *@
+@using Microsoft.AspNetCore.Components.Sections
+@inject GridExportContext ExportContext
+@* The port registry is compared with observed listeners; discrepancies are shown without automatic
+   correction. *@
+
+@* Recette R-109 (rule 1 of R-30): the scan, the page's main action, sits in the page header on the title line. *@
+<SectionContent SectionName="@PageHeaderActions.SectionName">
+    <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@ObserveAsync" Disabled="@(!CanScan)" Class="@(ScanBusy ? "btn-busy" : null)" Busy="@(ScanBusy)" title="@ScanTooltip" Label="@L["PortScanRefresh"]"><Icon><OmniIcon Name="OmniIconName.Refresh" /></Icon><ChildContent><span>@L["PortScanRefresh"]</span></ChildContent></OmniButton>
+</SectionContent>
+
+<OmniStack Orientation="OmniOrientation.Vertical" Gap="OmniSpacing.Large">
+    <ServerTaskFollower @ref="_follower" AdoptedTitle="@AdoptedTitle" ServerId="@ServerId" NamePrefix="@ServerTaskNames.PortObservation" />
+    <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Small" Align="OmniAlignment.Center">
+        <OmniIcon Name="OmniIconName.Graph" />
+        <div class="flex-spacer"></div>
+        <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="omni-u-m-0">@ScanCaption</OmniText>
+    </OmniStack>
+
+    <OmniText Element="OmniTextElement.Paragraph">@L["PortRegistryHint"]</OmniText>
+
+    @if (_scanError is not null)
+    {
+        <OmniAlert Severity="OmniSeverity.Warning">@_scanError</OmniAlert>
+    }
+
+    @if (CanWrite)
+    {
+        @* R-22: the reservation, allocation and range form is folded by default so the registry grid is not pushed
+           below the fold of a phone (OEAPP-08/09); it stays open after an error. *@
+        <OmniFieldset Collapsible="true" @bind-Expanded="_formExpanded" Class="port-registry-form">
+        <Legend>@L["PortFormTitle"]</Legend>
+        <ChildContent>
+        <OmniCard>
+            <OmniTemplateForm TModel="NewReservationModel" Model="@_form" OnValidSubmit="@((EditContext context) => AddAsync((NewReservationModel)context.Model))">
+                <OmniDataAnnotationsValidator Localizer="@L" />
+                <OmniRow Gap="OmniSpacing.Large" Align="OmniAlignment.End">
+                    <OmniFormField For="oe-pages-servers-serverdetailsections-serverportssection-numeric-1"><LabelContent>@L["Port"]</LabelContent><ChildContent><OmniNumeric TValue="int" @bind-Value="_form.Port" Minimum="1" Maximum="65535" Id="oe-pages-servers-serverdetailsections-serverportssection-numeric-1" /></ChildContent></OmniFormField>
+                    <OmniFormField For="oe-pages-servers-serverdetailsections-serverportssection-2"><LabelContent>@L["PortHolder"]</LabelContent><ChildContent>
+                        <OmniTextBox @bind-Value="_form.OwnerLabel" maxlength="@PortRegistryLimits.MaxOwnerLabelLength" Id="oe-pages-servers-serverdetailsections-serverportssection-2" />
+                    </ChildContent></OmniFormField>
+                    <OmniFormField Label="@L["PortLinkedProject"]" For="oe-formfield-pages-servers-serverdetailsections-serverportssection-1">
+                        <OmniDropDown Id="oe-formfield-pages-servers-serverdetailsections-serverportssection-1" TValue="int?" @bind-Value="_form.ProjectId" Options="@(_projects.ToOptions(item => (int?)item.Id, item => item.Name))" AllowEmpty="true"
+                            Placeholder="@L["PortNoProject"]" />
+                    </OmniFormField>
+                    <OmniButton Variant="OmniButtonVariant.Primary" ButtonType="OmniButtonType.Submit" Class="@(_busy ? "btn-busy" : null)" Busy="@(_busy)"><Icon><OmniIcon Name="OmniIconName.Add" /></Icon><ChildContent><span>@L["Add"]</span></ChildContent></OmniButton>
+                    @* Allocation reuses the same holder and project: asking twice for the same two
+                       facts, once to reserve a chosen port and once to be handed free ones, would be
+                       two forms for one intent. *@
+                    <OmniFormField For="oe-pages-servers-serverdetailsections-serverportssection-numeric-2"><LabelContent>@L["PortAllocateCount"]</LabelContent><ChildContent><OmniNumeric TValue="int" @bind-Value="_form.AllocateCount" Minimum="1"
+                            Maximum="@PortRegistryLimits.MaxPortsPerAllocation" Id="oe-pages-servers-serverdetailsections-serverportssection-numeric-2" /></ChildContent></OmniFormField>
+                    @* STD-BTN detection 11: Add visible, the other actions in the menu (Allocate, beside its count). *@
+                    <OmniOverflowMenu Label="@L["MoreActions"]">
+                        <OmniMenuItem OnClick="@AllocateAsync" Disabled="@_busy"><Icon><OmniIcon Name="OmniIconName.Archive" /></Icon><ChildContent>@L["PortAllocate"]</ChildContent></OmniMenuItem>
+                    </OmniOverflowMenu>
+                </OmniRow>
+            </OmniTemplateForm>
+            @if (_addError is not null)
+            {
+                <OmniAlert Severity="OmniSeverity.Danger">@_addError</OmniAlert>
+            }
+
+            <OmniRow Gap="OmniSpacing.Large" Align="OmniAlignment.End" Class="omni-u-mt-md">
+                <OmniFormField For="oe-pages-servers-serverdetailsections-serverportssection-numeric-3"><LabelContent>@L["PortRangeFrom"]</LabelContent><ChildContent><OmniNumeric TValue="int" @bind-Value="_rangeFrom" Minimum="1024" Maximum="65535" Id="oe-pages-servers-serverdetailsections-serverportssection-numeric-3" /></ChildContent></OmniFormField>
+                <OmniFormField For="oe-pages-servers-serverdetailsections-serverportssection-numeric-4"><LabelContent>@L["PortRangeTo"]</LabelContent><ChildContent><OmniNumeric TValue="int" @bind-Value="_rangeTo" Minimum="1024" Maximum="65535" Id="oe-pages-servers-serverdetailsections-serverportssection-numeric-4" /></ChildContent></OmniFormField>
+                <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@SaveRangeAsync" Class="@(_busy ? "btn-busy" : null)" Busy="@(_busy)"><Icon><OmniIcon Name="OmniIconName.Save" /></Icon><ChildContent><span>@L["Save"]</span></ChildContent></OmniButton>
+                <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="omni-u-m-0">@RangeCaption</OmniText>
+            </OmniRow>
+        </OmniCard>
+        </ChildContent>
+        </OmniFieldset>
+    }
+    else
+    {
+        <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted">@L["PortRegistryReadOnlyHint"]</OmniText>
+    }
+
+    @if (_loading)
+    {
+        <ZoneVeil />
+    }
+    else
+    {
+        <OmniDataGrid @ref="_grid" ExportTitle="@ExportContext.Title(L["Ports"])" ExportFields="@ExportContext.Fields()" FillAvailableHeight="true" Items="@_rows" TItem="PortRow" KeyOf="@(row => row.Id)" NewRowHighlight="@(TimeSpan.FromSeconds(5))" ScrollMode="OmniDataGridScrollMode.Virtual" VirtualizationOverscanCount="3">
+            <EmptyContent>
+                <EmptyState Icon="lan" Title="@L["PortRegistryEmptyTitle"]" Description="@L["PortRegistryEmptyDescription"]" />
+            </EmptyContent>
+            <Columns>
+                <OmniDataGridColumn Frozen="true" TItem="PortRow" Property="Port" Title="@L["Port"]" Width="6.875rem" Filterable="true" />
+                <OmniDataGridColumn TItem="PortRow" Property="Protocol" Title="@L["PortProtocol"]" Width="6.875rem" Filterable="true" FilterType="OmniDataGridColumnFilterType.MultiSelect" />
+                <OmniDataGridColumn TItem="PortRow" Property="OwnerLabel" Title="@L["PortHolder"]" Filterable="true" />
+                <OmniDataGridColumn Class="omni-data-grid__cell--text" TItem="PortRow" Property="ProjectName" Title="@L["PortLinkedProject"]" Filterable="true" FilterType="OmniDataGridColumnFilterType.MultiSelect" FilterSearchable="true">
+                    <Template Context="row">
+                        @if (row.ProjectId is { } projectId)
+                        {
+                            <OmniLink Href="@($"projects/{projectId}")">@(row.ProjectName ?? $"#{projectId}")</OmniLink>
+                        }
+                    </Template>
+                </OmniDataGridColumn>
+                <OmniDataGridColumn TItem="PortRow" Property="Source" Title="@L["Source"]" Width="8.125rem" Filterable="true" FilterType="OmniDataGridColumnFilterType.MultiSelect" FormatFilterValue="@SourceText">
+                    <Template Context="row">
+                        <OmniBadge Icon="@(BadgeIcon.For(SourceBadge(row.Source)))" Fill="OmniFill.Solid" Tone="@SourceBadge(row.Source)">@L.Localize(row.Source)</OmniBadge>
+                    </Template>
+                </OmniDataGridColumn>
+                <OmniDataGridColumn TItem="PortRow" Property="Listening" Title="@L["PortListening"]" Width="8.75rem" Filterable="true" FilterType="OmniDataGridColumnFilterType.MultiSelect" FormatFilterValue="@ListeningFilterText">
+                    <Template Context="row">
+                        <OmniBadge Icon="@(BadgeIcon.ForState(ListeningBadge(row.Listening)))" Fill="OmniFill.Solid" Tone="@ListeningBadge(row.Listening)">@ListeningText(row.Listening)</OmniBadge>
+                    </Template>
+                </OmniDataGridColumn>
+                <OmniDataGridColumn TItem="PortRow" Property="DeclaredAt" Title="@L["PortDeclaredAt"]" Width="10.625rem" FormatString="{0:g}" Filterable="true" />
+                <OmniDataGridColumn TItem="PortRow" Property="UpdatedAt" Title="@L["PortUpdatedAt"]" Width="10.625rem" FormatString="{0:g}" Filterable="true" />
+                <OmniDataGridColumn TItem="PortRow" Title="@L["Actions"]" Sortable="false" Filterable="false">
+                    <Template Context="row">
+                        <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Small">
+                            @if (CanWrite && row.Source == PortReservationSource.Observed)
+                            {
+                                <OmniButton Variant="OmniButtonVariant.Secondary" OnClick="@(() => ConvertAsync(row))" Class="@(_busy ? "btn-busy" : null)" Busy="@(_busy)" title="@L["PortConvertToReservation"]" Label="@L["PortConvertToReservation"]"><Icon><OmniIcon Name="OmniIconName.Add" /></Icon></OmniButton>
+                            }
+                            @if (CanWrite)
+                            {
+                                <OmniButton Variant="OmniButtonVariant.Danger" OnClick="@(() => ReleaseAsync(row))" Class="@(_busy ? "btn-busy" : null)" Busy="@(_busy)" title="@L["PortRelease"]" Label="@L["PortRelease"]"><Icon><OmniIcon Name="OmniIconName.Delete" /></Icon></OmniButton>
+                            }
+                        </OmniStack>
+                    </Template>
+                </OmniDataGridColumn>
+            </Columns>
+        </OmniDataGrid>
+    }
+</OmniStack>

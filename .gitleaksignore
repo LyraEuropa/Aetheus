@@ -1,0 +1,19 @@
+# History-only exceptions (PLAN-002 lot 7, decision D3; user decision of 2026-10-13: the history is not
+# rewritten again, so these stay permanently). The current tree has no exception: every entry below is a
+# history fingerprint (commit:path:rule:line) that matches one reviewed commit and nothing else, so a new
+# commit carrying the same value is reported again.
+
+# Dovecot names its password hashing scheme (SHA512-CRYPT), not a credential. The line left the tree on
+# 2026-10-13: doveadm pw prefixes every hash with its scheme, so the 2.4 passdb no longer sets a default.
+87d7c5c1646e27605170c8acbb7542c2a01bc5a4:deploy/scripts/install-agent-linux.sh:generic-api-key:2268
+3a985f24954cb2b61d171370531e0f42411a920b:deploy/agent-host-config/mail/dovecot-2.4/99-aetheus.conf:generic-api-key:11
+9b724525a2b91899389839ac39b8b529df5f40ab:deploy/agent-host-config/mail/dovecot-2.4/99-aetheus-master.conf:generic-api-key:8
+
+# The character set the no-reply password generator drew from (recette R1-16, finding #1244), not a
+# credential: the generated password only lives in memory and in the encrypted secret store. Built from
+# ranges in MailPasswordGenerator since 9b724525a.
+978433d5d461fcc9634a1c9066d9a2fca58eb5ab:src/Aetheus.Back/Components/Mail/MailNoReplySenderService.cs:generic-api-key:22
+
+# Fake provider key of the AI client tests (findings #1245/#1246), never a real key; since renamed to a
+# value that does not look like a key.
+68cd170ee856f3cd317c20ba21a1075b495a1ea5:tests/Aetheus.Agent.Core.Tests/AiProviderClientTests.cs:generic-api-key:14

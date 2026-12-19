@@ -1,0 +1,11 @@
+{
+  "name": "javascript-complexity-analyzer",
+  "version": "1.0.0",
+  "private": true,
+  "license": "EUPL-1.2",
+  "dependencies": {
+    "@typescript-eslint/parser": "8.75.0",
+    "eslint": "10.17.0",
+    "typescript": "6.0.3"
+  }
+}

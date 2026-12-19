@@ -1,0 +1,92 @@
+@* SPDX-License-Identifier: EUPL-1.2 *@
+@* Project detail shared layout - simplified version of ServerDetailLayout.
+
+    Each project section page sets `@layout ProjectDetailLayout` and only renders its own
+    body. The header bar, status badge, and back button live here once.
+
+    The loader is shared (scoped DI) so all sections see the same ProjectDetailDto.
+
+    IMPORTANT: @Body is always rendered (hidden when loading) so child pages can trigger
+    the data load via their OnParametersSetAsync → EnsureLoadedAsync. Gating @Body behind
+    an if-block creates a deadlock: the layout waits for data, but the child (which triggers
+    the load) never mounts. *@
+
+@inherits LayoutComponentBase
+@layout MainLayout
+@inject Aetheus.Front.Components.Shared.ProjectDetailLoader Loader
+@inject Microsoft.Extensions.Localization.IStringLocalizer<Aetheus.Front.Resources.AppStrings> L
+@inject Microsoft.AspNetCore.Components.NavigationManager Nav
+@inject Aetheus.Front.Components.Shared.BreadcrumbService Breadcrumb
+
+
+<CascadingValue Value="Loader" Name="ProjectLoader">
+    @* Render the header frame immediately to keep page content stable while the project loads.
+       Only entity-dependent content waits. *@
+    @if (Loader.Project is null && Loader.InitialLoadCompleted)
+    {
+        <OmniStack Align="OmniAlignment.Center" Gap="OmniSpacing.Medium" Class="detail-not-found">
+            <OmniIcon Name="OmniIconName.Error" Class="omni-error-state-icon" />
+            <OmniHeading Level="OmniHeadingLevel.H5">@L["ProjectNotFound"]</OmniHeading>
+            <Aetheus.Front.Components.Shared.BrowserBackButton Text="@L["BackToProjects"]" Title="@L["GoBack"]" />
+        </OmniStack>
+    }
+    else
+    {
+        @* Use the section name and icon in the title, with the project as a breadcrumb ancestor.
+           Show project status only when inactive. *@
+        @* Combine section-specific actions with Follow and Edit in the header menu, placing
+           section actions first. *@
+        RenderFragment? projectMenu = Loader.Project is { DeletionRequestedAt: null } project
+            ? @<text>
+                @foreach (var action in _sectionMenu.Actions)
+                {
+                    <OmniMenuItem OnClick="@action.Run" Disabled="@action.Disabled" title="@action.Title"><Icon><OmniIcon Name="@MaterialIconMap.Resolve(action.Icon)" /></Icon><ChildContent>@action.Text</ChildContent></OmniMenuItem>
+                }
+                <Aetheus.Front.Components.Notifications.ProjectSubscriptionMenuItem State="@_subscription" />
+                <OmniMenuItem OnClick="@(() => Nav.NavigateTo($"/projects/{project.Id}/edit"))"><Icon><OmniIcon Name="OmniIconName.Edit" /></Icon><ChildContent>@L["Settings"]</ChildContent></OmniMenuItem>
+                @* Deleting is the same act as the Delete of the settings page (Admin on the project, as the backend asks), one entry below Settings. *@
+                @if (Permissions.CanAdmin(ResourceType.Project, project.Id))
+                {
+                    <OmniMenuItem Tone="OmniTone.Danger" OnClick="@(() => DeleteProjectAsync(project.Id))" data-testid="project-delete-menu-item"><Icon><OmniIcon Name="OmniIconName.Delete" /></Icon><ChildContent>@L["Delete"]</ChildContent></OmniMenuItem>
+                }
+              </text>
+            : null;
+        <OmniPageHeader ShowBack="true" BackHref="@BackHref" Subtitle="@Breadcrumb.Subtitle()" MenuContent="@projectMenu" Icon="@MaterialIconMap.HeaderIcon(SectionIcon)">
+            <Badges>
+                @if (Loader.Project is { DeletionRequestedAt: not null })
+                {
+                    <OmniBadge Icon="@(BadgeIcon.ForState(OmniTone.Warning))" Fill="OmniFill.Solid" Tone="OmniTone.Warning" data-testid="project-deletion-pending">@L["ProjectDeletionPending"]</OmniBadge>
+                }
+                else if (Loader.Project is { Status: not ProjectStatus.Active } inactive)
+                {
+                    <OmniBadge Icon="@(BadgeIcon.ForState(OmniTone.Neutral))" Fill="OmniFill.Solid" Tone="OmniTone.Neutral">@L[inactive.Status.ToString()]</OmniBadge>
+                }
+            </Badges>
+            <ActionsContent>
+                @* One main action in the header, every other one in the menu (never a row of buttons): the project settings
+                   show as a button only when the section has no action of its own and made Settings its main action (R-32);
+                   otherwise the menu entry is the way in. On a phone the lone action shows from 40rem only. *@
+                @if (_sectionMenu.SettingsPrimary && Loader.Project is { DeletionRequestedAt: null } settingsProject)
+                {
+                    <OmniButton Variant="OmniButtonVariant.Primary" Class="project-settings-button" OnClick="@(() => Nav.NavigateTo($"/projects/{settingsProject.Id}/edit"))" data-testid="project-settings-button" Label="@L["Settings"]" title="@L["Settings"]"><Icon><OmniIcon Name="OmniIconName.Settings" /></Icon><ChildContent><span>@L["Settings"]</span></ChildContent></OmniButton>
+                }
+                @* Recette R-51: the hidden section pages of a project waiting for its cleanup offer no action. *@
+                @if (Loader.Project is not { DeletionRequestedAt: not null })
+                {
+                    <Microsoft.AspNetCore.Components.Sections.SectionOutlet SectionName="@PageHeaderActions.SectionName" />
+                }
+            </ActionsContent>
+        </OmniPageHeader>
+        @* Recette R-51: a project deleted while something stays on its servers shows only the way to finish it. *@
+        @if (Loader.Project is { DeletionRequestedAt: not null } pending)
+        {
+            <Aetheus.Front.Components.Projects.ProjectDeletionPendingPanel ProjectId="@pending.Id" />
+        }
+    }
+
+    <div class="@(Loader.Project is null or { DeletionRequestedAt: not null } ? "blade-content blade-content-hidden" : "blade-content")">
+        <CascadingValue Value="_sectionMenu" IsFixed="true">
+            @Body
+        </CascadingValue>
+    </div>
+</CascadingValue>

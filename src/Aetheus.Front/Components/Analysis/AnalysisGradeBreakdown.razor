@@ -1,0 +1,88 @@
+@* SPDX-License-Identifier: EUPL-1.2 *@
+@* Show domain and measure breakdowns on both project and run Quality pages. Metrics such as
+   coverage or complexity can affect a grade without producing findings. *@
+@if (Grade is not null || GateGrade is not null)
+{
+    @* R1-38 and R-16: one block, one style, no accordion. The Gate grade first, then code quality and tests,
+       security and architecture, each domain followed by its measures; every line carries its criterion,
+       thresholds, measured value and evaluation date in the tooltip of its help mark. *@
+    <div class="analysis-grade-block" data-testid="analysis-grade-block">
+        <AnalysisGradeRow Kind="gate" TestId="grade-row-gate" Label="@(GateLabel ?? L["GateGrade"].Value)" Help="@GateHelp()"
+                          Grade="@GateGrade">
+            <Hints>
+                @if (GateCause is { } cause)
+                {
+                    @* Mockup R1-37: the cause reads under the label, not in the value column. *@
+                    <small class="analysis-grade-measure-hint" data-testid="grade-row-gate-cause">@L["GateGradeSetBy"] @cause</small>
+                }
+                @* A letter on part of its measures does not qualify the release (sealed candidate contract, owner
+                   decision of 2026-10-25): its deployment then asks for the extra approval. *@
+                @if (IsPartialGrade(Grade))
+                {
+                    <small class="analysis-grade-measure-hint" data-testid="grade-row-gate-partial">@L["GateGradePartialNotQualifying"]</small>
+                }
+            </Hints>
+        </AnalysisGradeRow>
+        @* Recette R-7: the project's general Findings line, right under the Gate grade. Its grade is counted in the
+           overall grade like every domain, so high and critical findings show in the letter. *@
+        @if (Grade?.Findings is { } findings)
+        {
+            <AnalysisGradeRow Kind="domain" TestId="grade-row-findings" Label="@L["AnalysisFindingsLineLabel"]" Help="@FindingsHelp(findings)"
+                              Value="@AnalysisFindingScore.Total(findings.Counts).ToString(System.Globalization.CultureInfo.CurrentCulture)"
+                              Grade="@findings.Grade" Limiting="@IsFindingsLimiting(findings)" />
+        }
+        @foreach (var domain in BlockDomains)
+        {
+            <AnalysisGradeRow Kind="domain" TestId="grade-row-domain" Label="@domain.Label" Help="@DomainHelp(domain)"
+                              Value="@NoGradeText(domain)"
+                              Grade="@domain.Grade" Limiting="@IsLimiting(domain)">
+                <Hints>
+                    @* Recette R-17: a domain the gate does not require is shown but does not set the Gate grade
+                       (a coverage graded E beside a Gate grade A). The generic templates require every domain
+                       (R-73, R-74): this stays for a pipeline that chose otherwise. *@
+                    @if (!domain.Required)
+                    {
+                        <small class="analysis-grade-measure-hint" data-testid="grade-row-domain-not-required">@L["GateDomainNotRequired"]</small>
+                    }
+                </Hints>
+            </AnalysisGradeRow>
+            @foreach (var measure in ShownMeasures(domain.Measures))
+            {
+                <AnalysisGradeRow Kind="measure" TestId="grade-row-measure" Label="@MeasureLabel(measure.Key)" Help="@MeasureHelp(measure)"
+                                  Value="@MeasureValue(measure)" Grade="@measure.Grade">
+                    <Hints>
+                        @if (ShowDistance(measure))
+                        {
+                            <small class="analysis-grade-measure-hint">@L["AnalysisDistanceToGrade", measure.DistanceToNextGrade!.Value.ToString("0.##"), measure.NextGrade!]</small>
+                        }
+                        @if (measure.FindingCounts is { Critical: > 0 })
+                        {
+                            <small class="analysis-grade-measure-hint">@L["AnalysisCriticalFindingNotDeliverable"]</small>
+                        }
+                        @* Recette R-73, R-74: a required measure nobody observed says so and names the step that
+                           should have published its evidence; the grade is the one of the measures observed. *@
+                        @if (IsMissing(measure) && MissingHint(measure) is { } missing)
+                        {
+                            <small class="analysis-grade-measure-hint" data-testid="grade-row-measure-missing">@missing</small>
+                        }
+                        @* Run #2958: a rule the grading validator rejected is an F; its line says why. *@
+                        @if (measure.Rejection is { } rejection)
+                        {
+                            <small class="analysis-grade-measure-hint" data-testid="grade-row-measure-rejected">@rejection</small>
+                        }
+                        @* A rule the pipeline itself marks as not required does not set the grade; an A beside a B line is that. *@
+                        @if (!measure.Required)
+                        {
+                            <small class="analysis-grade-measure-hint" data-testid="grade-row-measure-not-counted">@L["GradeMeasureNotCounted"]</small>
+                        }
+                    </Hints>
+                </AnalysisGradeRow>
+            }
+            @if (domain.CrapScore.HasValue)
+            {
+                <AnalysisGradeRow Kind="measure" TestId="grade-row-crap" Label="@L["AnalysisCrapAverage"]" Help="@L["AnalysisCrapExplanation"]"
+                                  Value="@domain.CrapScore.Value.ToString("0.0")" ShowGrade="false" />
+            }
+        }
+    </div>
+}

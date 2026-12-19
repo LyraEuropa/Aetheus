@@ -1,0 +1,8 @@
+@* SPDX-License-Identifier: EUPL-1.2 *@
+@namespace Aetheus.Front.Components.Shared
+@* Hide zero counters centrally so empty lists do not consume extra badge space and callers share
+   the same rule. *@
+@if (Value > 0)
+{
+    <NumberBadge Fill="OmniFill.Solid" Tone="@OmniVariant" Class="@Class">@DisplayText</NumberBadge>
+}

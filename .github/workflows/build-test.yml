@@ -1,0 +1,197 @@
+# SPDX-License-Identifier: EUPL-1.2
+name: Build & Test
+
+on:
+  push:
+    branches: [main, develop, feature/v1]
+  pull_request:
+    branches: [main, develop, feature/v1]
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  build-and-test:
+    name: Build & Test
+    runs-on: ubuntu-24.04
+
+    services:
+      postgres:
+        image: postgres:18.7-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
+        env:
+          POSTGRES_DB: aetheus_test
+          POSTGRES_USER: dbaetheus_test
+          POSTGRES_PASSWORD: test_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U dbaetheus_test -d aetheus_test"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+        with:
+          global-json-file: global.json
+
+      - name: Restore dependencies
+        run: dotnet restore --locked-mode -p:Configuration=Release
+
+      - name: Build (Release, warnings as errors)
+        run: dotnet build -c Release --no-restore --warnaserror
+
+      - name: Verify optional observability variants
+        run: DOTNET=dotnet sh .github/scripts/verify-optional-observability.sh
+
+      - name: Unit tests
+        # By project: global.json runs `dotnet test` on Microsoft.Testing.Platform, where a
+        # solution-wide category filter would leave the E2E module with zero tests, a failure there.
+        run: |
+          set -u
+          status=0
+          for project in tests/Aetheus.Back.Tests tests/Aetheus.Front.Tests tests/Aetheus.Agent.Core.Tests \
+            tests/Aetheus.Analyzers.Tests tests/Aetheus.Telemetry.Tests tests/Aetheus.WebAnalytics.Tests; do
+            name="$(basename "$project")"
+            dotnet test --project "$project" -c Release --no-build --no-progress \
+              --report-trx --report-trx-filename "$name.trx" --results-directory ./test-results || status=1
+            test -s "./test-results/$name.trx" || { echo "No TRX produced for $project." >&2; status=1; }
+          done
+          exit "$status"
+
+      - name: Integration tests
+        env:
+          ConnectionStrings__Test: >-
+            Host=localhost;Port=5432;Database=aetheus_test;
+            Username=dbaetheus_test;Password=test_password
+        run: >-
+          dotnet test --project tests/Aetheus.Back.IntegrationTests -c Release --no-build --no-progress
+          --report-trx --report-trx-filename integration-results.trx
+          --results-directory ./test-results
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: test-results
+          path: ./test-results/*.trx
+          retention-days: 14
+
+  vulnerability-scan:
+    name: Vulnerability Scan
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+        with:
+          global-json-file: global.json
+
+      # The default shell is `bash -e` without pipefail: the step took tee's status, so a scanner that
+      # failed (restore error, no inventory) left a report without "Critical"/"High" and the gate
+      # below passed on nothing (GITHUB-001).
+      - name: Check for vulnerable packages
+        run: |
+          set -o pipefail
+          dotnet list package --vulnerable --include-transitive 2>&1 | tee vuln-report.txt
+
+      - name: Fail on critical vulnerabilities
+        run: |
+          if grep -qiE '(Critical|High)' vuln-report.txt; then
+            echo "::error::Critical or high-severity vulnerable packages detected"
+            exit 1
+          fi
+
+  container-vulnerability-scan:
+    name: Container CVE Scan (${{ matrix.name }})
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: back
+            dockerfile: deploy/docker/Dockerfile.back
+            image: aetheus-back:cve-scan
+            # SOURCE_COMMIT is declared by the image; the agent is no longer packaged here (ADR-062).
+            build_args: --build-arg SOURCE_COMMIT=${{ github.sha }}
+          - name: front
+            dockerfile: deploy/docker/Dockerfile.front
+            image: aetheus-front:cve-scan
+            build_args: ''
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+        with:
+          global-json-file: global.json
+
+      # The two Dockerfiles copy a host publish instead of compiling; without this step they build
+      # an image with no application in it, which their own COPY assertions refuse.
+      - name: Publish the application on the host
+        run: DOTNET=dotnet APP_VERSION=0.0.0 sh scripts/publish-application.sh .pipeline-publish
+
+      - name: Build production image
+        run: >-
+          docker build
+          --file "${{ matrix.dockerfile }}"
+          --tag "${{ matrix.image }}"
+          ${{ matrix.build_args }}
+          .
+
+      - name: Scan image for high and critical CVEs
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ matrix.image }}
+          format: table
+          scanners: vuln
+          vuln-type: os,library
+          severity: HIGH,CRITICAL
+          exit-code: '1'
+          ignore-unfixed: false
+          timeout: 15m
+          token-setup-trivy: ${{ github.token }}
+
+  spdx-check:
+    name: SPDX Header Check
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+
+      - name: Check SPDX headers on source files
+        run: |
+          MISSING=0
+          HEADER="SPDX-License-Identifier: EUPL-1.2"
+
+          # Check .cs files (exclude obj/, bin/, Migrations/)
+          while IFS= read -r f; do
+            if ! head -5 "$f" | grep -qF "$HEADER"; then
+              echo "::error file=$f::Missing SPDX header"
+              MISSING=$((MISSING + 1))
+            fi
+          done < <(find src/ tests/ -name '*.cs' \
+            ! -path '*/obj/*' ! -path '*/bin/*' ! -path '*/Migrations/*')
+
+          # Check .razor files (exclude obj/, bin/)
+          while IFS= read -r f; do
+            if ! head -5 "$f" | grep -qF "$HEADER"; then
+              echo "::error file=$f::Missing SPDX header"
+              MISSING=$((MISSING + 1))
+            fi
+          done < <(find src/ tests/ -name '*.razor' \
+            ! -path '*/obj/*' ! -path '*/bin/*')
+
+          if [ "$MISSING" -gt 0 ]; then
+            echo "::error::$MISSING file(s) missing SPDX header. Run: pwsh scripts/add-spdx-header.ps1"
+            exit 1
+          fi
+
+          echo "All source files have SPDX headers."

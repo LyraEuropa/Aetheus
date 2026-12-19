@@ -1,0 +1,88 @@
+// SPDX-License-Identifier: EUPL-1.2
+using Aetheus.Back.Components.Analysis;
+using Aetheus.Back.Exceptions;
+
+namespace Aetheus.Back.Tests.Analysis;
+
+public sealed class JscpdAnalysisParserTests
+{
+    [Fact]
+    public void Parse_SeparatesDuplicateFindingAndContinuousMetrics()
+    {
+        const string json = """
+            {
+              "statistics": {
+                "total": {"lines":100,"clones":1,"duplicatedLines":10,"percentage":10.0},
+                "formats": {"typescript":{"lines":80,"clones":1,"duplicatedLines":10,"percentage":12.5}}
+              },
+              "duplicates": [{
+                "format":"typescript","lines":10,"fragment":"sensitive source omitted",
+                "firstFile":{"name":"/src/a.ts","start":2,"end":11},
+                "secondFile":{"name":"/src/b.ts","start":4,"end":13}
+              }]
+            }
+            """;
+
+        var report = JscpdAnalysisParser.Parse(json);
+
+        var finding = Assert.Single(report.Findings);
+        Assert.Equal(AnalysisCategory.Duplication, finding.Category);
+        Assert.Equal("a.ts", finding.FilePath);
+        Assert.DoesNotContain("sensitive", finding.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains(report.Metrics, metric => metric.Key == "duplication.percentage"
+            && metric.Language == "typescript" && metric.Value == 12.5);
+        Assert.All(report.Metrics, metric => Assert.Equal("jscpd", metric.ToolName));
+    }
+
+    // PLAN-002 L1 (ADR-065): a jscpd run that read no line measured nothing; its 0 % must not be recorded, or the next
+    // real measure reads as a "degradation, it was 0 in the previous analysis" (Portfolio, 2026-12-08).
+    [Fact]
+    public void Parse_RecordsNoDuplicationMeasureWhenNoLineWasRead()
+    {
+        const string json = """
+            {
+              "statistics": {
+                "total": {"lines":0,"sources":0,"clones":0,"duplicatedLines":0,"percentage":0},
+                "formats": {}
+              },
+              "duplicates": []
+            }
+            """;
+
+        var report = JscpdAnalysisParser.Parse(json);
+
+        Assert.Empty(report.Metrics);
+        Assert.Empty(report.Findings);
+    }
+
+    [Fact]
+    public void Parse_LeavesOutALanguageWithoutLinesAndKeepsTheMeasuredOnes()
+    {
+        const string json = """
+            {
+              "statistics": {
+                "total": {"lines":200,"clones":0,"duplicatedLines":0,"percentage":0},
+                "formats": {
+                  "csharp":{"lines":200,"clones":0,"duplicatedLines":0,"percentage":0},
+                  "javascript":{"lines":0,"clones":0,"duplicatedLines":0,"percentage":0}
+                }
+              },
+              "duplicates": []
+            }
+            """;
+
+        var report = JscpdAnalysisParser.Parse(json);
+
+        // A real 0 % over 200 lines is a measure, kept for the project and the language that has lines.
+        Assert.Contains(report.Metrics, metric => metric.Key == "duplication.percentage"
+            && metric.Scope == "project" && metric.Value == 0);
+        Assert.Contains(report.Metrics, metric => metric.Key == "duplication.percentage" && metric.Language == "csharp");
+        Assert.DoesNotContain(report.Metrics, metric => metric.Language == "javascript");
+    }
+
+    [Theory]
+    [InlineData("[]")]
+    [InlineData("{")]
+    public void Parse_RejectsInvalidShape(string json) =>
+        Assert.Throws<BadRequestException>(() => JscpdAnalysisParser.Parse(json));
+}

@@ -1,0 +1,23 @@
+# Aetheus system updates before a scheduled reboot (O-36). Installed only by install-agent-linux.sh
+# --enable-host-system-update. Started only by the agent, through the exact aetheus-system-update sudoers grant
+# ("systemctl --no-block start" of this unit, nothing else); no [Install] section, so it never starts on its own.
+# It runs as root OUTSIDE the agent's sandbox: dpkg writes /usr, /etc, /boot and /lib/modules and its maintainer scripts
+# run depmod and update-initramfs, which the agent's ProtectSystem=strict and ProtectKernelModules=true would break; so
+# no ProtectSystem, ProtectKernelModules or ProtectHome here. Its own cgroup keeps it alive across an agent restart (the
+# agent unit's KillMode=mixed would otherwise leave a sudo child orphaned or kill dpkg), and a reboot is refused while it
+# is active (agent guard and backend postponement).
+[Unit]
+Description=Aetheus system updates before a scheduled reboot
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=#{SYSTEM_UPDATE_HELPER_PATH}#
+# The outer net only. The helper bounds what never touches dpkg (index refresh 300 s, download 1200 s, 60 s of grace each)
+# and the waits for the dpkg lock (600 s each), never dpkg itself. Three hours is far above a normal run: reaching it
+# means dpkg hangs. systemd then stops the unit (SIGTERM, then SIGKILL after TimeoutStopSec), which interrupts dpkg; the
+# agent then reports dpkg as interrupted, Aetheus skips the reboot of the night with a server alert, and the next run
+# starts with dpkg --configure -a. The agent stops waiting after its task's limit (50 minutes) and the unit goes on.
+TimeoutStartSec=10800
+PrivateTmp=true

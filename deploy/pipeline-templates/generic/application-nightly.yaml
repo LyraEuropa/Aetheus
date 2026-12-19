@@ -1,0 +1,94 @@
+# SPDX-License-Identifier: EUPL-1.2
+# Scheduled complete assurance: build cold, then two branches side by side, as the delivery orchestration of the
+# release runs them (O-26): quality, then security, then the Git-history secret scan, one after the other (the scanners
+# are serialized after quality to respect the runner's resource limits, as in that orchestration); and QA, then the
+# extended QA, which need only the CI payload and so start as soon as the build has passed. The nightly ends when
+# both branches have. Each stage after the build runs only for a pipeline the project has (the setup wizard writes
+# the *_ENABLED values); a stage skipped that way counts as done for the next one.
+# O-34: no stage names a system, each only triggers a child pipeline, which is placed by its own stages.
+name: application-nightly-template
+trigger: schedule
+schedule: "0 0 2 * * *"
+variables:
+  APPLICATION_CI_PIPELINE: application-ci
+  APPLICATION_QUALITY_PIPELINE: application-quality
+  APPLICATION_SECURITY_PIPELINE: application-security
+  APPLICATION_SECURITY_HISTORY_PIPELINE: application-security-history
+  APPLICATION_QA_PIPELINE: application-qa
+  APPLICATION_QA_EXTENDED_PIPELINE: application-qa-extended
+  APPLICATION_QUALITY_ENABLED: "true"
+  APPLICATION_SECURITY_ENABLED: "true"
+  APPLICATION_SECURITY_HISTORY_ENABLED: "false"
+  APPLICATION_QA_ENABLED: "true"
+  APPLICATION_QA_EXTENDED_ENABLED: "false"
+
+stages:
+  # CACHE_SCENARIO=cold is read by the default build of application-ci (a NuGet cache of this run alone); a project
+  # whose own APPLICATION_CI_COMMANDS replace that default reads it, or ignores it, itself.
+  - name: NightlyCI
+    group: Build
+    execution_role: build
+    steps:
+      - name: Build and test independently with cold caches
+        type: trigger
+        pipeline: "$(APPLICATION_CI_PIPELINE)"
+        variables:
+          CACHE_SCENARIO: cold
+        timeout_seconds: 9000
+
+  - name: NightlyQuality
+    group: Quality
+    execution_role: build
+    depends_on: [NightlyCI]
+    condition: "eq(variables['APPLICATION_QUALITY_ENABLED'], 'true')"
+    steps:
+      - name: Run complete quality analysis
+        type: trigger
+        pipeline: "$(APPLICATION_QUALITY_PIPELINE)"
+        variables:
+          FORMAT_MODE: full
+        timeout_seconds: 9000
+
+  - name: NightlySecurity
+    group: Security
+    execution_role: build
+    depends_on: [NightlyQuality]
+    condition: "eq(variables['APPLICATION_SECURITY_ENABLED'], 'true')"
+    steps:
+      - name: Run complete current-tree security analysis
+        type: trigger
+        pipeline: "$(APPLICATION_SECURITY_PIPELINE)"
+        timeout_seconds: 9000
+
+  - name: NightlySecurityHistory
+    group: Security
+    execution_role: build
+    depends_on: [NightlySecurity]
+    condition: "eq(variables['APPLICATION_SECURITY_HISTORY_ENABLED'], 'true')"
+    steps:
+      - name: Scan the whole Git history for secrets
+        type: trigger
+        pipeline: "$(APPLICATION_SECURITY_HISTORY_PIPELINE)"
+        timeout_seconds: 9000
+
+  - name: NightlyQA
+    group: QA
+    execution_role: build
+    depends_on: [NightlyCI]
+    condition: "eq(variables['APPLICATION_QA_ENABLED'], 'true')"
+    steps:
+      - name: Validate the nightly payload
+        type: trigger
+        pipeline: "$(APPLICATION_QA_PIPELINE)"
+        timeout_seconds: 18000
+
+  - name: NightlyQAExtended
+    group: QA
+    execution_role: build
+    depends_on: [NightlyQA]
+    condition: "eq(variables['APPLICATION_QA_EXTENDED_ENABLED'], 'true')"
+    steps:
+      - name: Run the extended QA
+        type: trigger
+        pipeline: "$(APPLICATION_QA_EXTENDED_PIPELINE)"
+        timeout_seconds: 18000

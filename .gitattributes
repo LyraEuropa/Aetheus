@@ -1,0 +1,37 @@
+# Auto detect text files and normalize to LF on commit
+* text=auto
+
+# Force LF for files that run on Linux
+*.sh text eol=lf
+# R-249: host configuration templates rendered by install-agent-linux.sh (the installer refuses CR).
+deploy/agent-host-config/** text eol=lf
+*.bash text eol=lf
+entrypoint* text eol=lf
+Dockerfile* text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+deploy/env/*.sample text eol=lf
+# ADR-062 (amendment of 2026-12-16): the agent reports the SHA-256 of the scanner manifest it embeds and the backend
+# compares it with its own; a CRLF checkout on Windows gave another digest than the LF blob of a Linux build. The digest
+# also ignores carriage returns (ScannerManifestCatalog.ComputeSha256), this keeps the file itself identical everywhere.
+scanner-manifest.json text eol=lf
+
+# Force CRLF for Windows-only scripts
+*.ps1 text eol=crlf
+*.cmd text eol=crlf
+*.bat text eol=crlf
+
+# Worktree-sync merge strategies (managed by /syncw)
+CHANGELOG.md             merge=union
+
+# Binary files
+*.tar.gz binary
+*.gz binary
+*.zip binary
+*.png binary
+*.jpg binary
+*.ico binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.eot binary

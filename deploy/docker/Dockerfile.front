@@ -1,0 +1,48 @@
+# =============================================================================
+# Dockerfile - Aetheus Frontend (Blazor WebAssembly)
+# =============================================================================
+# syntax=docker/dockerfile:1.7
+#
+# Consumes the frontend and static-server outputs produced by scripts/publish-application.sh
+# under .pipeline-publish, without rebuilding inside the image.
+FROM mcr.microsoft.com/dotnet/aspnet:11.0.1@sha256:ec42ae2b180bd5ac1bb71d9aa746edacde13428a75ebc4d859917742a63edc30 AS runtime
+WORKDIR /app
+
+# Installs curl for readiness checks and the current OpenSSL, apt (CVE-2026-109518) and glibc (CVE-2026-136270,
+# libc6, libc-bin and libc-gconv-modules-extra fixed in 2.43-2ubuntu2.8) security packages before copying build
+# output, keeping this layer reusable across application builds. See docs/self-deploy-guide.md.
+# The base image ships Canonical's Pebble (/usr/bin/pebble, a Go binary outside dpkg, so apt cannot update
+# it) that nothing here runs; removing it removes its Go stdlib CVEs from the image (recette R-42).
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends curl openssl libssl3t64 apt libapt-pkg7.0 \
+        libc6 libc-bin libc-gconv-modules-extra \
+    && rm -rf /var/lib/apt/lists/* \
+    && rm -f /usr/bin/pebble
+
+COPY .pipeline-publish/static-server/ .
+COPY .pipeline-publish/frontend/wwwroot ./wwwroot
+
+COPY deploy/docker/entrypoint-front.sh /entrypoint.sh
+# chmod 0755 (absolute mode), NOT `chmod +x`: COPY preserves the build-context file's perms, and the
+# agent's checkout can leave entrypoint-front.sh mode 6xx; `+x` then yields 7xx with no world-read, so the
+# non-root `app` user cannot open it (`/bin/sh: cannot open /entrypoint.sh: Permission denied` -> crash-loop).
+# 0755 forces rwxr-xr-x = world-readable+executable. Same fix already applied to Dockerfile.back's entrypoint.
+RUN sed -i 's/\r//' /entrypoint.sh && chmod 0755 /entrypoint.sh
+# The host publish is what this image now IS, so a missing or empty one must stop the build rather
+# than produce an image that serves nothing and still answers its health probe.
+RUN test -s /app/StaticServer.dll && test -s /app/wwwroot/index.html
+RUN chown -R app:app /app/wwwroot
+
+# The publish is written on the host by the agent and COPY keeps its permissions, exactly like the
+# entrypoint above. An agent umask of 077 leaves StaticServer.runtimeconfig.json root-only, and the
+# .NET host then fails as InvalidConfigFile (0x80008093, exit 147) the moment USER app tries to read
+# it: production run 2229 crash-looped on that, and 2218 before it, hidden behind the missing
+# healthcheck. The old image never hit this because it published inside the container as root.
+# Same normalisation as Dockerfile.back, for the same reason.
+RUN chmod -R a+rX /app
+
+EXPOSE 8080
+
+USER app
+
+ENTRYPOINT ["/bin/sh", "/entrypoint.sh"]
