@@ -3,8 +3,8 @@ using System.Net;
 using Aetheus.Front.Components.Servers.ServerDetailSections;
 using Aetheus.Front.Tests.TestDoubles;
 using Bunit;
+using LyraEuropa.Blazor.Components;
 using Microsoft.Extensions.DependencyInjection;
-using OmniEurope.Blazor.Components;
 
 namespace Aetheus.Front.Tests.Pages.Servers;
 
@@ -34,7 +34,7 @@ public sealed class ServerPortsSectionActionTests : BunitContext
         });
     }
 
-    private ImmediateDialogService Dialog => (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+    private ImmediateDialogService Dialog => (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
 
     private int RegistryLoads => _handler.Requests.Count(request => request.Method == "GET" && request.Url.EndsWith("/ports", StringComparison.Ordinal));
 
@@ -74,7 +74,7 @@ public sealed class ServerPortsSectionActionTests : BunitContext
 
     private static ApiError Refusal(string? message) => new() { Message = message ?? string.Empty };
 
-    private bool Toasted(OmniSeverity severity, string key) =>
+    private bool Toasted(LyraSeverity severity, string key) =>
         Services.Toasts().Any(toast => toast.Severity == severity && (toast.Summary == key || toast.Detail == key));
 
     private static void FillHolder(IRenderedComponent<ServerPortsSection> cut, string holder) =>
@@ -95,11 +95,11 @@ public sealed class ServerPortsSectionActionTests : BunitContext
 
         cut.FindMenuItem("PortAllocate")!.Click(); // Allocate sits in the "More actions" menu (STD-BTN detection 11).
 
-        cut.WaitForAssertion(() => Assert.True(Toasted(OmniSeverity.Success, "PortAllocated")));
+        cut.WaitForAssertion(() => Assert.True(Toasted(LyraSeverity.Success, "PortAllocated")));
         var post = _handler.RequestDetails.Single(request => request.Method == "POST" && request.Url.EndsWith("/ports/allocate", StringComparison.Ordinal));
         Assert.Contains("portfolio", post.Body, StringComparison.Ordinal);
         Assert.Equal(loadsBefore + 1, RegistryLoads);
-        Assert.Empty(cut.FindAll(".omni-alert"));
+        Assert.Empty(cut.FindAll(".lyra-alert"));
     }
 
     [Theory]
@@ -114,8 +114,8 @@ public sealed class ServerPortsSectionActionTests : BunitContext
 
         cut.FindMenuItem("PortAllocate")!.Click(); // Allocate sits in the "More actions" menu (STD-BTN detection 11).
 
-        cut.WaitForAssertion(() => Assert.Contains(expectedText, cut.Find(".omni-alert").TextContent, StringComparison.Ordinal));
-        Assert.False(Toasted(OmniSeverity.Success, "PortAllocated"));
+        cut.WaitForAssertion(() => Assert.Contains(expectedText, cut.Find(".lyra-alert").TextContent, StringComparison.Ordinal));
+        Assert.False(Toasted(LyraSeverity.Success, "PortAllocated"));
         Assert.Equal(loadsBefore, RegistryLoads);
     }
 
@@ -130,7 +130,7 @@ public sealed class ServerPortsSectionActionTests : BunitContext
 
         cut.Find("form").Submit();
 
-        cut.WaitForAssertion(() => Assert.True(Toasted(OmniSeverity.Success, "PortReservationAdded")));
+        cut.WaitForAssertion(() => Assert.True(Toasted(LyraSeverity.Success, "PortReservationAdded")));
         var post = _handler.RequestDetails.Single(request => request.Method == "POST" && request.Url.EndsWith("/ports", StringComparison.Ordinal));
         Assert.Contains("10031", post.Body, StringComparison.Ordinal);
         Assert.Contains("portfolio", post.Body, StringComparison.Ordinal);
@@ -150,8 +150,8 @@ public sealed class ServerPortsSectionActionTests : BunitContext
 
         cut.Find("form").Submit();
 
-        cut.WaitForAssertion(() => Assert.Contains(expectedText, cut.Find(".omni-alert").TextContent, StringComparison.Ordinal));
-        Assert.False(Toasted(OmniSeverity.Success, "PortReservationAdded"));
+        cut.WaitForAssertion(() => Assert.Contains(expectedText, cut.Find(".lyra-alert").TextContent, StringComparison.Ordinal));
+        Assert.False(Toasted(LyraSeverity.Success, "PortReservationAdded"));
     }
 
     [Fact]
@@ -163,7 +163,7 @@ public sealed class ServerPortsSectionActionTests : BunitContext
 
         ButtonLabelled(cut, "PortConvertToReservation").Click();
 
-        cut.WaitForAssertion(() => Assert.True(Toasted(OmniSeverity.Success, "PortReservationAdded")));
+        cut.WaitForAssertion(() => Assert.True(Toasted(LyraSeverity.Success, "PortReservationAdded")));
         var post = _handler.RequestDetails.Single(request => request.Method == "POST" && request.Url.EndsWith("/ports", StringComparison.Ordinal));
         Assert.Contains("9000", post.Body, StringComparison.Ordinal);
         Assert.Contains("grafana", post.Body, StringComparison.Ordinal);
@@ -181,7 +181,7 @@ public sealed class ServerPortsSectionActionTests : BunitContext
 
         ButtonLabelled(cut, "PortConvertToReservation").Click();
 
-        cut.WaitForAssertion(() => Assert.Contains(expectedText, cut.Find(".omni-alert").TextContent, StringComparison.Ordinal));
+        cut.WaitForAssertion(() => Assert.Contains(expectedText, cut.Find(".lyra-alert").TextContent, StringComparison.Ordinal));
         Assert.Equal(loadsBefore, RegistryLoads);
     }
 
@@ -195,7 +195,7 @@ public sealed class ServerPortsSectionActionTests : BunitContext
 
         ButtonLabelled(cut, "PortRelease").Click();
 
-        cut.WaitForAssertion(() => Assert.True(Toasted(OmniSeverity.Success, "PortReservationReleased")));
+        cut.WaitForAssertion(() => Assert.True(Toasted(LyraSeverity.Success, "PortReservationReleased")));
         Assert.Contains(_handler.Requests, request => request.Method == "DELETE" && request.Url.EndsWith("/ports/3", StringComparison.Ordinal));
         Assert.Equal("PortReleaseConfirm", Dialog.LastConfirmMessage);
         Assert.Equal(loadsBefore + 1, RegistryLoads);
@@ -224,8 +224,8 @@ public sealed class ServerPortsSectionActionTests : BunitContext
 
         ButtonLabelled(cut, "PortRelease").Click();
 
-        cut.WaitForAssertion(() => Assert.True(Toasted(OmniSeverity.Danger, "PortReservationFailed")));
-        Assert.False(Toasted(OmniSeverity.Success, "PortReservationReleased"));
+        cut.WaitForAssertion(() => Assert.True(Toasted(LyraSeverity.Danger, "PortReservationFailed")));
+        Assert.False(Toasted(LyraSeverity.Success, "PortReservationReleased"));
         Assert.Equal(loadsBefore, RegistryLoads);
     }
 
@@ -271,10 +271,10 @@ public sealed class ServerPortsSectionActionTests : BunitContext
 
         ButtonLabelled(cut, "PortScanRefresh").Click();
 
-        cut.WaitForAssertion(() => Assert.True(Toasted(OmniSeverity.Success, "PortScanQueued")));
+        cut.WaitForAssertion(() => Assert.True(Toasted(LyraSeverity.Success, "PortScanQueued")));
         Assert.Contains(_handler.Requests, request => request.Method == "POST" && request.Url.EndsWith("/ports/observe", StringComparison.Ordinal));
         // R-119: the only alert is the task follower (waiting for the scan), never a result of the scan.
-        Assert.Single(cut.FindAll(".omni-alert"));
+        Assert.Single(cut.FindAll(".lyra-alert"));
         Assert.Single(cut.FindAll(".server-task-follower"));
     }
 
@@ -288,7 +288,7 @@ public sealed class ServerPortsSectionActionTests : BunitContext
 
         ButtonLabelled(cut, "PortScanRefresh").Click();
 
-        cut.WaitForAssertion(() => Assert.Contains(expectedText, cut.Find(".omni-alert").TextContent, StringComparison.Ordinal));
-        Assert.False(Toasted(OmniSeverity.Success, "PortScanQueued"));
+        cut.WaitForAssertion(() => Assert.Contains(expectedText, cut.Find(".lyra-alert").TextContent, StringComparison.Ordinal));
+        Assert.False(Toasted(LyraSeverity.Success, "PortScanQueued"));
     }
 }

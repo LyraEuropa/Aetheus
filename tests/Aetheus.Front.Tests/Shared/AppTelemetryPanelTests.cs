@@ -95,7 +95,7 @@ public class AppTelemetryPanelTests : BunitContext
         SeedTelemetry();
         var cut = Render<AppTelemetryPanel>(p => p.Add(c => c.ProjectId, 1));
 
-        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll(".omni-form-field__help-mark")));
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll(".lyra-form-field__help-mark")));
         var field = cut.Find("[data-testid=telemetry-app-field]");
         // R-31: the label names the picker (for/id) and both live in the same field, laid out on one line by CSS.
         var label = field.QuerySelector("label")!;
@@ -103,7 +103,7 @@ public class AppTelemetryPanelTests : BunitContext
         Assert.Equal("Application", label.TextContent.Replace("*", string.Empty, StringComparison.Ordinal).Trim());
         Assert.NotNull(field.QuerySelector("#telemetry-application"));
         // R-30: the send interval is the help of the label, a « ? » mark, not a permanent line.
-        Assert.NotNull(field.QuerySelector(".omni-form-field__help-mark"));
+        Assert.NotNull(field.QuerySelector(".lyra-form-field__help-mark"));
         Assert.Contains("TelemetrySendIntervalSetting", field.InnerHtml);
         Assert.Empty(cut.FindAll("[data-testid=telemetry-send-interval-setting]"));
     }
@@ -152,7 +152,7 @@ public class AppTelemetryPanelTests : BunitContext
         cut.WaitForAssertion(() =>
         {
             Assert.Contains("TopPagesThisMonth", cut.Markup);
-            var rows = cut.FindAll(".omni-data-grid__table tbody tr[data-omni-row-index]");
+            var rows = cut.FindAll(".lyra-data-grid__table tbody tr[data-lyra-row-index]");
             Assert.Equal(2, rows.Count);
             Assert.Contains("/docs", rows[0].TextContent);
             Assert.Contains("11", rows[0].TextContent);

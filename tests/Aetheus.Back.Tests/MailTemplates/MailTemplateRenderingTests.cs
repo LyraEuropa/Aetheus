@@ -4,10 +4,10 @@ using Aetheus.Back.Components.Notifications;
 using Aetheus.Back.Components.Notifications.MailTemplates;
 using Aetheus.Back.Data.Entities;
 using Aetheus.Back.Services.Email;
+using LyraEuropa.Blazor.Components;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using NSubstitute;
-using OmniEurope.Blazor.Components;
 
 namespace Aetheus.Back.Tests;
 
@@ -19,7 +19,7 @@ namespace Aetheus.Back.Tests;
 public sealed class MailTemplateRenderingTests
 {
     private const string Banner = "<div style=\"margin:0 0 16px 0;padding: 20px 24px; background-color: #fde8e6; color: #a3231a\">";
-    private static readonly string ActionButton = "bgcolor=\"" + OmniMailTheme.Default.Accent + "\"><a style=\"display:inline-block;padding:12px 24px";
+    private static readonly string ActionButton = "bgcolor=\"" + LyraMailTheme.Default.Accent + "\"><a style=\"display:inline-block;padding:12px 24px";
     private const string FailedBadge = "font-weight: 600; background-color: #fde8e6; color: #a3231a";
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -174,7 +174,7 @@ public sealed class MailTemplateRenderingTests
                 variable => Assert.True(samples.Blocks.ContainsKey(variable.Name) && !samples.Values.ContainsKey(variable.Name), variable.Name));
             Assert.Contains($"lang=\"{language}\"", mail.Html, StringComparison.Ordinal);
             Assert.DoesNotContain("{{", mail.Html, StringComparison.Ordinal);
-            Assert.All(OmniMailRenderer.FindVariables(subject + body),
+            Assert.All(LyraMailRenderer.FindVariables(subject + body),
                 name => Assert.Contains(name, MailTemplateCatalog.VariableNames(kind)));
         }
     }
@@ -182,8 +182,8 @@ public sealed class MailTemplateRenderingTests
     [Fact]
     public async Task TheChannelTest_UsesItsTemplate_InTheRequestersLanguageAndColours()
     {
-        var preset = OmniThemePresets.All[^1];
-        var palette = OmniThemePalettes.All.First(item => OmniMailTheme.From(preset.With(item)).Link != OmniMailTheme.Default.Link);
+        var preset = LyraThemePresets.All[^1];
+        var palette = LyraThemePalettes.All.First(item => LyraMailTheme.From(preset.With(item)).Link != LyraMailTheme.Default.Link);
         var appearance = $$"""{"version":1,"appearance":"Light","preset":"{{preset.Name}}","palette":"{{palette.Name}}","font":""}""";
         var sender = Substitute.For<IEmailSender>();
         sender.SendAsync(Arg.Any<EmailMessage>(), Arg.Any<CancellationToken>()).Returns(EmailSendResult.Sent("no-reply@x.org"));
@@ -196,7 +196,7 @@ public sealed class MailTemplateRenderingTests
         await sender.Received(1).SendAsync(Arg.Is<EmailMessage>(message =>
             message.Subject == "Aetheus - Test"
             && message.TextBody.Contains("Canal : Équipe ops")
-            && message.HtmlBody!.Contains(OmniMailTheme.From(preset.With(palette)).Link, StringComparison.OrdinalIgnoreCase)), Arg.Any<CancellationToken>());
+            && message.HtmlBody!.Contains(LyraMailTheme.From(preset.With(palette)).Link, StringComparison.OrdinalIgnoreCase)), Arg.Any<CancellationToken>());
     }
 
     [Theory]

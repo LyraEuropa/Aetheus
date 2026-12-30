@@ -7,6 +7,7 @@ namespace Aetheus.Back.Components.Pipelines;
 [ApiController]
 [Route("api/pipelines/ownership")]
 [Authorize(Roles = "Admin")]
+[NotOrganizationScoped("Transfers all the pipelines of an account before it is deleted, whatever their organization.")]
 public sealed class PipelineOwnershipController(IPipelineOwnershipService ownership) : ControllerBase
 {
     [HttpGet("owned")]

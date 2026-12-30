@@ -16,7 +16,7 @@ public partial class ServerMailReinstall : IDisposable
     [Inject] private ApiClient Api { get; set; } = default!;
     [Inject] private NotifyHelper Toast { get; set; } = default!;
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private ILogger<ServerMailReinstall> Logger { get; set; } = default!;
 
     [Parameter, EditorRequired] public int ServerId { get; set; }
@@ -127,7 +127,7 @@ public partial class ServerMailReinstall : IDisposable
             if (word is null) return;
             var typed = await Dialog.OpenAsync<MailReinstallDialog>(L["MailReinstall"],
                 new Dictionary<string, object?> { { nameof(MailReinstallDialog.Word), word } },
-                new OmniDialogOptions { Width = "36rem", AutoFocusFirstElement = false });
+                new LyraDialogOptions { Width = "36rem", AutoFocusFirstElement = false });
             if (typed is not string confirmation) return;
 
             var queued = await Api.Mail.PurgeMailStackAsync(ServerId, new MailPurgeRequest { Confirmation = confirmation });

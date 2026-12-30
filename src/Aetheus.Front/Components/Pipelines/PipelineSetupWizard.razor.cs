@@ -98,7 +98,8 @@ public partial class PipelineSetupWizard
 
     /// <summary>The setup reads the Compose file of the branch the pipelines are created on (R-9).</summary>
     private PipelineSetupProduction ProductionSetup =>
-        _productionSetup ??= new PipelineSetupProduction(Api, RefreshSteps, () => BranchChoice.Chosen, () => _sameProject, () => On("production", _production) && _deployChain.NeedsServer(CreatedSuffixes, SelectedSuffixes));
+        _productionSetup ??= new PipelineSetupProduction(Api, RefreshSteps, () => BranchChoice.Chosen, () => _sameProject, () => On("production", _production) && _deployChain.NeedsServer(CreatedSuffixes, SelectedSuffixes)
+            && !PipelineSetupRoles.HoldsValidationUmbrella(Existing.Names, _prefix));
 
     /// <summary>R-20: the optional first push offered once the repository is created; while the wizard waits for it, no pipeline is created.</summary>
     private PipelineSetupFirstPush FirstPush => field ??= new PipelineSetupFirstPush(Api, RefreshSteps, OnPushReceivedAsync);
@@ -776,6 +777,6 @@ public partial class PipelineSetupWizard
     private PipelineTemplateSummaryDto? TemplateFor(string name) =>
         PipelineSetupTemplateChoice.For(_templates, name, SelectedProject?.OrganizationId);
 
-    private string PipelineName(PipelineRole role) => $"{_prefix}-{role.Suffix}";
+    private string PipelineName(PipelineRole role) => PipelineSetupRoles.NameIn(Existing.Names, _prefix, role.Suffix);
     private void GoBack() => Nav.NavigateTo(BackHref);
 }

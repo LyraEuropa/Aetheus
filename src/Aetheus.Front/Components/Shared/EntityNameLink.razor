@@ -6,7 +6,7 @@
    isolated so the link does not also trigger the row. Without an id (or without a name) the name stays plain text. *@
 @if (Id is { } id && !string.IsNullOrWhiteSpace(Name))
 {
-    <span @onclick:stopPropagation="true" @onkeydown:stopPropagation="true"><OmniLink Href="@Href(Kind, id)">@Name</OmniLink></span>
+    <span @onclick:stopPropagation="true" @onkeydown:stopPropagation="true"><LyraLink Href="@Href(Kind, id)">@Name</LyraLink></span>
 }
 else
 {

@@ -9,18 +9,18 @@
 <SectionContent SectionName="@PageHeaderActions.SectionName">
     @if (!Ps.IsInstalled)
     {
-        <OmniButton Disabled="@AgentOffline" Variant="OmniButtonVariant.Primary" OnClick="@OpenSetupDialogAsync" Label="@L["PortsentrySetup"]" title="@L["PortsentrySetup"]"><Icon><OmniIcon Name="OmniIconName.RocketLaunch" /></Icon><ChildContent><span>@L["PortsentrySetup"]</span></ChildContent></OmniButton>
+        <LyraButton Disabled="@AgentOffline" Variant="LyraButtonVariant.Primary" OnClick="@OpenSetupDialogAsync" Label="@L["PortsentrySetup"]" title="@L["PortsentrySetup"]"><Icon><LyraIcon Name="LyraIconName.RocketLaunch" /></Icon><ChildContent><span>@L["PortsentrySetup"]</span></ChildContent></LyraButton>
     }
     else
     {
         @* Recette R3-41: Restart is the zone's one visible action; Start, Stop and the logs sit in the
            "More actions" menu. *@
-        <OmniButton Disabled="@(AgentOffline || ActionBusy)" Variant="OmniButtonVariant.Primary" OnClick="@(() => ExecuteActionAsync(PortsentryAction.Restart))" Class="@(ActionBusy ? "btn-busy" : null)" Busy="@ActionBusy" Label="@L["Restart"]" title="@L["Restart"]"><Icon><OmniIcon Name="OmniIconName.Refresh" /></Icon><ChildContent><span>@L["Restart"]</span></ChildContent></OmniButton>
-        <OmniOverflowMenu Label="@L["MoreActions"]">
-            <OmniMenuItem Disabled="@(AgentOffline || ActionBusy)" OnClick="@(() => ExecuteActionAsync(PortsentryAction.Start))"><Icon><OmniIcon Name="OmniIconName.Play" /></Icon><ChildContent>@L["Start"]</ChildContent></OmniMenuItem>
-            <OmniMenuItem Tone="OmniTone.Danger" Disabled="@(AgentOffline || ActionBusy)" OnClick="@(() => ExecuteActionAsync(PortsentryAction.Stop))"><Icon><OmniIcon Name="OmniIconName.Stop" /></Icon><ChildContent>@L["Stop"]</ChildContent></OmniMenuItem>
-            <OmniMenuItem Disabled="@AgentOffline" OnClick="@GetLogsAsync"><Icon><OmniIcon Name="OmniIconName.Document" /></Icon><ChildContent>@L["ViewLogs"]</ChildContent></OmniMenuItem>
-        </OmniOverflowMenu>
+        <LyraButton Disabled="@(AgentOffline || ActionBusy)" Variant="LyraButtonVariant.Primary" OnClick="@(() => ExecuteActionAsync(PortsentryAction.Restart))" Class="@(ActionBusy ? "btn-busy" : null)" Busy="@ActionBusy" Label="@L["Restart"]" title="@L["Restart"]"><Icon><LyraIcon Name="LyraIconName.Refresh" /></Icon><ChildContent><span>@L["Restart"]</span></ChildContent></LyraButton>
+        <LyraOverflowMenu Label="@L["MoreActions"]">
+            <LyraMenuItem Disabled="@(AgentOffline || ActionBusy)" OnClick="@(() => ExecuteActionAsync(PortsentryAction.Start))"><Icon><LyraIcon Name="LyraIconName.Play" /></Icon><ChildContent>@L["Start"]</ChildContent></LyraMenuItem>
+            <LyraMenuItem Tone="LyraTone.Danger" Disabled="@(AgentOffline || ActionBusy)" OnClick="@(() => ExecuteActionAsync(PortsentryAction.Stop))"><Icon><LyraIcon Name="LyraIconName.Stop" /></Icon><ChildContent>@L["Stop"]</ChildContent></LyraMenuItem>
+            <LyraMenuItem Disabled="@AgentOffline" OnClick="@GetLogsAsync"><Icon><LyraIcon Name="LyraIconName.Document" /></Icon><ChildContent>@L["ViewLogs"]</ChildContent></LyraMenuItem>
+        </LyraOverflowMenu>
     }
 </SectionContent>
 
@@ -28,23 +28,23 @@
    Same rule as Apache (R-120): the version is in the page title, "Installed" and "Running" are the normal state and
    are not shown, the blocked count is on the "Blocked IPs" tab. What is left: not installed or stopped, and the
    detection mode in words. *@
-<OmniRow Gap="OmniSpacing.Small" Align="OmniAlignment.Center" Class="omni-u-mb-lg">
+<LyraRow Gap="LyraSpacing.Small" Align="LyraAlignment.Center" Class="lyra-u-mb-lg">
     @if (!Ps.IsInstalled)
     {
-        <OmniBadge Icon="@(BadgeIcon.ForState(OmniTone.Neutral))" Fill="OmniFill.Solid" Tone="OmniTone.Neutral">@L["NotInstalled"]</OmniBadge>
+        <LyraBadge Icon="@(BadgeIcon.ForState(LyraTone.Neutral))" Fill="LyraFill.Solid" Tone="LyraTone.Neutral">@L["NotInstalled"]</LyraBadge>
     }
     else
     {
         @if (!Ps.IsRunning)
         {
-            <OmniBadge Icon="@(BadgeIcon.ForState(OmniTone.Danger))" Fill="OmniFill.Solid" Tone="OmniTone.Danger">@L["Stopped"]</OmniBadge>
+            <LyraBadge Icon="@(BadgeIcon.ForState(LyraTone.Danger))" Fill="LyraFill.Solid" Tone="LyraTone.Danger">@L["Stopped"]</LyraBadge>
         }
         @if (PortsentryModeText(Ps.Mode) is { } mode)
         {
-            <OmniBadge Icon="@(BadgeIcon.Of(OmniIconName.Settings))" Fill="OmniFill.Solid" Tone="OmniTone.Accent">@mode</OmniBadge>
+            <LyraBadge Icon="@(BadgeIcon.Of(LyraIconName.Settings))" Fill="LyraFill.Solid" Tone="LyraTone.Accent">@mode</LyraBadge>
         }
     }
-</OmniRow>
+</LyraRow>
 
 <ServerTaskFollower @ref="_follower" AdoptedTitle="@AdoptedTitle" ServerId="@ServerId" NamePrefix="PortSentry" SettleOnHeartbeat="true" OnSettled="ReloadAfterSettleAsync" />
 
@@ -53,84 +53,86 @@
     <UrlSyncedTabs Slugs="@(new[] { "blocked", "whitelist", "config" })">
         <Tabs>
             @* --- Blocked IPs tab --- *@
-            <OmniTabsItem Key="blocked" Title="@L["BlockedIps"]"><Icon><OmniIcon Name="@MaterialIconMap.Resolve(("block"))" /></Icon><ChildContent>
-                <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Small" Align="OmniAlignment.Center" Class="omni-u-mb-sm">
+            <LyraTabsItem Key="blocked" Title="@L["BlockedIps"]"><Icon><LyraIcon Name="@MaterialIconMap.Resolve(("block"))" /></Icon><ChildContent>
+                <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.Small" Align="LyraAlignment.Center" Class="lyra-u-mb-sm">
                     <CountBadge Value="@_blockedCount" Variant="@GetBlockedCountBadgeStyle(_blockedCount)" />
-                </OmniStack>
+                </LyraStack>
                 <AetheusDataGrid FullHeight="true" @ref="_blockedGrid" Data="@_blockedIps" Count="@_blockedCount"
                     TItem="PortsentryBlockedIpDto" IsLoading="@_blockedLoading" LoadData="@LoadBlockedAsync" ExportRead="@ReadBlockedExportAsync" ExportName="@L["BlockedIps"]"
-                    PageSize="25" Density="OmniDensity.Compact" AllowSorting="true" EmptyText="@L["NoBlockedIps"]"
+                    PageSize="25" Density="LyraDensity.Compact" AllowSorting="true" EmptyText="@L["NoBlockedIps"]"
                     Virtualize="@AetheusGrid.RemoteVirtualization"
-                    VirtualData="@(() => new OmniDataGridResult<PortsentryBlockedIpDto>(_blockedIps, _blockedCount))">
+                    VirtualData="@(() => new LyraDataGridResult<PortsentryBlockedIpDto>(_blockedIps, _blockedCount))">
                     <Columns>
-                            <OmniDataGridColumn Frozen="true" TItem="PortsentryBlockedIpDto" Property="IpAddress" Title="@L["IpAddress"]" Width="180px" Filterable="true" />
-                            <OmniDataGridColumn TItem="PortsentryBlockedIpDto" Property="Protocol" Title="@L["Protocol"]" Width="100px" Filterable="true" FilterType="OmniDataGridColumnFilterType.MultiSelect" FilterValues="@_protocolValues" />
-                            <OmniDataGridColumn TItem="PortsentryBlockedIpDto" Property="BlockedAt" Title="@L["BlockedAt"]" Width="180px" Filterable="true" FilterType="OmniDataGridColumnFilterType.DateRange" FilterIncludesTime="true" >
+                            <LyraDataGridColumn Frozen="true" TItem="PortsentryBlockedIpDto" Property="IpAddress" Title="@L["IpAddress"]" Width="180px" Filterable="true" />
+                            <LyraDataGridColumn TItem="PortsentryBlockedIpDto" Property="Protocol" Title="@L["Protocol"]" Width="100px" Filterable="true" FilterType="LyraDataGridColumnFilterType.MultiSelect" FilterValues="@_protocolValues" />
+                            <LyraDataGridColumn TItem="PortsentryBlockedIpDto" Property="BlockedAt" Title="@L["BlockedAt"]" Width="180px" Filterable="true" FilterType="LyraDataGridColumnFilterType.DateRange" FilterIncludesTime="true" >
                                 <Template Context="b">
                                     @* SITE-FUNC-PORTSENTRY-001: the agent sends DateTime.MinValue when the blocked file carries no date. *@
                                     @(b.BlockedAt == default ? "-" : b.BlockedAt.ToString("g"))
                                 </Template>
-                            </OmniDataGridColumn>
-                            <OmniDataGridColumn TItem="PortsentryBlockedIpDto" Property="Reason" Truncate="true" Title="@L["Reason"]" Filterable="true" />
-                            <OmniDataGridColumn TItem="PortsentryBlockedIpDto" Title="" Width="80px" TextAlign="OmniAlignment.End" Filterable="false" >
+                            </LyraDataGridColumn>
+                            <LyraDataGridColumn TItem="PortsentryBlockedIpDto" Property="Reason" Truncate="true" Title="@L["Reason"]" Filterable="true" />
+                            <LyraDataGridColumn TItem="PortsentryBlockedIpDto" Title="" Width="80px" TextAlign="LyraAlignment.End" Filterable="false" >
                                 <Template Context="b">
-                                    <OmniButton Variant="OmniButtonVariant.Secondary" Disabled="@AgentOffline" OnClick="@(() => UnblockIpAsync(b.IpAddress))" Label="@L["Unblock"]" title="@L["Unblock"]"><Icon><OmniIcon Name="OmniIconName.LockOpen" /></Icon></OmniButton>
+                                    <LyraButton Variant="LyraButtonVariant.Secondary" Disabled="@AgentOffline" OnClick="@(() => UnblockIpAsync(b.IpAddress))" Label="@L["Unblock"]" title="@L["Unblock"]"><Icon><LyraIcon Name="LyraIconName.LockOpen" /></Icon></LyraButton>
                                 </Template>
-                            </OmniDataGridColumn>
+                            </LyraDataGridColumn>
                     </Columns>
                 </AetheusDataGrid>
-            </ChildContent></OmniTabsItem>
+            </ChildContent></LyraTabsItem>
 
             @* --- Whitelist tab --- *@
-            <OmniTabsItem Key="whitelist" Title="@L["Whitelist"]"><Icon><OmniIcon Name="@MaterialIconMap.Resolve(("shield"))" /></Icon><ChildContent>
-                <OmniRow Gap="OmniSpacing.Small" Align="OmniAlignment.End" Class="omni-u-mb-md">
+            <LyraTabsItem Key="whitelist" Title="@L["Whitelist"]"><Icon><LyraIcon Name="@MaterialIconMap.Resolve(("shield"))" /></Icon><ChildContent>
+                @* A1206-8: nothing sends this list to the server yet, so the page must not let anybody count on it. *@
+                <LyraAlert Severity="LyraSeverity.Warning" Class="lyra-u-mb-md portsentry-whitelist-not-applied">@L["PortsentryWhitelistNotApplied"]</LyraAlert>
+                <LyraRow Gap="LyraSpacing.Small" Align="LyraAlignment.End" Class="lyra-u-mb-md">
                     <div>
-                        <OmniLabel For="WlIp">@L["IpAddress"]</OmniLabel>
-                        <OmniTextBox @bind-Value="_whitelistIp" Id="WlIp" Placeholder="192.168.1.1" Class="w-rem-11" />
+                        <LyraLabel For="WlIp">@L["IpAddress"]</LyraLabel>
+                        <LyraTextBox @bind-Value="_whitelistIp" Id="WlIp" Placeholder="192.168.1.1" Class="w-rem-11" />
                     </div>
                     <div>
-                        <OmniLabel For="WlDesc">@L["Description"]</OmniLabel>
-                        <OmniTextBox @bind-Value="_whitelistDesc" Id="WlDesc" Placeholder="@L["WhitelistDescription"]" Class="w-rem-15-625" />
+                        <LyraLabel For="WlDesc">@L["Description"]</LyraLabel>
+                        <LyraTextBox @bind-Value="_whitelistDesc" Id="WlDesc" Placeholder="@L["WhitelistDescription"]" Class="w-rem-15-625" />
                     </div>
-                    <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@AddWhitelistIpAsync"><Icon><OmniIcon Name="OmniIconName.Add" /></Icon><ChildContent><span>@L["Add"]</span></ChildContent></OmniButton>
-                </OmniRow>
+                    <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@AddWhitelistIpAsync"><Icon><LyraIcon Name="LyraIconName.Add" /></Icon><ChildContent><span>@L["Add"]</span></ChildContent></LyraButton>
+                </LyraRow>
                 <AetheusDataGrid FullHeight="true" @ref="_whitelistGrid" Data="@_whitelist" Count="@_whitelistCount"
                     TItem="PortsentryWhitelistIpDto" IsLoading="@_whitelistLoading" LoadData="@LoadWhitelistAsync" ExportRead="@ReadWhitelistExportAsync" ExportName="@L["Whitelist"]"
-                    PageSize="25" Density="OmniDensity.Compact" AllowSorting="true" EmptyText="@L["NoWhitelistEntries"]"
+                    PageSize="25" Density="LyraDensity.Compact" AllowSorting="true" EmptyText="@L["NoWhitelistEntries"]"
                     Virtualize="@AetheusGrid.RemoteVirtualization"
-                    VirtualData="@(() => new OmniDataGridResult<PortsentryWhitelistIpDto>(_whitelist, _whitelistCount))">
+                    VirtualData="@(() => new LyraDataGridResult<PortsentryWhitelistIpDto>(_whitelist, _whitelistCount))">
                     <Columns>
-                            <OmniDataGridColumn Frozen="true" TItem="PortsentryWhitelistIpDto" Property="IpAddress" Title="@L["IpAddress"]" Width="180px" Filterable="true" />
-                            <OmniDataGridColumn TItem="PortsentryWhitelistIpDto" Property="Description" Truncate="true" Title="@L["Description"]" Filterable="true" />
-                            <OmniDataGridColumn TItem="PortsentryWhitelistIpDto" Property="CreatedAt" Title="@L["CreatedAt"]" Width="180px" Filterable="true" FilterType="OmniDataGridColumnFilterType.DateRange" FilterIncludesTime="true" >
+                            <LyraDataGridColumn Frozen="true" TItem="PortsentryWhitelistIpDto" Property="IpAddress" Title="@L["IpAddress"]" Width="180px" Filterable="true" />
+                            <LyraDataGridColumn TItem="PortsentryWhitelistIpDto" Property="Description" Truncate="true" Title="@L["Description"]" Filterable="true" />
+                            <LyraDataGridColumn TItem="PortsentryWhitelistIpDto" Property="CreatedAt" Title="@L["CreatedAt"]" Width="180px" Filterable="true" FilterType="LyraDataGridColumnFilterType.DateRange" FilterIncludesTime="true" >
                                 <Template Context="w">
                                     @w.CreatedAt.ToString("g")
                                 </Template>
-                            </OmniDataGridColumn>
-                            <OmniDataGridColumn TItem="PortsentryWhitelistIpDto" Title="" Width="80px" TextAlign="OmniAlignment.End" Filterable="false" >
+                            </LyraDataGridColumn>
+                            <LyraDataGridColumn TItem="PortsentryWhitelistIpDto" Title="" Width="80px" TextAlign="LyraAlignment.End" Filterable="false" >
                                 <Template Context="w">
-                                    <OmniButton Variant="OmniButtonVariant.Danger" OnClick="@(() => RemoveWhitelistIpAsync(w))" Label="@L["Delete"]" title="@L["Delete"]"><Icon><OmniIcon Name="OmniIconName.Delete" /></Icon></OmniButton>
+                                    <LyraButton Variant="LyraButtonVariant.Danger" OnClick="@(() => RemoveWhitelistIpAsync(w))" Label="@L["Delete"]" title="@L["Delete"]"><Icon><LyraIcon Name="LyraIconName.Delete" /></Icon></LyraButton>
                                 </Template>
-                            </OmniDataGridColumn>
+                            </LyraDataGridColumn>
                     </Columns>
                 </AetheusDataGrid>
-            </ChildContent></OmniTabsItem>
+            </ChildContent></LyraTabsItem>
 
             @* --- Configuration tab --- *@
-            <OmniTabsItem Key="config" Title="@L["Configuration"]"><Icon><OmniIcon Name="@MaterialIconMap.Resolve(("settings"))" /></Icon><ChildContent>
-                <OmniRow Gap="OmniSpacing.Large" Class="omni-u-mb-lg">
-                    <OmniColumn Span="12" MediumSpan="6">
-                        <OmniFieldset><Legend>@L["TcpPorts"]</Legend><ChildContent>
-                            <OmniText Element="OmniTextElement.Paragraph">@(string.IsNullOrEmpty(Ps.TcpPorts) ? "-" : Ps.TcpPorts)</OmniText>
-                        </ChildContent></OmniFieldset>
-                    </OmniColumn>
-                    <OmniColumn Span="12" MediumSpan="6">
-                        <OmniFieldset><Legend>@L["UdpPorts"]</Legend><ChildContent>
-                            <OmniText Element="OmniTextElement.Paragraph">@(string.IsNullOrEmpty(Ps.UdpPorts) ? "-" : Ps.UdpPorts)</OmniText>
-                        </ChildContent></OmniFieldset>
-                    </OmniColumn>
-                </OmniRow>
-            </ChildContent></OmniTabsItem>
+            <LyraTabsItem Key="config" Title="@L["Configuration"]"><Icon><LyraIcon Name="@MaterialIconMap.Resolve(("settings"))" /></Icon><ChildContent>
+                <LyraRow Gap="LyraSpacing.Large" Class="lyra-u-mb-lg">
+                    <LyraColumn Span="12" MediumSpan="6">
+                        <LyraFieldset><Legend>@L["TcpPorts"]</Legend><ChildContent>
+                            <LyraText Element="LyraTextElement.Paragraph">@(string.IsNullOrEmpty(Ps.TcpPorts) ? "-" : Ps.TcpPorts)</LyraText>
+                        </ChildContent></LyraFieldset>
+                    </LyraColumn>
+                    <LyraColumn Span="12" MediumSpan="6">
+                        <LyraFieldset><Legend>@L["UdpPorts"]</Legend><ChildContent>
+                            <LyraText Element="LyraTextElement.Paragraph">@(string.IsNullOrEmpty(Ps.UdpPorts) ? "-" : Ps.UdpPorts)</LyraText>
+                        </ChildContent></LyraFieldset>
+                    </LyraColumn>
+                </LyraRow>
+            </ChildContent></LyraTabsItem>
         </Tabs>
     </UrlSyncedTabs>
 }

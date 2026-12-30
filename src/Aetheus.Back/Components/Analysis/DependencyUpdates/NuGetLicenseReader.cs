@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: EUPL-1.2
-using System.IO.Compression;
 using System.Net;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -84,26 +83,9 @@ internal sealed partial class NuGetRegistryLicenseReader(IHttpClientFactory clie
         using var response = await clients.CreateClient(HttpClientName).GetAsync(url, ct).ConfigureAwait(false);
         if (!response.IsSuccessStatusCode) return (response.StatusCode, null);
         var bytes = await response.Content.ReadAsByteArrayAsync(ct).ConfigureAwait(false);
-        return (response.StatusCode, await Decompressed(bytes, ct).ConfigureAwait(false));
+        return (response.StatusCode, await GzipBody.DecompressAsync(bytes, MaxBodyBytes, ct).ConfigureAwait(false));
     }
 
-    /// <summary>The registration hive is stored gzip-compressed and served so, without regard to Accept-Encoding, and the guarded client
-    /// does not decompress: a body that starts with the gzip magic is decompressed here, never past <see cref="MaxBodyBytes"/>.</summary>
-    private static async Task<byte[]> Decompressed(byte[] bytes, CancellationToken ct)
-    {
-        if (bytes.Length < 2 || bytes[0] != 0x1F || bytes[1] != 0x8B) return bytes;
-        await using var source = new GZipStream(new MemoryStream(bytes), CompressionMode.Decompress);
-        using var result = new MemoryStream();
-        var buffer = new byte[8192];
-        int read;
-        while ((read = await source.ReadAsync(buffer, ct).ConfigureAwait(false)) > 0)
-        {
-            if (result.Length + read > MaxBodyBytes) throw new InvalidDataException("The decompressed registry answer is too large.");
-            result.Write(buffer, 0, read);
-        }
-
-        return result.ToArray();
-    }
 
     /// <summary>The normalized form the registration hive names a version by (nuget.org answers 404 for any other): no build metadata,
     /// lower case, no leading zeros, at least three numeric parts and a fourth one only when it is not zero (4.0 and 4.0.0.0 are 4.0.0).

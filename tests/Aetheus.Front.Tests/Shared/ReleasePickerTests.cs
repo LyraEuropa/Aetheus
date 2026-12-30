@@ -32,8 +32,8 @@ public sealed class ReleasePickerTests : BunitContext
         ]));
 
         ShowAll(cut);
-        cut.WaitForAssertion(() => Assert.Equal(2, cut.FindAll("tr[data-omni-row-index]").Count));
-        var rows = cut.FindAll("tr[data-omni-row-index]");
+        cut.WaitForAssertion(() => Assert.Equal(2, cut.FindAll("tr[data-lyra-row-index]").Count));
+        var rows = cut.FindAll("tr[data-lyra-row-index]");
         Assert.Contains(published.ToLocalTime().ToString("g"), rows[0].TextContent, StringComparison.Ordinal);
         // The sentinel date is never shown in a row; the grid's date filter input carries min="0001-01-01" by design.
         Assert.DoesNotContain("0001", string.Concat(rows.Select(row => row.TextContent)), StringComparison.Ordinal);
@@ -76,9 +76,9 @@ public sealed class ReleasePickerTests : BunitContext
         var cut = Render<ReleasePickerGrid>(parameters => parameters.Add(grid => grid.Releases, [unpublished, published]));
 
         ShowAll(cut);
-        cut.Find("th[data-omni-col='CreatedAt'] .omni-data-grid__sort").Click();
+        cut.Find("th[data-lyra-col='CreatedAt'] .lyra-data-grid__sort").Click();
 
-        Assert.Contains("published", cut.FindAll("tr[data-omni-row-index]")[0].TextContent, StringComparison.Ordinal);
+        Assert.Contains("published", cut.FindAll("tr[data-lyra-row-index]")[0].TextContent, StringComparison.Ordinal);
         Assert.DoesNotContain("CreatedAt", JsonSerializer.Serialize(unpublished), StringComparison.Ordinal);
     }
 
@@ -108,13 +108,13 @@ public sealed class ReleasePickerTests : BunitContext
         Assert.Contains(cut.FindAll(".release-version"), version => version.TextContent == "c-014f63d4");
         Assert.Contains("title=\"c-014f63d4a8c182e07de2e9444c25e0a5a9a28e8e\"", cut.Markup, StringComparison.Ordinal);
         Assert.Contains("ReleaseStatusHelp_Superseded", cut.Markup, StringComparison.Ordinal);
-        var secondRow = cut.FindAll("tr[data-omni-row-index]")[1];
+        var secondRow = cut.FindAll("tr[data-lyra-row-index]")[1];
         Assert.Contains(nameof(PipelineStatus.Failed),
             secondRow.QuerySelector("[data-testid='release-picker-run-status']")!.TextContent, StringComparison.Ordinal);
         Assert.Empty(cut.FindAll("[data-testid='release-picker-more']"));
         Assert.Empty(cut.FindAll("[data-testid='release-picker-all']"));
 
-        cut.FindAll(".omni-pager__button").Single(button => button.TextContent.Trim() == "›").Click();
+        cut.FindAll(".lyra-pager__button").Single(button => button.TextContent.Trim() == "›").Click();
 
         cut.WaitForAssertion(() => Assert.Contains(cut.FindAll(".release-version"), version => version.TextContent == "c-214f63d4"));
         Assert.Equal(10, cut.FindAll(".release-version").Count);
@@ -142,7 +142,7 @@ public sealed class ReleasePickerTests : BunitContext
             .Add(grid => grid.Pick, (string version) => picked = version));
 
         ShowAll(cut);
-        cut.FindAll("tr[data-omni-row-index]")[1].Click();
+        cut.FindAll("tr[data-lyra-row-index]")[1].Click();
 
         Assert.Equal("c-024f63d4a8c182e07de2e9444c25e0a5a9a28e8e", picked);
     }
@@ -209,8 +209,8 @@ public sealed class ReleasePickerTests : BunitContext
     {
         var cut = Render<ReleasePickerGrid>(parameters => parameters.Add(grid => grid.Releases, MixedReleases()));
 
-        cut.WaitForAssertion(() => Assert.Equal(2, cut.FindAll("tr[data-omni-row-index]").Count));
-        var versions = cut.FindAll("tr[data-omni-row-index]").Select(row => row.TextContent).ToList();
+        cut.WaitForAssertion(() => Assert.Equal(2, cut.FindAll("tr[data-lyra-row-index]").Count));
+        var versions = cut.FindAll("tr[data-lyra-row-index]").Select(row => row.TextContent).ToList();
         Assert.Contains(versions, text => text.Contains("1.0.5", StringComparison.Ordinal));
         Assert.Contains(versions, text => text.Contains("1.0.1", StringComparison.Ordinal));
         Assert.Contains("ReleasePickerHidden", cut.Find("[data-testid='release-picker-hidden']").TextContent, StringComparison.Ordinal);
@@ -218,12 +218,12 @@ public sealed class ReleasePickerTests : BunitContext
 
         ShowAll(cut);
 
-        cut.WaitForAssertion(() => Assert.Equal(5, cut.FindAll("tr[data-omni-row-index]").Count));
+        cut.WaitForAssertion(() => Assert.Equal(5, cut.FindAll("tr[data-lyra-row-index]").Count));
         Assert.Contains("ReleasePickerShowPublished", cut.Find("[data-testid='release-picker-show-all']").TextContent, StringComparison.Ordinal);
 
         ShowAll(cut);
 
-        cut.WaitForAssertion(() => Assert.Equal(2, cut.FindAll("tr[data-omni-row-index]").Count));
+        cut.WaitForAssertion(() => Assert.Equal(2, cut.FindAll("tr[data-lyra-row-index]").Count));
     }
 
     [Fact]
@@ -241,9 +241,9 @@ public sealed class ReleasePickerTests : BunitContext
     {
         var cut = Render<ReleasePickerGrid>(parameters => parameters.Add(grid => grid.Releases, MixedReleases()));
         ShowAll(cut);
-        cut.WaitForAssertion(() => Assert.Equal(5, cut.FindAll("tr[data-omni-row-index]").Count));
+        cut.WaitForAssertion(() => Assert.Equal(5, cut.FindAll("tr[data-lyra-row-index]").Count));
 
-        var rows = cut.FindAll("tr[data-omni-row-index]");
+        var rows = cut.FindAll("tr[data-lyra-row-index]");
         var accepted = rows.Single(row => row.TextContent.Contains("1.0.5", StringComparison.Ordinal));
         Assert.Contains("ReleaseGateAccepted", accepted.QuerySelector("[data-testid='release-gate']")!.TextContent, StringComparison.Ordinal);
         Assert.Contains("A", accepted.QuerySelector(".grade-badge")!.TextContent, StringComparison.Ordinal);
@@ -252,11 +252,11 @@ public sealed class ReleasePickerTests : BunitContext
         var unqualified = rows.Single(row => row.TextContent.Contains("1.0.3", StringComparison.Ordinal));
         Assert.Contains("ReleaseNotQualified", unqualified.QuerySelector("[data-testid='release-gate']")!.TextContent, StringComparison.Ordinal);
         // R-59: "Not qualified" is a text badge, so it carries its icon.
-        Assert.NotNull(unqualified.QuerySelector(".omni-badge[data-testid='release-not-qualified'] .omni-icon"));
+        Assert.NotNull(unqualified.QuerySelector(".lyra-badge[data-testid='release-not-qualified'] .lyra-icon"));
     }
 
     /// <summary>R-27: below 40rem the same releases are one card each (version, date, status, verdict), as
-    /// OE selectable cards; the card of the field's version is the chosen one and a click hands the full
+    /// LE selectable cards; the card of the field's version is the chosen one and a click hands the full
     /// version over, like a row.</summary>
     [Fact]
     public void TheCardList_HasOneCardPerListedRelease_AndPicksLikeARow()
@@ -281,7 +281,7 @@ public sealed class ReleasePickerTests : BunitContext
     }
 
     private static IReadOnlyList<string> SelectedRows(IRenderedComponent<ReleasePickerGrid> cut) =>
-        [.. cut.FindAll("tr[data-omni-row-index]")
+        [.. cut.FindAll("tr[data-lyra-row-index]")
             .Where(row => row.GetAttribute("aria-selected") == "true")
             .Select(row => row.TextContent)];
 
@@ -295,10 +295,10 @@ public sealed class ReleasePickerTests : BunitContext
             .Add(grid => grid.SelectedVersion, "1.0.1")
             .Add(grid => grid.Pick, (string _) => { }));
 
-        cut.WaitForAssertion(() => Assert.Equal(2, cut.FindAll("tr[data-omni-row-index]").Count));
+        cut.WaitForAssertion(() => Assert.Equal(2, cut.FindAll("tr[data-lyra-row-index]").Count));
         var selected = Assert.Single(SelectedRows(cut));
         Assert.Contains("1.0.1", selected, StringComparison.Ordinal);
-        Assert.Contains("omni-data-grid__row--selected", cut.Markup, StringComparison.Ordinal);
+        Assert.Contains("lyra-data-grid__row--selected", cut.Markup, StringComparison.Ordinal);
     }
 
     /// <summary>R-58: a clicked row stays selected, and only that one: the field's version comes back as the
@@ -310,9 +310,9 @@ public sealed class ReleasePickerTests : BunitContext
             .Add(grid => grid.Releases, MixedReleases())
             .Add(grid => grid.SelectedVersion, "1.0.1")
             .Add(grid => grid.Pick, (string version) => { }));
-        cut.WaitForAssertion(() => Assert.Equal(2, cut.FindAll("tr[data-omni-row-index]").Count));
+        cut.WaitForAssertion(() => Assert.Equal(2, cut.FindAll("tr[data-lyra-row-index]").Count));
 
-        cut.FindAll("tr[data-omni-row-index]").Single(row => row.TextContent.Contains("1.0.5", StringComparison.Ordinal)).Click();
+        cut.FindAll("tr[data-lyra-row-index]").Single(row => row.TextContent.Contains("1.0.5", StringComparison.Ordinal)).Click();
         cut.Render(parameters => parameters.Add(grid => grid.SelectedVersion, "1.0.5"));
 
         var selected = Assert.Single(SelectedRows(cut));
@@ -328,9 +328,9 @@ public sealed class ReleasePickerTests : BunitContext
             .Add(grid => grid.Releases, MixedReleases())
             .Add(grid => grid.SelectedVersion, "1.0.1")
             .Add(grid => grid.Pick, (string version) => picks.Add(version)));
-        cut.WaitForAssertion(() => Assert.Equal(2, cut.FindAll("tr[data-omni-row-index]").Count));
+        cut.WaitForAssertion(() => Assert.Equal(2, cut.FindAll("tr[data-lyra-row-index]").Count));
 
-        cut.FindAll("tr[data-omni-row-index]").Single(row => row.TextContent.Contains("1.0.1", StringComparison.Ordinal)).Click();
+        cut.FindAll("tr[data-lyra-row-index]").Single(row => row.TextContent.Contains("1.0.1", StringComparison.Ordinal)).Click();
 
         Assert.Contains("1.0.1", Assert.Single(SelectedRows(cut)), StringComparison.Ordinal);
         Assert.Empty(picks);
@@ -342,8 +342,8 @@ public sealed class ReleasePickerTests : BunitContext
     {
         var cut = Render<ReleasePickerGrid>(parameters => parameters.Add(grid => grid.Releases, MixedReleases()));
 
-        cut.WaitForAssertion(() => Assert.Equal(2, cut.FindAll("tr[data-omni-row-index]").Count));
-        Assert.Empty(cut.FindAll("tr[data-omni-row-index] input[type='checkbox']"));
+        cut.WaitForAssertion(() => Assert.Equal(2, cut.FindAll("tr[data-lyra-row-index]").Count));
+        Assert.Empty(cut.FindAll("tr[data-lyra-row-index] input[type='checkbox']"));
     }
 
     /// <summary>R-57: "Tout afficher" is the user's explicit exception, a blue (Primary) button.</summary>
@@ -352,7 +352,7 @@ public sealed class ReleasePickerTests : BunitContext
     {
         var cut = Render<ReleasePickerGrid>(parameters => parameters.Add(grid => grid.Releases, MixedReleases()));
 
-        Assert.Contains("omni-button--primary", cut.Find("[data-testid='release-picker-show-all']").ClassName, StringComparison.Ordinal);
+        Assert.Contains("lyra-button--primary", cut.Find("[data-testid='release-picker-show-all']").ClassName, StringComparison.Ordinal);
     }
 
     [Fact]

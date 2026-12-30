@@ -19,7 +19,7 @@ public sealed class ResponsiveGridColumnAuditTests
             var source = File.ReadAllText(file);
             foreach (Match match in Regex.Matches(
                          source,
-                         @"<OmniDataGrid(?!Column)\b(?:(?:""[^""]*"")|[^>])*>",
+                         @"<LyraDataGrid(?!Column)\b(?:(?:""[^""]*"")|[^>])*>",
                          RegexOptions.Singleline))
             {
                 gridCount++;
@@ -30,7 +30,7 @@ public sealed class ResponsiveGridColumnAuditTests
             Assert.DoesNotContain("HiddenColumnsHint", source, StringComparison.Ordinal);
         }
 
-        Assert.True(gridCount > 0, "No OE data grids were found to audit.");
+        Assert.True(gridCount > 0, "No LE data grids were found to audit.");
     }
 
     /// <summary>
@@ -52,7 +52,7 @@ public sealed class ResponsiveGridColumnAuditTests
 
             foreach (Match match in Regex.Matches(
                          source,
-                         @"<OmniDataGrid(?!Column)\b(?:(?:""[^""]*"")|[^>])*>",
+                         @"<LyraDataGrid(?!Column)\b(?:(?:""[^""]*"")|[^>])*>",
                          RegexOptions.Singleline))
             {
                 gridCount++;
@@ -63,7 +63,7 @@ public sealed class ResponsiveGridColumnAuditTests
             }
         }
 
-        Assert.True(gridCount > 0, "No OE data grids were found to audit.");
+        Assert.True(gridCount > 0, "No LE data grids were found to audit.");
         Assert.True(violations.Count == 0,
             "Every data grid sets AllowSorting and AllowFiltering (docs/contracts/ui-patterns.md):\n  "
             + string.Join("\n  ", violations.Order(StringComparer.Ordinal)));
@@ -76,14 +76,14 @@ public sealed class ResponsiveGridColumnAuditTests
             FindRepoRoot(), "src", "Aetheus.Front", "wwwroot", "css", "app.css"))
             .Replace("\r\n", "\n", StringComparison.Ordinal);
 
-        Assert.Contains(".omni-data-grid .omni-data-grid__viewport {\n    overflow-x: auto;", css);
+        Assert.Contains(".lyra-data-grid .lyra-data-grid__viewport {\n    overflow-x: auto;", css);
         Assert.Contains(
-            // The default reaches only columns without a width of their own: an OE Width arrives as
-            // --omni-col-width and must win (recette 2026-09-21, every column was 172px). The selection, detail and
-            // edit columns keep the OE control width (O-24: the selection column took this 10rem).
-            ".omni-data-grid .omni-data-grid__table > colgroup > col:not(.omni-data-grid__col--control):not([style^=\"width:\"]):not([style*=\";width:\"]):not([style*=\"; width:\"]):not([style*=\"--omni-col-width\"]) {\n    width: max(10rem, var(--omni-col-min, 0px));",
+            // The default reaches only columns without a width of their own: an LE Width arrives as
+            // --lyra-col-width and must win (recette 2026-09-21, every column was 172px). The selection, detail and
+            // edit columns keep the LE control width (O-24: the selection column took this 10rem).
+            ".lyra-data-grid .lyra-data-grid__table > colgroup > col:not(.lyra-data-grid__col--control):not([style^=\"width:\"]):not([style*=\";width:\"]):not([style*=\"; width:\"]):not([style*=\"--lyra-col-width\"]) {\n    width: max(10rem, var(--lyra-col-min, 0px));",
             css);
-        Assert.DoesNotContain(".omni-data-grid .col-hide-", css, StringComparison.Ordinal);
+        Assert.DoesNotContain(".lyra-data-grid .col-hide-", css, StringComparison.Ordinal);
         Assert.DoesNotContain(".hidden-columns-hint", css, StringComparison.Ordinal);
         Assert.DoesNotContain(".pipeline-project-column {\n        display: none", css, StringComparison.Ordinal);
         Assert.DoesNotContain(".pipeline-secondary-column {\n        display: none", css, StringComparison.Ordinal);
@@ -110,7 +110,7 @@ public sealed class ResponsiveGridColumnAuditTests
     }
 
     [Fact]
-    public void CompactSidebar_LayoutAndJavascriptShareTheOmniEuropeMediumBoundary()
+    public void CompactSidebar_LayoutAndJavascriptShareTheLyraEuropaMediumBoundary()
     {
         var root = FindRepoRoot();
         var layout = File.ReadAllText(Path.Combine(
@@ -122,8 +122,8 @@ public sealed class ResponsiveGridColumnAuditTests
 
         // The sidebar and both toggles read one reveal, decided on the same boundary as the JS watcher.
         Assert.Contains("Reveal=\"@SidebarReveal\"", layout, StringComparison.Ordinal);
-        Assert.Contains("SidebarReveal => _isMobile ? OmniSidebarReveal.Overlay : OmniSidebarReveal.Push;", layoutCode, StringComparison.Ordinal);
-        Assert.Contains("Collapse=\"@(_isMobile ? OmniSidebarCollapse.Hidden : OmniSidebarCollapse.Icons)\"", layout, StringComparison.Ordinal);
+        Assert.Contains("SidebarReveal => _isMobile ? LyraSidebarReveal.Overlay : LyraSidebarReveal.Push;", layoutCode, StringComparison.Ordinal);
+        Assert.Contains("Collapse=\"@(_isMobile ? LyraSidebarCollapse.Hidden : LyraSidebarCollapse.Icons)\"", layout, StringComparison.Ordinal);
         Assert.Contains("matchMedia('(max-width: 63.99rem)')", javascript, StringComparison.Ordinal);
         Assert.Contains(
             "return dotNetRef.invokeMethodAsync('OnViewportChanged'",
@@ -140,7 +140,7 @@ public sealed class ResponsiveGridColumnAuditTests
         var css = File.ReadAllText(Path.Combine(
             FindRepoRoot(), "src", "Aetheus.Front", "wwwroot", "css", "app.css"));
 
-        var headerRules = Regex.Matches(css, @"(?<selector>[^{}]*\.omni-data-grid__(?:title|header)\b[^{}]*)\{(?<body>[^}]*)\}");
+        var headerRules = Regex.Matches(css, @"(?<selector>[^{}]*\.lyra-data-grid__(?:title|header)\b[^{}]*)\{(?<body>[^}]*)\}");
         foreach (Match rule in headerRules)
         {
             Assert.False(
@@ -151,7 +151,7 @@ public sealed class ResponsiveGridColumnAuditTests
         var frontDir = Path.Combine(FindRepoRoot(), "src", "Aetheus.Front");
         var truncatingSources = RepositoryScan.Enumerate(frontDir, "*.razor")
             .Concat(RepositoryScan.Enumerate(frontDir, "*.cs"))
-            .Where(file => File.ReadAllText(file).Contains("OmniDataGridHeaderWrap.Truncate", StringComparison.Ordinal))
+            .Where(file => File.ReadAllText(file).Contains("LyraDataGridHeaderWrap.Truncate", StringComparison.Ordinal))
             .Select(file => Path.GetRelativePath(frontDir, file))
             .ToList();
         Assert.True(truncatingSources.Count == 0,
@@ -184,11 +184,11 @@ public sealed class ResponsiveGridColumnAuditTests
             "R-6: .pipeline-row-actions must keep the row action buttons on one line (white-space and flex-wrap nowrap).");
 
         var gridSource = File.ReadAllText(Path.Combine(root, "src", "Aetheus.Front", "Components", "Shared", "PipelineDependencyGrid.razor"));
-        var actionsColumn = Regex.Match(gridSource, @"<OmniDataGridColumn\b[^>]*pipeline-actions-column[^>]*>");
+        var actionsColumn = Regex.Match(gridSource, @"<LyraDataGridColumn\b[^>]*pipeline-actions-column[^>]*>");
         Assert.True(actionsColumn.Success, "R-6: the pipeline actions column was not found in PipelineDependencyGrid.razor.");
         Assert.DoesNotMatch(@"\s(?:Width|MinWidth|MaxWidth)\s*=", actionsColumn.Value);
         Assert.Contains("pipeline-row-actions", gridSource, StringComparison.Ordinal);
-        Assert.DoesNotContain("Wrap=\"true\"", Regex.Match(gridSource, @"<OmniStack\b[^>]*pipeline-row-actions[^>]*>").Value, StringComparison.Ordinal);
+        Assert.DoesNotContain("Wrap=\"true\"", Regex.Match(gridSource, @"<LyraStack\b[^>]*pipeline-row-actions[^>]*>").Value, StringComparison.Ordinal);
     }
 
     private static string FindRepoRoot() => Aetheus.Front.Tests.Architecture.RepositoryScan.Root;

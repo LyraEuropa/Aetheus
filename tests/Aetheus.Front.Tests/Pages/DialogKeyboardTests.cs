@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: EUPL-1.2
 using Aetheus.Front.Tests.TestDoubles;
 using Bunit;
+using LyraEuropa.Blazor.Components;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
-using OmniEurope.Blazor.Components;
 using HelpCenterPage = Aetheus.Front.Components.Help.HelpCenter;
 using ProjectsPage = Aetheus.Front.Components.Projects.Projects;
 
@@ -20,7 +20,7 @@ public sealed class DialogKeyboardTests : BunitContext
         BunitTestHelper.UseImmediateDialogs(this);
     }
 
-    private ImmediateDialogService Dialog => (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+    private ImmediateDialogService Dialog => (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
 
     [Fact]
     public async Task DashboardName_Enter_ClosesWithTheTrimmedName()
@@ -68,7 +68,7 @@ public sealed class DialogKeyboardTests : BunitContext
     public async Task SecretValue_Enter_ClosesWithTheGeneratedValue()
     {
         var cut = Render<SecretValueDialog>(p => p.Add(x => x.SecretKey, "DB_PASSWORD"));
-        await cut.Find(".omni-split-button__main").ClickAsync(new());
+        await cut.Find(".lyra-split-button__main").ClickAsync(new());
         var generated = cut.Find("#secret-value-input").GetAttribute("value");
 
         await cut.Find("#secret-value-input").KeyDownAsync(new KeyboardEventArgs { Key = "Enter" });

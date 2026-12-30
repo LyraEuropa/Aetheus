@@ -77,7 +77,7 @@ public sealed class PipelineSetupAndFleetControllerTests
         var pipelines = new List<int> { 4, 5 };
         var organizations = new List<int> { 9 };
         AccessibleIds(ResourceType.Pipeline, pipelines);
-        _authz.GetUserOrganizationIdsAsync(Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>()).Returns(organizations);
+        _authz.GetVisibleOrganizationIdsAsync(Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>()).Returns(organizations);
         var values = new PipelineFleetFilterValuesDto { Templates = ["t"] };
         _fleet.GetFilterValuesAsync(organizations, pipelines, Arg.Any<CancellationToken>()).Returns(values);
 

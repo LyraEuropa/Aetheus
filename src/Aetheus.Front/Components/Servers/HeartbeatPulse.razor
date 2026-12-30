@@ -4,7 +4,7 @@
 @using Aetheus.Front.Resources
 
 <div class="heartbeat-pulse-card">
-    <OmniText Tone="OmniTextTone.Muted">@L["Heartbeat"]</OmniText>
+    <LyraText Tone="LyraTextTone.Muted">@L["Heartbeat"]</LyraText>
     <div class="heartbeat-pulse-body">
         <div class="heartbeat-pulse @_stateClass" title="@_tooltip" role="img" aria-label="@_ariaLabel">
             <svg viewBox="0 0 100 100" class="heartbeat-pulse-ring" aria-hidden="true">
@@ -19,9 +19,9 @@
         </div>
         @if (LastUpdated.HasValue)
         {
-            <OmniText Tone="OmniTextTone.Muted" Class="heartbeat-last-updated">
+            <LyraText Tone="LyraTextTone.Muted" Class="heartbeat-last-updated">
                 @L["LastUpdated", LastUpdated.Value.ToString("T")]
-            </OmniText>
+            </LyraText>
         }
     </div>
 </div>

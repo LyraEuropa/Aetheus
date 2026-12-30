@@ -5,45 +5,50 @@
 <PageTitle>@L["NewUser"] - Aetheus</PageTitle>
 
 <div class="iam-page iam-detail-page">
-<OmniPageHeader Title="@L["NewUser"]" ShowBack="true" Subtitle="@Breadcrumb.Subtitle()">
-    <Icon><OmniIcon Name="@MaterialIconMap.Resolve("person")" /></Icon>
-</OmniPageHeader>
+<LyraPageHeader Title="@L["NewUser"]" ShowBack="true" Subtitle="@Breadcrumb.Subtitle()">
+    <Icon><LyraIcon Name="@MaterialIconMap.Resolve("person")" /></Icon>
+</LyraPageHeader>
 
-<OmniCard Class="iam-detail-card">
+<LyraCard Class="iam-detail-card">
 @if (_created is { WelcomeMail: { } welcome } created)
 {
     @* The account exists but its welcome mail did not leave: said here, where it stays, not in a toast. *@
-    <OmniStack Gap="OmniSpacing.Large" Class="user-create-result">
-        <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-m-0">@string.Format(L["UserCreatedNamed"].Value, created.Username)</OmniText>
+    <LyraStack Gap="LyraSpacing.Large" Class="user-create-result">
+        <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-m-0">@string.Format(L["UserCreatedNamed"].Value, created.Username)</LyraText>
         <PasswordLinkMailAlert Result="@welcome" />
-        <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Small">
-            <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@OpenCreated"><Icon><OmniIcon Name="OmniIconName.User" /></Icon><ChildContent><span>@(_administered is null ? L["OpenUser"] : L["BackToUsers"])</span></ChildContent></OmniButton>
-        </OmniStack>
-    </OmniStack>
+        <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.Small">
+            <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@OpenCreated"><Icon><LyraIcon Name="LyraIconName.User" /></Icon><ChildContent><span>@(_administered is null ? L["OpenUser"] : L["BackToUsers"])</span></ChildContent></LyraButton>
+        </LyraStack>
+    </LyraStack>
 }
 else
 {
-<OmniTemplateForm TModel="UserModel" EditContext="@_editContext" OnValidSubmit="@OnSubmit">
-    <OmniDataAnnotationsValidator Localizer="@L" />
-    <OmniStack Gap="OmniSpacing.Large">
+<LyraTemplateForm TModel="UserModel" EditContext="@_editContext" OnValidSubmit="@OnSubmit">
+    <UnsavedFormSignal />
+    <LyraDataAnnotationsValidator Localizer="@L" />
+    <LyraStack Gap="LyraSpacing.Large">
         <div class="form-narrow">
-        <OmniStack Gap="OmniSpacing.Small">
-            <OmniFormField For="user-create-username"><LabelContent>@L["Username"]</LabelContent><ChildContent>
-                <OmniTextBox @bind-Value="_model.Username" Id="user-create-username" />
+        <LyraStack Gap="LyraSpacing.Small">
+            <LyraFormField For="user-create-username"><LabelContent>@L["Username"]</LabelContent><ChildContent>
+                <LyraTextBox @bind-Value="_model.Username" Id="user-create-username" />
                 <ValidationMessage For="@(() => _model.Username)" />
-            </ChildContent></OmniFormField>
+            </ChildContent></LyraFormField>
 
             @* R-14 (owner decision 2026-10-28): no password here; the person chooses theirs from the
                welcome mail's link, which the address field's help says. *@
-            <OmniFormField For="user-create-email" Id="user-create-email-field" Help="@L["UserCreatePasswordByMail"]"><LabelContent>@L["Email"]</LabelContent><ChildContent>
-                <OmniTextBox @bind-Value="_model.Email" Id="user-create-email" />
+            <LyraFormField For="user-create-email" Id="user-create-email-field" Help="@L["UserCreatePasswordByMail"]"><LabelContent>@L["Email"]</LabelContent><ChildContent>
+                <LyraTextBox @bind-Value="_model.Email" Id="user-create-email" />
                 <ValidationMessage For="@(() => _model.Email)" />
-            </ChildContent></OmniFormField>
-        </OmniStack>
+            </ChildContent></LyraFormField>
+        </LyraStack>
         </div>
 
-        <OmniStack Gap="OmniSpacing.Small">
-            <OmniText Element="OmniTextElement.Strong" Class="omni-u-m-0">@L["Roles"]</OmniText>
+        <LyraStack Gap="LyraSpacing.Small">
+            <LyraText Element="LyraTextElement.Strong" Class="lyra-u-m-0">@L["Roles"]</LyraText>
+            @if (OrganizationNotice is { } notice)
+            {
+                <LyraText Tone="LyraTextTone.Muted" Class="lyra-u-m-0 user-create-organization">@notice</LyraText>
+            }
             @* R-10 (d): an organization's administrator chooses among its organizations only (the choice is hidden when
                there is one) and is offered the roles it gives there; the picker waits until those are known. *@
             @if (_ready)
@@ -51,18 +56,18 @@ else
                 <RoleAssignmentPicker @bind-SelectedRoles="_model.Roles" @bind-SelectedOrganizationRoles="_model.OrganizationRoles"
                     AdministeredOrganizations="@_administered" InitialOrganizationId="@_initialOrganizationId" />
             }
-        </OmniStack>
+        </LyraStack>
 
         @if (!string.IsNullOrEmpty(_error))
         {
-            <OmniAlert Severity="OmniSeverity.Danger"><Icon><OmniIcon Name="OmniIconName.Error" /></Icon><ChildContent>@_error</ChildContent></OmniAlert>
+            <LyraAlert Severity="LyraSeverity.Danger"><Icon><LyraIcon Name="LyraIconName.Error" /></Icon><ChildContent>@_error</ChildContent></LyraAlert>
         }
 
-        <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Small">
-            <OmniButton Variant="OmniButtonVariant.Primary" ButtonType="OmniButtonType.Submit" Class="@(_busy ? "btn-busy" : null)" Busy="@(_busy)"><Icon><OmniIcon Name="OmniIconName.UserPlus" /></Icon><ChildContent><span>@L["Create"]</span></ChildContent></OmniButton>
-        </OmniStack>
-    </OmniStack>
-</OmniTemplateForm>
+        <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.Small">
+            <LyraButton Variant="LyraButtonVariant.Primary" ButtonType="LyraButtonType.Submit" Class="@(_busy ? "btn-busy" : null)" Busy="@(_busy)"><Icon><LyraIcon Name="LyraIconName.UserPlus" /></Icon><ChildContent><span>@L["Create"]</span></ChildContent></LyraButton>
+        </LyraStack>
+    </LyraStack>
+</LyraTemplateForm>
 }
-</OmniCard>
+</LyraCard>
 </div>

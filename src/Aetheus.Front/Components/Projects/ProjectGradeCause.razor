@@ -4,19 +4,19 @@
    below A, each reason in plain words. An A shows its run only; a grade without letter shows its reasons (none). *@
 @if (HasRun || Reasons.Count > 0)
 {
-    <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Small" Align="OmniAlignment.Center" Wrap="true"
+    <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.Small" Align="LyraAlignment.Center" Wrap="true"
                Class="project-grade-cause" data-testid="project-grade-cause">
         @if (HasRun)
         {
-            <OmniIcon Name="@MaterialIconMap.Resolve("account_tree")" Label="@L["Pipeline"]" />
-            <OmniLink Href="@($"/pipelines/runs/{RunId}?projectId={ProjectId}&tab=gate")" Class="project-grade-cause-link">@PipelineLabel</OmniLink>
+            <LyraIcon Name="@MaterialIconMap.Resolve("account_tree")" Label="@L["Pipeline"]" />
+            <LyraLink Href="@($"/pipelines/runs/{RunId}?projectId={ProjectId}&tab=gate")" Class="project-grade-cause-link">@PipelineLabel</LyraLink>
         }
         @if (Lowered)
         {
             @foreach (var reason in Reasons)
             {
-                <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="omni-u-m-0" data-testid="project-grade-reason">@ProjectGradeReasonText.For(L, reason)</OmniText>
+                <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted" Class="lyra-u-m-0" data-testid="project-grade-reason">@GradeReasonText.For(L, reason)</LyraText>
             }
         }
-    </OmniStack>
+    </LyraStack>
 }

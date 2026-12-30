@@ -2,8 +2,8 @@
 using Aetheus.Front.Components.Servers.ServerDetailSections;
 using Aetheus.Front.Tests.TestDoubles;
 using Bunit;
+using LyraEuropa.Blazor.Components;
 using Microsoft.Extensions.DependencyInjection;
-using OmniEurope.Blazor.Components;
 
 namespace Aetheus.Front.Tests.Pages.Servers;
 
@@ -19,8 +19,8 @@ public sealed class ServerServicesSectionBulkTests : BunitContext
         BunitTestHelper.UseImmediateDialogs(this);
     }
 
-    private ImmediateDialogService Dialog => (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
-    private OmniOverlayService Toasts => Services.GetRequiredService<OmniOverlayService>();
+    private ImmediateDialogService Dialog => (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
+    private LyraOverlayService Toasts => Services.GetRequiredService<LyraOverlayService>();
 
     private IRenderedComponent<ServerServicesSection> RenderSection(ServerStatus status, Action? onChanged = null) =>
         Render<ServerServicesSection>(p => p
@@ -53,7 +53,7 @@ public sealed class ServerServicesSectionBulkTests : BunitContext
 
         Assert.Equal(2, _handler.Requests.Count(r => r.Url.Contains("api/servers/21/services/action", StringComparison.Ordinal)));
         var toast = Assert.Single(Toasts.Toasts());
-        Assert.Equal(OmniSeverity.Success, toast.Severity);
+        Assert.Equal(LyraSeverity.Success, toast.Severity);
         Assert.Equal(1, changed);
     }
 
@@ -80,7 +80,7 @@ public sealed class ServerServicesSectionBulkTests : BunitContext
 
         Assert.DoesNotContain(_handler.Requests, r => r.Url.Contains("/services/", StringComparison.Ordinal));
         var toast = Assert.Single(Toasts.Toasts());
-        Assert.Equal(OmniSeverity.Danger, toast.Severity);
+        Assert.Equal(LyraSeverity.Danger, toast.Severity);
     }
 
     [Fact]
@@ -93,7 +93,7 @@ public sealed class ServerServicesSectionBulkTests : BunitContext
         await BulkAsync(cut, "Uninstall", "nginx");
 
         var toast = Assert.Single(Toasts.Toasts());
-        Assert.Equal(OmniSeverity.Danger, toast.Severity);
+        Assert.Equal(LyraSeverity.Danger, toast.Severity);
     }
 
     [Fact]

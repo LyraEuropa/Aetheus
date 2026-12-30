@@ -3,8 +3,8 @@ using System.Net;
 using System.Reflection;
 using Aetheus.Front.Tests.TestDoubles;
 using Bunit;
+using LyraEuropa.Blazor.Components;
 using Microsoft.Extensions.DependencyInjection;
-using OmniEurope.Blazor.Components;
 
 namespace Aetheus.Front.Tests.Shared;
 
@@ -17,7 +17,7 @@ public sealed class AppIngestionSettingsBehaviorTests : BunitContext
     {
         _handler = BunitTestHelper.RegisterServices(this);
         BunitTestHelper.UseImmediateDialogs(this);
-        _dialog = (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+        _dialog = (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
         _handler.SetJsonResponse(
             "web-analytics/configuration",
             new AppWebAnalyticsConfigurationDto
@@ -58,10 +58,10 @@ public sealed class AppIngestionSettingsBehaviorTests : BunitContext
 
         var form = cut.Find("[data-testid=metric-threshold-form]");
         // Metric, Operator, Threshold: three fields, and the button is not a fourth flex item that wraps alone.
-        var fields = form.Children.Where(child => child.ClassList.Contains("omni-form-field")).ToList();
+        var fields = form.Children.Where(child => child.ClassList.Contains("lyra-form-field")).ToList();
         Assert.Equal(3, fields.Count);
         Assert.DoesNotContain(form.Children, child => child.TagName == "BUTTON");
-        var control = fields[2].QuerySelector(".omni-form-field__control--end")!;
+        var control = fields[2].QuerySelector(".lyra-form-field__control--end")!;
         Assert.NotNull(control.QuerySelector("#analytics-threshold-value"));
         Assert.Contains("Add", control.QuerySelector("button")!.TextContent, StringComparison.Ordinal);
     }
@@ -121,7 +121,7 @@ public sealed class AppIngestionSettingsBehaviorTests : BunitContext
         Assert.Contains("OTEL_EXPORTER_OTLP_HEADERS", cut.Markup, StringComparison.Ordinal);
         Assert.Equal(1, changes);
         Assert.Contains(Services.Toasts(),
-            message => message.Severity == OmniSeverity.Success);
+            message => message.Severity == LyraSeverity.Success);
     }
 
     [Fact]
@@ -143,7 +143,7 @@ public sealed class AppIngestionSettingsBehaviorTests : BunitContext
 
         Assert.Equal(1, _dialog.OpenCount);
         Assert.Equal("RegenerateIngestKeyConfirm", _dialog.LastConfirmMessage);
-        var options = Assert.IsType<OmniConfirmOptions>(_dialog.LastConfirmOptions);
+        var options = Assert.IsType<LyraConfirmOptions>(_dialog.LastConfirmOptions);
         Assert.True(options.Destructive);
         Assert.Equal("Regenerate", options.OkButtonText);
         Assert.Equal("GoBack", options.CancelButtonText);
@@ -191,7 +191,7 @@ public sealed class AppIngestionSettingsBehaviorTests : BunitContext
 
         Assert.Equal(0, changes);
         Assert.Contains(Services.Toasts(),
-            message => message.Severity == OmniSeverity.Danger);
+            message => message.Severity == LyraSeverity.Danger);
     }
 
     [Fact]
@@ -205,7 +205,7 @@ public sealed class AppIngestionSettingsBehaviorTests : BunitContext
         await InvokeAsync(cut, "AddThresholdAsync");
         Assert.DoesNotContain(_handler.Requests, r => r.Method == "POST");
         Assert.Contains(Services.Toasts(),
-            message => message.Severity == OmniSeverity.Warning);
+            message => message.Severity == LyraSeverity.Warning);
 
         var request = (CreateMetricThresholdRequest)typeof(AppIngestionSettings)
             .GetField("_newThreshold", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(cut.Instance)!;

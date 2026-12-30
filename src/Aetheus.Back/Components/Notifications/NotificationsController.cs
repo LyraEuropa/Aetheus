@@ -5,6 +5,7 @@ namespace Aetheus.Back.Components.Notifications;
 [ApiController]
 [Route("api/[controller]")]
 [Authorize(Roles = "Admin")]
+[NotOrganizationScoped("Channels and rules have no owner: they serve every organization.")]
 public class NotificationsController(INotificationService service) : ControllerBase
 {
     [HttpGet("channels")]

@@ -4,15 +4,15 @@ namespace Aetheus.Front.Components.Pipelines;
 
 internal static class PipelineRunGatePresentation
 {
-    public static OmniTone GateStyle(AnalysisGateStatus status) => status switch
+    public static LyraTone GateStyle(AnalysisGateStatus status) => status switch
     {
-        AnalysisGateStatus.Passed => OmniTone.Success,
-        AnalysisGateStatus.Warning => OmniTone.Warning,
+        AnalysisGateStatus.Passed => LyraTone.Success,
+        AnalysisGateStatus.Warning => LyraTone.Warning,
         // A gate a required control blocked reads "Rejeté" in warning; red stays for a gate in
         // error (a report missing, a technical failure).
-        AnalysisGateStatus.Blocked => OmniTone.Warning,
-        AnalysisGateStatus.Error => OmniTone.Danger,
-        _ => OmniTone.Neutral
+        AnalysisGateStatus.Blocked => LyraTone.Warning,
+        AnalysisGateStatus.Error => LyraTone.Danger,
+        _ => LyraTone.Neutral
     };
 
     /// <summary> The status word is dropped when the grade letter carries the same verdict. The
@@ -107,6 +107,7 @@ internal static class PipelineRunGatePresentation
     {
         AnalysisCategory.Architecture => AnalysisGradeDomain.Architecture,
         AnalysisCategory.CodeQuality or AnalysisCategory.Coverage or AnalysisCategory.Duplication or AnalysisCategory.Accessibility
+            or AnalysisCategory.BuildWarnings
             => AnalysisGradeDomain.CodeQuality,
         _ => AnalysisGradeDomain.Security
     };

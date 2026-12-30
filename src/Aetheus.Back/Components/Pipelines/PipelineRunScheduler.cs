@@ -91,14 +91,12 @@ public sealed class PipelineRunScheduler(
 {
     /// <summary>
     /// How long a run waits for the agent to report that a server-cancelled task has stopped (its process
-    /// tree is gone) before the cleanup and the always() stages are dispatched anyway. The agent notices
-    /// the cancellation on its next reconcile pass (a few seconds while it works) and then terminates the
-    /// tree, waiting at most 10 s for it; 2 minutes covers that with a wide margin. An agent that is
-    /// offline, restarted, or too old to report never answers: the run must not hang on it, so past this
+    /// tree is gone) before the cleanup and the always() stages are dispatched anyway
+    /// (<see cref="CancelledTaskStop.MaxWait"/>). The run must not hang on an agent that never answers, so past this
     /// delay the scheduler proceeds and logs that the stop was not acknowledged. The periodic scheduler
     /// recovery pass (every minute) is what notices the delay elapsing.
     /// </summary>
-    public static readonly TimeSpan CancelledTaskStopMaxWait = TimeSpan.FromMinutes(2);
+    public static readonly TimeSpan CancelledTaskStopMaxWait = CancelledTaskStop.MaxWait;
 
     private readonly PipelineResumeWindow _resumeWindow = new(repo, pipelineHub, timeProvider, logger);
 
@@ -156,9 +154,10 @@ public sealed class PipelineRunScheduler(
             async lockToken =>
             {
                 using var runLock = await RunAdvanceLock.Shared.AcquireAsync(step.PipelineRunId, lockToken).ConfigureAwait(false);
-                // Recette R1-80: a Rejected child ran every control to the end; what it found travels
-                // up in its outputs (the parent is rejected in turn), and the trigger step itself is
-                // not a failure, so the parent goes on with its own controls (R2-146) up to its seal.
+                // A child whose result is refused ran every control to the end (Success since PIPE-28, Rejected
+                // for a run ended before it): what it found travels up in its outputs (the parent's result is
+                // refused in turn), and the trigger step itself is not a failure, so the parent goes on with
+                // its own controls (R2-146) up to its seal.
                 var childCompleted = childStatus is PipelineStatus.Success or PipelineStatus.Rejected;
                 var status = childCompleted
                     ? TaskExecutionStatus.Success
@@ -282,10 +281,13 @@ public sealed class PipelineRunScheduler(
     private async Task AdvanceStageCoreAsync(int pipelineRunId, string completedStageName, IPipelineChildRunLauncher launcher, CancellationToken ct)
     {
         if (!await repo.IsRunStillRunningAsync(pipelineRunId, ct).ConfigureAwait(false)) return;
-        if (await MustWaitForCancelledTaskToStopAsync(pipelineRunId, ct).ConfigureAwait(false)) return;
 
         var allDone = await repo.AreAllStepsInStageCompletedAsync(pipelineRunId, completedStageName, ct).ConfigureAwait(false);
         if (!allDone) return;
+
+        // R-12: asked after the stage is seen complete, never before. A single task is cancelled without the run lock, so
+        // a cancel saved between the two reads could complete the stage while this wait had already found nothing.
+        if (await MustWaitForCancelledTaskToStopAsync(pipelineRunId, ct).ConfigureAwait(false)) return;
 
         var failedSteps = await repo.GetFailedStepRunsInStageAsync(pipelineRunId, completedStageName, ct).ConfigureAwait(false);
 
@@ -418,27 +420,27 @@ public sealed class PipelineRunScheduler(
     }
 
     /// <summary>Allowed non-advisory failures produce <see cref="PipelineStatus.Partial"/>, which
-    /// stops success-only downstream chains. A completed run whose own assurance verdict refuses
-    /// delivery becomes <see cref="PipelineStatus.Rejected"/>.</summary>
+    /// stops success-only downstream chains. Failing tests or a refusing seal are no failure of the run (PIPE-28): it ends
+    /// Success with its grade, and <see cref="IsResultRefusedAsync"/> records the refusal beside the status. That refusal wins
+    /// over an allowed failure: Partial carries no refusal, and would hide the F behind a step nobody required.</summary>
     internal static PipelineStatus DecideFinalStatus(
-        bool cancelled, bool blockingFailure, bool swallowedFailure, bool rolledBack = false, bool rejected = false)
+        bool cancelled, bool blockingFailure, bool swallowedFailure, bool rolledBack = false, bool resultRefused = false)
     {
         if (cancelled) return PipelineStatus.Cancelled;
         if (blockingFailure) return rolledBack ? PipelineStatus.RolledBack : PipelineStatus.Failed;
-        if (rejected) return PipelineStatus.Rejected;
-        return swallowedFailure ? PipelineStatus.Partial : PipelineStatus.Success;
+        return swallowedFailure && !resultRefused ? PipelineStatus.Partial : PipelineStatus.Success;
     }
 
     // Recette R2-146 / R1-80: the run sealed its own result as not deployable, or one of its controls
     // ran its suite and found failures (a required test gate published non-zero, possibly by a child
     // run whose outputs its trigger step carries). An advisory step never refuses anything.
-    private async Task<bool> WasRejectedAsync(int pipelineRunId, PipelineYamlDefinition definition, CancellationToken ct)
+    private async Task<bool> IsResultRefusedAsync(int pipelineRunId, PipelineYamlDefinition definition, CancellationToken ct)
     {
         var advisoryKeys = AdvisoryStepKeys(definition);
         var outputs = await repo.GetSuccessfulStepOutputsAsync(pipelineRunId, ct).ConfigureAwait(false) ?? [];
         return outputs
             .Where(output => !IsAdvisory(advisoryKeys, output.StageName, output.StepName, matrixLeg: null))
-            .Any(output => PipelineControlVerdict.RejectsResult(
+            .Any(output => PipelineControlVerdict.RefusesResult(
                 PipelineRunHelpers.DeserializeResolvedVariables(output.OutputVariablesJson)));
     }
 
@@ -536,11 +538,14 @@ public sealed class PipelineRunScheduler(
         StopRunIfRefusedAsync(pipelineRunId, () => AdvanceToNextStageCoreAsync(pipelineRunId, launcher, ct), ct);
 
     /// <param name="loadedRun">The run (with its pipeline) the caller read earlier in the same locked pass, or
-    /// null to read it here.</param>
+    /// null to read it here. That caller asked about the cancelled tasks of the run once it saw its stage complete, a few reads
+    /// earlier: they are not asked about again. What remains: a task of a PARALLEL stage cancelled after that check is not seen
+    /// by this pass, which may dispatch the next stage beside it. That window existed with a second check too (a cancel landing
+    /// after it); without one it is a little wider.</param>
     private async Task AdvanceToNextStageCoreAsync(
         int pipelineRunId, IPipelineChildRunLauncher launcher, CancellationToken ct, PipelineRun? loadedRun = null)
     {
-        if (await MustWaitForCancelledTaskToStopAsync(pipelineRunId, ct).ConfigureAwait(false)) return;
+        if (loadedRun is null && await MustWaitForCancelledTaskToStopAsync(pipelineRunId, ct).ConfigureAwait(false)) return;
 
         var run = loadedRun ?? await repo.GetPipelineRunWithPipelineAsync(pipelineRunId, ct).ConfigureAwait(false);
         if (run?.Pipeline is null) return;
@@ -610,14 +615,16 @@ public sealed class PipelineRunScheduler(
         // and reading it again there was a second identical query of the same run in the same pass.
         bool? artifactCollectionFailed = blockingFailure ? null : await repo.HasFailedArtifactCollectionAsync(pipelineRunId, ct).ConfigureAwait(false);
         blockingFailure |= artifactCollectionFailed == true;
+        var cancelled = HasCancellationRequest(run.AdditionalVariablesJson);
+        var resultRefused = !cancelled && !blockingFailure
+            && await IsResultRefusedAsync(pipelineRunId, definition, ct).ConfigureAwait(false);
         var finalStatus = DecideFinalStatus(
-            cancelled: HasCancellationRequest(run.AdditionalVariablesJson),
-            blockingFailure: blockingFailure,
+            cancelled, blockingFailure,
             swallowedFailure: HasNonAdvisoryFailure(continuableFailures, AdvisoryStepKeys(definition)),
             rolledBack: blockingFailure && await WasRolledBackAsync(pipelineRunId, definition, ct).ConfigureAwait(false),
-            rejected: !blockingFailure && await WasRejectedAsync(pipelineRunId, definition, ct).ConfigureAwait(false));
+            resultRefused: resultRefused);
         // The run was loaded with its pipeline: its handlers get the scope instead of reading it again.
-        await finalizer.CompleteRunAsync(pipelineRunId, finalStatus, ct, artifactCollectionFailed, CompletedRunScope.Of(run)).ConfigureAwait(false);
+        await finalizer.CompleteRunAsync(pipelineRunId, finalStatus, ct, artifactCollectionFailed, CompletedRunScope.Of(run), resultRefused).ConfigureAwait(false);
         if (finalStatus == PipelineStatus.Success)
             await pipelineHub.Clients.Groups(HubGroups.PipelineRunUpdates(pipelineRunId, run.Pipeline!.Id)).SendAsync("PipelineRunCompleted", pipelineRunId, PipelineStatus.Success, ct).ConfigureAwait(false);
     }

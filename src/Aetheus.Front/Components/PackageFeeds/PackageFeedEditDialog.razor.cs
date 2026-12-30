@@ -9,8 +9,8 @@ public partial class PackageFeedEditDialog : EntityEditDialogBase
     private static readonly PackageFeedType[] _types = [.. Enum.GetValues<PackageFeedType>().Where(IsCreationSupported)];
     internal static int SupportedCreationTypeCount => _types.Length;
 
-    private List<OmniOption<PackageFeedType>> TypeOptions =>
-        [.. _types.Select(t => new OmniOption<PackageFeedType>(t, L.Localize(t)))];
+    private List<LyraOption<PackageFeedType>> TypeOptions =>
+        [.. _types.Select(t => new LyraOption<PackageFeedType>(t, L.Localize(t)))];
 
     private static bool IsCreationSupported(PackageFeedType type)
         => type is PackageFeedType.NuGet or PackageFeedType.Npm or PackageFeedType.PyPI or PackageFeedType.Maven;
@@ -25,13 +25,16 @@ public partial class PackageFeedEditDialog : EntityEditDialogBase
         _ => _model.UpstreamUrl
     };
 
-    private Task SubmitAsync() => RunBusyAsync(() => Ui.RunAsync(
+    private OwningProjectField? _owner;
+
+    private Task SubmitAsync() => _owner?.Validate() == false ? Task.CompletedTask : RunBusyAsync(() => Ui.RunAsync(
         () => Api.Packages.CreatePackageFeedAsync(new CreatePackageFeedRequest
         {
             Name = _model.Name,
             Description = _model.Description,
             FeedType = _model.FeedType,
-            UpstreamUrl = _model.UpstreamUrl
+            UpstreamUrl = _model.UpstreamUrl,
+            ProjectId = _model.ProjectId
         }),
         "Created",
         _ => CloseAfterSuccessAsync(),
@@ -51,5 +54,7 @@ public partial class PackageFeedEditDialog : EntityEditDialogBase
 
         [StringLength(500)]
         public string? Description { get; set; }
+
+        public int? ProjectId { get; set; }
     }
 }

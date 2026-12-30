@@ -32,7 +32,7 @@ public sealed class PollingServiceLoopTests
         var polls = 0;
         var thirdPollAt = DateTimeOffset.MinValue;
         var thirdPoll = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        api.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(_ =>
+        api.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<IReadOnlyCollection<int>>(), Arg.Any<CancellationToken>()).Returns(_ =>
         {
             switch (Interlocked.Increment(ref polls))
             {

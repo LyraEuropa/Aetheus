@@ -684,7 +684,7 @@ public sealed class AnalysisDeployedQualificationTests : IDisposable
 
         var qualification = AnalysisDeployedQualification.Qualify(release);
         var composed = AnalysisDeployedQualification.Compose(
-            analysis, qualification, new AnalysisGradeFindingCountsDto { Critical = criticalFindings });
+            analysis, qualification, new AnalysisGradeFindingCountsDto { Critical = criticalFindings }, AnalysisFindingsGrade.AetheusScale);
 
         if (qualification.Grade is { } deployed && deployed != AnalysisGrade.A)
             Assert.NotEmpty(qualification.Reasons);

@@ -106,9 +106,9 @@ public partial class ProjectOverviewSection : IAsyncDisposable
     // Coverage threshold colouring, consistent with the run view (>=80% green, >=50% amber, else red).
     private static string CoverageColorClass(double rate) => rate switch
     {
-        >= 0.8 => "omni-u-text-success",
-        >= 0.5 => "omni-u-text-warning",
-        _ => "omni-u-text-danger"
+        >= 0.8 => "lyra-u-text-success",
+        >= 0.5 => "lyra-u-text-warning",
+        _ => "lyra-u-text-danger"
     };
 
     // Mirrors GitRepositoryDetail: HTML disabled so untrusted README markup can't inject script.
@@ -537,7 +537,8 @@ public partial class ProjectOverviewSection : IAsyncDisposable
         _externalSourceUnread = source.ExternalSource && source.Readable is null;
         _readsFromMirror = source.OwnIsExternal;
         _hasGitRepository = !_externalSourceUnread && (repositories.Count > 0 || !string.IsNullOrWhiteSpace(Project?.RepositoryUrl));
-        _primaryGitRepository = repositories.FirstOrDefault(repository => !repository.IsEmpty)
+        _primaryGitRepository = repositories.Find(repository => repository is { IsChosenSource: true, IsEmpty: false })
+            ?? repositories.FirstOrDefault(repository => !repository.IsEmpty)
             ?? repositories.FirstOrDefault();
         _gitStateLoaded = true;
 

@@ -7,7 +7,7 @@ using Aetheus.Back.Services;
 namespace Aetheus.Back.Tests.Pipelines;
 
 /// <summary>
-/// OE packages, quality runs 5415, 5417 and 5419 (2026-12-17): the CI on the Windows agent sealed, as its test evidence,
+/// LE packages, quality runs 5415, 5417 and 5419 (2026-12-17): the CI on the Windows agent sealed, as its test evidence,
 /// a coverage report without line totals, the one dotnet-coverage writes when none of the measured modules was loaded
 /// ("No code coverage data available. Profiler was not initialized."); the quality reused it as is and the coverage
 /// publication refused it ("Coverage report is empty, malformed or has invalid line totals"). The quality default now
@@ -18,7 +18,7 @@ namespace Aetheus.Back.Tests.Pipelines;
 /// </summary>
 public sealed class CoverageEvidenceLineTotalsTests
 {
-    /// <summary>The report dotnet-coverage 18.12.0 writes when no measured module was loaded (observed on OE.Mail).</summary>
+    /// <summary>The report dotnet-coverage 18.12.0 writes when no measured module was loaded (observed on LyraEuropa.Mail).</summary>
     private const string ReportWithoutTotals = """
         <?xml version="1.0" encoding="utf-8" standalone="yes"?>
         <coverage line-rate="1" branch-rate="1" complexity="1" version="1.9" timestamp="1797547866">
@@ -100,7 +100,7 @@ public sealed class CoverageEvidenceLineTotalsTests
             Directory.CreateDirectory(Path.Combine(root, "Demo.Tests"));
             await File.WriteAllTextAsync(
                 Path.Combine(root, "Demo.Tests", "Demo.Tests.csproj"),
-                "<Project Sdk=\"Microsoft.NET.Sdk\"><!-- Microsoft.NET.Test.Sdk xunit --></Project>", ct);
+                "<Project Sdk=\"Microsoft.NET.Sdk\"><ItemGroup><PackageReference Include=\"Microsoft.NET.Test.Sdk\" /><PackageReference Include=\"xunit\" /></ItemGroup></Project>", ct);
             Directory.CreateDirectory(Path.Combine(root, "Demo"));
             await File.WriteAllTextAsync(Path.Combine(root, "Demo", "Demo.csproj"), "<Project Sdk=\"Microsoft.NET.Sdk\" />", ct);
             var evidenceDirectory = Path.Combine(root, ".pipeline-artifacts", "test-evidence");

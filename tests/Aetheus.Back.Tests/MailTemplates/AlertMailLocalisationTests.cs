@@ -101,6 +101,27 @@ public sealed class AlertMailLocalisationTests
         Assert.DoesNotContain("Verify it is intended", html, StringComparison.Ordinal);
     }
 
+    /// <summary>AL27: the later host risks and what changed since the last alert, in the reader's language.</summary>
+    [Theory]
+    [InlineData("\"fr-FR\"", ">Ce qui a changé<", "image, commande, accès à l'hôte",
+        "racine de l'hôte montée, /proc ou /sys de l'hôte modifiable, /proc ou /sys de l'hôte lisible, périphérique de l'hôte, chemins système non protégés, filtre seccomp désactivé, profil AppArmor désactivé, carte graphique de l'hôte, protection SELinux désactivée")]
+    [InlineData("\"en\"", ">What changed<", "image, command, host access",
+        "host root mounted, host /proc or /sys writable, host /proc or /sys readable, host device, system paths unmasked, seccomp filter disabled, AppArmor profile disabled, host graphics card, SELinux protection disabled")]
+    public void TheLaterHostRisks_AndTheChangedParts_AreWorded(string language, string label, string changed, string risks)
+    {
+        var every = Enum.GetValues<DockerContainerRisks>().Where(r => r > DockerContainerRisks.DangerousCapabilities)
+            .Aggregate(DockerContainerRisks.None, (all, risk) => all | risk);
+        var payload = Payloads["docker"]
+            .Replace("privileged, Docker socket mounted, host PID namespace, host network, capabilities SYS_ADMIN,NET_ADMIN",
+                Aetheus.Back.Components.Servers.DockerContainerRiskMonitor.Describe(every, string.Empty), StringComparison.Ordinal)
+            .Replace("\"IsChange\":true", "\"IsChange\":true,\"ChangedParts\":\"image, command, host access\"", StringComparison.Ordinal);
+
+        var html = System.Net.WebUtility.HtmlDecode(Html(payload, language));
+
+        foreach (var expected in new[] { label, changed, risks })
+            Assert.Contains(expected, html, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void ARuleAlert_ShowsTheComparisonAndTheMetricInWords()
     {

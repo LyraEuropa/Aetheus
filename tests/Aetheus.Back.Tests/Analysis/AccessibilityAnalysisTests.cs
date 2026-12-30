@@ -73,6 +73,7 @@ public sealed class AccessibilityAnalysisTests
     [InlineData("code-quality", AnalysisCategory.CodeQuality)]
     [InlineData("accessibility", AnalysisCategory.Accessibility)]
     [InlineData("Accessibility", AnalysisCategory.Accessibility)]
+    [InlineData("build-warnings", AnalysisCategory.BuildWarnings)]
     [InlineData("container", AnalysisCategory.Container)]
     public void TheLintCategory_Parses(string? value, AnalysisCategory expected)
     {
@@ -81,7 +82,7 @@ public sealed class AccessibilityAnalysisTests
     }
 
     [Fact]
-    public void AnalysisCategory_IsALintField_ParsedStrictly_AndLimitedToItsThreeValues()
+    public void AnalysisCategory_IsALintField_ParsedStrictly_AndLimitedToItsFourValues()
     {
         const string yaml = """
             name: qa
@@ -103,7 +104,7 @@ public sealed class AccessibilityAnalysisTests
         Assert.Empty(Errors(new PipelineStepDefinition { Name = "a", Type = "lint", AnalysisCategory = "accessibility" }));
 
         Assert.Contains(Errors(new PipelineStepDefinition { Name = "a", Type = "lint", AnalysisCategory = "sast" }),
-            error => error.Contains("must be code-quality, accessibility or container", StringComparison.Ordinal));
+            error => error.Contains("must be code-quality, accessibility, build-warnings or container", StringComparison.Ordinal));
         Assert.Contains(Errors(new PipelineStepDefinition { Name = "a", Shell = "echo", AnalysisCategory = "accessibility" }),
             error => error.Contains("only valid on a lint step", StringComparison.Ordinal));
     }

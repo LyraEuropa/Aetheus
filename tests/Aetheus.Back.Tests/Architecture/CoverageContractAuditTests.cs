@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: EUPL-1.2
 using System.Text.Json;
 using System.Xml.Linq;
+using Aetheus.Back.Services;
 
 namespace Aetheus.Back.Tests.Architecture;
 
@@ -76,7 +77,7 @@ public sealed class CoverageContractAuditTests
     }
 
     [Fact]
-    public void Coverage_IsMergedAndTheDefaultGateIsEighty()
+    public void Coverage_IsMergedAndTheDefaultMinimumIsEightyFive()
     {
         var root = RepoRoot();
         var launcher = File.ReadAllText(Path.Combine(root, "scripts", "launch-core.ps1"));
@@ -87,12 +88,12 @@ public sealed class CoverageContractAuditTests
 
         Assert.True(tools.RootElement.GetProperty("tools").TryGetProperty("dotnet-reportgenerator-globaltool", out _));
         Assert.Contains("\"quality.coverage.line\"", defaultPolicies, StringComparison.Ordinal);
-        // Raised 75 -> 80 on 2026-08-21 (A360-74): the default trailed the product, which had been
-        // above 80 for weeks. It stays Warn because every policy in that catalog warns - the catalog is
-        // the system-wide default and a blocking default would fail projects that never opted in.
-        // `a: 75` above is a different number on purpose: that is the grade-A scale, not the gate.
-        Assert.Contains("AnalysisPolicyOperator.LessThan, 80, AnalysisGateBehavior.Warn",
+        // REG-27b (user decision 2026-12-27): one minimum, 85, for the finding and for the A. It stays Warn because every
+        // policy in that catalog warns - the catalog is the system-wide default and a blocking default would fail
+        // projects that never opted in.
+        Assert.Contains("AnalysisPolicyOperator.LessThan, AnalysisQualityThresholds.MinimumLineCoverage",
             defaultPolicies, StringComparison.Ordinal);
+        Assert.Equal(85, AnalysisQualityThresholds.MinimumLineCoverage);
         Assert.Contains("Expected exactly 3 product coverage reports", launcher, StringComparison.Ordinal);
         Assert.Contains("$_.Directory.Parent.FullName -eq $coverageDir", launcher, StringComparison.Ordinal);
         Assert.Contains("-reporttypes:Html;Cobertura", launcher, StringComparison.Ordinal);

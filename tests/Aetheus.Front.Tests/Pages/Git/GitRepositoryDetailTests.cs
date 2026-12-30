@@ -128,7 +128,7 @@ public class GitRepositoryDetailTests : BunitContext
 
         var cut = Render<GitRepositoryDetail>(p => p.Add(x => x.Id, 1));
         cut.WaitForState(() => cut.Markup.Contains("my-repo"));
-        await cut.Find(".omni-page-header__back").ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
+        await cut.Find(".lyra-page-header__back").ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
 
         // An address of another site is never followed: the arrow keeps its usual parent, the project repository list.
         Assert.StartsWith(expected, nav.Uri, StringComparison.Ordinal);
@@ -175,7 +175,7 @@ public class GitRepositoryDetailTests : BunitContext
         var cut = Render<GitRepositoryDetail>(p => p.Add(x => x.Id, 1));
         cut.WaitForState(() => cut.Markup.Contains("my-repo"));
 
-        Assert.Equal(menus, cut.FindAll(".omni-page-header .omni-overflow-menu").Count);
+        Assert.Equal(menus, cut.FindAll(".lyra-page-header .lyra-overflow-menu").Count);
     }
     [Theory]
     [InlineData(true)]
@@ -183,20 +183,20 @@ public class GitRepositoryDetailTests : BunitContext
     public void R2002_TheCloneUrl_IsOneReadOnlyFieldThatCopiesItself_AndOnlyARefusedCopyToasts(bool accepted)
     {
         SetupDefaultMocks();
-        var clipboard = JSInterop.SetupModule("./_content/OmniEurope.Blazor/omniInterop.js");
+        var clipboard = JSInterop.SetupModule("./_content/LyraEuropa.Blazor/lyraInterop.js");
         clipboard.Setup<bool>("copyText", _ => true).SetResult(accepted);
 
         var cut = Render<GitRepositoryDetail>(parameters => parameters.Add(component => component.Id, 1));
 
-        var field = cut.WaitForElement(".clone-url-input.omni-text-box-field--copy");
+        var field = cut.WaitForElement(".clone-url-input.lyra-text-box-field--copy");
         var input = field.QuerySelector("input")!;
         Assert.True(input.HasAttribute("readonly"));
         Assert.Equal("http://localhost/git/my-repo.git", input.GetAttribute("value"));
         Assert.Equal("CloneUrl", input.GetAttribute("aria-label"));
-        // OE's Copy button is welded to the field; the page adds no button of its own beside it.
+        // LE's Copy button is welded to the field; the page adds no button of its own beside it.
         var copy = Assert.Single(field.QuerySelectorAll("button"));
-        Assert.Contains("omni-text-box-field__copy", copy.ClassList);
-        Assert.Null(field.ParentElement?.QuerySelector(".clone-url-input + .omni-button"));
+        Assert.Contains("lyra-text-box-field__copy", copy.ClassList);
+        Assert.Null(field.ParentElement?.QuerySelector(".clone-url-input + .lyra-button"));
 
         copy.Click();
 
@@ -392,16 +392,16 @@ public class GitRepositoryDetailTests : BunitContext
     }
 
     [Theory]
-    [InlineData(PullRequestStatus.Open, OmniTone.Success)]
-    [InlineData(PullRequestStatus.Merged, OmniTone.Accent)]
-    [InlineData(PullRequestStatus.Closed, OmniTone.Danger)]
-    [InlineData(PullRequestStatus.Draft, OmniTone.Neutral)]
-    public void GetPrStatusBadge_ReturnsExpected(PullRequestStatus status, OmniTone expected)
+    [InlineData(PullRequestStatus.Open, LyraTone.Success)]
+    [InlineData(PullRequestStatus.Merged, LyraTone.Accent)]
+    [InlineData(PullRequestStatus.Closed, LyraTone.Danger)]
+    [InlineData(PullRequestStatus.Draft, LyraTone.Neutral)]
+    public void GetPrStatusBadge_ReturnsExpected(PullRequestStatus status, LyraTone expected)
     {
         var method = typeof(GitRepositoryDetail).GetMethod("GetPrStatusBadge",
             BindingFlags.NonPublic | BindingFlags.Static);
         Assert.NotNull(method);
-        var result = (OmniTone)method.Invoke(null, [status])!;
+        var result = (LyraTone)method.Invoke(null, [status])!;
         Assert.Equal(expected, result);
     }
 

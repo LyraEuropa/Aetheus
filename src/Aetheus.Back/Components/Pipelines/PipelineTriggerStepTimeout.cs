@@ -17,25 +17,42 @@ namespace Aetheus.Back.Components.Pipelines;
 /// runs longer than five minutes; it keeps the hard backstop of
 /// <see cref="BackgroundServicesOptions.TriggerStepStuckTimeout"/> alone, as before.
 /// </para>
+/// <para>
+/// The timeout bounds the child's work, not its wait for a place: a server runs a bounded number of runs at a time
+/// (D21-27), and a candidate queued behind a nightly must not expire without having run. It counts from the first step
+/// handed to the child and leaves out what its steps waited since for a server busy with something else
+/// (<see cref="TriggeredChildWait"/>), <c>longestPlaceWait</c> of wait at most in all
+/// (<see cref="TriggeredChildStart.CountFrom"/>). The time a queued step waits for an agent that no longer polls counts.
+/// </para>
 /// One instance per reconciliation sweep: it caches each parent run's definition for that sweep.
 /// </summary>
 internal sealed class PipelineTriggerStepTimeout(
     IPipelineRepository repo,
     IPipelineRunDefinitionParser definitions,
     IPipelineRunService runService,
-    ILogger logger)
+    ILogger logger,
+    TimeSpan longestPlaceWait)
 {
     private readonly Dictionary<int, PipelineYamlDefinition?> _definitions = [];
 
-    /// <summary>The step's written <c>timeout_seconds</c> when the step has waited longer than it, else null.</summary>
-    internal async Task<int?> ExceededTimeoutSecondsAsync(PipelineStepRun step, DateTime now, CancellationToken ct)
+    /// <summary>The step's written <c>timeout_seconds</c> when the step has waited longer than it on the child's work, else null.</summary>
+    internal async Task<int?> ExceededTimeoutSecondsAsync(PipelineStepRun step, int childRunId, DateTime now, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(step);
         if (step.StartedAt is not { } startedAt)
             return null;
         var timeoutSeconds = DeclaredTimeoutSeconds(await DefinitionAsync(step.PipelineRunId, ct).ConfigureAwait(false), step);
-        return timeoutSeconds is { } seconds && now - startedAt > TimeSpan.FromSeconds(seconds) ? seconds : null;
+        return timeoutSeconds is { } seconds
+            && now - startedAt > TimeSpan.FromSeconds(seconds)
+            && now - await CountFromAsync(startedAt, childRunId, now, ct).ConfigureAwait(false) > TimeSpan.FromSeconds(seconds)
+                ? seconds
+                : null;
     }
+
+    /// <summary>The instant the step's timeouts count from.</summary>
+    internal async Task<DateTime> CountFromAsync(DateTime waitStartedAt, int childRunId, DateTime now, CancellationToken ct) =>
+        TriggeredChildStart.CountFrom(
+            await repo.GetTriggeredChildStartAsync(childRunId, now, ct).ConfigureAwait(false), waitStartedAt, now, longestPlaceWait);
 
     /// <summary>Ends the step as Timeout (only while it is still Running), cancels its child run and advances the parent's
     /// stage. False when the step had already left Running (its child completed in between): nothing is done. When the
@@ -45,10 +62,15 @@ internal sealed class PipelineTriggerStepTimeout(
     {
         ArgumentNullException.ThrowIfNull(step);
         var childNumber = (await repo.GetRunNumbersAsync([childRunId], ct).ConfigureAwait(false)).GetValueOrDefault(childRunId);
-        var waited = (int)(now - step.StartedAt!.Value).TotalSeconds;
+        var countedFrom = await CountFromAsync(step.StartedAt!.Value, childRunId, now, ct).ConfigureAwait(false);
+        var waited = (int)(now - countedFrom).TotalSeconds;
+        var queued = (int)(countedFrom - step.StartedAt.Value).TotalSeconds;
+        var place = queued > 0
+            ? string.Create(CultureInfo.InvariantCulture, $" (its {queued} s of wait for a place on a server not counted)")
+            : string.Empty;
         var reason = string.Create(
             CultureInfo.InvariantCulture,
-            $"the trigger step exceeded its timeout_seconds ({timeoutSeconds} s) after waiting {waited} s on child run #{childNumber}, which was cancelled.");
+            $"the trigger step exceeded its timeout_seconds ({timeoutSeconds} s) after waiting {waited} s on child run #{childNumber}{place}, which was cancelled.");
         // The same atomic Running-to-terminal transition as a child's completion: whichever comes first wins.
         if (!await repo.TryResolveTriggeredStepAsync(step.Id, TaskExecutionStatus.Timeout, -1, null, null, reason, now, ct)
                 .ConfigureAwait(false))

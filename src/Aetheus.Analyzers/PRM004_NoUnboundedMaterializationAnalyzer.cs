@@ -13,7 +13,7 @@ namespace Aetheus.Analyzers;
 /// is considered a bounding guard.
 /// </summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
-public sealed class PRM004_NoUnboundedMaterializationAnalyzer : DiagnosticAnalyzer
+public sealed class PRM004_NoUnboundedMaterializationAnalyzer() : SingleRuleInvocationAnalyzer(Rule)
 {
     public const string DiagnosticId = "PRM004";
 
@@ -32,16 +32,7 @@ public sealed class PRM004_NoUnboundedMaterializationAnalyzer : DiagnosticAnalyz
         "ToList", "ToArray", "ToDictionary", "ToHashSet", "ToLookup"
     ];
 
-    public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics => [Rule];
-
-    public override void Initialize(AnalysisContext context)
-    {
-        context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.None);
-        context.EnableConcurrentExecution();
-        context.RegisterSyntaxNodeAction(AnalyzeInvocation, SyntaxKind.InvocationExpression);
-    }
-
-    private static void AnalyzeInvocation(SyntaxNodeAnalysisContext context)
+    protected override void AnalyzeInvocation(SyntaxNodeAnalysisContext context)
     {
         var invocation = (InvocationExpressionSyntax)context.Node;
         if (invocation.Expression is not MemberAccessExpressionSyntax memberAccess
@@ -54,9 +45,7 @@ public sealed class PRM004_NoUnboundedMaterializationAnalyzer : DiagnosticAnalyz
         var declaredMethod = method.ReducedFrom ?? method;
         if (!MaterializationMethods.Contains(declaredMethod.Name)) return;
 
-        ExpressionSyntax source = method.ReducedFrom is not null
-            ? memberAccess.Expression
-            : invocation.ArgumentList.Arguments.FirstOrDefault()?.Expression ?? memberAccess.Expression;
+        var source = QuerySource(method, invocation, memberAccess);
         if (!IsQueryMaterialization(declaredMethod, source, context)) return;
         if (!IsInsideRepositoryType(invocation, context)) return;
         if (HasTakeBound(source, context, new HashSet<ILocalSymbol>(SymbolEqualityComparer.Default))) return;

@@ -21,10 +21,17 @@ public sealed record PendingHoldServerFacts(
     bool UpdateReserved,
     DateTime? UpdateReservedAt,
     IReadOnlyList<PendingHoldActiveTask> ActiveTasks,
-    int PendingTaskCount);
+    int PendingTaskCount,
+    int MaxConcurrentPipelineRuns = ServerPipelineConcurrency.Default)
+{
+    /// <summary>The deployments under way on the server, which keep it for themselves (D21-27).</summary>
+    public IReadOnlyList<StartedDeployment> Deployments { get; init; } = [];
+}
 
-/// <summary>A task the server holds Assigned or Running; <c>Since</c> is when it started (or was claimed).</summary>
-public sealed record PendingHoldActiveTask(int Id, TaskExecutionStatus Status, OperationKind Operation, DateTime Since);
+/// <summary>A task the server holds Assigned or Running; <c>Since</c> is when it started (or was claimed), and
+/// <c>PipelineRunId</c> the run it belongs to (null for a server operation).</summary>
+public sealed record PendingHoldActiveTask(
+    int Id, TaskExecutionStatus Status, OperationKind Operation, DateTime Since, int? PipelineRunId = null);
 
 /// <summary>The single reason, among the ones the backend can tell apart, why the held task is not claimed.</summary>
 public enum PendingHoldCause
@@ -121,11 +128,33 @@ public static class PendingHoldDiagnostics
                 blockers.Add($"capability '{capability}' not declared by the agent");
         }
 
+        if (task.PipelineRunId is { } runId && RunPlaceBlocker(runId, server) is { } place)
+            blockers.Add(place);
+
         var selfUpdate = server.ActiveTasks.FirstOrDefault(active => active.Operation == OperationKind.AgentSelfUpdate);
         if (selfUpdate is not null && task.Operation != OperationKind.AgentSelfUpdate)
             blockers.Add($"agent self-update #{selfUpdate.Id} {selfUpdate.Status} (nothing else is handed out meanwhile)");
 
         return blockers.Count == 0 ? "none" : string.Join(" | ", blockers);
+    }
+
+    // D21-27: the limit of pipeline runs of the server. The claim also knows whether the step itself deploys or
+    // collects artifacts (it is then never held) and counts the current agent session's tasks only, so this names the likely blocker, said as such.
+    private static string? RunPlaceBlocker(int runId, PendingHoldServerFacts server)
+    {
+        if (server.Deployments.Count > 0)
+            return server.Deployments.Any(deployment => deployment.RunIds.Contains(runId))
+                ? null
+                : string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"server kept for deployment {server.Deployments[0].PipelineName} #{server.Deployments[0].BuildNumber} (only a deployment step is handed out meanwhile)");
+
+        var activeRuns = server.ActiveTasks.Select(active => active.PipelineRunId).OfType<int>().ToHashSet();
+        return activeRuns.Count < server.MaxConcurrentPipelineRuns || activeRuns.Contains(runId)
+            ? null
+            : string.Create(
+                CultureInfo.InvariantCulture,
+                $"pipeline-run limit likely reached ({activeRuns.Count} other run(s) active, limit {server.MaxConcurrentPipelineRuns}; the run waits for a free place)");
     }
 
     private static string ActiveTasks(PendingHoldServerFacts server, DateTime now)

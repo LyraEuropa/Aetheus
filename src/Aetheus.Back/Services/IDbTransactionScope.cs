@@ -34,4 +34,12 @@ public interface IDbTransactionScope
     /// outer caller's work behind its back; the outermost commit then refuses and everything is undone.
     /// </summary>
     Task RollbackAsync(CancellationToken ct = default);
+
+    /// <summary>
+    /// Keeps <paramref name="work"/> for the end of the open envelope: it runs inside the transaction, just before
+    /// the outermost commit, in the order given, and is dropped by a rollback. Its failure is the commit's failure.
+    /// Meant for work that takes a lock everybody waits for, so that lock comes after every row lock and is held for
+    /// the commit only. False, and nothing kept, when no envelope of this scope is open.
+    /// </summary>
+    bool TryRunBeforeCommit(Func<CancellationToken, Task> work);
 }

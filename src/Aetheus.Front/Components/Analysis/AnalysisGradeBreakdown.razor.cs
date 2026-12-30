@@ -176,9 +176,11 @@ public partial class AnalysisGradeBreakdown
     private static bool IsDuplication(string key) => key is "grade.duplication" or "quality.duplication.percentage";
 
     /// <summary>"Evidence expected from the step X": the pipeline step that publishes the evidence of a missing measure;
-    /// null when the pipeline names none (the line still says "not measured").</summary>
+    /// null when the pipeline names none (the line still says "not measured"). An agent too old to take the measure
+    /// (ADR-067) is said instead: that is what to act on.</summary>
     private string? MissingHint(AnalysisGradeMeasureDto measure) =>
-        string.IsNullOrWhiteSpace(measure.ProducerStep)
+        measure.MissingCause == AnalysisMeasureMissingCause.AgentTooOld ? L["GradeMeasureMissingAgentTooOld"].Value
+        : string.IsNullOrWhiteSpace(measure.ProducerStep)
             ? (IsDuplication(measure.Key) ? L["GradeMeasureDuplicationNoProducer"].Value : null)
             : $"{L["GradeMeasureMissingStep"].Value} {measure.ProducerStep}";
 
@@ -264,6 +266,7 @@ public partial class AnalysisGradeBreakdown
         ["grade.coverage.branch"] = "AnalysisTestedBranches",
         ["grade.complexity.maximum"] = "AnalysisMaximumComplexity",
         ["grade.duplication"] = "AnalysisDuplicatedCode",
+        ["grade.build.warnings"] = "Enum_AnalysisCategory_BuildWarnings",
         ["grade.architecture.cycles"] = "AnalysisDependencyCycles",
         // The measure that stands for a whole grading block the validator rejected (run #2958).
         ["analysis_grading"] = "AnalysisGradingBlock"

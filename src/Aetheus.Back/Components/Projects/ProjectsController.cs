@@ -37,21 +37,10 @@ public class ProjectsController(
     {
         if (!await authz.HasPermissionAsync(User, ResourceType.Project, null, Permission.Write, ct))
             return Forbid();
-        // ADR-059: the project goes to an organization that lets the caller create projects. Without a
-        // named organization, a non-admin's project goes to the one organization that does; with several
-        // the caller must name it. A site Admin's unnamed project goes to the default organization.
-        var organizationId = request.OrganizationId;
-        if (organizationId is null)
-        {
-            if (!User.IsInRole(RoleNames.Admin))
-            {
-                var writable = await authz.GetOrganizationIdsWithPermissionAsync(User, ResourceType.Project, Permission.Write, ct);
-                if (writable.Count != 1)
-                    return BadRequest("Choose the organization the project belongs to.");
-                organizationId = writable[0];
-            }
-        }
-        else if (!await authz.CanCreateInOrganizationAsync(User, ResourceType.Project, organizationId.Value, ct))
+        // ADR-059, ORG25-2: the project goes to the organization named, else to the one chosen for the site, and
+        // only to one that lets the caller create projects. Nobody's unnamed project lands in a default one.
+        var organizationId = await authz.RequireCreationOrganizationAsync(User, ResourceType.Project, request.OrganizationId, ct);
+        if (!await authz.CanCreateInOrganizationAsync(User, ResourceType.Project, organizationId, ct))
             return Forbid();
         request = request with { OrganizationId = organizationId };
 

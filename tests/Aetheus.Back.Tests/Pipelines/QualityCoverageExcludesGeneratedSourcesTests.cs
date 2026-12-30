@@ -86,7 +86,7 @@ public sealed class QualityCoverageExcludesGeneratedSourcesTests
             Directory.CreateDirectory(Path.Combine(root, "Demo.Tests"));
             await File.WriteAllTextAsync(
                 Path.Combine(root, "Demo.Tests", "Demo.Tests.csproj"),
-                "<Project Sdk=\"Microsoft.NET.Sdk\"><!-- Microsoft.NET.Test.Sdk xunit --></Project>", ct);
+                "<Project Sdk=\"Microsoft.NET.Sdk\"><ItemGroup><PackageReference Include=\"Microsoft.NET.Test.Sdk\" /><PackageReference Include=\"xunit\" /></ItemGroup></Project>", ct);
             Directory.CreateDirectory(Path.Combine(root, "Demo"));
             await File.WriteAllTextAsync(Path.Combine(root, "Demo", "Demo.csproj"), "<Project Sdk=\"Microsoft.NET.Sdk\" />", ct);
 

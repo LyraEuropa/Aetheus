@@ -9,7 +9,7 @@ public partial class PackageFeedPackagesDialog : ComponentBase, IAsyncDisposable
 {
     [Inject] private ApiClient Api { get; set; } = default!;
     [Inject] private NotifyHelper Toast { get; set; } = default!;
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
     [Inject] private HubConnectionFactory HubFactory { get; set; } = default!;
 
@@ -113,7 +113,7 @@ public partial class PackageFeedPackagesDialog : ComponentBase, IAsyncDisposable
         var confirmed = await Dialog.Confirm(
             RemoveConfirmationMessage(package),
             L["Remove"],
-            new OmniConfirmOptions { Destructive = true, OkButtonText = L["Remove"], CancelButtonText = L["GoBack"] });
+            new LyraConfirmOptions { Destructive = true, OkButtonText = L["Remove"], CancelButtonText = L["GoBack"] });
         if (confirmed != true) return;
 
         // R-99: the dialog is veiled before the removal runs (the confirmation returned without a render).

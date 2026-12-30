@@ -45,12 +45,32 @@ public sealed class ProjectDeploymentStateTests
     }
 
     [Fact]
-    public void TheCandidatePipeline_IsTheTemplateOne_ElseTheUntemplatedOneNamedCandidate()
+    public void TheCandidatePipelines_AreTheTemplateOnes_ElseTheUntemplatedOnesNamedForIt()
     {
-        Assert.Equal(3, ProjectDeploymentState.CandidatePipelineId(
+        Assert.Equal([3], ProjectDeploymentState.CandidatePipelineIds(
             [(1, "app-ci", DeliveryTemplateNames.Ci), (2, "old-candidate", null), (3, "release", " Application-Candidate ")]));
-        Assert.Equal(2, ProjectDeploymentState.CandidatePipelineId(
+        Assert.Equal([2], ProjectDeploymentState.CandidatePipelineIds(
             [(1, "app-ci", DeliveryTemplateNames.Ci), (2, "app-CANDIDATE", null), (4, "x-candidate", DeliveryTemplateNames.Ci)]));
-        Assert.Null(ProjectDeploymentState.CandidatePipelineId([(1, "app-ci", DeliveryTemplateNames.Ci), (2, "app-candidate", DeliveryTemplateNames.Qa)]));
+        Assert.Empty(ProjectDeploymentState.CandidatePipelineIds(
+            [(1, "app-ci", DeliveryTemplateNames.Ci), (2, "app-candidate", DeliveryTemplateNames.Qa)]));
     }
+
+    [Fact]
+    public void ACandidateAndAValidation_AreBothRead_TheCandidateFirst_WhateverTheOrder()
+    {
+        (int, string, string?)[] pipelines =
+            [(5, "app-validation", null), (7, "app-candidate", DeliveryTemplateNames.Candidate), (9, "old-candidate", null)];
+
+        Assert.Equal([7, 5], ProjectDeploymentState.CandidatePipelineIds(pipelines));
+        Assert.Equal([7, 5], ProjectDeploymentState.CandidatePipelineIds(pipelines.Reverse()));
+    }
+
+    [Theory]
+    [InlineData("kit-validation", true)]
+    [InlineData("kit-VALIDATION", true)]
+    [InlineData("kit-candidate", false)]
+    [InlineData("validation", false)]
+    [InlineData(null, false)]
+    public void AValidationIsNamedByItsSuffix(string? name, bool expected) =>
+        Assert.Equal(expected, UmbrellaPipelines.IsValidation(name));
 }

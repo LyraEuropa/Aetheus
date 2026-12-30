@@ -13,7 +13,8 @@ public static class AnalysisGateScopes
         AnalysisCategory.Coverage,
         AnalysisCategory.Duplication,
         AnalysisCategory.Architecture,
-        AnalysisCategory.Accessibility
+        AnalysisCategory.Accessibility,
+        AnalysisCategory.BuildWarnings
     ];
 
     private static readonly AnalysisCategory[] SecurityCategories =
@@ -41,7 +42,8 @@ public static class AnalysisGateScopes
         if (string.IsNullOrWhiteSpace(category)) return null;
         return category.Trim().ToLowerInvariant() switch
         {
-            "codequality" or "coverage" or "duplication" or "complexity" or "architecture" or "accessibility" => Quality,
+            "codequality" or "coverage" or "duplication" or "complexity" or "architecture" or "accessibility"
+                or "buildwarnings" => Quality,
             _ => Security
         };
     }

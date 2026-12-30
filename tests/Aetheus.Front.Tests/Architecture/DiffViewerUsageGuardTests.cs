@@ -5,7 +5,7 @@ using System.Text.RegularExpressions;
 namespace Aetheus.Front.Tests.Architecture;
 
 /// <summary>
-/// Recette R-100, R-101, R-102: every comparison of the front is OE's <c>OmniDiffViewer</c>, mounted through the
+/// Recette R-100, R-101, R-102: every comparison of the front is LE's <c>LyraDiffViewer</c>, mounted through the
 /// frame module (Monaco cannot run in the page under the strict CSP) with the previous and next change buttons. A
 /// second diff viewer of our own, or a viewer that would load Monaco in the page, is refused here.
 /// </summary>
@@ -15,7 +15,7 @@ public class DiffViewerUsageGuardTests
 
     private static IEnumerable<(string Path, string Tag)> DiffViewerTags() =>
         RepositoryScan.Enumerate(Path.Combine(Front, "Components"), "*.razor")
-            .SelectMany(path => Regex.Matches(File.ReadAllText(path), @"<OmniDiffViewer\b[^>]*?/>", RegexOptions.Singleline)
+            .SelectMany(path => Regex.Matches(File.ReadAllText(path), @"<LyraDiffViewer\b[^>]*?/>", RegexOptions.Singleline)
                 .Select(match => (path, match.Value)));
 
     [Fact]
@@ -29,9 +29,9 @@ public class DiffViewerUsageGuardTests
         foreach (var (path, tag) in tags)
         {
             Assert.True(tag.Contains("InteropModulePath=\"@EditorModules.Frame\"", StringComparison.Ordinal),
-                $"{Path.GetFileName(path)}: an OmniDiffViewer must run through EditorModules.Frame.");
+                $"{Path.GetFileName(path)}: an LyraDiffViewer must run through EditorModules.Frame.");
             Assert.True(tag.Contains("ShowNavigation=\"true\"", StringComparison.Ordinal),
-                $"{Path.GetFileName(path)}: an OmniDiffViewer must offer the previous and next change buttons.");
+                $"{Path.GetFileName(path)}: an LyraDiffViewer must offer the previous and next change buttons.");
         }
     }
 
@@ -52,9 +52,9 @@ public class DiffViewerUsageGuardTests
     }
 
     [Fact]
-    public void TheFrameModule_ExportsTheContractOmniDiffViewerCalls()
+    public void TheFrameModule_ExportsTheContractLyraDiffViewerCalls()
     {
-        var source = File.ReadAllText(Path.Combine(Front, "wwwroot", "js", "omni-code-editor-frame.js"));
+        var source = File.ReadAllText(Path.Combine(Front, "wwwroot", "js", "lyra-code-editor-frame.js"));
 
         foreach (var export in new[] { "setHeight", "load", "mountDiff", "setDiff", "configureDiff", "goToDiff", "disposeDiff" })
         {

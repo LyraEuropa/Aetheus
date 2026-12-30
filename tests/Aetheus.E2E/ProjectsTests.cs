@@ -28,8 +28,8 @@ public class ProjectsTests : E2ETestBase
         await NavigateToAsync("projects");
         try
         {
-            await Page.Locator(".omni-page-header__actions").GetByRole(AriaRole.Button, new() { Name = "Create", Exact = true }).ClickAsync();
-            var createDialog = Page.Locator(".omni-dialog");
+            await Page.Locator(".lyra-page-header__actions").GetByRole(AriaRole.Button, new() { Name = "Create", Exact = true }).ClickAsync();
+            var createDialog = Page.Locator(".lyra-dialog");
             await Expect(createDialog).ToBeVisibleAsync(new() { Timeout = 10000 });
             await createDialog.Locator("#project-form-name").FillAsync(projectName);
             await createDialog.Locator("#Description").FillAsync("E2E persistence probe");
@@ -38,7 +38,7 @@ public class ProjectsTests : E2ETestBase
                 NameRegex = new System.Text.RegularExpressions.Regex("Create$")
             }).ClickAsync();
 
-            var createdDialog = Page.Locator(".omni-dialog").Filter(new() { HasText = "Project created" });
+            var createdDialog = Page.Locator(".lyra-dialog").Filter(new() { HasText = "Project created" });
             await Expect(createdDialog).ToBeVisibleAsync(new() { Timeout = 10000 });
             // R-30: the secondary choice opens the new project's overview. The deployed baseline (V-1 gate, payload
             // only) still offers "Stay here", which keeps the list; this test proves the write path on both.
@@ -82,7 +82,7 @@ public class ProjectsTests : E2ETestBase
             if (NewSinceDeployedBaselineAttribute.TargetIsPayloadOnlyPrevious)
             {
                 var closeReport = deleteDialog.Locator(".dialog-footer").GetByRole(AriaRole.Button, new() { Name = "Close", Exact = true });
-                var createOnList = Page.Locator(".omni-page-header__actions").GetByRole(AriaRole.Button, new() { Name = "Create", Exact = true });
+                var createOnList = Page.Locator(".lyra-page-header__actions").GetByRole(AriaRole.Button, new() { Name = "Create", Exact = true });
                 await Expect(closeReport.Or(createOnList)).ToBeVisibleAsync(new() { Timeout = 30000 });
                 if (await closeReport.IsVisibleAsync())
                     await closeReport.ClickAsync();
@@ -308,7 +308,7 @@ public class ProjectsTests : E2ETestBase
         // A project section uses its section title and a linked project ancestor in the breadcrumb.
         await Expect(Page.GetByRole(AriaRole.Heading, new() { Name = "Monitoring", Exact = true }))
             .ToBeVisibleAsync(new() { Timeout = 10000 });
-        // The trail is OmniPageHeader's own, an OmniBreadcrumb navigation landmark named by OE.
+        // The trail is LyraPageHeader's own, an LyraBreadcrumb navigation landmark named by LE.
         var projectCrumb = Page.GetByRole(AriaRole.Navigation, new() { Name = "Breadcrumb", Exact = true })
             .GetByRole(AriaRole.Link, new() { Name = evidence.ProjectName, Exact = true });
         await Expect(projectCrumb).ToBeVisibleAsync(new() { Timeout = 10000 });
@@ -318,7 +318,7 @@ public class ProjectsTests : E2ETestBase
         await Expect(Page.GetByTestId("telemetry-app-field"))
             .ToBeVisibleAsync(new() { Timeout = 10000 });
 
-        var applicationDropdown = Page.Locator("select.omni-drop-down").First;
+        var applicationDropdown = Page.Locator("select.lyra-drop-down").First;
         await applicationDropdown.SelectOptionAsync(new SelectOptionValue { Label = evidence.ApplicationName });
         await Expect(applicationDropdown).ToHaveValueAsync(new System.Text.RegularExpressions.Regex(".+"));
 
@@ -334,8 +334,8 @@ public class ProjectsTests : E2ETestBase
 
         // Open the Performance metric disclosure before inspecting its lazily rendered chart.
         await Page.GetByRole(AriaRole.Tab, new() { Name = "Performance", Exact = true }).ClickAsync();
-        await Page.Locator("summary.omni-fieldset__summary", new() { HasText = "Explore a metric" }).ClickAsync();
-        var metricChart = Page.Locator(".omni-chart:visible").First;
+        await Page.Locator("summary.lyra-fieldset__summary", new() { HasText = "Explore a metric" }).ClickAsync();
+        var metricChart = Page.Locator(".lyra-chart:visible").First;
         await Expect(metricChart.GetByRole(AriaRole.Img, new() { Name = "aetheus.e2e.real.browser", Exact = true }))
             .ToBeVisibleAsync(new() { Timeout = 10000 });
         await Expect(metricChart).ToBeVisibleAsync(new() { Timeout = 10000 });
@@ -352,7 +352,7 @@ public class ProjectsTests : E2ETestBase
         var evidence = await SeedTotoMonitoringEvidenceAsync();
 
         await NavigateToAsync($"projects/{evidence.ProjectId}/monitoring?tab=telemetry");
-        var applicationDropdown = Page.Locator("select.omni-drop-down").First;
+        var applicationDropdown = Page.Locator("select.lyra-drop-down").First;
         await Expect(applicationDropdown).ToBeVisibleAsync(new() { Timeout = 10000 });
         await applicationDropdown.SelectOptionAsync(new SelectOptionValue { Label = evidence.ApplicationName });
         await Expect(Page.GetByText("Unique visitors today", new() { Exact = true }))

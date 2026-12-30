@@ -16,7 +16,7 @@ public sealed class GridButtonContractAuditTests
     private static readonly Regex GridButton = new(
         """<Template\b.*?</Template>""", RegexOptions.Singleline);
 
-    private static readonly Regex Button = new("""<OmniButton\b(?:(?!</OmniButton>).)*?</OmniButton>""", RegexOptions.Singleline);
+    private static readonly Regex Button = new("""<LyraButton\b(?:(?!</LyraButton>).)*?</LyraButton>""", RegexOptions.Singleline);
 
     /// <summary>
     /// The rule is about the ACTION name, not about any text. A localized label ("Edit", "Delete")
@@ -31,7 +31,7 @@ public sealed class GridButtonContractAuditTests
     {
         var offenders = GridButtons()
             .Where(entry => LocalizedLabel.IsMatch(entry.Button)
-                && !entry.Button.Contains("OmniButtonType.Submit", StringComparison.Ordinal))
+                && !entry.Button.Contains("LyraButtonType.Submit", StringComparison.Ordinal))
             .Select(entry => entry.File)
             .Distinct(StringComparer.Ordinal)
             .ToList();
@@ -45,7 +45,7 @@ public sealed class GridButtonContractAuditTests
     {
         // Only the icon-only ones: a button that shows its own data already names itself on screen.
         var entries = GridButtons()
-            .Where(entry => entry.Button.Contains("<OmniIcon", StringComparison.Ordinal)
+            .Where(entry => entry.Button.Contains("<LyraIcon", StringComparison.Ordinal)
                 && !entry.Button.Contains("<span", StringComparison.Ordinal))
             .ToList();
         Assert.True(entries.Count >= 40, $"Only {entries.Count} grid icon buttons found; the scan is not seeing the app.");

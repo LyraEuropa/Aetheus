@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: EUPL-1.2
+using System.Net;
 using Aetheus.Front.Layout;
 using Aetheus.Front.Resources;
 using Microsoft.AspNetCore.Components;
@@ -16,7 +17,7 @@ public partial class TaskDetail : IAsyncDisposable
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
     [Inject] private BreadcrumbService Breadcrumb { get; set; } = default!;
     [Inject] private PermissionService Permissions { get; set; } = default!;
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private NotifyHelper Toast { get; set; } = default!;
 
     /// <summary>The address: a number or a UUID. One route takes both, Blazor's router calls two routes that differ
@@ -30,6 +31,8 @@ public partial class TaskDetail : IAsyncDisposable
 
     private ServerTaskDto? _task;
     private List<TaskLogDto> _logs = [];
+    // A1206-2: the log of a task that prints secrets takes more than reading the task; the page then shows the rest.
+    private bool _logRestricted;
     private bool _loading;
     private object? _loadedKey;
 
@@ -89,7 +92,7 @@ public partial class TaskDetail : IAsyncDisposable
                 ? await Api.Pipelines.GetTaskAsync(taskUid)
                 : await Api.Pipelines.GetTaskAsync(TaskId);
             if (_task is not null)
-                _logs = await Api.Monitoring.GetTaskLogsAsync(_task.Id);
+                (_logs, _logRestricted) = await ReadLogAsync(_task.Id);
         }
         catch (HttpRequestException)
         {
@@ -103,6 +106,12 @@ public partial class TaskDetail : IAsyncDisposable
 
         SetBreadcrumb();
         await FollowAsync();
+    }
+
+    private async Task<(List<TaskLogDto> Logs, bool Restricted)> ReadLogAsync(int taskId)
+    {
+        try { return (await Api.Monitoring.GetTaskLogsAsync(taskId), false); }
+        catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.Forbidden) { return ([], true); }
     }
 
     private void SetBreadcrumb() => Breadcrumb.Set(new BreadcrumbItem(L["Tasks"], "/tasks"), new BreadcrumbItem(TaskLabel));
@@ -121,7 +130,7 @@ public partial class TaskDetail : IAsyncDisposable
 
         if (_liveTaskId is { } previous && previous != CurrentTaskId)
             await LeaveAsync(previous);
-        if (_disposed || !InFlight || _liveTaskId == CurrentTaskId) return;
+        if (_disposed || _logRestricted || !InFlight || _liveTaskId == CurrentTaskId) return;
 
         // The connection is held in a local: DisposeAsync (the page left while the start awaits) disposes
         // it, and a start that resumes then joins nothing through it.
@@ -142,10 +151,10 @@ public partial class TaskDetail : IAsyncDisposable
             {
                 await hub.StartAsync();
             }
-            catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException)
+            catch (Exception ex) when (ExpectedFailures.IsRealtime(ex))
             {
                 // The page still shows what it read; without the stream the lines come on the next visit.
-                Logger.LogWarning(ex, "[TaskDetail] Log hub connection failed");
+                LogHubFailure(ex, "[TaskDetail] Log hub connection failed", "TaskDetail.FollowAsync");
                 if (ReferenceEquals(_logHub, hub)) _logHub = null;
                 await hub.DisposeAsync();
                 return;
@@ -158,9 +167,9 @@ public partial class TaskDetail : IAsyncDisposable
         {
             await hub.InvokeAsync("JoinTaskGroup", CurrentTaskId);
         }
-        catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException or Microsoft.AspNetCore.SignalR.HubException)
+        catch (Exception ex) when (ExpectedFailures.IsRealtime(ex))
         {
-            Logger.LogWarning(ex, "[TaskDetail] JoinTaskGroup failed");
+            LogHubFailure(ex, "[TaskDetail] JoinTaskGroup failed", "TaskDetail.FollowAsync");
         }
     }
 
@@ -172,10 +181,17 @@ public partial class TaskDetail : IAsyncDisposable
         {
             await hub.InvokeAsync("LeaveTaskGroup", taskId);
         }
-        catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException or Microsoft.AspNetCore.SignalR.HubException)
+        catch (Exception ex) when (ExpectedFailures.IsRealtime(ex))
         {
-            Logger.LogWarning(ex, "[TaskDetail] LeaveTaskGroup failed");
+            LogHubFailure(ex, "[TaskDetail] LeaveTaskGroup failed", "TaskDetail.LeaveAsync");
         }
+    }
+
+    // A failure on the open page is a warning; one caused by leaving the page is ordinary teardown (Debug).
+    private void LogHubFailure(Exception exception, string warning, string operation)
+    {
+        if (_disposed) Logger.LogRealtimeUnavailable(exception, operation);
+        else Logger.LogWarning(exception, "{Failure}", warning);
     }
 
     /// <summary>Lines pushed for this task are added once, in the order of their ids.</summary>
@@ -211,9 +227,9 @@ public partial class TaskDetail : IAsyncDisposable
         {
             var task = await Api.Pipelines.GetTaskAsync(taskId);
             if (task is null || CurrentTaskId != taskId) return;
-            var logs = await Api.Monitoring.GetTaskLogsAsync(taskId);
+            var (logs, restricted) = await ReadLogAsync(taskId);
             if (CurrentTaskId != taskId) return;
-            (_task, _logs) = (task, logs);
+            (_task, _logs, _logRestricted) = (task, logs, restricted);
         }
         catch (HttpRequestException)
         {
@@ -232,7 +248,7 @@ public partial class TaskDetail : IAsyncDisposable
         var confirmed = await Dialog.Confirm(
             string.Format(L["CancelTaskConfirm"], _task.Id, _task.Name),
             L["CancelTask"],
-            new OmniConfirmOptions { Destructive = true, ConfirmIcon = OmniIconName.Stop, OkButtonText = L["Stop"], CancelButtonText = L["GoBack"] });
+            new LyraConfirmOptions { Destructive = true, ConfirmIcon = LyraIconName.Stop, OkButtonText = L["Stop"], CancelButtonText = L["GoBack"] });
         if (confirmed != true) return;
 
         var task = _task;

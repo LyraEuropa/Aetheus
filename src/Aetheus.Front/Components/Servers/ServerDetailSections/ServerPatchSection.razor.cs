@@ -18,7 +18,7 @@ public partial class ServerPatchSection
     [Inject] private ApiClient Api { get; set; } = default!;
     [Inject] private PermissionService Permissions { get; set; } = default!;
     [Inject] private NotifyHelper Toast { get; set; } = default!;
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
 
     private ServerSecurityUpdatesDto? _status;
@@ -56,7 +56,7 @@ public partial class ServerPatchSection
         await LoadAsync();
     }
 
-    private OmniDataGrid<PendingUpdateDto>? _grid;
+    private LyraDataGrid<PendingUpdateDto>? _grid;
 
     // The security column filters on yes or no.
     private Func<string, string>? _yesNoText;
@@ -96,7 +96,7 @@ public partial class ServerPatchSection
     private async Task ApplyAsync()
     {
         var confirmed = await Dialog.Confirm(L["PatchApplyConfirm"].Value, L["PatchApply"].Value,
-            new OmniConfirmOptions { OkButtonText = L["PatchApply"].Value, CancelButtonText = L["GoBack"].Value });
+            new LyraConfirmOptions { OkButtonText = L["PatchApply"].Value, CancelButtonText = L["GoBack"].Value });
         if (confirmed != true) return;
         await RunUpgradeAsync(dryRun: false, "PatchApplyQueued");
     }
@@ -146,5 +146,5 @@ public partial class ServerPatchSection
     private bool RestartsDocker =>
         _status?.Updates.Any(update => s_dockerRestartPackages.Contains(update.Package, StringComparer.Ordinal)) == true;
 
-    private OmniTone SecurityBadgeStyle => (_status?.PendingSecurity ?? 0) > 0 ? OmniTone.Danger : OmniTone.Neutral;
+    private LyraTone SecurityBadgeStyle => (_status?.PendingSecurity ?? 0) > 0 ? LyraTone.Danger : LyraTone.Neutral;
 }

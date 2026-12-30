@@ -197,16 +197,7 @@ internal sealed class DockerContainerStoppedMonitor(
         logger.LogWarning(
             "Production container down on server {ServerId} ({ServerName}): {Container} of {Project} {State} since {Since}",
             server.Id, server.Name, container.Name, container.Project, state, since);
-        await alertHub.Clients.Group(HubGroups.Alerts).SendAsync("AlertTriggered", new AlertTriggeredDto
-        {
-            RuleName = RuleName,
-            ServerId = server.Id,
-            ServerName = server.Name,
-            Metric = Metric,
-            Severity = Severity,
-            Message = message,
-            TriggeredAt = now
-        }, ct).ConfigureAwait(false);
+        await alertHub.SendServerAlertAsync(server, RuleName, Metric, Severity, message, now, ct).ConfigureAwait(false);
         // Awaited, observer semantics: a handler failure is logged by the dispatcher and the heartbeat goes on.
         if (domainEvents is not null)
         {

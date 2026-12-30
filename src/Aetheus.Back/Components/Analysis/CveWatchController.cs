@@ -42,6 +42,7 @@ public sealed class CveWatchController(
 
     /// <summary>R-22: one run of the watch, a report it wrote. A report of another kind, or of a project the caller may not read, is a 404.</summary>
     [HttpGet("runs/{reportId:int}")]
+    [NotOrganizationScoped("One object, answered by the rights on it.")]
     public async Task<ActionResult<CveWatchRunDto>> GetRun(int reportId, CancellationToken ct = default)
     {
         var run = await overview.GetRunAsync(reportId, await ReadScopeAsync(ct), ct);
@@ -51,6 +52,7 @@ public sealed class CveWatchController(
     /// <summary>What the watch says of one project: its open CVE by severity, the inventories that feed the watch and the last pass.
     /// A project the caller may not read, in any organization, is a 404.</summary>
     [HttpGet("projects/{projectId:int}")]
+    [NotOrganizationScoped("One object, answered by the rights on it.")]
     public async Task<ActionResult<CveWatchProjectDto>> GetProject(int projectId, CancellationToken ct = default)
     {
         var project = await overview.GetProjectAsync(projectId, await ReadScopeAsync(ct), ct);
@@ -59,16 +61,17 @@ public sealed class CveWatchController(
 
     /// <summary>The match an analysis finding was written for, its recommendation checked against the registry. A match the caller may not read is a 404.</summary>
     [HttpGet("by-finding/{findingId:int}")]
+    [NotOrganizationScoped("One object, answered by the rights on it.")]
     public async Task<ActionResult<CveWatchMatchDto>> GetMatchByFinding(int findingId, CancellationToken ct = default)
     {
-        var organizationIds = User.IsInRole(RoleNames.Admin) ? null : await authz.GetUserOrganizationIdsAsync(User, ct);
+        var organizationIds = await authz.GetVisibleOrganizationIdsAsync(User, ct);
         var accessibleProjectIds = await authz.GetAccessibleResourceIdsAsync(User, ResourceType.Project, Permission.Read, ct);
         var match = await query.GetDetailByFindingAsync(findingId, organizationIds, accessibleProjectIds, ct);
         return match is null ? NotFound() : Ok(match);
     }
 
     private async Task<CveWatchScope> ReadScopeAsync(CancellationToken ct) => new(
-        User.IsInRole(RoleNames.Admin) ? null : await authz.GetUserOrganizationIdsAsync(User, ct),
+        await authz.GetVisibleOrganizationIdsAsync(User, ct),
         await authz.GetAccessibleResourceIdsAsync(User, ResourceType.Project, Permission.Read, ct));
 
     /// <summary>The vulnerabilities the watch holds for one organization, as the other fleet listings scope them:
@@ -82,8 +85,7 @@ public sealed class CveWatchController(
         [FromQuery] int pageSize = PaginationRequest.DefaultPageSize,
         CancellationToken ct = default)
     {
-        if (!User.IsInRole(RoleNames.Admin)
-            && !(await authz.GetUserOrganizationIdsAsync(User, ct)).Contains(organizationId))
+        if (await authz.GetVisibleOrganizationIdsAsync(User, ct) is { } visible && !visible.Contains(organizationId))
             return Forbid();
         var accessibleProjectIds = await authz.GetAccessibleResourceIdsAsync(
             User, ResourceType.Project, Permission.Read, ct);
@@ -93,9 +95,10 @@ public sealed class CveWatchController(
     /// <summary>One match, its recommendation checked against the package's registry (one network call, kept an hour).
     /// A match the caller may not read, in any organization or project, is a 404.</summary>
     [HttpGet("{matchId:long}")]
+    [NotOrganizationScoped("One object, answered by the rights on it.")]
     public async Task<ActionResult<CveWatchMatchDto>> GetMatch(long matchId, CancellationToken ct = default)
     {
-        var organizationIds = User.IsInRole(RoleNames.Admin) ? null : await authz.GetUserOrganizationIdsAsync(User, ct);
+        var organizationIds = await authz.GetVisibleOrganizationIdsAsync(User, ct);
         var accessibleProjectIds = await authz.GetAccessibleResourceIdsAsync(User, ResourceType.Project, Permission.Read, ct);
         var match = await query.GetDetailAsync(matchId, organizationIds, accessibleProjectIds, ct);
         return match is null ? NotFound() : Ok(match);
@@ -103,6 +106,7 @@ public sealed class CveWatchController(
 
     /// <summary>The latest attempt to fix a match. Same reach as the match itself.</summary>
     [HttpGet("{matchId:long}/remediation")]
+    [NotOrganizationScoped("One object, answered by the rights on it.")]
     public async Task<ActionResult<CveRemediationDto>> GetRemediation(long matchId, CancellationToken ct = default)
     {
         var scope = await FindReadableAsync(matchId, ct);
@@ -113,6 +117,7 @@ public sealed class CveWatchController(
     /// read without write access to its project a 403. 201 for a new attempt, 200 for the one under way, 422 with the command to run
     /// and its reason when the platform cannot do it.</summary>
     [HttpPost("{matchId:long}/remediation")]
+    [NotOrganizationScoped("One object, answered by the rights on it.")]
     public async Task<ActionResult<CveRemediationDto>> RequestRemediation(long matchId, CancellationToken ct = default)
     {
         var scope = await FindReadableAsync(matchId, ct);
@@ -129,7 +134,7 @@ public sealed class CveWatchController(
 
     private async Task<CveRemediationScope?> FindReadableAsync(long matchId, CancellationToken ct)
     {
-        var organizationIds = User.IsInRole(RoleNames.Admin) ? null : await authz.GetUserOrganizationIdsAsync(User, ct);
+        var organizationIds = await authz.GetVisibleOrganizationIdsAsync(User, ct);
         var readableProjectIds = await authz.GetAccessibleResourceIdsAsync(User, ResourceType.Project, Permission.Read, ct);
         return await remediation.FindScopeAsync(matchId, organizationIds, readableProjectIds, ct);
     }

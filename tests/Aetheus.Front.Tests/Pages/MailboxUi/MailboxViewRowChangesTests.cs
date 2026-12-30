@@ -11,7 +11,7 @@ namespace Aetheus.Front.Tests.Pages.MailboxUi;
 public sealed class MailboxViewRowChangesTests : BunitContext
 {
     private const string Base = "api/servers/7/mail/accounts/3/mailbox";
-    private const string Bar = "thead > tr.omni-data-grid__progress .omni-loading-bar";
+    private const string Bar = "thead > tr.lyra-data-grid__progress .lyra-loading-bar";
     private readonly BunitTestHelper.TestHandler _handler;
 
     public MailboxViewRowChangesTests()

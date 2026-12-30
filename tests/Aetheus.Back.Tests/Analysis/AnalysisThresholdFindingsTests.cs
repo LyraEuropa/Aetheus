@@ -23,7 +23,7 @@ public sealed class AnalysisThresholdFindingsTests
         Assert.Equal("threshold.metric.quality.coverage.line", finding.RuleId);
         Assert.Contains("coverage.line.percent", finding.Message, StringComparison.Ordinal);
         Assert.Contains("70", finding.Message, StringComparison.Ordinal);
-        Assert.Contains("80", finding.Message, StringComparison.Ordinal);
+        Assert.Contains("85", finding.Message, StringComparison.Ordinal);
         Assert.Empty(outcome.NoLongerCrossed.Intersect([finding.Fingerprint]));
     }
 
@@ -67,20 +67,33 @@ public sealed class AnalysisThresholdFindingsTests
     }
 
     [Fact]
-    public void ADegradation_ProducesAFindingOnlyWhenTheMeasureGotWorse()
+    public void ADegradationRuleOfAUser_ProducesAFindingOnlyWhenTheMeasureGotWorse()
     {
+        var policies = AnalysisPolicyResolver.Resolve(1, 2, [new AnalysisPolicy
+        {
+            PolicyKey = "custom.degradation",
+            Name = "custom.degradation",
+            MetricKey = "*",
+            Operator = AnalysisPolicyOperator.Degraded,
+            Threshold = 0,
+            Behavior = AnalysisGateBehavior.Warn,
+            Enabled = true,
+            Version = 1
+        }], QualitySettingsMerge.Merge([]));
         var worse = Report(AnalysisCategory.CodeQuality, "roslyn-metrics", "Quality",
             Metric("custom.maintainability", 79, AnalysisMetricDirection.HigherIsBetter, baseline: 80));
         var same = Report(AnalysisCategory.CodeQuality, "roslyn-metrics", "Quality",
             Metric("custom.maintainability", 80, AnalysisMetricDirection.HigherIsBetter, baseline: 80));
 
-        var crossed = Assert.Single(AnalysisThresholdEvaluator.Evaluate(worse, Context(), SystemPolicies()).Crossed);
-        var quiet = AnalysisThresholdEvaluator.Evaluate(same, Context(), SystemPolicies());
+        var crossed = Assert.Single(AnalysisThresholdEvaluator.Evaluate(worse, Context(), policies).Crossed);
+        var quiet = AnalysisThresholdEvaluator.Evaluate(same, Context(), policies);
 
         Assert.Contains("got worse", crossed.Title, StringComparison.Ordinal);
         Assert.Contains("80", crossed.Message, StringComparison.Ordinal);
         Assert.Empty(quiet.Crossed);
         Assert.Contains(crossed.Fingerprint, quiet.NoLongerCrossed);
+        // REG-27: without such a rule, a measure that got worse is no finding.
+        Assert.Empty(AnalysisThresholdEvaluator.Evaluate(worse, Context(), SystemPolicies()).Crossed);
     }
 
     [Fact]
@@ -173,7 +186,7 @@ public sealed class AnalysisThresholdFindingsTests
         };
 
     private static List<ResolvedAnalysisPolicy> SystemPolicies() =>
-        AnalysisPolicyResolver.Resolve(1, 2, []);
+        AnalysisPolicyResolver.Resolve(1, 2, [], QualitySettingsMerge.Merge([]));
 
     private static IAnalysisRepository Repository()
     {

@@ -3,10 +3,10 @@ using System.Net;
 using Aetheus.Front.Components.Pipelines;
 using Aetheus.Front.Tests.TestDoubles;
 using Bunit;
+using LyraEuropa.Blazor.Components;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
-using OmniEurope.Blazor.Components;
 
 namespace Aetheus.Front.Tests.Pages.Pipelines;
 
@@ -26,7 +26,7 @@ public sealed class PipelineReadinessDeclareHolderTests : BunitContext
     {
         _handler = BunitTestHelper.RegisterServices(this);
         BunitTestHelper.UseImmediateDialogs(this);
-        _dialog = (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+        _dialog = (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
     }
 
     private static PipelineSetupReadinessUndefinedVariableDto Row(
@@ -58,7 +58,7 @@ public sealed class PipelineReadinessDeclareHolderTests : BunitContext
             }));
 
     private static Task ClickMainAsync(IRenderedComponent<PipelineReadinessChecks> cut) =>
-        cut.Find($"{Action} .omni-split-button__main").ClickAsync(new MouseEventArgs());
+        cut.Find($"{Action} .lyra-split-button__main").ClickAsync(new MouseEventArgs());
 
     [Fact]
     public async Task OneClick_ConfirmsThenWrites_ThenTheHostReadsAgain_WithASuccessToast()
@@ -67,7 +67,7 @@ public sealed class PipelineReadinessDeclareHolderTests : BunitContext
         _handler.SetJsonResponse(HttpMethod.Post, Url, new PipelineDto { Id = 176, Name = "w1-release-fast" });
         var cut = Render();
 
-        Assert.Equal("ReadinessDeclareHolder", cut.Find($"{Action} .omni-split-button__main").TextContent.Trim());
+        Assert.Equal("ReadinessDeclareHolder", cut.Find($"{Action} .lyra-split-button__main").TextContent.Trim());
         await ClickMainAsync(cut);
 
         Assert.Equal("ReadinessDeclareVaultConfirm", _dialog.LastConfirmMessage);
@@ -76,7 +76,7 @@ public sealed class PipelineReadinessDeclareHolderTests : BunitContext
         Assert.Contains("\"name\":\"w1.prod\"", request.Body, StringComparison.Ordinal);
         Assert.Contains("\"kind\":1", request.Body, StringComparison.Ordinal);
         Assert.Equal(1, _changed);
-        Assert.Contains(Services.Toasts(), toast => toast.Severity == OmniSeverity.Success);
+        Assert.Contains(Services.Toasts(), toast => toast.Severity == LyraSeverity.Success);
     }
 
     [Fact]
@@ -116,7 +116,7 @@ public sealed class PipelineReadinessDeclareHolderTests : BunitContext
         await ClickMainAsync(cut);
 
         var toast = Assert.Single(Services.Toasts());
-        Assert.Equal(OmniSeverity.Danger, toast.Severity);
+        Assert.Equal(LyraSeverity.Danger, toast.Severity);
         Assert.Contains("stage 'x' has no steps", toast.Detail, StringComparison.Ordinal);
         Assert.Equal(0, _changed);
     }
@@ -130,7 +130,7 @@ public sealed class PipelineReadinessDeclareHolderTests : BunitContext
 
         await ClickMainAsync(cut);
 
-        Assert.Contains(Services.Toasts(), toast => toast.Severity == OmniSeverity.Danger && toast.Detail.Contains("The repository changed", StringComparison.Ordinal));
+        Assert.Contains(Services.Toasts(), toast => toast.Severity == LyraSeverity.Danger && toast.Detail.Contains("The repository changed", StringComparison.Ordinal));
         Assert.Equal(0, _changed);
     }
 
@@ -143,7 +143,7 @@ public sealed class PipelineReadinessDeclareHolderTests : BunitContext
 
         await ClickMainAsync(cut);
 
-        Assert.Contains(Services.Toasts(), toast => toast.Severity == OmniSeverity.Danger && toast.Detail == "ReadinessDeclareForbidden");
+        Assert.Contains(Services.Toasts(), toast => toast.Severity == LyraSeverity.Danger && toast.Detail == "ReadinessDeclareForbidden");
         Assert.Equal(0, _changed);
     }
 
@@ -164,7 +164,7 @@ public sealed class PipelineReadinessDeclareHolderTests : BunitContext
     {
         var cut = Render("/pipelines/176");
 
-        Assert.Empty(cut.FindAll($"{Action} .omni-split-button__toggle"));
+        Assert.Empty(cut.FindAll($"{Action} .lyra-split-button__toggle"));
         Assert.Equal("ReadinessDeclareHolder", cut.Find(Action).TextContent.Trim());
         Assert.Empty(cut.FindAll("[data-testid='setup-readiness-undefined-declare']"));
     }
@@ -175,7 +175,7 @@ public sealed class PipelineReadinessDeclareHolderTests : BunitContext
         var cut = Render();
 
         Assert.Empty(cut.FindAll("[data-testid='setup-readiness-undefined-declare']"));
-        await cut.Find($"{Action} .omni-split-button__toggle").ClickAsync(new MouseEventArgs());
+        await cut.Find($"{Action} .lyra-split-button__toggle").ClickAsync(new MouseEventArgs());
 
         var entry = cut.WaitForElement("[data-testid='setup-readiness-undefined-declare']");
         Assert.Equal("/pipelines/176?returnUrl=%2Fprojects%2F4%2Foverview", entry.GetAttribute("href"));

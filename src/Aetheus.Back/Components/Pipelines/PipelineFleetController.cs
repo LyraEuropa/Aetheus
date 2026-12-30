@@ -52,9 +52,7 @@ public sealed class PipelineFleetController(
             if (accessiblePipelineIds.Count == 0)
                 return Ok(new PipelineFleetBulkUpdateResultDto());
         }
-        var organizationIds = User.IsInRole("Admin")
-            ? null
-            : await authz.GetUserOrganizationIdsAsync(User, ct);
+        var organizationIds = await authz.GetVisibleOrganizationIdsAsync(User, ct);
         return Ok(await bulkUpdateService.UpdateGenericTemplatesAsync(
             request.ProjectId, organizationIds, accessiblePipelineIds,
             (pipelineId, token) => CanUseTemplateAsync(pipelineId, Permission.Read, token), ct));
@@ -68,9 +66,7 @@ public sealed class PipelineFleetController(
             User, ResourceType.Pipeline, Permission.Read, ct);
         if (accessiblePipelineIds is { Count: 0 })
             return Ok(new PaginatedResult<PipelineFleetItemDto>());
-        var organizationIds = User.IsInRole("Admin")
-            ? null
-            : await authz.GetUserOrganizationIdsAsync(User, ct);
+        var organizationIds = await authz.GetVisibleOrganizationIdsAsync(User, ct);
         return Ok(await fleetService.GetAsync(
             request, organizationIds, accessiblePipelineIds, ct));
     }
@@ -84,9 +80,7 @@ public sealed class PipelineFleetController(
             User, ResourceType.Pipeline, Permission.Read, ct);
         if (accessiblePipelineIds is { Count: 0 })
             return Ok(new PipelineFleetFilterValuesDto());
-        var organizationIds = User.IsInRole("Admin")
-            ? null
-            : await authz.GetUserOrganizationIdsAsync(User, ct);
+        var organizationIds = await authz.GetVisibleOrganizationIdsAsync(User, ct);
         return Ok(await fleetService.GetFilterValuesAsync(organizationIds, accessiblePipelineIds, ct));
     }
 

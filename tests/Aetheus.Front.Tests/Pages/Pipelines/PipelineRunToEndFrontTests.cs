@@ -2,8 +2,8 @@
 using Aetheus.Front.Components.Pipelines;
 using Aetheus.Front.Components.Settings;
 using Bunit;
+using LyraEuropa.Blazor.Components;
 using Microsoft.Extensions.DependencyInjection;
-using OmniEurope.Blazor.Components;
 
 namespace Aetheus.Front.Tests.Pages;
 
@@ -27,7 +27,7 @@ public sealed class PipelineRunToEndFrontTests : BunitContext
         var cut = Render<PipelineLaunchDialog>(parameters => parameters
             .Add(dialog => dialog.RunToEndAllowed, false));
 
-        Assert.Empty(cut.FindComponents<OmniSwitch<bool>>());
+        Assert.Empty(cut.FindComponents<LyraSwitch<bool>>());
         Assert.DoesNotContain("RunToEndHelp", cut.Markup, StringComparison.Ordinal);
         // Nothing to choose at all: the dialog still says so.
         Assert.Contains("NoRunOptions", cut.Markup, StringComparison.Ordinal);
@@ -39,11 +39,11 @@ public sealed class PipelineRunToEndFrontTests : BunitContext
         var cut = Render<PipelineLaunchDialog>(parameters => parameters
             .Add(dialog => dialog.RunToEndAllowed, true));
 
-        var toggle = Assert.Single(cut.FindComponents<OmniSwitch<bool>>());
+        var toggle = Assert.Single(cut.FindComponents<LyraSwitch<bool>>());
         Assert.False(toggle.Instance.Value);
         // The field's label names the switch and carries the "?" beside it, as for a boolean parameter: a help
         // mark on a field without label stood alone on its own line (seen on the local instance).
-        var field = Assert.Single(cut.FindComponents<OmniFormField>(), field => field.Instance.Help == "RunToEndHelp");
+        var field = Assert.Single(cut.FindComponents<LyraFormField>(), field => field.Instance.Help == "RunToEndHelp");
         Assert.Equal("RunToEnd", field.Instance.Label);
         var label = cut.Find("#launch-run-to-end-label");
         Assert.Contains("RunToEnd", label.TextContent, StringComparison.Ordinal);
@@ -73,7 +73,7 @@ public sealed class PipelineRunToEndFrontTests : BunitContext
         var cut = Render<PipelineRunToEndAlert>(parameters => parameters
             .Add(alert => alert.Run, new PipelineRunDto { Id = 1, Status = PipelineStatus.Failed }));
 
-        Assert.Empty(cut.FindComponents<OmniAlert>());
+        Assert.Empty(cut.FindComponents<LyraAlert>());
     }
 
     [Fact]
@@ -95,9 +95,9 @@ public sealed class PipelineRunToEndFrontTests : BunitContext
 
         var cut = Render<PipelineRunToEndAlert>(parameters => parameters.Add(alert => alert.Run, run));
 
-        var alert = Assert.Single(cut.FindComponents<OmniAlert>());
+        var alert = Assert.Single(cut.FindComponents<LyraAlert>());
         Assert.Equal("RunToEndRunTitle", alert.Instance.Title);
-        Assert.Equal(OmniSeverity.Warning, alert.Instance.Severity);
+        Assert.Equal(LyraSeverity.Warning, alert.Instance.Severity);
         Assert.Contains("RunToEndFailedSteps", alert.Markup, StringComparison.Ordinal);
         Assert.Equal(["integration", "e2e"], cut.Instance.FailedSteps);
     }
@@ -113,8 +113,8 @@ public sealed class PipelineRunToEndFrontTests : BunitContext
             Steps = [new PipelineStepRunDto { StepName = "integration", Status = TaskExecutionStatus.Success }]
         }));
 
-        var alert = Assert.Single(cut.FindComponents<OmniAlert>());
-        Assert.Equal(OmniSeverity.Info, alert.Instance.Severity);
+        var alert = Assert.Single(cut.FindComponents<LyraAlert>());
+        Assert.Equal(LyraSeverity.Info, alert.Instance.Severity);
         Assert.Contains("RunToEndNoFailure", alert.Markup, StringComparison.Ordinal);
     }
 
@@ -131,13 +131,13 @@ public sealed class PipelineRunToEndFrontTests : BunitContext
         _handler.SetResponse("api/settings/Pipelines%3AAllowRunToEnd", System.Net.HttpStatusCode.OK);
 
         var cut = Render<AdminSettings>();
-        cut.WaitForState(() => cut.FindComponents<OmniSettingsTile>().Any(tile => tile.Instance.Title == "AllowRunToEnd"));
+        cut.WaitForState(() => cut.FindComponents<LyraSettingsTile>().Any(tile => tile.Instance.Title == "AllowRunToEnd"));
 
         // Not a free-text row: the key has no text box of its own.
-        Assert.DoesNotContain(cut.FindComponents<OmniTextBox>(),
+        Assert.DoesNotContain(cut.FindComponents<LyraTextBox>(),
             box => box.Instance.Id == $"platform-setting-{PipelineRunToEndSetting.Key}");
-        var tile = cut.FindComponents<OmniSettingsTile>().Single(tile => tile.Instance.Title == "AllowRunToEnd");
-        var toggle = tile.FindComponent<OmniSwitch<bool>>();
+        var tile = cut.FindComponents<LyraSettingsTile>().Single(tile => tile.Instance.Title == "AllowRunToEnd");
+        var toggle = tile.FindComponent<LyraSwitch<bool>>();
         Assert.False(toggle.Instance.Value);
 
         await cut.InvokeAsync(() => toggle.Instance.ValueChanged.InvokeAsync(true));
@@ -146,7 +146,7 @@ public sealed class PipelineRunToEndFrontTests : BunitContext
             request.Method == "PUT" && request.Url.Contains("Pipelines%3AAllowRunToEnd", StringComparison.Ordinal));
         Assert.Contains("\"value\":\"true\"", put.Body ?? string.Empty, StringComparison.OrdinalIgnoreCase);
         cut.WaitForAssertion(() => Assert.True(
-            cut.FindComponents<OmniSettingsTile>().Single(tile => tile.Instance.Title == "AllowRunToEnd")
-                .FindComponent<OmniSwitch<bool>>().Instance.Value));
+            cut.FindComponents<LyraSettingsTile>().Single(tile => tile.Instance.Title == "AllowRunToEnd")
+                .FindComponent<LyraSwitch<bool>>().Instance.Value));
     }
 }

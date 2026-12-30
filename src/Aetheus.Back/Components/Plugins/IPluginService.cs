@@ -6,7 +6,7 @@ public interface IPluginService
 {
     Task<List<PluginRegistrationDto>> GetPluginsAsync(CancellationToken ct = default);
     /// <summary>The values the plugins list's checkable column filters offer.</summary>
-    Task<PluginFilterValuesDto> GetFilterValuesAsync(CancellationToken ct = default);
+    Task<PluginFilterValuesDto> GetFilterValuesAsync(CancellationToken ct = default, int? organizationId = null);
 
     Task<PaginatedResult<PluginRegistrationDto>> GetPluginsPageAsync(
         PaginationRequest request, CancellationToken ct = default, int? organizationId = null);

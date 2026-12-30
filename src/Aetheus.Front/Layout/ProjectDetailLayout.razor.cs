@@ -11,7 +11,7 @@ public partial class ProjectDetailLayout : IDisposable
     [Inject] private ApiClient Api { get; set; } = default!;
     [Inject] private NotifyHelper Toast { get; set; } = default!;
     [Inject] private PermissionService Permissions { get; set; } = default!;
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
 
     /// <summary>The follow state of the project, loaded with the project rather than by the menu
     /// entry at each opening of the menu.</summary>

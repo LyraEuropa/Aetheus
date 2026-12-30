@@ -21,15 +21,13 @@ public partial class CveWatchTab : ComponentBase
     private Func<CveWatchAdvisoryGroupDto, object?>? _packagesExport;
     private Func<CveWatchAdvisoryGroupDto, object?>? _projectsExport;
     private Func<CveWatchAdvisoryGroupDto, object?>? _fixExport;
-    private IReadOnlyList<OmniOption<AnalysisSeverity?>> _severityOptions = [];
+    private IReadOnlyList<LyraOption<AnalysisSeverity?>> _severityOptions = [];
     private CveWatchOverviewDto? _overview;
     private List<CveWatchAdvisoryGroupDto> _groups = [];
     private IReadOnlyList<object> _expandedKeys = [];
     private int _total;
     private int _page = 1;
-    private bool _busy;
-    private bool _loadFailed;
-    private int _loadVersion;
+    private readonly LatestLoad _load = new();
 
     private AnalysisSeverity? _severity;
     private int? _organizationId;
@@ -41,19 +39,19 @@ public partial class CveWatchTab : ComponentBase
     // The filter options are built once per list of projects (and per chosen organization), not on every render: a new list
     // handed to a dropdown at each pass is a changed parameter, and the tab renders twice for each read.
     private IReadOnlyList<AnalysisPortfolioProjectDto>? _organizationOptionsSource;
-    private IReadOnlyList<OmniOption<int?>> _organizationOptions = [];
+    private IReadOnlyList<LyraOption<int?>> _organizationOptions = [];
     private IReadOnlyList<AnalysisPortfolioProjectDto>? _projectOptionsSource;
     private int? _projectOptionsOrganization;
-    private IReadOnlyList<OmniOption<int?>> _projectOptions = [];
+    private IReadOnlyList<LyraOption<int?>> _projectOptions = [];
     private List<CveWatchSourceDto> _staleSources = [];
 
     private List<CveWatchSourceDto> StaleSources => _staleSources;
 
     /// <summary>True once both reads ended well and none is running: the only moment a sentence about what the watch did not
     /// find (no CVE) may be drawn. Before it, or after a failure, the page is silent about it.</summary>
-    private bool Settled => !_busy && !_loadFailed && _overview is not null;
+    private bool Settled => !_load.Busy && !_load.Failed && _overview is not null;
 
-    private IReadOnlyList<OmniOption<int?>> OrganizationOptions
+    private IReadOnlyList<LyraOption<int?>> OrganizationOptions
     {
         get
         {
@@ -62,7 +60,7 @@ public partial class CveWatchTab : ComponentBase
                 _organizationOptions =
                 [
                     .. Projects.GroupBy(project => project.OrganizationId)
-                        .Select(group => new OmniOption<int?>(group.Key, group.First().OrganizationName))
+                        .Select(group => new LyraOption<int?>(group.Key, group.First().OrganizationName))
                         .OrderBy(option => option.Text, StringComparer.CurrentCultureIgnoreCase)
                 ];
                 _organizationOptionsSource = Projects;
@@ -72,7 +70,7 @@ public partial class CveWatchTab : ComponentBase
         }
     }
 
-    private IReadOnlyList<OmniOption<int?>> ProjectOptions
+    private IReadOnlyList<LyraOption<int?>> ProjectOptions
     {
         get
         {
@@ -81,7 +79,7 @@ public partial class CveWatchTab : ComponentBase
                 _projectOptions =
                 [
                     .. Projects.Where(project => _organizationId is null || project.OrganizationId == _organizationId)
-                        .Select(project => new OmniOption<int?>(project.ProjectId, project.ProjectName))
+                        .Select(project => new LyraOption<int?>(project.ProjectId, project.ProjectName))
                         .OrderBy(option => option.Text, StringComparer.CurrentCultureIgnoreCase)
                 ];
                 _projectOptionsSource = Projects;
@@ -112,41 +110,27 @@ public partial class CveWatchTab : ComponentBase
         _severityOptions =
         [
             .. new[] { AnalysisSeverity.Critical, AnalysisSeverity.High, AnalysisSeverity.Medium, AnalysisSeverity.Low }
-                .Select(severity => new OmniOption<AnalysisSeverity?>(severity, L.Localize(severity)))
+                .Select(severity => new LyraOption<AnalysisSeverity?>(severity, L.Localize(severity)))
         ];
         await LoadAsync(reloadOverview: true);
     }
 
     private Task ReloadAsync() => LoadAsync(reloadOverview: true);
 
-    private async Task LoadAsync(bool reloadOverview)
+    private Task LoadAsync(bool reloadOverview) => _load.RunAsync(async () =>
     {
-        var version = ++_loadVersion;
-        _busy = true;
-        _loadFailed = false;
-        StateHasChanged();
-        try
+        var overviewTask = reloadOverview ? Api.Analysis.GetCveWatchOverviewAsync() : Task.FromResult(_overview!);
+        var page = await Api.Analysis.GetCveWatchAdvisoriesAsync(
+            _page, PageSize, _severity, _exploitedOnly, _withoutFixOnly, _includeClosed, _projectId, _organizationId);
+        var overview = await overviewTask;
+        return () =>
         {
-            var overviewTask = reloadOverview ? Api.Analysis.GetCveWatchOverviewAsync() : Task.FromResult(_overview!);
-            var page = await Api.Analysis.GetCveWatchAdvisoriesAsync(
-                _page, PageSize, _severity, _exploitedOnly, _withoutFixOnly, _includeClosed, _projectId, _organizationId);
-            var overview = await overviewTask;
-            if (version != _loadVersion) return;
             _overview = overview;
             _staleSources = [.. overview.Sources.Where(source => source.IsStale)];
             _groups = page.Items;
             _total = page.TotalCount;
-        }
-        catch (HttpRequestException)
-        {
-            if (version != _loadVersion) return;
-            _loadFailed = true;
-        }
-        finally
-        {
-            if (version == _loadVersion) _busy = false;
-        }
-    }
+        };
+    }, StateHasChanged);
 
     private Task FilterAsync()
     {
@@ -211,16 +195,16 @@ public partial class CveWatchTab : ComponentBase
 
     private static DateTimeOffset AsDate(DateTime utc) => new(DateTime.SpecifyKind(utc, DateTimeKind.Utc));
 
-    private static OmniTone SeverityTone(AnalysisSeverity severity) => severity switch
+    private static LyraTone SeverityTone(AnalysisSeverity severity) => severity switch
     {
-        AnalysisSeverity.Critical => OmniTone.Danger,
-        AnalysisSeverity.High => OmniTone.Warning,
-        AnalysisSeverity.Medium => OmniTone.Info,
-        _ => OmniTone.Neutral
+        AnalysisSeverity.Critical => LyraTone.Danger,
+        AnalysisSeverity.High => LyraTone.Warning,
+        AnalysisSeverity.Medium => LyraTone.Info,
+        _ => LyraTone.Neutral
     };
 
-    private static OmniTone MatchTone(CveWatchMatchDto match) => match.ClosedAt is not null ? OmniTone.Success
-        : match.Status == VulnerabilityMatchStatus.ToVerify ? OmniTone.Neutral : OmniTone.Danger;
+    private static LyraTone MatchTone(CveWatchMatchDto match) => match.ClosedAt is not null ? LyraTone.Success
+        : match.Status == VulnerabilityMatchStatus.ToVerify ? LyraTone.Neutral : LyraTone.Danger;
 
     private string MatchText(CveWatchMatchDto match) => match.ClosedAt is not null ? L["CveWatchClosedBadge"] : L.Localize(match.Status);
 

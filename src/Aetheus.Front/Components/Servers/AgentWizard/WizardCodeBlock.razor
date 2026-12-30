@@ -1,5 +1,5 @@
 @* SPDX-License-Identifier: EUPL-1.2 *@
-@* Render commands through OmniCodeBlock with a title when labelled and the compact one-line form
+@* Render commands through LyraCodeBlock with a title when labelled and the compact one-line form
    otherwise. *@
-<OmniCodeBlock Code="@Code" Title="@Label" Inline="@(InlineLine && Label is null)" Wrap="@(!InlineLine)"
+<LyraCodeBlock Code="@Code" Title="@Label" Inline="@(InlineLine && Label is null)" Wrap="@(!InlineLine)"
                Class="wizard-code-block" OnCopy="@OnCopied" />

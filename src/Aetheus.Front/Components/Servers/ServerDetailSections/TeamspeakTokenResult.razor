@@ -1,0 +1,23 @@
+@* SPDX-License-Identifier: EUPL-1.2 *@
+@namespace Aetheus.Front.Components.Servers.ServerDetailSections
+
+@* A1206-3: the privilege keys the "Tokens" action asked for. The task's log shows them masked; they are read here,
+   from their own endpoint, by a Server Admin. *@
+@if (_keys is { } keys)
+{
+    <LyraCard Class="lyra-u-mb-md">
+        <LyraStack Orientation="LyraOrientation.Horizontal" Align="LyraAlignment.Center" Justify="LyraJustification.Between" Class="lyra-u-mb-sm">
+            <LyraText Element="LyraTextElement.Strong" Class="lyra-u-m-0">@L["TeamspeakTokens"]</LyraText>
+            <LyraButton Variant="LyraButtonVariant.Secondary" OnClick="@Close" Label="@L["Close"]" title="@L["Close"]"><Icon><LyraIcon Name="LyraIconName.Close" /></Icon></LyraButton>
+        </LyraStack>
+        @if (keys.Count == 0)
+        {
+            <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-text-muted">@L["TeamspeakTokensNone"]</LyraText>
+        }
+        else
+        {
+            <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-text-muted">@L["TeamspeakTokensShownHere"]</LyraText>
+            <LyraCodeBlock Code="@string.Join('\n', keys)" Title="@L["TeamspeakTokens"]" Wrap="true" Class="code-block-bounded" />
+        }
+    </LyraCard>
+}

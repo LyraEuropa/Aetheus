@@ -3,20 +3,24 @@
 @* One grid for the whole Supervision: a group per project, one row per supervised application (a
    project with none shows one "not monitored" row), each project's storage against its budget on
    the first row of its group, and its largest tables in the row detail. *@
-@if (ShowReclaimLink)
-{
-    <OmniText Element="OmniTextElement.Small"><OmniLink Href="#reclaim-space" data-testid="reclaim-space-link">@L["ReclaimSpaceGoTo"]</OmniLink></OmniText>
-}
 @if (StorageFailed)
 {
-    <OmniAlert Severity="OmniSeverity.Warning" data-testid="supervision-storage-failed">@L["LoadFailed"]</OmniAlert>
+    <LyraAlert Severity="LyraSeverity.Warning" data-testid="supervision-storage-failed">@L["LoadFailed"]</LyraAlert>
+}
+else if (Storage is { RewriteRunning: true })
+{
+    <LyraAlert Severity="LyraSeverity.Info" data-testid="supervision-storage-kept">
+        @(Storage.ComputedAt is { } computedAt
+            ? string.Format(System.Globalization.CultureInfo.CurrentCulture, L["ProjectStorageKept"], computedAt.ToString("g", System.Globalization.CultureInfo.CurrentCulture))
+            : L["ProjectStorageUnavailable"].Value)
+    </LyraAlert>
 }
 <div class="aetheus-grid-host">
-<OmniDataGrid TItem="SupervisionRow" Items="@Rows" KeyOf="@(row => row.Key)" ExportTitle="@ExportContext.Title(L["Supervision"])" ExportFields="@ExportContext.Fields()"
+<LyraDataGrid TItem="SupervisionRow" Items="@Rows" KeyOf="@(row => row.Key)" ExportTitle="@ExportContext.Title(L["Supervision"])" ExportFields="@ExportContext.Fields()"
     ShowLoadingBar="true" Busy="@IsLoading" NewRowHighlight="@(TimeSpan.FromSeconds(5))"
     AllowGrouping="true" ShowGroupPanel="true" @bind-Groups="_groups" GroupLabel="@GroupLabel"
-    ExpandMode="OmniDataGridRowMode.Single" @bind-ExpandedKeys="_expandedKeys" OnRowClick="@(args => Nav.NavigateTo(args.Item.Href))"
-    EmptyText="@L["NoMonitoredApps"].Value" ScrollMode="OmniDataGridScrollMode.Virtual" VirtualizationOverscanCount="3" FillAvailableHeight="true"
+    ExpandMode="LyraDataGridRowMode.Single" @bind-ExpandedKeys="_expandedKeys" OnRowClick="@(args => Nav.NavigateTo(args.Item.Href))"
+    EmptyText="@L["NoMonitoredApps"].Value" ScrollMode="LyraDataGridScrollMode.Virtual" VirtualizationOverscanCount="3" FillAvailableHeight="true"
     Class="dashboard-clickable-grid supervision-projects-grid aetheus-grid-fullheight">
     <EmptyContent>
         <EmptyState Icon="monitor_heart" Title="@L["NoMonitoredApps"]" />
@@ -25,8 +29,8 @@
         <div class="supervision-project-tables" data-testid="supervision-project-tables">
             @if (row.Usage is { } usage && usage.Tables.Any(table => table.Bytes > 0))
             {
-                <OmniHeading Level="OmniHeadingLevel.H6">@L["ProjectStorageLargestTable"]</OmniHeading>
-                <ul class="omni-u-m-0">
+                <LyraHeading Level="LyraHeadingLevel.H6">@L["ProjectStorageLargestTable"]</LyraHeading>
+                <ul class="lyra-u-m-0">
                     @foreach (var table in usage.Tables.Where(table => table.Bytes > 0).OrderByDescending(table => table.Bytes).Take(5))
                     {
                         <li><code>@table.Table</code> : @Megabytes(table.Bytes)</li>
@@ -35,43 +39,43 @@
             }
             else
             {
-                <OmniText Tone="OmniTextTone.Muted">@L["SupervisionNoStorageDetail"]</OmniText>
+                <LyraText Tone="LyraTextTone.Muted">@L["SupervisionNoStorageDetail"]</LyraText>
             }
         </div>
     </DetailTemplate>
     <Columns>
-        <OmniDataGridColumn TItem="SupervisionRow" Property="ProjectName" Title="@L["Project"]" Filterable="true" FilterType="OmniDataGridColumnFilterType.MultiSelect" FilterSearchable="true" >
+        <LyraDataGridColumn TItem="SupervisionRow" Property="ProjectName" Title="@L["Project"]" Filterable="true" FilterType="LyraDataGridColumnFilterType.MultiSelect" FilterSearchable="true" >
             <Template Context="row"><EntityNameLink Kind="EntityNameKind.Project" Id="row.ProjectId" Name="@row.ProjectName" /></Template>
-        </OmniDataGridColumn>
-        <OmniDataGridColumn Class="omni-data-grid__cell--text" TItem="SupervisionRow" Property="ApplicationName" Title="@L["Application"]" Filterable="true">
+        </LyraDataGridColumn>
+        <LyraDataGridColumn Class="lyra-data-grid__cell--text" TItem="SupervisionRow" Property="ApplicationName" Title="@L["Application"]" Filterable="true">
             <Template Context="row">
                 @if (row.App is not null)
                 {
-                    <span @onclick:stopPropagation="true" @onkeydown:stopPropagation="true"><OmniLink Href="@row.Href">@row.App.Name</OmniLink></span>
+                    <span @onclick:stopPropagation="true" @onkeydown:stopPropagation="true"><LyraLink Href="@row.Href">@row.App.Name</LyraLink></span>
                 }
                 else
                 {
-                    <span class="omni-u-text-muted">-</span>
+                    <span class="lyra-u-text-muted">-</span>
                 }
             </Template>
-        </OmniDataGridColumn>
-        <OmniDataGridColumn TItem="SupervisionRow" Property="StatusKey" Title="@L["Status"]" Width="9rem" Filterable="true" FilterType="OmniDataGridColumnFilterType.MultiSelect" FormatFilterValue="@StatusText">
+        </LyraDataGridColumn>
+        <LyraDataGridColumn TItem="SupervisionRow" Property="StatusKey" Title="@L["Status"]" Width="9rem" Filterable="true" FilterType="LyraDataGridColumnFilterType.MultiSelect" FormatFilterValue="@StatusText">
             <Template Context="row">
-                <OmniBadge Icon="@(BadgeIcon.ForState(StatusTone(row)))" Fill="OmniFill.Solid" Tone="@StatusTone(row)">@StatusText(row.StatusKey)</OmniBadge>
+                <LyraBadge Icon="@(BadgeIcon.ForState(StatusTone(row)))" Fill="LyraFill.Solid" Tone="@StatusTone(row)">@StatusText(row.StatusKey)</LyraBadge>
             </Template>
-        </OmniDataGridColumn>
-        <OmniDataGridColumn TItem="SupervisionRow" Property="OnlineVisitors" Title="@L["CurrentVisitors"]" Width="8rem"
-            Filterable="true" FilterType="OmniDataGridColumnFilterType.Number" FilterOperators="@GridFilterText.NumberOperators"
+        </LyraDataGridColumn>
+        <LyraDataGridColumn TItem="SupervisionRow" Property="OnlineVisitors" Title="@L["CurrentVisitors"]" Width="8rem"
+            Filterable="true" FilterType="LyraDataGridColumnFilterType.Number" FilterOperators="@GridFilterText.NumberOperators"
             Visible="@(Rows.Any(row => row.OnlineVisitorState != OnlineAudienceState.Unavailable))">
             <Template Context="row">
                 <OnlineAudienceValue Count="@row.OnlineVisitors" State="@row.OnlineVisitorState" LastEventAt="@row.OnlineVisitorLastEventAt" />
             </Template>
-        </OmniDataGridColumn>
-        <OmniDataGridColumn TItem="SupervisionRow" Property="LastEventAt" Value="@LocalLastEventAt" Title="@L["LastEventReceived"]" Width="11rem" Filterable="true" FilterType="OmniDataGridColumnFilterType.DateRange" FilterIncludesTime="true">
+        </LyraDataGridColumn>
+        <LyraDataGridColumn TItem="SupervisionRow" Property="LastEventAt" Value="@LocalLastEventAt" Title="@L["LastEventReceived"]" Width="11rem" Filterable="true" FilterType="LyraDataGridColumnFilterType.DateRange" FilterIncludesTime="true">
             <Template Context="row">
                 @if (row.App is null)
                 {
-                    <span class="omni-u-text-muted">-</span>
+                    <span class="lyra-u-text-muted">-</span>
                 }
                 else if (row.LastEventAt is { } lastEvent)
                 {
@@ -79,34 +83,34 @@
                 }
                 else
                 {
-                    <span class="omni-u-text-muted">@L["NeverReceived"]</span>
+                    <span class="lyra-u-text-muted">@L["NeverReceived"]</span>
                 }
             </Template>
-        </OmniDataGridColumn>
-        <OmniDataGridColumn TItem="SupervisionRow" Property="UsedBytes" Title="@L["ProjectStorageUsed"]" Width="9rem" TextAlign="OmniAlignment.End" Filterable="false">
+        </LyraDataGridColumn>
+        <LyraDataGridColumn TItem="SupervisionRow" Property="UsedBytes" Title="@L["ProjectStorageUsed"]" Width="9rem" TextAlign="LyraAlignment.End" Filterable="false">
             <Template Context="row">
                 @if (row.ShowsStorage && row.Usage is { } usage)
                 {
                     <span data-testid="project-storage-used">@Megabytes(usage.UsedBytes)</span>
                 }
             </Template>
-        </OmniDataGridColumn>
-        <OmniDataGridColumn TItem="SupervisionRow" Property="BudgetBytes" Title="@L["ProjectStorageBudget"]" Width="9rem" TextAlign="OmniAlignment.End" Filterable="false">
+        </LyraDataGridColumn>
+        <LyraDataGridColumn TItem="SupervisionRow" Property="BudgetBytes" Title="@L["ProjectStorageBudget"]" Width="9rem" TextAlign="LyraAlignment.End" Filterable="false">
             <Template Context="row">
                 @if (row.ShowsStorage && row.Usage is { } usage)
                 {
                     <span>@Megabytes(usage.BudgetBytes)</span>
                 }
             </Template>
-        </OmniDataGridColumn>
-        <OmniDataGridColumn TItem="SupervisionRow" Property="UsedPercent" Title="@L["ProjectStorageShare"]" Width="8rem" TextAlign="OmniAlignment.End" Filterable="false">
+        </LyraDataGridColumn>
+        <LyraDataGridColumn TItem="SupervisionRow" Property="UsedPercent" Title="@L["ProjectStorageShare"]" Width="8rem" TextAlign="LyraAlignment.End" Filterable="false">
             <Template Context="row">
                 @if (row.ShowsStorage && row.Usage is { } usage)
                 {
-                    <NumberBadge Tone="@ShareTone(usage.UsedPercent)" Fill="OmniFill.Tonal" data-testid="project-storage-share">@Percent(usage.UsedPercent)</NumberBadge>
+                    <NumberBadge Tone="@ShareTone(usage.UsedPercent)" Fill="LyraFill.Tonal" data-testid="project-storage-share">@Percent(usage.UsedPercent)</NumberBadge>
                 }
             </Template>
-        </OmniDataGridColumn>
+        </LyraDataGridColumn>
     </Columns>
-</OmniDataGrid>
+</LyraDataGrid>
 </div>

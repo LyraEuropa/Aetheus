@@ -39,7 +39,7 @@ internal static class PipelineRunLogView
         {
             if (string.IsNullOrEmpty(search) ||
                 // R-41: the search runs on what is displayed, the line without its ANSI sequences.
-                OmniAnsi.Strip(logs[i].Message).Contains(search, StringComparison.OrdinalIgnoreCase))
+                LyraAnsi.Strip(logs[i].Message).Contains(search, StringComparison.OrdinalIgnoreCase))
                 result.Add((logs[i], i + 1));
         }
         return result;
@@ -118,16 +118,8 @@ internal static class PipelineRunLogView
             };
         }
 
-        if (step.Status == TaskExecutionStatus.Skipped &&
-            !string.IsNullOrWhiteSpace(step.SkippedCondition))
-        {
-            var values = step.SkippedConditionVariables.Count == 0
-                ? l["ConditionHadNoVariables"].Value
-                : string.Join(", ", step.SkippedConditionVariables
-                    .OrderBy(item => item.Key, StringComparer.OrdinalIgnoreCase)
-                    .Select(item => $"{item.Key} = '{item.Value}'"));
-            return l["LogsConditionNotMet", step.SkippedCondition, values];
-        }
+        if (step.Status == TaskExecutionStatus.Skipped && SkippedReason(step, l) is { } skipped)
+            return skipped;
 
         return step.Status switch
         {
@@ -137,6 +129,23 @@ internal static class PipelineRunLogView
             // Never executed (cancelled / never assigned) - there is nothing to show.
             _ => l["LogsNeverProduced"],
         };
+    }
+
+    /// <summary>Why the step was skipped: the engine's own reason, else the condition that was not met; null when neither was
+    /// recorded.</summary>
+    private static string? SkippedReason(PipelineStepRunDto step, IStringLocalizer<AppStrings> l)
+    {
+        if (PipelineRunFormatting.IsSkippedWithReason(step))
+            return LaunchProblemText.DescribeStored(step.SkippedReason, l);
+        if (string.IsNullOrWhiteSpace(step.SkippedCondition))
+            return null;
+
+        var values = step.SkippedConditionVariables.Count == 0
+            ? l["ConditionHadNoVariables"].Value
+            : string.Join(", ", step.SkippedConditionVariables
+                .OrderBy(item => item.Key, StringComparer.OrdinalIgnoreCase)
+                .Select(item => $"{item.Key} = '{item.Value}'"));
+        return l["LogsConditionNotMet", step.SkippedCondition, values];
     }
 
     public static string GetQueueReason(

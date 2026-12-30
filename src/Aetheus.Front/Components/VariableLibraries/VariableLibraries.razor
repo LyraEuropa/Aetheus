@@ -3,9 +3,9 @@
 
 <PageTitle>@L["VariableLibraries"] - Aetheus</PageTitle>
 
-<OmniPageHeader Title="@L["VariableLibraries"]" Subtitle="@Breadcrumb.Subtitle()">
-    <Icon><OmniIcon Name="@MaterialIconMap.Resolve("data_object")" /></Icon><ActionsContent><Microsoft.AspNetCore.Components.Sections.SectionOutlet SectionName="@PageHeaderActions.SectionName" /></ActionsContent>
-</OmniPageHeader>
+<LyraPageHeader Title="@L["VariableLibraries"]" Subtitle="@Breadcrumb.Subtitle()">
+    <Icon><LyraIcon Name="@MaterialIconMap.Resolve("data_object")" /></Icon><ActionsContent><Microsoft.AspNetCore.Components.Sections.SectionOutlet SectionName="@PageHeaderActions.SectionName" /></ActionsContent>
+</LyraPageHeader>
 
 @* 0-a: the global variable-libraries list is the shared VariableLibrariesList with no scope filter. *@
 <VariableLibrariesList />

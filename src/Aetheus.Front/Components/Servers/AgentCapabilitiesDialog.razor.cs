@@ -16,7 +16,7 @@ public partial class AgentCapabilitiesDialog
     [Parameter, EditorRequired] public ServerDetailDto Server { get; set; } = default!;
 
     [Inject] private ApiClient Api { get; set; } = default!;
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private NotifyHelper Toast { get; set; } = default!;
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
 
@@ -24,22 +24,22 @@ public partial class AgentCapabilitiesDialog
     private bool _busy;
 
     /// <summary>One card of the dialog: a whitelist token with its title, hint and icon.</summary>
-    internal sealed record ComponentOption(string Token, string TitleKey, string HintKey, OmniIconName Icon);
+    internal sealed record ComponentOption(string Token, string TitleKey, string HintKey, LyraIconName Icon);
 
     /// <summary>The cards, in whitelist order. A test pins that they are exactly the whitelist.</summary>
     internal static readonly IReadOnlyList<ComponentOption> Options =
     [
-        new(AgentEnableableCapabilities.PatchManage, "WizardModulePatchManagement", "WizardModulePatchManagementHint", OmniIconName.ShieldCheck),
-        new(AgentEnableableCapabilities.PackageManage, "AgentComponentPackageManage", "AgentComponentPackageManageHint", OmniIconName.Package),
-        new(AgentEnableableCapabilities.ServiceEnable, "AgentComponentServiceEnable", "AgentComponentServiceEnableHint", OmniIconName.ToggleRight),
-        new(AgentEnableableCapabilities.CronManage, "AgentComponentCronManage", "AgentComponentCronManageHint", OmniIconName.CalendarCheck),
-        new(AgentEnableableCapabilities.RkhunterManage, "AgentComponentRkhunterManage", "AgentComponentRkhunterManageHint", OmniIconName.Bug),
-        new(AgentEnableableCapabilities.ApacheManage, "AgentComponentApacheManage", "AgentComponentApacheManageHint", OmniIconName.Globe),
-        new(AgentEnableableCapabilities.CertbotManage, "AgentComponentCertbotManage", "AgentComponentCertbotManageHint", OmniIconName.Lock),
-        new(AgentEnableableCapabilities.PortsentryManage, "AgentComponentPortsentryManage", "AgentComponentPortsentryManageHint", OmniIconName.ShieldWarning),
-        new(AgentEnableableCapabilities.FirewallManage, "WizardModuleFirewallManage", "WizardModuleFirewallManageHint", OmniIconName.Prohibit),
-        new(AgentEnableableCapabilities.MailSetup, "AgentComponentMailSetup", "AgentComponentMailSetupHint", OmniIconName.Envelope),
-        new(AgentEnableableCapabilities.TeamspeakSetup, "AgentComponentTeamspeakSetup", "AgentComponentTeamspeakSetupHint", OmniIconName.Broadcast)
+        new(AgentEnableableCapabilities.PatchManage, "WizardModulePatchManagement", "WizardModulePatchManagementHint", LyraIconName.ShieldCheck),
+        new(AgentEnableableCapabilities.PackageManage, "AgentComponentPackageManage", "AgentComponentPackageManageHint", LyraIconName.Package),
+        new(AgentEnableableCapabilities.ServiceEnable, "AgentComponentServiceEnable", "AgentComponentServiceEnableHint", LyraIconName.ToggleRight),
+        new(AgentEnableableCapabilities.CronManage, "AgentComponentCronManage", "AgentComponentCronManageHint", LyraIconName.CalendarCheck),
+        new(AgentEnableableCapabilities.RkhunterManage, "AgentComponentRkhunterManage", "AgentComponentRkhunterManageHint", LyraIconName.Bug),
+        new(AgentEnableableCapabilities.ApacheManage, "AgentComponentApacheManage", "AgentComponentApacheManageHint", LyraIconName.Globe),
+        new(AgentEnableableCapabilities.CertbotManage, "AgentComponentCertbotManage", "AgentComponentCertbotManageHint", LyraIconName.Lock),
+        new(AgentEnableableCapabilities.PortsentryManage, "AgentComponentPortsentryManage", "AgentComponentPortsentryManageHint", LyraIconName.ShieldWarning),
+        new(AgentEnableableCapabilities.FirewallManage, "WizardModuleFirewallManage", "WizardModuleFirewallManageHint", LyraIconName.Prohibit),
+        new(AgentEnableableCapabilities.MailSetup, "AgentComponentMailSetup", "AgentComponentMailSetupHint", LyraIconName.Envelope),
+        new(AgentEnableableCapabilities.TeamspeakSetup, "AgentComponentTeamspeakSetup", "AgentComponentTeamspeakSetupHint", LyraIconName.Broadcast)
     ];
 
     /// <summary>The installer's <c>--enable-*</c> flags exist on Linux only.</summary>
@@ -47,11 +47,11 @@ public partial class AgentCapabilitiesDialog
         OsTypeHelper.FromDescription(server.OsDescription) != OsType.Windows;
 
     /// <summary>Opens the dialog: the server menu (R1-5) and the Updates page share this one entry point.</summary>
-    internal static Task OpenAsync(OmniDialogService dialog, IStringLocalizer<AppStrings> localizer, ServerDetailDto server) =>
+    internal static Task OpenAsync(LyraDialogService dialog, IStringLocalizer<AppStrings> localizer, ServerDetailDto server) =>
         dialog.OpenAsync<AgentCapabilitiesDialog>(
             localizer["EnableAgentCapabilities"],
             new Dictionary<string, object?> { { "Server", server } },
-            new OmniDialogOptions { Width = "560px", CloseDialogOnOverlayClick = false, AutoFocusFirstElement = false });
+            new LyraDialogOptions { Width = "560px", CloseDialogOnOverlayClick = false, AutoFocusFirstElement = false });
 
     /// <summary>An agent that predates the field would update without applying the request.</summary>
     internal bool AgentCanEnable =>

@@ -5,19 +5,18 @@ namespace Aetheus.Front.Components.Shared;
 /// <summary>
 /// The organization switcher of the Administration section (owner decision 2026-10-28): the organizations the
 /// signed-in user administers (every one for a site Admin, from <c>api/organizations/administered</c>) and the
-/// one chosen, which filters the section's pages. No choice (null) means all of them. Reloaded when another
-/// user signs in. Pages listen to <see cref="Changed"/>.
+/// one chosen, which filters the section's pages. The choice is the site's own (<see cref="ActiveOrganizationService"/>,
+/// ORG25-1), never a second one: choosing here switches the whole site, and the account menu's choice shows here. No
+/// choice (null) means all of them. Reloaded when another user signs in.
 /// </summary>
-public sealed class AdministrationScopeService(ApiClient api, AuthStateProvider auth)
+public sealed class AdministrationScopeService(ApiClient api, AuthStateProvider auth, ActiveOrganizationService active)
 {
     private int? _loadedFor;
 
     public IReadOnlyList<AdministeredOrganizationDto> Organizations { get; private set; } = [];
 
     /// <summary>The organization chosen; null for all of them.</summary>
-    public int? SelectedOrganizationId { get; private set; }
-
-    public event Action? Changed;
+    public int? SelectedOrganizationId => active.Active?.Id;
 
     /// <summary>Loads the organizations once per signed-in user; a failed load leaves the list empty and is retried by the next call.</summary>
     public async Task EnsureLoadedAsync(CancellationToken ct = default)
@@ -34,18 +33,16 @@ public sealed class AdministrationScopeService(ApiClient api, AuthStateProvider 
             return;
         }
         _loadedFor = auth.UserId;
-        if (SelectedOrganizationId is { } selected && Organizations.All(organization => organization.Id != selected))
-            SelectedOrganizationId = null;
     }
 
     /// <summary>Chooses <paramref name="organizationId"/> (null for all); an organization the user does not
     /// administer is ignored.</summary>
-    public void Select(int? organizationId)
+    public async Task SelectAsync(int? organizationId)
     {
         if (organizationId is { } id && Organizations.All(organization => organization.Id != id)) return;
-        if (organizationId == SelectedOrganizationId) return;
-        SelectedOrganizationId = organizationId;
-        Changed?.Invoke();
+        // The site's choice only accepts an organization of its own list: a click made before that list arrived would be lost.
+        if (!active.IsLoaded) await active.RefreshAsync();
+        await active.SetActiveAsync(organizationId ?? ActiveOrganizationService.AllOrganizationsId);
     }
 
     /// <summary>The organizations where the user holds <paramref name="organizationKey"/>, the key a page's API

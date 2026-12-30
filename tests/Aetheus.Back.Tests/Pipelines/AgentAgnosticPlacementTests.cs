@@ -13,7 +13,7 @@ namespace Aetheus.Back.Tests.Pipelines;
 /// that names no OS goes to the free runner that can run it, whatever its system; a stage that pins an OS goes only to a
 /// runner of that system, busy or not, and waits for it. When several runners are free the choice is fair: work waiting
 /// to be claimed counts as work, and equal runners take turns. Real resolver and selector over an in-memory database,
-/// with the production fleet: the Linux VPS (server 5) and the Windows workstation DESKTOP-G3DN2PK (server 6), both
+/// with the production fleet: the Linux VPS (server 5) and the Windows workstation WORKSTATION-01 (server 6), both
 /// with Docker; the Windows one with Git for Windows' bash.
 /// </summary>
 public sealed class AgentAgnosticPlacementTests : IDisposable
@@ -39,7 +39,7 @@ public sealed class AgentAgnosticPlacementTests : IDisposable
     private async Task SeedAsync(bool linuxOnline = true, bool windowsOnline = true, bool windowsDocker = true)
     {
         _db.Servers.Add(Runner(LinuxId, "build-host-01.example", OsType.Linux, linuxOnline, docker: true));
-        _db.Servers.Add(Runner(WindowsId, "DESKTOP-G3DN2PK", OsType.Windows, windowsOnline, windowsDocker));
+        _db.Servers.Add(Runner(WindowsId, "WORKSTATION-01", OsType.Windows, windowsOnline, windowsDocker));
         await _db.SaveChangesAsync(Ct);
     }
 

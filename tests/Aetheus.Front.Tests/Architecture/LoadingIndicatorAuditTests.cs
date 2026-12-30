@@ -3,8 +3,8 @@ using System.Text.RegularExpressions;
 
 namespace Aetheus.Front.Tests.Architecture;
 
-/// <summary>Guards the product-wide loading identity: indeterminate waits use AetheusLoader (OE's logo
-/// loader holding the Aetheus plane), while OE progress bars remain available for determinate progress.</summary>
+/// <summary>Guards the product-wide loading identity: indeterminate waits use AetheusLoader (LE's logo
+/// loader holding the Aetheus plane), while LE progress bars remain available for determinate progress.</summary>
 public sealed class LoadingIndicatorAuditTests
 {
     [Fact]
@@ -15,11 +15,11 @@ public sealed class LoadingIndicatorAuditTests
 
         foreach (var file in RepositoryScan.Enumerate(frontDir, "*.razor"))
         {
-            // The top-bar page-load indicator uses an indeterminate OE bar; in-page waits use
+            // The top-bar page-load indicator uses an indeterminate LE bar; in-page waits use
             // AetheusLoader.
             if (Path.GetFileName(file) == "PageLoadProgressBar.razor") continue;
             var source = File.ReadAllText(file);
-            foreach (Match match in Regex.Matches(source, @"<OmniProgressBar\b(?:(?:""[^""]*"")|[^>])*?/>", RegexOptions.CultureInvariant))
+            foreach (Match match in Regex.Matches(source, @"<LyraProgressBar\b(?:(?:""[^""]*"")|[^>])*?/>", RegexOptions.CultureInvariant))
             {
                 if (match.Value.Contains("Value=", StringComparison.Ordinal)) continue;
                 // Recette R2-030 (2026-10-01): the user asked for a bar on a service row while its
@@ -27,7 +27,7 @@ public sealed class LoadingIndicatorAuditTests
                 // decision D11 holds); any other valueless bar in the file is still refused. Recette R3-22
                 // moved that one banner, unchanged, out of the grid into its own component.
                 if (Path.GetFileName(file) == "ServiceActionsInFlightBanner.razor"
-                    && match.Value.Contains("Shape=\"OmniProgressShape.Linear\"", StringComparison.Ordinal)
+                    && match.Value.Contains("Shape=\"LyraProgressShape.Linear\"", StringComparison.Ordinal)
                     && match.Value.Contains("Label=", StringComparison.Ordinal)) continue;
                 var line = source.AsSpan(0, match.Index).Count('\n') + 1;
                 violations.Add($"{Path.GetRelativePath(frontDir, file)}:{line}");
@@ -35,11 +35,11 @@ public sealed class LoadingIndicatorAuditTests
         }
 
         Assert.True(violations.Count == 0,
-            "Indeterminate waits must render AetheusLoader instead of a valueless OmniProgressBar:\n  "
+            "Indeterminate waits must render AetheusLoader instead of a valueless LyraProgressBar:\n  "
             + string.Join("\n  ", violations));
     }
 
-    /// <summary>Loading uses the shared wrapper around OE's logo loader so product mark and wording
+    /// <summary>Loading uses the shared wrapper around LE's logo loader so product mark and wording
     /// stay consistent.</summary>
     [Fact]
     public void AetheusLoader_IsTheOeLogoLoaderHoldingThePlane()
@@ -48,9 +48,9 @@ public sealed class LoadingIndicatorAuditTests
         var loaderFile = Path.Combine(frontDir, "Components", "Shared", "AetheusLoader.razor");
         var loader = File.ReadAllText(loaderFile);
 
-        Assert.Matches(@"<OmniLogoLoader\b", loader);
+        Assert.Matches(@"<LyraLogoLoader\b", loader);
         // The animated splash plane uses CSS keyframes. R-36: the drawing lives in AetheusMark, shared by the loader and the veils.
-        Assert.Matches(@"<OmniLogoLoader\b[^>]*\bAnimatedMark=""true""", loader);
+        Assert.Matches(@"<LyraLogoLoader\b[^>]*\bAnimatedMark=""true""", loader);
         Assert.Contains("<AetheusMark", loader, StringComparison.Ordinal);
         var mark = File.ReadAllText(Path.Combine(frontDir, "Components", "Shared", "AetheusMark.razor"));
         Assert.Contains("class=\"p-ship\"", mark, StringComparison.Ordinal);
@@ -59,11 +59,11 @@ public sealed class LoadingIndicatorAuditTests
 
         var direct = RepositoryScan.Enumerate(frontDir, "*.razor")
             .Where(file => !string.Equals(file, loaderFile, StringComparison.OrdinalIgnoreCase))
-            .Where(file => Regex.IsMatch(File.ReadAllText(file), @"<OmniLogoLoader\b", RegexOptions.CultureInvariant))
+            .Where(file => Regex.IsMatch(File.ReadAllText(file), @"<LyraLogoLoader\b", RegexOptions.CultureInvariant))
             .Select(file => Path.GetRelativePath(frontDir, file))
             .ToList();
         Assert.True(direct.Count == 0,
-            "Render AetheusLoader, not OmniLogoLoader directly, so every wait shows the plane and the same words:\n  "
+            "Render AetheusLoader, not LyraLogoLoader directly, so every wait shows the plane and the same words:\n  "
             + string.Join("\n  ", direct));
 
         var css = File.ReadAllText(Path.Combine(frontDir, "wwwroot", "css", "app.css"));
@@ -93,8 +93,8 @@ public sealed class LoadingIndicatorAuditTests
         Assert.DoesNotContain("@keyframes spin", css, StringComparison.Ordinal);
 
         // The shared loading plane must not hide the empty states of every other grid.
-        Assert.Contains(".omni-data-grid__state", css, StringComparison.Ordinal);
-        Assert.DoesNotMatch(@"\.omni-data-grid__state\s*\{[^}]*display\s*:\s*none", css);
+        Assert.Contains(".lyra-data-grid__state", css, StringComparison.Ordinal);
+        Assert.DoesNotMatch(@"\.lyra-data-grid__state\s*\{[^}]*display\s*:\s*none", css);
     }
 
     private static IEnumerable<(string Name, string Text)> FrontRazorFiles() =>

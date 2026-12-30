@@ -76,7 +76,7 @@ public sealed class CiTemplateAgentSystemTests
                 Windows: twin))
             .ToList();
 
-        Assert.Equal(9, pairs.Count);
+        Assert.Equal(11, pairs.Count);
         Assert.All(pairs, pair =>
         {
             Assert.Equal(platform == "Linux", Runs(pair.Linux, variables));
@@ -132,7 +132,7 @@ public sealed class CiTemplateAgentSystemTests
             ["APPLICATION_HAS_DATABASE"] = "false"
         };
 
-        Assert.Equal(9, twins.Count);
+        Assert.Equal(11, twins.Count);
         Assert.All(twins, twin =>
         {
             var command = PipelineCommandBuilder.BuildStepCommand(twin, variables, isWindows: true);

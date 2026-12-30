@@ -5,7 +5,7 @@ namespace Aetheus.Front.Components.Analysis;
 /// <summary> The passage of a source file a finding points at, shown under its location: the lines
 /// of the finding and a few lines around them, never the whole file. <see cref="FirstLine"/> and
 /// <see cref="LastLine"/> are the file's own line numbers, and so are <see
-/// cref="HighlightedLines"/>, the lines of the finding: OE's OmniCodeViewer numbers the passage
+/// cref="HighlightedLines"/>, the lines of the finding: LE's LyraCodeViewer numbers the passage
 /// from <see cref="FirstLine"/>. </summary>
 internal sealed record SourceExcerpt(int FirstLine, int LastLine, string Code, IReadOnlyList<int> HighlightedLines)
 {

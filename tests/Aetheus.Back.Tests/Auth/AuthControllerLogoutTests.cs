@@ -15,7 +15,7 @@ public sealed class AuthControllerLogoutTests
     private readonly IAuthService _auth = Substitute.For<IAuthService>();
 
     private Task<IActionResult> LogoutAs(string nameIdentifier, LogoutRequest? request = null) =>
-        new AuthController(_auth, Substitute.For<IServerEnrollmentService>(), new ConfigurationBuilder().Build())
+        new AuthController(_auth, Substitute.For<IServerEnrollmentService>(), new ConfigurationBuilder().Build(), Substitute.For<Aetheus.Back.Services.IResourceAuthorizationService>())
         {
             ControllerContext = new ControllerContext
             {

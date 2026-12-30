@@ -1,51 +1,51 @@
 @* SPDX-License-Identifier: EUPL-1.2 *@
 @inject GridExportContext ExportContext
-<OmniStack>
+<LyraStack>
 <ServerMailDeliveryPanel Delivery="@Delivery" HostIpv4="@HostIpv4" />
-<OmniRow Align="OmniAlignment.Center" Gap="OmniSpacing.Small">
-    <NumberBadge Fill="OmniFill.Solid" Tone="@(QueueSize > 0 ? OmniTone.Warning : OmniTone.Success)">@QueueSize.ToString()</NumberBadge>
+<LyraRow Align="LyraAlignment.Center" Gap="LyraSpacing.Small">
+    <NumberBadge Fill="LyraFill.Solid" Tone="@(QueueSize > 0 ? LyraTone.Warning : LyraTone.Success)">@QueueSize.ToString()</NumberBadge>
     @if (_pendingTaskId is not null)
     {
-        @* Recette R-116: the queue is read under OE's busy veil (the grid below), no loader beside the count. *@
-        <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="omni-u-m-0">@L["MailWaitingForTask"]</OmniText>
+        @* Recette R-116: the queue is read under LE's busy veil (the grid below), no loader beside the count. *@
+        <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted" Class="lyra-u-m-0">@L["MailWaitingForTask"]</LyraText>
     }
     <div class="blade-content-spacer"></div>
     @* STD-BTN detection 11: Load visible, the other actions in the menu. *@
-    <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@LoadAsync" Disabled="@(_pendingTaskId is not null)"><Icon><OmniIcon Name="OmniIconName.Eye" /></Icon><ChildContent><span>@L["MailQueueLoad"]</span></ChildContent></OmniButton>
+    <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@LoadAsync" Disabled="@(_pendingTaskId is not null)"><Icon><LyraIcon Name="LyraIconName.Eye" /></Icon><ChildContent><span>@L["MailQueueLoad"]</span></ChildContent></LyraButton>
     @if (CanManage)
     {
-        <OmniOverflowMenu Label="@L["MoreActions"]">
-            <OmniMenuItem OnClick="@FlushAsync"><Icon><OmniIcon Name="OmniIconName.PaperPlaneRight" /></Icon><ChildContent>@L["FlushQueue"]</ChildContent></OmniMenuItem>
-            <OmniMenuItem OnClick="@ApplyRetryTuningAsync" Disabled="@(HelperVersion < RetryTuningMinimumHelperVersion)"><Icon><OmniIcon Name="OmniIconName.Refresh" /></Icon><ChildContent>@L["MailApplyRetryTuning"]</ChildContent></OmniMenuItem>
-        </OmniOverflowMenu>
+        <LyraOverflowMenu Label="@L["MoreActions"]">
+            <LyraMenuItem OnClick="@FlushAsync"><Icon><LyraIcon Name="LyraIconName.PaperPlaneRight" /></Icon><ChildContent>@L["FlushQueue"]</ChildContent></LyraMenuItem>
+            <LyraMenuItem OnClick="@ApplyRetryTuningAsync" Disabled="@(HelperVersion < RetryTuningMinimumHelperVersion)"><Icon><LyraIcon Name="LyraIconName.Refresh" /></Icon><ChildContent>@L["MailApplyRetryTuning"]</ChildContent></LyraMenuItem>
+        </LyraOverflowMenu>
     }
-</OmniRow>
+</LyraRow>
 @* R-1: the page veil is held while a queue task is pending. *@
 <VeilHold Busy="@(_pendingTaskId is not null)" />
 @if (_loaded && _items.Count == 0)
 {
-    <OmniText Element="OmniTextElement.Paragraph" Class="@(_pendingTaskId is not null ? "action-veil-placeholder" : null)">@L["MailQueueEmpty"]</OmniText>
+    <LyraText Element="LyraTextElement.Paragraph" Class="@(_pendingTaskId is not null ? "action-veil-placeholder" : null)">@L["MailQueueEmpty"]</LyraText>
 }
 else
 {
-    <OmniDataGrid @ref="_grid" ExportTitle="@ExportContext.Title(L["MailQueue"])" ExportFields="@ExportContext.Fields()" FillAvailableHeight="true" Items="@_items" TItem="MailQueueItemDto" KeyOf="@(row => row.Id)" NewRowHighlight="@(TimeSpan.FromSeconds(5))" EmptyText="@L["NoRecords"]" ScrollMode="OmniDataGridScrollMode.Virtual" VirtualizationOverscanCount="3">
+    <LyraDataGrid @ref="_grid" ExportTitle="@ExportContext.Title(L["MailQueue"])" ExportFields="@ExportContext.Fields()" FillAvailableHeight="true" Items="@_items" TItem="MailQueueItemDto" KeyOf="@(row => row.Id)" NewRowHighlight="@(TimeSpan.FromSeconds(5))" EmptyText="@L["NoRecords"]" ScrollMode="LyraDataGridScrollMode.Virtual" VirtualizationOverscanCount="3">
         <Columns>
-            <OmniDataGridColumn Frozen="true" TItem="MailQueueItemDto" Property="Id" Title="ID" Width="7.5rem" Filterable="true" />
-            <OmniDataGridColumn TItem="MailQueueItemDto" Property="Sender" Title="@L["Sender"]" Width="12.5rem" Filterable="true" />
-            <OmniDataGridColumn TItem="MailQueueItemDto" Property="Recipient" Title="@L["Recipient"]" Width="13.75rem" Filterable="true" />
-            <OmniDataGridColumn TItem="MailQueueItemDto" Title="@L["Size"]" Width="5.625rem" Sortable="false">
-                <Template Context="q"><OmniText Element="OmniTextElement.Paragraph" Class="omni-u-m-0">@FormatBytes(q.SizeBytes)</OmniText></Template>
-            </OmniDataGridColumn>
-            <OmniDataGridColumn TItem="MailQueueItemDto" Property="Status" Title="@L["Status"]" Width="20rem" Filterable="true" FilterType="OmniDataGridColumnFilterType.MultiSelect" FilterSearchable="true" />
+            <LyraDataGridColumn Frozen="true" TItem="MailQueueItemDto" Property="Id" Title="ID" Width="7.5rem" Filterable="true" />
+            <LyraDataGridColumn TItem="MailQueueItemDto" Property="Sender" Title="@L["Sender"]" Width="12.5rem" Filterable="true" />
+            <LyraDataGridColumn TItem="MailQueueItemDto" Property="Recipient" Title="@L["Recipient"]" Width="13.75rem" Filterable="true" />
+            <LyraDataGridColumn TItem="MailQueueItemDto" Title="@L["Size"]" Width="5.625rem" Sortable="false">
+                <Template Context="q"><LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-m-0">@FormatBytes(q.SizeBytes)</LyraText></Template>
+            </LyraDataGridColumn>
+            <LyraDataGridColumn TItem="MailQueueItemDto" Property="Status" Title="@L["Status"]" Width="20rem" Filterable="true" FilterType="LyraDataGridColumnFilterType.MultiSelect" FilterSearchable="true" />
             @if (CanManage)
             {
-                <OmniDataGridColumn TItem="MailQueueItemDto" Title="@L["Actions"]" Width="7.5rem" Sortable="false">
+                <LyraDataGridColumn TItem="MailQueueItemDto" Title="@L["Actions"]" Width="7.5rem" Sortable="false">
                     <Template Context="q">
-                        <OmniButton Variant="OmniButtonVariant.Danger" OnClick="@(() => DeleteAsync(q.Id))" title="@L["Delete"]" Label="@L["Delete"]"><Icon><OmniIcon Name="OmniIconName.Delete" /></Icon></OmniButton>
+                        <LyraButton Variant="LyraButtonVariant.Danger" OnClick="@(() => DeleteAsync(q.Id))" title="@L["Delete"]" Label="@L["Delete"]"><Icon><LyraIcon Name="LyraIconName.Delete" /></Icon></LyraButton>
                     </Template>
-                </OmniDataGridColumn>
+                </LyraDataGridColumn>
             }
         </Columns>
-    </OmniDataGrid>
+    </LyraDataGrid>
 }
-</OmniStack>
+</LyraStack>

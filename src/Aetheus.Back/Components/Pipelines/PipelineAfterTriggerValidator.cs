@@ -38,6 +38,9 @@ internal static class PipelineAfterTriggerValidator
             errors.Add($"after.project and after.pipeline hold at most {PipelineAfterTriggers.MaxNameLength} characters.");
         if (!PipelineAfterTriggers.IsKnownWhen(after.When))
             errors.Add($"after.when must be '{PipelineAfterTriggers.WhenCompleted}' or '{PipelineAfterTriggers.WhenSuccess}'.");
+        // D21-29: the night window of a chained nightly (latest start, optional opening, time zone).
+        if (PipelineAfterTriggers.StartWindowError(after) is { } windowError)
+            errors.Add(windowError);
         if (string.IsNullOrWhiteSpace(after.Project)
             && string.Equals(after.Pipeline.Trim(), definition.Name.Trim(), StringComparison.Ordinal))
             errors.Add(SelfReferenceError);

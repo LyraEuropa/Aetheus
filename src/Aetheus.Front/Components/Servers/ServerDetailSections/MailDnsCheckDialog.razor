@@ -1,23 +1,23 @@
 @* SPDX-License-Identifier: EUPL-1.2 *@
-<OmniStack Gap="OmniSpacing.Medium">
-    <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="omni-u-m-0">@string.Format(L["MailDnsCheckedAt"], Check.CheckedAt.ToString("g"))</OmniText>
+<LyraStack Gap="LyraSpacing.Medium">
+    <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted" Class="lyra-u-m-0">@string.Format(L["MailDnsCheckedAt"], Check.CheckedAt.ToString("g"))</LyraText>
     @foreach (var record in Check.Records)
     {
-        <OmniCard>
-            <OmniStack Gap="OmniSpacing.XSmall">
-                <OmniRow Align="OmniAlignment.Center" Gap="OmniSpacing.Small">
-                    <OmniText Element="OmniTextElement.Strong" Class="omni-u-m-0">@record.Kind.ToString().ToUpperInvariant()</OmniText>
-                    <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="omni-u-m-0">@record.Name</OmniText>
-                    <OmniBadge Icon="@(BadgeIcon.ForState(MailUiText.VerdictStyle(record.Verdict)))" Fill="OmniFill.Solid" Tone="@MailUiText.VerdictStyle(record.Verdict)">@MailUiText.Verdict(L, record.Verdict)</OmniBadge>
+        <LyraCard>
+            <LyraStack Gap="LyraSpacing.XSmall">
+                <LyraRow Align="LyraAlignment.Center" Gap="LyraSpacing.Small">
+                    <LyraText Element="LyraTextElement.Strong" Class="lyra-u-m-0">@record.Kind.ToString().ToUpperInvariant()</LyraText>
+                    <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted" Class="lyra-u-m-0">@record.Name</LyraText>
+                    <LyraBadge Icon="@(BadgeIcon.ForState(MailUiText.VerdictStyle(record.Verdict)))" Fill="LyraFill.Solid" Tone="@MailUiText.VerdictStyle(record.Verdict)">@MailUiText.Verdict(L, record.Verdict)</LyraBadge>
                     @if (!string.IsNullOrEmpty(record.Detail))
                     {
-                        <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="omni-u-m-0">@MailUiText.Detail(L, record.Detail)</OmniText>
+                        <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted" Class="lyra-u-m-0">@MailUiText.Detail(L, record.Detail)</LyraText>
                     }
-                </OmniRow>
-                <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="omni-u-m-0">@L["MailDnsExpected"] : @record.Expected</OmniText>
-                <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="omni-u-m-0">@L["MailDnsObserved"] : @(record.Observed.Count == 0 ? "-" : string.Join(" | ", record.Observed))</OmniText>
-            </OmniStack>
-        </OmniCard>
+                </LyraRow>
+                <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted" Class="lyra-u-m-0">@L["MailDnsExpected"] : @record.Expected</LyraText>
+                <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted" Class="lyra-u-m-0">@L["MailDnsObserved"] : @(record.Observed.Count == 0 ? "-" : string.Join(" | ", record.Observed))</LyraText>
+            </LyraStack>
+        </LyraCard>
     }
-</OmniStack>
+</LyraStack>
 <DialogFooter CancelText="@L["Close"]" OnCancel="@(() => Dialog.Close())" />

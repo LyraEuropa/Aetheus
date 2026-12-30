@@ -30,16 +30,14 @@ public partial class ProjectCveWatchPanel : ComponentBase
     private Func<CveProjectRow, object?>? _packageExport;
     private Func<CveProjectRow, object?>? _fixExport;
     private int? _loadedProjectId;
-    private int _loadVersion;
     private int _total;
     private int _page = 1;
-    private bool _busy;
-    private bool _loadFailed;
+    private readonly LatestLoad _load = new();
 
     private List<CveWatchSourceDto> StaleSources => _staleSources;
 
     /// <summary>True once the read ended well and none is running: the only moment a sentence about what the watch did not find may be drawn.</summary>
-    private bool Settled => !_busy && !_loadFailed && _project is not null;
+    private bool Settled => !_load.Busy && !_load.Failed && _project is not null;
 
     // No CVE is only good news when everything was read: an inventory that is not complete, none at all, or a source that is out of
     // date, takes that reading away, and the section says so instead of "nothing".
@@ -67,32 +65,19 @@ public partial class ProjectCveWatchPanel : ComponentBase
         await ReloadAsync();
     }
 
-    private async Task ReloadAsync()
+    private Task ReloadAsync() => _load.RunAsync(async () =>
     {
-        var version = ++_loadVersion;
-        _busy = true;
-        _loadFailed = false;
-        try
+        var projectTask = Api.Analysis.GetCveWatchProjectAsync(ProjectId);
+        var page = await Api.Analysis.GetCveWatchAdvisoriesAsync(_page, PageSize, projectId: ProjectId);
+        var project = await projectTask;
+        return () =>
         {
-            var projectTask = Api.Analysis.GetCveWatchProjectAsync(ProjectId);
-            var page = await Api.Analysis.GetCveWatchAdvisoriesAsync(_page, PageSize, projectId: ProjectId);
-            var project = await projectTask;
-            if (version != _loadVersion) return;
             _project = project ?? new CveWatchProjectDto { ProjectId = ProjectId };
             _staleSources = [.. _project.Sources.Where(source => source.IsStale)];
             _rows = [.. page.Items.SelectMany(group => group.Matches.Where(match => match.ProjectId == ProjectId).Select(match => new CveProjectRow(group, match)))];
             _total = page.TotalCount;
-        }
-        catch (HttpRequestException)
-        {
-            if (version != _loadVersion) return;
-            _loadFailed = true;
-        }
-        finally
-        {
-            if (version == _loadVersion) _busy = false;
-        }
-    }
+        };
+    });
 
     private Task OnPageChangedAsync(int page)
     {
@@ -110,19 +95,19 @@ public partial class ProjectCveWatchPanel : ComponentBase
 
     private static DateTime AsLocal(DateTime utc) => DateTime.SpecifyKind(utc, DateTimeKind.Utc).ToLocalTime();
 
-    private static OmniTone SeverityTone(AnalysisSeverity severity) => severity switch
+    private static LyraTone SeverityTone(AnalysisSeverity severity) => severity switch
     {
-        AnalysisSeverity.Critical => OmniTone.Danger,
-        AnalysisSeverity.High => OmniTone.Warning,
-        AnalysisSeverity.Medium => OmniTone.Info,
-        _ => OmniTone.Neutral
+        AnalysisSeverity.Critical => LyraTone.Danger,
+        AnalysisSeverity.High => LyraTone.Warning,
+        AnalysisSeverity.Medium => LyraTone.Info,
+        _ => LyraTone.Neutral
     };
 
-    private static OmniTone CoverageTone(ProjectInventoryCoverage coverage) => coverage switch
+    private static LyraTone CoverageTone(ProjectInventoryCoverage coverage) => coverage switch
     {
-        ProjectInventoryCoverage.Complete => OmniTone.Success,
-        ProjectInventoryCoverage.Partial => OmniTone.Neutral,
-        _ => OmniTone.Warning
+        ProjectInventoryCoverage.Complete => LyraTone.Success,
+        ProjectInventoryCoverage.Partial => LyraTone.Neutral,
+        _ => LyraTone.Warning
     };
 
     private string PackageText(CveProjectRow row) => $"{row.Match.PackageName} {row.Match.Version}";

@@ -512,19 +512,27 @@ public sealed class AiTaskRepositoryTests : IDisposable
         Assert.Null(await _repository.GetServerOrganizationIdAsync(21, Ct));
     }
 
-    [Fact]
-    public async Task GetPrimaryProjectRepositoryAsync_SkipsEmptyReposAndTakesTheLowestId()
+    [Theory]
+    [InlineData(null, "primary")]
+    [InlineData(3, "secondary")]
+    [InlineData(1, "primary")]
+    [InlineData(5, "primary")]
+    public async Task GetPrimaryProjectRepositoryAsync_SkipsEmptyRepos_AndTakesTheKeptSource_ElseTheLowestId(int? kept, string expected)
     {
+        _db.Projects.AddRange(
+            new Project { Id = 10, Name = "aetheus", SourceRepositoryId = kept },
+            new Project { Id = 11, Name = "other" });
         _db.GitInternalRepos.AddRange(
             new GitInternalRepo { Id = 1, ProjectId = 10, Name = "empty", IsEmpty = true },
             new GitInternalRepo { Id = 2, ProjectId = 10, Name = "primary", IsEmpty = false },
             new GitInternalRepo { Id = 3, ProjectId = 10, Name = "secondary", IsEmpty = false },
-            new GitInternalRepo { Id = 4, ProjectId = 11, Name = "other-project", IsEmpty = false });
+            new GitInternalRepo { Id = 4, ProjectId = 11, Name = "other-project", IsEmpty = false },
+            new GitInternalRepo { Id = 5, ProjectId = 10, Name = "configuration", IsEmpty = false, IsConfiguration = true });
         await SaveAsync();
 
         var repository = await _repository.GetPrimaryProjectRepositoryAsync(10, Ct);
 
-        Assert.Equal("primary", repository!.Name);
+        Assert.Equal(expected, repository!.Name);
     }
 
     [Fact]

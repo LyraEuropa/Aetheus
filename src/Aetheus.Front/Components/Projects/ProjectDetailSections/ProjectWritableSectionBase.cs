@@ -6,7 +6,7 @@ public abstract class ProjectWritableSectionBase : ComponentBase, IDisposable
 {
     [Inject] protected ApiClient Api { get; set; } = default!;
     [Inject] protected IStringLocalizer<AppStrings> L { get; set; } = default!;
-    [Inject] protected OmniDialogService Dialog { get; set; } = default!;
+    [Inject] protected LyraDialogService Dialog { get; set; } = default!;
     [Inject] protected PermissionService Permissions { get; set; } = default!;
     [Inject] protected NotifyHelper Toast { get; set; } = default!;
     [Inject] protected BusyVeil Veil { get; set; } = default!;

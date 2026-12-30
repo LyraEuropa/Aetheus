@@ -120,12 +120,12 @@ public class ServerLogsSectionTests : BunitContext
         var cut = RenderSection();
         cut.WaitForState(() => cut.Markup.Contains("Build started"));
         var grid = cut.FindComponent<AetheusDataGrid<TaskLogDto>>().Instance.Grid!;
-        var levels = OmniDataGridFilterValues.Join(["Error", "Warning"]);
+        var levels = LyraDataGridFilterValues.Join(["Error", "Warning"]);
 
         await cut.InvokeAsync(() => grid.SetFiltersAsync(new Dictionary<string, string?>
         {
             ["Level"] = levels,
-            ["Timestamp"] = OmniDataGridDateRange.Join("2026-09-01", "2026-09-02")
+            ["Timestamp"] = LyraDataGridDateRange.Join("2026-09-01", "2026-09-02")
         }));
 
         cut.WaitForAssertion(() => Assert.Contains(_handler.Requests, request =>
@@ -161,13 +161,13 @@ public class ServerLogsSectionTests : BunitContext
         (Task)typeof(ServerLogsSection).GetMethod("LoadLogsAsync", Priv)!.Invoke(cut.Instance, [args])!;
 
     [Theory]
-    [InlineData(TaskLogLevel.Error, OmniTone.Danger)]
-    [InlineData(TaskLogLevel.Warning, OmniTone.Warning)]
-    [InlineData(TaskLogLevel.Info, OmniTone.Accent)]
-    public void GetLevelBadge_ReturnsExpected(TaskLogLevel level, OmniTone expected)
+    [InlineData(TaskLogLevel.Error, LyraTone.Danger)]
+    [InlineData(TaskLogLevel.Warning, LyraTone.Warning)]
+    [InlineData(TaskLogLevel.Info, LyraTone.Accent)]
+    public void GetLevelBadge_ReturnsExpected(TaskLogLevel level, LyraTone expected)
     {
         var method = typeof(ServerLogsSection).GetMethod("GetLevelBadge", PrivStatic)!;
-        var result = (OmniTone)method.Invoke(null, [(object)level])!;
+        var result = (LyraTone)method.Invoke(null, [(object)level])!;
         Assert.Equal(expected, result);
     }
 
@@ -175,8 +175,8 @@ public class ServerLogsSectionTests : BunitContext
     public void GetLevelBadge_UnknownLevel_ReturnsLight()
     {
         var method = typeof(ServerLogsSection).GetMethod("GetLevelBadge", PrivStatic)!;
-        var result = (OmniTone)method.Invoke(null, [(object)(TaskLogLevel)99])!;
-        Assert.Equal(OmniTone.Neutral, result);
+        var result = (LyraTone)method.Invoke(null, [(object)(TaskLogLevel)99])!;
+        Assert.Equal(LyraTone.Neutral, result);
     }
 
     [Fact]

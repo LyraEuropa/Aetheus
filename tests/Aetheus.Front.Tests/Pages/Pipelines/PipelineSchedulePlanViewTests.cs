@@ -6,17 +6,17 @@ using System.Text.Json.Serialization;
 using Aetheus.Front.Components.Pipelines;
 using Aetheus.Front.Tests.TestDoubles;
 using Bunit;
+using LyraEuropa.Blazor.Components;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Time.Testing;
-using OmniEurope.Blazor.Components;
 
 namespace Aetheus.Front.Tests.Pages.Pipelines;
 
 /// <summary>
 /// PLAN-005 lot 4, the night and week calendar of the build planner, driven through the page: the real
-/// <see cref="OmniScheduler"/> is rendered and its own <c>OnAppointmentMove</c> callback is invoked with the move the
+/// <see cref="LyraScheduler"/> is rendered and its own <c>OnAppointmentMove</c> callback is invoked with the move the
 /// scheduler would report, as a drop does. HTTP is mocked, the resources are the real English ones, the clock stands
 /// still (Monday 2026-11-02 19:00 for a reader one hour ahead of UTC, so the night in progress is 2 to 3 November).
 /// This proves what the page decides, writes and shows for a drop; it does not prove the browser's drag and drop, the
@@ -123,14 +123,14 @@ public sealed class PipelineSchedulePlanViewTests : BunitContext
     {
         await Services.GetRequiredService<ActiveOrganizationService>().RefreshAsync();
         var cut = Render<PipelineSchedule>();
-        cut.WaitForState(() => cut.FindAll("[data-omni-scheduler-appointment]").Count > 0, BunitTestHelper.AsyncRenderWait);
+        cut.WaitForState(() => cut.FindAll("[data-lyra-scheduler-appointment]").Count > 0, BunitTestHelper.AsyncRenderWait);
         return cut;
     }
 
-    private static IRenderedComponent<OmniScheduler> Scheduler(IRenderedComponent<PipelineSchedule> cut) => cut.FindComponent<OmniScheduler>();
+    private static IRenderedComponent<LyraScheduler> Scheduler(IRenderedComponent<PipelineSchedule> cut) => cut.FindComponent<LyraScheduler>();
 
     private static AngleSharp.Dom.IElement Block(IRenderedComponent<PipelineSchedule> cut, int pipelineId) =>
-        cut.Find($"[data-omni-scheduler-appointment^='{pipelineId}|']");
+        cut.Find($"[data-lyra-scheduler-appointment^='{pipelineId}|']");
 
     private static DateTimeOffset Local(int day, int hour, int minute) => new(2026, 11, day, hour, minute, 0, PlusOne);
 
@@ -143,8 +143,8 @@ public sealed class PipelineSchedulePlanViewTests : BunitContext
         var block = Block(cut, pipelineId);
         var start = DateTimeOffset.Parse(block.GetAttribute("data-start")!, CultureInfo.InvariantCulture);
         var end = DateTimeOffset.Parse(block.GetAttribute("data-end")!, CultureInfo.InvariantCulture);
-        var appointment = new OmniSchedulerAppointment(block.GetAttribute("data-omni-scheduler-appointment")!, "block", start, end);
-        var move = new OmniSchedulerAppointmentMove(appointment, newStart, newStart + (end - start));
+        var appointment = new LyraSchedulerAppointment(block.GetAttribute("data-lyra-scheduler-appointment")!, "block", start, end);
+        var move = new LyraSchedulerAppointmentMove(appointment, newStart, newStart + (end - start));
         await cut.InvokeAsync(() => Scheduler(cut).Instance.OnAppointmentMove.InvokeAsync(move));
     }
 
@@ -153,7 +153,7 @@ public sealed class PipelineSchedulePlanViewTests : BunitContext
 
     private static UpdatePipelineScheduleRequest Sent(string? body) => JsonSerializer.Deserialize<UpdatePipelineScheduleRequest>(body!, WebJson)!;
 
-    private IReadOnlyList<OmniNotificationMessage> Toasts() => [.. Services.GetRequiredService<OmniOverlayService>().Notifications];
+    private IReadOnlyList<LyraNotificationMessage> Toasts() => [.. Services.GetRequiredService<LyraOverlayService>().Notifications];
 
     private int PlanReads() => _handler.RequestsSnapshot().Count(request => request.Url.Contains("schedule-plan", StringComparison.Ordinal));
 
@@ -172,7 +172,7 @@ public sealed class PipelineSchedulePlanViewTests : BunitContext
         var cut = await RenderPageAsync();
 
         var scheduler = Scheduler(cut).Instance;
-        Assert.Equal(OmniCalendarView.Day, scheduler.View);
+        Assert.Equal(LyraCalendarView.Day, scheduler.View);
         Assert.Equal(new TimeOnly(20, 0), scheduler.DayStart);
         Assert.Equal(new TimeOnly(8, 0), scheduler.DayEnd);
         Assert.Equal(TimeSpan.FromMinutes(15), scheduler.SlotDuration);
@@ -188,14 +188,14 @@ public sealed class PipelineSchedulePlanViewTests : BunitContext
     {
         var cut = await RenderPageAsync();
 
-        Assert.Equal(OmniOrientation.Vertical, Scheduler(cut).Instance.Orientation);
+        Assert.Equal(LyraOrientation.Vertical, Scheduler(cut).Instance.Orientation);
         Assert.Equal(new[] { "Vertical", "Horizontal" }, cut.FindAll("#schedule-orientation [role='radio']").Select(radio => radio.TextContent.Trim()).ToArray());
 
         cut.FindAll("#schedule-orientation [role='radio']").Single(radio => radio.TextContent.Trim() == "Horizontal").Click();
-        Assert.Equal(OmniOrientation.Horizontal, Scheduler(cut).Instance.Orientation);
+        Assert.Equal(LyraOrientation.Horizontal, Scheduler(cut).Instance.Orientation);
 
         cut.FindAll("#schedule-orientation [role='radio']").Single(radio => radio.TextContent.Trim() == "Vertical").Click();
-        Assert.Equal(OmniOrientation.Vertical, Scheduler(cut).Instance.Orientation);
+        Assert.Equal(LyraOrientation.Vertical, Scheduler(cut).Instance.Orientation);
     }
 
     [Fact]
@@ -203,15 +203,15 @@ public sealed class PipelineSchedulePlanViewTests : BunitContext
     {
         var cut = await RenderPageAsync();
 
-        var ids = cut.FindAll("[data-omni-scheduler-appointment]")
-            .Select(block => block.GetAttribute("data-omni-scheduler-appointment")!.Split('|')[0]).Order(StringComparer.Ordinal).ToArray();
+        var ids = cut.FindAll("[data-lyra-scheduler-appointment]")
+            .Select(block => block.GetAttribute("data-lyra-scheduler-appointment")!.Split('|')[0]).Order(StringComparer.Ordinal).ToArray();
         Assert.Equal(new[] { "11", "12", "13", "14", "15", "16", "18", "19" }, ids);
-        Assert.Equal(PipelineSchedulePlanView.AppointmentId(11, Night), Block(cut, 11).GetAttribute("data-omni-scheduler-appointment"));
+        Assert.Equal(PipelineSchedulePlanView.AppointmentId(11, Night), Block(cut, 11).GetAttribute("data-lyra-scheduler-appointment"));
         Assert.Equal("Switched-off pipelines are not drawn (1): they have no run.", cut.Find("[data-testid='schedule-view-off']").TextContent.Trim());
         Assert.Equal("Switched off: no run is planned", cut.Find("[data-testid='schedule-card-17'] [data-testid='schedule-next']").TextContent.Trim());
     }
 
-    /// <summary>User decision 2026-11-25: every block shows its duration in its visible text (OmniScheduler draws only the title),
+    /// <summary>User decision 2026-11-25: every block shows its duration in its visible text (LyraScheduler draws only the title),
     /// the duration of the last run is said as such, and nothing is shown under the floor of 15 minutes.</summary>
     [Fact]
     public async Task EveryBlockShowsItsDuration_TheLastRunOneIsSaid_AndAShortRunIsShownAtTheFloor()
@@ -247,13 +247,13 @@ public sealed class PipelineSchedulePlanViewTests : BunitContext
     }
 
     [Fact]
-    public async Task TheWeekIsTheOtherView_AWeekListOfOmniScheduler_ChosenInTheSelectBar()
+    public async Task TheWeekIsTheOtherView_AWeekListOfLyraScheduler_ChosenInTheSelectBar()
     {
         var cut = await RenderPageAsync();
 
         cut.FindAll("#schedule-view-mode [role='radio']").Single(radio => radio.TextContent.Trim() == "Week").Click();
 
-        cut.WaitForAssertion(() => Assert.Equal(OmniCalendarView.Week, Scheduler(cut).Instance.View), BunitTestHelper.AsyncRenderWait);
+        cut.WaitForAssertion(() => Assert.Equal(LyraCalendarView.Week, Scheduler(cut).Instance.View), BunitTestHelper.AsyncRenderWait);
         Assert.Null(Scheduler(cut).Instance.DayStart);
         Assert.Equal(TimeSpan.FromMinutes(15), Scheduler(cut).Instance.SlotDuration);
     }
@@ -271,14 +271,14 @@ public sealed class PipelineSchedulePlanViewTests : BunitContext
             cut.WaitForAssertion(() =>
             {
                 var scheduler = Scheduler(cut).Instance;
-                Assert.Equal(OmniSchedulerSlotHeight.Compact, scheduler.SlotHeight);
+                Assert.Equal(LyraSchedulerSlotHeight.Compact, scheduler.SlotHeight);
                 Assert.Equal("dddd d MMMM yyyy", scheduler.DayHeaderFormat);
                 Assert.False(scheduler.ShowPeriodTitle);
-                // R-8: OE's own overlap mark (any shared minute) is off; the block says "overlap" only past the capacity.
+                // R-8: LE's own overlap mark (any shared minute) is off; the block says "overlap" only past the capacity.
                 Assert.False(scheduler.ShowOverlaps);
             }, BunitTestHelper.AsyncRenderWait);
         }
-        Assert.DoesNotContain("omni-scheduler__appointment--overlapping", cut.Markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("lyra-scheduler__appointment--overlapping", cut.Markup, StringComparison.Ordinal);
     }
 
     /// <summary>The view and orientation bars are the first children of the calendar's wrapper, before the scheduler, so that the
@@ -294,9 +294,9 @@ public sealed class PipelineSchedulePlanViewTests : BunitContext
         Assert.Equal("schedule-plan-bars", children[0].GetAttribute("data-testid"));
         Assert.NotNull(children[0].QuerySelector("#schedule-view-mode"));
         Assert.NotNull(children[0].QuerySelector("#schedule-orientation"));
-        Assert.Contains("omni-scheduler", children[1].ClassName, StringComparison.Ordinal);
-        Assert.NotNull(children[1].QuerySelector(".omni-scheduler__header"));
-        Assert.Null(children[1].QuerySelector(".omni-scheduler__title"));
+        Assert.Contains("lyra-scheduler", children[1].ClassName, StringComparison.Ordinal);
+        Assert.NotNull(children[1].QuerySelector(".lyra-scheduler__header"));
+        Assert.Null(children[1].QuerySelector(".lyra-scheduler__title"));
     }
 
     /// <summary>R-46: picking a view pushes it in the URL, and going back to the previous URL restores the previous view.</summary>
@@ -310,12 +310,12 @@ public sealed class PipelineSchedulePlanViewTests : BunitContext
 
         cut.FindAll("#schedule-view-mode [role='radio']").Single(radio => radio.TextContent.Trim() == "Week").Click();
 
-        cut.WaitForAssertion(() => Assert.Equal(OmniCalendarView.Week, Scheduler(cut).Instance.View), BunitTestHelper.AsyncRenderWait);
+        cut.WaitForAssertion(() => Assert.Equal(LyraCalendarView.Week, Scheduler(cut).Instance.View), BunitTestHelper.AsyncRenderWait);
         Assert.Contains("view=week", nav.Uri, StringComparison.Ordinal);
 
         nav.NavigateTo(before);
 
-        cut.WaitForAssertion(() => Assert.Equal(OmniCalendarView.Day, Scheduler(cut).Instance.View), BunitTestHelper.AsyncRenderWait);
+        cut.WaitForAssertion(() => Assert.Equal(LyraCalendarView.Day, Scheduler(cut).Instance.View), BunitTestHelper.AsyncRenderWait);
     }
 
     /// <summary>R-46: a URL carrying the view and the day opens on them; a malformed day or view is ignored.</summary>
@@ -326,7 +326,7 @@ public sealed class PipelineSchedulePlanViewTests : BunitContext
 
         var cut = await RenderPageAsync();
 
-        Assert.Equal(OmniCalendarView.Week, Scheduler(cut).Instance.View);
+        Assert.Equal(LyraCalendarView.Week, Scheduler(cut).Instance.View);
         Assert.Equal(new DateOnly(2026, 11, 5), DateOnly.FromDateTime(Scheduler(cut).Instance.Date.DateTime));
     }
 
@@ -337,7 +337,7 @@ public sealed class PipelineSchedulePlanViewTests : BunitContext
 
         var cut = await RenderPageAsync();
 
-        Assert.Equal(OmniCalendarView.Day, Scheduler(cut).Instance.View);
+        Assert.Equal(LyraCalendarView.Day, Scheduler(cut).Instance.View);
     }
 
     [Fact]
@@ -349,7 +349,7 @@ public sealed class PipelineSchedulePlanViewTests : BunitContext
         var cut = Render<PipelineSchedule>();
 
         cut.WaitForState(() => cut.Markup.Contains("schedule-card-11", StringComparison.Ordinal), BunitTestHelper.AsyncRenderWait);
-        Assert.Empty(cut.FindComponents<OmniScheduler>());
+        Assert.Empty(cut.FindComponents<LyraScheduler>());
         Assert.Contains("schedule-view-mode", cut.Markup, StringComparison.Ordinal);
     }
 
@@ -359,7 +359,7 @@ public sealed class PipelineSchedulePlanViewTests : BunitContext
         var cut = await RenderPageAsync();
 
         Assert.Contains("the 31st and the 1st follow each other", cut.Find("[data-testid='schedule-plan-view']").InnerHtml, StringComparison.Ordinal);
-        Assert.NotEmpty(cut.FindAll("[data-testid='schedule-plan-view'] .omni-heading__help-mark"));
+        Assert.NotEmpty(cut.FindAll("[data-testid='schedule-plan-view'] .lyra-heading__help-mark"));
     }
 
     [Fact]
@@ -370,7 +370,7 @@ public sealed class PipelineSchedulePlanViewTests : BunitContext
 
         // The scheduler's own "next period" button, seven times: the nights of the 3rd to the 8th lie inside the
         // window the page read (7 days from now), the night of the 9th does not, so its range is read from the API.
-        for (var step = 0; step < 7; step++) cut.Find(".omni-scheduler__header > button:nth-of-type(3)").Click();
+        for (var step = 0; step < 7; step++) cut.Find(".lyra-scheduler__header > button:nth-of-type(3)").Click();
 
         cut.WaitForAssertion(() => Assert.Contains(_handler.RequestsSnapshot(), request =>
             request.Url.Contains("schedule-plan", StringComparison.Ordinal) && request.Url.Contains("from=2026-11-08T23", StringComparison.Ordinal)),
@@ -396,7 +396,7 @@ public sealed class PipelineSchedulePlanViewTests : BunitContext
         Assert.True(sent.Enabled);
         Assert.Equal("0 0 * * *", sent.ExpectedCronExpression);
         Assert.True(sent.ExpectedEnabled);
-        var toast = Assert.Single(Toasts(), notification => notification.Severity == OmniSeverity.Success);
+        var toast = Assert.Single(Toasts(), notification => notification.Severity == LyraSeverity.Success);
         Assert.Equal($"evening: Every evening at {LocalTime(1, 30)}. This time is common to all its runs.", toast.Message);
         Assert.Equal("Undo", toast.ActionText);
     }
@@ -437,7 +437,7 @@ public sealed class PipelineSchedulePlanViewTests : BunitContext
         cut.WaitForAssertion(() => Assert.Single(Writes()), BunitTestHelper.AsyncRenderWait);
         var sent = Sent(Writes()[0].Body);
         Assert.Equal((ScheduleFrequency.Weekly, (int?)4, 3, 30), (sent.Frequency!.Value, sent.Day, sent.Hour, sent.Minute));
-        var toast = Assert.Single(Toasts(), notification => notification.Severity == OmniSeverity.Success);
+        var toast = Assert.Single(Toasts(), notification => notification.Severity == LyraSeverity.Success);
         Assert.Equal($"weekly: Every {CultureInfo.CurrentCulture.DateTimeFormat.GetDayName(DayOfWeek.Thursday)} at {LocalTime(4, 30)}", toast.Message);
         Assert.DoesNotContain("common", toast.Message, StringComparison.Ordinal);
     }
@@ -519,7 +519,7 @@ public sealed class PipelineSchedulePlanViewTests : BunitContext
 
         Assert.Empty(Writes());
         var toast = Assert.Single(Toasts());
-        Assert.Equal(OmniSeverity.Warning, toast.Severity);
+        Assert.Equal(LyraSeverity.Warning, toast.Severity);
         Assert.Equal("Move refused", toast.Title);
         Assert.Equal("At this time of day, Monday to Friday would fall on other days in UTC and run from Tuesday to Saturday. Choose a later time.", toast.Message);
     }
@@ -564,7 +564,7 @@ public sealed class PipelineSchedulePlanViewTests : BunitContext
         Assert.Contains("The schedule changed", cut.Find("[data-testid='schedule-refusal']").TextContent, StringComparison.Ordinal);
         Assert.Contains("stale", cut.Find("[data-testid='schedule-refusal']").TextContent, StringComparison.Ordinal);
         Assert.Single(Writes());
-        Assert.DoesNotContain(Toasts(), notification => notification.Severity == OmniSeverity.Success);
+        Assert.DoesNotContain(Toasts(), notification => notification.Severity == LyraSeverity.Success);
     }
 
     // ---------- R-38: the day view ----------
@@ -580,7 +580,7 @@ public sealed class PipelineSchedulePlanViewTests : BunitContext
 
         cut.WaitForAssertion(() => Assert.Equal("schedule-day", Scheduler(cut).Instance.Id), BunitTestHelper.AsyncRenderWait);
         var scheduler = Scheduler(cut).Instance;
-        Assert.Equal(OmniCalendarView.Day, scheduler.View);
+        Assert.Equal(LyraCalendarView.Day, scheduler.View);
         Assert.Equal(new TimeOnly(0, 0), scheduler.DayStart);
         Assert.Equal(new TimeOnly(23, 59), scheduler.DayEnd);
         Assert.Equal(TimeSpan.FromMinutes(15), scheduler.SlotDuration);
@@ -639,7 +639,7 @@ public sealed class PipelineSchedulePlanViewTests : BunitContext
     {
         var cut = await RenderPageAsync();
 
-        for (var step = 0; step < 7; step++) cut.Find(".omni-scheduler__header > button:nth-of-type(3)").Click();
+        for (var step = 0; step < 7; step++) cut.Find(".lyra-scheduler__header > button:nth-of-type(3)").Click();
 
         cut.WaitForAssertion(() => Assert.NotNull(Scheduler(cut).Instance.Load), BunitTestHelper.AsyncRenderWait);
     }
@@ -687,9 +687,9 @@ public sealed class PipelineSchedulePlanViewTests : BunitContext
     public async Task AClickOnABlock_OpensTheInfoOfItsPipeline()
     {
         var cut = await RenderPageAsync();
-        var dialog = (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+        var dialog = (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
 
-        Block(cut, 11).QuerySelector(".omni-scheduler__open")!.Click();
+        Block(cut, 11).QuerySelector(".lyra-scheduler__open")!.Click();
 
         Assert.Equal(1, dialog.OpenCount);
         Assert.Equal(typeof(PipelineScheduleBlockInfo), dialog.LastComponent);
@@ -732,11 +732,11 @@ public sealed class PipelineSchedulePlanViewTests : BunitContext
         var nav = Services.GetRequiredService<NavigationManager>();
         nav.NavigateTo("/pipelines/schedule?view=week&date=2026-11-05");
         var cut = await RenderPageAsync();
-        Assert.Equal(OmniCalendarView.Week, Scheduler(cut).Instance.View);
+        Assert.Equal(LyraCalendarView.Week, Scheduler(cut).Instance.View);
 
         cut.Find("[data-testid='schedule-tile-overlaps']").Click();
 
-        cut.WaitForAssertion(() => Assert.Equal(OmniCalendarView.Day, Scheduler(cut).Instance.View), BunitTestHelper.AsyncRenderWait);
+        cut.WaitForAssertion(() => Assert.Equal(LyraCalendarView.Day, Scheduler(cut).Instance.View), BunitTestHelper.AsyncRenderWait);
         Assert.Equal(new TimeOnly(20, 0), Scheduler(cut).Instance.DayStart);
         Assert.Contains("view=night", nav.Uri, StringComparison.Ordinal);
         // The day chosen in the URL is kept; the cards keep only the pipelines that share time.
@@ -770,10 +770,10 @@ public sealed class PipelineSchedulePlanViewTests : BunitContext
             .Single(row => row.QuerySelector("time[datetime='02:30']") is not null).QuerySelector("td")!;
 
         await cut.InvokeAsync(() => Block(cut, 11).DragStart());
-        Assert.Contains("omni-scheduler--dragging", cut.Find("#schedule-night").ClassName, StringComparison.Ordinal);
+        Assert.Contains("lyra-scheduler--dragging", cut.Find("#schedule-night").ClassName, StringComparison.Ordinal);
         await cut.InvokeAsync(() => TargetCell().DragEnter());
 
-        Assert.Contains("omni-scheduler__drop", TargetCell().ClassName, StringComparison.Ordinal);
+        Assert.Contains("lyra-scheduler__drop", TargetCell().ClassName, StringComparison.Ordinal);
     }
 
     // ---------- recette R-40: a pipeline started after another one ----------
@@ -819,10 +819,10 @@ public sealed class PipelineSchedulePlanViewTests : BunitContext
     {
         SetPlan([.. Plan(), Chained()]);
         var cut = await RenderPageAsync();
-        var dialogs = (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+        var dialogs = (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
         dialogs.OpenResultFor = type => type == typeof(PipelineScheduleBlockInfo) ? new PipelineScheduleTaskRequest(Chained(), action) : null;
         var block = Block(cut, 20);
-        var appointment = new OmniSchedulerAppointment(block.GetAttribute("data-omni-scheduler-appointment")!, "block",
+        var appointment = new LyraSchedulerAppointment(block.GetAttribute("data-lyra-scheduler-appointment")!, "block",
             DateTimeOffset.Parse(block.GetAttribute("data-start")!, CultureInfo.InvariantCulture),
             DateTimeOffset.Parse(block.GetAttribute("data-end")!, CultureInfo.InvariantCulture));
 

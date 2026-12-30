@@ -50,7 +50,7 @@ public sealed class PipelineSetupProductionTests : BunitContext
     {
         await cut.InvokeAsync(cut.FindComponent<WizardDialog>().Instance.NextStep);
         cut.WaitForAssertion(() => Assert.Contains("setup-summary", cut.Markup, StringComparison.Ordinal));
-        await cut.Find(".omni-wizard__actions button.omni-wizard__finish").ClickAsync(new MouseEventArgs());
+        await cut.Find(".lyra-wizard__actions button.lyra-wizard__finish").ClickAsync(new MouseEventArgs());
         cut.WaitForAssertion(() => Assert.Equal(expected, Created().Length));
         return Created();
     }

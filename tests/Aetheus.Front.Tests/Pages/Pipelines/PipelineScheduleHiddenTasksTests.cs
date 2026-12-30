@@ -4,10 +4,10 @@ using Aetheus.Front.Components.Pipelines;
 using Aetheus.Front.Components.Shared;
 using Aetheus.Front.Tests.TestDoubles;
 using Bunit;
+using LyraEuropa.Blazor.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Time.Testing;
-using OmniEurope.Blazor.Components;
 
 namespace Aetheus.Front.Tests.Pages.Pipelines;
 
@@ -121,27 +121,27 @@ public sealed class PipelineScheduleHiddenTasksTests : BunitContext
 
     private InMemoryUserPreferences Preferences => (InMemoryUserPreferences)Services.GetRequiredService<IUserPreferences>();
 
-    private ImmediateDialogService Dialogs => (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+    private ImmediateDialogService Dialogs => (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
 
     private async Task<IRenderedComponent<PipelineSchedule>> RenderPageAsync(string? url = null)
     {
         if (url is not null) Services.GetRequiredService<Microsoft.AspNetCore.Components.NavigationManager>().NavigateTo(url);
         await Services.GetRequiredService<ActiveOrganizationService>().RefreshAsync();
         var cut = Render<PipelineSchedule>();
-        cut.WaitForState(() => cut.FindAll("[data-omni-scheduler-appointment]").Count > 0, BunitTestHelper.AsyncRenderWait);
+        cut.WaitForState(() => cut.FindAll("[data-lyra-scheduler-appointment]").Count > 0, BunitTestHelper.AsyncRenderWait);
         return cut;
     }
 
     private static int Blocks(IRenderedComponent<PipelineSchedule> cut, string idPrefix) =>
-        cut.FindAll($"[data-omni-scheduler-appointment^='{idPrefix}']").Count;
+        cut.FindAll($"[data-lyra-scheduler-appointment^='{idPrefix}']").Count;
 
     private static async Task ClickBlockAsync(IRenderedComponent<PipelineSchedule> cut, string idPrefix)
     {
-        var block = cut.Find($"[data-omni-scheduler-appointment^='{idPrefix}']");
-        var appointment = new OmniSchedulerAppointment(block.GetAttribute("data-omni-scheduler-appointment")!, "block",
+        var block = cut.Find($"[data-lyra-scheduler-appointment^='{idPrefix}']");
+        var appointment = new LyraSchedulerAppointment(block.GetAttribute("data-lyra-scheduler-appointment")!, "block",
             DateTimeOffset.Parse(block.GetAttribute("data-start")!, CultureInfo.InvariantCulture),
             DateTimeOffset.Parse(block.GetAttribute("data-end")!, CultureInfo.InvariantCulture));
-        await cut.InvokeAsync(() => cut.FindComponent<OmniScheduler>().Instance.OnAppointmentClick.InvokeAsync(appointment));
+        await cut.InvokeAsync(() => cut.FindComponent<LyraScheduler>().Instance.OnAppointmentClick.InvokeAsync(appointment));
     }
 
     [Fact]

@@ -76,9 +76,18 @@ public interface IAnalysisRepository
     /// <summary>Marks fixed exactly these findings of the project (ADR-053: a metric rule no longer crossed),
     /// where <see cref="MarkMissingFindingsFixedAsync"/> sweeps every finding a scanner no longer reports.</summary>
     Task MarkFindingsFixedAsync(int projectId, IReadOnlyCollection<string> fingerprints, int closingReportId, DateTime now,
-        CancellationToken ct = default);
-    /// <summary>The previous value of each metric the scanner measured for this module, by metric identity; a metric
-    /// the same scanner never measured for the same module has none (a first measurement).</summary>
+        CancellationToken ct = default,
+        AnalysisFindingResolution resolution = AnalysisFindingResolution.MetricRuleNoLongerCrossed);
+    /// <summary>Closes the project's findings born of a retired system rule, whatever was decided on them.</summary>
+    Task CloseRetiredRuleFindingsAsync(int projectId, int closingReportId, DateTime now, CancellationToken ct = default);
+    /// <summary>The forms, separators as stored, under which the report's module was published in the project.</summary>
+    Task<List<string>> GetStoredModuleFormsAsync(AnalysisReport report, CancellationToken ct = default);
+    /// <summary>What becomes of the open findings of the metric rules a report does not cross.</summary>
+    Task<AnalysisThresholdDecision> DecideUncrossedRulesAsync(AnalysisReport report,
+        IReadOnlyList<AnalysisUncrossedRule> rules, CancellationToken ct = default);
+    /// <summary>The previous value of each metric the scanner measured for this module on the same system, by metric
+    /// identity; a metric never measured so has none (a first measurement). <paramref name="module"/> is the module as
+    /// published: its separators tell the system.</summary>
     Task<Dictionary<string, double>> GetBaselineMetricValuesAsync(int projectId, string baselineBranch,
         int currentRunId, string scannerKey, string? module, IReadOnlyCollection<string> keys,
         CancellationToken ct = default);

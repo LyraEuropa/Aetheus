@@ -4,7 +4,7 @@ namespace Aetheus.Front.Components.Pipelines;
 
 public partial class TemplateVersionHistoryDialog : PipelineTemplateVersionHistoryBase
 {
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
 
     [Parameter, EditorRequired] public string TemplateName { get; set; } = string.Empty;
     [Parameter, EditorRequired] public int LatestVersion { get; set; }

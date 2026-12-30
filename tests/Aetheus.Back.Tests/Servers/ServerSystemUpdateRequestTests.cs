@@ -368,7 +368,7 @@ public sealed class ServerSystemUpdateControllerTests
         store.HasPermissionKeyAsync(Arg.Is<List<int>>(ids => ids.SequenceEqual(new[] { RoleInOrg })), PermissionKeys.ServerSystemUpgrade,
                 4, Arg.Any<CancellationToken>())
             .Returns(holdsKey);
-        return (new ResourceAuthorizationService(store, new MemoryCache(new MemoryCacheOptions()), new AuthzCacheEvictor()), store);
+        return (new ResourceAuthorizationService(store, new MemoryCache(new MemoryCacheOptions()), new AuthzCacheEvictor(), new OrganizationSelection()), store);
     }
 
     [Fact]

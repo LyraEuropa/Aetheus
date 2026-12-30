@@ -8,24 +8,24 @@
     <SectionContent SectionName="@PageHeaderActions.SectionName">
         @if (_firewall.Active)
         {
-            <OmniButton Variant="OmniButtonVariant.Danger" OnClick="@(() => ToggleAsync(false))" Class="@(ActionBusy ? "btn-busy" : null)" Busy="@(ActionBusy)" Disabled="@ActionBusy" Label="@L["FirewallDisable"]" title="@L["FirewallDisable"]"><Icon><OmniIcon Name="OmniIconName.ShieldWarning" /></Icon><ChildContent><span>@L["FirewallDisable"]</span></ChildContent></OmniButton>
+            <LyraButton Variant="LyraButtonVariant.Danger" OnClick="@(() => ToggleAsync(false))" Class="@(ActionBusy ? "btn-busy" : null)" Busy="@(ActionBusy)" Disabled="@ActionBusy" Label="@L["FirewallDisable"]" title="@L["FirewallDisable"]"><Icon><LyraIcon Name="LyraIconName.ShieldWarning" /></Icon><ChildContent><span>@L["FirewallDisable"]</span></ChildContent></LyraButton>
         }
         else
         {
-            <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@(() => ToggleAsync(true))" Class="@(ActionBusy ? "btn-busy" : null)" Busy="@(ActionBusy)" Disabled="@ActionBusy" Label="@L["FirewallEnable"]" title="@L["FirewallEnable"]"><Icon><OmniIcon Name="OmniIconName.ShieldCheck" /></Icon><ChildContent><span>@L["FirewallEnable"]</span></ChildContent></OmniButton>
+            <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@(() => ToggleAsync(true))" Class="@(ActionBusy ? "btn-busy" : null)" Busy="@(ActionBusy)" Disabled="@ActionBusy" Label="@L["FirewallEnable"]" title="@L["FirewallEnable"]"><Icon><LyraIcon Name="LyraIconName.ShieldCheck" /></Icon><ChildContent><span>@L["FirewallEnable"]</span></ChildContent></LyraButton>
         }
     </SectionContent>
 }
 
-<OmniStack Orientation="OmniOrientation.Vertical" Gap="OmniSpacing.Large">
+<LyraStack Orientation="LyraOrientation.Vertical" Gap="LyraSpacing.Large">
     <ServerTaskFollower @ref="_follower" AdoptedTitle="@AdoptedTitle" ServerId="@ServerId" NamePrefix="@ServerTaskNames.FirewallPrefix" SettleOnHeartbeat="true" OnSettled="@(() => LoadAsync(live: true))" />
-    <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Small" Align="OmniAlignment.Center">
-        <OmniIcon Name="OmniIconName.ShieldCheck" />
+    <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.Small" Align="LyraAlignment.Center">
+        <LyraIcon Name="LyraIconName.ShieldCheck" />
         @if (_firewall is not null && _firewall.Installed)
         {
-            <OmniBadge Icon="@(BadgeIcon.ForState(!_firewall.StatusKnown ? OmniTone.Warning : _firewall.Active ? OmniTone.Success : OmniTone.Neutral))" Fill="OmniFill.Solid" Tone="@(!_firewall.StatusKnown ? OmniTone.Warning : _firewall.Active ? OmniTone.Success : OmniTone.Neutral)">@(!_firewall.StatusKnown ? L["FirewallStatusUnknown"] : _firewall.Active ? L["FirewallActive"] : L["FirewallInactive"])</OmniBadge>
+            <LyraBadge Icon="@(BadgeIcon.ForState(!_firewall.StatusKnown ? LyraTone.Warning : _firewall.Active ? LyraTone.Success : LyraTone.Neutral))" Fill="LyraFill.Solid" Tone="@(!_firewall.StatusKnown ? LyraTone.Warning : _firewall.Active ? LyraTone.Success : LyraTone.Neutral)">@(!_firewall.StatusKnown ? L["FirewallStatusUnknown"] : _firewall.Active ? L["FirewallActive"] : L["FirewallInactive"])</LyraBadge>
         }
-    </OmniStack>
+    </LyraStack>
 
     @if (_loading)
     {
@@ -37,72 +37,73 @@
     }
     else if (!_firewall.StatusKnown)
     {
-        <OmniAlert Severity="OmniSeverity.Warning">
+        <LyraAlert Severity="LyraSeverity.Warning">
             @(string.IsNullOrWhiteSpace(_firewall.CollectionDiagnostics)
                 ? L["FirewallStatusUnknownHint"]
                 : _firewall.CollectionDiagnostics)
-        </OmniAlert>
+        </LyraAlert>
     }
     else
     {
         @if (!CanManage)
         {
-            <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted">@L["FirewallManageDisabledHint"]</OmniText>
+            <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted">@L["FirewallManageDisabledHint"]</LyraText>
         }
 
         @if (CanEdit)
         {
             @* R-22: the rule form is folded by default so the rules grid is not pushed below the fold of a phone (OEAPP-08/09). *@
-            <OmniFieldset Collapsible="true" @bind-Expanded="_formExpanded" Class="firewall-rule-form">
+            <LyraFieldset Collapsible="true" @bind-Expanded="_formExpanded" Class="firewall-rule-form">
             <Legend>@L["FirewallFormTitle"]</Legend>
             <ChildContent>
-            <OmniCard>
-                <OmniTemplateForm TModel="NewRuleModel" Model="@_rule" OnValidSubmit="@((EditContext context) => SubmitRuleAsync((NewRuleModel)context.Model))">
-                    <OmniDataAnnotationsValidator Localizer="@L" />
-                    <OmniRow Gap="OmniSpacing.Large" Align="OmniAlignment.End">
-                        <OmniFormField For="oe-pages-servers-serverdetailsections-serverfirewallsection-numeric-1"><LabelContent>@L["FirewallPort"]</LabelContent><ChildContent><OmniNumeric TValue="int" @bind-Value="_rule.Port" Minimum="1" Maximum="65535" Id="oe-pages-servers-serverdetailsections-serverfirewallsection-numeric-1" /></ChildContent></OmniFormField>
-                        <OmniFormField Label="@L["FirewallProtocol"]" For="oe-formfield-pages-servers-serverdetailsections-serverfirewallsection-1">
-                            <OmniDropDown Id="oe-formfield-pages-servers-serverdetailsections-serverfirewallsection-1" TValue="string" @bind-Value="_rule.Protocol" Options="@(Protocols.ToOptions(item => (string)item, item => item))" />
-                        </OmniFormField>
-                        <OmniFormField For="oe-pages-servers-serverdetailsections-serverfirewallsection-3"><LabelContent>@L["FirewallSource"]</LabelContent><ChildContent>
-                            <OmniTextBox @bind-Value="_rule.Source" maxlength="64" Id="oe-pages-servers-serverdetailsections-serverfirewallsection-3" />
-                        </ChildContent></OmniFormField>
+            <LyraCard>
+                <LyraTemplateForm TModel="NewRuleModel" Model="@_rule" OnValidSubmit="@((EditContext context) => SubmitRuleAsync((NewRuleModel)context.Model))">
+                    <UnsavedFormSignal />
+                    <LyraDataAnnotationsValidator Localizer="@L" />
+                    <LyraRow Gap="LyraSpacing.Large" Align="LyraAlignment.End">
+                        <LyraFormField For="oe-pages-servers-serverdetailsections-serverfirewallsection-numeric-1"><LabelContent>@L["FirewallPort"]</LabelContent><ChildContent><LyraNumeric TValue="int" @bind-Value="_rule.Port" Minimum="1" Maximum="65535" Id="oe-pages-servers-serverdetailsections-serverfirewallsection-numeric-1" /></ChildContent></LyraFormField>
+                        <LyraFormField Label="@L["FirewallProtocol"]" For="oe-formfield-pages-servers-serverdetailsections-serverfirewallsection-1">
+                            <LyraDropDown Id="oe-formfield-pages-servers-serverdetailsections-serverfirewallsection-1" TValue="string" @bind-Value="_rule.Protocol" Options="@(Protocols.ToOptions(item => (string)item, item => item))" />
+                        </LyraFormField>
+                        <LyraFormField For="oe-pages-servers-serverdetailsections-serverfirewallsection-3"><LabelContent>@L["FirewallSource"]</LabelContent><ChildContent>
+                            <LyraTextBox @bind-Value="_rule.Source" maxlength="64" Id="oe-pages-servers-serverdetailsections-serverfirewallsection-3" />
+                        </ChildContent></LyraFormField>
                         @* One submit, the rule's action chosen beside it (user decision, 2026-10-17). *@
-                        <OmniFormField For="oe-pages-servers-serverdetailsections-serverfirewallsection-action"><LabelContent>@L["FirewallActionColumn"]</LabelContent><ChildContent>
-                            <OmniSelectBar TValue="FirewallRuleAction" @bind-Value="_rule.Action" Options="@RuleActionOptions" Id="oe-pages-servers-serverdetailsections-serverfirewallsection-action">
-                                <IconTemplate Context="action"><OmniIcon Name="@RuleActionIcon(action)" /></IconTemplate>
-                            </OmniSelectBar>
-                        </ChildContent></OmniFormField>
-                        <OmniButton Variant="OmniButtonVariant.Primary" ButtonType="OmniButtonType.Submit" Class="@(ActionBusy ? "btn-busy" : null)" Busy="@(ActionBusy)" Disabled="@ActionBusy"><Icon><OmniIcon Name="OmniIconName.Add" /></Icon><ChildContent><span>@L["FirewallAddRule"]</span></ChildContent></OmniButton>
-                    </OmniRow>
-                </OmniTemplateForm>
-            </OmniCard>
+                        <LyraFormField For="oe-pages-servers-serverdetailsections-serverfirewallsection-action"><LabelContent>@L["FirewallActionColumn"]</LabelContent><ChildContent>
+                            <LyraSelectBar TValue="FirewallRuleAction" @bind-Value="_rule.Action" Options="@RuleActionOptions" Id="oe-pages-servers-serverdetailsections-serverfirewallsection-action">
+                                <IconTemplate Context="action"><LyraIcon Name="@RuleActionIcon(action)" /></IconTemplate>
+                            </LyraSelectBar>
+                        </ChildContent></LyraFormField>
+                        <LyraButton Variant="LyraButtonVariant.Primary" ButtonType="LyraButtonType.Submit" Class="@(ActionBusy ? "btn-busy" : null)" Busy="@(ActionBusy)" Disabled="@ActionBusy"><Icon><LyraIcon Name="LyraIconName.Add" /></Icon><ChildContent><span>@L["FirewallAddRule"]</span></ChildContent></LyraButton>
+                    </LyraRow>
+                </LyraTemplateForm>
+            </LyraCard>
             </ChildContent>
-            </OmniFieldset>
+            </LyraFieldset>
         }
 
-        <OmniDataGrid @ref="_grid" ExportTitle="@ExportContext.Title(L["Rules"])" ExportFields="@ExportContext.Fields()" FillAvailableHeight="true" Items="@_firewall.Rules" TItem="FirewallRuleDto" KeyOf="@(row => row.Raw)" NewRowHighlight="@(TimeSpan.FromSeconds(5))" ScrollMode="OmniDataGridScrollMode.Virtual" VirtualizationOverscanCount="3">
+        <LyraDataGrid @ref="_grid" ExportTitle="@ExportContext.Title(L["Rules"])" ExportFields="@ExportContext.Fields()" FillAvailableHeight="true" Items="@_firewall.Rules" TItem="FirewallRuleDto" KeyOf="@(row => row.Raw)" NewRowHighlight="@(TimeSpan.FromSeconds(5))" ScrollMode="LyraDataGridScrollMode.Virtual" VirtualizationOverscanCount="3">
             <EmptyContent>
                 <EmptyState Icon="rule" Title="@L["FirewallNoRulesTitle"]" Description="@L["FirewallNoRulesDescription"]" />
             </EmptyContent>
             <Columns>
-                <OmniDataGridColumn Frozen="true" TItem="FirewallRuleDto" Property="Port" Title="@L["FirewallPort"]" Width="6.25rem"  Filterable="true" FilterType="OmniDataGridColumnFilterType.Number" FilterOperators="@GridFilterText.NumberOperators"/>
-                <OmniDataGridColumn TItem="FirewallRuleDto" Property="Protocol" Title="@L["FirewallProtocol"]" Width="6.25rem" Filterable="true" FilterType="OmniDataGridColumnFilterType.MultiSelect" />
-                <OmniDataGridColumn TItem="FirewallRuleDto" Property="Action" Title="@L["FirewallActionColumn"]" Width="6.875rem" Filterable="true" FilterType="OmniDataGridColumnFilterType.MultiSelect" FormatFilterValue="@ActionText">
+                <LyraDataGridColumn Frozen="true" TItem="FirewallRuleDto" Property="Port" Title="@L["FirewallPort"]" Width="6.25rem"  Filterable="true" FilterType="LyraDataGridColumnFilterType.Number" FilterOperators="@GridFilterText.NumberOperators"/>
+                <LyraDataGridColumn TItem="FirewallRuleDto" Property="Protocol" Title="@L["FirewallProtocol"]" Width="6.25rem" Filterable="true" FilterType="LyraDataGridColumnFilterType.MultiSelect" />
+                <LyraDataGridColumn TItem="FirewallRuleDto" Property="Action" Title="@L["FirewallActionColumn"]" Width="6.875rem" Filterable="true" FilterType="LyraDataGridColumnFilterType.MultiSelect" FormatFilterValue="@ActionText">
                     <Template Context="r">
-                        <OmniBadge Icon="@(BadgeIcon.For(r.Action == "allow" ? OmniTone.Success : OmniTone.Danger))" Fill="OmniFill.Solid" Tone="@(r.Action == "allow" ? OmniTone.Success : OmniTone.Danger)">@LocalizeAction(r.Action)</OmniBadge>
+                        <LyraBadge Icon="@(BadgeIcon.For(r.Action == "allow" ? LyraTone.Success : LyraTone.Danger))" Fill="LyraFill.Solid" Tone="@(r.Action == "allow" ? LyraTone.Success : LyraTone.Danger)">@LocalizeAction(r.Action)</LyraBadge>
                     </Template>
-                </OmniDataGridColumn>
-                <OmniDataGridColumn TItem="FirewallRuleDto" Property="Source" Title="@L["FirewallSource"]"  Filterable="true"/>
-                <OmniDataGridColumn TItem="FirewallRuleDto" Title="@L["Actions"]" Sortable="false">
+                </LyraDataGridColumn>
+                <LyraDataGridColumn TItem="FirewallRuleDto" Property="Source" Title="@L["FirewallSource"]"  Filterable="true"/>
+                <LyraDataGridColumn TItem="FirewallRuleDto" Title="@L["Actions"]" Sortable="false">
                     <Template Context="r">
                         @if (CanEdit && IsDeletable(r))
                         {
-                            <OmniButton Variant="OmniButtonVariant.Danger" OnClick="@(() => DeleteRuleAsync(r))" Class="@(ActionBusy ? "btn-busy" : null)" Busy="@(ActionBusy)" Disabled="@ActionBusy" title="@L["Delete"]" Label="@L["Delete"]"><Icon><OmniIcon Name="OmniIconName.Delete" /></Icon></OmniButton>
+                            <LyraButton Variant="LyraButtonVariant.Danger" OnClick="@(() => DeleteRuleAsync(r))" Class="@(ActionBusy ? "btn-busy" : null)" Busy="@(ActionBusy)" Disabled="@ActionBusy" title="@L["Delete"]" Label="@L["Delete"]"><Icon><LyraIcon Name="LyraIconName.Delete" /></Icon></LyraButton>
                         }
                     </Template>
-                </OmniDataGridColumn>
+                </LyraDataGridColumn>
             </Columns>
-        </OmniDataGrid>
+        </LyraDataGrid>
     }
-</OmniStack>
+</LyraStack>

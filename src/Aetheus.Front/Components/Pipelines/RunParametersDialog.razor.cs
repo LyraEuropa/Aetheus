@@ -2,12 +2,12 @@
 namespace Aetheus.Front.Components.Pipelines;
 
 // P: queue-time run-parameters dialog. Returns the effective name→value map (string-encoded) via
-// OmniDialogService.Close, or null on cancel. The inputs themselves live in RunParameterFields, shared
+// LyraDialogService.Close, or null on cancel. The inputs themselves live in RunParameterFields, shared
 // with the unified launch dialog.
 public partial class RunParametersDialog
 {
     private readonly object _formModel = new();
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
 
     [Parameter, EditorRequired] public List<PipelineRunParameterDto> Parameters { get; set; } = [];

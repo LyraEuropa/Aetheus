@@ -65,27 +65,10 @@ internal static class AnalysisPolicySnapshot
     {
         var value = JsonSerializer.Deserialize<PolicySnapshot>(snapshot)
             ?? throw new InvalidDataException("The policy revision snapshot is empty.");
-        return new UpsertAnalysisPolicyRequest
-        {
-            PolicyKey = value.PolicyKey,
-            Name = value.Name,
-            Category = value.Category,
-            ScannerKey = value.ScannerKey,
-            RuleId = value.RuleId,
-            SeverityThreshold = value.SeverityThreshold,
-            NewFindingsOnly = value.NewFindingsOnly,
-            MetricKey = value.MetricKey,
-            Operator = value.Operator,
-            Threshold = value.Threshold,
-            BranchPattern = value.BranchPattern,
-            EnvironmentPattern = value.EnvironmentPattern,
-            Behavior = value.Behavior,
-            Priority = value.Priority,
-            Enabled = value.Enabled
-        };
+        return value.ToUpsertRequest();
     }
 
-    private sealed record PolicySnapshot
+    private sealed record PolicySnapshot : IAnalysisPolicyRules
     {
         public string? PolicyKey { get; init; }
         public string Name { get; init; } = string.Empty;

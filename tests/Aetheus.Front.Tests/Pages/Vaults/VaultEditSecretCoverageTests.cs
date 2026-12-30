@@ -68,32 +68,32 @@ public class VaultEditSecretCoverageTests : BunitContext
     public void GetExpiryBadge_Expired_ReturnsDanger()
     {
         var method = typeof(VaultEdit).GetMethod("GetExpiryBadge", PrivStatic)!;
-        var result = (OmniTone)method.Invoke(null, [DateTime.UtcNow.AddDays(-1), TimeProvider.System])!;
-        Assert.Equal(OmniTone.Danger, result);
+        var result = (LyraTone)method.Invoke(null, [DateTime.UtcNow.AddDays(-1), TimeProvider.System])!;
+        Assert.Equal(LyraTone.Danger, result);
     }
 
     [Fact]
     public void GetExpiryBadge_SoonExpiring_ReturnsWarning()
     {
         var method = typeof(VaultEdit).GetMethod("GetExpiryBadge", PrivStatic)!;
-        var result = (OmniTone)method.Invoke(null, [DateTime.UtcNow.AddDays(7), TimeProvider.System])!;
-        Assert.Equal(OmniTone.Warning, result);
+        var result = (LyraTone)method.Invoke(null, [DateTime.UtcNow.AddDays(7), TimeProvider.System])!;
+        Assert.Equal(LyraTone.Warning, result);
     }
 
     [Fact]
     public void GetExpiryBadge_FarExpiry_ReturnsLight()
     {
         var method = typeof(VaultEdit).GetMethod("GetExpiryBadge", PrivStatic)!;
-        var result = (OmniTone)method.Invoke(null, [DateTime.UtcNow.AddDays(30), TimeProvider.System])!;
-        Assert.Equal(OmniTone.Neutral, result);
+        var result = (LyraTone)method.Invoke(null, [DateTime.UtcNow.AddDays(30), TimeProvider.System])!;
+        Assert.Equal(LyraTone.Neutral, result);
     }
 
     [Fact]
     public void GetExpiryBadge_ExactlyZeroDays_ReturnsDanger()
     {
         var method = typeof(VaultEdit).GetMethod("GetExpiryBadge", PrivStatic)!;
-        var result = (OmniTone)method.Invoke(null, [DateTime.UtcNow, TimeProvider.System])!;
-        Assert.Equal(OmniTone.Danger, result);
+        var result = (LyraTone)method.Invoke(null, [DateTime.UtcNow, TimeProvider.System])!;
+        Assert.Equal(LyraTone.Danger, result);
     }
 
     [Fact]
@@ -101,8 +101,8 @@ public class VaultEditSecretCoverageTests : BunitContext
     {
         var method = typeof(VaultEdit).GetMethod("GetExpiryBadge", PrivStatic)!;
         // > 14 days → Light
-        var result = (OmniTone)method.Invoke(null, [DateTime.UtcNow.AddDays(15), TimeProvider.System])!;
-        Assert.Equal(OmniTone.Neutral, result);
+        var result = (LyraTone)method.Invoke(null, [DateTime.UtcNow.AddDays(15), TimeProvider.System])!;
+        Assert.Equal(LyraTone.Neutral, result);
     }
 
     // ── AddSecret: empty key guard ─────────────────────────────────────────────
@@ -166,6 +166,7 @@ public class VaultEditSecretCoverageTests : BunitContext
         // Set the model
         var model = Priv_Get<object>(cut.Instance, "_model");
         model?.GetType().GetProperty("Name")?.SetValue(model, "Brand New Vault");
+        await cut.ChooseOwningProjectAsync();
 
         var nav = Services.GetRequiredService<Bunit.TestDoubles.BunitNavigationManager>();
 

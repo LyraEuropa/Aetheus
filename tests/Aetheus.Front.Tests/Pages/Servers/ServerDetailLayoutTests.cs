@@ -116,7 +116,7 @@ public class ServerDetailLayoutTests : BunitContext
         Assert.DoesNotContain("aria-label=\"Edit\"", cut.Markup, StringComparison.Ordinal);
         Assert.DoesNotContain("ContactAgent", cut.Markup);
 
-        cut.Find(".omni-overflow-menu__trigger").Click();
+        cut.Find(".lyra-overflow-menu__trigger").Click();
 
         Assert.Contains("ContactAgent", cut.Markup);
         Assert.Contains("UpdateAgent", cut.Markup);
@@ -128,12 +128,12 @@ public class ServerDetailLayoutTests : BunitContext
     public void R3_58_ToolsMenu_OffersTheCapabilityActivation_OnALinuxServer_AndOpensItsDialog()
     {
         var cut = RenderLayout(MakeServer() with { OsDescription = "Debian GNU/Linux 12" });
-        var dialogs = Services.GetRequiredService<OmniDialogService>();
+        var dialogs = Services.GetRequiredService<LyraDialogService>();
         string? openedTitle = null;
         dialogs.OnOpen += (title, _, _, _) => openedTitle = title;
 
-        cut.Find(".omni-overflow-menu__trigger").Click();
-        var item = cut.FindAll("[role=\"menuitem\"], .omni-menu-item, button")
+        cut.Find(".lyra-overflow-menu__trigger").Click();
+        var item = cut.FindAll("[role=\"menuitem\"], .lyra-menu__item, button")
             .First(element => element.TextContent.Contains("EnableAgentCapabilities", StringComparison.Ordinal));
         item.Click();
 
@@ -154,7 +154,7 @@ public class ServerDetailLayoutTests : BunitContext
     {
         var cut = RenderLayout(MakeServer() with { OsDescription = "Microsoft Windows Server 2022" });
 
-        cut.Find(".omni-overflow-menu__trigger").Click();
+        cut.Find(".lyra-overflow-menu__trigger").Click();
 
         Assert.Contains("UpdateAgent", cut.Markup, StringComparison.Ordinal);
         Assert.DoesNotContain("EnableAgentCapabilities", cut.Markup, StringComparison.Ordinal);
@@ -170,7 +170,7 @@ public class ServerDetailLayoutTests : BunitContext
 
         Assert.Contains("id=\"body\"", cut.Markup);
         Assert.Empty(cut.FindAll("button[aria-label=\"Configuration\"]"));
-        Assert.Empty(cut.FindAll(".omni-overflow-menu"));
+        Assert.Empty(cut.FindAll(".lyra-overflow-menu"));
         Assert.False(cut.Instance.IsOverview);
     }
 
@@ -244,78 +244,44 @@ public class ServerDetailLayoutTests : BunitContext
         Assert.DoesNotContain("EditServer", cut.Markup);
     }
 
-    // ── edit panel ────────────────────────────────────────────────────────────
+    // ── configuration ─────────────────────────────────────────────────────────
 
+    // D21-32: the button opens the server's Properties page, where its name, type, tags and scheduled reboot are.
     [Fact]
-    public void OpenEditDialog_PopulatesFields_AndShowsPanel()
+    public void Configuration_OpensThePropertiesPage()
     {
-        var cut = RenderLayout(MakeServer(name: "edit-me") with { Tags = ["a", "b"] });
+        var navigation = Services.GetRequiredService<Bunit.TestDoubles.BunitNavigationManager>();
+        var cut = RenderLayout(MakeServer(7));
 
-        var method = typeof(ServerDetailLayout).GetMethod("OpenEditDialog", Priv)!;
-        cut.InvokeAsync(() => method.Invoke(cut.Instance, []));
+        cut.Find("button[aria-label=\"Configuration\"]").Click();
 
-        Assert.True((bool)typeof(ServerDetailLayout).GetField("_editVisible", Priv)!.GetValue(cut.Instance)!);
-        Assert.Equal("edit-me", typeof(ServerDetailLayout).GetField("_editName", Priv)!.GetValue(cut.Instance));
-        cut.Render();
-        Assert.Contains("EditServer", cut.Markup);
+        Assert.EndsWith("/servers/7/properties", navigation.Uri, StringComparison.Ordinal);
+        Assert.Empty(cut.FindAll("#server-edit-name"));
     }
 
     [Fact]
-    public void OpenEditDialog_ServerNull_NoOp()
+    public void ORG25_3_ToolsMenu_DoesNotOfferTheMove_ToAnOrganizationMember()
     {
-        var loader = Services.GetRequiredService<ServerDetailLoader>();
-        typeof(ServerDetailLoader).GetProperty(nameof(ServerDetailLoader.InitialLoadCompleted))!.SetValue(loader, true);
-        var cut = Render<ServerDetailLayout>(p => p.Add(x => x.Body, b => b.AddMarkupContent(0, "<div/>")));
+        var cut = RenderLayout(MakeServer(12, "vps") with { OrganizationId = 3 });
+        cut.Find(".lyra-overflow-menu__trigger").Click();
 
-        var method = typeof(ServerDetailLayout).GetMethod("OpenEditDialog", Priv)!;
-        cut.InvokeAsync(() => method.Invoke(cut.Instance, []));
-
-        Assert.False((bool)typeof(ServerDetailLayout).GetField("_editVisible", Priv)!.GetValue(cut.Instance)!);
+        Assert.Contains("RetireServer", cut.Markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("MoveServer", cut.Markup, StringComparison.Ordinal);
     }
 
     [Fact]
-    public async Task SaveEditAsync_Success_CallsUpdateServerAndUpdatesLoader()
+    public void ORG25_3_ToolsMenu_OffersTheMoveToASiteAdministrator_AndOpensItsDialog()
     {
-        var server = MakeServer(7, "before");
-        var loader = SeedLoader(server);
-        _handler.SetJsonResponse("api/servers/7", server with { Name = "after", Tags = ["x"] });
+        BunitTestHelper.RegisterServices(this, isAdmin: true);
+        var cut = RenderLayout(MakeServer(12, "vps") with { OrganizationId = 3 });
+        var dialogs = Services.GetRequiredService<LyraDialogService>();
+        string? openedTitle = null;
+        dialogs.OnOpen += (title, _, _, _) => openedTitle = title;
+        cut.Find(".lyra-overflow-menu__trigger").Click();
 
-        var cut = Render<ServerDetailLayout>(p => p.Add(x => x.Body, b => b.AddMarkupContent(0, "<div/>")));
+        cut.FindAll(".lyra-menu__item").Single(item => item.TextContent.Contains("MoveServer", StringComparison.Ordinal)).Click();
 
-        typeof(ServerDetailLayout).GetField("_editName", Priv)!.SetValue(cut.Instance, "after");
-        typeof(ServerDetailLayout).GetField("_editTags", Priv)!.SetValue(cut.Instance, "x");
-        typeof(ServerDetailLayout).GetField("_editVisible", Priv)!.SetValue(cut.Instance, true);
-
-        var method = typeof(ServerDetailLayout).GetMethod("SaveEditAsync", Priv)!;
-        await cut.InvokeAsync(async () => await (Task)method.Invoke(cut.Instance, [])!);
-
-        Assert.False((bool)typeof(ServerDetailLayout).GetField("_editSaving", Priv)!.GetValue(cut.Instance)!);
-        Assert.False((bool)typeof(ServerDetailLayout).GetField("_editVisible", Priv)!.GetValue(cut.Instance)!);
-        // Loader's server was mutated via UpdateServerFields.
-        Assert.Equal("after", loader.Server!.Name);
-    }
-
-    [Fact]
-    public async Task SaveEditAsync_ApiFails_KeepsPanelAndClearsSaving()
-    {
-        var server = MakeServer(8, "stay");
-        // The trail is what carries the server name now (D7), and it is route-derived: render the
-        // layout on a real server route, the way the router does.
-        Services.GetRequiredService<Bunit.TestDoubles.BunitNavigationManager>()
-            .NavigateTo($"/servers/{server.Id}/overview");
-        SeedLoader(server);
-        _handler.SetResponse("api/servers/8", System.Net.HttpStatusCode.BadRequest);
-
-        var cut = Render<ServerDetailLayout>(p => p.Add(x => x.Body, b => b.AddMarkupContent(0, "<div/>")));
-
-        typeof(ServerDetailLayout).GetField("_editName", Priv)!.SetValue(cut.Instance, "stay");
-        typeof(ServerDetailLayout).GetField("_editTags", Priv)!.SetValue(cut.Instance, "");
-        typeof(ServerDetailLayout).GetField("_editVisible", Priv)!.SetValue(cut.Instance, true);
-
-        var method = typeof(ServerDetailLayout).GetMethod("SaveEditAsync", Priv)!;
-        await cut.InvokeAsync(async () => await (Task)method.Invoke(cut.Instance, [])!);
-
-        Assert.False((bool)typeof(ServerDetailLayout).GetField("_editSaving", Priv)!.GetValue(cut.Instance)!);
+        cut.WaitForAssertion(() => Assert.Equal("MoveServer", openedTitle));
     }
 
     // ── delete ──────────────────────────────────────────────────────────────
@@ -345,7 +311,7 @@ public class ServerDetailLayoutTests : BunitContext
         });
         var cut = RenderLayout(MakeServer(12, "delete-me"));
         // The retire action lives in the tools menu, so its busy label only exists once it is open.
-        cut.Find(".omni-overflow-menu__trigger").Click();
+        cut.Find(".lyra-overflow-menu__trigger").Click();
 
         var deletion = cut.InvokeAsync(cut.Instance.RetireServerConfirmedAsync);
 
@@ -353,7 +319,7 @@ public class ServerDetailLayoutTests : BunitContext
         {
             // Busy retirement preserves its label and disables the item without changing menu
             // width.
-            var item = cut.FindAll(".omni-menu__item").Single(element => element.TextContent.Contains("RetireServer", StringComparison.Ordinal));
+            var item = cut.FindAll(".lyra-menu__item").Single(element => element.TextContent.Contains("RetireServer", StringComparison.Ordinal));
             Assert.True(item.HasAttribute("disabled"));
         });
         Assert.DoesNotContain("Retiring", cut.Markup, StringComparison.Ordinal);
@@ -369,12 +335,12 @@ public class ServerDetailLayoutTests : BunitContext
     public void OpenContactAgentDialog_ServerLoaded_OpensDialog()
     {
         var cut = RenderLayout(MakeServer(9, "contact-me"));
-        var dialog = Services.GetRequiredService<OmniDialogService>();
+        var dialog = Services.GetRequiredService<LyraDialogService>();
         var opened = false;
         dialog.OnOpen += (_, _, _, _) => opened = true;
 
         var method = typeof(ServerDetailLayout).GetMethod("OpenContactAgentDialog", Priv)!;
-        // Returns a non-completing Task (dialog stays open); the loaded server drives OmniDialogService.Open.
+        // Returns a non-completing Task (dialog stays open); the loaded server drives LyraDialogService.Open.
         _ = (Task)method.Invoke(cut.Instance, [])!;
         Assert.True(opened);
     }
@@ -428,7 +394,7 @@ public class ServerDetailLayoutTests : BunitContext
         // Server status belongs to the Overview essentials card.
         var cut = RenderLayout(MakeServer(name: "header-srv"));
         Assert.Contains("header-srv", cut.Markup);
-        Assert.Empty(cut.FindAll(".omni-page-header__frame .omni-badge"));
+        Assert.Empty(cut.FindAll(".lyra-page-header__frame .lyra-badge"));
     }
 
     [Fact]
@@ -439,7 +405,7 @@ public class ServerDetailLayoutTests : BunitContext
             LastHeartbeat = DateTime.Now.AddMinutes(-60)
         });
         Assert.Contains("down-srv", cut.Markup);
-        Assert.Empty(cut.FindAll(".omni-page-header__frame .omni-badge"));
+        Assert.Empty(cut.FindAll(".lyra-page-header__frame .lyra-badge"));
     }
 
     [Fact]
@@ -511,7 +477,7 @@ public class ServerDetailLayoutTests : BunitContext
         var cut = RenderLayout(MakeServer(), section);
         var nav = Services.GetRequiredService<Bunit.TestDoubles.BunitNavigationManager>();
 
-        await cut.Find(".omni-page-header__back").ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
+        await cut.Find(".lyra-page-header__back").ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
 
         Assert.Equal(expected, nav.Uri);
         Assert.DoesNotContain(JSInterop.Invocations, call => call.Identifier == "historyBack");

@@ -10,7 +10,7 @@ namespace Aetheus.Front.Tests.Pages.Servers;
 /// leaves at once, and the read behind them is quiet (no bar).</summary>
 public sealed class ServerMailAliasRowChangesTests : BunitContext
 {
-    private const string Bar = "thead > tr.omni-data-grid__progress .omni-loading-bar";
+    private const string Bar = "thead > tr.lyra-data-grid__progress .lyra-loading-bar";
     private const string AliasesUrl = "api/servers/10/mail/aliases";
     private readonly BunitTestHelper.TestHandler _handler;
     private readonly ImmediateDialogService _dialog;
@@ -19,7 +19,7 @@ public sealed class ServerMailAliasRowChangesTests : BunitContext
     {
         _handler = BunitTestHelper.RegisterServices(this);
         BunitTestHelper.UseImmediateDialogs(this);
-        _dialog = (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+        _dialog = (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
         _handler.SetJsonResponse("api/servers/10/mail/domains", new PaginatedResult<MailDomainDto>
         {
             Items = [new() { Id = 1, Name = "example.com", IsActive = true, DkimSelector = "default" }],

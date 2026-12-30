@@ -56,10 +56,6 @@ public class AuthServiceTests
                 return true;
             });
 
-        var orgRepo = Substitute.For<IOrganizationService>();
-        orgRepo.GetDefaultOrganizationIdAsync(Arg.Any<CancellationToken>())
-            .Returns(1);
-
         var jwtOptions = new JwtOptions { SigningKey = "aetheus-dev-key-minimum-32-bytes!!" };
 
         _sut = new AuthService(
@@ -68,7 +64,6 @@ public class AuthServiceTests
             _audit,
             jwtOptions, new TokenHashKeys(jwtOptions),
                 Substitute.For<IMemoryCache>(),
-                orgRepo,
                 Substitute.For<ITotpService>(),
                 TimeProvider.System,
                 Substitute.For<IHttpContextAccessor>(),
@@ -238,7 +233,7 @@ public class AuthServiceTests
     {
         _repo.SaveChangesAsync(Arg.Any<CancellationToken>()).Returns(Task.CompletedTask);
 
-        var result = await _sut.CreateRegistrationTokenAsync(new CreateRegistrationTokenRequest { ExpirationHours = 48 }, ct: TestContext.Current.CancellationToken);
+        var result = await _sut.CreateRegistrationTokenAsync(new CreateRegistrationTokenRequest { ExpirationHours = 48, OrganizationId = 1 }, ct: TestContext.Current.CancellationToken);
 
         Assert.NotNull(result);
         Assert.False(string.IsNullOrEmpty(result.Token));
@@ -251,7 +246,7 @@ public class AuthServiceTests
     {
         _repo.SaveChangesAsync(Arg.Any<CancellationToken>()).Returns(Task.CompletedTask);
 
-        var result = await _sut.CreateRegistrationTokenAsync(new CreateRegistrationTokenRequest { ExpirationHours = 0 }, ct: TestContext.Current.CancellationToken);
+        var result = await _sut.CreateRegistrationTokenAsync(new CreateRegistrationTokenRequest { ExpirationHours = 0, OrganizationId = 1 }, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.ExpiresAt > DateTime.UtcNow.AddHours(23));
         Assert.True(result.ExpiresAt < DateTime.UtcNow.AddHours(25));
@@ -303,7 +298,7 @@ public class AuthServiceTests
     // --- RegisterServerAsync ---
 
     [Fact]
-    public async Task RegisterServerAsync_InvalidToken_ReturnsNull()
+    public async Task RegisterServerAsync_UnknownToken_IsRefusedAsUnknown()
     {
         _repo.FindValidRegistrationTokenAsync(["bad"], Arg.Any<CancellationToken>())
             .Returns((RegistrationToken?)null);
@@ -317,7 +312,8 @@ public class AuthServiceTests
             IpAddress = "10.0.0.1"
         }, ct: TestContext.Current.CancellationToken);
 
-        Assert.Null(result);
+        Assert.Null(result.Response);
+        Assert.Equal(EnrollmentRefusalCodes.TokenUnknown, result.Refusal?.Code);
     }
 
     [Fact]
@@ -327,7 +323,7 @@ public class AuthServiceTests
         Server? captured = null;
         _repo.FindValidRegistrationTokenAsync(Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<CancellationToken>())
             .Returns(regToken);
-        _repo.FindServerByHostnameAsync("contract-host", Arg.Any<CancellationToken>())
+        _repo.FindServerByHostnameAsync(Arg.Any<int>(), "contract-host", Arg.Any<CancellationToken>())
             .Returns((Server?)null);
         _repo.TryPersistServerEnrollmentAsync(
                 regToken.Id,
@@ -358,7 +354,7 @@ public class AuthServiceTests
             IpAddress = "10.0.0.1"
         }, ct: TestContext.Current.CancellationToken);
 
-        Assert.NotNull(result);
+        Assert.NotNull(result.Response);
         Assert.NotNull(captured);
         Assert.Equal(AgentProtocol.CurrentVersion, captured.AgentProtocolVersion);
         Assert.Equal(
@@ -373,7 +369,7 @@ public class AuthServiceTests
         var regToken = new RegistrationToken { Id = 1, Token = "valid-token" };
         _repo.FindValidRegistrationTokenAsync(Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<CancellationToken>())
             .Returns(regToken);
-        _repo.FindServerByHostnameAsync("new-host", Arg.Any<CancellationToken>())
+        _repo.FindServerByHostnameAsync(Arg.Any<int>(), "new-host", Arg.Any<CancellationToken>())
             .Returns((Server?)null);
         var result = await _enrollment.RegisterServerAsync(new ServerRegistrationRequest
         {
@@ -384,8 +380,8 @@ public class AuthServiceTests
             IpAddress = "10.0.0.1"
         }, ct: TestContext.Current.CancellationToken);
 
-        Assert.NotNull(result);
-        Assert.False(string.IsNullOrEmpty(result.BearerToken));
+        Assert.NotNull(result.Response);
+        Assert.False(string.IsNullOrEmpty(result.Response.BearerToken));
         await _repo.Received(1).TryPersistServerEnrollmentAsync(
             regToken.Id,
             Arg.Is<Server>(server => server.Hostname == "new-host"),
@@ -394,12 +390,12 @@ public class AuthServiceTests
     }
 
     [Fact]
-    public async Task RegisterServerAsync_AtomicPersistenceLosesTokenRace_ReturnsNullWithoutNotifications()
+    public async Task RegisterServerAsync_AtomicPersistenceLosesTokenRace_IsRefusedAsUsed()
     {
         var regToken = new RegistrationToken { Id = 7, Token = "valid-token", OrganizationId = 1 };
         _repo.FindValidRegistrationTokenAsync(Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<CancellationToken>())
-            .Returns(regToken);
-        _repo.FindServerByHostnameAsync("race-loser", Arg.Any<CancellationToken>())
+            .Returns(regToken, (RegistrationToken?)null);
+        _repo.FindServerByHostnameAsync(Arg.Any<int>(), "race-loser", Arg.Any<CancellationToken>())
             .Returns((Server?)null);
         _repo.TryPersistServerEnrollmentAsync(
                 regToken.Id,
@@ -407,6 +403,8 @@ public class AuthServiceTests
                 Arg.Any<ServerToken>(),
                 Arg.Any<CancellationToken>())
             .Returns(false);
+        _repo.FindRegistrationTokenByHashAsync(Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<CancellationToken>())
+            .Returns(new RegistrationToken { Id = 7, IsUsed = true });
 
         var result = await _enrollment.RegisterServerAsync(new ServerRegistrationRequest
         {
@@ -417,7 +415,34 @@ public class AuthServiceTests
             IpAddress = "10.0.0.7"
         }, ct: TestContext.Current.CancellationToken);
 
-        Assert.Null(result);
+        Assert.Null(result.Response);
+        Assert.Equal(EnrollmentRefusalCodes.TokenUsed, result.Refusal?.Code);
+    }
+
+    /// <summary>The enrollment wrote nothing and its token is still good: the server itself moved or was retired meanwhile.</summary>
+    [Theory]
+    [InlineData(true, EnrollmentRefusalCodes.ServerActiveElsewhere)]
+    [InlineData(false, EnrollmentRefusalCodes.ServerChanged)]
+    public async Task RegisterServerAsync_TheServerChangedMeanwhile_SaysSo_NotThatTheTokenWasUsed(bool activeElsewhere, string code)
+    {
+        var regToken = new RegistrationToken { Id = 7, Token = "valid-token", OrganizationId = 1 };
+        _repo.FindValidRegistrationTokenAsync(Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<CancellationToken>()).Returns(regToken);
+        _repo.FindServerByHostnameAsync(1, "moved-meanwhile", Arg.Any<CancellationToken>())
+            .Returns(new Server { Id = 5, Name = "zz", Hostname = "moved-meanwhile", OrganizationId = 1 });
+        _repo.TryPersistServerEnrollmentAsync(7, Arg.Any<Server>(), Arg.Any<ServerToken>(), Arg.Any<CancellationToken>()).Returns(false);
+        _repo.IsHostnameActiveElsewhereAsync(1, "moved-meanwhile", Arg.Any<CancellationToken>()).Returns(activeElsewhere);
+
+        var result = await _enrollment.RegisterServerAsync(new ServerRegistrationRequest
+        {
+            RegistrationToken = "valid-token",
+            Hostname = "moved-meanwhile",
+            OsDescription = "Linux",
+            AgentVersion = "1.0",
+            IpAddress = "10.0.0.7"
+        }, ct: TestContext.Current.CancellationToken);
+
+        Assert.Null(result.Response);
+        Assert.Equal(code, result.Refusal?.Code);
     }
 
     [Fact]
@@ -427,7 +452,7 @@ public class AuthServiceTests
         var existingServer = new Server { Id = 5, Name = "existing", Hostname = "existing-host" };
         _repo.FindValidRegistrationTokenAsync(Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<CancellationToken>())
             .Returns(regToken);
-        _repo.FindServerByHostnameAsync("existing-host", Arg.Any<CancellationToken>())
+        _repo.FindServerByHostnameAsync(Arg.Any<int>(), "existing-host", Arg.Any<CancellationToken>())
             .Returns(existingServer);
         _repo.ServerHasActiveTokensAsync(existingServer.Id, Arg.Any<CancellationToken>())
             .Returns(false);
@@ -440,8 +465,8 @@ public class AuthServiceTests
             IpAddress = "10.0.0.2"
         }, ct: TestContext.Current.CancellationToken);
 
-        Assert.NotNull(result);
-        Assert.Equal(5, result.ServerId);
+        Assert.NotNull(result.Response);
+        Assert.Equal(5, result.Response.ServerId);
         Assert.Equal("Ubuntu 24.04", existingServer.OsDescription);
         await _repo.Received(1).TryPersistServerEnrollmentAsync(
             regToken.Id,
@@ -459,17 +484,9 @@ public class AuthServiceTests
             Token = "valid-token",
             OrganizationId = 2
         };
-        var existingServer = new Server
-        {
-            Id = 5,
-            Name = "existing",
-            Hostname = "existing-host",
-            OrganizationId = 1
-        };
         _repo.FindValidRegistrationTokenAsync(Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<CancellationToken>())
             .Returns(regToken);
-        _repo.FindServerByHostnameAsync("existing-host", Arg.Any<CancellationToken>())
-            .Returns(existingServer);
+        _repo.IsHostnameActiveElsewhereAsync(2, "existing-host", Arg.Any<CancellationToken>()).Returns(true);
 
         var result = await _enrollment.RegisterServerAsync(new ServerRegistrationRequest
         {
@@ -480,7 +497,8 @@ public class AuthServiceTests
             IpAddress = "10.0.0.2"
         }, ct: TestContext.Current.CancellationToken);
 
-        Assert.Null(result);
+        Assert.Null(result.Response);
+        Assert.Equal(EnrollmentRefusalCodes.ServerActiveElsewhere, result.Refusal?.Code);
         await _repo.DidNotReceive().TryPersistServerEnrollmentAsync(
             Arg.Any<int>(),
             Arg.Any<Server>(),
@@ -496,7 +514,7 @@ public class AuthServiceTests
         var regToken = new RegistrationToken { Id = 1, Token = "valid-token" };
         Server? captured = null;
         _repo.FindValidRegistrationTokenAsync(Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<CancellationToken>()).Returns(regToken);
-        _repo.FindServerByHostnameAsync("new-host", Arg.Any<CancellationToken>()).Returns((Server?)null);
+        _repo.FindServerByHostnameAsync(Arg.Any<int>(), "new-host", Arg.Any<CancellationToken>()).Returns((Server?)null);
         _repo.TryPersistServerEnrollmentAsync(
                 regToken.Id,
                 Arg.Any<Server>(),
@@ -519,7 +537,7 @@ public class AuthServiceTests
             PipelineRunnerAvailable = false
         }, ct: TestContext.Current.CancellationToken);
 
-        Assert.NotNull(result);
+        Assert.NotNull(result.Response);
         Assert.NotNull(captured);
         Assert.False(captured.PipelineRunnerEnabled);
     }
@@ -533,7 +551,7 @@ public class AuthServiceTests
         var regToken = new RegistrationToken { Id = 1, Token = "valid-token" };
         Server? captured = null;
         _repo.FindValidRegistrationTokenAsync(Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<CancellationToken>()).Returns(regToken);
-        _repo.FindServerByHostnameAsync("new-host", Arg.Any<CancellationToken>()).Returns((Server?)null);
+        _repo.FindServerByHostnameAsync(Arg.Any<int>(), "new-host", Arg.Any<CancellationToken>()).Returns((Server?)null);
         _repo.TryPersistServerEnrollmentAsync(
                 regToken.Id,
                 Arg.Any<Server>(),
@@ -556,7 +574,7 @@ public class AuthServiceTests
             PipelineRunnerAvailable = pipelineRunnerAvailable
         }, ct: TestContext.Current.CancellationToken);
 
-        Assert.NotNull(result);
+        Assert.NotNull(result.Response);
         Assert.NotNull(captured);
         Assert.False(captured.PipelineRunnerEnabled);
     }

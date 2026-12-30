@@ -6,12 +6,12 @@ public partial class EmailSenderSettingsPanel
 {
     [Inject] private ApiClient Api { get; set; } = default!;
     [Inject] private NotifyHelper Toast { get; set; } = default!;
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
 
     private EmailSenderSettingsDto? _settings;
     private EditModel _model = null!; // set first thing in OnInitializedAsync, once the localizer is injected
-    private List<OmniOption<SmtpTlsMode>> _tlsModes = [];
+    private List<LyraOption<SmtpTlsMode>> _tlsModes = [];
     private bool _loading = true;
     private bool _saving;
     private bool _preparing;
@@ -20,8 +20,8 @@ public partial class EmailSenderSettingsPanel
         _settings is { CanPrepareNoReply: true, UseCustom: false }
         && _settings.Problem is EmailSenderProblem.NoReplyAccountMissing or EmailSenderProblem.NoReplyPasswordUnknown;
 
-    private OmniSeverity EffectiveSeverity =>
-        _settings?.EffectiveSource is EmailSenderSource.None or null ? OmniSeverity.Warning : OmniSeverity.Success;
+    private LyraSeverity EffectiveSeverity =>
+        _settings?.EffectiveSource is EmailSenderSource.None or null ? LyraSeverity.Warning : LyraSeverity.Success;
 
     private string EffectiveTitle => _settings?.EffectiveSource switch
     {
@@ -46,7 +46,7 @@ public partial class EmailSenderSettingsPanel
     {
         _model = new EditModel(L);
         _tlsModes = Enum.GetValues<SmtpTlsMode>()
-            .Select(mode => new OmniOption<SmtpTlsMode>(mode, L.Localize(mode)))
+            .Select(mode => new LyraOption<SmtpTlsMode>(mode, L.Localize(mode)))
             .ToList();
         try
         {
@@ -100,7 +100,7 @@ public partial class EmailSenderSettingsPanel
             }
             else
             {
-                Toast.Notify(OmniSeverity.Danger, "Error", outcome.ErrorMessage ?? L["SaveFailed"].Value);
+                Toast.Notify(LyraSeverity.Danger, "Error", outcome.ErrorMessage ?? L["SaveFailed"].Value);
             }
         }
         finally
@@ -132,7 +132,7 @@ public partial class EmailSenderSettingsPanel
             var confirmed = await Dialog.Confirm(
                 L[confirmKey, _settings.NoReplyAddress ?? string.Empty].Value,
                 L[titleKey].Value,
-                new OmniConfirmOptions { OkButtonText = L[titleKey].Value, CancelButtonText = L["GoBack"].Value });
+                new LyraConfirmOptions { OkButtonText = L[titleKey].Value, CancelButtonText = L["GoBack"].Value });
             if (confirmed != true) return;
         }
 
@@ -147,7 +147,7 @@ public partial class EmailSenderSettingsPanel
             }
             else
             {
-                Toast.Notify(OmniSeverity.Danger, "Error", outcome.ErrorMessage ?? L["SaveFailed"].Value);
+                Toast.Notify(LyraSeverity.Danger, "Error", outcome.ErrorMessage ?? L["SaveFailed"].Value);
             }
         }
         finally
@@ -156,7 +156,7 @@ public partial class EmailSenderSettingsPanel
         }
     }
 
-    /// <summary>The messages are read through the localizer: OE shows a validation message as it is.</summary>
+    /// <summary>The messages are read through the localizer: LE shows a validation message as it is.</summary>
     private sealed class EditModel(IStringLocalizer localizer) : IValidatableObject
     {
         public bool UseCustom { get; set; }

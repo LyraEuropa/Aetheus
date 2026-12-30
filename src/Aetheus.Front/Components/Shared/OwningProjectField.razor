@@ -1,0 +1,10 @@
+@* SPDX-License-Identifier: EUPL-1.2 *@
+@namespace Aetheus.Front.Components.Shared
+@* ORG25-2: the project a new environment, service connection or package feed belongs to. "No project" means the whole
+   platform and is said so; it is offered only where the server accepts it. *@
+<LyraFormField Label="@L["Project"]" For="@Id" Required="@(!MayBeOwnerless)" Help="@(MayBeOwnerless ? L["WholePlatformHelp"].Value : null)"
+               Error="@(_showMissing && Value is null ? L["OwnerProjectRequired"].Value : null)" Class="lyra-u-w-100">
+    <LyraDropDown TValue="int?" Id="@Id" Options="@Options" Value="@Value" ValueChanged="@ValueChanged" ValueExpression="@(() => Value)"
+                  AllowEmpty="@(MayBeOwnerless || Value is null)" Filterable="true"
+                  Placeholder="@(MayBeOwnerless ? L["NoProjectWholePlatform"] : L["SelectProject"])" Class="lyra-u-w-100" />
+</LyraFormField>

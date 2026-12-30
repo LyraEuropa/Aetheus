@@ -72,6 +72,19 @@ public sealed class PipelineScheduleOrganizationPickerTests : BunitContext
         Assert.Empty(cut.FindAll("[data-testid^='schedule-card-']"));
     }
 
+    /// <summary>ORG25: a site Admin starts on every organization; with a single one, the planner has nothing to ask.</summary>
+    [Fact]
+    public async Task WithEveryOrganizationChosen_AndOnlyOneThere_ThePlannerShowsIt()
+    {
+        _handler.SetJsonResponse("api/organizations/administered", new List<AdministeredOrganizationDto> { new(4, "Aetheus", []) });
+
+        var cut = await RenderWithoutOrganizationAsync();
+
+        cut.WaitForElement("[data-testid='schedule-card-40']", BunitTestHelper.AsyncRenderWait);
+        Assert.Null(Services.GetRequiredService<ActiveOrganizationService>().Active);
+        Assert.Empty(cut.FindAll(Picker));
+    }
+
     [Fact]
     public async Task ChoosingAnOrganizationInThePage_LoadsItsPlanner_AndTheChoiceBecomesTheActiveOrganization()
     {

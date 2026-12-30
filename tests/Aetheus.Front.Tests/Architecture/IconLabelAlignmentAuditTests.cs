@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 
 namespace Aetheus.Front.Tests.Architecture;
 
-/// <summary>Application-composed icon-label rows center icons vertically; OE owns alignment inside
+/// <summary>Application-composed icon-label rows center icons vertically; LE owns alignment inside
 /// its own controls.</summary>
 public sealed class IconLabelAlignmentAuditTests
 {
@@ -27,17 +27,17 @@ public sealed class IconLabelAlignmentAuditTests
         var stacks = 0;
         foreach (var (file, element) in Elements())
         {
-            if (element.Name != "OmniStack" || !element.Tag.Contains("OmniOrientation.Horizontal", StringComparison.Ordinal))
+            if (element.Name != "LyraStack" || !element.Tag.Contains("LyraOrientation.Horizontal", StringComparison.Ordinal))
                 continue;
             stacks++;
-            if (!element.Children.Contains("OmniIcon")) continue;
-            if (!element.Tag.Contains("Align=\"OmniAlignment.Center\"", StringComparison.Ordinal))
+            if (!element.Children.Contains("LyraIcon")) continue;
+            if (!element.Tag.Contains("Align=\"LyraAlignment.Center\"", StringComparison.Ordinal))
                 offenders.Add($"{file}:{element.Line}");
         }
 
-        Assert.True(stacks > 0, "No horizontal OmniStack found: the scan protects nothing.");
+        Assert.True(stacks > 0, "No horizontal LyraStack found: the scan protects nothing.");
         Assert.True(offenders.Count == 0,
-            "A horizontal OmniStack holding an OmniIcon beside its label declares Align=\"OmniAlignment.Center\" "
+            "A horizontal LyraStack holding an LyraIcon beside its label declares Align=\"LyraAlignment.Center\" "
             + "(recette R-339), otherwise the icon sits above the middle of the text:\n  " + string.Join("\n  ", offenders));
     }
 
@@ -66,7 +66,7 @@ public sealed class IconLabelAlignmentAuditTests
         var offenders = new List<string>();
         foreach (var (file, element) in Elements())
         {
-            if (!element.Children.Contains("OmniIcon")) continue;
+            if (!element.Children.Contains("LyraIcon")) continue;
             var classes = ClassesOf(element.Tag);
             foreach (var name in classes.Where(misaligned.Contains))
                 offenders.Add($"{file}:{element.Line} .{name}");
@@ -98,13 +98,13 @@ public sealed class IconLabelAlignmentAuditTests
         var offenders = new List<string>();
         foreach (var (file, element) in Elements())
         {
-            var isIcon = element.Name is "OmniIcon" or "OmniButton"
-                || element.Children.Contains("OmniIcon") || element.Children.Contains("OmniButton");
+            var isIcon = element.Name is "LyraIcon" or "LyraButton"
+                || element.Children.Contains("LyraIcon") || element.Children.Contains("LyraButton");
             if (!isIcon || element.ParentTag is not { } parentTag) continue;
             var parentCentred = ClassesOf(parentTag).Any(centredRows.Contains)
-                || (parentTag.StartsWith("<OmniStack", StringComparison.Ordinal)
-                    && parentTag.Contains("OmniOrientation.Horizontal", StringComparison.Ordinal)
-                    && parentTag.Contains("Align=\"OmniAlignment.Center\"", StringComparison.Ordinal));
+                || (parentTag.StartsWith("<LyraStack", StringComparison.Ordinal)
+                    && parentTag.Contains("LyraOrientation.Horizontal", StringComparison.Ordinal)
+                    && parentTag.Contains("Align=\"LyraAlignment.Center\"", StringComparison.Ordinal));
             if (!parentCentred) continue;
             foreach (var name in ClassesOf(element.Tag).Where(offset.Contains))
                 offenders.Add($"{file}:{element.Line} .{name}");

@@ -2,8 +2,8 @@
 using System.Reflection;
 using Aetheus.Front.Components.Vaults;
 using Bunit;
+using LyraEuropa.Blazor.Components;
 using Microsoft.Extensions.DependencyInjection;
-using OmniEurope.Blazor.Components;
 
 namespace Aetheus.Front.Tests.Pages.VaultsDeepCoverage;
 
@@ -190,6 +190,7 @@ public class VaultEditDeepTests : BunitContext
 
         var model = typeof(VaultEdit).GetField("_model", Priv)!.GetValue(cut.Instance)!;
         model.GetType().GetProperty("Name")!.SetValue(model, "Created Vault");
+        await cut.ChooseOwningProjectAsync();
 
         var nav = Services.GetRequiredService<Microsoft.AspNetCore.Components.NavigationManager>();
         var method = typeof(VaultEdit).GetMethod("OnSubmit", Priv)!;
@@ -227,7 +228,7 @@ public class VaultEditDeepTests : BunitContext
         var cut = Render<VaultEdit>(p => p.Add(x => x.Id, 1));
         cut.WaitForState(() => !cut.Markup.Contains("rz-progressbar"));
 
-        var notif = Services.GetRequiredService<OmniOverlayService>();
+        var notif = Services.GetRequiredService<LyraOverlayService>();
         SetFormValue(cut.Instance, "_newSecret", "Key", "");
         SetFormValue(cut.Instance, "_newSecret", "Value", "v");
         await cut.InvokeAsync(() => InvokeFormSubmitAsync(cut.Instance, "AddSecret", "_newSecret"));
@@ -248,7 +249,7 @@ public class VaultEditDeepTests : BunitContext
         var cut = Render<VaultEdit>(p => p.Add(x => x.Id, 1));
         cut.WaitForState(() => !cut.Markup.Contains("rz-progressbar"));
 
-        var notif = Services.GetRequiredService<OmniOverlayService>();
+        var notif = Services.GetRequiredService<LyraOverlayService>();
         SetFormValue(cut.Instance, "_newSecret", "Key", "API_KEY");
         SetFormValue(cut.Instance, "_newSecret", "Value", "secret123");
         await cut.InvokeAsync(() => InvokeFormSubmitAsync(cut.Instance, "AddSecret", "_newSecret"));
@@ -256,7 +257,7 @@ public class VaultEditDeepTests : BunitContext
         // Secret created → input fields reset and a success toast surfaces.
         Assert.Equal(string.Empty, GetFormValue<string>(cut.Instance, "_newSecret", "Key"));
         Assert.Single(notif.Toasts());
-        Assert.Equal(OmniSeverity.Success, notif.Toasts()[0].Severity);
+        Assert.Equal(LyraSeverity.Success, notif.Toasts()[0].Severity);
     }
 
     // ── ReloadDetail ─────────────────────────────────────────────────────────

@@ -440,15 +440,17 @@ public class ArtifactRepositoryTests : IDisposable
         Assert.Equal(11, otherProject?.PipelineRunId);
     }
 
-    [Fact]
-    public async Task TheSuccessOnlyLookups_NeverReturnTheArtifactOfARejectedRun()
+    [Theory]
+    [InlineData(PipelineStatus.Rejected, false)]
+    [InlineData(PipelineStatus.Success, true)]
+    public async Task TheSuccessOnlyLookups_NeverReturnTheArtifactOfARunWhoseResultIsRefused(PipelineStatus status, bool refused)
     {
-        // A Rejected run is readable through the lineage of the pipeline that triggered it, never through
+        // A refused run (PIPE-28; Rejected before it) is readable through the lineage of the pipeline that triggered it, never through
         // the two lookups that name no triggered run.
         const string commit = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
         _db.Projects.Add(new Project { Id = 12, Name = "Rejected project" });
         _db.Pipelines.Add(new Pipeline { Id = 12, Name = "aetheus-ci", ProjectId = 12 });
-        _db.PipelineRuns.Add(new PipelineRun { Id = 12, PipelineId = 12, CommitHash = commit, Status = PipelineStatus.Rejected });
+        _db.PipelineRuns.Add(new PipelineRun { Id = 12, PipelineId = 12, CommitHash = commit, Status = status, ResultRefused = refused });
         await _db.SaveChangesAsync(cancellationToken: TestContext.Current.CancellationToken);
         await _repo.AddAsync(MakeArtifact(pipelineId: 12, projectId: 12, runId: 12, name: "payload"), ct: TestContext.Current.CancellationToken);
 

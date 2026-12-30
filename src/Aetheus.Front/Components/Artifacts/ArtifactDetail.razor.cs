@@ -73,8 +73,7 @@ public partial class ArtifactDetail : IAsyncDisposable
             await hub.StartAsync();
             await hub.InvokeAsync("JoinProjectGroup", id);
         }
-        catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException or TaskCanceledException
-            or Microsoft.AspNetCore.SignalR.HubException)
+        catch (Exception ex) when (ExpectedFailures.IsRealtime(ex))
         {
             // Hub unavailable: the page keeps the releases it loaded.
             Logger.LogRealtimeUnavailable(ex, "ArtifactDetail.FollowReleasesAsync");
@@ -120,16 +119,7 @@ public partial class ArtifactDetail : IAsyncDisposable
         _releasesHub = null;
         _releasesProjectId = null;
         if (hub is null) return;
-        if (projectId is { } id)
-        {
-            try { await hub.InvokeAsync("LeaveProjectGroup", id); }
-            catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException or TaskCanceledException
-                or Microsoft.AspNetCore.SignalR.HubException)
-            {
-                // Leaving the group is best effort: the connection is disposed just below anyway.
-                Logger.LogRealtimeUnavailable(ex, "ArtifactDetail.StopReleasesHubAsync");
-            }
-        }
+        if (projectId is { } id) await hub.LeaveBestEffortAsync("LeaveProjectGroup", id);
         await hub.DisposeAsync();
     }
 
@@ -181,11 +171,11 @@ public partial class ArtifactDetail : IAsyncDisposable
     private Task CopyChecksumAsync() =>
         string.IsNullOrEmpty(_artifact?.Sha256) ? Task.CompletedTask : Clipboard.CopyAsync(_artifact.Sha256, _artifact.Sha256);
 
-    private static OmniTone GetRetentionBadge(ArtifactRetentionPolicy policy) => policy switch
+    private static LyraTone GetRetentionBadge(ArtifactRetentionPolicy policy) => policy switch
     {
-        ArtifactRetentionPolicy.Released => OmniTone.Success,
-        ArtifactRetentionPolicy.Deployed => OmniTone.Warning,
-        _ => OmniTone.Neutral
+        ArtifactRetentionPolicy.Released => LyraTone.Success,
+        ArtifactRetentionPolicy.Deployed => LyraTone.Warning,
+        _ => LyraTone.Neutral
     };
 
     private static string BranchHref(BranchLinkDto branch) => $"/git-repositories/branches/{branch.Id}";

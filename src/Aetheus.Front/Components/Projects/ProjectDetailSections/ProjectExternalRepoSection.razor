@@ -14,137 +14,142 @@ else if (_repo is not null)
     @if (_canWrite)
     {
         <SectionContent SectionName="@PageHeaderActions.SectionName">
-            <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@SyncNowAsync" Class="@(_syncing ? "btn-busy" : null)" Busy="@(_syncing)" Label="@L["SyncNow"]" title="@L["SyncNow"]"><Icon><OmniIcon Name="OmniIconName.Sync" /></Icon><ChildContent><span>@L["SyncNow"]</span></ChildContent></OmniButton>
-            <OmniOverflowMenu Label="@L["MoreActions"]">
-                <OmniMenuItem Tone="OmniTone.Danger" OnClick="@DetachAsync"><Icon><OmniIcon Name="OmniIconName.LinkBreak" /></Icon><ChildContent>@L["Detach"]</ChildContent></OmniMenuItem>
-            </OmniOverflowMenu>
+            <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@SyncNowAsync" Class="@(_syncing ? "btn-busy" : null)" Busy="@(_syncing)" Label="@L["SyncNow"]" title="@L["SyncNow"]"><Icon><LyraIcon Name="LyraIconName.Sync" /></Icon><ChildContent><span>@L["SyncNow"]</span></ChildContent></LyraButton>
+            <LyraOverflowMenu Label="@L["MoreActions"]">
+                <LyraMenuItem Tone="LyraTone.Danger" OnClick="@DetachAsync"><Icon><LyraIcon Name="LyraIconName.LinkBreak" /></Icon><ChildContent>@L["Detach"]</ChildContent></LyraMenuItem>
+            </LyraOverflowMenu>
         </SectionContent>
     }
-    <OmniCard>
-        <OmniStack Gap="OmniSpacing.Small">
-            <OmniStack Orientation="OmniOrientation.Horizontal" Align="OmniAlignment.Center" Justify="OmniJustification.Between" Gap="OmniSpacing.Large">
-                <OmniText Element="OmniTextElement.Strong" Class="omni-u-m-0">
+    <LyraCard>
+        <LyraStack Gap="LyraSpacing.Small">
+            <LyraStack Orientation="LyraOrientation.Horizontal" Align="LyraAlignment.Center" Justify="LyraJustification.Between" Gap="LyraSpacing.Large">
+                <LyraText Element="LyraTextElement.Strong" Class="lyra-u-m-0">
                     @L.Localize(_repo.ProviderType) / @_repo.OwnerOrGroup / @_repo.RepositoryName
-                </OmniText>
-                <OmniBadge Icon="@(BadgeIcon.ForState(MirrorBadge(_repo.MirrorStatus)))" Fill="OmniFill.Solid" Tone="@MirrorBadge(_repo.MirrorStatus)">@L.Localize(_repo.MirrorStatus)</OmniBadge>
-            </OmniStack>
-            <OmniStack Orientation="OmniOrientation.Horizontal" Align="OmniAlignment.Center" Justify="OmniJustification.Between" Class="detail-row" Gap="OmniSpacing.Large">
-                <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-text-muted">@L["LastFetched"]</OmniText>
-                <OmniText Element="OmniTextElement.Paragraph">@(_repo.LastFetchedAt?.ToString("g") ?? "-")</OmniText>
-            </OmniStack>
+                </LyraText>
+                <LyraBadge Icon="@(BadgeIcon.ForState(MirrorBadge(_repo.MirrorStatus)))" Fill="LyraFill.Solid" Tone="@MirrorBadge(_repo.MirrorStatus)">@L.Localize(_repo.MirrorStatus)</LyraBadge>
+            </LyraStack>
+            <LyraStack Orientation="LyraOrientation.Horizontal" Align="LyraAlignment.Center" Justify="LyraJustification.Between" Class="detail-row" Gap="LyraSpacing.Large">
+                <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-text-muted">@L["LastFetched"]</LyraText>
+                <LyraText Element="LyraTextElement.Paragraph">@(_repo.LastFetchedAt?.ToString("g") ?? "-")</LyraText>
+            </LyraStack>
             @if (!string.IsNullOrEmpty(_repo.LastFetchError))
             {
-                <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-text-danger">@_repo.LastFetchError</OmniText>
+                <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-text-danger">@_repo.LastFetchError</LyraText>
             }
             @if (!string.IsNullOrEmpty(_repo.CloneUrl))
             {
-                <OmniStack Orientation="OmniOrientation.Horizontal" Align="OmniAlignment.Center" Justify="OmniJustification.Between" Class="detail-row" Gap="OmniSpacing.Large">
-                    <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-text-muted">@L["Url"]</OmniText>
-                    <OmniText Element="OmniTextElement.Paragraph" Class="text-mono">@_repo.CloneUrl</OmniText>
-                </OmniStack>
+                <LyraStack Orientation="LyraOrientation.Horizontal" Align="LyraAlignment.Center" Justify="LyraJustification.Between" Class="detail-row" Gap="LyraSpacing.Large">
+                    <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-text-muted">@L["Url"]</LyraText>
+                    <LyraText Element="LyraTextElement.Paragraph" Class="text-mono">@_repo.CloneUrl</LyraText>
+                </LyraStack>
             }
-            <OmniStack Orientation="OmniOrientation.Horizontal" Align="OmniAlignment.Center" Justify="OmniJustification.Between" Class="detail-row" Gap="OmniSpacing.Large">
-                <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-text-muted">@L["ExternalRepoRole"]</OmniText>
-                <OmniText Element="OmniTextElement.Paragraph">@L[_repo.IsProjectSource ? "ExternalRepoRoleProjectSource" : "ExternalRepoRoleAdditionalSource"]</OmniText>
-            </OmniStack>
+            <LyraStack Orientation="LyraOrientation.Horizontal" Align="LyraAlignment.Center" Justify="LyraJustification.Between" Class="detail-row" Gap="LyraSpacing.Large">
+                <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-text-muted">@L["ExternalRepoRole"]</LyraText>
+                <LyraText Element="LyraTextElement.Paragraph">@L[_repo.IsProjectSource ? "ExternalRepoRoleProjectSource" : "ExternalRepoRoleAdditionalSource"]</LyraText>
+            </LyraStack>
             @if (_repo.IsProjectSource)
             {
-                <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="omni-u-text-muted">@L["ExternalRepoCloneHint"]</OmniText>
+                <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted" Class="lyra-u-text-muted">@L["ExternalRepoCloneHint"]</LyraText>
             }
             else
             {
                 @* Beside the project's repository, the mirror is a source a pipeline names. *@
-                <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="omni-u-text-muted">@L["ExternalRepoAdditionalSourceHint"]</OmniText>
-                <OmniCodeBlock Code="@PipelineSourceYaml" Title="@L["ExternalRepoPipelineYaml"]" Language="yaml" />
+                <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted" Class="lyra-u-text-muted">@L["ExternalRepoAdditionalSourceHint"]</LyraText>
+                <LyraCodeBlock Code="@PipelineSourceYaml" Title="@L["ExternalRepoPipelineYaml"]" Language="yaml" />
             }
-        </OmniStack>
-    </OmniCard>
+        </LyraStack>
+    </LyraCard>
 }
 else if (_canWrite)
 {
     @* Not attached: attach form. *@
-    <OmniCard>
-        <OmniTemplateForm TModel="AttachModel" Model="@_model" OnValidSubmit="@AttachAsync">
-            <OmniDataAnnotationsValidator Localizer="@L" />
-            <OmniRow Gap="OmniSpacing.Large">
-                <OmniColumn Span="12" MediumSpan="4">
-                    <OmniFormField Label="@L["Provider"]" Class="omni-u-w-100" For="oe-formfield-pages-projects-projectdetailsections-projectexternalreposection-1">
-                        <OmniDropDown Id="oe-formfield-pages-projects-projectdetailsections-projectexternalreposection-1" @bind-Value="_model.ProviderType" Options="@ProviderOptions" />
-                    </OmniFormField>
-                </OmniColumn>
-                <OmniColumn Span="12" MediumSpan="8">
-                    <OmniFormField For="oe-pages-projects-projectdetailsections-projectexternalreposection-2" Class="omni-u-w-100"><LabelContent>@L["BaseUrl"]</LabelContent><ChildContent>
-                        <OmniTextBox @bind-Value="_model.BaseUrl" Placeholder="@L["PlaceholderGitServerUrl"]" Id="oe-pages-projects-projectdetailsections-projectexternalreposection-2" />
-                    </ChildContent></OmniFormField>
-                </OmniColumn>
-                <OmniColumn Span="12" MediumSpan="4">
-                    <OmniFormField For="oe-pages-projects-projectdetailsections-projectexternalreposection-3" Class="omni-u-w-100"><LabelContent>@L["OwnerOrGroup"]</LabelContent><ChildContent>
-                        <OmniTextBox @bind-Value="_model.OwnerOrGroup" Id="oe-pages-projects-projectdetailsections-projectexternalreposection-3" />
-                    </ChildContent></OmniFormField>
-                    <ValidationMessage For="@(() => _model.OwnerOrGroup)" />
-                </OmniColumn>
-                <OmniColumn Span="12" MediumSpan="4">
-                    <OmniFormField For="oe-pages-projects-projectdetailsections-projectexternalreposection-4" Class="omni-u-w-100"><LabelContent>@L["RepositoryName"]</LabelContent><ChildContent>
-                        <OmniTextBox @bind-Value="_model.RepositoryName" Id="oe-pages-projects-projectdetailsections-projectexternalreposection-4" />
-                    </ChildContent></OmniFormField>
-                    <ValidationMessage For="@(() => _model.RepositoryName)" />
-                </OmniColumn>
-                <OmniColumn Span="12" MediumSpan="4">
-                    <OmniFormField For="oe-pages-projects-projectdetailsections-projectexternalreposection-5" Class="omni-u-w-100"><LabelContent>@L["DefaultBranch"]</LabelContent><ChildContent>
-                        <OmniTextBox @bind-Value="_model.DefaultBranch" Placeholder="main" Id="oe-pages-projects-projectdetailsections-projectexternalreposection-5" />
-                    </ChildContent></OmniFormField>
-                </OmniColumn>
-                <OmniColumn Span="12" MediumSpan="4">
-                    <OmniFormField Label="@L["AuthType"]" Class="omni-u-w-100" For="oe-formfield-pages-projects-projectdetailsections-projectexternalreposection-2">
-                        <OmniDropDown Id="oe-formfield-pages-projects-projectdetailsections-projectexternalreposection-2" @bind-Value="_model.AuthType" Options="@AuthTypeOptions" />
-                    </OmniFormField>
-                </OmniColumn>
+    <LyraCard>
+        <LyraTemplateForm TModel="AttachModel" Model="@_model" OnValidSubmit="@AttachAsync">
+            <UnsavedFormSignal />
+            <LyraDataAnnotationsValidator Localizer="@L" />
+            @* ORG25-8: aligned on their start, a message under a field moves none of its neighbours. *@
+            <LyraRow Gap="LyraSpacing.Large" Align="LyraAlignment.Start">
+                <LyraColumn Span="12" MediumSpan="4">
+                    <LyraFormField Label="@L["Provider"]" Class="lyra-u-w-100" For="oe-formfield-pages-projects-projectdetailsections-projectexternalreposection-1">
+                        <LyraDropDown Id="oe-formfield-pages-projects-projectdetailsections-projectexternalreposection-1" @bind-Value="_model.ProviderType" Options="@ProviderOptions" />
+                    </LyraFormField>
+                </LyraColumn>
+                <LyraColumn Span="12" MediumSpan="8">
+                    <LyraFormField For="oe-pages-projects-projectdetailsections-projectexternalreposection-2" Class="lyra-u-w-100"><LabelContent>@L["BaseUrl"]</LabelContent><ChildContent>
+                        <LyraTextBox @bind-Value="_model.BaseUrl" Placeholder="@L["PlaceholderGitServerUrl"]" Id="oe-pages-projects-projectdetailsections-projectexternalreposection-2" />
+                    </ChildContent></LyraFormField>
+                </LyraColumn>
+                <LyraColumn Span="12" MediumSpan="4">
+                    <LyraFormField For="oe-pages-projects-projectdetailsections-projectexternalreposection-3" Class="lyra-u-w-100"><LabelContent>@L["OwnerOrGroup"]</LabelContent><ChildContent>
+                        <LyraTextBox @bind-Value="_model.OwnerOrGroup" Id="oe-pages-projects-projectdetailsections-projectexternalreposection-3" />
+                        <ValidationMessage For="@(() => _model.OwnerOrGroup)" />
+                    </ChildContent></LyraFormField>
+                </LyraColumn>
+                <LyraColumn Span="12" MediumSpan="4">
+                    <LyraFormField For="oe-pages-projects-projectdetailsections-projectexternalreposection-4" Class="lyra-u-w-100"><LabelContent>@L["RepositoryName"]</LabelContent><ChildContent>
+                        <LyraTextBox @bind-Value="_model.RepositoryName" Id="oe-pages-projects-projectdetailsections-projectexternalreposection-4" />
+                        <ValidationMessage For="@(() => _model.RepositoryName)" />
+                    </ChildContent></LyraFormField>
+                </LyraColumn>
+                <LyraColumn Span="12" MediumSpan="4">
+                    <LyraFormField For="oe-pages-projects-projectdetailsections-projectexternalreposection-5" Class="lyra-u-w-100"><LabelContent>@L["DefaultBranch"]</LabelContent><ChildContent>
+                        <LyraTextBox @bind-Value="_model.DefaultBranch" Placeholder="main" Id="oe-pages-projects-projectdetailsections-projectexternalreposection-5" />
+                    </ChildContent></LyraFormField>
+                </LyraColumn>
+                <LyraColumn Span="12" MediumSpan="4">
+                    <LyraFormField Label="@L["AuthType"]" Class="lyra-u-w-100" For="oe-formfield-pages-projects-projectdetailsections-projectexternalreposection-2">
+                        <LyraDropDown Id="oe-formfield-pages-projects-projectdetailsections-projectexternalreposection-2" @bind-Value="_model.AuthType" Options="@AuthTypeOptions" />
+                    </LyraFormField>
+                </LyraColumn>
                 @if (_model.AuthType == GitAuthType.HttpsToken)
                 {
-                    <OmniColumn Span="12" MediumSpan="4">
-                        <OmniFormField For="oe-pages-projects-projectdetailsections-projectexternalreposection-7" Class="omni-u-w-100"><LabelContent>@L["Username"]</LabelContent><ChildContent>
-                            <OmniTextBox @bind-Value="_model.Username" Id="oe-pages-projects-projectdetailsections-projectexternalreposection-7" />
-                        </ChildContent></OmniFormField>
-                    </OmniColumn>
-                    <OmniColumn Span="12" MediumSpan="4">
-                        <OmniFormField For="oe-pages-projects-projectdetailsections-projectexternalreposection-8" Class="omni-u-w-100" Help="@L["ExternalRepoTokenHint"]"><LabelContent>@L["Token"]</LabelContent><ChildContent>
-                            <OmniPassword @bind-Value="_model.Token" Id="oe-pages-projects-projectdetailsections-projectexternalreposection-8" />
-                        </ChildContent></OmniFormField>
-                    </OmniColumn>
+                    <LyraColumn Span="12" MediumSpan="4">
+                        <LyraFormField For="oe-pages-projects-projectdetailsections-projectexternalreposection-7" Class="lyra-u-w-100"><LabelContent>@L["Username"]</LabelContent><ChildContent>
+                            <LyraTextBox @bind-Value="_model.Username" Id="oe-pages-projects-projectdetailsections-projectexternalreposection-7" />
+                        </ChildContent></LyraFormField>
+                    </LyraColumn>
+                    <LyraColumn Span="12" MediumSpan="4">
+                        <LyraFormField For="oe-pages-projects-projectdetailsections-projectexternalreposection-8" Class="lyra-u-w-100" Help="@L["ExternalRepoTokenHint"]"><LabelContent>@L["Token"]</LabelContent><ChildContent>
+                            <LyraPassword @bind-Value="_model.Token" Id="oe-pages-projects-projectdetailsections-projectexternalreposection-8" />
+                        </ChildContent></LyraFormField>
+                    </LyraColumn>
                 }
                 else
                 {
-                    <OmniColumn Span="12">
-                        <OmniFormField For="oe-pages-projects-projectdetailsections-projectexternalreposection-9" Class="omni-u-w-100"><LabelContent>@L["PrivateKey"]</LabelContent><ChildContent>
-                            <OmniTextArea @bind-Value="_model.PrivateKeyPem" Rows="3" Class="text-mono" Id="oe-pages-projects-projectdetailsections-projectexternalreposection-9" />
-                        </ChildContent></OmniFormField>
-                    </OmniColumn>
-                    <OmniColumn Span="12" MediumSpan="6">
-                        <OmniFormField For="oe-pages-projects-projectdetailsections-projectexternalreposection-10" Class="omni-u-w-100"><LabelContent>@L["Passphrase"]</LabelContent><ChildContent>
-                            <OmniPassword @bind-Value="_model.Passphrase" Id="oe-pages-projects-projectdetailsections-projectexternalreposection-10" />
-                        </ChildContent></OmniFormField>
-                    </OmniColumn>
-                    <OmniColumn Span="12" MediumSpan="6">
-                        <OmniFormField For="oe-pages-projects-projectdetailsections-projectexternalreposection-11" Class="omni-u-w-100"><LabelContent>@L["KnownHosts"]</LabelContent><ChildContent>
-                            <OmniTextBox @bind-Value="_model.KnownHosts" Id="oe-pages-projects-projectdetailsections-projectexternalreposection-11" />
-                        </ChildContent></OmniFormField>
-                    </OmniColumn>
+                    <LyraColumn Span="12">
+                        <LyraFormField For="oe-pages-projects-projectdetailsections-projectexternalreposection-9" Class="lyra-u-w-100"><LabelContent>@L["PrivateKey"]</LabelContent><ChildContent>
+                            <LyraTextArea @bind-Value="_model.PrivateKeyPem" Rows="3" Class="text-mono" Id="oe-pages-projects-projectdetailsections-projectexternalreposection-9" />
+                        </ChildContent></LyraFormField>
+                    </LyraColumn>
+                    <LyraColumn Span="12" MediumSpan="6">
+                        <LyraFormField For="oe-pages-projects-projectdetailsections-projectexternalreposection-10" Class="lyra-u-w-100"><LabelContent>@L["Passphrase"]</LabelContent><ChildContent>
+                            <LyraPassword @bind-Value="_model.Passphrase" Id="oe-pages-projects-projectdetailsections-projectexternalreposection-10" />
+                        </ChildContent></LyraFormField>
+                    </LyraColumn>
+                    <LyraColumn Span="12" MediumSpan="6">
+                        <LyraFormField For="oe-pages-projects-projectdetailsections-projectexternalreposection-11" Class="lyra-u-w-100"><LabelContent>@L["KnownHosts"]</LabelContent><ChildContent>
+                            <LyraTextBox @bind-Value="_model.KnownHosts" Id="oe-pages-projects-projectdetailsections-projectexternalreposection-11" />
+                        </ChildContent></LyraFormField>
+                    </LyraColumn>
                 }
-                <OmniColumn Span="12" MediumSpan="4">
-                    <OmniFormField For="oe-pages-projects-projectdetailsections-projectexternalreposection-numeric-1"><LabelContent>@L["FetchIntervalMinutes"]</LabelContent><ChildContent><OmniNumeric @bind-Value="_model.FetchIntervalMinutes" Minimum="1" Maximum="1440" Id="oe-pages-projects-projectdetailsections-projectexternalreposection-numeric-1" /></ChildContent></OmniFormField>
-                </OmniColumn>
-                <OmniColumn Span="12" MediumSpan="4">
-                    <OmniSwitch Class="omni-u-mt-lg" @bind-Value="_model.AutoSyncEnabled">@L["AutoSync"]</OmniSwitch>
-                </OmniColumn>
-                <OmniColumn Span="12" MediumSpan="4">
-                    <OmniSwitch Class="omni-u-mt-lg" @bind-Value="_model.WriteEnabled">@L["WriteEnabled"]</OmniSwitch>
-                </OmniColumn>
-            </OmniRow>
-            <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="omni-u-text-muted omni-u-mt-sm">@L["ExternalRepoCloneHint"]</OmniText>
-            <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="omni-u-text-muted">@L["ExternalRepoAttachBesideHint"]</OmniText>
-            <OmniButton Variant="OmniButtonVariant.Primary" ButtonType="OmniButtonType.Submit" Class="@("omni-u-mt-md" + (_busy ? " btn-busy" : null))" Busy="@(_busy)"><Icon><OmniIcon Name="OmniIconName.Link" /></Icon><ChildContent><span>@L["Attach"]</span></ChildContent></OmniButton>
-        </OmniTemplateForm>
-    </OmniCard>
+                <LyraColumn Span="12" MediumSpan="4">
+                    <LyraFormField For="oe-pages-projects-projectdetailsections-projectexternalreposection-numeric-1"><LabelContent>@L["FetchIntervalMinutes"]</LabelContent><ChildContent><LyraNumeric @bind-Value="_model.FetchIntervalMinutes" Minimum="1" Maximum="1440" Id="oe-pages-projects-projectdetailsections-projectexternalreposection-numeric-1" /></ChildContent></LyraFormField>
+                </LyraColumn>
+                <LyraColumn Span="12" MediumSpan="4">
+                    <LyraSwitch @bind-Value="_model.AutoSyncEnabled">@L["AutoSync"]</LyraSwitch>
+                </LyraColumn>
+                <LyraColumn Span="12" MediumSpan="4">
+                    <LyraSwitch @bind-Value="_model.WriteEnabled">@L["WriteEnabled"]</LyraSwitch>
+                </LyraColumn>
+            </LyraRow>
+            <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted" Class="lyra-u-text-muted lyra-u-mt-sm">@L["ExternalRepoCloneHint"]</LyraText>
+            <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted" Class="lyra-u-text-muted">@L["ExternalRepoAttachBesideHint"]</LyraText>
+            @* ORG25-8: on its own row, not flowing after the last words of the hints. *@
+            <LyraStack Orientation="LyraOrientation.Horizontal" Wrap="true" Class="lyra-u-mt-md">
+                <LyraButton Variant="LyraButtonVariant.Primary" ButtonType="LyraButtonType.Submit" Class="@(_busy ? "btn-busy" : null)" Busy="@(_busy)"><Icon><LyraIcon Name="LyraIconName.Link" /></Icon><ChildContent><span>@L["Attach"]</span></ChildContent></LyraButton>
+            </LyraStack>
+        </LyraTemplateForm>
+    </LyraCard>
 }
 else
 {

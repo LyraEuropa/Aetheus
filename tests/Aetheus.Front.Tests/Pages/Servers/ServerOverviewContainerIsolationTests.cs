@@ -2,8 +2,8 @@
 using Aetheus.Front.Components.Servers.ServerDetailSections;
 using Aetheus.Front.Tests.TestDoubles;
 using Bunit;
+using LyraEuropa.Blazor.Components;
 using Microsoft.Extensions.DependencyInjection;
-using OmniEurope.Blazor.Components;
 
 namespace Aetheus.Front.Tests.Pages.Servers;
 
@@ -23,8 +23,8 @@ public sealed class ServerOverviewContainerIsolationTests : BunitContext
         ServerOverviewTabsTests.OpenTab(this, "runner");
     }
 
-    private ImmediateDialogService Dialog => (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
-    private OmniOverlayService Toasts => Services.GetRequiredService<OmniOverlayService>();
+    private ImmediateDialogService Dialog => (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
+    private LyraOverlayService Toasts => Services.GetRequiredService<LyraOverlayService>();
 
     private IRenderedComponent<ServerOverviewSection> RenderSection(bool required, Action<ServerDetailDto>? changed = null) =>
         Render<ServerOverviewSection>(p => p
@@ -70,7 +70,7 @@ public sealed class ServerOverviewContainerIsolationTests : BunitContext
 
         Assert.True(changed?.RequireContainerIsolation);
         Assert.Contains("Relax", cut.Markup, StringComparison.Ordinal);
-        Assert.Equal(OmniSeverity.Success, Assert.Single(Toasts.Toasts()).Severity);
+        Assert.Equal(LyraSeverity.Success, Assert.Single(Toasts.Toasts()).Severity);
     }
 
     [Fact]
@@ -84,7 +84,7 @@ public sealed class ServerOverviewContainerIsolationTests : BunitContext
         Assert.Null(Dialog.LastConfirmMessage);
         Assert.Contains(_handler.RequestDetails, request => request.Url.Contains(PolicyUrl, StringComparison.Ordinal)
             && request.Body!.Contains("false", StringComparison.Ordinal));
-        Assert.Equal(OmniSeverity.Success, Assert.Single(Toasts.Toasts()).Severity);
+        Assert.Equal(LyraSeverity.Success, Assert.Single(Toasts.Toasts()).Severity);
     }
 
     [Fact]
@@ -95,7 +95,7 @@ public sealed class ServerOverviewContainerIsolationTests : BunitContext
 
         await ClickAsync(cut, "Relax");
 
-        Assert.Equal(OmniSeverity.Danger, Assert.Single(Toasts.Toasts()).Severity);
+        Assert.Equal(LyraSeverity.Danger, Assert.Single(Toasts.Toasts()).Severity);
         Assert.Contains("Relax", cut.Markup, StringComparison.Ordinal);
     }
 }

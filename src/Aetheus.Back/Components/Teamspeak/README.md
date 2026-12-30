@@ -32,6 +32,7 @@ TeamSpeak server management per server: state collection, channel CRUD, client a
 | `/api/servers/{serverId}/teamspeak/server-groups/add` | POST | User | Add client to group |
 | `/api/servers/{serverId}/teamspeak/server-groups/remove` | POST | User | Remove from group |
 | `/api/servers/{serverId}/teamspeak/tokens` | GET/POST/DELETE | Admin | Token management |
+| `/api/servers/{serverId}/teamspeak/tokens/result/{taskId}` | GET | Admin | Privilege keys a finished token command answered with (audited; the task log masks them) |
 | `/api/servers/{serverId}/teamspeak/server-info` | GET | User | Server info |
 | `/api/servers/{serverId}/teamspeak/complaints` | GET/DELETE | User | Complaints |
 

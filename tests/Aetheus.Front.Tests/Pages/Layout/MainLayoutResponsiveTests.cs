@@ -2,8 +2,8 @@
 using Aetheus.Front.Layout;
 using Aetheus.Front.Tests.TestDoubles;
 using Bunit;
+using LyraEuropa.Blazor.Components;
 using Microsoft.Extensions.DependencyInjection;
-using OmniEurope.Blazor.Components;
 
 namespace Aetheus.Front.Tests.Pages;
 
@@ -85,29 +85,29 @@ public sealed class MainLayoutResponsiveTests : BunitContext
         await cut.Find("[aria-label='ToggleSidebar']").ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
         cut.WaitForAssertion(() => Assert.True(cut.Instance.IsSidebarExpanded));
 
-        // OE floats the drawer over the page with its veil, and both toggles say how to dismiss it.
-        var sidebar = cut.FindComponent<OmniSidebar>();
-        Assert.Equal(OmniSidebarReveal.Overlay, sidebar.Instance.Reveal);
-        Assert.Single(cut.FindAll("#app-sidebar > .omni-sidebar__backdrop"));
-        Assert.All(cut.FindComponents<OmniSidebarToggle>(), toggle =>
+        // LE floats the drawer over the page with its veil, and both toggles say how to dismiss it.
+        var sidebar = cut.FindComponent<LyraSidebar>();
+        Assert.Equal(LyraSidebarReveal.Overlay, sidebar.Instance.Reveal);
+        Assert.Single(cut.FindAll("#app-sidebar > .lyra-sidebar__backdrop"));
+        Assert.All(cut.FindComponents<LyraSidebarToggle>(), toggle =>
         {
-            Assert.Equal(OmniSidebarReveal.Overlay, toggle.Instance.Reveal);
+            Assert.Equal(LyraSidebarReveal.Overlay, toggle.Instance.Reveal);
             Assert.Null(toggle.Instance.ChildContent);
-            Assert.Contains(toggle.FindComponents<OmniIcon>(), icon => icon.Instance.Name == OmniIconName.Close);
+            Assert.Contains(toggle.FindComponents<LyraIcon>(), icon => icon.Instance.Name == LyraIconName.Close);
         });
 
-        // Choosing an entry navigates, even to the page already shown; OE closes the floating drawer
+        // Choosing an entry navigates, even to the page already shown; LE closes the floating drawer
         // through OpenChanged, so nothing in Aetheus closes it by hand any more.
         await cut.InvokeAsync(() => nav.NavigateTo(nav.Uri));
 
         // PLAN-002 B7: the closed flag and the markup without the veil are awaited together. The flag flips in
         // the layout's OpenChanged handler and the render that drops the veil comes after it; under load the
-        // veil was measured still drawn (OmniSidebar.Open still true) 1.9 s after the flag read false, so a
+        // veil was measured still drawn (LyraSidebar.Open still true) 1.9 s after the flag read false, so a
         // wait on the flag alone, then the veil asserted once, read the render before the close.
         cut.WaitForAssertion(() =>
         {
             Assert.False(cut.Instance.IsSidebarExpanded);
-            Assert.Empty(cut.FindAll(".omni-sidebar__backdrop"));
+            Assert.Empty(cut.FindAll(".lyra-sidebar__backdrop"));
         });
     }
 
@@ -119,14 +119,14 @@ public sealed class MainLayoutResponsiveTests : BunitContext
         await cut.InvokeAsync(() => cut.Instance.OnViewportChanged(false));
         cut.WaitForState(() => cut.Instance.IsViewportKnown && cut.Instance.IsSidebarExpanded);
 
-        Assert.Equal(OmniSidebarReveal.Push, cut.FindComponent<OmniSidebar>().Instance.Reveal);
-        var toggle = cut.FindComponents<OmniSidebarToggle>()[0];
-        Assert.Equal(OmniSidebarReveal.Push, toggle.Instance.Reveal);
+        Assert.Equal(LyraSidebarReveal.Push, cut.FindComponent<LyraSidebar>().Instance.Reveal);
+        var toggle = cut.FindComponents<LyraSidebarToggle>()[0];
+        Assert.Equal(LyraSidebarReveal.Push, toggle.Instance.Reveal);
 
         await cut.InvokeAsync(() => nav.NavigateTo("/servers"));
 
         Assert.True(cut.Instance.IsSidebarExpanded);
-        Assert.Empty(cut.FindAll(".omni-sidebar__backdrop"));
+        Assert.Empty(cut.FindAll(".lyra-sidebar__backdrop"));
     }
 
     [Fact]

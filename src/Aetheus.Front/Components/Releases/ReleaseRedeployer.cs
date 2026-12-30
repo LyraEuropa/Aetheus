@@ -16,7 +16,7 @@ internal sealed class ReleaseRedeployer(
     ApiClient api,
     PipelineRunGate runGate,
     PipelineRunDialogCoordinator runDialogs,
-    OmniDialogService dialog,
+    LyraDialogService dialog,
     NotifyHelper toast,
     NavigationManager navigation,
     IStringLocalizer<AppStrings> localizer)
@@ -44,10 +44,10 @@ internal sealed class ReleaseRedeployer(
 
     private async Task<int?> ChooseDeployPipelineAsync(int projectId)
     {
-        var pipelines = await api.Pipelines.GetPipelinesAsync(pageSize: 100, projectId: projectId);
+        var pipelines = await api.Pipelines.GetProjectOwnedPipelinesAsync(projectId);
         // One settings read per pipeline, a few at a time: a project with 100 pipelines must not send 100 at once.
         using var gate = new SemaphoreSlim(MaxConcurrentReads);
-        var takesAVersion = await Task.WhenAll(pipelines.Items.Select(async pipeline =>
+        var takesAVersion = await Task.WhenAll(pipelines.Select(async pipeline =>
         {
             await gate.WaitAsync();
             try
@@ -59,7 +59,7 @@ internal sealed class ReleaseRedeployer(
                 gate.Release();
             }
         }));
-        var deployments = pipelines.Items.Where((_, index) => takesAVersion[index]).ToList();
+        var deployments = pipelines.Where((_, index) => takesAVersion[index]).ToList();
         switch (deployments.Count)
         {
             case 0:
@@ -72,7 +72,7 @@ internal sealed class ReleaseRedeployer(
         var selected = await dialog.OpenAsync<PipelineSelectDialog>(
             localizer["Redeploy"].Value,
             new Dictionary<string, object?> { { "Pipelines", deployments } },
-            new OmniDialogOptions { Width = "400px", AutoFocusFirstElement = false });
+            new LyraDialogOptions { Width = "400px", AutoFocusFirstElement = false });
         return selected as int?;
     }
 

@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: EUPL-1.2
+using System.Globalization;
+using Aetheus.Shared.Components.Organizations;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 
@@ -11,7 +13,8 @@ public class HubConnectionFactory(
     RealtimeSyncStatus? syncStatus = null,
     ClientErrorReporter? errorReporter = null,
     TimeProvider? clock = null,
-    ILoggerFactory? loggerFactory = null)
+    ILoggerFactory? loggerFactory = null,
+    OrganizationChoice? organizationChoice = null)
 {
     /// <summary>
     /// Where the realtime owners built on this factory log the expected failures they handle (a hub that
@@ -43,9 +46,8 @@ public class HubConnectionFactory(
 
     public virtual HubConnection Create(string hubPath, IRetryPolicy? retryPolicy = null)
     {
-        var apiBaseUrl = config["ApiBaseUrl"] ?? LocalDevelopmentEndpoints.ApiHttpsBaseUrl;
         var builder = new HubConnectionBuilder()
-            .WithUrl($"{apiBaseUrl}/hubs/{hubPath}", opts =>
+            .WithUrl(HubAddress(hubPath), opts =>
             {
                 opts.AccessTokenProvider = () => Task.FromResult(auth.Token);
                 // S-TECH-H6RA: route the negotiate request through the same AuthDelegatingHandler as the
@@ -73,6 +75,17 @@ public class HubConnectionFactory(
         }
 
         return connection;
+    }
+
+    /// <summary>The hub's address, naming the organization the site is limited to (ORG25-1): the server then only joins the
+    /// connection to that organization's groups. A connection keeps the address it was built with, so its owner
+    /// builds another one when the choice changes.</summary>
+    internal string HubAddress(string hubPath)
+    {
+        var address = $"{config["ApiBaseUrl"] ?? LocalDevelopmentEndpoints.ApiHttpsBaseUrl}/hubs/{hubPath}";
+        return organizationChoice?.OrganizationId is { } organizationId
+            ? string.Create(CultureInfo.InvariantCulture, $"{address}?{OrganizationSelectionContract.HubQueryName}={organizationId}")
+            : address;
     }
 
     /// <summary>

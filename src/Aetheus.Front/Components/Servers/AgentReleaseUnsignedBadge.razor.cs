@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: EUPL-1.2
-using OmniEurope.Blazor.Components;
+using LyraEuropa.Blazor.Components;
 
 namespace Aetheus.Front.Components.Servers;
 

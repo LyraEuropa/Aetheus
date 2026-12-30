@@ -24,7 +24,8 @@ namespace Aetheus.Back.Components.Servers;
 /// alerts, a container missing from a listing (a deployment recreating it) is remembered for <see cref="Retention"/>.
 /// A container the agent could not inspect, one between two runs (restarting, paused), or one without a limit still
 /// younger than the minimum age, keeps its previous state; the containers Aetheus starts itself (BuildKit, browser smoke, test reapers,
-/// analysis scanner sandboxes) are not alerted.
+/// analysis scanner sandboxes) are not alerted, and a server declared a development workstation
+/// (<see cref="Server.DevelopmentWorkstation"/>) raises no "without a limit" alert at all.
 /// </summary>
 internal sealed class DockerContainerMemoryMonitor(
     IHubContext<AlertHub> alertHub,
@@ -106,6 +107,10 @@ internal sealed class DockerContainerMemoryMonitor(
             listed.Add(key);
             previous.TryGetValue(key, out var before);
             var state = Evaluate(container, before?.State, now);
+            // Orchestrator decision 2026-12-19 (D18-MEM3 noise): a server declared a development workstation runs its
+            // databases without a limit on purpose, so it never raises the grouped "without a limit" alert (a near-limit
+            // or killed container still alerts, and a state stored before the declaration is cleared).
+            if (state == MemoryState.NoLimit && server.DevelopmentWorkstation) state = MemoryState.None;
             if (state is null)
             {
                 if (before is not null) current[key] = Refreshed(before, before.State, now);
@@ -167,16 +172,7 @@ internal sealed class DockerContainerMemoryMonitor(
         logger.LogWarning(
             "Docker containers without a memory limit on server {ServerId} ({ServerName}): {Count}",
             server.Id, server.Name, containers.Count);
-        await alertHub.Clients.Group(HubGroups.Alerts).SendAsync("AlertTriggered", new AlertTriggeredDto
-        {
-            RuleName = RuleName,
-            ServerId = server.Id,
-            ServerName = server.Name,
-            Metric = Metric,
-            Severity = "Warning",
-            Message = message,
-            TriggeredAt = now
-        }, ct).ConfigureAwait(false);
+        await alertHub.SendServerAlertAsync(server, RuleName, Metric, "Warning", message, now, ct).ConfigureAwait(false);
         if (domainEvents is not null)
         {
             var names = string.Join(", ", containers.Select(c => c.Name).Order(StringComparer.Ordinal).Take(ListedWithoutLimit));
@@ -222,16 +218,7 @@ internal sealed class DockerContainerMemoryMonitor(
         logger.LogWarning(
             "Docker container memory on server {ServerId} ({ServerName}): {Container} {State}, {UsageMb} MB used, limit {LimitMb} MB",
             server.Id, server.Name, container.Name, state, Math.Round(container.MemoryUsageMb), limitMb);
-        await alertHub.Clients.Group(HubGroups.Alerts).SendAsync("AlertTriggered", new AlertTriggeredDto
-        {
-            RuleName = RuleName,
-            ServerId = server.Id,
-            ServerName = server.Name,
-            Metric = Metric,
-            Severity = severity,
-            Message = message,
-            TriggeredAt = now
-        }, ct).ConfigureAwait(false);
+        await alertHub.SendServerAlertAsync(server, RuleName, Metric, severity, message, now, ct).ConfigureAwait(false);
         // Awaited, observer semantics: a handler failure is logged by the dispatcher and the heartbeat goes on.
         if (domainEvents is not null)
         {

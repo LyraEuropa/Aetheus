@@ -14,7 +14,7 @@ public class PackageFeedsControllerTests
 
     public PackageFeedsControllerTests()
     {
-        _sut = new PackageFeedsController(_serviceMock);
+        _sut = new PackageFeedsController(_serviceMock, Substitute.For<Aetheus.Back.Services.IResourceAuthorizationService>());
         _sut.ControllerContext = new ControllerContext
         {
             HttpContext = new DefaultHttpContext

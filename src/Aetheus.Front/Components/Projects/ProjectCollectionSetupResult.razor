@@ -2,30 +2,30 @@
 @* R-26: what the pipeline wizard prepared for the project's telemetry and audience, item by item, until dismissed. *@
 @if (_result is not null)
 {
-    <OmniCard data-testid="collection-setup-result">
+    <LyraCard data-testid="collection-setup-result">
         <HeaderContent><strong>@L["CollectionSetupTitle"]</strong></HeaderContent>
         <ChildContent>
-            <OmniStack Gap="OmniSpacing.Small">
-                <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted">@L["CollectionSetupIntro"]</OmniText>
+            <LyraStack Gap="LyraSpacing.Small">
+                <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted">@L["CollectionSetupIntro"]</LyraText>
                 @foreach (var item in _result.Items)
                 {
-                    <OmniStack Orientation="OmniOrientation.Horizontal" Align="OmniAlignment.Center" Gap="OmniSpacing.Small"
+                    <LyraStack Orientation="LyraOrientation.Horizontal" Align="LyraAlignment.Center" Gap="LyraSpacing.Small"
                                data-testid="collection-setup-item" data-kind="@item.Kind" data-outcome="@item.Outcome">
-                        <OmniBadge Icon="@(BadgeIcon.ForState(Tone(item.Outcome)))" Fill="OmniFill.Solid" Tone="@Tone(item.Outcome)">@OutcomeText(item.Outcome)</OmniBadge>
-                        <OmniText>@ItemLabel(item.Kind)</OmniText>
+                        <LyraBadge Icon="@(BadgeIcon.ForState(Tone(item.Outcome)))" Fill="LyraFill.Solid" Tone="@Tone(item.Outcome)">@OutcomeText(item.Outcome)</LyraBadge>
+                        <LyraText>@ItemLabel(item.Kind)</LyraText>
                         @if (!string.IsNullOrWhiteSpace(item.Detail))
                         {
-                            <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" data-testid="collection-setup-detail">@item.Detail</OmniText>
+                            <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted" data-testid="collection-setup-detail">@item.Detail</LyraText>
                         }
-                    </OmniStack>
+                    </LyraStack>
                 }
-            </OmniStack>
+            </LyraStack>
         </ChildContent>
         <FooterContent>
-            <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Small" Align="OmniAlignment.Center">
-                <OmniLink Href="@($"/projects/{ProjectId}/monitoring")">@L["CollectionSetupOpenMonitoring"]</OmniLink>
-                <OmniButton Variant="OmniButtonVariant.Secondary" OnClick="@Dismiss" data-testid="collection-setup-dismiss"><Icon><OmniIcon Name="OmniIconName.Close" /></Icon><ChildContent><span>@L["Close"]</span></ChildContent></OmniButton>
-            </OmniStack>
+            <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.Small" Align="LyraAlignment.Center">
+                <LyraLink Href="@($"/projects/{ProjectId}/monitoring")">@L["CollectionSetupOpenMonitoring"]</LyraLink>
+                <LyraButton Variant="LyraButtonVariant.Secondary" OnClick="@Dismiss" data-testid="collection-setup-dismiss"><Icon><LyraIcon Name="LyraIconName.Close" /></Icon><ChildContent><span>@L["Close"]</span></ChildContent></LyraButton>
+            </LyraStack>
         </FooterContent>
-    </OmniCard>
+    </LyraCard>
 }

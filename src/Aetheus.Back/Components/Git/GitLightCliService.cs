@@ -94,6 +94,14 @@ public class GitLightCliService(
         return branches;
     }
 
+    public async Task<bool> HoldsNoRefAsync(string diskPath, CancellationToken ct = default)
+    {
+        // The folder itself, never a repository above it; a broken reference is only a warning on the error output.
+        var (exitCode, output, error) = await RunGitAsync(
+            diskPath, ["--git-dir=.", "for-each-ref", "--count=1", "--format=%(refname)"], ct, ignoreExitCode: true).ConfigureAwait(false);
+        return exitCode == 0 && string.IsNullOrWhiteSpace(output) && string.IsNullOrWhiteSpace(error);
+    }
+
     public async Task<List<GitLightTagDto>> GetTagsAsync(string diskPath, CancellationToken ct = default)
     {
         var (exitCode, output, _) = await RunGitAsync(diskPath,

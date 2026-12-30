@@ -7,12 +7,12 @@
    value) carries the question icon, a text badge always has one (recette R-59). *@
 @if (PipelineHelper.GetRunIcon(Status) is { } statusIcon)
 {
-    <OmniBadge Width="Width" Fill="Fill" Tone="@PipelineHelper.GetRunBadge(Status)" @attributes="AdditionalAttributes">
-        <Icon><OmniIcon Name="statusIcon" /></Icon>
+    <LyraBadge Width="Width" Fill="Fill" Tone="@PipelineHelper.GetRunBadge(Status)" @attributes="AdditionalAttributes">
+        <Icon><LyraIcon Name="statusIcon" /></Icon>
         <ChildContent>@L.Localize(Status)</ChildContent>
-    </OmniBadge>
+    </LyraBadge>
 }
 else
 {
-    <OmniBadge Width="Width" Fill="Fill" Tone="@PipelineHelper.GetRunBadge(Status)" Icon="@BadgeIcon.Of(OmniIconName.Question)" @attributes="AdditionalAttributes">@L.Localize(Status)</OmniBadge>
+    <LyraBadge Width="Width" Fill="Fill" Tone="@PipelineHelper.GetRunBadge(Status)" Icon="@BadgeIcon.Of(LyraIconName.Question)" @attributes="AdditionalAttributes">@L.Localize(Status)</LyraBadge>
 }

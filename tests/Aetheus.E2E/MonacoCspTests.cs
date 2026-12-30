@@ -27,14 +27,14 @@ public sealed class MonacoCspTests : E2ETestBase
         Assert.That(yaml, Is.Not.Empty);
 
         // STD-BTN detection 11: Show Diff sits in the editor toolbar's "More actions" menu.
-        await Page.Locator(".pipeline-edit-toolbar .omni-overflow-menu__trigger").ClickAsync();
+        await Page.Locator(".pipeline-edit-toolbar .lyra-overflow-menu__trigger").ClickAsync();
         await Page.GetByRole(AriaRole.Menuitem, new() { Name = "Show Diff" }).ClickAsync();
-        // R-100: the diff is OE's OmniDiffViewer, drawn through the frame module in its own frame.
-        var diffFrame = Page.Locator(".omni-diff-viewer iframe.omni-code-editor-frame");
+        // R-100: the diff is LE's LyraDiffViewer, drawn through the frame module in its own frame.
+        var diffFrame = Page.Locator(".lyra-diff-viewer iframe.lyra-code-editor-frame");
         await Expect(diffFrame).ToHaveCountAsync(1);
         await Expect(diffFrame).ToBeVisibleAsync();
         await Page.WaitForFunctionAsync("""
-            () => Array.from(document.querySelectorAll('iframe.monaco-editor-frame, .omni-diff-viewer iframe.omni-code-editor-frame'))
+            () => Array.from(document.querySelectorAll('iframe.monaco-editor-frame, .lyra-diff-viewer iframe.lyra-code-editor-frame'))
                 .every(frame => frame.contentWindow?.document.querySelector('.monaco-editor'))
             """);
 

@@ -499,25 +499,54 @@ public class OrganizationServiceTests
         await _repo.Received(2).GetMemberWithUserByIdAsync(10, 1, Arg.Any<CancellationToken>());
     }
 
-    [Fact]
-    public async Task UpdateMemberAsync_OwnerLevelWithoutTheRight_IsRefusedOnTheMemberRead()
+    [Theory]
+    [InlineData(OrganizationRole.Owner, OrganizationErrorCodes.OwnerLevelNeedsFullAdministration)]
+    [InlineData(OrganizationRole.Maintainer, OrganizationErrorCodes.RoleRightsNotHeld)]
+    public async Task UpdateMemberAsync_TakingALevelWithoutItsRights_IsRefusedOnTheMemberRead(OrganizationRole held, string code)
     {
         var ct = TestContext.Current.CancellationToken;
         var member = new OrganizationMember
         {
             Id = 10,
             UserId = 5,
-            Role = OrganizationRole.Owner,
+            Role = held,
             User = new User { Id = 5, Username = "alice", Email = "a@b.c" }
         };
         _repo.GetMemberWithUserByIdAsync(10, 1, Arg.Any<CancellationToken>()).Returns(member);
-        var membersManagerOnly = new MemberChangeAuthority(_ => Task.FromResult(false), (_, _) => Task.FromResult(true));
+        var membersManagerOnly = MemberChangeAuthority.Unrestricted with { MayTakeLevelAsync = (level, _) => Task.FromResult(level != held) };
 
         var refusal = await Assert.ThrowsAsync<ForbiddenException>(() => _sut.UpdateMemberAsync(1, 10,
-            new UpdateOrganizationMemberRequest { Role = OrganizationRole.Maintainer }, membersManagerOnly, ct));
+            new UpdateOrganizationMemberRequest { Role = OrganizationRole.Member }, membersManagerOnly, ct));
 
-        Assert.Equal(OrganizationErrorCodes.OwnerLevelNeedsFullAdministration, refusal.Code);
-        Assert.Equal(OrganizationRole.Owner, member.Role);
+        Assert.Equal(code, refusal.Code);
+        Assert.Equal(held, member.Role);
+        await _repo.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData(OrganizationRole.Owner, OrganizationErrorCodes.OwnerLevelNeedsFullAdministration)]
+    [InlineData(OrganizationRole.Maintainer, OrganizationErrorCodes.RoleRightsNotHeld)]
+    public async Task UpdateMemberAsync_LevelGivingMoreThanTheCallerMayGive_IsRefusedAndNothingIsSaved(OrganizationRole level, string code)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var member = new OrganizationMember
+        {
+            Id = 10,
+            UserId = 5,
+            Role = OrganizationRole.Member,
+            User = new User { Id = 5, Username = "alice", Email = "a@b.c" }
+        };
+        _repo.GetMemberWithUserByIdAsync(10, 1, Arg.Any<CancellationToken>()).Returns(member);
+        var authority = MemberChangeAuthority.Unrestricted with
+        {
+            MayGiveLevelToAsync = (userId, given, _) => Task.FromResult(userId != 5 || given != level)
+        };
+
+        var refusal = await Assert.ThrowsAsync<ForbiddenException>(() => _sut.UpdateMemberAsync(1, 10,
+            new UpdateOrganizationMemberRequest { Role = level }, authority, ct));
+
+        Assert.Equal(code, refusal.Code);
+        Assert.Equal(OrganizationRole.Member, member.Role);
         await _repo.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
@@ -532,7 +561,7 @@ public class OrganizationServiceTests
             Role = OrganizationRole.Member,
             User = new User { Id = 5, Username = "alice", Email = "a@b.c" }
         });
-        var lacksTheMembersRights = new MemberChangeAuthority(_ => Task.FromResult(false), (_, _) => Task.FromResult(false));
+        var lacksTheMembersRights = MemberChangeAuthority.Unrestricted with { MayTakeRolesOfAsync = (_, _) => Task.FromResult(false) };
 
         var refusal = await Assert.ThrowsAsync<ForbiddenException>(() => _sut.RemoveMemberAsync(1, 10, lacksTheMembersRights, ct));
 

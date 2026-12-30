@@ -10,6 +10,7 @@ public class GitController(IGitService gitService, IResourceAuthorizationService
     // Git connections.
 
     [HttpGet("connections")]
+    [NotOrganizationScoped("The connections of one project named in the request, answered by the rights on it.")]
     public async Task<ActionResult<List<GitConnectionDto>>> GetConnections([FromQuery] int projectId, CancellationToken ct)
     {
         if (!await authz.HasPermissionAsync(User, ResourceType.Project, projectId, Permission.Read, ct))

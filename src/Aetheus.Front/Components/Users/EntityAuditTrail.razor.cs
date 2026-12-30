@@ -6,7 +6,7 @@ public partial class EntityAuditTrail
     [Inject] private ApiClient Api { get; set; } = default!;
     [Inject] private TimeProvider Clock { get; set; } = default!;
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
 
     [Parameter, EditorRequired] public string EntityType { get; set; } = string.Empty;
     [Parameter, EditorRequired] public int EntityId { get; set; }
@@ -66,12 +66,12 @@ public partial class EntityAuditTrail
     private Task ShowDetailsAsync(AuditLogDto log) =>
         Dialog.OpenAsync<Aetheus.Front.Components.Audit.AuditDetailDialog>(L["AuditEntryDetail"],
             new Dictionary<string, object?> { ["Log"] = log },
-            new OmniDialogOptions
+            new LyraDialogOptions
             {
                 Width = "700px",
                 CloseDialogOnOverlayClick = true,
                 AutoFocusFirstElement = false
             });
 
-    private static OmniTone GetActionBadge(string action) => Audit.AuditActionPresentation.Badge(action);
+    private static LyraTone GetActionBadge(string action) => Audit.AuditActionPresentation.Badge(action);
 }

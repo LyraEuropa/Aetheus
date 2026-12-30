@@ -2,19 +2,19 @@
 @namespace Aetheus.Front.Components.Shared
 @* Show the full notification text with its correlation identifier so the corresponding logs can be
    found. *@
-<OmniStack Gap="OmniSpacing.Medium">
+<LyraStack Gap="LyraSpacing.Medium">
     <div class="notification-detail-text">@Detail</div>
     @if (!string.IsNullOrWhiteSpace(CorrelationId))
     {
-        <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="omni-u-text-muted omni-u-m-0">
+        <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted" Class="lyra-u-text-muted lyra-u-m-0">
             @L["CorrelationId"] : <code>@CorrelationId</code>
-        </OmniText>
+        </LyraText>
     }
     @if (_copied is { } copied)
     {
-        <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="omni-u-m-0" data-testid="notification-copy-result">@(copied ? L["Copied"] : L["CopyFailed"])</OmniText>
+        <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted" Class="lyra-u-m-0" data-testid="notification-copy-result">@(copied ? L["Copied"] : L["CopyFailed"])</LyraText>
     }
     <DialogFooter OnCancel="@(() => Dialog.Close())" CancelText="@L["Close"]">
-        <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@CopyAsync" title="@L["Copy"]" Label="@L["Copy"]"><Icon><OmniIcon Name="OmniIconName.Copy" /></Icon></OmniButton>
+        <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@CopyAsync" title="@L["Copy"]" Label="@L["Copy"]"><Icon><LyraIcon Name="LyraIconName.Copy" /></Icon></LyraButton>
     </DialogFooter>
-</OmniStack>
+</LyraStack>

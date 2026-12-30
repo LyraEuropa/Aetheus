@@ -92,7 +92,8 @@ internal static class PipelineAnalysisGateOrderingValidator
         stage.Artifacts.Count > 0
         || stage.Steps.Any(step => step.Type is not null && ProtectedStepTypes.Contains(step.Type));
 
-    private static bool IsAncestor(
+    /// <summary>Whether the first stage is one the second depends on, directly or through others.</summary>
+    internal static bool IsAncestor(
         string ancestorName,
         string descendantName,
         IReadOnlyDictionary<string, PipelineStageDefinition> stageMap)

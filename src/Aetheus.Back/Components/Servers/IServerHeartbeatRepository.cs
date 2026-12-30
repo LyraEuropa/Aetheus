@@ -17,6 +17,10 @@ namespace Aetheus.Back.Components.Servers;
 /// </summary>
 public interface IServerHeartbeatRepository
 {
+    /// <summary>Stages on the server's reboot schedule what a new process of its agent says of its host, when an earlier one took
+    /// the order of its last occurrence (<see cref="RebootOrderEnds.TryRecordRestart"/>).</summary>
+    Task SettleScheduledRebootAsync(
+        int serverId, HostRebootVerdict hostRebooted, string? agentSessionId, DateTime reportedAtUtc, CancellationToken ct = default);
     Task ReplaceServicesAsync(int serverId, List<ServiceInfo> services, CancellationToken ct = default);
     Task ReplaceDockerContainersAsync(int serverId, List<DockerContainer> containers, CancellationToken ct = default);
     /// <summary>Refreshes, in place and only where a value differs, the fields of the stored containers that move

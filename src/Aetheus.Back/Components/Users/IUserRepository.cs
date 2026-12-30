@@ -41,7 +41,7 @@ public interface IUserRepository
     /// <summary>Finds a single role by id (for the role-assignment endpoints); null if missing.</summary>
     Task<Role?> FindRoleAsync(int roleId, CancellationToken ct = default);
 
-    Task<List<string>> GetAllRoleNamesAsync(CancellationToken ct = default);
+    Task<List<string>> GetAllRoleNamesAsync(CancellationToken ct = default, int? organizationId = null);
 
     /// <summary>
     /// Marks every active personal access token of the user revoked, saved by the next

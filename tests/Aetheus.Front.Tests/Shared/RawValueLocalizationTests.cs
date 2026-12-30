@@ -66,7 +66,7 @@ public sealed class RawValueLocalizationTests : BunitContext
             new PreflightCheckDto { Kind = "a-kind-a-newer-back-adds", Subject = "x", Satisfied = true }
         ]));
 
-        var badges = cut.FindAll(".run-preflight-check .omni-badge").Select(badge => badge.TextContent.Trim()).ToList();
+        var badges = cut.FindAll(".run-preflight-check .lyra-badge").Select(badge => badge.TextContent.Trim()).ToList();
         Assert.Equal(2, badges.Count);
         Assert.DoesNotContain("runner", badges, StringComparer.Ordinal);
         Assert.Contains("a-kind-a-newer-back-adds", badges);

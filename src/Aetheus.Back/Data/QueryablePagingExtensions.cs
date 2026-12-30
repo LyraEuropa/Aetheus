@@ -18,11 +18,17 @@ public static class QueryablePagingExtensions
     /// <param name="page">The 1-based page that was read.</param>
     /// <param name="pageSize">The size the page was cut with.</param>
     /// <param name="rowsRead">How many rows the page held.</param>
-    public static async Task<int> CountGivenPageAsync<T>(
-        this IQueryable<T> filtered, int page, int pageSize, int rowsRead, CancellationToken ct)
+    public static Task<int> CountGivenPageAsync<T>(
+        this IQueryable<T> filtered, int page, int pageSize, int rowsRead, CancellationToken ct) =>
+        TotalGivenPageAsync(page, pageSize, rowsRead, filtered.CountAsync, ct);
+
+    /// <summary>The same for a list whose rows are counted by another query than the one that reads its page:
+    /// <paramref name="count"/> runs only when the page does not prove the total.</summary>
+    public static async Task<int> TotalGivenPageAsync(
+        int page, int pageSize, int rowsRead, Func<CancellationToken, Task<int>> count, CancellationToken ct)
     {
         if (rowsRead < pageSize && (rowsRead > 0 || page == 1))
             return (page - 1) * pageSize + rowsRead;
-        return await filtered.CountAsync(ct).ConfigureAwait(false);
+        return await count(ct).ConfigureAwait(false);
     }
 }

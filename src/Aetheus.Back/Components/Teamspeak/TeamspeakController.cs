@@ -173,9 +173,9 @@ public class TeamspeakController(ITeamspeakService teamspeakService, IResourceAu
     }
 
     // ===== Tier 2/3 - item #9 advanced ops =====
-    // Read-only ones (clientinfo, list groups/tokens/complaints, serverinfo) gated by Read.
-    // Mutating ones (graceful-restart, snapshot, group add/del, token add/del, complaint del)
-    // gated by Write. Snapshot deploy adds a name-confirmation guard inside the service.
+    // Read-only ones (clientinfo, list groups/complaints, serverinfo) gated by Read.
+    // Mutating ones (graceful-restart, snapshot, group add/del, complaint del) gated by Write.
+    // Every token operation and the snapshot deploy (name-confirmation guard inside the service) take Admin.
 
     [HttpPost("clientinfo")]
     public async Task<IActionResult> GetClientInfo(int serverId, [FromBody] TeamspeakClientInfoRequest request, CancellationToken ct)
@@ -241,6 +241,15 @@ public class TeamspeakController(ITeamspeakService teamspeakService, IResourceAu
         if (!await authz.HasPermissionAsync(User, ResourceType.Server, serverId, Permission.Admin, ct)) return Forbid();
         await teamspeakService.ListTokensAsync(serverId, ct);
         return Ok();
+    }
+
+    /// <summary>The privilege keys a finished token command answered with: its log shows them masked.</summary>
+    [HttpGet("tokens/result/{taskId:int}")]
+    public async Task<ActionResult<List<TaskLogDto>>> GetTokenResult(int serverId, int taskId, CancellationToken ct)
+    {
+        if (!await authz.HasPermissionAsync(User, ResourceType.Server, serverId, Permission.Admin, ct)) return Forbid();
+        var lines = await teamspeakService.GetTokenResultAsync(serverId, taskId, ct);
+        return lines is null ? NotFound() : Ok(lines);
     }
 
     [HttpPost("tokens")]

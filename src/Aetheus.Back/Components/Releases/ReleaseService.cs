@@ -560,10 +560,11 @@ public class ReleaseService(
             ? "Rollback pipeline completed without a successful deployment task."
             : "Rollback pipeline failed before the deployment health gate succeeded.";
 
-    /// <summary>A release that is NOT recorded as deployed may be built from a Rejected source run: that
-    /// run executed every control to the end and sealed what it found (recette R1-80), so the candidate
+    /// <summary>A release that is NOT recorded as deployed may be built from a source run whose result is refused
+    /// (PIPE-28; Rejected for a run ended before it): that
+    /// run executed every control to the end and sealed what it found, so the candidate
     /// is published undeployed with its bad verdict, and aetheus-deploy-prod refuses it on the seal. A
-    /// release recorded as deployed keeps the strict rule: its artifacts must come from a Success run.</summary>
+    /// release recorded as deployed keeps the strict rule: its artifacts must come from a clean Success run.</summary>
     private async Task<IReadOnlyList<PipelineArtifact>> ValidateArtifactSourceRunAsync(
         int projectId, int artifactPipelineRunId, string? commitHash, bool deployed, CancellationToken ct)
     {
@@ -575,7 +576,8 @@ public class ReleaseService(
         var sourceProjectId = sourceRun?.Pipeline is null
             ? null
             : await pipelineRepo.GetPipelineProjectIdAsync(sourceRun.Pipeline, ct).ConfigureAwait(false);
-        var sourceCompleted = sourceRun is { Status: PipelineStatus.Success }
+        var sourceCompleted = sourceRun is { Status: PipelineStatus.Success, ResultRefused: false }
+            || (!deployed && sourceRun is { Status: PipelineStatus.Success })
             || (!deployed && sourceRun is { Status: PipelineStatus.Rejected });
         if (sourceRun is null
             || sourceProjectId != projectId
@@ -638,6 +640,7 @@ public class ReleaseService(
         AssuranceGrade = r.AssuranceGrade,
         Deployable = r.Deployable,
         BlockingTestCount = r.BlockingTestCount,
+        AssuranceReasons = AnalysisGradeReasonsJson.Parse(r.AssuranceReasonsJson),
         RepositoryUrl = r.Project?.RepositoryUrl,
         Artifacts = r.Artifacts.Select(GitGraphMapper.ToLink).ToList(),
         Commits = r.Commits.Select(GitGraphMapper.ToLink).ToList(),

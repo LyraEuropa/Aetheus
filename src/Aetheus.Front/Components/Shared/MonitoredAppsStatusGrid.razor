@@ -6,37 +6,37 @@
 @* Pass page-owned loading through Busy so the table keeps its headers and existing rows while data
    loads instead of announcing an empty result prematurely. *@
 <div class="aetheus-grid-host">
-<OmniDataGrid @ref="_grid" ExportTitle="@ExportContext.Title(L["MonitoredApps"])" ExportFields="@ExportContext.Fields()" Items="@_rows" TItem="MonitoredAppStatusDto" KeyOf="@(row => row.Id)" NewRowHighlight="@NewRowHighlight"
+<LyraDataGrid @ref="_grid" ExportTitle="@ExportContext.Title(L["MonitoredApps"])" ExportFields="@ExportContext.Fields()" Items="@_rows" TItem="MonitoredAppStatusDto" KeyOf="@(row => row.Id)" NewRowHighlight="@NewRowHighlight"
     ShowLoadingBar="true" Busy="@IsLoading"
     EmptyText="@L["NoMonitoredApps"].Value" OnRowClick="@(args => Nav.NavigateTo(AppHref(args.Item)))"
-    Class="dashboard-clickable-grid" ScrollMode="OmniDataGridScrollMode.Virtual" VirtualizationOverscanCount="3" MaxHeight="@(Large ? null : AetheusGrid.ScrollMaxHeight)" FillAvailableHeight="@Large">
+    Class="dashboard-clickable-grid" ScrollMode="LyraDataGridScrollMode.Virtual" VirtualizationOverscanCount="3" MaxHeight="@(Large ? null : AetheusGrid.ScrollMaxHeight)" FillAvailableHeight="@Large">
     <EmptyContent>
         <EmptyState Icon="monitor_heart" Title="@L["NoMonitoredApps"]" />
     </EmptyContent>
     <Columns>
-        <OmniDataGridColumn Class="omni-data-grid__cell--text" Frozen="true" TItem="MonitoredAppStatusDto" Property="Name" Title="@L["Name"]" Filterable="true">
+        <LyraDataGridColumn Class="lyra-data-grid__cell--text" Frozen="true" TItem="MonitoredAppStatusDto" Property="Name" Title="@L["Name"]" Filterable="true">
             <Template Context="app">
                 <span @onclick:stopPropagation="true" @onkeydown:stopPropagation="true">
-                    <OmniLink Href="@AppHref(app)">@app.Name</OmniLink>
+                    <LyraLink Href="@AppHref(app)">@app.Name</LyraLink>
                 </span>
             </Template>
-        </OmniDataGridColumn>
-        <OmniDataGridColumn TItem="MonitoredAppStatusDto" Property="CurrentStatus" Title="@L["Status"]" Width="9rem" Filterable="true" FilterType="OmniDataGridColumnFilterType.MultiSelect" FormatFilterValue="@StatusText">
+        </LyraDataGridColumn>
+        <LyraDataGridColumn TItem="MonitoredAppStatusDto" Property="CurrentStatus" Title="@L["Status"]" Width="9rem" Filterable="true" FilterType="LyraDataGridColumnFilterType.MultiSelect" FormatFilterValue="@StatusText">
             <Template Context="app">
-                <OmniBadge Icon="@(BadgeIcon.ForState(HealthBadge(app.CurrentStatus)))" Fill="OmniFill.Solid" Tone="@HealthBadge(app.CurrentStatus)">@L[$"AppHealth{app.CurrentStatus}"]</OmniBadge>
+                <LyraBadge Icon="@(BadgeIcon.ForState(HealthBadge(app.CurrentStatus)))" Fill="LyraFill.Solid" Tone="@HealthBadge(app.CurrentStatus)">@L[$"AppHealth{app.CurrentStatus}"]</LyraBadge>
             </Template>
-        </OmniDataGridColumn>
-        <OmniDataGridColumn TItem="MonitoredAppStatusDto" Property="OnlineVisitorCount" Title="@L["CurrentVisitors"]" Width="11rem"
-            Filterable="true" FilterType="OmniDataGridColumnFilterType.Number" FilterOperators="@GridFilterText.NumberOperators"
+        </LyraDataGridColumn>
+        <LyraDataGridColumn TItem="MonitoredAppStatusDto" Property="OnlineVisitorCount" Title="@L["CurrentVisitors"]" Width="11rem"
+            Filterable="true" FilterType="LyraDataGridColumnFilterType.Number" FilterOperators="@GridFilterText.NumberOperators"
             Visible="@(Applications?.Any(app => app.OnlineVisitorState != OnlineAudienceState.Unavailable) == true)">
             <Template Context="app">
                 <OnlineAudienceValue Count="@app.OnlineVisitorCount" State="@app.OnlineVisitorState" LastEventAt="@app.OnlineVisitorLastEventAt" ShowHelp="false" />
             </Template>
-        </OmniDataGridColumn>
-        <OmniDataGridColumn TItem="MonitoredAppStatusDto" Property="ProjectName" Title="@L["Project"]" Filterable="true" FilterType="OmniDataGridColumnFilterType.MultiSelect" FilterSearchable="true" >
+        </LyraDataGridColumn>
+        <LyraDataGridColumn TItem="MonitoredAppStatusDto" Property="ProjectName" Title="@L["Project"]" Filterable="true" FilterType="LyraDataGridColumnFilterType.MultiSelect" FilterSearchable="true" >
             <Template Context="app"><EntityNameLink Kind="EntityNameKind.Project" Id="app.ProjectId" Name="@app.ProjectName" /></Template>
-        </OmniDataGridColumn>
-        <OmniDataGridColumn TItem="MonitoredAppStatusDto" Property="LastStatusChangeAt" Title="@L["Since"]" FormatString="{0:g}" Width="10rem" Filterable="true" FilterType="OmniDataGridColumnFilterType.DateRange" FilterIncludesTime="true" />
+        </LyraDataGridColumn>
+        <LyraDataGridColumn TItem="MonitoredAppStatusDto" Property="LastStatusChangeAt" Title="@L["Since"]" FormatString="{0:g}" Width="10rem" Filterable="true" FilterType="LyraDataGridColumnFilterType.DateRange" FilterIncludesTime="true" />
     </Columns>
-</OmniDataGrid>
+</LyraDataGrid>
 </div>

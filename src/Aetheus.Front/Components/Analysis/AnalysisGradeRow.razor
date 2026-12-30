@@ -1,14 +1,14 @@
 @* SPDX-License-Identifier: EUPL-1.2 *@
-@* R-16: one line of the grade block, no accordion: label with the OE help mark that carries everything the
+@* R-16: one line of the grade block, no accordion: label with the LE help mark that carries everything the
    line can say (criterion, thresholds, measured value, evaluation date, cause), value and grade on a single
    line. The muted hints stay visible under the label. *@
 <div class="@($"analysis-grade-row analysis-grade-row--{Kind}")" data-testid="@TestId">
     <div class="analysis-grade-row-title">
         <span class="analysis-grade-row-heading">
             <span class="analysis-grade-measure-label @(Limiting ? "analysis-grade-domain-limiting" : null)">@Label</span>
-            <OmniTooltip Class="analysis-grade-row-help" Text="@Help" Focusable="true" MaxWidth="OmniTooltipWidth.Wide" CompactLength="0">
-                <span role="img" aria-label="@L["Help"]" data-testid="grade-row-help"><OmniIcon Name="OmniIconName.Question" Class="omni-u-text-muted" aria-hidden="true" /></span>
-            </OmniTooltip>
+            <LyraTooltip Class="analysis-grade-row-help" Text="@Help" Focusable="true" MaxWidth="LyraTooltipWidth.Wide" CompactLength="0">
+                <span role="img" aria-label="@L["Help"]" data-testid="grade-row-help"><LyraIcon Name="LyraIconName.Question" Class="lyra-u-text-muted" aria-hidden="true" /></span>
+            </LyraTooltip>
         </span>
         @Hints
     </div>

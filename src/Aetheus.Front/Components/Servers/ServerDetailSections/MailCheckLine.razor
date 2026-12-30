@@ -1,12 +1,12 @@
 @* SPDX-License-Identifier: EUPL-1.2 *@
 @* One checked line of the mail page, green when it passes, red when it does not, grey while it has
    not been checked yet. The detail wraps on a narrow screen. *@
-<OmniStack Orientation="OmniOrientation.Horizontal" Wrap="true" Align="OmniAlignment.Center" Gap="OmniSpacing.Small"
+<LyraStack Orientation="LyraOrientation.Horizontal" Wrap="true" Align="LyraAlignment.Center" Gap="LyraSpacing.Small"
            Class="@($"mail-check-line {Class}".TrimEnd())" data-state="@State">
-    <OmniBadge Icon="@(BadgeIcon.For(Tone))" Fill="OmniFill.Solid" Tone="@Tone">@BadgeText</OmniBadge>
-    <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-m-0">@Label</OmniText>
+    <LyraBadge Icon="@(BadgeIcon.For(Tone))" Fill="LyraFill.Solid" Tone="@Tone">@BadgeText</LyraBadge>
+    <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-m-0">@Label</LyraText>
     @if (!string.IsNullOrEmpty(Detail))
     {
-        <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="omni-u-m-0 mail-check-detail">@Detail</OmniText>
+        <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted" Class="lyra-u-m-0 mail-check-detail">@Detail</LyraText>
     }
-</OmniStack>
+</LyraStack>

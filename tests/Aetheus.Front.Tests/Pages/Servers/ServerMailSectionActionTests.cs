@@ -21,7 +21,7 @@ public sealed class ServerMailSectionActionTests : BunitContext
     {
         _handler = BunitTestHelper.RegisterServices(this);
         BunitTestHelper.UseImmediateDialogs(this);
-        _dialog = (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+        _dialog = (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
     }
 
     private void StubReads()
@@ -176,7 +176,7 @@ public sealed class ServerMailSectionActionTests : BunitContext
 
         cut.WaitForAssertion(() => Assert.Contains("admin@example.com", cut.Markup, StringComparison.Ordinal));
         var row = cut.Find("button[title='MailboxOpen']").ParentElement!;
-        var standalone = row.QuerySelectorAll("button:not(.omni-menu__item):not(.omni-overflow-menu__trigger)")
+        var standalone = row.QuerySelectorAll("button:not(.lyra-menu__item):not(.lyra-overflow-menu__trigger)")
             .Select(b => b.GetAttribute("title")).ToList();
         Assert.Equal(["MailboxOpen"], standalone);
         Assert.NotNull(cut.FindMenuItem("Delete"));

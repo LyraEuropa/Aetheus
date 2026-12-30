@@ -27,8 +27,8 @@ public class GitCommitGraphTests : BunitContext
 
         Assert.NotEmpty(cut.FindAll("svg"));
         // The graph's own drawing: the icon of a branch badge (R-59) is an svg too, with its own paths.
-        Assert.Equal(3, cut.FindAll("circle").Count(shape => shape.Closest(".omni-badge") is null));
-        var edges = cut.FindAll("path").Where(shape => shape.Closest(".omni-badge") is null).ToList();
+        Assert.Equal(3, cut.FindAll("circle").Count(shape => shape.Closest(".lyra-badge") is null));
+        var edges = cut.FindAll("path").Where(shape => shape.Closest(".lyra-badge") is null).ToList();
         Assert.Equal(3, edges.Count);
         Assert.Contains(edges, edge => edge.GetAttribute("d")!.Contains('C'));
         Assert.Contains("main", cut.Markup);

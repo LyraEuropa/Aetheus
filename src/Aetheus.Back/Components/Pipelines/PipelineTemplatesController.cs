@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: EUPL-1.2
+using System.ComponentModel.DataAnnotations;
 
 namespace Aetheus.Back.Components.Pipelines;
 
@@ -117,20 +118,21 @@ public class PipelineTemplatesController(
     }
 
     [HttpPost("import")]
-    public async Task<ActionResult<PipelineTemplateDto>> ImportTemplate(IFormFile file, CancellationToken ct)
+    public async Task<ActionResult<PipelineTemplateDto>> ImportTemplate(
+        IFormFile file, CancellationToken ct, [FromQuery, Range(1, int.MaxValue)] int? organizationId = null)
     {
         if (!await HasPermissionAsync(null, Permission.Write, ct)) return Forbid();
-        var (allowed, organizationId) = await ResolveCreationOrganizationAsync(null, ct);
+        var (allowed, targetId) = await ResolveCreationOrganizationAsync(organizationId, ct);
         if (!allowed) return Forbid();
         if (file.Length == 0 || file.Length > 1_048_576) return BadRequest(new ApiError { Message = "File is empty or exceeds 1 Mo." });
 
         using var reader = new StreamReader(file.OpenReadStream());
         var yaml = await reader.ReadToEndAsync(ct);
         if (PipelineTemplateService.ReadImportedTemplateName(yaml).Name is { } importedName
-            && !await MayHoldNameAsync(importedName, organizationId, ct))
+            && !await MayHoldNameAsync(importedName, targetId, ct))
             return Forbid();
 
-        var template = await templateService.ImportTemplateAsync(yaml, ct, organizationId);
+        var template = await templateService.ImportTemplateAsync(yaml, ct, targetId);
         if (template is null) return BadRequest(new ApiError { Message = "Invalid YAML pipeline definition." });
         return CreatedAtAction(nameof(GetTemplate), new { id = template.Id }, template);
     }
@@ -171,21 +173,15 @@ public class PipelineTemplatesController(
 
     /// <summary>A catalog name (any case) created in the platform organization would be resolved by
     /// every organization as the shared template: a site Admin's decision.</summary>
-    private async Task<bool> MayHoldNameAsync(string name, int? organizationId, CancellationToken ct) =>
+    private async Task<bool> MayHoldNameAsync(string name, int organizationId, CancellationToken ct) =>
         User.IsInRole("Admin")
-        || organizationId is not { } resolved
-        || !await templateService.IsSharedCatalogNameAsync(name, resolved, ct);
+        || !await templateService.IsSharedCatalogNameAsync(name, organizationId, ct);
 
-    private async Task<(bool Allowed, int? OrganizationId)> ResolveCreationOrganizationAsync(
+    private async Task<(bool Allowed, int OrganizationId)> ResolveCreationOrganizationAsync(
         int? organizationId, CancellationToken ct)
     {
-        if (User.IsInRole("Admin")) return (true, organizationId);
-        // ADR-059: a template goes only to an organization whose role grants template Write.
-        var organizationIds = await authz.GetOrganizationIdsWithPermissionAsync(
-            User, ResourceType.PipelineTemplate, Permission.Write, ct);
-        var resolved = organizationId ?? organizationIds.FirstOrDefault();
-        return resolved > 0 && organizationIds.Contains(resolved)
-            ? (true, resolved)
-            : (false, null);
+        // ADR-059, ORG25-2: the organization named, else the one chosen for the site, whose role grants template Write.
+        var resolved = await authz.RequireCreationOrganizationAsync(User, ResourceType.PipelineTemplate, organizationId, ct);
+        return (await authz.CanCreateInOrganizationAsync(User, ResourceType.PipelineTemplate, resolved, ct), resolved);
     }
 }

@@ -14,7 +14,7 @@ namespace Aetheus.Agent.Core.Functions;
 /// trailing separator, before <c>WebApplicationFactory</c> builds its file providers from it.
 /// <para>
 /// Addition to the script, which refused them: a root shaped like a NuGet package's static web assets
-/// (<c>&lt;packages&gt;/&lt;id&gt;/&lt;version&gt;/staticwebassets/</c>, the OmniEurope.Blazor package
+/// (<c>&lt;packages&gt;/&lt;id&gt;/&lt;version&gt;/staticwebassets/</c>, the LyraEuropa.Blazor package
 /// since the backend references it) names the CI runner's package cache. It is rebased onto the same
 /// package in this host's cache, which must hold it (it is never created: a missing package is a
 /// restore defect, not an empty folder). Any other root is still refused.

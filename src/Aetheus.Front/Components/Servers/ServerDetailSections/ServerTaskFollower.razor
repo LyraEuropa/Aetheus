@@ -9,36 +9,36 @@
 @if (_state != ServerTaskFollowState.Idle)
 {
     var running = RunningCount;
-    <OmniAlert Severity="@Severity" Class="server-task-follower" aria-live="polite">
-        <Icon><OmniIcon Name="@Icon" /></Icon>
+    <LyraAlert Severity="@Severity" Class="server-task-follower" aria-live="polite">
+        <Icon><LyraIcon Name="@Icon" /></Icon>
         <ChildContent>
-            <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Small" Align="OmniAlignment.Center" Wrap="true">
+            <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.Small" Align="LyraAlignment.Center" Wrap="true">
                 @if (Progressing)
                 {
-                    <AetheusLoader Size="OmniControlSize.Small" Centered="false" Class="server-task-progress" />
+                    <AetheusLoader Size="LyraControlSize.Small" Centered="false" Class="server-task-progress" />
                 }
                 @if (running > 1)
                 {
-                    <OmniText Element="OmniTextElement.Strong" Class="server-task-count">@L["ServerTasksRunning", running]</OmniText>
+                    <LyraText Element="LyraTextElement.Strong" Class="server-task-count">@L["ServerTasksRunning", running]</LyraText>
                 }
                 else
                 {
-                    <OmniText Element="OmniTextElement.Strong">@_title</OmniText>
-                    <OmniText Element="OmniTextElement.Span">@L[StatusKey]</OmniText>
+                    <LyraText Element="LyraTextElement.Strong">@_title</LyraText>
+                    <LyraText Element="LyraTextElement.Span">@L[StatusKey]</LyraText>
                 }
                 @if (_group is { } group)
                 {
-                    <OmniText Element="OmniTextElement.Span" Class="server-task-group-progress">@L["ServerTaskGroupProgress", group.Finished, group.Count]</OmniText>
+                    <LyraText Element="LyraTextElement.Span" Class="server-task-group-progress">@L["ServerTaskGroupProgress", group.Finished, group.Count]</LyraText>
                 }
                 @if (_taskId is { } taskId && running <= 1)
                 {
-                    <OmniLink Href="@($"/tasks/{taskId}")">@L["ServerTaskOpen", taskId]</OmniLink>
+                    <LyraLink Href="@($"/tasks/{taskId}")">@L["ServerTaskOpen", taskId]</LyraLink>
                 }
-            </OmniStack>
+            </LyraStack>
             @if (!string.IsNullOrWhiteSpace(_cause))
             {
-                <OmniText Element="OmniTextElement.Paragraph" Class="task-output-error">@_cause</OmniText>
+                <LyraText Element="LyraTextElement.Paragraph" Class="task-output-error">@_cause</LyraText>
             }
         </ChildContent>
-    </OmniAlert>
+    </LyraAlert>
 }

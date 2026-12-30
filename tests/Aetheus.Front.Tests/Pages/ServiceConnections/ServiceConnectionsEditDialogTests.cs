@@ -2,8 +2,8 @@
 using Aetheus.Front.Components.ServiceConnections;
 using Aetheus.Front.Tests.TestDoubles;
 using Bunit;
+using LyraEuropa.Blazor.Components;
 using Microsoft.Extensions.DependencyInjection;
-using OmniEurope.Blazor.Components;
 
 namespace Aetheus.Front.Tests.Pages.ServiceConnections;
 
@@ -21,7 +21,7 @@ public sealed class ServiceConnectionsEditDialogTests : BunitContext
     {
         _handler = BunitTestHelper.RegisterServices(this, isAdmin: true);
         BunitTestHelper.UseImmediateDialogs(this);
-        _dialog = (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+        _dialog = (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
         _handler.SetJsonResponse("api/service-connections", new PaginatedResult<ServiceConnectionDto>
         {
             Items = [new ServiceConnectionDto { Id = 1, Name = "GitHub prod", Type = ServiceConnectionType.GitHub, Url = "https://github.com" }],
@@ -85,7 +85,7 @@ public sealed class ServiceConnectionsEditDialogTests : BunitContext
         cut.WaitForAssertion(() => Assert.Contains("GitLab dev", cut.Markup, StringComparison.Ordinal));
         Assert.False(GridOf(cut).BackgroundRefresh.IsCompleted);
         Assert.Contains("GitHub prod", cut.Markup, StringComparison.Ordinal);
-        Assert.Empty(cut.FindAll("thead > tr.omni-data-grid__progress .omni-loading-bar"));
+        Assert.Empty(cut.FindAll("thead > tr.lyra-data-grid__progress .lyra-loading-bar"));
 
         gate.SetResult(new PaginatedResult<ServiceConnectionDto>
         {

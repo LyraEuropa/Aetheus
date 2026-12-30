@@ -110,7 +110,7 @@ public class PollingServiceTests
     [Fact]
     public async Task TryPollOnceAsync_UnreachableControlPlane_NoWarning_ButAServerErrorStillWarns()
     {
-        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<IReadOnlyCollection<int>>(), Arg.Any<CancellationToken>())
             .Returns(
                 Task.FromException<List<PendingTaskDto>>(new HttpRequestException(HttpRequestError.ConnectionError, "actively refused (localhost:5401)")),
                 Task.FromException<List<PendingTaskDto>>(new HttpRequestException("HTTP 500 Internal Server Error - POST /api/tasks/claim: boom", null, System.Net.HttpStatusCode.InternalServerError)));
@@ -128,13 +128,13 @@ public class PollingServiceTests
     [Fact]
     public async Task PollOnceAsync_PollsForTasksWhenEnrolled()
     {
-        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<IReadOnlyCollection<int>>(), Arg.Any<CancellationToken>())
             .Returns(new List<PendingTaskDto>());
 
         var service = CreateService();
         await PollAndDrainAsync(service);
 
-        await _apiClientMock.Received(1).GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
+        await _apiClientMock.Received(1).GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<IReadOnlyCollection<int>>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -145,7 +145,7 @@ public class PollingServiceTests
         health.MarkPollingSuccess();
         var previousSuccess = health.LastPollingSuccessAt;
         time.Advance(TimeSpan.FromMinutes(1));
-        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<IReadOnlyCollection<int>>(), Arg.Any<CancellationToken>())
             .ThrowsAsync(new HttpRequestException("Connection refused"));
         var service = CreateService(runtimeHealth: health, timeProvider: time);
 
@@ -162,7 +162,7 @@ public class PollingServiceTests
         var health = new AgentRuntimeHealth(time);
         health.MarkPollingSuccess();
         time.Advance(TimeSpan.FromMinutes(1));
-        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<IReadOnlyCollection<int>>(), Arg.Any<CancellationToken>())
             .Returns(new List<PendingTaskDto>());
         var service = CreateService(runtimeHealth: health, timeProvider: time);
 
@@ -188,7 +188,7 @@ public class PollingServiceTests
         // interval.
         var time = new FakeTimeProvider(new DateTimeOffset(2026, 9, 12, 8, 0, 0, TimeSpan.Zero));
         var gate = new TaskCompletionSource();
-        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<IReadOnlyCollection<int>>(), Arg.Any<CancellationToken>())
             .Returns([new PendingTaskDto { Id = 7, Name = "stage", Command = "echo", Executor = ExecutorType.Shell }], new List<PendingTaskDto>());
         _executorMock.ExecuteAsync(Arg.Any<string>(), Arg.Any<Dictionary<string, string>>(), Arg.Any<int>(),
                 Arg.Any<Func<string, TaskLogLevel, Task>>(), Arg.Any<CancellationToken>())
@@ -213,7 +213,7 @@ public class PollingServiceTests
         var time = new FakeTimeProvider(new DateTimeOffset(2026, 10, 23, 20, 20, 0, TimeSpan.Zero));
         var health = new AgentRuntimeHealth(time);
         var gate = new TaskCompletionSource();
-        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<IReadOnlyCollection<int>>(), Arg.Any<CancellationToken>())
             .Returns(
                 [new PendingTaskDto { Id = 8, Name = "maintenance", Command = "echo", Executor = ExecutorType.Shell }],
                 [new PendingTaskDto { Id = 9, Name = "tests", Command = "echo", Executor = ExecutorType.Shell, PipelineRunId = 2869 }],
@@ -272,7 +272,7 @@ public class PollingServiceTests
             TimeoutSeconds = 30
         };
 
-        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<IReadOnlyCollection<int>>(), Arg.Any<CancellationToken>())
             .Returns(new List<PendingTaskDto> { pendingTask });
 
         _executorMock.ExecuteAsync(
@@ -316,7 +316,7 @@ public class PollingServiceTests
             },
             TimeoutSeconds = 30
         };
-        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<IReadOnlyCollection<int>>(), Arg.Any<CancellationToken>())
             .Returns([pendingTask]);
         _executorMock.ExecuteAsync(
                 "deploy --token 'runtime-secret'",
@@ -351,7 +351,7 @@ public class PollingServiceTests
             EnvironmentVariables = [],
             TimeoutSeconds = 30
         };
-        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<IReadOnlyCollection<int>>(), Arg.Any<CancellationToken>())
             .Returns([pendingTask]);
         _executorMock.ExecuteAsync(
                 pendingTask.Command, pendingTask.EnvironmentVariables, 30,
@@ -387,7 +387,7 @@ public class PollingServiceTests
             },
             TimeoutSeconds = 30
         };
-        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<IReadOnlyCollection<int>>(), Arg.Any<CancellationToken>())
             .Returns([pendingTask]);
         _executorMock.ExecuteAsync(
                 pendingTask.Command, pendingTask.EnvironmentVariables, 30,
@@ -402,6 +402,49 @@ public class PollingServiceTests
             false, Arg.Is<CancellationToken>(token => !token.CanBeCanceled));
         await maintenance.DidNotReceive().CompleteBuildAsync(
             Arg.Any<CancellationToken>(), Arg.Any<bool>());
+    }
+
+    // A29-4: a claim that cannot be handed back (409, control plane away) used to end the poll there, so the tasks
+    // claimed with it were neither started nor handed back and timed out on the control plane.
+    [Fact]
+    public async Task PollOnceAsync_WhenAClaimCannotBeHandedBack_StillStartsTheOtherTasksOfTheClaim()
+    {
+        var blocked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        PendingTaskDto Shell(int id, string command, int runId) => new()
+        {
+            Id = id,
+            Name = command,
+            Command = command,
+            Executor = ExecutorType.Shell,
+            PipelineRunId = runId,
+            EnvironmentVariables = [],
+            TimeoutSeconds = 30
+        };
+        _executorMock.ExecuteAsync(
+                Arg.Any<string>(), Arg.Any<Dictionary<string, string>>(), Arg.Any<int>(),
+                Arg.Any<Func<string, TaskLogLevel, Task>>(), Arg.Any<CancellationToken>())
+            .Returns(async call =>
+            {
+                if (call.Arg<string>() == "stopping") await blocked.Task;
+                return new ExecutorResult(0, false);
+            });
+        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<IReadOnlyCollection<int>>(), Arg.Any<CancellationToken>())
+            .Returns([Shell(81, "stopping", 7)], [Shell(82, "refused", 7), Shell(83, "other", 8)]);
+        _apiClientMock.ReleaseTaskAsync(82, Arg.Any<CancellationToken>())
+            .ThrowsAsync(new HttpRequestException("HTTP 409 Conflict", null, System.Net.HttpStatusCode.Conflict));
+        var service = CreateService();
+        await service.PollOnceAsync(TestContext.Current.CancellationToken);
+        // Task 81 is cancelled server-side but still stopping, so a task of its run is handed back.
+        await service._runningTasks[81].Cts.CancelAsync();
+
+        await service.TryPollOnceAsync(TestContext.Current.CancellationToken);
+
+        await _apiClientMock.Received(1).GetPendingTasksAsync(
+            1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Is<IReadOnlyCollection<int>>(held => held.SequenceEqual(new[] { 81 })), Arg.Any<CancellationToken>());
+        blocked.TrySetResult();
+        await service.DrainRunningTasksAsync();
+        await _apiClientMock.Received(1).ReleaseTaskAsync(82, Arg.Any<CancellationToken>());
+        await _apiClientMock.Received(1).StartTaskAsync(83, Arg.Any<CancellationToken>());
     }
 
     // The poll asks for as many tasks as it has free slots, but the local gate can already be
@@ -442,7 +485,7 @@ public class PollingServiceTests
                 Arg.Any<Func<string, TaskLogLevel, Task>>(), Arg.Any<CancellationToken>())
             .Returns(async _ => { await blocked.Task; return new ExecutorResult(0, false); });
         // One poll hands back both: the first takes the only slot, the second finds the gate closed.
-        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<IReadOnlyCollection<int>>(), Arg.Any<CancellationToken>())
             .Returns([occupying, stranded]);
         var service = CreateService(options: options);
 
@@ -477,7 +520,7 @@ public class PollingServiceTests
             EnvironmentVariables = [],
             TimeoutSeconds = 30
         };
-        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<IReadOnlyCollection<int>>(), Arg.Any<CancellationToken>())
             .Returns([pendingTask]);
 
         await PollAndDrainAsync(CreateService(dockerStorageMaintenance: maintenance));
@@ -491,6 +534,39 @@ public class PollingServiceTests
             Arg.Any<Func<string, TaskLogLevel, Task>>(), Arg.Any<CancellationToken>());
         await maintenance.DidNotReceive().ScheduleBuildCompletionAsync(
             Arg.Any<bool>(), Arg.Any<CancellationToken>());
+    }
+
+    // A29-4: a refused or lost hand-back used to start the task on the control plane and report it failed, although it never
+    // ran. The next poll does not name it among the held tasks, so the control plane queues it again.
+    [Fact]
+    public async Task PollOnceAsync_BuildLeaseStaysHeld_AndTheHandBackIsLost_NeitherStartsNorFailsTheTask()
+    {
+        var maintenance = Substitute.For<IDockerStorageMaintenance>();
+        maintenance.IsBuildCommand(Arg.Any<string>()).Returns(true);
+        maintenance.PrepareBuildAsync(
+                Arg.Any<IDictionary<string, string>>(), Arg.Any<CancellationToken>(), Arg.Any<bool>(), Arg.Any<TimeSpan?>())
+            .Returns(false);
+        _apiClientMock.ReleaseTaskAsync(46, Arg.Any<CancellationToken>())
+            .ThrowsAsync(new HttpRequestException("HTTP 409 Conflict", null, System.Net.HttpStatusCode.Conflict));
+        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<IReadOnlyCollection<int>>(), Arg.Any<CancellationToken>())
+            .Returns([new PendingTaskDto
+            {
+                Id = 46,
+                PipelineRunId = 13,
+                Name = "second-build",
+                Command = "docker buildx build --load .",
+                Executor = ExecutorType.Shell,
+                EnvironmentVariables = [],
+                TimeoutSeconds = 30
+            }]);
+        var service = CreateService(dockerStorageMaintenance: maintenance);
+
+        await PollAndDrainAsync(service);
+
+        await _apiClientMock.Received(1).ReleaseTaskAsync(46, Arg.Any<CancellationToken>());
+        await _apiClientMock.DidNotReceive().StartTaskAsync(46, Arg.Any<CancellationToken>());
+        await _apiClientMock.DidNotReceive().CompleteTaskAsync(46, Arg.Any<TaskResultDto>(), Arg.Any<CancellationToken>());
+        Assert.Empty(service._runningTasks);
     }
 
     // R-30: while a long build holds the single build lease, the poll asks the control plane to keep build-role
@@ -533,9 +609,9 @@ public class PollingServiceTests
             EnvironmentVariables = [],
             TimeoutSeconds = 60
         };
-        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), false, Arg.Any<CancellationToken>())
+        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), false, Arg.Any<IReadOnlyCollection<int>>(), Arg.Any<CancellationToken>())
             .Returns([longBuild]);
-        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), true, Arg.Any<CancellationToken>())
+        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), true, Arg.Any<IReadOnlyCollection<int>>(), Arg.Any<CancellationToken>())
             .Returns([shellStep]);
         var buildRunning = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var finishBuild = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -562,8 +638,8 @@ public class PollingServiceTests
 
         Received.InOrder(() =>
         {
-            _ = _apiClientMock.GetPendingTasksAsync(1, 2, false, Arg.Any<CancellationToken>());
-            _ = _apiClientMock.GetPendingTasksAsync(1, 1, true, Arg.Any<CancellationToken>());
+            _ = _apiClientMock.GetPendingTasksAsync(1, 2, false, Arg.Any<IReadOnlyCollection<int>>(), Arg.Any<CancellationToken>());
+            _ = _apiClientMock.GetPendingTasksAsync(1, 1, true, Arg.Any<IReadOnlyCollection<int>>(), Arg.Any<CancellationToken>());
         });
         await _apiClientMock.Received(1).StartTaskAsync(shellStep.Id, Arg.Any<CancellationToken>());
         await _executorMock.Received(1).ExecuteAsync(
@@ -612,7 +688,7 @@ public class PollingServiceTests
             },
             TimeoutSeconds = 120
         };
-        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<IReadOnlyCollection<int>>(), Arg.Any<CancellationToken>())
             .Returns([pendingTask]);
         _executorMock.ExecuteAsync(
                 pendingTask.Command, pendingTask.EnvironmentVariables, pendingTask.TimeoutSeconds,
@@ -654,7 +730,7 @@ public class PollingServiceTests
             EnvironmentVariables = [],
             TimeoutSeconds = 30
         };
-        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<IReadOnlyCollection<int>>(), Arg.Any<CancellationToken>())
             .Returns([pendingTask]);
 
         await PollAndDrainAsync(CreateService(dockerStorageMaintenance: maintenance));
@@ -688,7 +764,7 @@ public class PollingServiceTests
     {
         var maintenance = Substitute.For<IDockerStorageMaintenance>();
         maintenance.DeploymentOnly.Returns(true);
-        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<IReadOnlyCollection<int>>(), Arg.Any<CancellationToken>())
             .Returns([
                 new PendingTaskDto
                 {
@@ -723,7 +799,7 @@ public class PollingServiceTests
             Reason = "deployment-only refusal"
         };
         _refusalOutbox.ReadAllAsync(Arg.Any<CancellationToken>()).Returns([report]);
-        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<IReadOnlyCollection<int>>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         await CreateService().PollOnceAsync(TestContext.Current.CancellationToken);
@@ -752,7 +828,7 @@ public class PollingServiceTests
             },
             TimeoutSeconds = 30
         };
-        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<IReadOnlyCollection<int>>(), Arg.Any<CancellationToken>())
             .Returns([pendingTask]);
         _executorMock.ExecuteAsync(
                 pendingTask.Command, pendingTask.EnvironmentVariables, 30,
@@ -782,7 +858,7 @@ public class PollingServiceTests
             TimeoutSeconds = 30
         };
 
-        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<IReadOnlyCollection<int>>(), Arg.Any<CancellationToken>())
             .Returns(new List<PendingTaskDto> { pendingTask });
 
         _executorMock.ExecuteAsync(
@@ -825,7 +901,7 @@ public class PollingServiceTests
         _processRestarter.When(x => x.RestartAfterSelfUpdateAsync(Arg.Any<string>()))
             .Do(_ => Assert.True(completionObserved));
 
-        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<IReadOnlyCollection<int>>(), Arg.Any<CancellationToken>())
             .Returns([
                 new PendingTaskDto
                 {
@@ -858,7 +934,7 @@ public class PollingServiceTests
                 Arg.Any<Func<string, TaskLogLevel, Task>>(),
                 Arg.Any<CancellationToken>())
             .Returns(new ExecutorResult(1, false));
-        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<IReadOnlyCollection<int>>(), Arg.Any<CancellationToken>())
             .Returns([
                 new PendingTaskDto
                 {
@@ -883,7 +959,7 @@ public class PollingServiceTests
         var health = new AgentRuntimeHealth(TimeProvider.System);
         using var process = Process.GetCurrentProcess();
         using var activity = health.TrackProcess(process);
-        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<IReadOnlyCollection<int>>(), Arg.Any<CancellationToken>())
             .Returns([
                 new PendingTaskDto
                 {
@@ -924,7 +1000,7 @@ public class PollingServiceTests
             .Returns(new ExecutorResult(0, false));
         _apiClientMock.CompleteTaskAsync(122, Arg.Any<TaskResultDto>(), Arg.Any<CancellationToken>())
             .ThrowsAsync(new HttpRequestException("control plane unavailable"));
-        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<IReadOnlyCollection<int>>(), Arg.Any<CancellationToken>())
             .Returns([
                 new PendingTaskDto
                 {
@@ -944,7 +1020,7 @@ public class PollingServiceTests
     [Fact]
     public async Task PollOnceAsync_ApiFailure_DoesNotCorruptNextPoll()
     {
-        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<IReadOnlyCollection<int>>(), Arg.Any<CancellationToken>())
             .Returns(
                 _ => throw new HttpRequestException("Server unreachable"),
                 _ => new List<PendingTaskDto>());
@@ -956,7 +1032,7 @@ public class PollingServiceTests
         await Assert.ThrowsAsync<HttpRequestException>(() => service.PollOnceAsync(TestContext.Current.CancellationToken));
         await service.PollOnceAsync(TestContext.Current.CancellationToken);
 
-        await _apiClientMock.Received(2).GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
+        await _apiClientMock.Received(2).GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<IReadOnlyCollection<int>>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -972,7 +1048,7 @@ public class PollingServiceTests
             TimeoutSeconds = 30
         };
 
-        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<IReadOnlyCollection<int>>(), Arg.Any<CancellationToken>())
             .Returns(new List<PendingTaskDto> { pendingTask }, new List<PendingTaskDto>());
 
         _executorMock.ExecuteAsync(
@@ -994,7 +1070,7 @@ public class PollingServiceTests
         await service.PollOnceAsync(TestContext.Current.CancellationToken);
 
         await _apiClientMock.Received().CompleteTaskAsync(50, Arg.Any<TaskResultDto>(), Arg.Any<CancellationToken>());
-        await _apiClientMock.Received(2).GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
+        await _apiClientMock.Received(2).GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<IReadOnlyCollection<int>>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -1035,7 +1111,7 @@ public class PollingServiceTests
         await cts.CancelAsync();
         await service.StopAsync(TestContext.Current.CancellationToken);
 
-        await _apiClientMock.DidNotReceive().GetPendingTasksAsync(Arg.Any<int>(), Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
+        await _apiClientMock.DidNotReceive().GetPendingTasksAsync(Arg.Any<int>(), Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<IReadOnlyCollection<int>>(), Arg.Any<CancellationToken>());
     }
 
     private EnrollmentService CreateEnrolledEnrollmentService()
@@ -1065,7 +1141,7 @@ public class PollingServiceTests
             TimeoutSeconds = 30
         };
 
-        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<IReadOnlyCollection<int>>(), Arg.Any<CancellationToken>())
             .Returns(new List<PendingTaskDto> { pendingTask });
 
         var service = CreateService();
@@ -1091,7 +1167,7 @@ public class PollingServiceTests
             TimeoutSeconds = AgentRuntimeDefaults.MinimumTaskTimeoutSeconds
         };
 
-        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<IReadOnlyCollection<int>>(), Arg.Any<CancellationToken>())
             .Returns(new List<PendingTaskDto> { pendingTask });
 
         _executorMock.ExecuteAsync(
@@ -1131,7 +1207,7 @@ public class PollingServiceTests
             TimeoutSeconds = 30
         };
 
-        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<IReadOnlyCollection<int>>(), Arg.Any<CancellationToken>())
             .Returns(new List<PendingTaskDto> { pendingTask });
 
         var service = CreateService([operationExecutorMock]);
@@ -1173,7 +1249,7 @@ public class PollingServiceTests
             EnvironmentVariables = new Dictionary<string, string>(),
             TimeoutSeconds = 30
         };
-        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<IReadOnlyCollection<int>>(), Arg.Any<CancellationToken>())
             .Returns([pendingTask]);
         var service = CreateService([operationExecutor], containerExecutor: containerExecutor);
 
@@ -1225,7 +1301,7 @@ public class PollingServiceTests
                 EnvironmentVariables = new Dictionary<string, string> { ["WORKSPACE"] = "/w" },
                 TimeoutSeconds = 30
             };
-            _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+            _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<IReadOnlyCollection<int>>(), Arg.Any<CancellationToken>())
                 .Returns([pendingTask]);
             var service = CreateService([hostFunction], containerExecutor: containerExecutor);
 
@@ -1273,7 +1349,7 @@ public class PollingServiceTests
             EnvironmentVariables = [],
             TimeoutSeconds = 30
         };
-        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<IReadOnlyCollection<int>>(), Arg.Any<CancellationToken>())
             .Returns([pendingTask]);
         _executorMock.ExecuteAsync(
                 pendingTask.Command,
@@ -1323,7 +1399,7 @@ public class PollingServiceTests
             EnvironmentVariables = [],
             TimeoutSeconds = 30
         };
-        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<IReadOnlyCollection<int>>(), Arg.Any<CancellationToken>())
             .Returns([pendingTask]);
         _executorMock.ExecuteAsync(
                 pendingTask.Command,
@@ -1385,7 +1461,7 @@ public class PollingServiceTests
             },
             TimeoutSeconds = 30
         };
-        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<IReadOnlyCollection<int>>(), Arg.Any<CancellationToken>())
             .Returns([pendingTask]);
 
         await PollAndDrainAsync(CreateService([operation]));
@@ -1415,7 +1491,7 @@ public class PollingServiceTests
             TimeoutSeconds = 30
         };
 
-        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<IReadOnlyCollection<int>>(), Arg.Any<CancellationToken>())
             .Returns(new List<PendingTaskDto> { pendingTask });
 
         var service = CreateService();
@@ -1450,7 +1526,7 @@ public class PollingServiceTests
             TimeoutSeconds = 30
         };
 
-        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<IReadOnlyCollection<int>>(), Arg.Any<CancellationToken>())
             .Returns(new List<PendingTaskDto> { pendingTask });
 
         var health = new AgentRuntimeHealth(TimeProvider.System);
@@ -1481,7 +1557,7 @@ public class PollingServiceTests
                 Arg.Any<Func<string, TaskLogLevel, Task>>(),
                 Arg.Any<CancellationToken>())
             .Returns(new ExecutorResult(exitCode, false));
-        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<IReadOnlyCollection<int>>(), Arg.Any<CancellationToken>())
             .Returns(new List<PendingTaskDto>
             {
                 new()
@@ -1533,7 +1609,7 @@ public class PollingServiceTests
                 Arg.Any<Func<string, TaskLogLevel, Task>>(),
                 Arg.Any<CancellationToken>())
             .Returns(new ExecutorResult(exitCode, false));
-        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<IReadOnlyCollection<int>>(), Arg.Any<CancellationToken>())
             .Returns(new List<PendingTaskDto>
             {
                 new()
@@ -1565,7 +1641,7 @@ public class PollingServiceTests
     [InlineData("docker restart atlas-prod-back", 0)]
     public async Task AShellTaskThatChangesContainers_InvalidatesTheDockerInventory_AndAsksForAHeartbeat(string command, int exitCode)
     {
-        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<IReadOnlyCollection<int>>(), Arg.Any<CancellationToken>())
             .Returns([new PendingTaskDto { Id = 105, Name = "Deploy", Command = command, Executor = ExecutorType.Shell, TimeoutSeconds = 30 }], []);
         _executorMock.ExecuteAsync(Arg.Any<string>(), Arg.Any<Dictionary<string, string>>(), Arg.Any<int>(),
                 Arg.Any<Func<string, TaskLogLevel, Task>>(), Arg.Any<CancellationToken>())
@@ -1653,7 +1729,7 @@ public class PollingServiceTests
                 Arg.Any<Func<string, TaskLogLevel, Task>>(),
                 Arg.Any<CancellationToken>())
             .Returns(new ExecutorResult(exitCode, false));
-        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<IReadOnlyCollection<int>>(), Arg.Any<CancellationToken>())
             .Returns(new List<PendingTaskDto>
             {
                 new()
@@ -1731,7 +1807,7 @@ public class PollingServiceTests
             TimeoutSeconds = 30
         };
 
-        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<IReadOnlyCollection<int>>(), Arg.Any<CancellationToken>())
             .Returns(new List<PendingTaskDto> { pendingTask });
 
         static async Task<ExecutorResult> CrashAfterOutputAsync(
@@ -1782,7 +1858,7 @@ public class PollingServiceTests
             EnvironmentVariables = new Dictionary<string, string>(),
             TimeoutSeconds = 30
         }).ToArray();
-        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<IReadOnlyCollection<int>>(), Arg.Any<CancellationToken>())
             .Returns([.. pending], [pending[2]]);
         var releases = Enumerable.Range(0, 4)
             .Select(_ => new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously))
@@ -1909,7 +1985,7 @@ public class PollingServiceTests
             EnvironmentVariables = [],
             TimeoutSeconds = 30
         };
-        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<IReadOnlyCollection<int>>(), Arg.Any<CancellationToken>())
             .Returns([cleanup]);
 
         await service.PollOnceAsync(TestContext.Current.CancellationToken);
@@ -1957,7 +2033,7 @@ public class PollingServiceTests
             EnvironmentVariables = [],
             TimeoutSeconds = 30
         };
-        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<IReadOnlyCollection<int>>(), Arg.Any<CancellationToken>())
             .Returns([parallel]);
         var finish = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         _executorMock.ExecuteAsync(
@@ -1991,7 +2067,7 @@ public class PollingServiceTests
                 await Task.Delay(Timeout.Infinite, call.ArgAt<CancellationToken>(4));
                 return new ExecutorResult(0, false);
             });
-        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<IReadOnlyCollection<int>>(), Arg.Any<CancellationToken>())
             .Returns([pipelineTask], new List<PendingTaskDto>());
         var stillTrackedWhenReported = (bool?)null;
         _apiClientMock.CompleteTaskAsync(21, Arg.Any<TaskResultDto>(), Arg.Any<CancellationToken>())
@@ -2032,7 +2108,7 @@ public class PollingServiceTests
                 await Task.Delay(Timeout.Infinite, call.ArgAt<CancellationToken>(4));
                 return new ExecutorResult(0, false);
             });
-        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<IReadOnlyCollection<int>>(), Arg.Any<CancellationToken>())
             .Returns([pipelineTask], new List<PendingTaskDto>());
         var reportStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var releaseReport = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -2095,7 +2171,7 @@ public class PollingServiceTests
 
                 return new ExecutorResult(0, false);
             });
-        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<IReadOnlyCollection<int>>(), Arg.Any<CancellationToken>())
             .Returns([pipelineTask], new List<PendingTaskDto>());
 
         await service.PollOnceAsync(TestContext.Current.CancellationToken);
@@ -2152,7 +2228,7 @@ public class PollingServiceTests
             EnvironmentVariables = [],
             TimeoutSeconds = 600
         };
-        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<IReadOnlyCollection<int>>(), Arg.Any<CancellationToken>())
             .Returns([operationTask], new List<PendingTaskDto>());
 
         await service.PollOnceAsync(TestContext.Current.CancellationToken);
@@ -2182,7 +2258,7 @@ public class PollingServiceTests
                 await Task.Delay(Timeout.Infinite, call.ArgAt<CancellationToken>(4));
                 return new ExecutorResult(0, false);
             });
-        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<IReadOnlyCollection<int>>(), Arg.Any<CancellationToken>())
             .Returns([pipelineTask]);
         using var hostStopping = new CancellationTokenSource();
 
@@ -2206,21 +2282,48 @@ public class PollingServiceTests
         TimeoutSeconds = 600
     };
 
-    // While a self-update is tracked the agent is about to exit, so it claims nothing.
+    // While a self-update or a reboot order is tracked the agent is about to exit, so it claims nothing.
     [Fact]
-    public async Task PollOnceAsync_WhileASelfUpdateIsTracked_AsksForNoSlot()
+    public async Task PollOnceAsync_WhileAnExclusiveTaskIsTracked_AsksForNoSlot()
     {
         var service = CreateService();
         using var cts = new CancellationTokenSource();
-        service._runningTasks[42] = new PollingService.TrackedTask(new TaskCompletionSource().Task, cts, IsSelfUpdate: true);
+        service._runningTasks[42] = new PollingService.TrackedTask(new TaskCompletionSource().Task, cts, IsExclusive: true);
         _apiClientMock.GetTaskStatusesAsync(Arg.Any<List<int>>(), Arg.Any<CancellationToken>())
             .Returns(new Dictionary<int, string> { [42] = nameof(TaskExecutionStatus.Running) });
-        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<IReadOnlyCollection<int>>(), Arg.Any<CancellationToken>())
             .Returns(new List<PendingTaskDto>());
 
         await service.PollOnceAsync(TestContext.Current.CancellationToken);
 
-        await _apiClientMock.Received(1).GetPendingTasksAsync(1, 0, Arg.Any<bool>(), Arg.Any<CancellationToken>());
+        await _apiClientMock.Received(1).GetPendingTasksAsync(1, 0, Arg.Any<bool>(), Arg.Any<IReadOnlyCollection<int>>(), Arg.Any<CancellationToken>());
+    }
+
+    // User decision of 2026-12-21: no task starts between the confirmation of a reboot and the shutdown. The real dispatch
+    // tracks the order, and the next poll asks for nothing while it runs.
+    [Fact]
+    public async Task PollOnceAsync_WhileARebootOrderRuns_AsksForNoSlot()
+    {
+        var running = new TaskCompletionSource<ExecutorResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var reboot = Substitute.For<IOperationExecutor>();
+        reboot.CanHandle(OperationKind.ServerReboot).Returns(true);
+        reboot.ExecuteAsync(Arg.Any<OperationKind>(), Arg.Any<string>(), Arg.Any<IReadOnlyDictionary<string, string>>(), Arg.Any<int>(),
+            Arg.Any<Func<string, TaskLogLevel, Task>>(), Arg.Any<CancellationToken>()).ReturnsForAnyArgs(_ => running.Task);
+        var service = CreateService(operationExecutors: [reboot]);
+        _apiClientMock.GetTaskStatusesAsync(Arg.Any<List<int>>(), Arg.Any<CancellationToken>())
+            .Returns(new Dictionary<int, string> { [42] = nameof(TaskExecutionStatus.Running) });
+        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<IReadOnlyCollection<int>>(), Arg.Any<CancellationToken>())
+            .Returns(
+                [new PendingTaskDto { Id = 42, Name = "Scheduled reboot", Operation = OperationKind.ServerReboot, Command = "-", EnvironmentVariables = [], TimeoutSeconds = 120 }],
+                []);
+
+        await service.PollOnceAsync(TestContext.Current.CancellationToken);
+        await service.PollOnceAsync(TestContext.Current.CancellationToken);
+
+        await _apiClientMock.Received(1).GetPendingTasksAsync(1, _options.Value.MaxConcurrentTasks, Arg.Any<bool>(), Arg.Any<IReadOnlyCollection<int>>(), Arg.Any<CancellationToken>());
+        await _apiClientMock.Received(1).GetPendingTasksAsync(1, 0, Arg.Any<bool>(), Arg.Any<IReadOnlyCollection<int>>(), Arg.Any<CancellationToken>());
+        running.SetResult(new ExecutorResult(0, false));
+        await service.DrainRunningTasksAsync();
     }
 
     [Fact]
@@ -2231,12 +2334,12 @@ public class PollingServiceTests
         service._runningTasks[42] = new PollingService.TrackedTask(new TaskCompletionSource().Task, cts);
         _apiClientMock.GetTaskStatusesAsync(Arg.Any<List<int>>(), Arg.Any<CancellationToken>())
             .Returns(new Dictionary<int, string> { [42] = nameof(TaskExecutionStatus.Running) });
-        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<IReadOnlyCollection<int>>(), Arg.Any<CancellationToken>())
             .Returns(new List<PendingTaskDto>());
 
         await service.PollOnceAsync(TestContext.Current.CancellationToken);
 
-        await _apiClientMock.Received(1).GetPendingTasksAsync(1, _options.Value.MaxConcurrentTasks - 1, Arg.Any<bool>(), Arg.Any<CancellationToken>());
+        await _apiClientMock.Received(1).GetPendingTasksAsync(1, _options.Value.MaxConcurrentTasks - 1, Arg.Any<bool>(), Arg.Any<IReadOnlyCollection<int>>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -2258,7 +2361,7 @@ public class PollingServiceTests
         var gate = new MemoryAdmissionGate(
             new MemoryAdmissionFixture.FixedMemory(new HostMemorySnapshot(16L * 1024 * mib, 900 * mib)),
             _apiClientMock, _options, TimeProvider.System, NullLogger<MemoryAdmissionGate>.Instance);
-        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<IReadOnlyCollection<int>>(), Arg.Any<CancellationToken>())
             .Returns(new List<PendingTaskDto>());
         var service = CreateService(memoryAdmission: gate);
         using var running = new CancellationTokenSource();
@@ -2267,7 +2370,7 @@ public class PollingServiceTests
 
         await service.PollOnceAsync(TestContext.Current.CancellationToken);
 
-        await _apiClientMock.Received(1).GetPendingTasksAsync(1, 0, Arg.Any<bool>(), Arg.Any<CancellationToken>());
+        await _apiClientMock.Received(1).GetPendingTasksAsync(1, 0, Arg.Any<bool>(), Arg.Any<IReadOnlyCollection<int>>(), Arg.Any<CancellationToken>());
         await _apiClientMock.Received(1).ReportMemoryHoldAsync(
             1, Arg.Is<AgentMemoryHoldRequest>(hold => hold.Holding && hold.AvailableMiB == 900), Arg.Any<CancellationToken>());
         stillRunning.SetResult();
@@ -2288,7 +2391,7 @@ public class PollingServiceTests
         var gate = new MemoryAdmissionGate(
             new MemoryAdmissionFixture.FixedMemory(new HostMemorySnapshot(16L * 1024 * mib, 12L * 1024 * mib)),
             _apiClientMock, options, TimeProvider.System, NullLogger<MemoryAdmissionGate>.Instance);
-        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<IReadOnlyCollection<int>>(), Arg.Any<CancellationToken>())
             .Returns(new List<PendingTaskDto>());
         var service = CreateService(options: options, memoryAdmission: gate);
         using var running = new CancellationTokenSource();
@@ -2297,7 +2400,7 @@ public class PollingServiceTests
 
         await service.PollOnceAsync(TestContext.Current.CancellationToken);
 
-        await _apiClientMock.Received(1).GetPendingTasksAsync(1, 1, Arg.Any<bool>(), Arg.Any<CancellationToken>());
+        await _apiClientMock.Received(1).GetPendingTasksAsync(1, 1, Arg.Any<bool>(), Arg.Any<IReadOnlyCollection<int>>(), Arg.Any<CancellationToken>());
         stillRunning.SetResult();
     }
 
@@ -2311,7 +2414,7 @@ public class PollingServiceTests
             _apiClientMock, _options, TimeProvider.System, NullLogger<MemoryAdmissionGate>.Instance);
         _apiClientMock.ReportMemoryHoldAsync(Arg.Any<int>(), Arg.Any<AgentMemoryHoldRequest>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromException(new Polly.CircuitBreaker.BrokenCircuitException()));
-        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<IReadOnlyCollection<int>>(), Arg.Any<CancellationToken>())
             .Returns(new List<PendingTaskDto>());
         var service = CreateService(memoryAdmission: gate);
         using var running = new CancellationTokenSource();
@@ -2320,7 +2423,7 @@ public class PollingServiceTests
 
         await service.PollOnceAsync(TestContext.Current.CancellationToken);
 
-        await _apiClientMock.Received(1).GetPendingTasksAsync(1, 0, Arg.Any<bool>(), Arg.Any<CancellationToken>());
+        await _apiClientMock.Received(1).GetPendingTasksAsync(1, 0, Arg.Any<bool>(), Arg.Any<IReadOnlyCollection<int>>(), Arg.Any<CancellationToken>());
         stillRunning.SetResult();
     }
 
@@ -2336,7 +2439,7 @@ public class PollingServiceTests
 
         var logLines = CaptureTaskLogLines();
         var pendingTask = ShellTask(4529, templateTimeout);
-        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<IReadOnlyCollection<int>>(), Arg.Any<CancellationToken>())
             .Returns([pendingTask]);
         _executorMock.ExecuteAsync(
                 pendingTask.Command, Arg.Any<Dictionary<string, string>>(), Arg.Any<int>(),
@@ -2358,7 +2461,7 @@ public class PollingServiceTests
         var maximum = new AetheusAgentOptions().MaxTimeoutSeconds;
         var logLines = CaptureTaskLogLines();
         var pendingTask = ShellTask(4530, requested);
-        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<IReadOnlyCollection<int>>(), Arg.Any<CancellationToken>())
             .Returns([pendingTask]);
         _executorMock.ExecuteAsync(
                 pendingTask.Command, Arg.Any<Dictionary<string, string>>(), Arg.Any<int>(),
@@ -2409,7 +2512,7 @@ public class PollingServiceTests
             EnvironmentVariables = [],
             TimeoutSeconds = 30
         };
-        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+        _apiClientMock.GetPendingTasksAsync(1, Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<IReadOnlyCollection<int>>(), Arg.Any<CancellationToken>())
             .Returns([pendingTask]);
         _executorMock.ExecuteAsync(
                 Arg.Any<string>(), Arg.Any<Dictionary<string, string>>(), Arg.Any<int>(),

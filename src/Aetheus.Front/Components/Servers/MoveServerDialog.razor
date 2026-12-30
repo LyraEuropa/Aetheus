@@ -1,0 +1,51 @@
+@* SPDX-License-Identifier: EUPL-1.2 *@
+@* ORG25-3: choose the organization a server goes to, and see what follows or what blocks before anything moves. *@
+<LyraStack Gap="LyraSpacing.Large" data-testid="move-server-dialog">
+    <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-m-0">@string.Format(L["MoveServerIntro"], ServerName, CurrentOrganizationName)</LyraText>
+
+    <LyraFormField For="move-server-organization" Label="@L["MoveServerTarget"]" Class="lyra-u-w-100">
+        <LyraDropDown Id="move-server-organization" TValue="int?" Options="@TargetOptions" @bind-Value="_targetId" @bind-Value:after="ReadPreviewAsync"
+                      AllowEmpty="true" Disabled="@_busy" Class="lyra-u-w-100" />
+    </LyraFormField>
+
+    @if (_loading)
+    {
+        <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-m-0 lyra-u-text-muted">@L["Loading"]</LyraText>
+    }
+    else if (_error is not null)
+    {
+        <LyraAlert Severity="LyraSeverity.Danger">@_error</LyraAlert>
+    }
+    else if (_preview is { Blockers.Count: > 0 })
+    {
+        <LyraAlert Severity="LyraSeverity.Warning" Title="@string.Format(L["MoveServerBlocked"], _preview.CurrentOrganizationName)">
+            <LyraStack Gap="LyraSpacing.XSmall" data-testid="move-server-blockers">
+                @foreach (var line in BlockerLines)
+                {
+                    <LyraText @key="line" Element="LyraTextElement.Paragraph" Class="lyra-u-m-0">@line</LyraText>
+                }
+                <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-m-0">@L["MoveServerBlockedAdvice"]</LyraText>
+            </LyraStack>
+        </LyraAlert>
+    }
+    else if (_preview is not null)
+    {
+        <LyraAlert Severity="LyraSeverity.Info" Title="@string.Format(L["MoveServerReady"], _preview.OrganizationName)">
+            <LyraStack Gap="LyraSpacing.XSmall" data-testid="move-server-ready">
+                <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-m-0">@L["MoveServerFollows"]</LyraText>
+                <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-m-0">@string.Format(L["MoveServerStays"], _preview.CurrentOrganizationName, _preview.FinishedTasks)</LyraText>
+                @if (_preview.RunnerTags.Count > 0)
+                {
+                    <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-m-0" data-testid="move-server-tags">@string.Format(L["MoveServerTags"], string.Join(", ", _preview.RunnerTags), _preview.CurrentOrganizationName, _preview.OrganizationName)</LyraText>
+                }
+                <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-m-0">@string.Format(L["MoveServerAccess"], _preview.CurrentOrganizationName)</LyraText>
+            </LyraStack>
+        </LyraAlert>
+    }
+
+    <DialogFooter OnCancel="@Cancel">
+        <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@SubmitAsync" Disabled="@(!CanSubmit)" Busy="@_busy" Class="move-server-submit">
+            <Icon><LyraIcon Name="LyraIconName.ArrowRight" /></Icon><ChildContent><span>@L["Move"]</span></ChildContent>
+        </LyraButton>
+    </DialogFooter>
+</LyraStack>

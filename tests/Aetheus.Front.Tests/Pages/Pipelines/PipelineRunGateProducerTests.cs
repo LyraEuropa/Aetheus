@@ -199,7 +199,7 @@ public sealed class PipelineRunGateProducerTests : BunitContext
             .Add(component => component.RunGrade, AnalysisGrade.F)
             .Add(component => component.BlockingTests, verdict.BlockingTests));
 
-        var alert = cut.Find(".omni-alert");
+        var alert = cut.Find(".lyra-alert");
         Assert.Contains("GateSealedGradeTitle", alert.TextContent, StringComparison.Ordinal);
         // R-36: the trace is no longer inside the banner; it is listed with the findings, where it is counted.
         Assert.Empty(alert.QuerySelectorAll(".run-blocking-test"));
@@ -230,7 +230,7 @@ public sealed class PipelineRunGateProducerTests : BunitContext
             .Add(component => component.BlockingTests, verdict.BlockingTests));
 
         Assert.Equal(verdict.BlockingTests.Count.ToString(), cut.Find("[data-testid=gate-findings-count]").TextContent.Trim());
-        Assert.Equal(verdict.BlockingTests.Count.ToString(), cut.Find(".analysis-run-gate-metrics .omni-stat-tile__value").TextContent.Trim());
+        Assert.Equal(verdict.BlockingTests.Count.ToString(), cut.Find(".analysis-run-gate-metrics .lyra-stat-tile__value").TextContent.Trim());
         Assert.Empty(cut.FindAll(".analysis-run-gate-empty"));
         Assert.NotEmpty(cut.FindAll("[data-testid=gate-blocking-tests] .run-blocking-test"));
     }
@@ -261,7 +261,7 @@ public sealed class PipelineRunGateProducerTests : BunitContext
         Assert.Equal(2, marked.Count);
         Assert.Contains(marked, row => row.TextContent.Contains("Test V integration", StringComparison.Ordinal));
         Assert.DoesNotContain(marked, row => row.TextContent.Contains("Deploy V and migrate", StringComparison.Ordinal));
-        Assert.Contains("omni-badge--warning", marked[0].QuerySelector(".run-tl-gate-findings")!.ClassName, StringComparison.Ordinal);
+        Assert.Contains("lyra-badge--warning", marked[0].QuerySelector(".run-tl-gate-findings")!.ClassName, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -280,7 +280,7 @@ public sealed class PipelineRunGateProducerTests : BunitContext
         var name = order.FindIndex(classes => classes.Contains("run-tl-name"));
         var times = order.FindIndex(classes => classes.Contains("run-tl-times"));
         Assert.True(status < findings && findings < name && name < times, string.Join(" | ", order.Select(c => string.Join('.', c))));
-        Assert.Contains("omni-badge--tonal", row.QuerySelector(".run-tl-gate-findings")!.ClassName, StringComparison.Ordinal);
+        Assert.Contains("lyra-badge--tonal", row.QuerySelector(".run-tl-gate-findings")!.ClassName, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -292,10 +292,10 @@ public sealed class PipelineRunGateProducerTests : BunitContext
         var cut = Render<RunTimelineTree>(parameters => parameters.Add(component => component.Run, run));
 
         var row = cut.Find(".run-tl-step");
-        var badges = row.QuerySelectorAll(".omni-badge");
+        var badges = row.QuerySelectorAll(".lyra-badge");
         var badge = Assert.Single(badges);
-        Assert.Contains("omni-badge--warning", badge.ClassName, StringComparison.Ordinal);
-        Assert.DoesNotContain("omni-badge--success", badge.ClassName, StringComparison.Ordinal);
+        Assert.Contains("lyra-badge--warning", badge.ClassName, StringComparison.Ordinal);
+        Assert.DoesNotContain("lyra-badge--success", badge.ClassName, StringComparison.Ordinal);
         Assert.Null(row.QuerySelector(".run-tl-gate-findings"));
     }
 

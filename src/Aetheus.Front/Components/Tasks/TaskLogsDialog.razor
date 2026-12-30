@@ -4,7 +4,7 @@
 <div class="task-log-viewer">
     @if (Logs is null || Logs.Count == 0)
     {
-        <OmniText Element="OmniTextElement.Paragraph" Tone="OmniTextTone.Muted">@L["NoLogsAvailable"]</OmniText>
+        <LyraText Element="LyraTextElement.Paragraph" Tone="LyraTextTone.Muted">@L["NoLogsAvailable"]</LyraText>
     }
     else
     {
@@ -12,7 +12,7 @@
         {
             <div class="log-entry log-level-@log.Level.ToString().ToLowerInvariant()">
                 <span class="log-timestamp">[@log.Timestamp.ToString("HH:mm:ss")]</span>
-                <span>[@L.Localize(log.Level)]</span> <OmniAnsiText Text="@log.Message" />
+                <span>[@L.Localize(log.Level)]</span> <LyraAnsiText Text="@log.Message" />
             </div>
         }
     }

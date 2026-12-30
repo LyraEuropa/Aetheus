@@ -4,7 +4,7 @@ using System.Globalization;
 namespace Aetheus.Front.Components.Projects;
 
 /// <summary>A sentence and a severity for one immediate action result (R-29).</summary>
-internal sealed record AppImmediateActionMessage(OmniSeverity Severity, string Text);
+internal sealed record AppImmediateActionMessage(LyraSeverity Severity, string Text);
 
 /// <summary>
 /// R-29: what the Supervision says about the last immediate probe and the last immediate telemetry request of an
@@ -21,17 +21,17 @@ internal static class AppImmediateActionText
         {
             var at = Time(result.Timestamp);
             if (result.IsUp)
-                return new(OmniSeverity.Success, Format(L["AppProbeNowUp"], result.StatusCode?.ToString(CultureInfo.CurrentCulture) ?? "-",
+                return new(LyraSeverity.Success, Format(L["AppProbeNowUp"], result.StatusCode?.ToString(CultureInfo.CurrentCulture) ?? "-",
                     result.ResponseTimeMs?.ToString(CultureInfo.CurrentCulture) ?? "-", at));
             var reason = result.StatusCode is { } status
                 ? Format(L["AppProbeNowStatus"], status.ToString(CultureInfo.CurrentCulture))
                 : AppProbeFailureText.Describe(L, result.Error);
-            return new(OmniSeverity.Danger, Format(L["AppProbeNowDown"], reason, at));
+            return new(LyraSeverity.Danger, Format(L["AppProbeNowDown"], reason, at));
         }
 
         return state.TimedOut
-            ? new(OmniSeverity.Warning, Format(L["AppProbeNowTimedOut"], Time(requestedAt)))
-            : new(OmniSeverity.Info, Format(L["AppProbeNowPending"], Time(requestedAt)));
+            ? new(LyraSeverity.Warning, Format(L["AppProbeNowTimedOut"], Time(requestedAt)))
+            : new(LyraSeverity.Info, Format(L["AppProbeNowPending"], Time(requestedAt)));
     }
 
     internal static AppImmediateActionMessage? Telemetry(IStringLocalizer<AppStrings> L, AppTelemetryExportRequestDto? state)
@@ -40,16 +40,16 @@ internal static class AppImmediateActionText
             return null;
         var (severity, text) = (state.ReceivedAt, state.DeliveredAt, state.TimedOut) switch
         {
-            ({ } received, { } delivered, _) => (OmniSeverity.Success,
+            ({ } received, { } delivered, _) => (LyraSeverity.Success,
                 Format(L["AppTelemetryNowReceived"], Time(received), Time(requestedAt), Time(delivered))),
             // The package did not take the request, but its own periodic export reached Aetheus since the click: the
             // telemetry does arrive, only the immediate request is unanswered (a package older than 1.2.2).
-            (null, null, true) when state.DataReceivedAt is { } data => (OmniSeverity.Success,
+            (null, null, true) when state.DataReceivedAt is { } data => (LyraSeverity.Success,
                 Format(L["AppTelemetryNowDataButNotTaken"], Time(data), Time(requestedAt))),
-            (null, null, true) => (OmniSeverity.Warning, Format(L["AppTelemetryNowNotTaken"], Time(requestedAt))),
-            (null, { } delivered, true) => (OmniSeverity.Warning, Format(L["AppTelemetryNowNotReceived"], Time(delivered))),
-            (null, { } delivered, false) => (OmniSeverity.Info, Format(L["AppTelemetryNowTaken"], Time(delivered))),
-            _ => (OmniSeverity.Info, Format(L["AppTelemetryNowPending"], Time(requestedAt)))
+            (null, null, true) => (LyraSeverity.Warning, Format(L["AppTelemetryNowNotTaken"], Time(requestedAt))),
+            (null, { } delivered, true) => (LyraSeverity.Warning, Format(L["AppTelemetryNowNotReceived"], Time(delivered))),
+            (null, { } delivered, false) => (LyraSeverity.Info, Format(L["AppTelemetryNowTaken"], Time(delivered))),
+            _ => (LyraSeverity.Info, Format(L["AppTelemetryNowPending"], Time(requestedAt)))
         };
         var answered = state.ReceivedAt is not null || (state.TimedOut && state.DeliveredAt is null && state.DataReceivedAt is not null);
         if (!answered)

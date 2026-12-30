@@ -56,7 +56,7 @@ public sealed class PipelineRunGateFindingsTests : BunitContext
 
         var cut = Render<PipelineRunGateFindings>(parameters => parameters.Add(component => component.Gate, gate));
 
-        var labels = cut.FindAll(".analysis-run-gate-metrics .omni-stat-tile__label").Select(label => label.TextContent.Trim()).ToList();
+        var labels = cut.FindAll(".analysis-run-gate-metrics .lyra-stat-tile__label").Select(label => label.TextContent.Trim()).ToList();
         Assert.Equal(["AnalysisGateFindings", "AnalysisGateNewFindings"], labels);
         Assert.Empty(cut.FindAll(".analysis-run-gate-violation"));
         Assert.DoesNotContain("quality.coverage.line", cut.Markup, StringComparison.Ordinal);
@@ -66,7 +66,7 @@ public sealed class PipelineRunGateFindingsTests : BunitContext
     [Fact]
     public void R18_ExportOnlyDetailColumns_AreNotDrawnOnScreen()
     {
-        // R-18: the detail columns exist for the export only (OmniDataGridColumn.ExportOnly): no header cell, no body cell.
+        // R-18: the detail columns exist for the export only (LyraDataGridColumn.ExportOnly): no header cell, no body cell.
         var gate = new AnalysisRunGateDto
         {
             PipelineRunId = 2653,
@@ -145,7 +145,7 @@ public sealed class PipelineRunGateFindingsTests : BunitContext
         // The identifier the finding is quoted by.
         Assert.Contains("#1094", cut.Markup);
 
-        cut.FindAll("button.omni-switch").Single(toggle => toggle.TextContent.Contains("AnalysisGateShowDecided", StringComparison.Ordinal)).Click();
+        cut.FindAll("button.lyra-switch").Single(toggle => toggle.TextContent.Contains("AnalysisGateShowDecided", StringComparison.Ordinal)).Click();
 
         cut.WaitForAssertion(() => Assert.Contains("CSP accepted", cut.Markup));
         Assert.Contains("#870", cut.Markup);
@@ -249,18 +249,18 @@ public sealed class PipelineRunGateFindingsTests : BunitContext
 
         // Gate tiles show findings counts and display rule alerts only when their detail list
         // exists.
-        var tiles = cut.FindAll(".analysis-run-gate-metrics > .omni-stat-tile");
+        var tiles = cut.FindAll(".analysis-run-gate-metrics > .lyra-stat-tile");
         Assert.Equal(2, tiles.Count);
-        Assert.Equal(new[] { "2", "0" }, tiles.Select(tile => tile.QuerySelector(".omni-stat-tile__value")!.TextContent.Trim()));
+        Assert.Equal(new[] { "2", "0" }, tiles.Select(tile => tile.QuerySelector(".lyra-stat-tile__value")!.TextContent.Trim()));
         Assert.Equal(
             new[] { "AnalysisGateFindings", "AnalysisGateNewFindings" },
-            tiles.Select(tile => tile.QuerySelector(".omni-stat-tile__label")!.TextContent.Trim()));
+            tiles.Select(tile => tile.QuerySelector(".lyra-stat-tile__label")!.TextContent.Trim()));
         Assert.Contains("aetheus-grid-fullheight", cut.Find(".analysis-run-findings-grid").ClassList);
 
         // Export opens a preview containing the complete prompt before download.
         IDictionary<string, object?>? opened = null;
         Type? openedType = null;
-        Services.GetRequiredService<OmniDialogService>().OnOpen += (_, type, parameters, _) =>
+        Services.GetRequiredService<LyraDialogService>().OnOpen += (_, type, parameters, _) =>
         {
             openedType = type;
             opened = parameters;
@@ -338,7 +338,7 @@ public sealed class PipelineRunGateFindingsTests : BunitContext
         Assert.Contains("runIds=40", request, StringComparison.Ordinal);
         Assert.Contains("runIds=41", request, StringComparison.Ordinal);
         Assert.DoesNotContain("includeDecided", request, StringComparison.Ordinal);
-        Assert.Equal("120", cut.FindAll(".analysis-run-gate-metrics > .omni-stat-tile")[0].QuerySelector(".omni-stat-tile__value")!.TextContent.Trim());
+        Assert.Equal("120", cut.FindAll(".analysis-run-gate-metrics > .lyra-stat-tile")[0].QuerySelector(".lyra-stat-tile__value")!.TextContent.Trim());
     }
 
     /// <summary>The decided-findings switch requests those findings from the server.</summary>
@@ -361,7 +361,7 @@ public sealed class PipelineRunGateFindingsTests : BunitContext
         cut.WaitForAssertion(() => Assert.Contains("Still open", cut.Markup));
         Assert.DoesNotContain("Ruled out", cut.Markup);
 
-        cut.FindAll("button.omni-switch").Single(toggle => toggle.TextContent.Contains("AnalysisGateShowDecided", StringComparison.Ordinal)).Click();
+        cut.FindAll("button.lyra-switch").Single(toggle => toggle.TextContent.Contains("AnalysisGateShowDecided", StringComparison.Ordinal)).Click();
 
         cut.WaitForAssertion(() => Assert.Contains("Ruled out", cut.Markup));
         Assert.Contains(_handler.Requests, item => item.Url.Contains("includeDecided=true", StringComparison.Ordinal));
@@ -400,7 +400,7 @@ public sealed class PipelineRunGateFindingsTests : BunitContext
             OpenCount = 201
         });
         IDictionary<string, object?>? opened = null;
-        Services.GetRequiredService<OmniDialogService>().OnOpen += (_, _, parameters, _) => opened = parameters;
+        Services.GetRequiredService<LyraDialogService>().OnOpen += (_, _, parameters, _) => opened = parameters;
         var cut = Render<PipelineRunGateFindings>(parameters => parameters.Add(component => component.Gate, gate));
         cut.WaitForAssertion(() => Assert.Contains("Finding 1", cut.Markup));
 
@@ -424,7 +424,7 @@ public sealed class PipelineRunGateFindingsTests : BunitContext
         await cut.InvokeAsync(() => (Task)load.Invoke(cut.Instance, [new GridLoadArgs
         {
             Skip = 0, Top = 25,
-            Filters = [new GridFilterDescriptor("Id", "100", OmniDataGridFilterOperator.GreaterThanOrEquals, OmniDataGridFilterOperator.NotEquals, "105")]
+            Filters = [new GridFilterDescriptor("Id", "100", LyraDataGridFilterOperator.GreaterThanOrEquals, LyraDataGridFilterOperator.NotEquals, "105")]
         }])!);
 
         var request = _handler.Requests.Last(item => item.Url.Contains("api/analysis/runs/findings", StringComparison.Ordinal)).Url;
@@ -522,19 +522,19 @@ public sealed class PipelineRunGateFindingsTests : BunitContext
 
         var cut = Render<PipelineRunGateFindings>(parameters => parameters.Add(component => component.Gate, gate));
 
-        // The grade block and the tile column share one layout row; the tiles are OE tiles in an OmniTileGrid.
+        // The grade block and the tile column share one layout row; the tiles are LE tiles in an LyraTileGrid.
         var layout = cut.Find(".analysis-run-gate-layout");
         Assert.NotNull(layout.QuerySelector("[data-testid='analysis-grade-block']"));
-        Assert.Equal(2, layout.QuerySelectorAll(".analysis-run-gate-metrics > .omni-stat-tile").Length);
-        Assert.NotNull(layout.QuerySelector(".omni-tile-grid.analysis-run-gate-metrics"));
+        Assert.Equal(2, layout.QuerySelectorAll(".analysis-run-gate-metrics > .lyra-stat-tile").Length);
+        Assert.NotNull(layout.QuerySelector(".lyra-tile-grid.analysis-run-gate-metrics"));
         // The findings section: its title, the count of the list, and the decided switch on the same line.
         var head = cut.Find("[data-testid='gate-findings-head']");
         Assert.Contains("AnalysisGateFindings", head.QuerySelector("h6")!.TextContent, StringComparison.Ordinal);
         Assert.Equal("1", head.QuerySelector("[data-testid='gate-findings-count']")!.TextContent.Trim());
-        Assert.Contains("AnalysisGateShowDecided", head.QuerySelector("button.omni-switch")!.TextContent, StringComparison.Ordinal);
+        Assert.Contains("AnalysisGateShowDecided", head.QuerySelector("button.lyra-switch")!.TextContent, StringComparison.Ordinal);
         Assert.Empty(cut.FindAll(".analysis-run-gate-empty"));
 
-        head.QuerySelector("button.omni-switch")!.Click();
+        head.QuerySelector("button.lyra-switch")!.Click();
 
         cut.WaitForAssertion(() => Assert.Equal("2", cut.Find("[data-testid='gate-findings-count']").TextContent.Trim()));
     }
@@ -559,11 +559,11 @@ public sealed class PipelineRunGateFindingsTests : BunitContext
         Assert.Equal(2, layout.Children.Length);
         Assert.NotNull(layout.Children[0].QuerySelector("[data-testid='grade-row-gate']"));
         Assert.True(layout.Children[1].ClassList.Contains("analysis-run-gate-metrics"));
-        Assert.Empty(layout.QuerySelectorAll(".omni-accordion, .omni-accordion__toggle, [aria-expanded]"));
+        Assert.Empty(layout.QuerySelectorAll(".lyra-accordion, .lyra-accordion__toggle, [aria-expanded]"));
         var gateRow = layout.Children[0].QuerySelector("[data-testid='grade-row-gate']")!;
-        Assert.Contains("AnalysisCriterionGate", gateRow.QuerySelector(".analysis-grade-row-help .omni-tooltip__content")!.TextContent, StringComparison.Ordinal);
-        Assert.Contains("omni-badge--large", gateRow.QuerySelector(".grade-badge")!.ClassList);
-        Assert.All(layout.QuerySelectorAll(".analysis-run-gate-metrics > .omni-stat-tile"), tile => { Assert.Contains("omni-stat-tile--wrap", tile.ClassList); Assert.Contains("omni-stat-tile--large", tile.ClassList); });
+        Assert.Contains("AnalysisCriterionGate", gateRow.QuerySelector(".analysis-grade-row-help .lyra-tooltip__content")!.TextContent, StringComparison.Ordinal);
+        Assert.Contains("lyra-badge--large", gateRow.QuerySelector(".grade-badge")!.ClassList);
+        Assert.All(layout.QuerySelectorAll(".analysis-run-gate-metrics > .lyra-stat-tile"), tile => { Assert.Contains("lyra-stat-tile--wrap", tile.ClassList); Assert.Contains("lyra-stat-tile--large", tile.ClassList); });
     }
 
     /// <summary>PLAN-006: the flaky tests the seal graded are findings of the gate, named per suite, counted
@@ -656,7 +656,7 @@ public sealed class PipelineRunGateFindingsTests : BunitContext
 
         Assert.Equal("0", cut.Find("[data-testid='gate-findings-count']").TextContent.Trim());
         Assert.Contains("AnalysisNoFindings", cut.Find(".analysis-run-gate-empty").TextContent, StringComparison.Ordinal);
-        Assert.Empty(cut.FindAll("[data-testid='gate-findings-head'] button.omni-switch"));
+        Assert.Empty(cut.FindAll("[data-testid='gate-findings-head'] button.lyra-switch"));
     }
 
     [Fact]
@@ -670,8 +670,8 @@ public sealed class PipelineRunGateFindingsTests : BunitContext
         Assert.Empty(cut.FindAll("[data-testid='analysis-grade-block']"));
         Assert.NotNull(cut.Find(".analysis-run-gate-layout.analysis-run-gate-layout--figures-only"));
         var tiles = cut.Find(".analysis-run-gate-metrics");
-        Assert.Contains("omni-tile-grid--columns-4", tiles.ClassName, StringComparison.Ordinal);
-        Assert.Equal(2, tiles.QuerySelectorAll(".omni-stat-tile").Length);
+        Assert.Contains("lyra-tile-grid--columns-4", tiles.ClassName, StringComparison.Ordinal);
+        Assert.Equal(2, tiles.QuerySelectorAll(".lyra-stat-tile").Length);
     }
 
     // Recette R-74, run #2920 of w6-candidate: 5 findings in the tile, 2 on the security line, 3 of architecture. Every
@@ -719,7 +719,7 @@ public sealed class PipelineRunGateFindingsTests : BunitContext
 
         var cut = Render<PipelineRunGateFindings>(parameters => parameters.Add(component => component.Gate, gate));
 
-        var tile = cut.FindAll(".analysis-run-gate-metrics > .omni-stat-tile")[0];
+        var tile = cut.FindAll(".analysis-run-gate-metrics > .lyra-stat-tile")[0];
         // The test localizer returns each key as its text: "of which 2 in <security>, 3 in <architecture>".
         Assert.Contains("GateFindingsByDomain 2 GateFindingsInDomain AnalysisApplicationSecurity", tile.TextContent, StringComparison.Ordinal);
         Assert.Contains("3 GateFindingsInDomain AnalysisCodeArchitecture", tile.TextContent, StringComparison.Ordinal);
@@ -734,7 +734,7 @@ public sealed class PipelineRunGateFindingsTests : BunitContext
 
         var cut = Render<PipelineRunGateFindings>(parameters => parameters.Add(component => component.Gate, gate));
 
-        var tile = cut.FindAll(".analysis-run-gate-metrics > .omni-stat-tile")[0];
+        var tile = cut.FindAll(".analysis-run-gate-metrics > .lyra-stat-tile")[0];
         Assert.DoesNotContain("GateFindingsByDomain", tile.TextContent, StringComparison.Ordinal);
     }
 }

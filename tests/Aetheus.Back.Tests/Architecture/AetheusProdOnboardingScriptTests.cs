@@ -57,6 +57,30 @@ public sealed class AetheusProdOnboardingScriptTests : IDisposable
 
     [PlatformFact("windows")]
     [SupportedOSPlatform("windows")]
+    public async Task RepoCreate_WhatIf_CallsNothing()
+    {
+        var output = await RunAsync("create-whatif");
+
+        Assert.Contains("OUT: WhatIf: POST /api/git/repos not sent: repository 'harness-new' in project 42", output, StringComparison.Ordinal);
+        Assert.Contains("APICALLS: 0 \n", output, StringComparison.Ordinal);
+    }
+
+    [PlatformFact("windows")]
+    [SupportedOSPlatform("windows")]
+    public async Task RepoPush_WhatIf_ListsTheRefsOfTheSource_WithoutCloneOrPat()
+    {
+        var output = await RunAsync("push-whatif");
+
+        Assert.Contains("GITCALL: ls-remote C:\\harness\\source-repository refs/heads/* refs/tags/* patInEnv=False", output, StringComparison.Ordinal);
+        Assert.Contains("OUT:   refs/heads/main 0123456789abcdef0123456789abcdef01234567", output, StringComparison.Ordinal);
+        Assert.Contains("OUT:   refs/tags/v1 0123456789abcdef0123456789abcdef01234567", output, StringComparison.Ordinal);
+        Assert.Contains("OUT: WhatIf: nothing pushed to https://aetheus.invalid/git/harness.git: 2 branch(es) and 1 tag(s)", output, StringComparison.Ordinal);
+        Assert.Contains("APICALLS: 1 GET /api/git/repos/7\n", output, StringComparison.Ordinal);
+        Assert.Contains("CLONED: False", output, StringComparison.Ordinal);
+    }
+
+    [PlatformFact("windows")]
+    [SupportedOSPlatform("windows")]
     public async Task RepoPush_ClearsTheCredentialHelperAndRemovesThePatAfterSuccess()
     {
         var output = await RunAsync("push-ok");
@@ -141,6 +165,46 @@ public sealed class AetheusProdOnboardingScriptTests : IDisposable
         Assert.Contains("OUTCOME: AetheusApiException: repository 7 could not be fetched: could not resolve host github.com", output, StringComparison.Ordinal);
         Assert.DoesNotContain("Head of", output, StringComparison.Ordinal);
         Assert.DoesNotContain("/commits", output, StringComparison.Ordinal);
+    }
+
+    /// <summary>ORG25-2: the server refuses a project that names no organization when there are several.</summary>
+    [PlatformTheory("windows")]
+    [InlineData("project-several", "project-create needs -Organization <id>: the platform has 2 organizations (3 Aetheus, 8 Dacer).")]
+    [InlineData("project-unknown", "No organization 99. Organizations: 3 Aetheus, 8 Dacer.")]
+    [SupportedOSPlatform("windows")]
+    public async Task ProjectCreate_WithoutAValidOrganization_IsRefusedBeforeTheProjectIsSent(string scenario, string reason)
+    {
+        var output = await RunAsync(scenario);
+
+        Assert.Contains("OUTCOME: ArgumentException: " + reason, output, StringComparison.Ordinal);
+        Assert.DoesNotContain("POST ", output, StringComparison.Ordinal);
+    }
+
+    [PlatformTheory("windows")]
+    [InlineData("project-named", 8)]
+    [InlineData("project-single", 3)]
+    [SupportedOSPlatform("windows")]
+    public async Task ProjectCreate_SendsTheOrganizationNamed_OrTheOnlyOne(string scenario, int organizationId)
+    {
+        var output = await RunAsync(scenario);
+
+        Assert.Contains("OUTCOME: completed", output, StringComparison.Ordinal);
+        Assert.Contains($"(organization {organizationId}, default branch develop)", output, StringComparison.Ordinal);
+    }
+
+    /// <summary>DET-30: the list of a project also holds the pipelines of its environments, which may carry the same name.</summary>
+    [PlatformTheory("windows")]
+    [InlineData("register-both", "up to date  .pipeline/atlas-ci.yaml -> atlas-ci (pipeline 10)")]
+    [InlineData("register-environment-only", "created     .pipeline/atlas-ci.yaml -> atlas-ci (pipeline 12)")]
+    [InlineData("copy-both", "COPIED-IDS: 10\n")]
+    [SupportedOSPlatform("windows")]
+    public async Task APipelineOfAnEnvironmentWithTheSameName_IsNeverTakenForTheProjects(string scenario, string expected)
+    {
+        var output = await RunAsync(scenario);
+
+        Assert.Contains(expected, output, StringComparison.Ordinal);
+        Assert.Contains("OUTCOME: completed", output, StringComparison.Ordinal);
+        Assert.DoesNotContain("/api/Pipelines/11", output, StringComparison.Ordinal);
     }
 
     private static void AssertEveryAetheusGitCallIsNonInteractive(string output, int expectedCalls)

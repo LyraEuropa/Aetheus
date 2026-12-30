@@ -1,63 +1,63 @@
 @* SPDX-License-Identifier: EUPL-1.2 *@
 
-<OmniStack Gap="OmniSpacing.Large" Class="contact-agent-dialog">
-    <OmniStack Orientation="OmniOrientation.Horizontal" Align="OmniAlignment.Center" Gap="OmniSpacing.Small">
-        <OmniIcon Name="OmniIconName.CellTower" />
-        <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-m-0">
+<LyraStack Gap="LyraSpacing.Large" Class="contact-agent-dialog">
+    <LyraStack Orientation="LyraOrientation.Horizontal" Align="LyraAlignment.Center" Gap="LyraSpacing.Small">
+        <LyraIcon Name="LyraIconName.CellTower" />
+        <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-m-0">
             @string.Format(L["ContactAgentTarget"], ServerName)
-        </OmniText>
-    </OmniStack>
+        </LyraText>
+    </LyraStack>
 
     @if (_state == ContactState.Running)
     {
         @* Recette R-116, R-1: the attempts run with the page veil held, no loader beside their lines. *@
         <VeilHold Busy="true" />
-        <OmniStack Gap="OmniSpacing.Small" data-testid="contact-agent-running">
-            <OmniText Element="OmniTextElement.Strong" Class="omni-u-m-0">
+        <LyraStack Gap="LyraSpacing.Small" data-testid="contact-agent-running">
+            <LyraText Element="LyraTextElement.Strong" Class="lyra-u-m-0">
                 @string.Format(L["ContactAgentAttempt"], _attempt, MaxAttempts)
-            </OmniText>
-            <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="omni-u-text-muted omni-u-m-0">
+            </LyraText>
+            <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted" Class="lyra-u-text-muted lyra-u-m-0">
                 @L["ContactAgentWaiting"]
-            </OmniText>
-        </OmniStack>
+            </LyraText>
+        </LyraStack>
     }
     else if (_state == ContactState.Success)
     {
-        <OmniAlert Severity="OmniSeverity.Success" Class="omni-u-m-0">
-            <OmniStack Gap="OmniSpacing.XSmall">
-                <OmniText Element="OmniTextElement.Strong" Class="omni-u-m-0">@L["ContactAgentReachable"]</OmniText>
+        <LyraAlert Severity="LyraSeverity.Success" Class="lyra-u-m-0">
+            <LyraStack Gap="LyraSpacing.XSmall">
+                <LyraText Element="LyraTextElement.Strong" Class="lyra-u-m-0">@L["ContactAgentReachable"]</LyraText>
                 @if (_result?.SecondsSinceLastHeartbeat is { } secs)
                 {
-                    <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="omni-u-m-0">
+                    <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted" Class="lyra-u-m-0">
                         @string.Format(L["ContactAgentLastSeen"], FormatSeconds(secs))
-                    </OmniText>
+                    </LyraText>
                 }
                 @if (!string.IsNullOrWhiteSpace(_result?.AgentVersion))
                 {
-                    <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="omni-u-m-0">
+                    <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted" Class="lyra-u-m-0">
                         @string.Format(L["ContactAgentVersion"], _result!.AgentVersion)
-                    </OmniText>
+                    </LyraText>
                 }
-            </OmniStack>
-        </OmniAlert>
+            </LyraStack>
+        </LyraAlert>
     }
     else if (_state == ContactState.Failed)
     {
-        <OmniAlert Severity="OmniSeverity.Danger" Class="omni-u-m-0">
-            <OmniStack Gap="OmniSpacing.XSmall">
-                <OmniText Element="OmniTextElement.Strong" Class="omni-u-m-0">
+        <LyraAlert Severity="LyraSeverity.Danger" Class="lyra-u-m-0">
+            <LyraStack Gap="LyraSpacing.XSmall">
+                <LyraText Element="LyraTextElement.Strong" Class="lyra-u-m-0">
                     @string.Format(L["ContactAgentFailed"], MaxAttempts)
-                </OmniText>
-                <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-m-0">@_errorMessage</OmniText>
-            </OmniStack>
-        </OmniAlert>
+                </LyraText>
+                <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-m-0">@_errorMessage</LyraText>
+            </LyraStack>
+        </LyraAlert>
 
         @if (_diagnostic is not null)
         {
-            <OmniCard Class="omni-u-m-0 omni-u-p-md contact-agent-diagnostic">
-                <OmniStack Gap="OmniSpacing.Small">
-                    <OmniText Element="OmniTextElement.Strong" Class="omni-u-m-0">@L["WhyOffline"]</OmniText>
-                    <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-m-0">@_diagnostic.Summary</OmniText>
+            <LyraCard Class="lyra-u-m-0 lyra-u-p-md contact-agent-diagnostic">
+                <LyraStack Gap="LyraSpacing.Small">
+                    <LyraText Element="LyraTextElement.Strong" Class="lyra-u-m-0">@L["WhyOffline"]</LyraText>
+                    <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-m-0">@_diagnostic.Summary</LyraText>
                     <div class="contact-agent-diagnostic-meta">
                         @if (_diagnostic.TokenExpiresAt.HasValue)
                         {
@@ -67,7 +67,7 @@
                                 @if (_diagnostic.TokenDaysRemaining.HasValue)
                                 {
                                     <text> (@string.Format(L["TokenDaysRemaining"], _diagnostic.TokenDaysRemaining.Value))</text>
-                                    <OmniProgressBar Value="@TokenBarPercent(_diagnostic.TokenDaysRemaining.Value)"
+                                    <LyraProgressBar Value="@TokenBarPercent(_diagnostic.TokenDaysRemaining.Value)"
                                                      Maximum="100" ShowValue="false"
                                                      Tone="@TokenBarVariant(_diagnostic.TokenDaysRemaining.Value)"
                                                      Label="@string.Format(L["TokenDaysRemaining"], _diagnostic.TokenDaysRemaining.Value)"
@@ -81,29 +81,29 @@
                         }
                         <span><strong>@L["Backend"]:</strong> @_diagnostic.BackendVersion</span>
                     </div>
-                </OmniStack>
-            </OmniCard>
+                </LyraStack>
+            </LyraCard>
         }
     }
 
     @* The footer needs different button sets and Cancel versus Close semantics for running, failed
        and successful states. Keep it local because DialogFooter owns a fixed cancel action. *@
-    <OmniStack Orientation="OmniOrientation.Horizontal" Wrap="true" Gap="OmniSpacing.Small" Justify="OmniJustification.End">
+    <LyraStack Orientation="LyraOrientation.Horizontal" Wrap="true" Gap="LyraSpacing.Small" Justify="LyraJustification.End">
         @if (_state == ContactState.Running)
         {
-            <OmniButton Variant="OmniButtonVariant.Secondary" OnClick="@CancelAndCloseAsync"><Icon><OmniIcon Name="OmniIconName.Close" /></Icon><ChildContent><span>@L["GoBack"]</span></ChildContent></OmniButton>
+            <LyraButton Variant="LyraButtonVariant.Secondary" OnClick="@CancelAndCloseAsync"><Icon><LyraIcon Name="LyraIconName.Close" /></Icon><ChildContent><span>@L["GoBack"]</span></ChildContent></LyraButton>
         }
         else
         {
             @if (_state == ContactState.Failed)
             {
-                <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@LoadDiagnosticAsync" Disabled="@(_diagnostic is not null && !_diagnosticLoading)" Class="@(_diagnosticLoading ? "btn-busy" : null)" Busy="@(_diagnosticLoading)" title="@L["WhyOffline"]"><Icon><OmniIcon Name="OmniIconName.Question" /></Icon><ChildContent><span>@L["Diagnostic"]</span></ChildContent></OmniButton>
+                <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@LoadDiagnosticAsync" Disabled="@(_diagnostic is not null && !_diagnosticLoading)" Class="@(_diagnosticLoading ? "btn-busy" : null)" Busy="@(_diagnosticLoading)" title="@L["WhyOffline"]"><Icon><LyraIcon Name="LyraIconName.Question" /></Icon><ChildContent><span>@L["Diagnostic"]</span></ChildContent></LyraButton>
                 @* STD-BTN detection 11: Diagnostic visible, the other actions in the menu. *@
-                <OmniOverflowMenu Label="@L["MoreActions"]">
-                    <OmniMenuItem OnClick="@StartAsync"><Icon><OmniIcon Name="OmniIconName.Refresh" /></Icon><ChildContent>@L["Retry"]</ChildContent></OmniMenuItem>
-                </OmniOverflowMenu>
+                <LyraOverflowMenu Label="@L["MoreActions"]">
+                    <LyraMenuItem OnClick="@StartAsync"><Icon><LyraIcon Name="LyraIconName.Refresh" /></Icon><ChildContent>@L["Retry"]</ChildContent></LyraMenuItem>
+                </LyraOverflowMenu>
             }
-            <OmniButton Variant="OmniButtonVariant.Secondary" OnClick="@(() => Dialog.Close(_state == ContactState.Success))"><Icon><OmniIcon Name="OmniIconName.Close" /></Icon><ChildContent><span>@L["Close"]</span></ChildContent></OmniButton>
+            <LyraButton Variant="LyraButtonVariant.Secondary" OnClick="@(() => Dialog.Close(_state == ContactState.Success))"><Icon><LyraIcon Name="LyraIconName.Close" /></Icon><ChildContent><span>@L["Close"]</span></ChildContent></LyraButton>
         }
-    </OmniStack>
-</OmniStack>
+    </LyraStack>
+</LyraStack>

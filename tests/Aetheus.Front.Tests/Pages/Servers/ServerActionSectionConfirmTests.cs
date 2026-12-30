@@ -22,7 +22,7 @@ public sealed class ServerActionSectionConfirmTests : BunitContext
         _handler.SetResponse(HttpMethod.Delete, "api/servers/40/cron", System.Net.HttpStatusCode.NoContent);
     }
 
-    private ImmediateDialogService Confirmation => (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+    private ImmediateDialogService Confirmation => (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
 
     private IRenderedComponent<ServerCronSection> RenderSection() =>
         Render<ServerCronSection>(parameters => parameters
@@ -44,7 +44,7 @@ public sealed class ServerActionSectionConfirmTests : BunitContext
             }));
 
     private static AngleSharp.Dom.IElement DeleteButton(IRenderedComponent<ServerCronSection> cut) =>
-        cut.FindAll("button.omni-button--danger").Single();
+        cut.FindAll("button.lyra-button--danger").Single();
 
     [Fact]
     public void ADestructiveAction_AsksTheApplicationConfirmation_RedAndNamingItsVerb()

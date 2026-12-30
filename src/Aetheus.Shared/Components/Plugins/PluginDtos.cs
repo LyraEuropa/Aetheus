@@ -44,8 +44,8 @@ public sealed record RegisterPluginRequest
     [StringLength(4000)]
     public string? ConfigurationJson { get; set; } // audit: kept set; (mutated post-construction by Components/Plugins/PluginManagement.razor @bind)
 
-    /// <summary>Organization the plugin belongs to. Optional -
-    /// when omitted, the API uses the caller's default organization.</summary>
+    /// <summary>Organization the plugin belongs to. Optional: when
+    /// omitted, the one chosen for the site, else the only one possible; with several, the request is refused.</summary>
     [Range(1, int.MaxValue)]
     public int? OrganizationId { get; set; } // audit: kept set; (mutated post-construction by Components/Plugins/PluginManagement.razor @bind)
 }

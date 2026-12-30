@@ -33,7 +33,7 @@ public class AppWebAnalyticsVisitorsListTests : BunitContext
         {
             Assert.Contains("VisitorFirstVisit", cut.Markup);
             Assert.Contains("VisitorEntryPage", cut.Markup);
-            var rows = cut.FindAll(".omni-data-grid__table tbody tr[data-omni-row-index]");
+            var rows = cut.FindAll(".lyra-data-grid__table tbody tr[data-lyra-row-index]");
             Assert.Equal(2, rows.Count);
             Assert.Contains("/projects/{id}", rows[0].TextContent);
             Assert.Contains(Late.ToLocalTime().ToString("g"), rows[0].TextContent);
@@ -55,8 +55,8 @@ public class AppWebAnalyticsVisitorsListTests : BunitContext
 
         cut.WaitForAssertion(() =>
         {
-            Assert.NotNull(cut.Find("th[data-omni-col='FirstSeenAtUtc'] .omni-data-grid__sort"));
-            Assert.NotNull(cut.Find("th[data-omni-col='EntryRoute'] .omni-data-grid__sort"));
+            Assert.NotNull(cut.Find("th[data-lyra-col='FirstSeenAtUtc'] .lyra-data-grid__sort"));
+            Assert.NotNull(cut.Find("th[data-lyra-col='EntryRoute'] .lyra-data-grid__sort"));
         });
     }
 
@@ -71,7 +71,7 @@ public class AppWebAnalyticsVisitorsListTests : BunitContext
         var cut = Render<AppWebAnalyticsVisitorsList>(parameters => parameters.Add(component => component.AppId, 5));
 
         cut.WaitForAssertion(() =>
-            Assert.Contains("VisitorEntryPageUnknown", cut.FindAll(".omni-data-grid__table tbody tr[data-omni-row-index]")[0].TextContent));
+            Assert.Contains("VisitorEntryPageUnknown", cut.FindAll(".lyra-data-grid__table tbody tr[data-lyra-row-index]")[0].TextContent));
     }
 
     [Fact]

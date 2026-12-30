@@ -6,7 +6,7 @@ namespace Aetheus.Front.Tests.Architecture;
 /// <summary>
 /// Recette R-111 (rule 3 of R-30): a list grid fills the height the window leaves it, never less than three
 /// quarters of the screen, so a page of rows has no useless page scrollbar and no short window of its own.
-/// A grid states it with <c>FullHeight</c> (the Aetheus wrapper) or <c>FillAvailableHeight</c> (a raw OE grid).
+/// A grid states it with <c>FullHeight</c> (the Aetheus wrapper) or <c>FillAvailableHeight</c> (a raw LE grid).
 /// <para>The few grids where filling is wrong are listed below with the reason, and counted per file: a new
 /// non-filling grid in a listed file fails, and so does a listed file that no longer needs its entry.</para>
 /// </summary>
@@ -14,7 +14,7 @@ public sealed class PageGridFillAuditTests
 {
     private static readonly string FrontRoot = Path.Combine(RepositoryScan.Root, "src", "Aetheus.Front");
 
-    /// <summary>The wrapper itself forwards <c>FullHeight</c> to the OE grid; it is checked by
+    /// <summary>The wrapper itself forwards <c>FullHeight</c> to the LE grid; it is checked by
     /// <c>GridCapabilityAuditTests</c>, not by this sweep.</summary>
     private const string WrapperFile = "AetheusDataGrid.razor";
 
@@ -31,7 +31,7 @@ public sealed class PageGridFillAuditTests
             ["Components/Alerts/Alerts.razor"] = (1, "Recent alerts of this session (50 rows at most) above the rules grid, which is the page's filling list. " + SecondaryBelow),
             ["Components/AppBackups/Backups.razor"] = (1, "Run history of one policy, opened under the policies grid, which is the page's filling list. " + SecondaryBelow),
             ["Components/Notifications/NotificationsAdmin.razor"] = (1, "Channels (a handful of transports) above the rules grid, which is the page's filling list. " + SecondaryBelow),
-            ["Components/Monitoring/ReclaimSpaceView.razor"] = (2, "Administrator maintenance section under the supervision grid (tables to vacuum and their history). " + SecondaryBelow),
+            ["Components/Monitoring/ReclaimSpaceView.razor"] = (2, "Maintenance tab of the Supervision: five tables to vacuum and their short history under an explanation. " + SecondaryBelow),
             ["Components/Pipelines/PipelinesRunningNow.razor"] = (1, "Recette R-24: the few runs in progress, above the catalogue of the pipelines list, which is the page's filling list. " + SecondaryBelow),
             ["Components/Projects/MonitoredAppsList.razor"] = (1, "The project's few monitored applications, above the telemetry tabs whose grids fill. " + SecondaryBelow),
             ["Components/Servers/ServerDetailSections/DockerContainersTab.razor"] = (1, "Environment variables of one container, a detail panel opened under the containers grid. " + SecondaryBelow),
@@ -70,7 +70,7 @@ public sealed class PageGridFillAuditTests
         };
 
     private static readonly Regex GridOpen = new(
-        @"<(AetheusDataGrid|OmniDataGrid)(?![A-Za-z])",
+        @"<(AetheusDataGrid|LyraDataGrid)(?![A-Za-z])",
         RegexOptions.Compiled);
 
     /// <summary>Reads one opening tag, ending it at the first '&gt;' outside a quoted value, so the arrow of a
@@ -132,7 +132,7 @@ public sealed class PageGridFillAuditTests
 
         Assert.True(offenders.Count == 0,
             "A list grid fills the height the window leaves it, three quarters of the screen at least "
-            + "(recette R-111: FullHeight on AetheusDataGrid, FillAvailableHeight on OmniDataGrid). "
+            + "(recette R-111: FullHeight on AetheusDataGrid, FillAvailableHeight on LyraDataGrid). "
             + "Not filling in:\n" + string.Join("\n", offenders));
     }
 
@@ -178,10 +178,10 @@ public sealed class PageGridFillAuditTests
 
     [Theory]
     [InlineData("<AetheusDataGrid FullHeight=\"true\" Data=\"@x\">", true)]
-    [InlineData("<OmniDataGrid FillAvailableHeight=\"true\" Items=\"@x\">", true)]
-    [InlineData("<OmniDataGrid FillAvailableHeight=\"@Installed\" Items=\"@x\">", true)]
+    [InlineData("<LyraDataGrid FillAvailableHeight=\"true\" Items=\"@x\">", true)]
+    [InlineData("<LyraDataGrid FillAvailableHeight=\"@Installed\" Items=\"@x\">", true)]
     [InlineData("<AetheusDataGrid Data=\"@x\" Class=\"aetheus-grid-fullheight\">", false)]
-    [InlineData("<OmniDataGrid MaxHeight=\"@AetheusGrid.ScrollMaxHeight\" Items=\"@x\">", false)]
+    [InlineData("<LyraDataGrid MaxHeight=\"@AetheusGrid.ScrollMaxHeight\" Items=\"@x\">", false)]
     [InlineData("<AetheusDataGrid FullHeight=\"false\" Data=\"@x\">", false)]
     public void Fills_ReadsTheDeclaration(string tag, bool expected) =>
         Assert.Equal(expected, Fills(tag));

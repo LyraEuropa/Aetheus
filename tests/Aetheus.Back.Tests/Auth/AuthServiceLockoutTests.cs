@@ -32,9 +32,6 @@ public class AuthServiceLockoutTests
             })
             .Build();
 
-        var orgRepo = Substitute.For<IOrganizationService>();
-        orgRepo.GetDefaultOrganizationIdAsync(Arg.Any<CancellationToken>()).Returns(1);
-
         // Default: "now" is a fixed instant in 2025
         _time.GetUtcNow().Returns(new DateTimeOffset(2025, 6, 1, 12, 0, 0, TimeSpan.Zero));
 
@@ -47,7 +44,6 @@ public class AuthServiceLockoutTests
             Substitute.For<IAuditService>(),
             new JwtOptions { SigningKey = "aetheus-dev-key-minimum-32-bytes!!" }, new TokenHashKeys(new JwtOptions { SigningKey = "aetheus-dev-key-minimum-32-bytes!!" }),
             Substitute.For<IMemoryCache>(),
-            orgRepo,
             Substitute.For<ITotpService>(),
             _time,
             Substitute.For<IHttpContextAccessor>(),

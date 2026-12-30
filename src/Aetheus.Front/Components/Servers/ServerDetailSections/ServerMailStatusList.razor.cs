@@ -17,7 +17,7 @@ public partial class ServerMailStatusList : IAsyncDisposable
     [Inject] private HubConnectionFactory HubFactory { get; set; } = default!;
     [Inject] private NotifyHelper Toast { get; set; } = default!;
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private ILogger<ServerMailStatusList> Logger { get; set; } = default!;
     [Inject] private TimeProvider Clock { get; set; } = default!;
     [Inject] private TaskTrackerService Tracker { get; set; } = default!;
@@ -261,12 +261,12 @@ public partial class ServerMailStatusList : IAsyncDisposable
 
     private static readonly string[] MailServiceVerbs = ["restart", "start", "stop", "reload"];
 
-    private static OmniIconName ServiceVerbIcon(string verb) => verb switch
+    private static LyraIconName ServiceVerbIcon(string verb) => verb switch
     {
-        "start" => OmniIconName.Play,
+        "start" => LyraIconName.Play,
         "stop" => MaterialIconMap.Resolve("stop"),
         "reload" => MaterialIconMap.Resolve("sync"),
-        _ => OmniIconName.Refresh,
+        _ => LyraIconName.Refresh,
     };
 
     private string ServiceLabel(string unit, string verb) =>
@@ -341,7 +341,7 @@ public partial class ServerMailStatusList : IAsyncDisposable
                 { "Mode", MailDialogMode.RequestCertificate },
                 { "Model", new MailDialogModel { Hostname = Mail.Hostname, Email = DefaultSender } }
             },
-            new OmniDialogOptions { Width = "34rem", AutoFocusFirstElement = false });
+            new LyraDialogOptions { Width = "34rem", AutoFocusFirstElement = false });
         if (result is not MailDialogModel model) return;
         if (await QueueTaskAsync(MailTaskKind.ObtainCertificate, L["MailObtainCertificate"],
             () => Api.Mail.RequestMailCertificateAsync(ServerId, new RequestMailCertificateRequest { Email = model.AcmeEmail })))
@@ -375,7 +375,7 @@ public partial class ServerMailStatusList : IAsyncDisposable
                 { "Model", new MailDialogModel { Source = DefaultSender } },
                 { "Accounts", await ReadAccountsAsync() }
             },
-            new OmniDialogOptions { Width = "32rem", AutoFocusFirstElement = false });
+            new LyraDialogOptions { Width = "32rem", AutoFocusFirstElement = false });
         if (result is not MailDialogModel model) return;
 
         _delivery = null;

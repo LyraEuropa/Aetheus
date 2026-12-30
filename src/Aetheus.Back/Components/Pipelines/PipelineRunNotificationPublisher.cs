@@ -53,6 +53,8 @@ public sealed class PipelineRunNotificationPublisher(
             // or when the engine recorded nothing.
             cause.Cause,
             cause.CauseStep,
+            // PIPE-28: the failed tests of a run whose result is refused, twenty at most.
+            cause.FailedTests,
             IsChildRun = isChild,
             RootRunId = root?.RunId ?? pipelineRunId,
             RootPipelineName = isChild ? root!.PipelineName : null

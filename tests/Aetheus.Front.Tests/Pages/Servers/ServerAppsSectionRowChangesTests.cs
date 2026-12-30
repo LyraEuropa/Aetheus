@@ -12,7 +12,7 @@ namespace Aetheus.Front.Tests.Pages.Servers;
 /// (a 409 included) leaves the rows as they were and says so.</summary>
 public sealed class ServerAppsSectionRowChangesTests : BunitContext
 {
-    private const string Bar = "thead > tr.omni-data-grid__progress .omni-loading-bar";
+    private const string Bar = "thead > tr.lyra-data-grid__progress .lyra-loading-bar";
     private const string ListUrl = "api/servers/7/apps?";
     private const string AppsUrl = "api/servers/7/apps";
     private readonly BunitTestHelper.TestHandler _handler;
@@ -21,7 +21,7 @@ public sealed class ServerAppsSectionRowChangesTests : BunitContext
     {
         _handler = BunitTestHelper.RegisterServices(this);
         BunitTestHelper.UseImmediateDialogs(this);
-        ((ImmediateDialogService)Services.GetRequiredService<OmniDialogService>()).ConfirmResult = true;
+        ((ImmediateDialogService)Services.GetRequiredService<LyraDialogService>()).ConfirmResult = true;
         _handler.SetJsonResponse("api/servers/7/apps/filter-values", new ServerAppFilterValuesDto());
         _handler.SetJsonResponse(HttpMethod.Get, ListUrl, Page(App(1, "nginx"), App(2, "redis")));
     }
@@ -89,7 +89,7 @@ public sealed class ServerAppsSectionRowChangesTests : BunitContext
 
         Assert.Contains("nginx", cut.Markup, StringComparison.Ordinal);
         Assert.Contains("redis", cut.Markup, StringComparison.Ordinal);
-        Assert.Contains(Services.Toasts(), toast => toast.Severity == OmniSeverity.Danger && toast.Detail == "SaveFailed");
+        Assert.Contains(Services.Toasts(), toast => toast.Severity == LyraSeverity.Danger && toast.Detail == "SaveFailed");
     }
 
     [Fact]
@@ -102,7 +102,7 @@ public sealed class ServerAppsSectionRowChangesTests : BunitContext
         await cut.FindAll("button[title='Delete']")[1].ClickAsync(new());
         await cut.InvokeAsync(() => grid.BackgroundRefresh);
         Assert.Contains("redis", cut.Markup, StringComparison.Ordinal);
-        Assert.Contains(Services.Toasts(), toast => toast.Severity == OmniSeverity.Danger && toast.Detail == "DeleteFailed");
+        Assert.Contains(Services.Toasts(), toast => toast.Severity == LyraSeverity.Danger && toast.Detail == "DeleteFailed");
 
         _handler.SetResponse(HttpMethod.Delete, "api/servers/7/apps/2", HttpStatusCode.NoContent);
         var gate = HoldTheNextListRead();

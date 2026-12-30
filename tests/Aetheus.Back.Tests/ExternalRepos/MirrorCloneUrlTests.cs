@@ -44,7 +44,7 @@ public sealed class MirrorCloneUrlTests
 
     [Theory]
     [InlineData("https://app.example.test/git/1/aetheus.git", true)]
-    [InlineData("https://github.com/OmniEurope/OmniEurope.Blazor.git", false)]
+    [InlineData("https://github.com/LyraEuropa/LyraEuropa.Blazor.git", false)]
     [InlineData("https://other.example.test/git/1/aetheus.git", false)]
     [InlineData("https://app.example.test/other/1/aetheus.git", false)]
     public void OnlyTheConfiguredInternalCloneReceivesARunToken(string cloneUrl, bool expected)

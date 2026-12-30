@@ -14,6 +14,7 @@ public sealed class AnalysisController(
     IResourceAuthorizationService authz) : ControllerBase
 {
     [HttpGet("policies/global")]
+    [NotOrganizationScoped("The platform policies, inherited by every organization.")]
     [Authorize(Roles = "Admin")]
     public async Task<ActionResult<List<AnalysisPolicyDto>>> GetGlobalPolicies(CancellationToken ct) =>
         Ok(await service.GetScopedPoliciesAsync(null, ct));
@@ -170,6 +171,7 @@ public sealed class AnalysisController(
     /// <summary>One page of the findings a run and the runs it triggered observed, with the counts
     /// of the whole set. Every run of the set must be readable.</summary>
     [HttpGet("runs/findings")]
+    [NotOrganizationScoped("The findings of the runs named in the request, answered by the rights on each.")]
     public async Task<ActionResult<AnalysisRunFindingsPageDto>> GetRunFindings(
         [FromQuery] AnalysisRunFindingsRequest request,
         CancellationToken ct)

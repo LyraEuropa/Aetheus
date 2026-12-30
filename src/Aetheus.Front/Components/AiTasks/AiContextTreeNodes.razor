@@ -4,12 +4,12 @@
 {
     @if (node.IsFolder)
     {
-        <OmniTreeItem @key="node.Path" TValue="string" Value="@node.Value" Text="@node.Name" LoadChildren="@(ct => LoadChildren(node, ct))">
+        <LyraTreeItem @key="node.Path" TValue="string" Value="@node.Value" Text="@node.Name" LoadChildren="@(ct => LoadChildren(node, ct))">
             <AiContextTreeNodes Nodes="@node.Children" LoadChildren="@LoadChildren" />
-        </OmniTreeItem>
+        </LyraTreeItem>
     }
     else
     {
-        <OmniTreeItem @key="node.Path" TValue="string" Value="@node.Value" Text="@node.Name" />
+        <LyraTreeItem @key="node.Path" TValue="string" Value="@node.Value" Text="@node.Name" />
     }
 }

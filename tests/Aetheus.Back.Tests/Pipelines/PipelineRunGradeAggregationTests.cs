@@ -58,6 +58,35 @@ public class PipelineRunGradeAggregationTests : IDisposable
         return run;
     }
 
+    /// <summary>PIPE-28: failing tests are an F over every other letter, and the run says its result is refused; the same
+    /// outputs on a run whose result is not refused (an advisory step's) change nothing.</summary>
+    [Theory]
+    [InlineData(true, AnalysisGrade.F)]
+    [InlineData(false, AnalysisGrade.A)]
+    public async Task PIPE28_ARunWithFailedTests_IsGradedF_WhateverItsSealedLetter(bool refused, AnalysisGrade expected)
+    {
+        var pipeline = AddPipeline("candidate");
+        var run = AddRun(pipeline.Id);
+        run.ResultRefused = refused;
+        _db.PipelineStepRuns.Add(new PipelineStepRun
+        {
+            PipelineRunId = run.Id,
+            StageName = "QA",
+            StepName = "Validate V",
+            Status = TaskExecutionStatus.Success,
+            OutputVariablesJson = """{"CANDIDATE_ASSURANCE_GRADE":"A","UNIT_TEST_GATE_STATUS":"1"}"""
+        });
+        await _db.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var (items, _) = await _repo.GetRunsPagedAsync(
+            pipeline.Id, 1, 20, ct: TestContext.Current.CancellationToken);
+
+        var dto = Assert.Single(items);
+        Assert.Equal(PipelineStatus.Success, dto.Status);
+        Assert.Equal(refused, dto.ResultRefused);
+        Assert.Equal(expected, dto.GateGrade);
+    }
+
     [Fact]
     public async Task GetRunsPagedAsync_CandidateWithNoEvaluation_SurfacesSealedAssuranceGrade()
     {

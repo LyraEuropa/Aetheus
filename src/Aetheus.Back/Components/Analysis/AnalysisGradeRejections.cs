@@ -32,6 +32,10 @@ internal static class AnalysisGradeRejections
         string scope) =>
         Measure(GradingKey, requiredDomains.Count > 0 ? requiredDomains.Min() : ScopeDomain(scope), errors);
 
+    /// <summary>The settings the pipeline writes and that cannot be used.</summary>
+    public static AnalysisGradeMeasureDto Settings(IEnumerable<string> errors, string scope) =>
+        Measure(PipelineQualitySettings.BlockKey, ScopeDomain(scope), errors);
+
     // A rule whose domain is unreadable still needs a domain to be listed in: the gate's own.
     private static AnalysisGradeDomain ScopeDomain(string scope) =>
         scope == AnalysisGateScopes.Security ? AnalysisGradeDomain.Security : AnalysisGradeDomain.CodeQuality;

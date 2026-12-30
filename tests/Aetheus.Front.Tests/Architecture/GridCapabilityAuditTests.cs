@@ -4,7 +4,7 @@ using System.Text.RegularExpressions;
 namespace Aetheus.Front.Tests.Architecture;
 
 /// <summary>Every product table supports sorting, resizing, advanced filtering and scrolling
-/// through all rows through the shared wrapper or registered OE preset.</summary>
+/// through all rows through the shared wrapper or registered LE preset.</summary>
 public sealed class GridCapabilityAuditTests
 {
     private static readonly string FrontRoot = Path.Combine(RepositoryScan.Root, "src", "Aetheus.Front");
@@ -23,9 +23,9 @@ public sealed class GridCapabilityAuditTests
         @"<AetheusDataGrid(?![A-Za-z])",
         RegexOptions.Compiled);
 
-    /// <summary>Finds the opening element only; OmniDataGridColumn is a different element.</summary>
+    /// <summary>Finds the opening element only; LyraDataGridColumn is a different element.</summary>
     private static readonly Regex GridOpen = new(
-        @"<OmniDataGrid(?!Column)\b",
+        @"<LyraDataGrid(?!Column)\b",
         RegexOptions.Compiled);
 
     /// <summary>
@@ -74,7 +74,7 @@ public sealed class GridCapabilityAuditTests
 
         if (results.Count == 0)
             throw new InvalidOperationException(
-                "No raw OmniDataGrid found. A guard that scans nothing passes vacuously.");
+                "No raw LyraDataGrid found. A guard that scans nothing passes vacuously.");
         return results;
     }
 
@@ -119,7 +119,7 @@ public sealed class GridCapabilityAuditTests
         var offenders = RawGrids()
             .Where(grid => Declares(grid.Tag, "AllowFiltering", "false")
                            || DeclaresAny(grid.Tag, "FilterMode")
-                              && !Declares(grid.Tag, "FilterMode", "OmniDataGridFilterMode.Simple"))
+                              && !Declares(grid.Tag, "FilterMode", "LyraDataGridFilterMode.Simple"))
             .Select(grid => grid.File)
             .Distinct()
             .ToList();
@@ -153,7 +153,7 @@ public sealed class GridCapabilityAuditTests
         var offenders = RawGrids()
             .Where(grid => !PagedGrids.ContainsKey(Path.GetFileName(grid.File)))
             .Where(grid => ScrollModeOf(grid.Tag) is not { } mode
-                           || mode.Contains("OmniDataGridScrollMode.Paged", StringComparison.Ordinal)
+                           || mode.Contains("LyraDataGridScrollMode.Paged", StringComparison.Ordinal)
                            || mode.Contains("AetheusGrid.Virtualization", StringComparison.Ordinal)
                            || !(DeclaresAny(grid.Tag, "FillAvailableHeight") || DeclaresAny(grid.Tag, "MaxHeight")))
             .Select(grid => grid.File)
@@ -173,8 +173,8 @@ public sealed class GridCapabilityAuditTests
         return match.Success ? match.Groups["value"].Value : null;
     }
 
-    /// <summary>Every grid that fills the height left under it has the same floor, OE's own <c>MinHeight</c>
-    /// default (recette R-1, three quarters of the window until OE 1.15.0 lowered it to 60 %), so no grid
+    /// <summary>Every grid that fills the height left under it has the same floor, LE's own <c>MinHeight</c>
+    /// default (recette R-1, three quarters of the window until LE 1.15.0 lowered it to 60 %), so no grid
     /// states a minimum of its own: a local value would be a second copy of the rule, free to drift.</summary>
     [Fact]
     public void EveryFillingGrid_TakesTheOeMinimumHeight()
@@ -189,7 +189,7 @@ public sealed class GridCapabilityAuditTests
             .ToList();
 
         Assert.True(offenders.Count == 0,
-            "A grid with FillAvailableHeight keeps OE's MinHeight default (60dvh since OE 1.15.0); "
+            "A grid with FillAvailableHeight keeps LE's MinHeight default (60dvh since LE 1.15.0); "
             + "a MinHeight of its own duplicates the rule. Found in:\n" + string.Join("\n", offenders));
 
         var markup = File.ReadAllText(Path.Combine(FrontRoot, "Components", "Shared", "AetheusDataGrid.razor"));
@@ -197,11 +197,11 @@ public sealed class GridCapabilityAuditTests
         Assert.DoesNotContain("MinHeight", markup, StringComparison.Ordinal);
     }
 
-    /// <summary>The OE default the rule above relies on: should OE change it, the floor of every grid changes
-    /// with it, so the change must be seen here. OE 1.15.0 lowered it from 75dvh to 60dvh.</summary>
+    /// <summary>The LE default the rule above relies on: should LE change it, the floor of every grid changes
+    /// with it, so the change must be seen here. LE 1.15.0 lowered it from 75dvh to 60dvh.</summary>
     [Fact]
     public void OeMinHeightDefault_IsSixtyPercentOfTheWindow() =>
-        Assert.Equal("60dvh", new OmniEurope.Blazor.Components.OmniDataGrid<object>().MinHeight);
+        Assert.Equal("60dvh", new LyraEuropa.Blazor.Components.LyraDataGrid<object>().MinHeight);
 
     /// <summary>Wrapper grids explicitly enable appropriate local or remote virtualization;
     /// server-loaded grids require VirtualData to avoid paging.</summary>
@@ -308,19 +308,19 @@ public sealed class GridCapabilityAuditTests
             "public static bool Virtualization { get; set; } = true;",
             File.ReadAllText(Path.Combine(FrontRoot, "Components", "Shared", "AetheusGrid.cs")),
             StringComparison.Ordinal);
-        Assert.Contains("OmniDataGridFilterMode FilterMode { get; set; } = OmniDataGridFilterMode.Simple;", wrapper, StringComparison.Ordinal);
+        Assert.Contains("LyraDataGridFilterMode FilterMode { get; set; } = LyraDataGridFilterMode.Simple;", wrapper, StringComparison.Ordinal);
 
         var markup = File.ReadAllText(Path.Combine(FrontRoot, "Components", "Shared", "AetheusDataGrid.razor"));
         // Paging and virtualization are mutually exclusive: one ScrollMode chosen from the same flag is
         // what keeps the wrapper from silently rendering a pager over a virtualised body.
         Assert.Contains(
-            "ScrollMode=\"@(EffectiveVirtualize ? OmniDataGridScrollMode.Virtual : OmniDataGridScrollMode.Paged)\"",
+            "ScrollMode=\"@(EffectiveVirtualize ? LyraDataGridScrollMode.Virtual : LyraDataGridScrollMode.Paged)\"",
             markup, StringComparison.Ordinal);
         Assert.Contains("Load=\"@EffectiveLoad\"", markup, StringComparison.Ordinal);
         Assert.Contains("VirtualBlockSize=\"@PageSize\"", markup, StringComparison.Ordinal);
 
         Assert.Contains("public int PageSize { get; set; } = 20;", wrapper, StringComparison.Ordinal);
-        Assert.Contains("public Func<OmniDataGridResult<TItem>>? VirtualData { get; set; }", wrapper, StringComparison.Ordinal);
+        Assert.Contains("public Func<LyraDataGridResult<TItem>>? VirtualData { get; set; }", wrapper, StringComparison.Ordinal);
     }
 
     /// <summary>The grid only virtualises inside a bounded, scrollable body. Without the height rule the
@@ -331,6 +331,6 @@ public sealed class GridCapabilityAuditTests
         var css = File.ReadAllText(Path.Combine(FrontRoot, "wwwroot", "css", "app.css"));
 
         Assert.Contains(".aetheus-grid-virtualized", css, StringComparison.Ordinal);
-        Assert.Contains(".aetheus-grid-virtualized .omni-data-grid__viewport", css, StringComparison.Ordinal);
+        Assert.Contains(".aetheus-grid-virtualized .lyra-data-grid__viewport", css, StringComparison.Ordinal);
     }
 }

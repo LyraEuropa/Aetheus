@@ -37,7 +37,8 @@ public class OrganizationDetailCoverageTests : BunitContext
                 new OrganizationMemberDto(11, 3, "bob", null, bobRole, DateTime.UtcNow)
             ],
             Projects: [new OrganizationProjectDto(1, "App", ProjectStatus.Active)]
-        ));
+        )
+        { ChangeableLevels = Enum.GetValues<OrganizationRole>() });
         _handler.SetJsonResponse("api/users", new PaginatedResult<UserDto>
         {
             Items = [new UserDto { Id = 2, Username = "alice" }, new UserDto { Id = 3, Username = "bob" }],

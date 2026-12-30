@@ -10,7 +10,7 @@ public class NoAutofocusOnOpenAuditTests
 {
     /// <summary>A heading or dialog-title element carrying <c>autofocus</c>.</summary>
     private static readonly Regex AutofocusOnTitle =
-        new(@"<(?:h[1-6]|OmniHeading|OmniDialogTitle|OmniDialogHeader)\b[^>]*(?<![\w-])autofocus(?![\w-])",
+        new(@"<(?:h[1-6]|LyraHeading|LyraDialogTitle|LyraDialogHeader)\b[^>]*(?<![\w-])autofocus(?![\w-])",
             RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.Singleline);
 
     /// <summary>A focus call from C# whose target or id is a title or heading.</summary>
@@ -56,7 +56,7 @@ public class NoAutofocusOnOpenAuditTests
     }
 
     [Theory]
-    [InlineData("<OmniHeading Level=\"H2\" autofocus>Title</OmniHeading>")]
+    [InlineData("<LyraHeading Level=\"H2\" autofocus>Title</LyraHeading>")]
     [InlineData("<h2 class=\"dialog-title\" autofocus>Title</h2>")]
     public void TheGuard_RefusesAnAutofocusedTitle(string markup) =>
         Assert.Matches(AutofocusOnTitle, markup);

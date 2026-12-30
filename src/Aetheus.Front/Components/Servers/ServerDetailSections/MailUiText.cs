@@ -50,12 +50,12 @@ public static class MailUiText
         ["dkim-public-unreadable"] = "MailFindingDkimPublicUnreadable"
     };
 
-    public static OmniTone VerdictStyle(MailCheckVerdict verdict) => verdict switch
+    public static LyraTone VerdictStyle(MailCheckVerdict verdict) => verdict switch
     {
-        MailCheckVerdict.Ok => OmniTone.Success,
-        MailCheckVerdict.Missing => OmniTone.Danger,
-        MailCheckVerdict.Mismatch => OmniTone.Warning,
-        _ => OmniTone.Neutral
+        MailCheckVerdict.Ok => LyraTone.Success,
+        MailCheckVerdict.Missing => LyraTone.Danger,
+        MailCheckVerdict.Mismatch => LyraTone.Warning,
+        _ => LyraTone.Neutral
     };
 
     public static string Verdict(IStringLocalizer<AppStrings> l, MailCheckVerdict verdict) => verdict switch

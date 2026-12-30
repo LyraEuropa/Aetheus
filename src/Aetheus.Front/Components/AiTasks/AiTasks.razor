@@ -5,89 +5,89 @@
 
 <PageTitle>@L["AiTasks"] - Aetheus</PageTitle>
 
-<OmniPageHeader Title="@L["AiTasks"]" Subtitle="@Breadcrumb.Subtitle()">
-    <Icon><OmniIcon Name="@MaterialIconMap.Resolve("psychology")" /></Icon>
+<LyraPageHeader Title="@L["AiTasks"]" Subtitle="@Breadcrumb.Subtitle()">
+    <Icon><LyraIcon Name="@MaterialIconMap.Resolve("psychology")" /></Icon>
     <ActionsContent>
-        <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@(() => OpenDialogAsync(null))" Disabled="@(!CanCreate)" title="@(!CanCreate ? L["InsufficientPermissions"] : "")" Label="@L["Create"]"><Icon><OmniIcon Name="OmniIconName.Add" /></Icon><ChildContent><span>@L["Create"]</span></ChildContent></OmniButton>
+        <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@(() => OpenDialogAsync(null))" Disabled="@(!CanCreate)" title="@(!CanCreate ? L["InsufficientPermissions"] : "")" Label="@L["Create"]"><Icon><LyraIcon Name="LyraIconName.Add" /></Icon><ChildContent><span>@L["Create"]</span></ChildContent></LyraButton>
     </ActionsContent>
-</OmniPageHeader>
+</LyraPageHeader>
 
-<OmniStack Class="page-fill-body">
-@* R-5: the consumption figures are OE stat tiles of one OmniTileGrid (same width, same height). *@
-<OmniTileGrid Columns="3" MinColumnWidth="9rem" Gap="OmniSpacing.Large" Class="tiles-above-grid">
-    <OmniStatTile Value="@((_consumption?.RunCount ?? 0).ToString(System.Globalization.CultureInfo.CurrentCulture))" Title="@L["RunsLastSevenDays"]" />
-    <OmniStatTile Value="@((_consumption?.FailedCount ?? 0).ToString(System.Globalization.CultureInfo.CurrentCulture))" Title="@L["FailedRuns"]" />
-    <OmniStatTile Value="@FormatDuration(_consumption?.DurationMs ?? 0)" Title="@L["ExecutionTime"]" />
-</OmniTileGrid>
+<LyraStack Class="page-fill-body">
+@* R-5: the consumption figures are LE stat tiles of one LyraTileGrid (same width, same height). *@
+<LyraTileGrid Columns="3" MinColumnWidth="9rem" Gap="LyraSpacing.Large" Class="tiles-above-grid">
+    <LyraStatTile Value="@((_consumption?.RunCount ?? 0).ToString(System.Globalization.CultureInfo.CurrentCulture))" Title="@L["RunsLastSevenDays"]" />
+    <LyraStatTile Value="@((_consumption?.FailedCount ?? 0).ToString(System.Globalization.CultureInfo.CurrentCulture))" Title="@L["FailedRuns"]" />
+    <LyraStatTile Value="@FormatDuration(_consumption?.DurationMs ?? 0)" Title="@L["ExecutionTime"]" />
+</LyraTileGrid>
 
-<OmniStack Orientation="OmniOrientation.Horizontal" Wrap="true" Align="OmniAlignment.Center"
-             Justify="OmniJustification.Between" Gap="OmniSpacing.Large">
-    <OmniTextBox aria-label="@L["Search"]" Placeholder="@L["Search"]" @bind-Value="_search" @bind-Value:after="OnSearchChangedAsync" />
-</OmniStack>
+<LyraStack Orientation="LyraOrientation.Horizontal" Wrap="true" Align="LyraAlignment.Center"
+             Justify="LyraJustification.Between" Gap="LyraSpacing.Large">
+    <LyraTextBox aria-label="@L["Search"]" Placeholder="@L["Search"]" @bind-Value="_search" @bind-Value:after="OnSearchChangedAsync" />
+</LyraStack>
 
 @* Keep the grid mounted while IsLoading indicates progress to avoid restarting its initial fetch
    on each render. Show failures with a Retry action. *@
 @if (_loadFailed)
 {
-    <OmniAlert Severity="OmniSeverity.Danger">
+    <LyraAlert Severity="LyraSeverity.Danger">
         @L["LoadFailed"]
-        <OmniButton Variant="OmniButtonVariant.Secondary" OnClick="@ReloadPageAsync"><Icon><OmniIcon Name="OmniIconName.Refresh" /></Icon><ChildContent><span>@L["Retry"]</span></ChildContent></OmniButton>
-    </OmniAlert>
+        <LyraButton Variant="LyraButtonVariant.Secondary" OnClick="@ReloadPageAsync"><Icon><LyraIcon Name="LyraIconName.Refresh" /></Icon><ChildContent><span>@L["Retry"]</span></ChildContent></LyraButton>
+    </LyraAlert>
 }
     <AetheusDataGrid FullHeight="true" @ref="_grid" RowClick="@OpenResults" Data="@_tasks" Count="@_totalCount"
                 TItem="AiTaskDefinitionDto" PageSize="25"
                 LoadData="@LoadDataAsync" ExportRead="@ReadExportAsync" IsLoading="@_loading"
                 Virtualize="@AetheusGrid.RemoteVirtualization"
-                VirtualData="@(() => new OmniDataGridResult<AiTaskDefinitionDto>(_tasks, _totalCount))"
-                class="omni-u-w-100">
+                VirtualData="@(() => new LyraDataGridResult<AiTaskDefinitionDto>(_tasks, _totalCount))"
+                class="lyra-u-w-100">
         <EmptyTemplate>
             <EmptyState Icon="psychology" Title="@L["NoAiTasks"]" Description="@L["NoAiTasksDescription"]" />
         </EmptyTemplate>
         <Columns>
-            <OmniDataGridColumn Frozen="true" TItem="AiTaskDefinitionDto" Property="Name" Title="@L["Name"]" Filterable="true" />
-            <OmniDataGridColumn Class="omni-data-grid__cell--text" TItem="AiTaskDefinitionDto" Property="ProfileName" Title="@L["AiRunnerProfile"]" Filterable="true" FilterType="OmniDataGridColumnFilterType.MultiSelect" FilterValues="@_profileNames" FilterSearchable="true" >
+            <LyraDataGridColumn Frozen="true" TItem="AiTaskDefinitionDto" Property="Name" Title="@L["Name"]" Filterable="true" />
+            <LyraDataGridColumn Class="lyra-data-grid__cell--text" TItem="AiTaskDefinitionDto" Property="ProfileName" Title="@L["AiRunnerProfile"]" Filterable="true" FilterType="LyraDataGridColumnFilterType.MultiSelect" FilterValues="@_profileNames" FilterSearchable="true" >
                 <Template Context="task">
                     @task.ProfileName
                     @if (task.ProfileSendsDataExternally)
                     {
-                        <OmniIcon Name="OmniIconName.CloudArrowUp" Class="omni-u-text-warning omni-u-ms-xs"
+                        <LyraIcon Name="LyraIconName.CloudArrowUp" Class="lyra-u-text-warning lyra-u-ms-xs"
                                     title="@L["ExternalData"]" Label="@L["ExternalData"]" />
                     }
                 </Template>
-            </OmniDataGridColumn>
-            <OmniDataGridColumn TItem="AiTaskDefinitionDto" Title="@L["Source"]" ExportValue="@SourceExport" Width="210px" Filterable="false" >
+            </LyraDataGridColumn>
+            <LyraDataGridColumn TItem="AiTaskDefinitionDto" Title="@L["Source"]" ExportValue="@SourceExport" Width="210px" Filterable="false" >
                 <Template Context="task">
                     @if (task.ProjectId is { } projectId)
                     {
-                        <span @onclick:stopPropagation="true" @onkeydown:stopPropagation="true"><OmniLink Href="@($"/projects/{projectId}/overview")">@($"{L["Project"]}: {task.ProjectName ?? $"#{projectId}"}")</OmniLink></span>
+                        <span @onclick:stopPropagation="true" @onkeydown:stopPropagation="true"><LyraLink Href="@($"/projects/{projectId}/overview")">@($"{L["Project"]}: {task.ProjectName ?? $"#{projectId}"}")</LyraLink></span>
                     }
                     else if (task.ServerId is { } serverId)
                     {
-                        <span @onclick:stopPropagation="true" @onkeydown:stopPropagation="true"><OmniLink Href="@($"/servers/{serverId}/overview")">@($"{L["Server"]}: {task.ServerName ?? $"#{serverId}"}")</OmniLink></span>
+                        <span @onclick:stopPropagation="true" @onkeydown:stopPropagation="true"><LyraLink Href="@($"/servers/{serverId}/overview")">@($"{L["Server"]}: {task.ServerName ?? $"#{serverId}"}")</LyraLink></span>
                     }
                 </Template>
-            </OmniDataGridColumn>
-            <OmniDataGridColumn TItem="AiTaskDefinitionDto" Property="Schedule" Title="@L["Schedule"]" Width="170px" Filterable="true" >
+            </LyraDataGridColumn>
+            <LyraDataGridColumn TItem="AiTaskDefinitionDto" Property="Schedule" Title="@L["Schedule"]" Width="170px" Filterable="true" >
                 <Template Context="task"><code>@(task.Schedule ?? L["Manual"])</code></Template>
-            </OmniDataGridColumn>
-            <OmniDataGridColumn TItem="AiTaskDefinitionDto" Property="Enabled" Title="@L["Status"]" Width="105px" Filterable="true" FilterType="OmniDataGridColumnFilterType.Select" FilterValues="@GridFilterText.Booleans" FormatFilterValue="@EnabledText" >
+            </LyraDataGridColumn>
+            <LyraDataGridColumn TItem="AiTaskDefinitionDto" Property="Enabled" Title="@L["Status"]" Width="105px" Filterable="true" FilterType="LyraDataGridColumnFilterType.Select" FilterValues="@GridFilterText.Booleans" FormatFilterValue="@EnabledText" >
                 <Template Context="task">
-                    <OmniBadge Icon="@(BadgeIcon.ForState(task.Enabled ? OmniTone.Success : OmniTone.Neutral))" Fill="OmniFill.Solid" Tone="@(task.Enabled ? OmniTone.Success : OmniTone.Neutral)">@(task.Enabled ? L["Active"] : L["Disabled"])</OmniBadge>
+                    <LyraBadge Icon="@(BadgeIcon.ForState(task.Enabled ? LyraTone.Success : LyraTone.Neutral))" Fill="LyraFill.Solid" Tone="@(task.Enabled ? LyraTone.Success : LyraTone.Neutral)">@(task.Enabled ? L["Active"] : L["Disabled"])</LyraBadge>
                 </Template>
-            </OmniDataGridColumn>
-            <OmniDataGridColumn TItem="AiTaskDefinitionDto" Title="@L["Actions"]" Width="190px"
-                                  Sortable="false" Filterable="false" TextAlign="OmniAlignment.Center">
+            </LyraDataGridColumn>
+            <LyraDataGridColumn TItem="AiTaskDefinitionDto" Title="@L["Actions"]" Width="190px"
+                                  Sortable="false" Filterable="false" TextAlign="LyraAlignment.Center">
                 <Template Context="task">
                     <span @onclick:stopPropagation="true" @onkeydown:stopPropagation="true">
-                    <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@(() => RunAsync(task))" Disabled="@(_runningTaskId.HasValue || RunInProgress(task) || !CanWrite(task))" Class="@((_runningTaskId == task.Id || RunInProgress(task)) ? "btn-busy" : null)" Busy="@(_runningTaskId == task.Id || RunInProgress(task))" Label="@L["RunNow"]" title="@L["RunNow"]"><Icon><OmniIcon Name="OmniIconName.Play" /></Icon></OmniButton>
-                    <OmniOverflowMenu Label="@L["MoreActions"]">
-                        <OmniMenuItem OnClick="@(() => OpenResults(task))"><Icon><OmniIcon Name="OmniIconName.Document" /></Icon><ChildContent>@L["Results"]</ChildContent></OmniMenuItem>
-                        <OmniMenuItem OnClick="@(() => OpenDialogAsync(task))" Disabled="@(!CanWrite(task))"><Icon><OmniIcon Name="OmniIconName.Edit" /></Icon><ChildContent>@L["Edit"]</ChildContent></OmniMenuItem>
-                        <OmniMenuItem Tone="OmniTone.Danger" OnClick="@(() => DeleteAsync(task))" Disabled="@(!CanAdmin(task))"><Icon><OmniIcon Name="OmniIconName.Delete" /></Icon><ChildContent>@L["Delete"]</ChildContent></OmniMenuItem>
-                    </OmniOverflowMenu>
+                    <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@(() => RunAsync(task))" Disabled="@(_runningTaskId.HasValue || RunInProgress(task) || !CanWrite(task))" Class="@((_runningTaskId == task.Id || RunInProgress(task)) ? "btn-busy" : null)" Busy="@(_runningTaskId == task.Id || RunInProgress(task))" Label="@L["RunNow"]" title="@L["RunNow"]"><Icon><LyraIcon Name="LyraIconName.Play" /></Icon></LyraButton>
+                    <LyraOverflowMenu Label="@L["MoreActions"]">
+                        <LyraMenuItem OnClick="@(() => OpenResults(task))"><Icon><LyraIcon Name="LyraIconName.Document" /></Icon><ChildContent>@L["Results"]</ChildContent></LyraMenuItem>
+                        <LyraMenuItem OnClick="@(() => OpenDialogAsync(task))" Disabled="@(!CanWrite(task))"><Icon><LyraIcon Name="LyraIconName.Edit" /></Icon><ChildContent>@L["Edit"]</ChildContent></LyraMenuItem>
+                        <LyraMenuItem Tone="LyraTone.Danger" OnClick="@(() => DeleteAsync(task))" Disabled="@(!CanAdmin(task))"><Icon><LyraIcon Name="LyraIconName.Delete" /></Icon><ChildContent>@L["Delete"]</ChildContent></LyraMenuItem>
+                    </LyraOverflowMenu>
                     </span>
                 </Template>
-            </OmniDataGridColumn>
+            </LyraDataGridColumn>
         </Columns>
     </AetheusDataGrid>
-</OmniStack>
+</LyraStack>

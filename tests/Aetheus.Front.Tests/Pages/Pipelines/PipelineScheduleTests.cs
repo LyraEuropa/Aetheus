@@ -7,10 +7,10 @@ using Aetheus.Front.Components.Pipelines;
 using Aetheus.Front.Tests.TestDoubles;
 using AngleSharp.Dom;
 using Bunit;
+using LyraEuropa.Blazor.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Time.Testing;
-using OmniEurope.Blazor.Components;
 
 namespace Aetheus.Front.Tests.Pages.Pipelines;
 
@@ -27,7 +27,7 @@ public sealed class PipelineScheduleTests : BunitContext
 
     private readonly BunitTestHelper.TestHandler _handler;
     // Read when a test runs, never in the constructor: asking the container closes it to new registrations.
-    private ImmediateDialogService _dialog => (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+    private ImmediateDialogService _dialog => (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
 
     public PipelineScheduleTests()
     {
@@ -159,7 +159,7 @@ public sealed class PipelineScheduleTests : BunitContext
 
         var badge = cut.Find("[data-testid='schedule-card-1'] [data-testid='schedule-overlap']");
         Assert.Equal("At the same time as docs", badge.TextContent.Trim());
-        Assert.NotEmpty(badge.QuerySelectorAll("svg, .omni-icon, [class*='omni-icon']"));
+        Assert.NotEmpty(badge.QuerySelectorAll("svg, .lyra-icon, [class*='lyra-icon']"));
         Assert.Equal("At the same time as nightly", Text(cut, "schedule-overlap", 2));
         Assert.Equal("No overlap over 7 days", Text(cut, "schedule-no-overlap", 3));
         Assert.Empty(cut.FindAll("[data-testid='schedule-card-3'] [data-testid='schedule-overlap']"));
@@ -172,7 +172,7 @@ public sealed class PipelineScheduleTests : BunitContext
 
         var badge = cut.Find("[data-testid='schedule-card-4'] [data-testid='schedule-off']");
         Assert.Equal("Switched off", badge.TextContent.Trim());
-        Assert.NotEmpty(badge.QuerySelectorAll("svg, .omni-icon, [class*='omni-icon']"));
+        Assert.NotEmpty(badge.QuerySelectorAll("svg, .lyra-icon, [class*='lyra-icon']"));
         Assert.Empty(cut.FindAll("[data-testid='schedule-card-4'] [data-testid='schedule-no-overlap']"));
         Assert.Empty(cut.FindAll("[data-testid='schedule-card-4'] [data-testid='schedule-overlap']"));
     }
@@ -213,13 +213,13 @@ public sealed class PipelineScheduleTests : BunitContext
         Assert.Single(cut.FindAll("[data-testid='schedule-main-action']"));
         Assert.Equal("Schedule", cut.Find("[data-testid='schedule-main-action']").TextContent.Trim());
         // The page's one main action is the only call-to-action button; Refresh and the pipelines list are menu entries.
-        Assert.Single(cut.FindAll("button.omni-button--primary"));
+        Assert.Single(cut.FindAll("button.lyra-button--primary"));
         // The genre filter buttons are state toggles, not calls to action: a framed (Secondary) one is a genre forced shown.
-        Assert.Empty(cut.FindAll("button.omni-button--secondary:not([data-genre]), button.omni-button--danger"));
+        Assert.Empty(cut.FindAll("button.lyra-button--secondary:not([data-genre]), button.lyra-button--danger"));
         Assert.NotNull(cut.FindMenuItem("Refresh"));
         Assert.DoesNotContain(" style=", cut.Markup, StringComparison.Ordinal);
         // A card shows no button of its own: edit, switch and open are entries of its menu.
-        Assert.Empty(cut.FindAll("[data-testid='schedule-card-1'] button:not(.omni-overflow-menu__trigger)"));
+        Assert.Empty(cut.FindAll("[data-testid='schedule-card-1'] button:not(.lyra-overflow-menu__trigger)"));
     }
 
     [Fact]
@@ -229,8 +229,8 @@ public sealed class PipelineScheduleTests : BunitContext
 
         Assert.Contains("Times are in your time zone (Test)", cut.Markup, StringComparison.Ordinal);
         // One mark on the calendar heading (lot 4), one on the schedules heading, which carries the time zone.
-        Assert.Equal(2, cut.FindAll(".omni-heading__help-mark").Count);
-        Assert.Single(cut.FindAll("[data-testid='schedule-plan-view'] .omni-heading__help-mark"));
+        Assert.Equal(2, cut.FindAll(".lyra-heading__help-mark").Count);
+        Assert.Single(cut.FindAll("[data-testid='schedule-plan-view'] .lyra-heading__help-mark"));
     }
 
     [Fact]
@@ -376,7 +376,7 @@ public sealed class PipelineScheduleTests : BunitContext
         Assert.Equal("0 0 * * *", body.ExpectedCronExpression);
         Assert.True(body.ExpectedEnabled);
 
-        var overlay = Services.GetRequiredService<OmniOverlayService>();
+        var overlay = Services.GetRequiredService<LyraOverlayService>();
         cut.WaitForAssertion(() => Assert.Contains(overlay.Notifications, toast => toast.ActionText == "Undo"), BunitTestHelper.AsyncRenderWait);
         var toast = overlay.Notifications.Single(notification => notification.ActionText == "Undo");
         Assert.Equal("nightly is switched off.", toast.Message);
@@ -406,7 +406,7 @@ public sealed class PipelineScheduleTests : BunitContext
         Assert.Contains(title, alert.TextContent, StringComparison.Ordinal);
         Assert.Contains("the reason", alert.TextContent, StringComparison.Ordinal);
         Assert.NotEmpty(alert.QuerySelectorAll("[data-testid='schedule-refusal-reload']"));
-        Assert.DoesNotContain(Services.GetRequiredService<OmniOverlayService>().Notifications, toast => toast.Severity == OmniSeverity.Success);
+        Assert.DoesNotContain(Services.GetRequiredService<LyraOverlayService>().Notifications, toast => toast.Severity == LyraSeverity.Success);
     }
 
     [Fact]
@@ -443,7 +443,7 @@ public sealed class PipelineScheduleTests : BunitContext
 
         cut.FindMenuItem("Switch off")!.Click();
 
-        cut.WaitForAssertion(() => Assert.Contains(Services.GetRequiredService<OmniOverlayService>().Notifications,
-            toast => toast.Severity == OmniSeverity.Warning), BunitTestHelper.AsyncRenderWait);
+        cut.WaitForAssertion(() => Assert.Contains(Services.GetRequiredService<LyraOverlayService>().Notifications,
+            toast => toast.Severity == LyraSeverity.Warning), BunitTestHelper.AsyncRenderWait);
     }
 }

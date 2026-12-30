@@ -13,7 +13,7 @@ public partial class MailboxView : IDisposable
 
     [Inject] private BusyVeil Veil { get; set; } = default!;
     [Inject] private ApiClient Api { get; set; } = default!;
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private NotifyHelper Toast { get; set; } = default!;
     [Inject] private PermissionService Permissions { get; set; } = default!;
     [Inject] private NavigationManager Nav { get; set; } = default!;
@@ -75,7 +75,7 @@ public partial class MailboxView : IDisposable
                 ["AccountId"] = AccountId,
                 ["CanOpenAsAdministrator"] = _access?.CanOpenAsAdministrator == true
             },
-            new OmniDialogOptions { Width = "32rem", AutoFocusFirstElement = false });
+            new LyraDialogOptions { Width = "32rem", AutoFocusFirstElement = false });
         if (result is not MailboxAccessDto access) return;
         _access = access;
         _folder = Inbox;
@@ -174,7 +174,7 @@ public partial class MailboxView : IDisposable
         if (inTrash)
         {
             var confirmed = await Dialog.Confirm(L["MailboxDeletePermanentlyConfirm"].Value, L["Delete"].Value,
-                new OmniConfirmOptions { Destructive = true, OkButtonText = L["Delete"].Value, CancelButtonText = L["GoBack"].Value });
+                new LyraConfirmOptions { Destructive = true, OkButtonText = L["Delete"].Value, CancelButtonText = L["GoBack"].Value });
             // The confirmation may have outlasted a folder or message change: it was given for the message
             // that was open, so the delete never goes to the same UID of the folder now shown.
             if (confirmed != true || generation != _readGeneration) return;
@@ -205,7 +205,7 @@ public partial class MailboxView : IDisposable
             ["Draft"] = draft,
             ["SourceFolder"] = mode == MailboxComposeMode.New ? null : _folder,
             ["SourceUid"] = mode == MailboxComposeMode.New ? null : _message?.Uid
-        }, new OmniDialogOptions { Width = "48rem", AutoFocusFirstElement = false });
+        }, new LyraDialogOptions { Width = "48rem", AutoFocusFirstElement = false });
         if (result is not MailboxSendResultDto sent) return;
         if (sent.SavedToSent) Toast.Success("MailboxSent");
         else Toast.Warning("MailboxSent", "MailboxSentCopyFailed", sent.SentCopyProblem ?? string.Empty);
@@ -234,7 +234,7 @@ public partial class MailboxView : IDisposable
     internal async Task CreateFolderAsync()
     {
         var result = await Dialog.OpenAsync<MailboxFolderDialog>(L["MailboxNewFolder"], new Dictionary<string, object?>(),
-            new OmniDialogOptions { Width = "28rem", AutoFocusFirstElement = false });
+            new LyraDialogOptions { Width = "28rem", AutoFocusFirstElement = false });
         if (result is not string name || name.Length == 0) return;
         if (Handle(await Api.Mailbox.CreateFolderAsync(ServerId, AccountId, new MailboxCreateFolderRequest { Name = name })) is null) return;
         Toast.Success("MailboxFolderCreated");
@@ -251,7 +251,7 @@ public partial class MailboxView : IDisposable
 
     /// <summary>Recette R3-52: an unread message reads in bold, the open one is highlighted (a background
     /// tint, never a side stripe).</summary>
-    internal void OnMessageRowRender(OmniDataGridRowRenderArgs<MailboxMessageSummaryDto> args) =>
+    internal void OnMessageRowRender(LyraDataGridRowRenderArgs<MailboxMessageSummaryDto> args) =>
         args.Class = MessageRowClass(args.Item, _message?.Uid);
 
     internal static string? MessageRowClass(MailboxMessageSummaryDto message, uint? openUid)

@@ -6,23 +6,23 @@
 <PageTitle>@L["Pipelines"] - Aetheus</PageTitle>
 
 @* The pipelines list contributes its actions (New, Import...) to the header. *@
-<OmniPageHeader Title="@L["Pipelines"]" Subtitle="@Breadcrumb.Subtitle()">
-    <Icon><OmniIcon Name="@MaterialIconMap.Resolve("account_tree")" /></Icon><ActionsContent><Microsoft.AspNetCore.Components.Sections.SectionOutlet SectionName="@PageHeaderActions.SectionName" /></ActionsContent>
-</OmniPageHeader>
+<LyraPageHeader Title="@L["Pipelines"]" Subtitle="@Breadcrumb.Subtitle()">
+    <Icon><LyraIcon Name="@MaterialIconMap.Resolve("account_tree")" /></Icon><ActionsContent><Microsoft.AspNetCore.Components.Sections.SectionOutlet SectionName="@PageHeaderActions.SectionName" /></ActionsContent>
+</LyraPageHeader>
 
 <UrlSyncedTabs Slugs="@TabSlugs" class="pipeline-hub-tabs">
     <Tabs>
         @if (_canReadPipelines)
         {
-            <OmniTabsItem Key="used" Title="@L["UsedPipelines"]"><Icon><OmniIcon Name="@MaterialIconMap.Resolve(("account_tree"))" /></Icon><ChildContent>
+            <LyraTabsItem Key="used" Title="@L["UsedPipelines"]"><Icon><LyraIcon Name="@MaterialIconMap.Resolve(("account_tree"))" /></Icon><ChildContent>
                 <PipelinesList TemplateId="@TemplateId" />
-            </ChildContent></OmniTabsItem>
+            </ChildContent></LyraTabsItem>
         }
         @if (_canReadTemplates)
         {
-            <OmniTabsItem Key="models" Title="@L["Templates"]"><Icon><OmniIcon Name="@MaterialIconMap.Resolve(("description"))" /></Icon><ChildContent>
+            <LyraTabsItem Key="models" Title="@L["Templates"]"><Icon><LyraIcon Name="@MaterialIconMap.Resolve(("description"))" /></Icon><ChildContent>
                 <PipelineTemplates Embedded="true" />
-            </ChildContent></OmniTabsItem>
+            </ChildContent></LyraTabsItem>
         }
     </Tabs>
 </UrlSyncedTabs>

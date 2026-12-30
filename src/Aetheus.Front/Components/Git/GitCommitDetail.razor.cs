@@ -18,8 +18,8 @@ public partial class GitCommitDetail
     private FileDiffDto? _selectedFile;
     private string SelectedFilePath => _selectedFile?.Path ?? string.Empty;
     private IReadOnlyList<FileDiffDto> _visibleFiles = [];
-    private IReadOnlyList<OmniOption<string>> FileOptions => _visibleFiles
-        .Select(file => new OmniOption<string>(file.Path, $"{file.Path} (+{file.Additions} / -{file.Deletions})"))
+    private IReadOnlyList<LyraOption<string>> FileOptions => _visibleFiles
+        .Select(file => new LyraOption<string>(file.Path, $"{file.Path} (+{file.Additions} / -{file.Deletions})"))
         .ToArray();
     private IReadOnlyList<string> _availableStatuses = [];
     private IReadOnlyList<DiffLineView> _selectedDiffLines = [];
@@ -176,8 +176,8 @@ public partial class GitCommitDetail
     {
         "added" => "git-file-status-icon diff-file-stat-add",
         "deleted" => "git-file-status-icon diff-file-stat-del",
-        "renamed" or "copied" => "git-file-status-icon omni-u-text-accent",
-        _ => "git-file-status-icon omni-u-text-muted"
+        "renamed" or "copied" => "git-file-status-icon lyra-u-text-accent",
+        _ => "git-file-status-icon lyra-u-text-muted"
     };
 
     internal static IReadOnlyList<DiffLineView> BuildDiffLines(string patch)
@@ -248,12 +248,12 @@ public partial class GitCommitDetail
         return "diff-line";
     }
 
-    private static OmniTone StatusBadge(string status) => status switch
+    private static LyraTone StatusBadge(string status) => status switch
     {
-        "added" => OmniTone.Success,
-        "deleted" => OmniTone.Danger,
-        "renamed" => OmniTone.Accent,
-        _ => OmniTone.Neutral
+        "added" => LyraTone.Success,
+        "deleted" => LyraTone.Danger,
+        "renamed" => LyraTone.Accent,
+        _ => LyraTone.Neutral
     };
 
     private string LocalizeStatus(string status) => status.ToLowerInvariant() switch

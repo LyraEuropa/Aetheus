@@ -26,6 +26,15 @@ internal sealed class PipelineEnvironmentRepository(AppDbContext db) : IPipeline
             .FirstOrDefaultAsync(ct).ConfigureAwait(false);
     }
 
+    private static readonly string[] ProductionNames = ["prod", "production"];
+
+    public Task<List<Data.Entities.Environment>> FindProductionEnvironmentsAsync(int projectId, CancellationToken ct = default) =>
+        db.Environments
+            .AsNoTracking()
+            .Where(environment => environment.ProjectId == projectId && ProductionNames.Contains(environment.Name.ToLower()))
+            .OrderBy(environment => environment.Id)
+            .ToListAsync(ct);
+
     public async Task<List<EnvironmentCheck>> GetEnvironmentChecksAsync(int environmentId, CancellationToken ct = default)
     {
         return await db.EnvironmentChecks

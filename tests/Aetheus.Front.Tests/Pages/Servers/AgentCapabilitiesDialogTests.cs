@@ -23,7 +23,7 @@ public sealed class AgentCapabilitiesDialogTests : BunitContext
         BunitTestHelper.UseImmediateDialogs(this);
     }
 
-    private ImmediateDialogService Dialogs => (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+    private ImmediateDialogService Dialogs => (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
 
     private static ServerDetailDto Server(bool agentCanEnable = true, bool? patchGranted = false, string[]? reported = null) => new()
     {
@@ -66,7 +66,7 @@ public sealed class AgentCapabilitiesDialogTests : BunitContext
     {
         var cut = RenderDialog();
 
-        Assert.NotEmpty(cut.FindAll("[aria-describedby], [aria-label=\"EnableAgentCapabilitiesHelp\"], .omni-form-field__help"));
+        Assert.NotEmpty(cut.FindAll("[aria-describedby], [aria-label=\"EnableAgentCapabilitiesHelp\"], .lyra-form-field__help"));
         Assert.Equal(AgentEnableableCapabilities.Whitelist.Count, Cards(cut).Count);
         Assert.Equal(AgentEnableableCapabilities.Whitelist, AgentCapabilitiesDialog.Options.Select(option => option.Token));
         Assert.Contains("WizardModulePatchManagement", Card(cut, AgentEnableableCapabilities.PatchManage).TextContent, StringComparison.Ordinal);

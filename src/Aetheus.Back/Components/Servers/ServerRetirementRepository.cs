@@ -55,7 +55,8 @@ public class ServerRetirementRepository(AppDbContext db) : IServerRetirementRepo
                 RetiredAt = server.DeletedAt!.Value,
                 LastHeartbeat = server.LastHeartbeat,
                 OrganizationId = server.OrganizationId,
-                HasMachineIdentity = server.MachineIdHash != null
+                HasMachineIdentity = server.MachineIdHash != null,
+                MovedAway = server.MovedAway
             })
             .ToListAsync(ct).ConfigureAwait(false);
         return (items, totalCount);

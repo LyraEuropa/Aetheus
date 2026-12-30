@@ -88,7 +88,7 @@ public class ProjectsTests : BunitContext
         // The tile identifies the root run without a child-of line.
         Assert.DoesNotContain("ChildOf", cut.Markup, StringComparison.Ordinal);
         var productionBadge = Assert.Single(cut.FindAll("[data-testid=\"project-production-status\"]"));
-        Assert.Contains("omni-badge", productionBadge.ClassName, StringComparison.Ordinal);
+        Assert.Contains("lyra-badge", productionBadge.ClassName, StringComparison.Ordinal);
         Assert.Contains("accent", productionBadge.ClassName, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("<time", cut.Markup, StringComparison.Ordinal);
         Assert.Contains("project-online-users", cut.Markup);
@@ -103,7 +103,7 @@ public class ProjectsTests : BunitContext
         var grade = Assert.Single(cut.FindAll(".grade-badge"));
         Assert.Equal("B", grade.TextContent.Trim());
         Assert.Contains("grade-badge--b", grade.ClassName, StringComparison.Ordinal);
-        Assert.Contains("omni-badge--solid", grade.ClassName, StringComparison.Ordinal);
+        Assert.Contains("lyra-badge--solid", grade.ClassName, StringComparison.Ordinal);
         Assert.Contains("href=\"/projects/1/quality\"", cut.Markup);
         Assert.Contains("OnlineUsers", cut.Markup);
         Assert.DoesNotContain("PipelineCount", cut.Markup);
@@ -215,8 +215,8 @@ public class ProjectsTests : BunitContext
         cut.WaitForState(() => cut.Markup.Contains("Quiet"));
 
         var cards = cut.FindAll(".project-card");
-        // R-5: every project card is an OE card laid out by the OE tile grid.
-        Assert.Equal(cards.Count, cut.FindAll(".omni-tile-grid > .project-card-item > .omni-card.project-card").Count);
+        // R-5: every project card is an LE card laid out by the LE tile grid.
+        Assert.Equal(cards.Count, cut.FindAll(".lyra-tile-grid > .project-card-item > .lyra-card.project-card").Count);
         var active = cards.Single(card => card.TextContent.Contains("Operational"));
         var quiet = cards.Single(card => card.TextContent.Contains("Quiet"));
 
@@ -226,7 +226,7 @@ public class ProjectsTests : BunitContext
         Assert.Contains("RunInProgress", active.TextContent, StringComparison.Ordinal);
         Assert.DoesNotContain("LastRun", active.TextContent, StringComparison.Ordinal);
         Assert.Contains(active.QuerySelectorAll(".project-activity-line"), line => line.TextContent == "Deploy · push");
-        Assert.NotNull(active.QuerySelector(".project-activity-run .omni-badge"));
+        Assert.NotNull(active.QuerySelector(".project-activity-run .lyra-badge"));
         Assert.Empty(cut.FindAll(".pipeline-run-dot"));
 
         // A finished run is "last run", with no step line; a commit without a message falls back to "Commit".
@@ -281,7 +281,7 @@ public class ProjectsTests : BunitContext
         cut.Find("button[title='DenseView']").Click();
 
         Assert.Contains("project-dense-list", cut.Markup);
-        Assert.DoesNotContain("omni-tile-grid", cut.Markup);
+        Assert.DoesNotContain("lyra-tile-grid", cut.Markup);
     }
 
     [Fact]
@@ -378,7 +378,7 @@ public class ProjectsTests : BunitContext
     {
         BunitTestHelper.UseImmediateDialogs(this);
         _handler.SetJsonResponse("api/projects", new PaginatedResult<ProjectDto> { Items = [], TotalCount = 0 });
-        var dialog = (Aetheus.Front.Tests.TestDoubles.ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+        var dialog = (Aetheus.Front.Tests.TestDoubles.ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
         dialog.OpenResult = new ProjectDto { Id = 42, Name = "Portfolio" };
         dialog.ConfirmResult = false;
         var cut = Render<ProjectsPage>();
@@ -416,7 +416,7 @@ public class ProjectsTests : BunitContext
         _handler.SetJsonResponse("api/projects", new PaginatedResult<ProjectDto> { Items = [], TotalCount = 0 });
 
         var cut = Render<ProjectsPage>();
-        var dialog = Services.GetRequiredService<OmniDialogService>();
+        var dialog = Services.GetRequiredService<LyraDialogService>();
         var opened = false;
         dialog.OnOpen += (_, _, _, _) => opened = true;
 
@@ -438,7 +438,7 @@ public class ProjectsTests : BunitContext
     {
         BunitTestHelper.UseImmediateDialogs(this);
         _handler.SetJsonResponse("api/projects", new PaginatedResult<ProjectDto> { Items = [], TotalCount = 0 });
-        var dialog = (Aetheus.Front.Tests.TestDoubles.ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+        var dialog = (Aetheus.Front.Tests.TestDoubles.ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
         dialog.OpenResult = new ProjectDto { Id = 42, Name = "Portfolio" };
         dialog.ConfirmResult = true;
         var cut = Render<ProjectsPage>();

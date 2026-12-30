@@ -1,68 +1,94 @@
 @* SPDX-License-Identifier: EUPL-1.2 *@
-@* Offer administrator-confirmed VACUUM FULL per purged table to return disk space, refusing while
-   pipelines run. *@
-<OmniStack Id="reclaim-space">
-<OmniHeading Level="OmniHeadingLevel.H5">@L["ReclaimSpace"]
-    <OmniTooltip Text="@L["ReclaimSpaceHelp"]" Focusable="true" MaxWidth="OmniTooltipWidth.Wide">
-        <span role="img" aria-label="@L["ReclaimSpaceHelp"]" data-testid="reclaim-space-help"><OmniIcon Name="OmniIconName.Question" aria-hidden="true" /></span>
-    </OmniTooltip>
-</OmniHeading>
+@* Second tab of the Supervision page (administrators): what freeing the space of a purged table does, the
+   requests waiting and running with what each waits for, their results, one button per table and the history. *@
+<LyraStack Id="reclaim-space" Gap="LyraSpacing.Medium">
+    <LyraHeading Level="LyraHeadingLevel.H5">@L["ReclaimSpaceGoTo"]</LyraHeading>
+    <LyraStack Gap="LyraSpacing.XSmall" data-testid="reclaim-space-explanation">
+        @foreach (var (title, text) in Explanation)
+        {
+            <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-m-0"><strong>@L[title]</strong> @L[text]</LyraText>
+        }
+    </LyraStack>
 @if (_loading)
 {
     <ZoneVeil />
 }
-else if (_loadFailed || _status is null)
+else if (_status is null)
 {
     <EmptyState Icon="error" Title="@L["LoadFailed"]" />
 }
 else
 {
-    @if (_status.ActivePipelineRuns > 0)
+    @foreach (var task in ActiveTasks)
     {
-        <OmniAlert Severity="OmniSeverity.Warning" data-testid="reclaim-space-busy">@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["ReclaimSpacePipelinesRunning"], _status.ActivePipelineRuns)</OmniAlert>
+        <LyraAlert @key="task.Id" Severity="@(task.State == ReclaimSpaceState.Running ? LyraSeverity.Info : LyraSeverity.Warning)"
+            data-testid="@(task.State == ReclaimSpaceState.Running ? "reclaim-space-running" : "reclaim-space-waiting")">
+            <LyraStack Orientation="LyraOrientation.Horizontal" Wrap="true" Align="LyraAlignment.Center" Justify="LyraJustification.Between" Gap="LyraSpacing.Small">
+                <LyraText>@ActiveText(task)</LyraText>
+                @if (task.State == ReclaimSpaceState.Waiting)
+                {
+                    <LyraButton Variant="LyraButtonVariant.Danger" OnClick="@(() => RemoveAsync(task))" Disabled="@_removing"
+                        aria-label="@($"{L["ReclaimSpaceRemove"]} : {TableName(task.Table)}")" data-testid="reclaim-space-remove">
+                        <Icon><LyraIcon Name="LyraIconName.Delete" /></Icon>
+                        <ChildContent>@L["ReclaimSpaceRemove"]</ChildContent>
+                    </LyraButton>
+                }
+            </LyraStack>
+        </LyraAlert>
     }
-    @if (_status.RunningTable is { } running)
+    @foreach (var task in _finished)
     {
-        <OmniAlert Severity="OmniSeverity.Info" data-testid="reclaim-space-running">@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["ReclaimSpaceRunning"], running)</OmniAlert>
+        <LyraAlert @key="task.Id" Severity="@(task.State == ReclaimSpaceState.Succeeded ? LyraSeverity.Success : LyraSeverity.Danger)"
+            data-testid="@(task.State == ReclaimSpaceState.Succeeded ? "reclaim-space-done" : "reclaim-space-failed")">@FinishedText(task)</LyraAlert>
+    }
+    @if (_status.ActivePipelineRuns > 0 && !ActiveTasks.Any())
+    {
+        <LyraAlert Severity="LyraSeverity.Info" data-testid="reclaim-space-busy">@Format("ReclaimSpacePipelinesRunning", _status.ActivePipelineRuns)</LyraAlert>
     }
     <AetheusDataGrid Data="@_status.Tables" TItem="ReclaimSpaceTableDto" KeyProperty="Table" Virtualize="true" class="reclaim-space-grid">
         <Columns>
-            <OmniDataGridColumn Frozen="true" TItem="ReclaimSpaceTableDto" Property="Table" Title="@L["AppDatabaseTable"]">
-                <Template Context="table"><code>@table.Table</code></Template>
-            </OmniDataGridColumn>
-            <OmniDataGridColumn TItem="ReclaimSpaceTableDto" Property="Bytes" Title="@L["Size"]" Width="9rem" TextAlign="OmniAlignment.End" Filterable="false">
+            <LyraDataGridColumn Class="lyra-data-grid__cell--text" TItem="ReclaimSpaceTableDto" Property="Table" Title="@L["ReclaimSpaceData"]" Wrap="true" MinWidth="8rem">
+                <Template Context="table"><span title="@table.Table">@TableName(table.Table)</span></Template>
+            </LyraDataGridColumn>
+            <LyraDataGridColumn TItem="ReclaimSpaceTableDto" Property="Bytes" Title="@L["Size"]" Width="7rem" TextAlign="LyraAlignment.End" Filterable="false">
                 <Template Context="table">@Megabytes(table.Bytes)</Template>
-            </OmniDataGridColumn>
-            <OmniDataGridColumn TItem="ReclaimSpaceTableDto" Title="@L["Actions"]" Width="6rem" Sortable="false" Filterable="false">
+            </LyraDataGridColumn>
+            <LyraDataGridColumn TItem="ReclaimSpaceTableDto" Title="@L["Actions"]" Width="6rem" Sortable="false" Filterable="false">
                 <Template Context="table">
-                    <OmniButton Variant="OmniButtonVariant.Secondary" OnClick="@(() => ReclaimAsync(table.Table))" Disabled="@(!CanStart)"
-                        title="@L["ReclaimSpaceAction"]" aria-label="@L["ReclaimSpaceAction"]" data-testid="reclaim-space-start"><Icon><OmniIcon Name="OmniIconName.Broom" /></Icon></OmniButton>
+                    <LyraButton Variant="LyraButtonVariant.Secondary" OnClick="@(() => ReclaimAsync(table.Table))" Disabled="@(!CanRequest(table.Table))"
+                        title="@ActionTitle(table.Table)" aria-label="@($"{ActionTitle(table.Table)} : {TableName(table.Table)}")" data-testid="reclaim-space-start"><Icon><LyraIcon Name="LyraIconName.Broom" /></Icon></LyraButton>
                 </Template>
-            </OmniDataGridColumn>
+            </LyraDataGridColumn>
         </Columns>
     </AetheusDataGrid>
-    @if (_status.History.Count > 0)
+    @if (History.Count > 0)
     {
-        <AetheusDataGrid Data="@_status.History" TItem="ReclaimSpaceResultDto" ExportName="@L["History"]" KeyProperty="" Virtualize="true" class="reclaim-space-history">
+        <AetheusDataGrid Data="@History" TItem="ReclaimSpaceTaskDto" ExportName="@L["History"]" KeyProperty="" Virtualize="true" class="reclaim-space-history">
             <Columns>
-                <OmniDataGridColumn TItem="ReclaimSpaceResultDto" Property="StartedAt" Title="@L["ReclaimSpaceStartedAt"]" Width="10rem" Filterable="false">
-                    <Template Context="result">@result.StartedAt.ToString("g", System.Globalization.CultureInfo.CurrentCulture)</Template>
-                </OmniDataGridColumn>
-                <OmniDataGridColumn TItem="ReclaimSpaceResultDto" Property="Table" Title="@L["AppDatabaseTable"]">
-                    <Template Context="result"><code>@result.Table</code></Template>
-                </OmniDataGridColumn>
-                <OmniDataGridColumn TItem="ReclaimSpaceResultDto" Property="BytesBefore" Title="@L["ReclaimSpaceBefore"]" Width="8rem" TextAlign="OmniAlignment.End" Filterable="false">
+                <LyraDataGridColumn TItem="ReclaimSpaceTaskDto" Property="CompletedAt" Title="@L["ReclaimSpaceEndedAt"]" Width="10rem" Filterable="false">
+                    <Template Context="result">@result.CompletedAt?.ToString("g", System.Globalization.CultureInfo.CurrentCulture)</Template>
+                </LyraDataGridColumn>
+                <LyraDataGridColumn Class="lyra-data-grid__cell--text" TItem="ReclaimSpaceTaskDto" Property="Table" Title="@L["ReclaimSpaceData"]">
+                    <Template Context="result"><span title="@result.Table">@TableName(result.Table)</span></Template>
+                </LyraDataGridColumn>
+                <LyraDataGridColumn TItem="ReclaimSpaceTaskDto" Property="State" Title="@L["Status"]" Width="9rem" Filterable="false">
+                    <Template Context="result"><LyraBadge Icon="@(BadgeIcon.ForState(ResultTone(result)))" Tone="@ResultTone(result)" Fill="LyraFill.Tonal">@ResultText(result)</LyraBadge></Template>
+                </LyraDataGridColumn>
+                <LyraDataGridColumn TItem="ReclaimSpaceTaskDto" Title="@L["ReclaimSpaceFreed"]" Width="8rem" TextAlign="LyraAlignment.End" Sortable="false" Filterable="false">
+                    <Template Context="result"><span data-testid="reclaim-space-freed">@Megabytes(Freed(result))</span></Template>
+                </LyraDataGridColumn>
+                <LyraDataGridColumn TItem="ReclaimSpaceTaskDto" Property="BytesBefore" Title="@L["ReclaimSpaceBefore"]" Width="8rem" TextAlign="LyraAlignment.End" Filterable="false">
                     <Template Context="result">@Megabytes(result.BytesBefore)</Template>
-                </OmniDataGridColumn>
-                <OmniDataGridColumn TItem="ReclaimSpaceResultDto" Property="BytesAfter" Title="@L["ReclaimSpaceAfter"]" Width="8rem" TextAlign="OmniAlignment.End" Filterable="false">
+                </LyraDataGridColumn>
+                <LyraDataGridColumn TItem="ReclaimSpaceTaskDto" Property="BytesAfter" Title="@L["ReclaimSpaceAfter"]" Width="8rem" TextAlign="LyraAlignment.End" Filterable="false">
                     <Template Context="result"><span data-testid="reclaim-space-after">@Megabytes(result.BytesAfter)</span></Template>
-                </OmniDataGridColumn>
-                <OmniDataGridColumn TItem="ReclaimSpaceResultDto" Property="Succeeded" Title="@L["Status"]" Width="9rem" Filterable="false">
-                    <Template Context="result"><OmniBadge Icon="@(BadgeIcon.ForState(ResultTone(result)))" Tone="@ResultTone(result)" Fill="OmniFill.Tonal">@ResultText(result)</OmniBadge></Template>
-                </OmniDataGridColumn>
-                <OmniDataGridColumn TItem="ReclaimSpaceResultDto" Property="RequestedBy" Title="@L["ReclaimSpaceRequestedBy"]" Width="9rem" />
+                </LyraDataGridColumn>
+                <LyraDataGridColumn Class="lyra-data-grid__cell--text" TItem="ReclaimSpaceTaskDto" Title="@L["ReclaimSpaceReason"]" Sortable="false" Filterable="false">
+                    <Template Context="result">@if (result.State == ReclaimSpaceState.Failed) {<span title="@FailureText(result)">@FailureText(result)</span>}</Template>
+                </LyraDataGridColumn>
+                <LyraDataGridColumn TItem="ReclaimSpaceTaskDto" Property="RequestedBy" Title="@L["ReclaimSpaceRequestedBy"]" Width="9rem" />
             </Columns>
         </AetheusDataGrid>
     }
 }
-</OmniStack>
+</LyraStack>

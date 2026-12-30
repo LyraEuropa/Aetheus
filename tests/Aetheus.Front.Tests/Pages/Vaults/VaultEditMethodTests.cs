@@ -18,40 +18,40 @@ public class VaultEditMethodTests : BunitContext
     public void GetExpiryBadge_Expired_ReturnsDanger()
     {
         var method = typeof(VaultEdit).GetMethod("GetExpiryBadge", BindingFlags.NonPublic | BindingFlags.Static)!;
-        var result = (OmniTone)method.Invoke(null, [DateTime.UtcNow.AddDays(-1), TimeProvider.System])!;
-        Assert.Equal(OmniTone.Danger, result);
+        var result = (LyraTone)method.Invoke(null, [DateTime.UtcNow.AddDays(-1), TimeProvider.System])!;
+        Assert.Equal(LyraTone.Danger, result);
     }
 
     [Fact]
     public void GetExpiryBadge_ExpiringSoon_ReturnsWarning()
     {
         var method = typeof(VaultEdit).GetMethod("GetExpiryBadge", BindingFlags.NonPublic | BindingFlags.Static)!;
-        var result = (OmniTone)method.Invoke(null, [DateTime.UtcNow.AddDays(7), TimeProvider.System])!;
-        Assert.Equal(OmniTone.Warning, result);
+        var result = (LyraTone)method.Invoke(null, [DateTime.UtcNow.AddDays(7), TimeProvider.System])!;
+        Assert.Equal(LyraTone.Warning, result);
     }
 
     [Fact]
     public void GetExpiryBadge_FarFuture_ReturnsLight()
     {
         var method = typeof(VaultEdit).GetMethod("GetExpiryBadge", BindingFlags.NonPublic | BindingFlags.Static)!;
-        var result = (OmniTone)method.Invoke(null, [DateTime.UtcNow.AddDays(30), TimeProvider.System])!;
-        Assert.Equal(OmniTone.Neutral, result);
+        var result = (LyraTone)method.Invoke(null, [DateTime.UtcNow.AddDays(30), TimeProvider.System])!;
+        Assert.Equal(LyraTone.Neutral, result);
     }
 
     [Fact]
     public void GetExpiryBadge_ExactlyToday_ReturnsDanger()
     {
         var method = typeof(VaultEdit).GetMethod("GetExpiryBadge", BindingFlags.NonPublic | BindingFlags.Static)!;
-        var result = (OmniTone)method.Invoke(null, [DateTime.UtcNow, TimeProvider.System])!;
-        Assert.Equal(OmniTone.Danger, result);
+        var result = (LyraTone)method.Invoke(null, [DateTime.UtcNow, TimeProvider.System])!;
+        Assert.Equal(LyraTone.Danger, result);
     }
 
     [Fact]
     public void GetExpiryBadge_Boundary14Days_ReturnsWarning()
     {
         var method = typeof(VaultEdit).GetMethod("GetExpiryBadge", BindingFlags.NonPublic | BindingFlags.Static)!;
-        var result = (OmniTone)method.Invoke(null, [DateTime.UtcNow.AddDays(14), TimeProvider.System])!;
-        Assert.Equal(OmniTone.Warning, result);
+        var result = (LyraTone)method.Invoke(null, [DateTime.UtcNow.AddDays(14), TimeProvider.System])!;
+        Assert.Equal(LyraTone.Warning, result);
     }
 
     private IRenderedComponent<VaultEdit> RenderNew()

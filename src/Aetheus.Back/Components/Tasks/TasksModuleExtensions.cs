@@ -11,6 +11,7 @@ public static class TasksModuleExtensions
         services.AddScoped<ITaskQueueNotifier, TaskQueueNotifier>();
         services.AddScoped<ITaskService, TaskService>();
         services.AddScoped<ITaskServerReader>(sp => sp.GetRequiredService<ITaskService>());
+        services.AddScoped<ITaskLogGuard, TaskLogGuard>();
         services.AddScoped<IUnexecutableTaskRefuser, UnexecutableTaskRefuser>();
         services.AddScoped<ITaskIdentityBackfillRepository, TaskIdentityBackfillRepository>();
         services.AddHostedService<TaskIdentityBackfillService>();

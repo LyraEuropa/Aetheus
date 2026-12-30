@@ -13,9 +13,11 @@ Fleet management for Linux and Windows servers: registration, heartbeats, diagno
 | `/api/servers/names` | GET | User | Server name list |
 | `/api/servers/{id}` | GET | User | Server detail |
 | `/api/servers/{id}` | PUT | User | Update server |
-| `/api/servers/{id}` | DELETE | Admin | Retire server: row and links kept, agent tokens revoked, hidden from lists and dispatch; re-enrolling the same machine (machine-id hash, then hostname) revives it |
+| `/api/servers/{id}` | DELETE | Admin | Retire server: row and links kept, agent tokens revoked, hidden from lists and dispatch; re-enrolling the same machine (machine-id hash, then hostname) in the same organization revives it; in another one it becomes a new server (INST-27) |
 | `/api/servers/retired` | GET | User | Retired servers (paginated) |
 | `/api/servers/{id}/permanent` | DELETE | Admin | Permanently delete a retired server with its links and backup policies (409 on an active server) |
+| `/api/servers/{id}/organization/move-preview?organizationId=` | GET | Site admin | What keeps the server in its organization, without moving anything |
+| `/api/servers/{id}/organization` | PUT | Site admin | Move the server, active or retired, to another organization (409 with a `ServerMoveRefusalCodes` code when something uses it, when it was moved meanwhile or is already there) |
 | `/api/servers/{id}/pipeline-runner` | POST | Admin | Opt-in/out pipeline execution |
 | `/api/servers/{id}/container-isolation-policy` | POST | ServerAdmin | Exiger ou non l'isolation conteneur sur ce runner |
 | `/api/servers/{id}/heartbeat` | POST | AgentToken | Agent heartbeat |
@@ -60,6 +62,7 @@ The releases of a server (`/api/servers/{id}/releases` and its `filter-values`) 
 - `ServerHeartbeatProcessor` / `ServerHeartbeatCapabilityProjector` -- heartbeat ingestion and capability projection
 - `ServerDiagnosticAnalyzer`, `ServerAgentContactProbe`, `ServerServiceManager` -- diagnostics, reachability, service control collaborators
 - `IServerRetirementService` / `ServerRetirementService` -- retire, list retired, permanently delete
+- `IServerMoveService` / `ServerMoveService` -- move a server to another organization; its history stays on a retired row marked `MovedAway`
 - `SudoersDriftMonitor` -- compares the sudoers fingerprint each heartbeat reports with the server's baseline; raises `SudoersDriftDetectedEvent` once per drifted state (fingerprint persisted on the server), then a reminder every 6 h while the drift persists (`Server.SudoersDriftAlertedAt`), and re-captures the baseline when a heartbeat confirms an agent update (recette R2-023). The event is audited and handled by `Handlers/SudoersDriftNotificationHandler`, which records a persistent notification for every active administrator and hands it to the `alert.triggered` notification rules
 - `ServerTimeoutService` (in `Services/`, outside this module) -- background: marks servers offline on heartbeat timeout
 

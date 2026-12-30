@@ -5,6 +5,14 @@ namespace Aetheus.Back.Components.Audit;
 
 public interface IAuditRepository
 {
+    /// <summary>
+    /// Runs <paramref name="append"/> (read the last hash, add the entry) while no other writer of any instance can
+    /// append. Inside a transaction the chain stays held until that transaction ends; without one, the append gets
+    /// its own. Changes still unsaved on the context are saved first, in the same transaction.
+    /// </summary>
+    Task<T> RunUnderChainLockAsync<T>(Func<Task<T>> append, CancellationToken ct = default);
+
+    /// <summary>Only inside <see cref="RunUnderChainLockAsync"/>.</summary>
     Task AddAsync(AuditLog log, CancellationToken ct = default);
     Task<List<AuditLog>> GetPagedAsync(int skip, int take, string? search = null, string? action = null, string? entityType = null, int? entityId = null, DateTime? dateFrom = null, DateTime? dateTo = null, CancellationToken ct = default,
         string? sortBy = null, bool sortDescending = true, IReadOnlyList<GridFilter>? filters = null);

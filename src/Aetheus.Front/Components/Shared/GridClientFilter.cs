@@ -9,18 +9,18 @@ internal static class GridClientFilter
         MatchesCondition(value, filter.Operator, filter.FilterValue?.ToString())
         && (filter.SecondOperator is not { } second || MatchesCondition(value, second, filter.SecondValue));
 
-    private static bool MatchesCondition(object? value, OmniDataGridFilterOperator operation, string? expected)
+    private static bool MatchesCondition(object? value, LyraDataGridFilterOperator operation, string? expected)
     {
         var text = Convert.ToString(value, CultureInfo.InvariantCulture) ?? string.Empty;
-        if (operation == OmniDataGridFilterOperator.IsNull) return value is null;
-        if (operation == OmniDataGridFilterOperator.IsNotNull) return value is not null;
-        if (operation == OmniDataGridFilterOperator.IsEmpty) return text.Length == 0;
-        if (operation == OmniDataGridFilterOperator.IsNotEmpty) return text.Length > 0;
+        if (operation == LyraDataGridFilterOperator.IsNull) return value is null;
+        if (operation == LyraDataGridFilterOperator.IsNotNull) return value is not null;
+        if (operation == LyraDataGridFilterOperator.IsEmpty) return text.Length == 0;
+        if (operation == LyraDataGridFilterOperator.IsNotEmpty) return text.Length > 0;
         if (string.IsNullOrEmpty(expected)) return true;
-        if (OmniDataGridFilterValues.IsMultiValued(operation))
+        if (LyraDataGridFilterValues.IsMultiValued(operation))
         {
-            var found = OmniDataGridFilterValues.Split(expected).Contains(text, StringComparer.OrdinalIgnoreCase);
-            return operation == OmniDataGridFilterOperator.In ? found : !found;
+            var found = LyraDataGridFilterValues.Split(expected).Contains(text, StringComparer.OrdinalIgnoreCase);
+            return operation == LyraDataGridFilterOperator.In ? found : !found;
         }
         if (value is null) return false;
         return TryCompare(value, text, expected, out var comparison) && Evaluate(operation, comparison, text, expected);
@@ -66,19 +66,19 @@ internal static class GridClientFilter
     private static bool IsNumber(object value) =>
         value is byte or sbyte or short or ushort or int or uint or long or ulong or float or double or decimal;
 
-    private static bool Evaluate(OmniDataGridFilterOperator operation, int comparison, string text, string expected) =>
+    private static bool Evaluate(LyraDataGridFilterOperator operation, int comparison, string text, string expected) =>
         operation switch
         {
-            OmniDataGridFilterOperator.Equals => comparison == 0,
-            OmniDataGridFilterOperator.NotEquals => comparison != 0,
-            OmniDataGridFilterOperator.GreaterThan => comparison > 0,
-            OmniDataGridFilterOperator.GreaterThanOrEquals => comparison >= 0,
-            OmniDataGridFilterOperator.LessThan => comparison < 0,
-            OmniDataGridFilterOperator.LessThanOrEquals => comparison <= 0,
-            OmniDataGridFilterOperator.StartsWith => text.StartsWith(expected, StringComparison.OrdinalIgnoreCase),
-            OmniDataGridFilterOperator.EndsWith => text.EndsWith(expected, StringComparison.OrdinalIgnoreCase),
-            OmniDataGridFilterOperator.DoesNotContain => !text.Contains(expected, StringComparison.OrdinalIgnoreCase),
-            OmniDataGridFilterOperator.Contains => text.Contains(expected, StringComparison.OrdinalIgnoreCase),
+            LyraDataGridFilterOperator.Equals => comparison == 0,
+            LyraDataGridFilterOperator.NotEquals => comparison != 0,
+            LyraDataGridFilterOperator.GreaterThan => comparison > 0,
+            LyraDataGridFilterOperator.GreaterThanOrEquals => comparison >= 0,
+            LyraDataGridFilterOperator.LessThan => comparison < 0,
+            LyraDataGridFilterOperator.LessThanOrEquals => comparison <= 0,
+            LyraDataGridFilterOperator.StartsWith => text.StartsWith(expected, StringComparison.OrdinalIgnoreCase),
+            LyraDataGridFilterOperator.EndsWith => text.EndsWith(expected, StringComparison.OrdinalIgnoreCase),
+            LyraDataGridFilterOperator.DoesNotContain => !text.Contains(expected, StringComparison.OrdinalIgnoreCase),
+            LyraDataGridFilterOperator.Contains => text.Contains(expected, StringComparison.OrdinalIgnoreCase),
             _ => throw new ArgumentOutOfRangeException(nameof(operation))
         };
 }

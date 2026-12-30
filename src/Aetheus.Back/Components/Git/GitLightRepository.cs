@@ -105,6 +105,21 @@ public class GitLightRepository(AppDbContext db) : IGitLightRepository
         return await db.GitInternalRepos.FindAsync([id], ct).ConfigureAwait(false);
     }
 
+    public async Task<GitInternalRepo?> ReloadWithConnectionAsync(int id, CancellationToken ct = default)
+    {
+        var repository = await db.GitInternalRepos
+            .Where(r => r.Id == id)
+            .Include(r => r.GitConnection)
+            .FirstOrDefaultAsync(ct)
+            .ConfigureAwait(false);
+        if (repository is null) return null;
+        // A query answers the instances already tracked with the values they were first read with.
+        await db.Entry(repository).ReloadAsync(ct).ConfigureAwait(false);
+        if (repository.GitConnection is not null)
+            await db.Entry(repository.GitConnection).ReloadAsync(ct).ConfigureAwait(false);
+        return repository;
+    }
+
     public async Task<GitInternalRepo?> FindByIdWithProjectAsync(int id, CancellationToken ct = default)
     {
         return await db.GitInternalRepos
@@ -177,6 +192,7 @@ public class GitLightRepository(AppDbContext db) : IGitLightRepository
     {
         return await db.GitInternalRepos
             .AsNoTracking()
+            .OrderBy(r => r.Id)
             .ToListAsync(ct)
             .ConfigureAwait(false);
     }

@@ -70,7 +70,9 @@ public static class OperationKindPermissions
         (Write, [OperationKind.PortsentryStart, OperationKind.PortsentryStop, OperationKind.PortsentryRestart, OperationKind.PortsentryStatus, OperationKind.PortsentryGetLogs, OperationKind.PortsentryUnblock]),
         (Admin, [OperationKind.PortsentrySetup]),
 
-        (Write, [OperationKind.CronSave, OperationKind.CronDelete]),
+        // Cron: saving a job schedules a free shell command (F-15), deleting one carries no command.
+        (Admin, [OperationKind.CronSave]),
+        (Write, [OperationKind.CronDelete]),
 
         // TeamSpeak: start, stop, restart, graceful restart and logs are Write or Read endpoints; the setup
         // is Admin, and the raw ServerQuery line also carries the Admin token and snapshot commands.

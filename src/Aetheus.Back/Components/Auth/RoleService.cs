@@ -45,6 +45,18 @@ public class RoleService(
         return new PaginatedResult<RoleDto> { Items = items, TotalCount = total, Page = page, PageSize = pageSize };
     }
 
+    public async Task<PaginatedResult<RoleDto>> GetGivableRolesAsync(
+        PaginationRequest request, int organizationId, IReadOnlyList<int> roleIds, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(roleIds);
+        var (page, pageSize) = request.Normalize();
+        var (items, total) = await roleRepo.GetRolesPagedAsync(
+            request.Search, page, pageSize, request.SortBy, request.SortDescending, ct, request.Filters,
+            [organizationId], roleIds: roleIds).ConfigureAwait(false);
+        return new PaginatedResult<RoleDto> { Items = items, TotalCount = total, Page = page, PageSize = pageSize };
+    }
+
     public async Task<RoleDto?> GetRoleAsync(int id, CancellationToken ct = default)
     {
         return await roleRepo.GetRoleAsync(id, ct).ConfigureAwait(false);
@@ -219,20 +231,21 @@ public class RoleService(
         }
     }
 
-    public async Task<RoleDto?> CloneRoleAsync(int id, CancellationToken ct = default)
+    public async Task<RoleDto?> CloneRoleAsync(int id, CancellationToken ct = default, int? chosenOrganizationId = null)
     {
         var source = await roleRepo.GetRoleAsync(id, ct).ConfigureAwait(false);
         if (source is null) return null;
 
         var cloneName = $"{source.Name} (Copy)";
         var suffix = 2;
-        while (await roleRepo.RoleNameTakenAsync(cloneName, source.OrganizationId, ct: ct).ConfigureAwait(false))
+        // An organization's own role is cloned into the same organization.
+        var organizationId = source.OrganizationId ?? chosenOrganizationId;
+        while (await roleRepo.RoleNameTakenAsync(cloneName, organizationId, ct: ct).ConfigureAwait(false))
         {
             cloneName = $"{source.Name} (Copy {suffix++})";
         }
 
-        // An organization's own role is cloned into the same organization.
-        var newRole = await roleRepo.CreateRoleAsync(cloneName, source.Description, ct, source.OrganizationId).ConfigureAwait(false);
+        var newRole = await roleRepo.CreateRoleAsync(cloneName, source.Description, ct, organizationId).ConfigureAwait(false);
 
         var permissions = await roleRepo.GetPermissionsForRoleAsync(id, ct).ConfigureAwait(false);
         if (permissions.Count > 0)

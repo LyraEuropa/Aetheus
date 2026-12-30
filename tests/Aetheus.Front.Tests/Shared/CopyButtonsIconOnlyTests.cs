@@ -26,7 +26,7 @@ public class CopyButtonsIconOnlyTests : BunitContext
         Assert.Equal(string.Empty, button.TextContent.Trim());
         Assert.Equal(name, button.GetAttribute("aria-label"));
         Assert.Equal(name, button.GetAttribute("title"));
-        Assert.NotNull(button.QuerySelector("svg, .omni-icon"));
+        Assert.NotNull(button.QuerySelector("svg, .lyra-icon"));
     }
 
     [Fact]
@@ -76,11 +76,11 @@ public class CopyButtonsIconOnlyTests : BunitContext
     {
         var cut = Render<LogEntryDialog>(p => p.Add(c => c.Message, "boom"));
 
-        var main = cut.Find(".dialog-footer .log-entry-copy .omni-split-button__main");
+        var main = cut.Find(".dialog-footer .log-entry-copy .lyra-split-button__main");
         Assert.Equal(string.Empty, main.TextContent.Trim());
         Assert.Equal("Copy", main.GetAttribute("aria-label"));
         Assert.Equal("Copy", cut.Find(".dialog-footer .log-entry-copy").GetAttribute("title"));
-        Assert.NotNull(main.QuerySelector("svg, .omni-icon"));
+        Assert.NotNull(main.QuerySelector("svg, .lyra-icon"));
     }
 
     [Fact]

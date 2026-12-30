@@ -68,7 +68,7 @@ public class StepEditDialogTests : BunitContext
     {
         // FRONT-014: the dialog rebuilt the step with Name, Shell and TimeoutSeconds only, so renaming a
         // conditional step made it unconditional once the visual editor re-emitted the YAML.
-        Services.AddSingleton<OmniDialogService>(sp => new Aetheus.Front.Tests.TestDoubles.SpyDialogService(
+        Services.AddSingleton<LyraDialogService>(sp => new Aetheus.Front.Tests.TestDoubles.SpyDialogService(
             sp.GetRequiredService<Microsoft.AspNetCore.Components.NavigationManager>(),
             sp.GetRequiredService<Microsoft.JSInterop.IJSRuntime>()));
         var yaml = new YamlSerializationService();
@@ -95,7 +95,7 @@ public class StepEditDialogTests : BunitContext
         cut.FindAll("button").First(button => button.TextContent.Contains("Save")).Click();
 
         var renamed = Assert.IsType<PipelineStepDefinition>(
-            ((Aetheus.Front.Tests.TestDoubles.SpyDialogService)Services.GetRequiredService<OmniDialogService>()).LastResult);
+            ((Aetheus.Front.Tests.TestDoubles.SpyDialogService)Services.GetRequiredService<LyraDialogService>()).LastResult);
         var stages = definition.Stages.ToList();
         stages[0] = stages[0] with { Steps = [renamed] };
         var roundTripped = yaml.Parse(yaml.Serialize(definition with { Stages = stages }))!.Stages[0].Steps[0];
@@ -130,7 +130,7 @@ public class StepEditDialogTests : BunitContext
     [Fact]
     public void RenamingAStepWithoutTimeout_KeepsItUnwritten_ThroughTheYamlRoundTrip()
     {
-        Services.AddSingleton<OmniDialogService>(sp => new Aetheus.Front.Tests.TestDoubles.SpyDialogService(
+        Services.AddSingleton<LyraDialogService>(sp => new Aetheus.Front.Tests.TestDoubles.SpyDialogService(
             sp.GetRequiredService<Microsoft.AspNetCore.Components.NavigationManager>(),
             sp.GetRequiredService<Microsoft.JSInterop.IJSRuntime>()));
         var yaml = new YamlSerializationService();
@@ -148,7 +148,7 @@ public class StepEditDialogTests : BunitContext
         cut.FindAll("button").First(button => button.TextContent.Contains("Save")).Click();
 
         var renamed = Assert.IsType<PipelineStepDefinition>(
-            ((Aetheus.Front.Tests.TestDoubles.SpyDialogService)Services.GetRequiredService<OmniDialogService>()).LastResult);
+            ((Aetheus.Front.Tests.TestDoubles.SpyDialogService)Services.GetRequiredService<LyraDialogService>()).LastResult);
         var serialized = yaml.Serialize(definition with { Stages = [definition.Stages[0] with { Steps = [renamed] }] });
 
         Assert.Null(renamed.TimeoutSeconds);

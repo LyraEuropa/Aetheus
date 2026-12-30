@@ -24,7 +24,7 @@ public partial class ProjectDeleteDialog : IDisposable
     [Parameter, EditorRequired] public int ProjectId { get; set; }
 
     [Inject] private ApiClient Api { get; set; } = default!;
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private NotifyHelper Toast { get; set; } = default!;
     [Inject] private NavigationManager Nav { get; set; } = default!;
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
@@ -42,12 +42,12 @@ public partial class ProjectDeleteDialog : IDisposable
     private bool _volumesAcknowledged;
 
     /// <summary>Opens the dialog; true once the server accepted the deletion (it then runs in the background).</summary>
-    internal static async Task<bool> OpenAsync(OmniDialogService dialog, IStringLocalizer<AppStrings> localizer, int projectId)
+    internal static async Task<bool> OpenAsync(LyraDialogService dialog, IStringLocalizer<AppStrings> localizer, int projectId)
     {
         var result = await dialog.OpenAsync<ProjectDeleteDialog>(
             localizer["ProjectDeletionTitle"].Value,
             new Dictionary<string, object?> { [nameof(ProjectId)] = projectId },
-            new OmniDialogOptions { Width = "640px", Height = "720px", AutoFocusFirstElement = false });
+            new LyraDialogOptions { Width = "640px", Height = "720px", AutoFocusFirstElement = false });
         return result is true;
     }
 

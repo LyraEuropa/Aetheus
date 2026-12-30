@@ -16,7 +16,7 @@ public partial class AuditLogs : IAsyncDisposable
     [Inject] private AuthStateProvider Auth { get; set; } = default!;
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
     [Inject] private BreadcrumbService Breadcrumb { get; set; } = default!;
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private ClipboardService Clipboard { get; set; } = default!;
     [Inject] private NotifyHelper Notify { get; set; } = default!;
     [Inject] private ListCacheService Cache { get; set; } = default!;
@@ -114,7 +114,7 @@ public partial class AuditLogs : IAsyncDisposable
         // Structured detail (actor / action / target / time) + server-verified chain-integrity badge.
         await Dialog.OpenAsync<AuditDetailDialog>(L["AuditEntryDetail"],
             new Dictionary<string, object?> { ["Log"] = log },
-            new OmniDialogOptions { Width = "700px", CloseDialogOnOverlayClick = true, AutoFocusFirstElement = false });
+            new LyraDialogOptions { Width = "700px", CloseDialogOnOverlayClick = true, AutoFocusFirstElement = false });
     }
 
     private async Task VerifyChainAsync()
@@ -126,7 +126,7 @@ public partial class AuditLogs : IAsyncDisposable
             if (_chainResult is not null)
             {
                 Notify.Notify(
-                    _chainResult.IsValid ? OmniSeverity.Success : OmniSeverity.Danger,
+                    _chainResult.IsValid ? LyraSeverity.Success : LyraSeverity.Danger,
                     "AuditVerifyChain",
                     _chainResult.IsValid ? L["AuditChainIntact"] : L["AuditChainBroken"]);
             }

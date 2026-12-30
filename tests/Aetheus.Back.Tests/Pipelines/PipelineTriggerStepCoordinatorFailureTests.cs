@@ -81,8 +81,8 @@ public sealed class PipelineTriggerStepCoordinatorFailureTests
             .Returns(true);
         _checkpoints.TryReuseCheckpointAsync(
                 Arg.Any<PipelineRun>(), Arg.Any<Pipeline>(), Arg.Any<string>(), Arg.Any<PipelineRunPreparation>(),
-                Arg.Any<Dictionary<string, string>>(), Arg.Any<PipelineStepRun>(), Arg.Any<DateTime>(),
-                Arg.Any<CancellationToken>())
+                Arg.Any<IReadOnlyDictionary<string, string>>(), Arg.Any<IReadOnlyDictionary<string, string>>(),
+                Arg.Any<PipelineStepRun>(), Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
             .Returns(false);
     }
 
@@ -567,7 +567,7 @@ public sealed class PipelineTriggerStepCoordinatorFailureTests
         // Nothing is resolved, prepared or materialized for a target that is never launched.
         await _repo.DidNotReceiveWithAnyArgs().FindPipelineByNameAndProjectAsync(default!, default, TestContext.Current.CancellationToken);
         await _preparations.DidNotReceiveWithAnyArgs().PrepareRunAsync(default, default, default, default, TestContext.Current.CancellationToken);
-        await _checkpoints.DidNotReceiveWithAnyArgs().TryReuseCheckpointAsync(default!, default!, default!, default!, default!, default!, default, TestContext.Current.CancellationToken);
+        await _checkpoints.DidNotReceiveWithAnyArgs().TryReuseCheckpointAsync(default!, default!, default!, default!, default!, default!, default!, default, TestContext.Current.CancellationToken);
     }
 
     [Theory]

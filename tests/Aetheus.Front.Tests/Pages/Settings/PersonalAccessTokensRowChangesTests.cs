@@ -10,7 +10,7 @@ namespace Aetheus.Front.Tests.Pages.Settings;
 /// one is read again quietly (no loading bar, the rows stay), and a refused revocation says so.</summary>
 public sealed class PersonalAccessTokensRowChangesTests : BunitContext
 {
-    private const string Bar = "thead > tr.omni-data-grid__progress .omni-loading-bar";
+    private const string Bar = "thead > tr.lyra-data-grid__progress .lyra-loading-bar";
     private const string ListUrl = "api/personal-access-tokens?";
     private readonly BunitTestHelper.TestHandler _handler;
     private readonly ImmediateDialogService _dialog;
@@ -19,7 +19,7 @@ public sealed class PersonalAccessTokensRowChangesTests : BunitContext
     {
         _handler = BunitTestHelper.RegisterServices(this);
         BunitTestHelper.UseImmediateDialogs(this);
-        _dialog = (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+        _dialog = (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
         _dialog.ConfirmResult = true;
     }
 
@@ -84,7 +84,7 @@ public sealed class PersonalAccessTokensRowChangesTests : BunitContext
         _handler.SetResponse(HttpMethod.Delete, "api/personal-access-tokens/1", System.Net.HttpStatusCode.Conflict);
 
         await cut.Find("button[title=\"PatRevoke\"]").ClickAsync(new());
-        Assert.Contains(Services.Toasts(), toast => toast.Severity == OmniEurope.Blazor.Components.OmniSeverity.Danger);
+        Assert.Contains(Services.Toasts(), toast => toast.Severity == LyraEuropa.Blazor.Components.LyraSeverity.Danger);
         Assert.Contains("PatStatusActive", cut.Markup, StringComparison.Ordinal);
 
         _handler.SetResponse(HttpMethod.Delete, "api/personal-access-tokens/1", System.Net.HttpStatusCode.NoContent);

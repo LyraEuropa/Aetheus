@@ -11,7 +11,7 @@ namespace Aetheus.Front.Tests.Architecture;
 /// judgment.</summary>
 public class ButtonRoleColourGuardTests
 {
-    private const string Danger = "OmniButtonVariant.Danger";
+    private const string Danger = "LyraButtonVariant.Danger";
 
     /// <summary>
     /// The green buttons the user chose against the rule, each recorded where it is applied (file,
@@ -19,7 +19,7 @@ public class ButtonRoleColourGuardTests
     /// </summary>
     private static readonly (string File, string Markup, string Decision)[] UserChosenGreenButtons =
     [
-        ("Components/Notifications/NotificationBell.razor", @"TriggerVariant=""OmniButtonVariant.Success""",
+        ("Components/Notifications/NotificationBell.razor", @"TriggerVariant=""LyraButtonVariant.Success""",
             "R-170, confirmed by R-385 (2026-09-28): the notification bell is green, the tasks button blue"),
     ];
 
@@ -47,13 +47,13 @@ public class ButtonRoleColourGuardTests
     /// </summary>
     private static readonly (string File, string Markup, string Decision)[] UserChosenInfoOrWarningButtons =
     [
-        ("Components/PackageRegistry/PackageRegistryPackageDialog.razor", @"Variant=""OmniButtonVariant.Warning"" OnClick=""@(() => ToggleListedAsync(v))""",
+        ("Components/PackageRegistry/PackageRegistryPackageDialog.razor", @"Variant=""LyraButtonVariant.Warning"" OnClick=""@(() => ToggleListedAsync(v))""",
             "R1-18: the registry version's Unlist / Relist is orange, chosen by the user"),
-        ("Components/PackageRegistry/PackageRegistryPackageDialog.razor", @"Variant=""OmniButtonVariant.Warning"" OnClick=""@(() => ToggleDeprecatedAsync(v))""",
+        ("Components/PackageRegistry/PackageRegistryPackageDialog.razor", @"Variant=""LyraButtonVariant.Warning"" OnClick=""@(() => ToggleDeprecatedAsync(v))""",
             "R1-18: the registry version's Deprecate is orange, chosen by the user"),
-        ("Components/Shared/PipelineCatalogView.cs", "PipelineCatalogStatus.Running => OmniButtonVariant.Info",
+        ("Components/Shared/PipelineCatalogView.cs", "PipelineCatalogStatus.Running => LyraButtonVariant.Info",
             "R-165: each status chip of the pipelines catalogue has its colour (a selector, colour per state)"),
-        ("Components/Shared/PipelineCatalogView.cs", "PipelineCatalogStatus.Outdated => OmniButtonVariant.Warning",
+        ("Components/Shared/PipelineCatalogView.cs", "PipelineCatalogStatus.Outdated => LyraButtonVariant.Warning",
             "R-165: each status chip of the pipelines catalogue has its colour (a selector, colour per state)"),
     ];
 
@@ -70,7 +70,7 @@ public class ButtonRoleColourGuardTests
             for (var n = 0; n < lines.Length; n++)
             {
                 var line = lines[n];
-                if (!Regex.IsMatch(line, @"OmniButtonVariant\.(Info|Warning)\b|omni-(split-)?button--(info|warning)")) continue;
+                if (!Regex.IsMatch(line, @"LyraButtonVariant\.(Info|Warning)\b|lyra-(split-)?button--(info|warning)")) continue;
                 var exception = allowed.FindIndex(a => a.File == rel && line.Contains(a.Markup, StringComparison.Ordinal));
                 if (exception >= 0) { allowed.RemoveAt(exception); continue; }
                 violations.Add($"{rel}:{n + 1}: {line.Trim()}");
@@ -80,7 +80,7 @@ public class ButtonRoleColourGuardTests
         var cssLines = File.ReadAllLines(Path.Combine(FrontDirectory(), "wwwroot", "css", "app.css"));
         for (var n = 0; n < cssLines.Length; n++)
         {
-            if (Regex.IsMatch(cssLines[n], @"omni-(split-)?button--(info|warning)"))
+            if (Regex.IsMatch(cssLines[n], @"lyra-(split-)?button--(info|warning)"))
                 violations.Add($"wwwroot/css/app.css:{n + 1}: {cssLines[n].Trim()}");
         }
 
@@ -113,10 +113,10 @@ public class ButtonRoleColourGuardTests
             if (keys[0] == "Close" && variant == Danger) continue;
             // DialogFooter's own dismiss button reads its CancelVariant parameter, Secondary by default;
             // the callers that would override it are checked below.
-            if (file == "Components/Shared/DialogFooter.razor" && variant == "@OmniCancelVariant") continue;
+            if (file == "Components/Shared/DialogFooter.razor" && variant == "@LyraCancelVariant") continue;
             checkedCount++;
-            if (variant == "OmniButtonVariant.Secondary") continue;
-            violations.Add($"{file}: dismiss button {keys[0]} must be OmniButtonVariant.Secondary, found {variant ?? "(none, OE's Primary)"}");
+            if (variant == "LyraButtonVariant.Secondary") continue;
+            violations.Add($"{file}: dismiss button {keys[0]} must be LyraButtonVariant.Secondary, found {variant ?? "(none, LE's Primary)"}");
         }
 
         foreach (var file in FrontFiles("*.razor"))
@@ -124,7 +124,7 @@ public class ButtonRoleColourGuardTests
             // DialogFooter's dismiss button is Secondary unless a caller overrides it.
             foreach (Match footer in Regex.Matches(File.ReadAllText(file), @"<DialogFooter\b[^>]*\bCancelVariant\s*=\s*""(?<v>[^""]*)"""))
             {
-                if (footer.Groups["v"].Value != "OmniButtonVariant.Secondary")
+                if (footer.Groups["v"].Value != "LyraButtonVariant.Secondary")
                     violations.Add($"{Rel(file)}: DialogFooter dismiss button set to {footer.Groups["v"].Value}");
             }
         }
@@ -149,8 +149,8 @@ public class ButtonRoleColourGuardTests
             for (var n = 0; n < lines.Length; n++)
             {
                 var line = lines[n];
-                if (!line.Contains("OmniButtonVariant.Success", StringComparison.Ordinal)
-                    && !Regex.IsMatch(line, @"omni-(split-)?button--success")) continue;
+                if (!line.Contains("LyraButtonVariant.Success", StringComparison.Ordinal)
+                    && !Regex.IsMatch(line, @"lyra-(split-)?button--success")) continue;
                 var exception = allowed.FindIndex(a => a.File == rel && line.Contains(a.Markup, StringComparison.Ordinal));
                 if (exception >= 0) { allowed.RemoveAt(exception); continue; }
                 violations.Add($"{rel}:{n + 1}: {line.Trim()}");
@@ -161,7 +161,7 @@ public class ButtonRoleColourGuardTests
         var cssLines = File.ReadAllLines(css);
         for (var n = 0; n < cssLines.Length; n++)
         {
-            if (Regex.IsMatch(cssLines[n], @"omni-(split-)?button--success"))
+            if (Regex.IsMatch(cssLines[n], @"lyra-(split-)?button--success"))
                 violations.Add($"wwwroot/css/app.css:{n + 1}: {cssLines[n].Trim()}");
         }
 
@@ -270,7 +270,7 @@ public class ButtonRoleColourGuardTests
         Assert.True(violations.Count == 0,
             "STD-BTN (detection 11, owner decision of 2026-10-12): one visible main action per zone (plus its dismiss "
             + "action and menu trigger), at most two actions on a grid row; the other actions go into a menu "
-            + "(OmniSplitButton or OmniOverflowMenu):\n  " + string.Join("\n  ", violations));
+            + "(LyraSplitButton or LyraOverflowMenu):\n  " + string.Join("\n  ", violations));
     }
 
     [Fact]
@@ -278,52 +278,52 @@ public class ButtonRoleColourGuardTests
     {
         const string sample = """
             <div class="header">
-                <OmniButton Variant="OmniButtonVariant.Secondary" OnClick="@Export"><OmniIcon Name="download" />@L["Export"]</OmniButton>
-                <OmniButton OnClick="@Create"><OmniIcon Name="add" />@L["Create"]</OmniButton>
+                <LyraButton Variant="LyraButtonVariant.Secondary" OnClick="@Export"><LyraIcon Name="download" />@L["Export"]</LyraButton>
+                <LyraButton OnClick="@Create"><LyraIcon Name="add" />@L["Create"]</LyraButton>
             </div>
             <div class="footer">
-                <OmniButton Variant="OmniButtonVariant.Secondary" OnClick="@Close"><OmniIcon Name="close" />@L["Cancel"]</OmniButton>
-                <OmniButton OnClick="@Save"><OmniIcon Name="save" />@L["Save"]</OmniButton>
-                <OmniButton Variant="OmniButtonVariant.Secondary" Label="@L["MoreActions"]"><OmniIcon Name="more_vert" /></OmniButton>
+                <LyraButton Variant="LyraButtonVariant.Secondary" OnClick="@Close"><LyraIcon Name="close" />@L["Cancel"]</LyraButton>
+                <LyraButton OnClick="@Save"><LyraIcon Name="save" />@L["Save"]</LyraButton>
+                <LyraButton Variant="LyraButtonVariant.Secondary" Label="@L["MoreActions"]"><LyraIcon Name="more_vert" /></LyraButton>
             </div>
             <div class="toolbar">
                 @if (_editing)
                 {
-                    <OmniButton OnClick="@Save"><OmniIcon Name="save" />@L["Save"]</OmniButton>
+                    <LyraButton OnClick="@Save"><LyraIcon Name="save" />@L["Save"]</LyraButton>
                 }
                 else
                 {
-                    <OmniButton Variant="OmniButtonVariant.Secondary" OnClick="@Edit"><OmniIcon Name="edit" />@L["Edit"]</OmniButton>
+                    <LyraButton Variant="LyraButtonVariant.Secondary" OnClick="@Edit"><LyraIcon Name="edit" />@L["Edit"]</LyraButton>
                 }
-                <OmniButton Variant="@(_grid ? OmniButtonVariant.Primary : OmniButtonVariant.Secondary)" OnClick="@Toggle"><OmniIcon Name="view_list" />@L["View"]</OmniButton>
-                <OmniButton Variant="OmniButtonVariant.Ghost" title="@L["FullScreen"]" OnClick="@Full"><OmniIcon Name="fullscreen" /></OmniButton>
+                <LyraButton Variant="@(_grid ? LyraButtonVariant.Primary : LyraButtonVariant.Secondary)" OnClick="@Toggle"><LyraIcon Name="view_list" />@L["View"]</LyraButton>
+                <LyraButton Variant="LyraButtonVariant.Ghost" title="@L["FullScreen"]" OnClick="@Full"><LyraIcon Name="fullscreen" /></LyraButton>
             </div>
-            <OmniDataGrid TItem="Item">
-                <OmniDataGridColumn TItem="Item">
+            <LyraDataGrid TItem="Item">
+                <LyraDataGridColumn TItem="Item">
                     <Template Context="item">
-                        <OmniButton Variant="OmniButtonVariant.Secondary" Label="@L["Details"]"><OmniIcon Name="visibility" /></OmniButton>
-                        <OmniButton Variant="OmniButtonVariant.Secondary" Label="@L["Edit"]"><OmniIcon Name="edit" /></OmniButton>
+                        <LyraButton Variant="LyraButtonVariant.Secondary" Label="@L["Details"]"><LyraIcon Name="visibility" /></LyraButton>
+                        <LyraButton Variant="LyraButtonVariant.Secondary" Label="@L["Edit"]"><LyraIcon Name="edit" /></LyraButton>
                     </Template>
                     <EditTemplate Context="item">
-                        <OmniButton Variant="OmniButtonVariant.Secondary" Label="@L["Save"]"><OmniIcon Name="check" /></OmniButton>
-                        <OmniButton Variant="OmniButtonVariant.Secondary" Label="@L["Cancel"]"><OmniIcon Name="close" /></OmniButton>
+                        <LyraButton Variant="LyraButtonVariant.Secondary" Label="@L["Save"]"><LyraIcon Name="check" /></LyraButton>
+                        <LyraButton Variant="LyraButtonVariant.Secondary" Label="@L["Cancel"]"><LyraIcon Name="close" /></LyraButton>
                     </EditTemplate>
-                </OmniDataGridColumn>
-                <OmniDataGridColumn TItem="Item">
+                </LyraDataGridColumn>
+                <LyraDataGridColumn TItem="Item">
                     <Template Context="item">
-                        <OmniButton Variant="OmniButtonVariant.Danger" Label="@L["Delete"]"><OmniIcon Name="delete" /></OmniButton>
-                        <OmniButton Variant="OmniButtonVariant.Secondary" Label="@L["MoreActions"]"><OmniIcon Name="more_horiz" /></OmniButton>
+                        <LyraButton Variant="LyraButtonVariant.Danger" Label="@L["Delete"]"><LyraIcon Name="delete" /></LyraButton>
+                        <LyraButton Variant="LyraButtonVariant.Secondary" Label="@L["MoreActions"]"><LyraIcon Name="more_horiz" /></LyraButton>
                     </Template>
-                </OmniDataGridColumn>
-            </OmniDataGrid>
-            <OmniDataGrid TItem="Item">
-                <OmniDataGridColumn TItem="Item">
+                </LyraDataGridColumn>
+            </LyraDataGrid>
+            <LyraDataGrid TItem="Item">
+                <LyraDataGridColumn TItem="Item">
                     <Template Context="item">
-                        <OmniButton Variant="OmniButtonVariant.Secondary" Label="@L["Edit"]"><OmniIcon Name="edit" /></OmniButton>
-                        <OmniButton Variant="OmniButtonVariant.Danger" Label="@L["Delete"]"><OmniIcon Name="delete" /></OmniButton>
+                        <LyraButton Variant="LyraButtonVariant.Secondary" Label="@L["Edit"]"><LyraIcon Name="edit" /></LyraButton>
+                        <LyraButton Variant="LyraButtonVariant.Danger" Label="@L["Delete"]"><LyraIcon Name="delete" /></LyraButton>
                     </Template>
-                </OmniDataGridColumn>
-            </OmniDataGrid>
+                </LyraDataGridColumn>
+            </LyraDataGrid>
             """;
 
         var crowded = CrowdedActions(ButtonZoneScanner.Buttons(sample)).ToList();
@@ -336,17 +336,17 @@ public class ButtonRoleColourGuardTests
     {
         const string sample = """
             <div class="decisions">
-                <OmniButton OnClick="@Approve" Label="@L["Approve"]"><OmniIcon Name="check" /> <span>@L["Approve"]</span></OmniButton>
-                <OmniButton Variant="OmniButtonVariant.Danger" OnClick="@Reject" Label="@L["Reject"]"><OmniIcon Name="block" /> <span>@L["Reject"]</span></OmniButton>
+                <LyraButton OnClick="@Approve" Label="@L["Approve"]"><LyraIcon Name="check" /> <span>@L["Approve"]</span></LyraButton>
+                <LyraButton Variant="LyraButtonVariant.Danger" OnClick="@Reject" Label="@L["Reject"]"><LyraIcon Name="block" /> <span>@L["Reject"]</span></LyraButton>
             </div>
             <div class="header">
-                <OmniButton Variant="OmniButtonVariant.Secondary" OnClick="@Export"><OmniIcon Name="download" />@L["Export"]</OmniButton>
-                <OmniButton OnClick="@Create"><OmniIcon Name="add" />@L["Create"]</OmniButton>
+                <LyraButton Variant="LyraButtonVariant.Secondary" OnClick="@Export"><LyraIcon Name="download" />@L["Export"]</LyraButton>
+                <LyraButton OnClick="@Create"><LyraIcon Name="add" />@L["Create"]</LyraButton>
             </div>
             <div class="grown">
-                <OmniButton OnClick="@Approve" Label="@L["Approve"]"><OmniIcon Name="check" /> <span>@L["Approve"]</span></OmniButton>
-                <OmniButton Variant="OmniButtonVariant.Danger" OnClick="@Reject" Label="@L["Reject"]"><OmniIcon Name="block" /> <span>@L["Reject"]</span></OmniButton>
-                <OmniButton Variant="OmniButtonVariant.Secondary" OnClick="@Defer"><OmniIcon Name="schedule" />@L["Defer"]</OmniButton>
+                <LyraButton OnClick="@Approve" Label="@L["Approve"]"><LyraIcon Name="check" /> <span>@L["Approve"]</span></LyraButton>
+                <LyraButton Variant="LyraButtonVariant.Danger" OnClick="@Reject" Label="@L["Reject"]"><LyraIcon Name="block" /> <span>@L["Reject"]</span></LyraButton>
+                <LyraButton Variant="LyraButtonVariant.Secondary" OnClick="@Defer"><LyraIcon Name="schedule" />@L["Defer"]</LyraButton>
             </div>
             """;
         (string File, string[] Actions, string Decision)[] decisions = [("A.razor", ["Reject", "Approve"], "test decision")];
@@ -438,7 +438,7 @@ public class ButtonRoleColourGuardTests
     /// <summary>Localized label keys and icons of a button that only opens a menu of the zone's other actions.</summary>
     private static readonly Regex MenuTriggerLabelKey = new(@"^(MoreActions|OtherActions)$", RegexOptions.CultureInvariant);
 
-    private static readonly Regex MenuTriggerIcon = new(@"<OmniIcon\b[^>]*\bName\s*=\s*""(more_vert|more_horiz)""", RegexOptions.CultureInvariant);
+    private static readonly Regex MenuTriggerIcon = new(@"<LyraIcon\b[^>]*\bName\s*=\s*""(more_vert|more_horiz)""", RegexOptions.CultureInvariant);
 
     // Role keyed by the label key the button displays (its content, Label, title or aria-label).
     private static bool IsDismiss(ButtonZoneScanner.ZoneButton button) =>
@@ -458,9 +458,9 @@ public class ButtonRoleColourGuardTests
     private static bool IsIconOnly(ButtonZoneScanner.ZoneButton button)
     {
         var open = OpeningTag(button.Markup);
-        if (open.StartsWith("<OmniSplitButton", StringComparison.Ordinal)) return false;
+        if (open.StartsWith("<LyraSplitButton", StringComparison.Ordinal)) return false;
         var content = button.Markup[open.Length..];
-        content = Regex.Replace(content, @"</OmniButton>\s*$", string.Empty);
+        content = Regex.Replace(content, @"</LyraButton>\s*$", string.Empty);
         var text = Regex.Replace(content, @"<(?:""[^""]*""|[^>""])*>", string.Empty);
         var named = Attribute(open, "Label") ?? Attribute(open, "title") ?? Attribute(open, "aria-label");
         return string.IsNullOrWhiteSpace(text) && !string.IsNullOrWhiteSpace(named);
@@ -661,7 +661,7 @@ public class ButtonRoleColourGuardTests
         foreach (var file in FrontFiles("*.razor"))
         {
             var source = File.ReadAllText(file);
-            foreach (Match match in Regex.Matches(source, @"<OmniButton\b(?:(?!</OmniButton>).)*?</OmniButton>", RegexOptions.Singleline))
+            foreach (Match match in Regex.Matches(source, @"<LyraButton\b(?:(?!</LyraButton>).)*?</LyraButton>", RegexOptions.Singleline))
                 yield return (Rel(file), match.Value);
         }
     }

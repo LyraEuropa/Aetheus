@@ -67,7 +67,7 @@ public sealed class ServerHeartbeatDockerRiskTests
             AetheusRole = role
         };
 
-    // Each beat changes the CPU reading, so the container fingerprint always changes, as in production.
+    // Each beat changes the CPU reading, as in production; the container list fingerprint leaves it out.
     private Task HeartbeatAsync(params DockerContainerDto[] containers)
     {
         _beat++;
@@ -111,6 +111,41 @@ public sealed class ServerHeartbeatDockerRiskTests
         Assert.Equal("probe", raised.ContainerName);
         Assert.Contains("\"probe\"", _server.DockerRiskAlertedJson, StringComparison.Ordinal);
         Assert.DoesNotContain("\"web\"", _server.DockerRiskAlertedJson, StringComparison.Ordinal);
+    }
+
+    // The launcher's kernel-test container (scripts/host-access-container.ps1): privileged, listed during a test run
+    // only, under the same name at the next run. A privileged container of any other name is not covered by it.
+    [Fact]
+    public async Task LauncherKernelContainer_UnderOneName_AlertsOnceOverTwoRuns_AndAnotherPrivilegedContainerStillAlerts()
+    {
+        const string kernel = "aetheus-ylaunch-kernel-aetheus-0a1b2c3d";
+        _server.DevelopmentWorkstation = true;
+
+        await HeartbeatAsync(Container("web"), Container(kernel, DockerContainerRisks.Privileged));
+        await HeartbeatAsync(Container("web"));
+        _time.Advance(TimeSpan.FromDays(1));
+        await HeartbeatAsync(Container("web"), Container(kernel, DockerContainerRisks.Privileged));
+
+        Assert.Contains(kernel, Assert.Single(RiskAlerts()).Message, StringComparison.Ordinal);
+
+        await HeartbeatAsync(Container("web"), Container(kernel, DockerContainerRisks.Privileged),
+            Container("silly_chatelet", DockerContainerRisks.Privileged));
+
+        var alerts = RiskAlerts();
+        Assert.Equal(2, alerts.Count);
+        Assert.Equal("Critical", alerts[1].Severity);
+        Assert.Contains("silly_chatelet", alerts[1].Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task FlagsTheAgentSendsApart_AreStoredAndAlerted()
+    {
+        await HeartbeatAsync(Container("probe") with { ExtendedRisks = DockerContainerRisks.HostRootMount });
+
+        Assert.Contains("host root mounted", Assert.Single(RiskAlerts()).Message, StringComparison.Ordinal);
+        await _heartbeatRepo.Received().ReplaceDockerContainersAsync(_server.Id,
+            Arg.Is<List<DockerContainer>>(rows => rows.Any(r => r.Risks == DockerContainerRisks.HostRootMount)),
+            Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -416,5 +451,38 @@ public sealed class ServerHeartbeatDockerRiskTests
         _server.DevelopmentWorkstation = false;
         await HeartbeatAsync(Ryuk());
         Assert.Equal(2, RiskAlerts().Count);
+    }
+
+    // ALR-27: the risk is still raised (stored, live, in-app notification), only its mail and channel messages are withheld.
+    [Fact]
+    public async Task DevelopmentWorkstation_RiskIsRaisedAsWithheld_AndAgainOnceTheDeclarationIsWithdrawn()
+    {
+        _server.DevelopmentWorkstation = true;
+        await HeartbeatAsync(Container("zz-lab", DockerContainerRisks.Privileged));
+        await HeartbeatAsync(Container("zz-lab", DockerContainerRisks.Privileged));
+
+        Assert.Single(RiskAlerts());
+        Assert.True(Assert.Single(RiskEvents()).DevelopmentWorkstation);
+
+        _server.DevelopmentWorkstation = false;
+        await HeartbeatAsync(Container("zz-lab", DockerContainerRisks.Privileged));
+        // Told once: another container changes the list, so this beat does check the risks again.
+        await HeartbeatAsync(Container("zz-lab", DockerContainerRisks.Privileged), Container("zz-other"));
+
+        Assert.Equal(2, RiskEvents().Count);
+        Assert.False(RiskEvents()[1].DevelopmentWorkstation);
+        Assert.False(RiskEvents()[1].IsChange);
+    }
+
+    [Fact]
+    public async Task ARiskAlreadyNotified_StaysQuietThroughADeclarationAndItsWithdrawal()
+    {
+        await HeartbeatAsync(Container("probe", DockerContainerRisks.Privileged));
+        _server.DevelopmentWorkstation = true;
+        await HeartbeatAsync(Container("probe", DockerContainerRisks.Privileged));
+        _server.DevelopmentWorkstation = false;
+        await HeartbeatAsync(Container("probe", DockerContainerRisks.Privileged));
+
+        Assert.False(Assert.Single(RiskEvents()).DevelopmentWorkstation);
     }
 }

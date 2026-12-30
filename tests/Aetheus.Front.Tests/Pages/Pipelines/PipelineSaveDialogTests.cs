@@ -24,7 +24,7 @@ public class PipelineSaveDialogTests : BunitContext
         BunitTestHelper.UseImmediateDialogs(this);
     }
 
-    private ImmediateDialogService Dialog => (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+    private ImmediateDialogService Dialog => (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
 
     private IRenderedComponent<PipelineSaveDialog> RenderDialog(string draftYaml)
     {
@@ -54,7 +54,7 @@ public class PipelineSaveDialogTests : BunitContext
         var cut = RenderDialog(AetheusYaml);
 
         Assert.Contains("PipelineSaveRepositoryFileKept", cut.Markup);
-        var diff = cut.FindComponent<OmniDiffViewer>().Instance;
+        var diff = cut.FindComponent<LyraDiffViewer>().Instance;
         Assert.Equal(AetheusYaml, diff.Original);
         Assert.Equal(RepositoryYaml, diff.Modified);
         ClickSave(cut);
@@ -75,7 +75,7 @@ public class PipelineSaveDialogTests : BunitContext
         var cut = RenderDialog(draft);
 
         Assert.Contains("PipelineSaveRepositoryChanged", cut.Markup);
-        var diff = cut.FindComponent<OmniDiffViewer>().Instance;
+        var diff = cut.FindComponent<LyraDiffViewer>().Instance;
         Assert.Equal(RepositoryYaml, diff.Original);
         Assert.Equal(draft, diff.Modified);
         ClickSave(cut);
@@ -98,7 +98,7 @@ public class PipelineSaveDialogTests : BunitContext
         var cut = RenderDialog(draft);
 
         Assert.Contains("PipelineSaveCommitPreview", cut.Markup);
-        var diff = cut.FindComponent<OmniDiffViewer>().Instance;
+        var diff = cut.FindComponent<LyraDiffViewer>().Instance;
         Assert.Equal(AetheusYaml, diff.Original);
         Assert.Equal(draft, diff.Modified);
         ClickSave(cut);

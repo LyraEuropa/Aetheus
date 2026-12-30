@@ -34,10 +34,10 @@ public sealed class UserNotificationsSurfaceTests : BunitContext
         {
             Filters =
             [
-                new GridFilterDescriptor(nameof(NotificationDeliveryDto.Status), $"Failed{separator}Pending", OmniDataGridFilterOperator.In),
-                new GridFilterDescriptor(nameof(NotificationDeliveryDto.IsRead), "False", OmniDataGridFilterOperator.Equals),
+                new GridFilterDescriptor(nameof(NotificationDeliveryDto.Status), $"Failed{separator}Pending", LyraDataGridFilterOperator.In),
+                new GridFilterDescriptor(nameof(NotificationDeliveryDto.IsRead), "False", LyraDataGridFilterOperator.Equals),
                 new GridFilterDescriptor(nameof(NotificationDeliveryDto.CreatedAt), "2026-09-01",
-                    OmniDataGridFilterOperator.GreaterThanOrEquals, OmniDataGridFilterOperator.LessThan, "2026-09-22")
+                    LyraDataGridFilterOperator.GreaterThanOrEquals, LyraDataGridFilterOperator.LessThan, "2026-09-22")
             ]
         }));
 
@@ -232,9 +232,9 @@ public sealed class UserNotificationsSurfaceTests : BunitContext
             return Task.FromResult(true);
         });
         var page = Render<NotificationsInbox>();
-        page.WaitForAssertion(() => Assert.NotEmpty(page.FindAll("tr[data-omni-row-index='0']")));
+        page.WaitForAssertion(() => Assert.NotEmpty(page.FindAll("tr[data-lyra-row-index='0']")));
 
-        page.Find("tr[data-omni-row-index='0']").Click();
+        page.Find("tr[data-lyra-row-index='0']").Click();
 
         page.WaitForAssertion(() => Assert.Contains(_handler.Requests,
             request => request.Method == "POST" && request.Url.EndsWith("api/notifications/me/7/read", StringComparison.Ordinal)));
@@ -247,9 +247,9 @@ public sealed class UserNotificationsSurfaceTests : BunitContext
         _handler.SetPaginatedJsonResponse(HttpMethod.Get, "api/notifications/me?",
             [Delivery(8, "read one") with { ReadAt = new DateTime(2026, 9, 21, 9, 0, 0, DateTimeKind.Utc) }]);
         var page = Render<NotificationsInbox>();
-        page.WaitForAssertion(() => Assert.NotEmpty(page.FindAll("tr[data-omni-row-index='0']")));
+        page.WaitForAssertion(() => Assert.NotEmpty(page.FindAll("tr[data-lyra-row-index='0']")));
 
-        page.Find("tr[data-omni-row-index='0']").Click();
+        page.Find("tr[data-lyra-row-index='0']").Click();
 
         Assert.DoesNotContain(_handler.Requests, request => request.Method == "POST");
     }

@@ -13,13 +13,13 @@ public class BreadcrumbServiceTests : BunitContext
 {
     private NavigationManager Nav => Services.GetRequiredService<NavigationManager>();
 
-    /// <summary>The Aetheus facade over OE's trail, the one OmniPageHeader reads.</summary>
-    private BreadcrumbService Create(IOmniBreadcrumbResolver? resolver = null) =>
-        new(new OmniBreadcrumbService(Nav, resolver), Nav, Substitute.For<IStringLocalizer<AppStrings>>());
+    /// <summary>The Aetheus facade over LE's trail, the one LyraPageHeader reads.</summary>
+    private BreadcrumbService Create(ILyraBreadcrumbResolver? resolver = null) =>
+        new(new LyraBreadcrumbService(Nav, resolver), Nav, Substitute.For<IStringLocalizer<AppStrings>>());
 
-    private sealed class Fallback(Func<string, IReadOnlyList<OmniBreadcrumbEntry>> resolve) : IOmniBreadcrumbResolver
+    private sealed class Fallback(Func<string, IReadOnlyList<LyraBreadcrumbEntry>> resolve) : ILyraBreadcrumbResolver
     {
-        public IReadOnlyList<OmniBreadcrumbEntry> Resolve(string relativePath) => resolve(relativePath);
+        public IReadOnlyList<LyraBreadcrumbEntry> Resolve(string relativePath) => resolve(relativePath);
     }
 
     [Fact]
@@ -111,7 +111,7 @@ public class BreadcrumbServiceTests : BunitContext
     [Fact]
     public void LocationChanged_WithFallback_ReplacesItemsWithoutAnEmptyState()
     {
-        var sut = Create(new Fallback(path => [new OmniBreadcrumbEntry($"fallback:{path}")]));
+        var sut = Create(new Fallback(path => [new LyraBreadcrumbEntry($"fallback:{path}")]));
         sut.Set(new BreadcrumbItem("Loaded page"));
 
         Nav.NavigateTo("/other-page");
@@ -170,7 +170,7 @@ public class BreadcrumbServiceTests : BunitContext
     [Fact]
     public void DisposingTheTrail_UnsubscribesFromLocationChanged()
     {
-        var trail = new OmniBreadcrumbService(Nav);
+        var trail = new LyraBreadcrumbService(Nav);
         var sut = new BreadcrumbService(trail, Nav, Substitute.For<IStringLocalizer<AppStrings>>());
         sut.Set(new BreadcrumbItem("Home", "/"));
 

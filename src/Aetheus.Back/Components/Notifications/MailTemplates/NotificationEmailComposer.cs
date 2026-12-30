@@ -474,12 +474,12 @@ internal sealed class NotificationEmailComposer(string language, MailBlockColour
         // R-8: a reader knows a run by its number; the technical keys only feed the links.
         || (eventType.StartsWith("pipeline.", StringComparison.Ordinal) && name is "PipelineRunId" or "RootRunId");
 
-    /// <summary>The words of an alert's metric, comparison, severity and host risks; a value without a word stays as the producer wrote it.</summary>
+    /// <summary>The words of an alert's metric, comparison, severity, host risks and changed parts; a value without a word stays as the producer wrote it.</summary>
     private string? AlertValue(JsonProperty property)
     {
-        if (property.Name == "Risks")
+        if (property.Name is "Risks" or "ChangedParts")
         {
-            // The producer joins the risks into one text; a list of risks reads the same.
+            // The producer joins the values into one text; a list of values reads the same.
             var risks = property.Value.ValueKind == JsonValueKind.Array
                 ? property.Value.EnumerateArray().Select(item => item.GetString() ?? string.Empty)
                 : property.Value.ValueKind == JsonValueKind.String
@@ -504,7 +504,19 @@ internal sealed class NotificationEmailComposer(string language, MailBlockColour
         ["privileged"] = "AlertRiskPrivileged",
         ["Docker socket mounted"] = "AlertRiskDockerSocket",
         ["host PID namespace"] = "AlertRiskHostPid",
-        ["host network"] = "AlertRiskHostNetwork"
+        ["host network"] = "AlertRiskHostNetwork",
+        ["host root mounted"] = "AlertRiskHostRootMount",
+        ["host /proc or /sys writable"] = "AlertRiskHostSystemMount",
+        ["host /proc or /sys readable"] = "AlertRiskHostSystemMountReadOnly",
+        ["host device"] = "AlertRiskHostDevice",
+        ["system paths unmasked"] = "AlertRiskUnmaskedSystemPaths",
+        ["seccomp disabled"] = "AlertRiskSeccompUnconfined",
+        ["AppArmor disabled"] = "AlertRiskAppArmorUnconfined",
+        ["host graphics card"] = "AlertRiskHostGpu",
+        ["SELinux disabled"] = "AlertRiskSelinuxDisabled",
+        ["image"] = "AlertChangedImage",
+        ["command"] = "AlertChangedCommand",
+        ["host access"] = "AlertChangedHostAccess"
     };
 
     private const string CapabilitiesPrefix = "capabilities ";

@@ -305,14 +305,14 @@ public partial class RunGanttStrip
 
     /// <summary>The status as an icon beside the name, so it does not rest on the bar's hue
     /// alone.</summary>
-    private static OmniIconName StatusIcon(TaskExecutionStatus status) => status switch
+    private static LyraIconName StatusIcon(TaskExecutionStatus status) => status switch
     {
-        TaskExecutionStatus.Success => OmniIconName.CheckCircle,
-        TaskExecutionStatus.Failed => OmniIconName.Error,
-        TaskExecutionStatus.Cancelled => OmniIconName.Prohibit,
+        TaskExecutionStatus.Success => LyraIconName.CheckCircle,
+        TaskExecutionStatus.Failed => LyraIconName.Error,
+        TaskExecutionStatus.Cancelled => LyraIconName.Prohibit,
         TaskExecutionStatus.Skipped => PipelineRunFormatting.SkippedIcon,
-        TaskExecutionStatus.Running => OmniIconName.Play,
-        _ => OmniIconName.Hourglass
+        TaskExecutionStatus.Running => LyraIconName.Play,
+        _ => LyraIconName.Hourglass
     };
 
     private static string StatusIconClass(StageViewModel stage) => IconClassOf(StatusClass(stage));
@@ -326,9 +326,9 @@ public partial class RunGanttStrip
 
     /// <summary>Steps skipped because their condition was false display the skipped icon and
     /// label.</summary>
-    private static OmniIconName StageIcon(StageViewModel stage) =>
+    private static LyraIconName StageIcon(StageViewModel stage) =>
         stage.SkippedCondition is { Length: > 0 } ? PipelineRunFormatting.SkippedIcon
-        : stage.IsRejected ? OmniIconName.Warning
+        : stage.IsRejected ? LyraIconName.Warning
         : StatusIcon(stage.Status);
 
     private string StageStatusText(StageViewModel stage) =>
@@ -336,10 +336,10 @@ public partial class RunGanttStrip
         : stage.IsRejected ? L.Localize(PipelineStatus.Rejected)
         : StatusText(stage.Status);
 
-    private static OmniIconName StepIcon(PipelineStepRunDto step) =>
+    private static LyraIconName StepIcon(PipelineStepRunDto step) =>
         PipelineRunFormatting.IsSkippedByCondition(step) || PipelineRunFormatting.IsSkippedWithoutWork(step)
             ? PipelineRunFormatting.SkippedIcon
-        : step.IsRejected ? OmniIconName.Warning
+        : step.IsRejected ? LyraIconName.Warning
         : StatusIcon(step.Status);
 
     private string StepStatusText(PipelineStepRunDto step) =>

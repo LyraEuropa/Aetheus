@@ -8,37 +8,37 @@
 else if (_preview is not null)
 {
     <EditForm Model="@_model" OnValidSubmit="@SubmitAsync">
-        <OmniDataAnnotationsValidator Localizer="@L" />
-        <OmniStack Gap="OmniSpacing.Large">
-            <OmniText Element="OmniTextElement.Strong">@string.Format(L["PromoteTemplateVersion"], _preview.TemplateName, _preview.LatestVersion + 1)</OmniText>
-            <OmniDiffViewer Original="@_preview.LatestTemplateYaml" Modified="@_preview.EffectivePipelineYaml" Language="yaml" Height="24rem" InteropModulePath="@EditorModules.Frame" ShowNavigation="true" Label="@L["Diff"]" />
-            <OmniFormField For="oe-pages-pipelines-promotepipelinetemplatedialog-1"><LabelContent>@L["ChangelogEntry"]</LabelContent><ChildContent>
-                <OmniTextBox @bind-Value="_model.ChangelogEntry" Id="oe-pages-pipelines-promotepipelinetemplatedialog-1" />
-            </ChildContent></OmniFormField>
+        <LyraDataAnnotationsValidator Localizer="@L" />
+        <LyraStack Gap="LyraSpacing.Large">
+            <LyraText Element="LyraTextElement.Strong">@string.Format(L["PromoteTemplateVersion"], _preview.TemplateName, _preview.LatestVersion + 1)</LyraText>
+            <LyraDiffViewer Original="@_preview.LatestTemplateYaml" Modified="@_preview.EffectivePipelineYaml" Language="yaml" Height="24rem" InteropModulePath="@EditorModules.Frame" ShowNavigation="true" Label="@L["Diff"]" />
+            <LyraFormField For="oe-pages-pipelines-promotepipelinetemplatedialog-1"><LabelContent>@L["ChangelogEntry"]</LabelContent><ChildContent>
+                <LyraTextBox @bind-Value="_model.ChangelogEntry" Id="oe-pages-pipelines-promotepipelinetemplatedialog-1" />
+            </ChildContent></LyraFormField>
             <ValidationMessage For="@(() => _model.ChangelogEntry)" />
-            <OmniText Element="OmniTextElement.Strong">@L["NewTemplateYaml"]</OmniText>
+            <LyraText Element="LyraTextElement.Strong">@L["NewTemplateYaml"]</LyraText>
             <MonacoEditor Value="@_model.YamlContent" ValueChanged="@(value => _model.YamlContent = value)" />
-            <OmniCheckBox @bind-Value="_model.RebaseSourcePipeline">@L["RebaseSourcePipeline"]</OmniCheckBox>
+            <LyraCheckBox @bind-Value="_model.RebaseSourcePipeline">@L["RebaseSourcePipeline"]</LyraCheckBox>
             <DialogFooter OnCancel="@Cancel">
-                <OmniButton Variant="OmniButtonVariant.Primary" ButtonType="OmniButtonType.Submit" Class="@(_saving ? "btn-busy" : null)" Busy="@(_saving)"><Icon><OmniIcon Name="OmniIconName.Upload" /></Icon><ChildContent><span>@L["PublishVersion"]</span></ChildContent></OmniButton>
+                <LyraButton Variant="LyraButtonVariant.Primary" ButtonType="LyraButtonType.Submit" Class="@(_saving ? "btn-busy" : null)" Busy="@(_saving)"><Icon><LyraIcon Name="LyraIconName.Upload" /></Icon><ChildContent><span>@L["PublishVersion"]</span></ChildContent></LyraButton>
             </DialogFooter>
-        </OmniStack>
+        </LyraStack>
     </EditForm>
 }
 else if (_forbidden)
 {
-    <OmniAlert Severity="OmniSeverity.Warning">@L["AccessDenied"]</OmniAlert>
+    <LyraAlert Severity="LyraSeverity.Warning">@L["AccessDenied"]</LyraAlert>
     <DialogFooter OnCancel="@Cancel" />
 }
 else if (_notAvailable)
 {
-    <OmniAlert Severity="OmniSeverity.Warning">@L["PromoteUnavailable"]</OmniAlert>
+    <LyraAlert Severity="LyraSeverity.Warning">@L["PromoteUnavailable"]</LyraAlert>
     <DialogFooter OnCancel="@Cancel" />
 }
 else if (_loadFailed)
 {
-    <OmniAlert Severity="OmniSeverity.Danger">@L["LoadError"]</OmniAlert>
+    <LyraAlert Severity="LyraSeverity.Danger">@L["LoadError"]</LyraAlert>
     <DialogFooter OnCancel="@Cancel">
-        <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@LoadPreviewAsync"><Icon><OmniIcon Name="OmniIconName.Refresh" /></Icon><ChildContent><span>@L["Retry"]</span></ChildContent></OmniButton>
+        <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@LoadPreviewAsync"><Icon><LyraIcon Name="LyraIconName.Refresh" /></Icon><ChildContent><span>@L["Retry"]</span></ChildContent></LyraButton>
     </DialogFooter>
 }

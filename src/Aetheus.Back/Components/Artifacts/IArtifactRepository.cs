@@ -38,8 +38,10 @@ public interface IArtifactRepository
     // (scenario 1). Release: the artifact of an existing release selected by id / version / "latest"
     // (scenario 3). The release selector also accepts "latest-published", which ignores drafts and
     // failed releases. Rollback compatibility gates use the dedicated previous-published lookup so a
-    // release of the commit currently under test can never be mistaken for V-1. All return null when
-    // nothing matches, so the deploy/restore step fails honestly.
+    // release of the commit currently under test can never be mistaken for V-1. In a project that has a
+    // candidate and a validation, every relative selector leaves the validation's packages out
+    // (ProjectReleaseSelection). All return null when nothing matches, so the deploy/restore step fails
+    // honestly.
     Task<PipelineArtifact?> FindRunArtifactByNameAsync(int runId, string name, CancellationToken ct = default);
     Task<PipelineArtifact?> FindSuccessfulPipelineArtifactByCommitAsync(
         int projectId, string pipelineName, string commitHash, string name, CancellationToken ct = default);

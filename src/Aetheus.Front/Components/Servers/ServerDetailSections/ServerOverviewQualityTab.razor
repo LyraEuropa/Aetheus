@@ -7,10 +7,10 @@
 }
 else if (_loadFailed)
 {
-    <OmniAlert Severity="OmniSeverity.Danger" Class="server-overview-quality-failed">
+    <LyraAlert Severity="LyraSeverity.Danger" Class="server-overview-quality-failed">
         @L["LoadFailed"]
-        <OmniButton Variant="OmniButtonVariant.Secondary" OnClick="@LoadAsync"><Icon><OmniIcon Name="OmniIconName.Refresh" /></Icon><ChildContent><span>@L["Retry"]</span></ChildContent></OmniButton>
-    </OmniAlert>
+        <LyraButton Variant="LyraButtonVariant.Secondary" OnClick="@LoadAsync"><Icon><LyraIcon Name="LyraIconName.Refresh" /></Icon><ChildContent><span>@L["Retry"]</span></ChildContent></LyraButton>
+    </LyraAlert>
 }
 else if (_quality is null)
 {
@@ -18,12 +18,12 @@ else if (_quality is null)
 }
 else
 {
-    <OmniStack Gap="OmniSpacing.Large" Class="server-overview-quality" data-testid="server-overview-quality">
+    <LyraStack Gap="LyraSpacing.Large" Class="server-overview-quality" data-testid="server-overview-quality">
         <ServerQualityOverview Server="@_quality" OnSelectTab="@OpenQualityTab" />
-        <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Small" Wrap="true">
-            <OmniButton Variant="OmniButtonVariant.Secondary" OnClick="@(() => Nav.NavigateTo(QualityPage(null)))" Class="server-overview-quality-open">
-                <Icon><OmniIcon Name="OmniIconName.ShieldCheck" /></Icon><ChildContent><span>@L["ServerOverviewQualityOpen"]</span></ChildContent>
-            </OmniButton>
-        </OmniStack>
-    </OmniStack>
+        <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.Small" Wrap="true">
+            <LyraButton Variant="LyraButtonVariant.Secondary" OnClick="@(() => Nav.NavigateTo(QualityPage(null)))" Class="server-overview-quality-open">
+                <Icon><LyraIcon Name="LyraIconName.ShieldCheck" /></Icon><ChildContent><span>@L["ServerOverviewQualityOpen"]</span></ChildContent>
+            </LyraButton>
+        </LyraStack>
+    </LyraStack>
 }

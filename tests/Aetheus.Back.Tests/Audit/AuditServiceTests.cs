@@ -75,6 +75,8 @@ public class AuditServiceTests
     [Fact]
     public async Task LogAsync_UsesHttpContextUsername()
     {
+        _repoMock.RunUnderChainLockAsync(Arg.Any<Func<Task<int>>>(), Arg.Any<CancellationToken>()).Returns(call => call.Arg<Func<Task<int>>>()());
+
         await _sut.LogAsync("Created", "Server", 1, "test details", ct: TestContext.Current.CancellationToken);
 
         await _repoMock.Received(1).AddAsync(

@@ -72,6 +72,51 @@ public sealed class PipelineRunOutcomeCauseTests : IDisposable
             [new StepOutputProjection("Qa", "clean", """{"CANDIDATE_DEPLOYABLE":"true"}""")]));
     }
 
+    /// <summary>PIPE-28: the mail names the failed tests, each once, only those of a suite that failed.</summary>
+    [Fact]
+    public void PIPE28_ARejection_NamesTheFailedTests_OfTheFailedSuitesOnly()
+    {
+        var cause = PipelineRunOutcomeCause.ForRejection([
+            new StepOutputProjection("Tests", "unit", """{"UNIT_TEST_GATE_STATUS":"1","UNIT_TEST_FAILED_TESTS":"A.Red, B.Red, +4 more"}"""),
+            // A trigger step carries the outputs of the run it started: the same names again, and another suite's.
+            new StepOutputProjection("Qa", "call", """{"UNIT_TEST_GATE_STATUS":"1","UNIT_TEST_FAILED_TESTS":"A.Red, B.Red, +4 more","QA_CURRENT_E2E_GATE_STATUS":"2","QA_CURRENT_E2E_FAILED_TESTS":"Login works, A.Red"}"""),
+            new StepOutputProjection("Qa", "integration", """{"QA_CURRENT_INTEGRATION_GATE_STATUS":"0","QA_CURRENT_INTEGRATION_FAILED_TESTS":"Stale"}""")]);
+
+        Assert.Equal("A.Red, B.Red, Login works, +4 more", cause.FailedTests);
+        Assert.Null(PipelineRunOutcomeCause.ForRejection(
+            [new StepOutputProjection("Qa", "seal", """{"CANDIDATE_DEPLOYABLE":"false"}""")]).FailedTests);
+    }
+
+    [Fact]
+    public void PIPE28_TheFailedTestsOfAMail_AreBounded_AndTheRestIsCounted()
+    {
+        var many = string.Join(", ", Enumerable.Range(1, 30).Select(index => $"Test{index}"));
+        var longNames = string.Join(", ", Enumerable.Range(1, 15).Select(index => $"{index:00}" + new string('x', 198)));
+
+        var byCount = PipelineRunOutcomeCause.ForRejection([Output(many)]).FailedTests!;
+        var byLength = PipelineRunOutcomeCause.ForRejection([Output(longNames)]).FailedTests!;
+
+        Assert.EndsWith("Test20, +10 more", byCount, StringComparison.Ordinal);
+        Assert.EndsWith(", +8 more", byLength, StringComparison.Ordinal);
+        Assert.True(byLength.Length <= PipelineRunOutcomeCause.MaxFailedTestsLength + ", +8 more".Length);
+
+        static StepOutputProjection Output(string names) =>
+            new("Tests", "unit", $$"""{"UNIT_TEST_GATE_STATUS":"1","UNIT_TEST_FAILED_TESTS":"{{names}}"}""");
+    }
+
+    [Theory]
+    [InlineData("en", "Failed tests")]
+    [InlineData("fr", "Tests en échec")]
+    public void PIPE28_TheResultMail_ListsTheFailedTests(string language, string label)
+    {
+        var email = new NotificationEmail("reader@example.org", "pipeline.rejected in project Aetheus", NotificationEventTypes.PipelineRejected,
+            """{"PipelineRunId":2698,"PipelineId":41,"PipelineName":"ci","BuildNumber":11,"ProjectId":1,"Status":"Rejected","Cause":"UNIT_TEST_GATE_STATUS=1","CauseStep":"Tests / unit","FailedTests":"A.Red, B.Red","IsChildRun":false,"RootRunId":2698,"RootPipelineName":null}""");
+
+        var mail = NotificationMailKit.Build(email, "https://aetheus.example.org", languageJson: $"\"{language}\"");
+
+        Assert.Contains($"{label}\tA.Red, B.Red", mail.TextBody, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task GetFailedStepsAsync_ReadsTheTasksOwnReasonFirst_BlockingFailuresBeforeSwallowedOnes()
     {

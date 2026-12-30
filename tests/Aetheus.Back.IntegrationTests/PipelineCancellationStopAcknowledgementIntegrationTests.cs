@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: EUPL-1.2
+using System.Reflection;
 using Aetheus.Back.Components.Pipelines;
 using Aetheus.Back.Components.Tasks;
 using Aetheus.Back.Data;
@@ -6,6 +7,7 @@ using Aetheus.Back.Data.Entities;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -156,6 +158,115 @@ public sealed class PipelineCancellationStopAcknowledgementIntegrationTests(Post
         Assert.Equal(1, await CleanupTaskCountAsync(factory, runId));
     }
 
+    /// <summary>
+    /// A single task is cancelled without the run lock (<see cref="ITaskService.CancelTaskAsync"/>). Here the cancel of the
+    /// last running task of the stage is saved while the advance of a sibling's completion is under way, right before that
+    /// advance reads whether the stage is complete: the stage is complete because of it, and the agent is still killing it.
+    /// </summary>
+    [Fact]
+    public async Task CancelOfTheLastTask_SavedRightBeforeTheStageIsReadComplete_HoldsTheNextStageBack()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var hook = new StageReadHook();
+        var cancelSaved = new CancelledTaskSaved();
+        await using var factory = new AetheusWebApplicationFactory(fixture.ConnectionString)
+            .WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            {
+                services.AddScoped(provider => HookedRepository.Wrap(ActivatorUtilities.CreateInstance<PipelineRepository>(provider), hook.RunOnceAsync));
+                services.ConfigureDbContext<AppDbContext>(options => options.AddInterceptors(cancelSaved));
+            }));
+        var (runId, cancelledTaskId) = await SeedCancellableRunAsync(factory, workTaskStarted: true);
+        var completedTaskId = await AddRunningSiblingAsync(factory, cancelledTaskId);
+        cancelSaved.TaskId = cancelledTaskId;
+        Task<bool>? cancel = null;
+        hook.BeforeFirstRead = async () =>
+        {
+            // The cancel then advances the run itself and waits for the lock this pass holds: only its save is awaited here.
+            using (ExecutionContext.SuppressFlow())
+                cancel = Task.Run(() => CancelTaskAsync(factory, cancelledTaskId, ct), ct);
+            await (await Task.WhenAny(cancelSaved.Saved, cancel)).WaitAsync(TimeSpan.FromSeconds(30), ct);
+        };
+
+        Assert.True(await ReportAsync(factory, completedTaskId, TaskExecutionStatus.Success));
+
+        Assert.NotNull(cancel);
+        Assert.True(await cancel);
+        Assert.True(cancelSaved.Saved.IsCompletedSuccessfully);
+        Assert.Equal(0, await CleanupTaskCountAsync(factory, runId));
+        Assert.Equal(PipelineStatus.Running, await RunStatusAsync(factory, runId));
+
+        Assert.True(await AcknowledgeStopAsync(factory, cancelledTaskId));
+
+        Assert.Equal(1, await CleanupTaskCountAsync(factory, runId));
+    }
+
+    private sealed class StageReadHook
+    {
+        private Func<Task>? _beforeFirstRead;
+
+        public Func<Task> BeforeFirstRead { set => _beforeFirstRead = value; }
+
+        public Task RunOnceAsync() => Interlocked.Exchange(ref _beforeFirstRead, null)?.Invoke() ?? Task.CompletedTask;
+    }
+
+    /// <summary>The real repository; only the read "is every step of the stage complete" runs the hook first.</summary>
+    public class HookedRepository : DispatchProxy
+    {
+        private IPipelineRepository _inner = null!;
+        private Func<Task> _beforeStageRead = null!;
+
+        internal static IPipelineRepository Wrap(IPipelineRepository inner, Func<Task> beforeStageRead)
+        {
+            var proxy = Create<IPipelineRepository, HookedRepository>();
+            var hooked = (HookedRepository)(object)proxy;
+            hooked._inner = inner;
+            hooked._beforeStageRead = beforeStageRead;
+            return proxy;
+        }
+
+        protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)
+        {
+            ArgumentNullException.ThrowIfNull(targetMethod);
+            return targetMethod.Name == nameof(IPipelineRepository.AreAllStepsInStageCompletedAsync)
+                ? ReadStageAfterHookAsync(targetMethod, args)
+                : Call(targetMethod, args);
+        }
+
+        private async Task<bool> ReadStageAfterHookAsync(MethodInfo method, object?[]? args)
+        {
+            await _beforeStageRead();
+            return await (Task<bool>)Call(method, args)!;
+        }
+
+        private object? Call(MethodInfo method, object?[]? args) =>
+            method.Invoke(_inner, BindingFlags.DoNotWrapExceptions, binder: null, args, culture: null);
+    }
+
+    /// <summary>Completes once the cancellation of the task is saved in the database.</summary>
+    private sealed class CancelledTaskSaved : SaveChangesInterceptor
+    {
+        private readonly TaskCompletionSource _saved = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public int TaskId { get; set; }
+
+        public Task Saved => _saved.Task;
+
+        public override ValueTask<int> SavedChangesAsync(
+            SaveChangesCompletedEventData eventData, int result, CancellationToken cancellationToken = default)
+        {
+            if (eventData.Context!.ChangeTracker.Entries<ServerTask>()
+                .Any(entry => entry.Entity.Id == TaskId && entry.Entity.Status == TaskExecutionStatus.Cancelled))
+                _saved.TrySetResult();
+            return ValueTask.FromResult(result);
+        }
+    }
+
+    private static async Task<bool> CancelTaskAsync(WebApplicationFactory<Program> factory, int taskId, CancellationToken ct)
+    {
+        using var scope = factory.Services.CreateScope();
+        return await scope.ServiceProvider.GetRequiredService<ITaskService>().CancelTaskAsync(taskId, ct);
+    }
+
     private static async Task CancelAsync(WebApplicationFactory<Program> factory, int runId)
     {
         using var scope = factory.Services.CreateScope();
@@ -172,16 +283,20 @@ public sealed class PipelineCancellationStopAcknowledgementIntegrationTests(Post
     }
 
     /// <summary>The report the agent sends once the process tree of a server-cancelled task is gone.</summary>
-    private static async Task<bool> AcknowledgeStopAsync(
-        WebApplicationFactory<Program> factory, int taskId, long fencingToken = FencingToken)
+    private static Task<bool> AcknowledgeStopAsync(
+        WebApplicationFactory<Program> factory, int taskId, long fencingToken = FencingToken) =>
+        ReportAsync(factory, taskId, TaskExecutionStatus.Cancelled, fencingToken);
+
+    private static async Task<bool> ReportAsync(
+        WebApplicationFactory<Program> factory, int taskId, TaskExecutionStatus status, long fencingToken = FencingToken)
     {
         using var scope = factory.Services.CreateScope();
         var tasks = scope.ServiceProvider.GetRequiredService<ITaskService>();
         return await tasks.CompleteTaskAsync(taskId, new TaskResultDto
         {
             TaskId = taskId,
-            Status = TaskExecutionStatus.Cancelled,
-            ExitCode = -1,
+            Status = status,
+            ExitCode = status == TaskExecutionStatus.Success ? 0 : -1,
             AgentSessionId = AgentSession,
             AgentSessionFencingToken = fencingToken
         }, TestContext.Current.CancellationToken);
@@ -216,6 +331,45 @@ public sealed class PipelineCancellationStopAcknowledgementIntegrationTests(Post
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         return await db.PipelineRuns.AsNoTracking().Where(run => run.Id == runId)
             .Select(run => run.Status).SingleAsync(TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>Adds a second step to the stage of a seeded run, running on the same agent; returns its task.</summary>
+    private static async Task<int> AddRunningSiblingAsync(WebApplicationFactory<Program> factory, int taskId)
+    {
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var ct = TestContext.Current.CancellationToken;
+        var task = await db.Tasks.Include(item => item.PipelineStepRun).SingleAsync(item => item.Id == taskId, ct);
+        var pipeline = await db.PipelineRuns.Where(run => run.Id == task.PipelineRunId).Select(run => run.Pipeline).SingleAsync(ct);
+        pipeline!.YamlDefinition = Yaml + "\n      - name: sibling\n        shell: echo done\n";
+        var step = new PipelineStepRun
+        {
+            PipelineRunId = task.PipelineRunId!.Value,
+            StageName = task.PipelineStepRun!.StageName,
+            StepName = "sibling",
+            Order = task.PipelineStepRun.Order,
+            ServerId = task.ServerId,
+            Status = TaskExecutionStatus.Running,
+            StartedAt = task.StartedAt
+        };
+        db.PipelineStepRuns.Add(step);
+        await db.SaveChangesAsync(ct);
+        var sibling = new ServerTask
+        {
+            ServerId = task.ServerId,
+            PipelineRunId = task.PipelineRunId,
+            PipelineStepRunId = step.Id,
+            Name = "sibling",
+            Command = "echo done",
+            Status = TaskExecutionStatus.Running,
+            AssignedAt = task.AssignedAt,
+            StartedAt = task.StartedAt,
+            AssignedAgentSessionId = AgentSession,
+            AssignedAgentSessionFencingToken = FencingToken
+        };
+        db.Tasks.Add(sibling);
+        await db.SaveChangesAsync(ct);
+        return sibling.Id;
     }
 
     /// <summary>A run as the engine leaves it mid-flight: prepared, one step Running on an online runner,

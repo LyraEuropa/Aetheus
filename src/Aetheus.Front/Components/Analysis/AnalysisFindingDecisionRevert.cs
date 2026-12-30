@@ -7,7 +7,7 @@ namespace Aetheus.Front.Components.Analysis;
 /// open again; the decision stays in its history. </summary>
 internal sealed class AnalysisFindingDecisionRevert(
     ApiClient api,
-    OmniDialogService dialog,
+    LyraDialogService dialog,
     NotifyHelper toast,
     IStringLocalizer<AppStrings> localizer)
 {
@@ -21,7 +21,7 @@ internal sealed class AnalysisFindingDecisionRevert(
         var confirmed = await dialog.Confirm(
             localizer["AnalysisRevertDecisionConfirm"].Value,
             localizer["AnalysisRevertDecision"].Value,
-            new OmniConfirmOptions
+            new LyraConfirmOptions
             {
                 OkButtonText = localizer["AnalysisReopenFinding"].Value,
                 CancelButtonText = localizer["GoBack"].Value

@@ -7,7 +7,7 @@ namespace Aetheus.Front.Components.Pipelines;
 /// Aetheus must not overwrite a repository change it has not seen.</summary>
 public partial class PipelineSaveDialog
 {
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
     [Inject] private ApiClient Api { get; set; } = default!;
 
@@ -44,7 +44,7 @@ public partial class PipelineSaveDialog
     /// <summary>Opens the review for the form <paramref name="model"/> against the definition last saved;
     /// null when the user cancels.</summary>
     internal static async Task<PipelineSaveDecision?> ReviewAsync(
-        OmniDialogService dialog, string title, int pipelineId, PipelineModel model, string savedYaml,
+        LyraDialogService dialog, string title, int pipelineId, PipelineModel model, string savedYaml,
         List<string> branches) =>
         await dialog.OpenAsync<PipelineSaveDialog>(
             title,
@@ -57,7 +57,7 @@ public partial class PipelineSaveDialog
                 { nameof(Branches), branches },
                 { nameof(SourceBranch), model.SourceBranch }
             },
-            new OmniDialogOptions { Width = "900px", Height = "720px", AutoFocusFirstElement = false }) as PipelineSaveDecision;
+            new LyraDialogOptions { Width = "900px", Height = "720px", AutoFocusFirstElement = false }) as PipelineSaveDecision;
 
     protected override async Task OnInitializedAsync()
     {

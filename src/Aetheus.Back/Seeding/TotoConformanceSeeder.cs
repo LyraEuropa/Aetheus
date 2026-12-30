@@ -135,7 +135,7 @@ public sealed class TotoConformanceSeeder(
         var repositories = await git.GetRepositoriesAsync(project.Id, ct).ConfigureAwait(false);
         var repository = repositories.SingleOrDefault(candidate =>
             string.Equals(candidate.Slug, RepositoryName, StringComparison.OrdinalIgnoreCase))
-            ?? await git.CreateRepositoryAsync(new CreateGitLightRepoRequest
+            ?? await git.CreateSeedRepositoryAsync(new CreateGitLightRepoRequest
             {
                 ProjectId = project.Id,
                 Name = RepositoryName,
@@ -241,7 +241,7 @@ public sealed class TotoConformanceSeeder(
         var repositories = await git.GetRepositoriesAsync(project.Id, ct).ConfigureAwait(false);
         var repository = repositories.SingleOrDefault(candidate =>
             string.Equals(candidate.Slug, VulnerableRepositoryName, StringComparison.OrdinalIgnoreCase))
-            ?? await git.CreateRepositoryAsync(new CreateGitLightRepoRequest
+            ?? await git.CreateSeedRepositoryAsync(new CreateGitLightRepoRequest
             {
                 ProjectId = project.Id,
                 Name = VulnerableRepositoryName,

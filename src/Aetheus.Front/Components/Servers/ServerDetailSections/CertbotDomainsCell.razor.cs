@@ -4,7 +4,7 @@ namespace Aetheus.Front.Components.Servers.ServerDetailSections;
 public partial class CertbotDomainsCell
 {
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
 
     /// <summary>The certificate whose names the cell shows.</summary>
     [Parameter, EditorRequired] public CertbotCertificateDto Certificate { get; set; } = default!;

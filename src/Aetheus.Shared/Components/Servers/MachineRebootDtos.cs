@@ -66,7 +66,8 @@ public sealed record MachineRebootDataDto
 
     /// <summary>O-31 (option A of 2026-12-13): whether the host asks for a reboot right now (Linux only:
     /// <c>/var/run/reboot-required</c> exists). Null when the agent did not read it: an older agent, or a Windows agent
-    /// (Aetheus does not reboot Windows hosts, user decision 2026-12-13). The reboot scheduler then orders nothing.</summary>
+    /// (Aetheus does not reboot Windows hosts, user decision 2026-12-13). Shown, never a condition: the scheduled reboot
+    /// happens at every occurrence (user decision of 2026-12-21).</summary>
     public bool? RebootRequired { get; init; }
 
     /// <summary>O-36: what installs packages on the host right now (the <c>aetheus-system-update.service</c> unit still
@@ -97,7 +98,12 @@ public sealed record MachineRebootDataDto
 
     /// <summary>O-36: when the agent read the package state (its own clock), null when it did not (an older agent, which
     /// does not check dpkg before rebooting either). The reboot scheduler never orders a reboot on a reading without it
-    /// (<see cref="RebootSkipReason.PackageCheckMissing"/>). A reboot after failed or unconfirmed system updates waits for a
-    /// reading taken after them.</summary>
+    /// (<see cref="RebootSkipReason.PackageCheckMissing"/>). Never compared with a time of the backend, whose clock is another
+    /// one: it only tells a new reading from the one already stored.</summary>
     public DateTime? CollectedAtUtc { get; init; }
+
+    /// <summary>When the backend first received this reading, on its own clock; set by the backend as it stores it, whatever an
+    /// agent sends here. A reboot after failed or unconfirmed system updates, or after an order the agent refused or never
+    /// took, waits for a reading received after them.</summary>
+    public DateTime? ReceivedAtUtc { get; init; }
 }

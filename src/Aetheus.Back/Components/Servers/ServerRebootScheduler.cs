@@ -4,6 +4,7 @@ using Aetheus.Back.Components.Servers.Events;
 using Aetheus.Back.Components.Tasks;
 using Aetheus.Back.Configuration;
 using Aetheus.Back.Data.Entities;
+using Aetheus.Back.Services;
 using Aetheus.Back.Services.DomainEvents;
 using Aetheus.Shared.Components.Servers;
 
@@ -11,11 +12,14 @@ namespace Aetheus.Back.Components.Servers;
 
 /// <summary>
 /// Recette R-8 (option B of 2026-11-07): turns the due occurrence of each enabled reboot schedule into a reboot order for
-/// the server's agent, through the typed server-action pipeline. An occurrence waits while a pipeline step or a server
-/// action runs on the server (postponed, with the name of what runs), at most <see cref="ServerRebootOrder.MaxPostponement"/>;
-/// past that it is skipped with its reason. An occurrence is settled once: ordered or skipped, never twice. O-31 (option A
-/// of 2026-12-13): an occurrence whose host does not ask for a reboot (its agent's last reading) is skipped at once as
-/// <see cref="RebootSkipReason.NotRequired"/>, or <see cref="RebootSkipReason.NeedUnknown"/> when the agent never said.
+/// the server's agent, through the typed server-action pipeline. User decisions of 2026-12-21: the reboot happens at every
+/// occurrence, whether or not the host asks for one (they replace option A of O-31). User decision of 2026-12-23: its hour is
+/// kept. Nothing new starts on the server from 5 minutes before (<see cref="ServerRebootProgress"/>), and the pipeline steps
+/// that still run at the hour are cut (<see cref="ServerRebootWorkCutter"/>), so the order leaves in the same pass. A
+/// production deployment under way, an update of the agent or of the system and a task of no pipeline end first
+/// (<see cref="IServerRebootRepository.FindRunningWorkAsync"/>); what is only queued delays nothing. An occurrence still blocked
+/// <see cref="ServerRebootOrder.MaxPostponement"/> after its time is skipped with its reason and a server alert. An
+/// occurrence is settled once: ordered or skipped, never twice.
 /// O-36: a reboot never follows an interrupted or failed dpkg. While packages are being installed it waits; when dpkg was
 /// left half-done the night is skipped (<see cref="RebootSkipReason.PackagesInterrupted"/>) with a server alert; after
 /// system updates that failed, timed out or never reported, it waits for a package check taken after them, and skips the
@@ -23,22 +27,30 @@ namespace Aetheus.Back.Components.Servers;
 /// agent could not read the package state (<see cref="MachineRebootDataDto.PackageStateUnknown"/>) is never a clean one: it
 /// postpones like an installation, and when the postponement runs out the night is skipped
 /// (<see cref="RebootSkipReason.PackageStateUnknown"/>) with a server alert. An order the agent refused because packages
-/// were being installed, or because it could not read their state, is a postponement: it is ordered again within the same
-/// limit. Never a blind reboot: a reading that asks for a reboot without the agent's package check
-/// (<see cref="MachineRebootDataDto.CollectedAtUtc"/> null, an agent older than O-36, which does not check dpkg before
-/// rebooting either) postpones within the same limit, waiting for an updated agent, then skips the night
+/// were being installed, because it could not read their state, or because something had started on the server, is a
+/// postponement: it is ordered again within the same limit. Never a blind reboot: without the agent's package check (no
+/// reading at all, or <see cref="MachineRebootDataDto.CollectedAtUtc"/> null: an agent older than O-36, which does not check
+/// dpkg before rebooting either) it postpones within the same limit, waiting for an updated agent, then skips the night
 /// (<see cref="RebootSkipReason.PackageCheckMissing"/>) with a server alert.
+/// User decision of 2026-12-22: within one occurrence an order is given again only when it certainly never reached the reboot
+/// command (never taken by an agent, or refused by it before). An order an agent took is never given again that night,
+/// whatever became of its task: the host's next word settles it (<see cref="RebootOrderEnds"/>), else the night is said unknown
+/// (<see cref="RebootSkipReason.RebootUnknown"/>) with one alert. No time of an agent's clock is compared with the
+/// backend's.
 /// </summary>
 internal sealed class ServerRebootScheduler(
     IServerRebootRepository repository, ITaskService taskService, IAuditService audit, TimeProvider clock,
-    IDomainEventDispatcher events, ILogger<ServerRebootScheduler> logger)
+    IDomainEventDispatcher events, IUnexecutableTaskRefuser refuser, ServerRebootWorkCutter cutter, ILogger<ServerRebootScheduler> logger)
 {
+    /// <summary>How long after its last refusal an order the agent keeps refusing for the same reason is given again.</summary>
+    internal static readonly TimeSpan RepeatedRefusalPace = TimeSpan.FromMinutes(30);
+
     /// <summary>O-36: the postponement detail while the reboot waits for a package check taken after failed updates.</summary>
-    internal const string PackageCheckWait = "a package check taken after the system updates (they did not end cleanly)";
+    internal const string PackageCheckWait = ServerRebootOutcomeDetails.PackageCheck;
 
     /// <summary>O-36: the start of the postponement detail while the agent cannot read the host's package state; the
     /// agent's reason follows it.</summary>
-    internal const string PackageStateUnknownWait = "a package state the agent can read; its last reading failed: ";
+    internal const string PackageStateUnknownWait = ServerRebootOutcomeDetails.PackageStateUnknown;
 
     /// <summary>How far back an occurrence is looked for: one day, the period of a daily schedule.</summary>
     private static readonly TimeSpan LookBack = TimeSpan.FromHours(24);
@@ -46,20 +58,12 @@ internal sealed class ServerRebootScheduler(
     private const int OrderTimeoutSeconds = 120;
     private const int DetailMaxLength = 200;
 
-    public async Task RunOnceAsync(CancellationToken ct)
-    {
-        var schedules = await repository.GetEnabledAsync(ct).ConfigureAwait(false);
-        foreach (var schedule in schedules)
-        {
-            await HandleAsync(schedule, ct).ConfigureAwait(false);
-        }
-    }
+    public Task RunOnceAsync(CancellationToken ct) => EnabledRebootSchedulePass.RunAsync(repository, clock, HandleAsync, ct);
 
-    private async Task HandleAsync(ServerRebootSchedule schedule, CancellationToken ct)
+    private async Task HandleAsync(ServerRebootSchedule schedule, DateTime now, CancellationToken ct)
     {
-        var now = clock.GetUtcNow().UtcDateTime;
-        var refusal = await ReadRefusalAsync(schedule, now, ct).ConfigureAwait(false);
-        if (refusal.Settled)
+        var lastOrder = await FollowLastOrderAsync(schedule, now, ct).ConfigureAwait(false);
+        if (lastOrder.Settled)
             return;
 
         var floor = Max(schedule.UpdatedAtUtc, schedule.LastHandledOccurrenceUtc ?? DateTime.MinValue, now - LookBack);
@@ -70,108 +74,226 @@ internal sealed class ServerRebootScheduler(
         var occurrence = due[^1];
         if (now - occurrence > ServerRebootOrder.MaxPostponement)
         {
-            var reason = PastPostponementReason(schedule, occurrence);
-            if (reason == RebootSkipReason.PackageStateUnknown)
-                await SkipUnknownAsync(schedule, occurrence, now, ct).ConfigureAwait(false);
-            else if (reason == RebootSkipReason.PackageCheckMissing)
-                await SkipCheckMissingAsync(schedule, occurrence, now, ct).ConfigureAwait(false);
-            else
-                await SkipAsync(schedule, occurrence, reason, now, ct).ConfigureAwait(false);
+            await SkipPastPostponementAsync(schedule, occurrence, now, ct).ConfigureAwait(false);
+            return;
+        }
+
+        var refusals = await repository.GetRefusalsAsync(schedule.ServerId, occurrence, ct).ConfigureAwait(false);
+        if (refusals is { Repeated: true }
+            && await HoldAfterRefusalsAsync(schedule, occurrence, refusals, lastOrder, now, ct).ConfigureAwait(false))
+            return;
+
+        if (await AgentCannotRebootAsync(schedule, ct).ConfigureAwait(false))
+        {
+            await SkipWithAlertAsync(schedule, occurrence, RebootSkipReason.AgentCannotReboot, NoRebootRight, now, ct).ConfigureAwait(false);
             return;
         }
 
         var updatedForThis = schedule.UpdateOccurrenceUtc == occurrence;
-        var packages = await HoldForPackagesAsync(schedule, occurrence, updatedForThis, refusal.CheckAfter, now, ct).ConfigureAwait(false);
+        var packages = await HoldForPackagesAsync(schedule, occurrence, updatedForThis, lastOrder, now, ct).ConfigureAwait(false);
         if (packages.Held)
             return;
 
-        // O-31 (option A of 2026-12-13): a reboot only when the host asks for one. Read before the busy check, so a host
-        // that needs nothing is settled at once and never waits for its runs to end. O-36: the agent's report of the
-        // updates of this occurrence counts too, before its next heartbeat carries the same answer.
-        var required = updatedForThis && schedule.UpdateRebootRequired ? true : packages.Reading?.RebootRequired;
-        if (required is not true)
-        {
-            await SkipAsync(schedule, occurrence, required is null ? RebootSkipReason.NeedUnknown : RebootSkipReason.NotRequired, now, ct)
-                .ConfigureAwait(false);
-            return;
-        }
-
-        // Never a blind reboot: the reading must carry the agent's package check. An agent older than O-36 sends none (no
-        // CollectedAtUtc, every package field null) and does not check dpkg before rebooting either, so its "nothing
-        // installs" means "not looked". Wait, within the same postponement, for an updated agent; then skip with an alert.
+        // Never a blind reboot: the reading must exist and carry the agent's package check. An agent older than O-36 sends
+        // none (no CollectedAtUtc, every package field null) and does not check dpkg before rebooting either, so its
+        // "nothing installs" means "not looked". Wait, within the same postponement, for an updated agent; then skip with
+        // an alert.
         if (packages.Reading?.CollectedAtUtc is null)
         {
             await PostponeAsync(schedule, occurrence, ServerRebootOrder.PackageCheckMissingDetail, now, ct).ConfigureAwait(false);
             return;
         }
 
-        var busy = await repository.FindBusyTaskNameAsync(schedule.ServerId, null, ct).ConfigureAwait(false);
+        // An order the agent keeps refusing would most likely be refused again: no step is cut for it.
+        var refusedAgain = refusals is { Repeated: true };
+        if (!refusedAgain)
+            await cutter.CutAsync(schedule, occurrence, now, ct).ConfigureAwait(false);
+        var busy = await repository.FindRunningWorkAsync(schedule.ServerId, null, ct).ConfigureAwait(false);
         if (busy is not null)
         {
-            await PostponeAsync(schedule, occurrence, busy, now, ct).ConfigureAwait(false);
+            await PostponeAsync(schedule, occurrence, refusedAgain ? ServerRebootOutcomeDetails.OrderRefused + refusals!.Reason : busy, now, ct).ConfigureAwait(false);
             return;
         }
 
         await OrderAsync(schedule, occurrence, now, ct).ConfigureAwait(false);
     }
 
-    /// <summary>What the agent's refusal of the last order means for this pass.</summary>
-    /// <param name="Settled">The night was skipped (dpkg left half-done): nothing more this pass.</param>
-    /// <param name="CheckAfter">A refusal while packages were being installed reopened the occurrence: only a package
-    /// check taken after it may let the reboot be ordered again.</param>
-    private readonly record struct RefusalOutcome(bool Settled, DateTime? CheckAfter);
-
-    /// <summary>O-36: the agent's refusal of the last order, for a package reason. Interrupted dpkg: the night is skipped
-    /// with an alert. Packages being installed, or a package state the agent could not read: a postponement, not the end
-    /// of the occurrence; it is reopened and ordered again within the postponement limit, once a package check taken after
-    /// the refusal says nothing installs and could read everything.</summary>
-    private async Task<RefusalOutcome> ReadRefusalAsync(ServerRebootSchedule schedule, DateTime now, CancellationToken ct)
+    /// <summary>The agent refused <see cref="ServerRebootRefusals.RepeatedFrom"/> orders in a row for the same reason: an alert
+    /// says it at once, with that reason, and the next orders are spaced by <see cref="RepeatedRefusalPace"/>.</summary>
+    private async Task<bool> HoldAfterRefusalsAsync(
+        ServerRebootSchedule schedule, DateTime occurrence, ServerRebootRefusals refusals, LastOrderOutcome lastOrder, DateTime now, CancellationToken ct)
     {
-        // Postponed: the occurrence may have been reopened by that refusal on an earlier pass. It keeps counting on every
-        // pass until a new order replaces it, so a package check taken after it is still required (never a reading taken
-        // before it), each time the agent refuses again.
-        var reopened = schedule.LastOutcome == RebootScheduleOutcome.Postponed;
-        if ((schedule.LastOutcome != RebootScheduleOutcome.Ordered && !reopened) || schedule.LastTaskId is not { } lastOrder
-            || schedule.LastOccurrenceUtc is not { } ordered
-            || await repository.FindRefusalAsync(lastOrder, ct).ConfigureAwait(false) is not { } refused)
-            return default;
-
-        // Only the refusal of this occurrence's own order: an order of an earlier night ended before this occurrence.
-        if (reopened)
-            return ReopenedRefusal(refused, ordered, now);
-
-        if (refused.Refusal == RebootOrderRefusal.PackagesInterrupted)
+        // Reopened: this pass is the first one that sees the refusal, the next ones find the occurrence postponed.
+        if (lastOrder.Reopened && refusals.Count == ServerRebootRefusals.RepeatedFrom)
         {
-            var detail = MachineRebootRecorder.Read(await repository.GetMachineRebootJsonAsync(schedule.ServerId, ct).ConfigureAwait(false))
-                ?.PackagesInterrupted ?? "the agent refused the reboot: dpkg was left half-done";
-            await SkipInterruptedAsync(schedule, ordered, detail, now, ct).ConfigureAwait(false);
-            return new RefusalOutcome(true, null);
+            var name = await ServerNameAsync(schedule, ct).ConfigureAwait(false);
+            logger.LogWarning("The agent of server {ServerId} refused {Count} reboot orders in a row: {Reason}", schedule.ServerId, refusals.Count, refusals.Reason);
+            await events.DispatchAsync(new ScheduledRebootSkippedEvent(schedule.ServerId, name, occurrence, RebootSkipReason.NotRebooted,
+                string.Create(CultureInfo.InvariantCulture,
+                    $"The scheduled reboot of {name} does not leave: its agent refused {refusals.Count} orders in a row ({RefusalText(refusals.Reason)}). "
+                    + $"Tried again every {RepeatedRefusalPace.TotalMinutes:0} minutes until {occurrence + ServerRebootOrder.MaxPostponement:HH:mm} UTC."),
+                now), ct).ConfigureAwait(false);
         }
 
-        if (!Postpones(refused.Refusal) || now - ordered > ServerRebootOrder.MaxPostponement)
-            return default;
-        schedule.LastHandledOccurrenceUtc = ordered.AddTicks(-1);
-        return new RefusalOutcome(false, refused.CompletedAtUtc ?? now);
+        if (now >= refusals.LastAtUtc + RepeatedRefusalPace)
+            return false;
+        await PostponeAsync(schedule, occurrence, ServerRebootOutcomeDetails.OrderRefused + refusals.Reason, now, ct).ConfigureAwait(false);
+        return true;
     }
 
-    /// <summary>The refusal of this occurrence's own order, seen on a pass after it reopened the occurrence: it still
-    /// counts while it postpones and the postponement limit is not over.</summary>
-    private static RefusalOutcome ReopenedRefusal(RefusedRebootOrder refused, DateTime ordered, DateTime now)
+    /// <summary>The refusal the postponement detail names; null when it says something else.</summary>
+    private static string? RefusedFor(string? detail) =>
+        detail?.StartsWith(ServerRebootOutcomeDetails.OrderRefused, StringComparison.Ordinal) == true
+            ? detail[ServerRebootOutcomeDetails.OrderRefused.Length..]
+            : null;
+
+    private static string RefusalText(string reason) => reason == nameof(RebootOrderRefusal.NotTheCurrentOrder)
+        ? reason + ": the order was no longer the current one, or the agent could not get or read its confirmation from Aetheus"
+        : reason;
+
+    /// <summary>What the end of the last order means for this pass.</summary>
+    /// <param name="Settled">No order may be given this pass: an agent took the last one, or the night was skipped.</param>
+    /// <param name="CheckAfter">The occurrence is open again: only a reading of the agent received after this moment may let the
+    /// reboot be ordered again.</param>
+    /// <param name="LostDetail">What the reboot waits for when the order never reached the agent, or was refused without a word
+    /// on the packages; null when packages are the reason.</param>
+    /// <param name="Reopened">This pass opened the occurrence again.</param>
+    private readonly record struct LastOrderOutcome(bool Settled, DateTime? CheckAfter = null, string? LostDetail = null, bool Reopened = false);
+
+    private const string NoRebootRight =
+        "its agent was installed without the right to reboot its host (install it again with that option)";
+
+    /// <summary>What became of the last order (<see cref="RebootOrderEnds"/>). Its occurrence is never lost in silence: it is
+    /// opened again, and ordered again within the postponement limit, when the order certainly never reached the reboot
+    /// command; an order an agent took waits for the host's word (<see cref="FollowTakenAsync"/>); a failed command and an
+    /// interrupted dpkg (O-36) skip the night at once.</summary>
+    private async Task<LastOrderOutcome> FollowLastOrderAsync(ServerRebootSchedule schedule, DateTime now, CancellationToken ct)
     {
-        if (!Postpones(refused.Refusal) || refused.CompletedAtUtc is not { } refusedAt
-            || refusedAt < ordered || now - ordered > ServerRebootOrder.MaxPostponement)
+        if (schedule.LastOutcome is not (RebootScheduleOutcome.Ordered or RebootScheduleOutcome.Postponed)
+            || schedule.LastOccurrenceUtc is not { } occurrence || schedule.UpdatedAtUtc >= occurrence || now - occurrence > LookBack)
             return default;
-        return new RefusalOutcome(false, refusedAt);
+
+        // Postponed: the occurrence may have been opened again by that order on an earlier pass. It keeps counting on every
+        // pass until a new order replaces it, so a reading taken after it is still required (never one taken before it).
+        var reopened = schedule.LastOutcome == RebootScheduleOutcome.Postponed;
+        if (await repository.FindOrderEndAsync(schedule.ServerId, occurrence, schedule.LastTaskId, ct).ConfigureAwait(false) is not { } order)
+        {
+            // Ordered without an order: the write that ties them was lost, and the agent's confirmation refuses that order.
+            if (!reopened && schedule.LastTaskId is null) Reopen(schedule, occurrence);
+            return default;
+        }
+
+        // Only this occurrence's own order: an order of an earlier night was taken and ended before this occurrence.
+        if (reopened && !(order.CompletedAtUtc >= occurrence || order.AssignedAtUtc >= occurrence))
+            return default;
+
+        return order.Status == TaskExecutionStatus.Pending
+            ? await FollowPendingAsync(schedule, occurrence, order, now, ct).ConfigureAwait(false)
+            : await ApplyAsync(schedule, occurrence, order, reopened, now, ct).ConfigureAwait(false);
     }
 
-    /// <summary>The agent's refusals that only postpone the reboot: it may still go once a later reading is clean.</summary>
-    private static bool Postpones(RebootOrderRefusal refusal) =>
-        refusal is RebootOrderRefusal.PackagesInstalling or RebootOrderRefusal.PackageStateUnknown;
+    private async Task<bool> AgentCannotRebootAsync(ServerRebootSchedule schedule, CancellationToken ct) =>
+        await repository.GetAgentCapabilitiesJsonAsync(schedule.ServerId, ct).ConfigureAwait(false) is { } capabilities
+        && !AgentCapabilities.IsDeclared(capabilities, AgentCapabilities.HostReboot);
+
+    /// <summary>An order no agent took yet. It is withdrawn, and the night given up with an alert, when its agent may not reboot its
+    /// host or when the postponement ran out; an order the agent takes at that very moment is left to it.</summary>
+    private async Task<LastOrderOutcome> FollowPendingAsync(
+        ServerRebootSchedule schedule, DateTime occurrence, RebootOrderEnd order, DateTime now, CancellationToken ct)
+    {
+        var cannot = await AgentCannotRebootAsync(schedule, ct).ConfigureAwait(false);
+        if (!cannot && now - occurrence <= ServerRebootOrder.MaxPostponement)
+            return new LastOrderOutcome(true);
+        var why = cannot ? NoRebootRight : string.Create(CultureInfo.InvariantCulture,
+            $"no agent took its reboot order within {ServerRebootOrder.MaxPostponement.TotalHours:0} hours");
+        if (await refuser.RefuseAsync(order.TaskId, cannot ? TaskFailureCodes.AgentIncompatible : TaskFailureCodes.InfrastructureMismatch,
+                $"Reboot order withdrawn: {why}.", ct).ConfigureAwait(false))
+            await SkipWithAlertAsync(schedule, occurrence, cannot ? RebootSkipReason.AgentCannotReboot : RebootSkipReason.NotRebooted,
+                why, now, ct).ConfigureAwait(false);
+        return new LastOrderOutcome(true);
+    }
+
+    /// <summary>An agent took the order and it ended without a refusal: the host may have rebooted, so no other order is given. A
+    /// heartbeat that says it did settles the schedule by itself; here, the night is given up once the host is known not to have
+    /// rebooted, or said unknown once nothing came within <see cref="ServerRebootOrder.MaxPostponement"/>.</summary>
+    private async Task<LastOrderOutcome> FollowTakenAsync(
+        ServerRebootSchedule schedule, DateTime occurrence, RebootOrderEnd order, DateTime now, CancellationToken ct)
+    {
+        if (RebootOrderEnds.IsKnownNotRebooted(schedule, order))
+        {
+            schedule.OutcomeDetail = ServerRebootOutcomeDetails.HostNotRebooted;
+            await SkipWithAlertAsync(schedule, occurrence, RebootSkipReason.NotRebooted,
+                "its agent took the reboot order and its host did not reboot", now, ct).ConfigureAwait(false);
+        }
+        else if (now >= order.AssignedAtUtc + ServerRebootOrder.MaxPostponement)
+        {
+            await SkipWithAlertAsync(schedule, occurrence, RebootSkipReason.RebootUnknown, string.Create(CultureInfo.InvariantCulture,
+                $"its agent took the reboot order and nothing said within {ServerRebootOrder.MaxPostponement.TotalHours:0} hours whether its host rebooted"),
+                now, ct).ConfigureAwait(false);
+        }
+
+        return new LastOrderOutcome(true);
+    }
+
+    private async Task<LastOrderOutcome> ApplyAsync(
+        ServerRebootSchedule schedule, DateTime occurrence, RebootOrderEnd order, bool reopened, DateTime now, CancellationToken ct)
+    {
+        var verdict = RebootOrderEnds.Judge(order);
+        switch (verdict)
+        {
+            case RebootOrderVerdict.Settled:
+                return new LastOrderOutcome(reopened);
+            case RebootOrderVerdict.Taken:
+                return await FollowTakenAsync(schedule, occurrence, order, now, ct).ConfigureAwait(false);
+            case RebootOrderVerdict.AlreadyRebooted:
+                RebootOrderEnds.RecordRebooted(schedule, occurrence, order.CompletedAtUtc ?? now);
+                await repository.SaveChangesAsync(ct).ConfigureAwait(false);
+                logger.LogWarning("Server {ServerId} had already rebooted for {Occurrence:o}: its agent refused order {TaskId}, which this database gave again",
+                    schedule.ServerId, occurrence, order.TaskId);
+                return new LastOrderOutcome(true);
+            case RebootOrderVerdict.PackagesInterrupted when reopened:
+                return default;
+            case RebootOrderVerdict.PackagesInterrupted:
+                var detail = MachineRebootRecorder.Read(await repository.GetMachineRebootJsonAsync(schedule.ServerId, ct).ConfigureAwait(false))
+                    ?.PackagesInterrupted ?? ServerRebootOutcomeDetails.RefusedInterrupted;
+                await SkipInterruptedAsync(schedule, occurrence, detail, now, ct).ConfigureAwait(false);
+                return new LastOrderOutcome(true);
+            case RebootOrderVerdict.CommandFailed or RebootOrderVerdict.GivenUp:
+                var how = verdict == RebootOrderVerdict.CommandFailed ? "its reboot command failed" : "its agent refused the reboot order";
+                await SkipWithAlertAsync(schedule, occurrence, RebootSkipReason.NotRebooted,
+                    $"{how} ({Truncate(order.FailureReason ?? "no reason given")})", now, ct).ConfigureAwait(false);
+                return new LastOrderOutcome(true);
+            default:
+                if (!reopened) Reopen(schedule, occurrence);
+                return new LastOrderOutcome(
+                    Settled: false,
+                    CheckAfter: verdict == RebootOrderVerdict.OrderAgain ? null : order.CompletedAtUtc ?? now,
+                    LostDetail: LostDetailOf(verdict, order),
+                    Reopened: !reopened);
+        }
+    }
+
+    private static string? LostDetailOf(RebootOrderVerdict verdict, RebootOrderEnd order)
+    {
+        if (verdict != RebootOrderVerdict.AfterReading) return null;
+        return RebootOrderEnds.RefusalOf(order) is { } refusal
+            ? ServerRebootOutcomeDetails.OrderRefused + refusal
+            : ServerRebootOutcomeDetails.OrderLost;
+    }
+
+    private static void Reopen(ServerRebootSchedule schedule, DateTime occurrence) =>
+        schedule.LastHandledOccurrenceUtc = occurrence.AddTicks(-1);
 
     /// <summary>Why an occurrence past its postponement is skipped: missed when it never waited, else what it waited for.</summary>
     private static RebootSkipReason PastPostponementReason(ServerRebootSchedule schedule, DateTime occurrence)
     {
-        if (schedule.LastOutcome != RebootScheduleOutcome.Postponed || schedule.LastOccurrenceUtc != occurrence)
+        if (schedule.LastOccurrenceUtc != occurrence)
+            return RebootSkipReason.Missed;
+        // Still "ordered" on an occurrence open again: its order ended without a reboot as the postponement ran out.
+        if (schedule.LastOutcome == RebootScheduleOutcome.Ordered || schedule.OutcomeDetail == ServerRebootOutcomeDetails.OrderLost
+            || RefusedFor(schedule.OutcomeDetail) is not null)
+            return RebootSkipReason.NotRebooted;
+        if (schedule.LastOutcome != RebootScheduleOutcome.Postponed)
             return RebootSkipReason.Missed;
         if (schedule.OutcomeDetail?.StartsWith(PackageStateUnknownWait, StringComparison.Ordinal) == true)
             return RebootSkipReason.PackageStateUnknown;
@@ -186,7 +308,7 @@ internal sealed class ServerRebootScheduler(
     /// <summary>O-36: never a reboot while packages are installed, nor after dpkg was left half-done or failed updates
     /// without a clean package check taken after them.</summary>
     private async Task<PackageGate> HoldForPackagesAsync(
-        ServerRebootSchedule schedule, DateTime occurrence, bool updatedForThis, DateTime? checkAfter, DateTime now, CancellationToken ct)
+        ServerRebootSchedule schedule, DateTime occurrence, bool updatedForThis, LastOrderOutcome lastOrder, DateTime now, CancellationToken ct)
     {
         // The system updates ordered for this occurrence may still install what asks for the reboot. While their order is
         // queued or runs, the reboot waits (within the same postponement limit), never decided on a reading taken before
@@ -236,19 +358,20 @@ internal sealed class ServerRebootScheduler(
         }
 
         // After updates of this occurrence that failed, timed out or never reported, and after a refusal while packages
-        // were being installed, only a package check taken after them may say dpkg is clean.
-        if (CheckNeededAfter(schedule, updatedForThis, checkAfter) is { } after
-            && (reading?.CollectedAtUtc is not { } collected || collected <= after))
+        // were being installed, only a package check received after them may say dpkg is clean. After an order no agent took, that
+        // reading says the agent is there. Both times are the backend's.
+        if (CheckNeededAfter(schedule, updatedForThis, lastOrder.CheckAfter) is { } after
+            && (reading?.ReceivedAtUtc is not { } received || received <= after))
         {
-            await PostponeAsync(schedule, occurrence, PackageCheckWait, now, ct).ConfigureAwait(false);
+            await PostponeAsync(schedule, occurrence, lastOrder.LostDetail ?? PackageCheckWait, now, ct).ConfigureAwait(false);
             return new PackageGate(true, reading);
         }
 
         return new PackageGate(false, reading);
     }
 
-    /// <summary>The latest moment a package check must follow: the end of failed updates of this occurrence, or the
-    /// agent's refusal while packages were being installed; null when no check is needed.</summary>
+    /// <summary>The latest moment a package check must follow: the end of failed updates of this occurrence, or the end of
+    /// its last order (refused while packages were being installed, or never taken); null when no check is needed.</summary>
     private static DateTime? CheckNeededAfter(ServerRebootSchedule schedule, bool updatedForThis, DateTime? checkAfter)
     {
         var updatesFailed = updatedForThis
@@ -301,16 +424,48 @@ internal sealed class ServerRebootScheduler(
             .ConfigureAwait(false);
     }
 
-    /// <summary>No reboot this night: the host asked for one, but its agent never sent a package check before the
-    /// postponement ran out (older than O-36). The alert asks to update the agent.</summary>
+    /// <summary>No reboot this night: the agent never sent a package check before the postponement ran out (older than O-36,
+    /// or no reading at all). The alert asks to update the agent.</summary>
     private async Task SkipCheckMissingAsync(ServerRebootSchedule schedule, DateTime occurrence, DateTime now, CancellationToken ct)
     {
         await SkipAsync(schedule, occurrence, RebootSkipReason.PackageCheckMissing, now, ct).ConfigureAwait(false);
         var name = await ServerNameAsync(schedule, ct).ConfigureAwait(false);
         await events.DispatchAsync(new HostPackagesInterruptedEvent(schedule.ServerId, name, occurrence,
-            $"No scheduled reboot on {name}: the host asks for one, but its agent sends no package check (older than O-36) "
+            $"No scheduled reboot on {name}: its agent sends no package check (older than O-36) "
             + "and would reboot without checking dpkg. Update the agent.", now, StateUnknown: true), ct)
             .ConfigureAwait(false);
+    }
+
+    /// <summary>The occurrence is given up: it could not leave within the postponement. Whatever the reason, it is said on
+    /// the schedule and in a server alert, since the host was not rebooted that night.</summary>
+    private Task SkipPastPostponementAsync(ServerRebootSchedule schedule, DateTime occurrence, DateTime now, CancellationToken ct) =>
+        PastPostponementReason(schedule, occurrence) switch
+        {
+            RebootSkipReason.PackageStateUnknown => SkipUnknownAsync(schedule, occurrence, now, ct),
+            RebootSkipReason.PackageCheckMissing => SkipCheckMissingAsync(schedule, occurrence, now, ct),
+            RebootSkipReason.ServerBusy => SkipWithAlertAsync(schedule, occurrence, RebootSkipReason.ServerBusy,
+                string.Create(CultureInfo.InvariantCulture,
+                    $"the server was still busy {ServerRebootOrder.MaxPostponement.TotalHours:0} hours after its time ({schedule.OutcomeDetail})"), now, ct),
+            RebootSkipReason.PackagesUnchecked => SkipWithAlertAsync(schedule, occurrence, RebootSkipReason.PackagesUnchecked,
+                "the system updates did not end cleanly and no package check taken after them said dpkg is clean", now, ct),
+            RebootSkipReason.NotRebooted when RefusedFor(schedule.OutcomeDetail) is { } refusal => SkipWithAlertAsync(
+                schedule, occurrence, RebootSkipReason.NotRebooted, string.Create(CultureInfo.InvariantCulture,
+                    $"its agent still refused the order {ServerRebootOrder.MaxPostponement.TotalHours:0} hours after its time ({RefusalText(refusal)})"), now, ct),
+            RebootSkipReason.NotRebooted => SkipWithAlertAsync(schedule, occurrence, RebootSkipReason.NotRebooted,
+                string.Create(CultureInfo.InvariantCulture,
+                    $"its reboot order never reached the agent or was refused by it, and could not be given again within {ServerRebootOrder.MaxPostponement.TotalHours:0} hours"), now, ct),
+            var reason => SkipWithAlertAsync(schedule, occurrence, reason,
+                string.Create(CultureInfo.InvariantCulture,
+                    $"Aetheus did not see its time come within {ServerRebootOrder.MaxPostponement.TotalHours:0} hours (stopped or restarting)"), now, ct)
+        };
+
+    private async Task SkipWithAlertAsync(
+        ServerRebootSchedule schedule, DateTime occurrence, RebootSkipReason reason, string why, DateTime now, CancellationToken ct)
+    {
+        await SkipAsync(schedule, occurrence, reason, now, ct).ConfigureAwait(false);
+        var name = await ServerNameAsync(schedule, ct).ConfigureAwait(false);
+        await events.DispatchAsync(new ScheduledRebootSkippedEvent(schedule.ServerId, name, occurrence, reason,
+            $"No scheduled reboot on {name}: {why}.", now), ct).ConfigureAwait(false);
     }
 
     private async Task<string> ServerNameAsync(ServerRebootSchedule schedule, CancellationToken ct) =>
@@ -324,13 +479,11 @@ internal sealed class ServerRebootScheduler(
         schedule.LastOccurrenceUtc = occurrence;
         schedule.LastOutcomeAtUtc = now;
         schedule.SkipReason = reason;
-        if (reason is not (RebootSkipReason.ServerBusy or RebootSkipReason.PackagesInterrupted or RebootSkipReason.PackageStateUnknown))
+        if (reason is not (RebootSkipReason.ServerBusy or RebootSkipReason.PackagesInterrupted or RebootSkipReason.PackageStateUnknown)
+            && !(reason == RebootSkipReason.NotRebooted && schedule.OutcomeDetail == ServerRebootOutcomeDetails.HostNotRebooted))
             schedule.OutcomeDetail = null;
         await repository.SaveChangesAsync(ct).ConfigureAwait(false);
-        // NotRequired is the normal nightly outcome of a host with nothing to apply: information, not a warning. The other
-        // reasons (need unknown, missed, server busy past the postponement) are real anomalies.
-        logger.Log(reason == RebootSkipReason.NotRequired ? LogLevel.Information : LogLevel.Warning,
-            "Reboot of server {ServerId} skipped for {Occurrence:o}: {Reason}", schedule.ServerId, occurrence, reason);
+        logger.LogWarning("Reboot of server {ServerId} skipped for {Occurrence:o}: {Reason}", schedule.ServerId, occurrence, reason);
         await audit.LogAsync("ServerRebootSkipped", ServerRebootScheduleService.AuditEntity, schedule.ServerId,
             Occurrence(occurrence, reason.ToString()), ct).ConfigureAwait(false);
     }

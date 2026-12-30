@@ -15,12 +15,15 @@ public class PackageFeedRepository(AppDbContext db) : IPackageFeedRepository
     public async Task<(List<PackageFeedDto> Items, int Total)> GetPagedFeedsAsync(
         int? projectId, string? search, int page, int pageSize,
         string? sortBy, bool sortDescending, CancellationToken ct = default,
-        IReadOnlyList<GridFilter>? columnFilters = null)
+        IReadOnlyList<GridFilter>? columnFilters = null,
+        IReadOnlyCollection<int>? accessibleProjectIds = null)
     {
         var query = db.PackageFeeds
             .AsNoTracking()
             .AsQueryable();
 
+        if (accessibleProjectIds is not null)
+            query = query.Where(f => f.ProjectId == null || accessibleProjectIds.Contains(f.ProjectId.Value));
         if (projectId.HasValue)
             query = query.Where(f => f.ProjectId == projectId.Value || f.ProjectId == null);
         if (!string.IsNullOrWhiteSpace(search))

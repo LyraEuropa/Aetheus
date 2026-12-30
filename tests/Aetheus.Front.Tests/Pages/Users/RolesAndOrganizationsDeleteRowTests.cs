@@ -12,7 +12,7 @@ namespace Aetheus.Front.Tests.Pages.Users;
 /// again; a refused deletion leaves it where it was.</summary>
 public sealed class RolesAndOrganizationsDeleteRowTests : BunitContext
 {
-    private const string Bar = "thead > tr.omni-data-grid__progress .omni-loading-bar";
+    private const string Bar = "thead > tr.lyra-data-grid__progress .lyra-loading-bar";
     private readonly BunitTestHelper.TestHandler _handler;
     private readonly ImmediateDialogService _dialog;
 
@@ -20,7 +20,7 @@ public sealed class RolesAndOrganizationsDeleteRowTests : BunitContext
     {
         _handler = BunitTestHelper.RegisterServices(this, isAdmin: true);
         BunitTestHelper.UseImmediateDialogs(this);
-        _dialog = (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+        _dialog = (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
         _dialog.ConfirmResult = true;
     }
 

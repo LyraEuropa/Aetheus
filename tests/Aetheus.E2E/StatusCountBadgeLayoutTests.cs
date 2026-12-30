@@ -46,7 +46,7 @@ public sealed class StatusCountBadgeLayoutTests : E2ETestBase
                 return {
                     text: badge.textContent.trim().replace(/\s+/g, ' '),
                     title: badge.getAttribute('title'),
-                    iconCount: badge.querySelectorAll('.omni-icon').length,
+                    iconCount: badge.querySelectorAll('.lyra-icon').length,
                     labelWidth: label.width,
                     top: badge.getBoundingClientRect().top
                 };
@@ -87,7 +87,7 @@ public sealed class StatusCountBadgeLayoutTests : E2ETestBase
                 text: badge.textContent.trim(),
                 title: badge.getAttribute('title'),
                 label: badge.getAttribute('aria-label'),
-                iconCount: badge.querySelectorAll('.omni-icon').length,
+                iconCount: badge.querySelectorAll('.lyra-icon').length,
                 top: badge.getBoundingClientRect().top
             })))
             """);

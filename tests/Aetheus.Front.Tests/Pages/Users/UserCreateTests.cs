@@ -70,13 +70,13 @@ public class UserCreateTests : BunitContext
 
         var post = Assert.Single(_handler.RequestDetails, r => r.Method == "POST" && r.Url.Contains("api/users"));
         Assert.DoesNotContain("password", post.Body ?? string.Empty, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains(Services.Toasts(), toast => toast.Severity == OmniSeverity.Success && toast.Detail == "UserCreatedWelcomeSent");
+        Assert.Contains(Services.Toasts(), toast => toast.Severity == LyraSeverity.Success && toast.Detail == "UserCreatedWelcomeSent");
         Assert.EndsWith("/users/7", Services.GetRequiredService<NavigationManager>().Uri);
     }
 
     [Theory]
-    [InlineData(WelcomeMailStatus.Failed, "password-link-mail-failed", "omni-alert--danger", "PasswordLinkMailFailed")]
-    [InlineData(WelcomeMailStatus.NotConfigured, "password-link-mail-notconfigured", "omni-alert--warning", "PasswordLinkMailNoSender")]
+    [InlineData(WelcomeMailStatus.Failed, "password-link-mail-failed", "lyra-alert--danger", "PasswordLinkMailFailed")]
+    [InlineData(WelcomeMailStatus.NotConfigured, "password-link-mail-notconfigured", "lyra-alert--warning", "PasswordLinkMailNoSender")]
     public async Task OnSubmit_WelcomeMailNotSent_StaysOnThePage_SaysWhy_AndToastsNoSuccess(
         WelcomeMailStatus status, string resultClass, string severityClass, string toastDetail)
     {
@@ -88,9 +88,9 @@ public class UserCreateTests : BunitContext
         cut.Render();
 
         Assert.Equal(before, Services.GetRequiredService<NavigationManager>().Uri);
-        Assert.DoesNotContain(Services.Toasts(), toast => toast.Severity == OmniSeverity.Success);
+        Assert.DoesNotContain(Services.Toasts(), toast => toast.Severity == LyraSeverity.Success);
         // R-64: the account is created all the same, and the administrator is told by a notification that no mail left.
-        Assert.Contains(Services.Toasts(), toast => toast.Severity == OmniSeverity.Warning
+        Assert.Contains(Services.Toasts(), toast => toast.Severity == LyraSeverity.Warning
             && toast.Summary == "MailNotSent" && toast.Detail == toastDetail);
         var alert = cut.Find("." + resultClass);
         Assert.Contains(severityClass, alert.ClassName);
@@ -108,8 +108,8 @@ public class UserCreateTests : BunitContext
         cut.Render();
 
         Assert.NotNull(cut.Find(".password-link-mail-failed"));
-        Assert.DoesNotContain(Services.Toasts(), toast => toast.Severity == OmniSeverity.Success);
-        Assert.Contains(Services.Toasts(), toast => toast.Severity == OmniSeverity.Warning && toast.Summary == "MailNotSent");
+        Assert.DoesNotContain(Services.Toasts(), toast => toast.Severity == LyraSeverity.Success);
+        Assert.Contains(Services.Toasts(), toast => toast.Severity == LyraSeverity.Warning && toast.Summary == "MailNotSent");
     }
 
     [Fact]
@@ -140,9 +140,9 @@ public class UserCreateTests : BunitContext
         await SubmitAsync(cut);
 
         cut.Render();
-        Assert.Empty(cut.FindAll(".omni-busy"));
+        Assert.Empty(cut.FindAll(".lyra-busy"));
         Assert.Contains("SaveFailed", cut.Markup);
-        Assert.Contains(Services.Toasts(), toast => toast.Severity == OmniEurope.Blazor.Components.OmniSeverity.Danger);
+        Assert.Contains(Services.Toasts(), toast => toast.Severity == LyraEuropa.Blazor.Components.LyraSeverity.Danger);
     }
 
     [Fact]
@@ -154,6 +154,6 @@ public class UserCreateTests : BunitContext
         await Assert.ThrowsAnyAsync<Exception>(() => SubmitAsync(cut));
 
         cut.Render();
-        Assert.Empty(cut.FindAll(".omni-busy"));
+        Assert.Empty(cut.FindAll(".lyra-busy"));
     }
 }

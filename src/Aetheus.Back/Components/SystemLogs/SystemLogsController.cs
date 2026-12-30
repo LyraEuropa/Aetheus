@@ -7,6 +7,7 @@ namespace Aetheus.Back.Components.SystemLogs;
 [ApiController]
 [Route("api/system-logs")]
 [Authorize(Roles = "Admin")]
+[NotOrganizationScoped("The log files of the platform itself.")]
 public class SystemLogsController(
     ISystemLogService logService, ISettingsService settings, ISystemLogExclusionService exclusionRules) : ControllerBase
 {

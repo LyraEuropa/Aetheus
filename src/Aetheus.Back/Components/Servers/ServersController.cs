@@ -18,6 +18,7 @@ public class ServersController(
     IServerDiagnosticService diagnostic,
     IAgentUpdateService agentUpdate,
     IResourceAuthorizationService authz,
+    ITaskLogGuard logGuard,
     IAuthService authService,
     TimeProvider timeProvider,
     ILogger<ServersController> logger) : ControllerBase
@@ -100,7 +101,7 @@ public class ServersController(
     public async Task<ActionResult<PaginatedResult<RetiredServerDto>>> GetRetiredServers(
         [FromQuery] PaginationRequest request, CancellationToken ct)
     {
-        var accessibleIds = await authz.GetAccessibleResourceIdsAsync(User, ResourceType.Server, Permission.Read, ct);
+        var accessibleIds = await authz.GetReadableServerHistoryIdsAsync(User, ct);
         if (accessibleIds is { Count: 0 }) return Ok(new PaginatedResult<RetiredServerDto>());
         return Ok(await retirement.GetRetiredServersAsync(request, accessibleIds, ct));
     }
@@ -148,7 +149,8 @@ public class ServersController(
     }
 
     // User decision 2026-12-11: declares the server a development workstation, which explains the Testcontainers
-    // reaper of hand-run test suites. Server.Admin gated - it narrows the container-risk alerts of the server.
+    // reaper of hand-run test suites and stops the mails and channel messages of the server's container risks, not
+    // their in-app notification (ALR-27). Server.Admin gated.
     [HttpPost("{id:int}/development-workstation")]
     public async Task<ActionResult<ServerDto>> SetDevelopmentWorkstation(int id, [FromBody] UpdateDevelopmentWorkstationRequest request, CancellationToken ct)
     {
@@ -157,6 +159,20 @@ public class ServersController(
 
         var actor = User.Identity?.Name ?? "anonymous";
         var server = await lifecycle.SetDevelopmentWorkstationAsync(id, request.DevelopmentWorkstation, actor, ct);
+        if (server is null) return NotFound();
+        return Ok(server);
+    }
+
+    // User decision 2026-12-21 (D21-27): how many pipeline runs execute steps on this server at once. Server.Admin
+    // gated - it changes how much work the machine takes. The request's [Required] and [Range] are checked by [ApiController] (400).
+    [HttpPost("{id:int}/pipeline-concurrency")]
+    public async Task<ActionResult<ServerDto>> SetPipelineConcurrency(int id, [FromBody] UpdatePipelineConcurrencyRequest request, CancellationToken ct)
+    {
+        if (!await authz.HasPermissionAsync(User, ResourceType.Server, id, Permission.Admin, ct))
+            return Forbid();
+
+        var actor = User.Identity?.Name ?? "anonymous";
+        var server = await lifecycle.SetMaxConcurrentPipelineRunsAsync(id, request.MaxConcurrentPipelineRuns!.Value, actor, ct);
         if (server is null) return NotFound();
         return Ok(server);
     }
@@ -480,7 +496,7 @@ public class ServersController(
         if (!await authz.HasPermissionAsync(User, ResourceType.Server, id, Permission.Read, ct))
             return Forbid();
 
-        return Ok(await lifecycle.GetServerLogsAsync(id, request, ct));
+        return Ok(await lifecycle.GetServerLogsAsync(id, request, await logGuard.GetReaderAsync(User, id, ct), ct));
     }
 
     /// <summary>R-46: what a server is linked to may belong to another organization; keep only the

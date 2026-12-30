@@ -143,8 +143,8 @@ public class ServerAppsSectionAddTests : BunitContext
     {
         var method = typeof(ServerAppsSection)
             .GetMethod("GetAppStatusBadge", BindingFlags.NonPublic | BindingFlags.Static)!;
-        var result = (OmniTone)method.Invoke(null, [(ServerAppStatus)999])!;
-        Assert.Equal(OmniTone.Warning, result);
+        var result = (LyraTone)method.Invoke(null, [(ServerAppStatus)999])!;
+        Assert.Equal(LyraTone.Warning, result);
     }
 
     // ── _addVisible panel ─────────────────────────────────────────────────────

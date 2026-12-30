@@ -72,7 +72,7 @@ public sealed class AuthControllerExternalLoginSecurityTests
     private AuthController Build(IEnumerable<KeyValuePair<string, string?>> values)
     {
         var config = new ConfigurationBuilder().AddInMemoryCollection(values).Build();
-        return new AuthController(_auth, _enrollment, config)
+        return new AuthController(_auth, _enrollment, config, Substitute.For<Aetheus.Back.Services.IResourceAuthorizationService>())
         {
             ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() }
         };

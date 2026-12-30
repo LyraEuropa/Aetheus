@@ -18,7 +18,8 @@ public sealed class ServerDockerAdminGatingTests : BunitContext
 
     public ServerDockerAdminGatingTests()
     {
-        _handler = BunitTestHelper.RegisterServices(this);
+        // The compose editor is opened here to look at its Deploy button: that takes the environment permission too (A1206-2).
+        _handler = BunitTestHelper.RegisterServices(this, extraPermissionKeys: [PermissionKeys.ServerDockerContainerEnvView]);
         _handler.SetJsonResponse($"api/servers/{ServerId}/docker/compose/monitoring/file", "{}");
     }
 
@@ -95,8 +96,8 @@ public sealed class ServerDockerAdminGatingTests : BunitContext
     {
         var tab = cut.FindComponent<DockerComposeTab>();
         // Edit compose sits in the stack row's "More actions" menu (STD-BTN detection 11).
-        tab.Find(".omni-overflow-menu__trigger").Click();
-        tab.Find(".omni-menu__item[title='EditCompose']").Click();
+        tab.Find(".lyra-overflow-menu__trigger").Click();
+        tab.Find(".lyra-menu__item[title='EditCompose']").Click();
         tab.InvokeAsync(() => tab.Instance.HandleTaskOutput(DockerTaskNames.ComposeFile("monitoring"), "services: {}"));
         tab.WaitForAssertion(() => Assert.Contains("GoBack", tab.Markup, StringComparison.Ordinal));
         return tab.FindAll("button").Any(button => button.TextContent.Contains("Deploy", StringComparison.Ordinal));

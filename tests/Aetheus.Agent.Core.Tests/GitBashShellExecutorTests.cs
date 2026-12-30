@@ -83,4 +83,29 @@ public sealed class GitBashShellExecutorTests
         Assert.Contains("##aetheus[setvariable name=FROM_BASH]MINGW", lines);
         Assert.All(Directory.GetFiles(Path.GetTempPath(), "aetheus-step-*.sh"), file => Assert.Contains(file, scriptsBefore));
     }
+
+    /// <summary>D22-WLANG: on a French Windows the .NET tools of a step answered in French ("Échoué"), and a tool that writes in
+    /// the code page of its console (850) reached the log without its accents.</summary>
+    [PlatformFact("windows")]
+    public async Task WithGitBash_TheDotnetToolsSpeakEnglish_AndTheConsoleIsUtf8_FromTheFirstLineOfTheStep()
+    {
+        var result = await Executor(PosixShellLocator.Find).ExecuteAsync(
+            "echo \"language: $DOTNET_CLI_UI_LANGUAGE, line: $LINENO\"\nchcp.com",
+            [], 60, Record, TestContext.Current.CancellationToken);
+
+        Assert.Equal(0, result.ExitCode);
+        Assert.Contains(_output, entry => entry.Line == "language: en, line: 1");
+        Assert.Contains(_output, entry => entry.Line.Contains("65001", StringComparison.Ordinal));
+        Assert.DoesNotContain(_output, entry => entry.Level == TaskLogLevel.Error);
+    }
+
+    [PlatformFact("windows")]
+    public async Task AStepThatAsksForAnotherLanguage_KeepsIt()
+    {
+        await Executor(PosixShellLocator.Find).ExecuteAsync(
+            "echo \"language: $DOTNET_CLI_UI_LANGUAGE\"",
+            new Dictionary<string, string> { ["DOTNET_CLI_UI_LANGUAGE"] = "de" }, 60, Record, TestContext.Current.CancellationToken);
+
+        Assert.Contains(_output, entry => entry.Line == "language: de");
+    }
 }

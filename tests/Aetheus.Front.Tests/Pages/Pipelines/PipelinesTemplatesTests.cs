@@ -196,7 +196,7 @@ public class PipelinesTemplatesTests : BunitContext
         Assert.DoesNotContain("Save", cut.Markup, StringComparison.Ordinal);
         Assert.Empty(cut.FindAll("input#ChangelogEntry"));
         Assert.Empty(cut.FindComponents<MonacoEditor>());
-        Assert.Equal("name: ci\nstages: []", cut.FindComponent<OmniCodeViewer>().Instance.Code);
+        Assert.Equal("name: ci\nstages: []", cut.FindComponent<LyraCodeViewer>().Instance.Code);
         Assert.True(cut.Find("input#Category").HasAttribute("disabled"));
         Assert.True(cut.Find("textarea#Description").HasAttribute("disabled"));
         // Reading and using the template stay available.
@@ -221,7 +221,7 @@ public class PipelinesTemplatesTests : BunitContext
 
         Assert.NotEmpty(cut.FindAll("input#ChangelogEntry"));
         Assert.Single(cut.FindComponents<MonacoEditor>());
-        Assert.Empty(cut.FindComponents<OmniCodeViewer>());
+        Assert.Empty(cut.FindComponents<LyraCodeViewer>());
         Assert.DoesNotContain("ReadOnlyTemplateNote", cut.Markup, StringComparison.Ordinal);
     }
 

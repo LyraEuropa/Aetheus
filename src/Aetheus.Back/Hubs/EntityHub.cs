@@ -32,7 +32,11 @@ public class EntityHub(IResourceAuthorizationService authz) : Hub
             ? await authz.GetOrganizationIdsWithPermissionAsync(Context.User!, type, Permission.Read).ConfigureAwait(false)
             : [];
         if (ids.Count == 0 && orgIds.Count == 0)
+        {
+            // The organization chosen for the site may own nothing yet (ORG25-1): nothing to follow is not a refusal.
+            if (authz.SelectedOrganizationId is not null) return;
             throw new HubException("Access denied.");
+        }
         foreach (var id in ids)
             await Groups.AddToGroupAsync(Context.ConnectionId, HubGroups.Entity(type, id)).ConfigureAwait(false);
         foreach (var orgId in orgIds)

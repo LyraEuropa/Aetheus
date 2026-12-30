@@ -23,6 +23,10 @@ public static class PipelineRunGradeHydration
     /// </remarks>
     public static PipelineRunDto Apply(PipelineRunDto run)
     {
+        // PIPE-28: failing tests are an F whatever else the run graded (its own quality or a seal that knew nothing of them).
+        if ((run.ResultRefused || run.Status == PipelineStatus.Rejected)
+            && run.Steps.Any(step => PipelineControlVerdict.FailedSuites(step.OutputVariables).Count > 0))
+            return run with { GateGrade = AnalysisGrade.F };
         if (run.GateGrade is not null) return run;
 
         var letter = run.Steps

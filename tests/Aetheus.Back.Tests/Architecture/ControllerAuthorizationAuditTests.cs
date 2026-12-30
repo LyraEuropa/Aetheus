@@ -59,6 +59,10 @@ public class ControllerAuthorizationAuditTests
         // Bootstrap auth endpoints - must be reachable without a JWT (they mint/refresh tokens or
         // enroll a new agent), and are rate-limited (login/external-login/webhook limiters).
         "Aetheus.Back.Components.Auth.AuthController.RegisterServer",
+        // Approved by the user on 2026-12-27 (INST-27, "Oui, j'autorise"): the installer has no account when it asks whether
+        // its token would install this machine, before it removes the agent already there. Read only, the token is not
+        // consumed; the enrollment's own limiter (5 per minute per address); an unknown token answers like random text.
+        "Aetheus.Back.Components.Auth.AuthController.CheckRegistrationToken",
         "Aetheus.Back.Components.Auth.AuthController.Login",
         "Aetheus.Back.Components.Auth.AuthController.ExternalLogin",
         "Aetheus.Back.Components.Auth.AuthController.RefreshToken",

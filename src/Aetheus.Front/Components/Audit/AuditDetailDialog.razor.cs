@@ -8,7 +8,7 @@ public partial class AuditDetailDialog : ComponentBase
     [Inject] private ApiClient Api { get; set; } = default!;
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
     [Inject] private ClipboardService Clipboard { get; set; } = default!;
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
 
     [Parameter] public AuditLogDto Log { get; set; } = default!;
 
@@ -16,7 +16,7 @@ public partial class AuditDetailDialog : ComponentBase
     private AuditChainVerificationResult? _verification;
 
     // The same label and colour as the audit log row the dialog was opened from.
-    private OmniTone ActionBadge => AuditActionPresentation.Badge(Log.Action);
+    private LyraTone ActionBadge => AuditActionPresentation.Badge(Log.Action);
 
     private string ActionLabel => AuditActionPresentation.Label(L, Log.Action);
 

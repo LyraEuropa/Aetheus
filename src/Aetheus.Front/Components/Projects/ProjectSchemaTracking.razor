@@ -10,42 +10,42 @@
 }
 else if (_groups.Count == 0)
 {
-    <OmniEmptyState Title="@L["SchemaTrackingNoEnvironments"]" data-testid="project-schema-tracking-empty" />
+    <LyraEmptyState Title="@L["SchemaTrackingNoEnvironments"]" data-testid="project-schema-tracking-empty" />
 }
 else
 {
-    <OmniStack data-testid="project-schema-tracking">
-        <OmniTileGrid Columns="2" MinColumnWidth="9rem" Gap="OmniSpacing.Large">
-            <OmniStatTile Value="@PendingCount.ToString(System.Globalization.CultureInfo.CurrentCulture)" Title="@L["SchemaTrackingPendingTile"]" data-testid="project-schema-pending-tile" />
-            <OmniStatTile Value="@string.Format(L["SchemaTrackingVerdictsValue"].Value, WithVerdictCount, _groups.Count)" Title="@L["SchemaTrackingVerdictsTile"]" data-testid="project-schema-verdicts-tile" />
-        </OmniTileGrid>
+    <LyraStack data-testid="project-schema-tracking">
+        <LyraTileGrid Columns="2" MinColumnWidth="9rem" Gap="LyraSpacing.Large">
+            <LyraStatTile Value="@PendingCount.ToString(System.Globalization.CultureInfo.CurrentCulture)" Title="@L["SchemaTrackingPendingTile"]" data-testid="project-schema-pending-tile" />
+            <LyraStatTile Value="@string.Format(L["SchemaTrackingVerdictsValue"].Value, WithVerdictCount, _groups.Count)" Title="@L["SchemaTrackingVerdictsTile"]" data-testid="project-schema-verdicts-tile" />
+        </LyraTileGrid>
         @foreach (var group in _groups)
         {
-            <OmniFieldset Collapsible="true" Expanded="@group.IsProduction" data-testid="project-schema-environment">
+            <LyraFieldset Collapsible="true" Expanded="@group.IsProduction" data-testid="project-schema-environment">
                 <Legend>
                     <span data-testid="project-schema-environment-name">@group.Environment.Name</span>
-                    <OmniBadge Icon="@(BadgeIcon.For(group.IsProduction ? OmniTone.Accent : OmniTone.Neutral))" Fill="OmniFill.Tonal" Tone="@(group.IsProduction ? OmniTone.Accent : OmniTone.Neutral)">@L.Localize(group.Environment.Type)</OmniBadge>
+                    <LyraBadge Icon="@(BadgeIcon.For(group.IsProduction ? LyraTone.Accent : LyraTone.Neutral))" Fill="LyraFill.Tonal" Tone="@(group.IsProduction ? LyraTone.Accent : LyraTone.Neutral)">@L.Localize(group.Environment.Type)</LyraBadge>
                     @if (group.Schema?.LastGate is { } gate)
                     {
-                        <OmniBadge Icon="@(BadgeIcon.For(OutcomeTone(gate.Outcome)))" Fill="OmniFill.Tonal" Tone="@OutcomeTone(gate.Outcome)">@L.Localize(gate.Outcome)</OmniBadge>
-                        <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="omni-u-text-muted">@string.Format(L["SchemaTrackingToDeliver"].Value, group.Schema.PendingContractions.Count)</OmniText>
+                        <LyraBadge Icon="@(BadgeIcon.For(OutcomeTone(gate.Outcome)))" Fill="LyraFill.Tonal" Tone="@OutcomeTone(gate.Outcome)">@L.Localize(gate.Outcome)</LyraBadge>
+                        <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted" Class="lyra-u-text-muted">@string.Format(L["SchemaTrackingToDeliver"].Value, group.Schema.PendingContractions.Count)</LyraText>
                     }
                     else if (group.Schema is not null)
                     {
-                        <OmniBadge Icon="@(BadgeIcon.For(OmniTone.Neutral))" Fill="OmniFill.Tonal" Tone="OmniTone.Neutral">@L["SchemaTrackingNoVerdictBadge"]</OmniBadge>
+                        <LyraBadge Icon="@(BadgeIcon.For(LyraTone.Neutral))" Fill="LyraFill.Tonal" Tone="LyraTone.Neutral">@L["SchemaTrackingNoVerdictBadge"]</LyraBadge>
                     }
                 </Legend>
                 <ChildContent>
                     @if (group.Schema is null)
                     {
-                        <OmniAlert Severity="OmniSeverity.Warning">@L["LoadFailed"]</OmniAlert>
+                        <LyraAlert Severity="LyraSeverity.Warning">@L["LoadFailed"]</LyraAlert>
                     }
                     else
                     {
                         <EnvironmentSchemaTracking EnvironmentId="@group.Environment.Id" Schema="@group.Schema" ShowTitle="false" />
                     }
                 </ChildContent>
-            </OmniFieldset>
+            </LyraFieldset>
         }
-    </OmniStack>
+    </LyraStack>
 }

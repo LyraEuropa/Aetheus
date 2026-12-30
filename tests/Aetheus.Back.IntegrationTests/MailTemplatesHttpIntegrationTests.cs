@@ -7,11 +7,11 @@ using Aetheus.Back.Components.Notifications.MailTemplates;
 using Aetheus.Back.Data;
 using Aetheus.Back.Data.Entities;
 using Aetheus.Back.Services.Email;
+using LyraEuropa.Blazor.Components;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using OmniEurope.Blazor.Components;
 
 namespace Aetheus.Back.IntegrationTests;
 
@@ -57,7 +57,7 @@ public sealed class MailTemplatesHttpIntegrationTests(PostgresFixture fixture) :
         Assert.Equal(admin.Email, mail.To);
         Assert.Equal("Essai : Équipe exploitation", mail.Subject);
         Assert.Contains("lang=\"fr\"", mail.HtmlBody, StringComparison.Ordinal);
-        Assert.Contains(OmniMailTheme.From(preset.With(palette)).PageBackground, mail.HtmlBody, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains(LyraMailTheme.From(preset.With(palette)).PageBackground, mail.HtmlBody, StringComparison.OrdinalIgnoreCase);
 
         var reset = await client.DeleteAsync($"{Root}/NotificationChannelTest/fr", ct);
         Assert.Equal(HttpStatusCode.OK, reset.StatusCode);
@@ -118,7 +118,7 @@ public sealed class MailTemplatesHttpIntegrationTests(PostgresFixture fixture) :
         Assert.Contains("background-color: #fde8e6; color: #a3231a\"><span", standard.HtmlBody, StringComparison.Ordinal);
         Assert.Contains("font-weight: 600; background-color: #fde8e6; color: #a3231a\">Failed</span>", standard.HtmlBody, StringComparison.Ordinal);
         Assert.Contains("Notification de la plateforme", standard.HtmlBody, StringComparison.Ordinal);
-        Assert.Contains(OmniMailTheme.From(preset.With(palette)).PageBackground, standard.HtmlBody, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains(LyraMailTheme.From(preset.With(palette)).PageBackground, standard.HtmlBody, StringComparison.OrdinalIgnoreCase);
         var edited = mails[1];
         Assert.Equal("Alerte deploy-shop", edited.Subject);
         Assert.Contains("Bonjour.", edited.TextBody, StringComparison.Ordinal);
@@ -134,14 +134,14 @@ public sealed class MailTemplatesHttpIntegrationTests(PostgresFixture fixture) :
         Assert.Equal(EmailSendStatus.Sent, Assert.Single(results).Status);
     }
 
-    private static (OmniThemePreset Preset, OmniThemePalette Palette) PaintedTheme()
+    private static (LyraThemePreset Preset, LyraThemePalette Palette) PaintedTheme()
     {
-        var preset = OmniThemePresets.All[^1];
-        var palette = OmniThemePalettes.All.First(item => OmniMailTheme.From(preset.With(item)).PageBackground != OmniMailTheme.Default.PageBackground);
+        var preset = LyraThemePresets.All[^1];
+        var palette = LyraThemePalettes.All.First(item => LyraMailTheme.From(preset.With(item)).PageBackground != LyraMailTheme.Default.PageBackground);
         return (preset, palette);
     }
 
-    private static string Appearance(OmniThemePreset preset, OmniThemePalette palette) =>
+    private static string Appearance(LyraThemePreset preset, LyraThemePalette palette) =>
         $$"""{"version":1,"appearance":"Light","preset":"{{preset.Name}}","palette":"{{palette.Name}}","font":"","density":"comfortable","textSize":"5","controlSize":"5","backdropMotion":"on"}""";
 
     private static WebApplicationFactory<Program> WithSender(AetheusWebApplicationFactory factory, IEmailSender sender) =>

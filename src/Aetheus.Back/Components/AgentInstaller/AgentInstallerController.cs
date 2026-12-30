@@ -15,7 +15,7 @@ namespace Aetheus.Back.Components.AgentInstaller;
 [Authorize(Roles = "Admin")]
 public partial class AgentInstallerController(
     IAgentInstallerService installer,
-    IAuthService authService,
+    IServerEnrollmentService enrollment,
     IConfiguration config) : ControllerBase
 {
     [GeneratedRegex(@"^[A-Za-z0-9._\-+]{1,40}$")]
@@ -45,9 +45,8 @@ public partial class AgentInstallerController(
         if (string.IsNullOrWhiteSpace(effectiveToken))
             return BadRequest(new Aetheus.Shared.Components.Shared.ApiError { Message = "Missing registration token." });
 
-        var registrationIsValid = await authService.IsRegistrationTokenValidAsync(effectiveToken, ct);
-        if (!registrationIsValid)
-            return BadRequest(new Aetheus.Shared.Components.Shared.ApiError { Message = "Invalid or expired registration token." });
+        if (await enrollment.CheckRegistrationAsync(new RegistrationTokenCheckRequest { RegistrationToken = effectiveToken }, ct) is { } refusal)
+            return BadRequest(new Aetheus.Shared.Components.Shared.ApiError { Code = refusal.Code, Message = refusal.Message });
 
         // F-14/F-15: never trust Request.Host \u2014 it can be spoofed via the Host header. Require
         // the configured public URL outside Development.

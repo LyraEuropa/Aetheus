@@ -6,7 +6,7 @@ public partial class ApacheConfigEditorDialog : IDisposable
 {
     [Parameter] public ApacheConfigEditorModel Model { get; set; } = new();
 
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
 
     private string _content = string.Empty;

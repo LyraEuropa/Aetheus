@@ -11,12 +11,12 @@
 }
 else if (_run is null)
 {
-    <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-text-muted">@L["RunNotFound"]</OmniText>
+    <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-text-muted">@L["RunNotFound"]</LyraText>
 }
 else
 {
     @* R-14: the blocks of the page (header, approval, alerts, tabs) are separated only by this stack's gap. *@
-    <OmniStack Class="pipeline-run-page">
+    <LyraStack Class="pipeline-run-page">
     <PipelineRunHeader Run="@_run" PipelineHref="@PipelineHref" GitBranch="@GitBranch"
         WaitingReasonCount="@WaitViews.Count" GateIncomplete="@_gateState.IsIncomplete"
         BlockingWarningCount="@BlockingWarnings.Count" InfoWarningCount="@InfoWarnings.Count"
@@ -32,52 +32,52 @@ else
     @* Alerts *@
     @if (BlockingWarningViews.Count > 0)
     {
-            <OmniAlert Severity="OmniSeverity.Danger" Title="@L["RunBlockedTitle"]">
+            <LyraAlert Severity="LyraSeverity.Danger" Title="@L["RunBlockedTitle"]">
             @foreach (var item in BlockingWarningViews)
             {
                 <div class="run-warning-line">
                     @item.Message
                     @if (item.ConfigHref is not null)
                     {
-                        <a href="@item.ConfigHref" class="pipeline-name-link omni-u-ms-sm">@L["ConfigureTarget"]</a>
+                        <a href="@item.ConfigHref" class="pipeline-name-link lyra-u-ms-sm">@L["ConfigureTarget"]</a>
                     }
                 </div>
             }
-            </OmniAlert>
+            </LyraAlert>
     }
     @if (InfoWarnings.Count > 0)
     {
-        <OmniAlert Severity="OmniSeverity.Warning"><Icon><OmniIcon Name="OmniIconName.Warning" /></Icon><ChildContent>
+        <LyraAlert Severity="LyraSeverity.Warning"><Icon><LyraIcon Name="LyraIconName.Warning" /></Icon><ChildContent>
             @foreach (var warning in InfoWarnings) { <div class="run-warning-line">@SayWarning(warning)</div> }
-        </ChildContent></OmniAlert>
+        </ChildContent></LyraAlert>
     }
     @* Recette R-16: information about the run (no baseline on a first release), in blue, with a "?" saying what it implies. *@
     @foreach (var noticeCode in RunNoticeCodes)
     {
-        <OmniAlert Severity="OmniSeverity.Info" data-testid="run-notice">
+        <LyraAlert Severity="LyraSeverity.Info" data-testid="run-notice">
             <span class="run-warning-line">@RunNoticeText(noticeCode)</span>
             @if (RunNoticeHelp(noticeCode) is { } noticeHelp)
             {
                 <PipelineInfoTip Text="@noticeHelp" />
             }
-        </OmniAlert>
+        </LyraAlert>
     }
     @if (_run.CancellationRequested && RunInProgress)
     {
-            <OmniAlert Severity="OmniSeverity.Info" Title="@L["CancellationAcceptedTitle"]">
+            <LyraAlert Severity="LyraSeverity.Info" Title="@L["CancellationAcceptedTitle"]">
             @L["CancellationAcceptedDetail"]
             @if (PipelineRunPresentation.CancelledByText(_run, L) is { } cancelledBy)
             {
                 <div class="run-cancelled-by">@cancelledBy</div>
             }
-            </OmniAlert>
+            </LyraAlert>
     }
     else if (_run.Status == PipelineStatus.Cancelled && PipelineRunPresentation.CancelledByText(_run, L) is { } cancelledBy)
     {
         @* Who stopped the run, once it is over. *@
-        <OmniAlert Severity="OmniSeverity.Info"><Icon><OmniIcon Name="OmniIconName.Info" /></Icon><ChildContent>
+        <LyraAlert Severity="LyraSeverity.Info"><Icon><LyraIcon Name="LyraIconName.Info" /></Icon><ChildContent>
             <div class="run-cancelled-by">@cancelledBy</div>
-        </ChildContent></OmniAlert>
+        </ChildContent></LyraAlert>
     }
     @* Header badges summarize the assurance verdict and waiting reasons; the overview tab holds
        their detail. *@
@@ -87,10 +87,10 @@ else
     @if (_run.Status is PipelineStatus.Failed or PipelineStatus.RolledBack && FailedSteps.Count > 0)
     {
         var rolledBack = _run.Status == PipelineStatus.RolledBack;
-            <OmniAlert Severity="@(rolledBack ? OmniSeverity.Warning : OmniSeverity.Danger)"
+            <LyraAlert Severity="@(rolledBack ? LyraSeverity.Warning : LyraSeverity.Danger)"
                 Title="@L[rolledBack ? "RunRolledBackTitle" : "RunFailedTitle"]">
             @string.Format(L["RunFailedStepsLabel"], FailedRunReason)
-            </OmniAlert>
+            </LyraAlert>
     }
     <PipelineRunToEndAlert Run="@_run" />
     <PipelineRunGateOverrideAlert Run="@_run" />
@@ -105,9 +105,9 @@ else
     <UrlSyncedTabs class="pipeline-run-tabs" Slugs="@TabSlugs()" @bind-SelectedIndex="_selectedTab">
         <Tabs>
             @* Tab 1: Overview *@
-            <OmniTabsItem Key="overview" Title="@L["Overview"]"><Icon><OmniIcon Name="@MaterialIconMap.Resolve(("dashboard"))" /></Icon><ChildContent>
+            <LyraTabsItem Key="overview" Title="@L["Overview"]"><Icon><LyraIcon Name="@MaterialIconMap.Resolve(("dashboard"))" /></Icon><ChildContent>
                 @* One vertical stack: its gap is the only space between the overview's blocks (R-14). *@
-                <OmniStack Class="run-overview">
+                <LyraStack Class="run-overview">
                     @{
                         var envNames = _run.Steps
                             .SelectMany(s => s.OutputVariables)
@@ -123,41 +123,41 @@ else
                                 .ToList();
                         var stepProgress = PipelineRunPresentation.StepProgress(_run);
                     }
-                    @* All run facts + produced outputs (release/artifact/env) share ONE OE tile grid: every
+                    @* All run facts + produced outputs (release/artifact/env) share ONE LE tile grid: every
                        tile has the same width and height (recette R1-20) and a tile that leads somewhere is
-                       itself the link or the button (OmniCard.Href / OnClick), never wrapped. *@
+                       itself the link or the button (LyraCard.Href / OnClick), never wrapped. *@
                     @* R-15: up to four tiles, fewer when the area is narrow: the column count follows the width of
                        the grid itself (MinColumnWidth), sidebar included, never below this width per tile. *@
-                    <OmniTileGrid Columns="4" MinColumnWidth="@RunTileMinColumnWidth" Class="run-overview-tiles">
-                        @* R-28: every tile is an OmniFactTile (OE): a title, then rows of icon, term and value on
+                    <LyraTileGrid Columns="4" MinColumnWidth="@RunTileMinColumnWidth" Class="run-overview-tiles">
+                        @* R-28: every tile is an LyraFactTile (LE): a title, then rows of icon, term and value on
                            columns shared by all the tiles; the clickable ones are themselves the link or the button. *@
                         @* Recette R1-64: the pipeline's id first; the run's own number is in the page title. *@
-                        <OmniFactTile Title="@L["PipelineRun"]" Class="run-id-tile">
-                            <Icon><OmniIcon Name="OmniIconName.Tag" /></Icon>
+                        <LyraFactTile Title="@L["PipelineRun"]" Class="run-id-tile">
+                            <Icon><LyraIcon Name="LyraIconName.Tag" /></Icon>
                             <ChildContent>
-                                <OmniFactTileRow Term="@L["RunIdTile"]"><Icon><OmniIcon Name="OmniIconName.Tag" /></Icon><ChildContent>@_run.Id</ChildContent></OmniFactTileRow>
-                                <OmniFactTileRow Term="@L["Pipeline"]"><Icon><OmniIcon Name="OmniIconName.Path" /></Icon><ChildContent><OmniLink Href="@PipelineHref" data-testid="run-pipeline-link">@_run.PipelineName</OmniLink></ChildContent></OmniFactTileRow>
+                                <LyraFactTileRow Term="@L["RunIdTile"]"><Icon><LyraIcon Name="LyraIconName.Tag" /></Icon><ChildContent>@_run.Id</ChildContent></LyraFactTileRow>
+                                <LyraFactTileRow Term="@L["Pipeline"]"><Icon><LyraIcon Name="LyraIconName.Path" /></Icon><ChildContent><LyraLink Href="@PipelineHref" data-testid="run-pipeline-link">@_run.PipelineName</LyraLink></ChildContent></LyraFactTileRow>
                             </ChildContent>
-                        </OmniFactTile>
+                        </LyraFactTile>
                         @* Status and step progress answer the same question ("where does the run stand?"),
                            so they share one tile that links to the step logs. *@
-                        <OmniFactTile Title="@L["Status"]" Href="@(TabHref("gate") ?? TabHref("logs"))" Class="run-status-tile">
-                            <Icon><OmniIcon Name="OmniIconName.Info" /></Icon>
+                        <LyraFactTile Title="@L["Status"]" Href="@(TabHref("gate") ?? TabHref("logs"))" Class="run-status-tile">
+                            <Icon><LyraIcon Name="LyraIconName.Info" /></Icon>
                             <ChildContent>
-                                <OmniFactTileRow Term="@L["Status"]"><Icon><OmniIcon Name="OmniIconName.Info" /></Icon><ChildContent><PipelineRunStatusBadge Status="_run.Status" /></ChildContent></OmniFactTileRow>
+                                <LyraFactTileRow Term="@L["Status"]"><Icon><LyraIcon Name="LyraIconName.Info" /></Icon><ChildContent><PipelineRunStatusBadge Status="_run.Status" /></ChildContent></LyraFactTileRow>
                                 @* 2026-10-06: live updates down for more than a few seconds are said here, with
                                    since when; meanwhile the page reloads a running run by itself. *@
                                 @if (RunInProgress && _live?.InterruptedSince is { } interruptedSince)
                                 {
-                                    <OmniFactTileRow Term="@L["RunLiveUpdates"]"><Icon><OmniIcon Name="OmniIconName.Refresh" /></Icon><ChildContent><NumberBadge Fill="OmniFill.Solid" Tone="OmniTone.Warning" Class="run-live-interrupted-badge"
-                                               title="@L["RunLiveInterruptedTitle"]">@string.Format(L["RunLiveInterrupted"].Value, interruptedSince.ToLocalTime().ToString("t"))</NumberBadge></ChildContent></OmniFactTileRow>
+                                    <LyraFactTileRow Term="@L["RunLiveUpdates"]"><Icon><LyraIcon Name="LyraIconName.Refresh" /></Icon><ChildContent><NumberBadge Fill="LyraFill.Solid" Tone="LyraTone.Warning" Class="run-live-interrupted-badge"
+                                               title="@L["RunLiveInterruptedTitle"]">@string.Format(L["RunLiveInterrupted"].Value, interruptedSince.ToLocalTime().ToString("t"))</NumberBadge></ChildContent></LyraFactTileRow>
                                 }
                                 @* R1-12: an analysis report takes seconds to publish; say so while it lasts
                                    (the timeline below is veiled too). *@
                                 @if (_live?.AnalysisPublishing == true)
                                 {
-                                    <OmniFactTileRow Term="@L["Quality"]"><Icon><OmniIcon Name="OmniIconName.Sync" /></Icon><ChildContent><OmniBadge Icon="@(BadgeIcon.For(OmniTone.Info))" Fill="OmniFill.Solid" Tone="OmniTone.Info" Class="run-analysis-publishing-badge"
-                                               title="@L["AnalysisPublishingTitle"]">@L["AnalysisPublishing"]</OmniBadge></ChildContent></OmniFactTileRow>
+                                    <LyraFactTileRow Term="@L["Quality"]"><Icon><LyraIcon Name="LyraIconName.Sync" /></Icon><ChildContent><LyraBadge Icon="@(BadgeIcon.For(LyraTone.Info))" Fill="LyraFill.Solid" Tone="LyraTone.Info" Class="run-analysis-publishing-badge"
+                                               title="@L["AnalysisPublishingTitle"]">@L["AnalysisPublishing"]</LyraBadge></ChildContent></LyraFactTileRow>
                                 }
                                 @* The grade is the Quality tile's; a refused
                                    candidate (Deployable false) is stated here in short
@@ -166,31 +166,37 @@ else
                                    candidate was refused. *@
                                 @if (AssuranceVerdict is { Deployable: false } && _run.Status != PipelineStatus.Rejected)
                                 {
-                                    <OmniFactTileRow Term="@L["Candidate"]"><Icon><OmniIcon Name="OmniIconName.Prohibit" /></Icon><ChildContent><OmniBadge Icon="@(BadgeIcon.For(OmniTone.Warning))" Fill="OmniFill.Solid" Tone="OmniTone.Warning" Class="run-candidate-verdict-badge"
-                                               title="@L["CandidateNotDeployableTitle"]">@L["CandidateNotDeployableShort"]</OmniBadge></ChildContent></OmniFactTileRow>
+                                    <LyraFactTileRow Term="@L["Candidate"]"><Icon><LyraIcon Name="LyraIconName.Prohibit" /></Icon><ChildContent><LyraBadge Icon="@(BadgeIcon.For(LyraTone.Warning))" Fill="LyraFill.Solid" Tone="LyraTone.Warning" Class="run-candidate-verdict-badge"
+                                               title="@L["CandidateNotDeployableTitle"]">@L["CandidateNotDeployableShort"]</LyraBadge></ChildContent></LyraFactTileRow>
                                 }
-                                <OmniFactTileRow Term="@L["Steps"]"><Icon><OmniIcon Name="OmniIconName.Rows" /></Icon><ChildContent>@stepProgress.Completed / @stepProgress.Total</ChildContent></OmniFactTileRow>
+                                else if (AssuranceVerdict is { TestsFailed: true } && _run.Status == PipelineStatus.Success)
+                                {
+                                    @* PIPE-28: a green status with failed tests says so beside it. *@
+                                    <LyraFactTileRow Term="@L["TestResults"]"><Icon><LyraIcon Name="LyraIconName.Warning" /></Icon><ChildContent><LyraBadge Icon="@(BadgeIcon.For(LyraTone.Warning))" Fill="LyraFill.Solid" Tone="LyraTone.Warning" Class="run-tests-failed-badge"
+                                               title="@L["RunTestsFailedTitle"]">@L["TestsFailed"]</LyraBadge></ChildContent></LyraFactTileRow>
+                                }
+                                <LyraFactTileRow Term="@L["Steps"]"><Icon><LyraIcon Name="LyraIconName.Rows" /></Icon><ChildContent>@stepProgress.Completed / @stepProgress.Total</ChildContent></LyraFactTileRow>
                                 @* R1-30: a deploy run has no Quality tile, so the Gate grade of the candidate it deployed is read here. *@
                                 @if (PipelineRunGatePresentation.DeployedCandidateGrade(_run, ShowGateTab && _gateState.Result is not null) is { } deployedGrade)
                                 {
-                                    <OmniFactTileRow Term="@L["RunDeployedCandidateGate"]" data-testid="run-deployed-candidate-gate"><Icon><OmniIcon Name="OmniIconName.ShieldCheck" /></Icon><ChildContent><GradeBadge Value="@deployedGrade" Title="@L["GateGrade"]" Class="pipeline-gate-grade-badge" /></ChildContent></OmniFactTileRow>
+                                    <LyraFactTileRow Term="@L["RunDeployedCandidateGate"]" data-testid="run-deployed-candidate-gate"><Icon><LyraIcon Name="LyraIconName.ShieldCheck" /></Icon><ChildContent><GradeBadge Value="@deployedGrade" Title="@L["GateGrade"]" Class="pipeline-gate-grade-badge" /></ChildContent></LyraFactTileRow>
                                 }
                             </ChildContent>
-                        </OmniFactTile>
+                        </LyraFactTile>
                         @* Start instant and elapsed time are one timing fact, read together. *@
-                        <OmniFactTile Title="@L["RunTiming"]">
-                            <Icon><OmniIcon Name="OmniIconName.Timer" /></Icon>
+                        <LyraFactTile Title="@L["RunTiming"]">
+                            <Icon><LyraIcon Name="LyraIconName.Timer" /></Icon>
                             <ChildContent>
-                                <OmniFactTileRow Term="@L["Started"]" title="@_run.StartedAt.ToString("F")"><Icon><OmniIcon Name="OmniIconName.CalendarBlank" /></Icon><ChildContent>@_run.StartedAt.ToString("g")</ChildContent></OmniFactTileRow>
-                                <OmniFactTileRow Term="@L["Duration"]"><Icon><OmniIcon Name="OmniIconName.Timer" /></Icon><ChildContent><PipelineRunLiveDuration StartedAt="@_run.StartedAt" CompletedAt="@_run.CompletedAt" IsRunning="@RunInProgress" /></ChildContent></OmniFactTileRow>
+                                <LyraFactTileRow Term="@L["Started"]" title="@_run.StartedAt.ToString("F")"><Icon><LyraIcon Name="LyraIconName.CalendarBlank" /></Icon><ChildContent>@_run.StartedAt.ToString("g")</ChildContent></LyraFactTileRow>
+                                <LyraFactTileRow Term="@L["Duration"]"><Icon><LyraIcon Name="LyraIconName.Timer" /></Icon><ChildContent><PipelineRunLiveDuration StartedAt="@_run.StartedAt" CompletedAt="@_run.CompletedAt" IsRunning="@RunInProgress" /></ChildContent></LyraFactTileRow>
                                 @if (_pipelineRunsSummary is { } runsSummary)
                                 {
                                     @* R-33: the default average leaves the time spent waiting for approvals out; the full one keeps it. *@
-                                    <OmniFactTileRow Term="@L["RunAverageDuration"]" data-testid="run-average-duration"><Icon><OmniIcon Name="OmniIconName.Timer" /></Icon><ChildContent>@runsSummary.AverageActiveDurationLabel(L["NotAvailableShort"]) <HelpMark Text="@L["RunAverageDurationHelp"]" TestId="run-average-duration-help" /></ChildContent></OmniFactTileRow>
-                                    <OmniFactTileRow Term="@L["RunFullAverageDuration"]" data-testid="run-full-average-duration"><Icon><OmniIcon Name="OmniIconName.Timer" /></Icon><ChildContent>@runsSummary.AverageDurationLabel(L["NotAvailableShort"]) <HelpMark Text="@L["RunFullAverageDurationHelp"]" TestId="run-full-average-duration-help" /></ChildContent></OmniFactTileRow>
+                                    <LyraFactTileRow Term="@L["RunAverageDuration"]" data-testid="run-average-duration"><Icon><LyraIcon Name="LyraIconName.Timer" /></Icon><ChildContent>@runsSummary.AverageActiveDurationLabel(L["NotAvailableShort"]) <HelpMark Text="@L["RunAverageDurationHelp"]" TestId="run-average-duration-help" /></ChildContent></LyraFactTileRow>
+                                    <LyraFactTileRow Term="@L["RunFullAverageDuration"]" data-testid="run-full-average-duration"><Icon><LyraIcon Name="LyraIconName.Timer" /></Icon><ChildContent>@runsSummary.AverageDurationLabel(L["NotAvailableShort"]) <HelpMark Text="@L["RunFullAverageDurationHelp"]" TestId="run-full-average-duration-help" /></ChildContent></LyraFactTileRow>
                                 }
                             </ChildContent>
-                        </OmniFactTile>
+                        </LyraFactTile>
                         @if (ShowGateTab && _gateState.Result is { } gate)
                         {
                             <PipelineRunGateOverview Gate="@gate" BlockingTestCount="@(AssuranceVerdict?.BlockingTests.Count ?? 0)" RunGrade="@_run.GateGrade" Href="@TabHref("gate")" />
@@ -199,14 +205,14 @@ else
                         {
                             @* A button (it opens a dialog), so its content is phrasing content only. R-61: three numbers
                                (parameters, libraries, vaults); the names are listed in the dialog. *@
-                            <OmniFactTile Title="@L["RunParametersTile"]" OnClick="@ShowParameters" Class="run-parameters-tile">
-                                <Icon><OmniIcon Name="OmniIconName.Sliders" /></Icon>
+                            <LyraFactTile Title="@L["RunParametersTile"]" OnClick="@ShowParameters" Class="run-parameters-tile">
+                                <Icon><LyraIcon Name="LyraIconName.Sliders" /></Icon>
                                 <ChildContent>
-                                    <OmniFactTileRow Term="@L["RunParametersTile"]" data-testid="run-used-parameters"><Icon><OmniIcon Name="OmniIconName.Sliders" /></Icon><ChildContent>@_run.Parameters.Count</ChildContent></OmniFactTileRow>
-                                    <OmniFactTileRow Term="@L["Libraries"]" data-testid="run-used-libraries"><Icon><OmniIcon Name="@MaterialIconMap.Resolve(("data_object"))" /></Icon><ChildContent>@UsedResources.Libraries.Count</ChildContent></OmniFactTileRow>
-                                    <OmniFactTileRow Term="@L["Vaults"]" data-testid="run-used-vaults"><Icon><OmniIcon Name="@MaterialIconMap.Resolve(("lock"))" /></Icon><ChildContent>@UsedResources.Vaults.Count</ChildContent></OmniFactTileRow>
+                                    <LyraFactTileRow Term="@L["RunParametersTile"]" data-testid="run-used-parameters"><Icon><LyraIcon Name="LyraIconName.Sliders" /></Icon><ChildContent>@_run.Parameters.Count</ChildContent></LyraFactTileRow>
+                                    <LyraFactTileRow Term="@L["Libraries"]" data-testid="run-used-libraries"><Icon><LyraIcon Name="@MaterialIconMap.Resolve(("data_object"))" /></Icon><ChildContent>@UsedResources.Libraries.Count</ChildContent></LyraFactTileRow>
+                                    <LyraFactTileRow Term="@L["Vaults"]" data-testid="run-used-vaults"><Icon><LyraIcon Name="@MaterialIconMap.Resolve(("lock"))" /></Icon><ChildContent>@UsedResources.Vaults.Count</ChildContent></LyraFactTileRow>
                                 </ChildContent>
-                            </OmniFactTile>
+                            </LyraFactTile>
                         }
                         <PipelineRunSourceTile Run="@_run" RepoId="@_repoId" />
                         @* Parent run or the person who launched, and the runs this one started. *@
@@ -216,46 +222,46 @@ else
                         @* Produced outputs - same grid as the run facts so all tiles share the row and wrap together. *@
                         @foreach (var release in _releases)
                         {
-                            <OmniFactTile Title="@L["Release"]" Href="@($"/releases/{release.Id}")">
-                                <Icon><OmniIcon Name="OmniIconName.Sparkle" /></Icon>
+                            <LyraFactTile Title="@L["Release"]" Href="@($"/releases/{release.Id}")">
+                                <Icon><LyraIcon Name="LyraIconName.Sparkle" /></Icon>
                                 <ChildContent>
                                     @* R-63: ONE line, the short version; the full versions (release and built application) are
                                        the row's tooltip and stay on the release page. A commit-derived release name is a full
                                        40-char sha, shortened so the tile keeps its column width. No Href: the whole tile is
                                        already the link to the release. *@
-                                    <OmniFactTileRow Term="@L["Release"]" title="@ReleaseFullVersions(release)"><Icon><OmniIcon Name="OmniIconName.Sparkle" /></Icon><ChildContent><ShortId Value="@release.Version" Copyable="false" Class="run-release-version release-version" /> <ReleaseStatusBadge Status="@release.Status" /></ChildContent></OmniFactTileRow>
+                                    <LyraFactTileRow Term="@L["Release"]" title="@ReleaseFullVersions(release)"><Icon><LyraIcon Name="LyraIconName.Sparkle" /></Icon><ChildContent><ShortId Value="@release.Version" Copyable="false" Class="run-release-version release-version" /> <ReleaseStatusBadge Status="@release.Status" /></ChildContent></LyraFactTileRow>
                                 </ChildContent>
-                            </OmniFactTile>
+                            </LyraFactTile>
                         }
                         @* R-63: right below the Release tile. R-82: where a succeeded deployment put the application; absent when not known. *@
                         <PipelineRunDeployedTile Run="@_run" />
                         @if (_run.Artifacts.Count > 0)
                         {
                             @* A single artifact reads by its name, several by their count. *@
-                            <OmniFactTile Title="@L["Artifacts"]" Href="@TabHref("artifacts")" Class="run-artifacts-tile">
-                                <Icon><OmniIcon Name="OmniIconName.Archive" /></Icon>
+                            <LyraFactTile Title="@L["Artifacts"]" Href="@TabHref("artifacts")" Class="run-artifacts-tile">
+                                <Icon><LyraIcon Name="LyraIconName.Archive" /></Icon>
                                 <ChildContent>
                                     @if (_run.Artifacts.Count == 1)
                                     {
-                                        <OmniFactTileRow Term="@L["Name"]"><Icon><OmniIcon Name="OmniIconName.Archive" /></Icon><ChildContent><span class="run-artifact-name">@_run.Artifacts[0].Name</span></ChildContent></OmniFactTileRow>
+                                        <LyraFactTileRow Term="@L["Name"]"><Icon><LyraIcon Name="LyraIconName.Archive" /></Icon><ChildContent><span class="run-artifact-name">@_run.Artifacts[0].Name</span></ChildContent></LyraFactTileRow>
                                     }
                                     else
                                     {
-                                        <OmniFactTileRow Term="@L["RunTileCount"]"><Icon><OmniIcon Name="OmniIconName.Archive" /></Icon><ChildContent>@_run.Artifacts.Count</ChildContent></OmniFactTileRow>
+                                        <LyraFactTileRow Term="@L["RunTileCount"]"><Icon><LyraIcon Name="LyraIconName.Archive" /></Icon><ChildContent>@_run.Artifacts.Count</ChildContent></LyraFactTileRow>
                                     }
                                 </ChildContent>
-                            </OmniFactTile>
+                            </LyraFactTile>
                         }
                         @foreach (var env in envNames)
                         {
-                            <OmniFactTile Title="@L["Environment"]">
-                                <Icon><OmniIcon Name="OmniIconName.Cloud" /></Icon>
+                            <LyraFactTile Title="@L["Environment"]">
+                                <Icon><LyraIcon Name="LyraIconName.Cloud" /></Icon>
                                 <ChildContent>
-                                    <OmniFactTileRow Term="@L["Name"]"><Icon><OmniIcon Name="OmniIconName.Cloud" /></Icon><ChildContent>@env</ChildContent></OmniFactTileRow>
+                                    <LyraFactTileRow Term="@L["Name"]"><Icon><LyraIcon Name="LyraIconName.Cloud" /></Icon><ChildContent>@env</ChildContent></LyraFactTileRow>
                                 </ChildContent>
-                            </OmniFactTile>
+                            </LyraFactTile>
                         }
-                    </OmniTileGrid>
+                    </LyraTileGrid>
 
                     @* The stage timeline precedes secondary details so the run's progress is
                        visible first. *@
@@ -271,24 +277,24 @@ else
                     @* S-UX-28: inline error logs for failed steps, surfaced directly on the Overview *@
                     @if (FailedSteps.Count > 0)
                     {
-                        <OmniCard Class="omni-u-p-md run-failed-card">
-                            <OmniText Element="OmniTextElement.Title" Class="omni-u-mb-sm omni-u-text-danger">
-                                <OmniIcon Name="OmniIconName.Error" Class="run-tile-icon" /> @L["FailedSteps"]
-                            </OmniText>
+                        <LyraCard Class="lyra-u-p-md run-failed-card">
+                            <LyraText Element="LyraTextElement.Title" Class="lyra-u-mb-sm lyra-u-text-danger">
+                                <LyraIcon Name="LyraIconName.Error" Class="run-tile-icon" /> @L["FailedSteps"]
+                            </LyraText>
                             @foreach (var failed in FailedSteps)
                             {
-                                <OmniStack Class="run-failed-step">
-                                    @* OE removed OmniStack.OnClick (a stack is not a button): the row is the interactive element. *@
+                                <LyraStack Class="run-failed-step">
+                                    @* LE removed LyraStack.OnClick (a stack is not a button): the row is the interactive element. *@
                                     <div class="clickable-cell" role="button" tabindex="0" @onclick="@(() => SelectStep(failed))" @onkeydown="@(async e => { if (e.Key == "Enter" || e.Key == " ") await SelectStep(failed); })">
-                                        <OmniStack Orientation="OmniOrientation.Horizontal" Align="OmniAlignment.Center" Gap="OmniSpacing.Medium">
+                                        <LyraStack Orientation="LyraOrientation.Horizontal" Align="LyraAlignment.Center" Gap="LyraSpacing.Medium">
                                             <StepStatusBadge Step="@failed" Class="run-status-badge" />
                                             <span class="run-tl-name">@failed.StepName</span>
                                             @if (failed.ExitCode is { } code)
                                             {
-                                                <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="omni-u-text-muted">@string.Format(L["ExitCodeLabel"], code)</OmniText>
+                                                <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted" Class="lyra-u-text-muted">@string.Format(L["ExitCodeLabel"], code)</LyraText>
                                             }
-                                            <OmniIcon Name="OmniIconName.ChevronRight" Class="run-failed-open-hint" />
-                                        </OmniStack>
+                                            <LyraIcon Name="LyraIconName.ChevronRight" Class="run-failed-open-hint" />
+                                        </LyraStack>
                                     </div>
                                     <PipelineStepStopAlert Step="@failed" LastErrorLine="@PipelineStepStopReason.LastErrorLine(failed, _stepLogsCache)" />
                                     @{ var errLines = ErrorLinesFor(failed, _stepLogsCache); }
@@ -298,14 +304,14 @@ else
                                             <div class="run-logs-lines">
                                                 @foreach (var log in errLines)
                                                 {
-                                                    <div class="run-log-line @(log.Level == TaskLogLevel.Error ? "step-log-error" : "")"><OmniAnsiText Text="@log.Message" /></div>
+                                                    <div class="run-log-line @(log.Level == TaskLogLevel.Error ? "step-log-error" : "")"><LyraAnsiText Text="@log.Message" /></div>
                                                 }
                                             </div>
                                         </div>
                                     }
-                                </OmniStack>
+                                </LyraStack>
                             }
-                        </OmniCard>
+                        </LyraCard>
                     }
 
                     @* The preflight results explain why this run was allowed to start. *@
@@ -316,34 +322,34 @@ else
                     <PipelineRunWaitingAlert Waits="WaitViews" />
                     @if (_gateState.IsIncomplete)
                     {
-                <OmniAlert Severity="OmniSeverity.Warning" Title="@L["AnalysisGateIncompleteTitle"]">
+                <LyraAlert Severity="LyraSeverity.Warning" Title="@L["AnalysisGateIncompleteTitle"]">
                             @string.Format(L["AnalysisGateIncompleteDetail"], string.Join(", ", _gateState.FailedRunNumbers))
-                </OmniAlert>
+                </LyraAlert>
                     }
                     @* Test Results Summary *@
                     @if (_run.TestResultSummary is not null)
                     {
-                        <OmniCard Class="omni-u-p-md">
-                            <OmniText Element="OmniTextElement.Title" Class="omni-u-mb-sm">@L["TestResults"]</OmniText>
-                            <OmniRow Gap="OmniSpacing.Large">
-                                <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.XSmall" Align="OmniAlignment.Center">
-                                    <NumberBadge Fill="OmniFill.Solid" Tone="OmniTone.Accent">@_run.TestResultSummary.TotalTests.ToString()</NumberBadge>
-                                    <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted">@L["Total"]</OmniText>
-                                </OmniStack>
-                                <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.XSmall" Align="OmniAlignment.Center">
-                                    <NumberBadge Fill="OmniFill.Solid" Tone="OmniTone.Success">@_run.TestResultSummary.Passed.ToString()</NumberBadge>
-                                    <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted">@L["Passed"]</OmniText>
-                                </OmniStack>
-                                <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.XSmall" Align="OmniAlignment.Center">
-                                    <NumberBadge Fill="OmniFill.Solid" Tone="OmniTone.Danger">@_run.TestResultSummary.Failed.ToString()</NumberBadge>
-                                    <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted">@L["Failed"]</OmniText>
-                                </OmniStack>
-                                <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.XSmall" Align="OmniAlignment.Center">
-                                    <NumberBadge Fill="OmniFill.Solid" Tone="OmniTone.Warning">@_run.TestResultSummary.Skipped.ToString()</NumberBadge>
-                                    <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted">@L["Skipped"]</OmniText>
-                                </OmniStack>
-                            </OmniRow>
-                        </OmniCard>
+                        <LyraCard Class="lyra-u-p-md">
+                            <LyraText Element="LyraTextElement.Title" Class="lyra-u-mb-sm">@L["TestResults"]</LyraText>
+                            <LyraRow Gap="LyraSpacing.Large">
+                                <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.XSmall" Align="LyraAlignment.Center">
+                                    <NumberBadge Fill="LyraFill.Solid" Tone="LyraTone.Accent">@_run.TestResultSummary.TotalTests.ToString()</NumberBadge>
+                                    <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted">@L["Total"]</LyraText>
+                                </LyraStack>
+                                <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.XSmall" Align="LyraAlignment.Center">
+                                    <NumberBadge Fill="LyraFill.Solid" Tone="LyraTone.Success">@_run.TestResultSummary.Passed.ToString()</NumberBadge>
+                                    <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted">@L["Passed"]</LyraText>
+                                </LyraStack>
+                                <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.XSmall" Align="LyraAlignment.Center">
+                                    <NumberBadge Fill="LyraFill.Solid" Tone="LyraTone.Danger">@_run.TestResultSummary.Failed.ToString()</NumberBadge>
+                                    <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted">@L["Failed"]</LyraText>
+                                </LyraStack>
+                                <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.XSmall" Align="LyraAlignment.Center">
+                                    <NumberBadge Fill="LyraFill.Solid" Tone="LyraTone.Warning">@_run.TestResultSummary.Skipped.ToString()</NumberBadge>
+                                    <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted">@L["Skipped"]</LyraText>
+                                </LyraStack>
+                            </LyraRow>
+                        </LyraCard>
                     }
 
                     @* R-15: the browser test counters of the QA suite step, only when a step published them. *@
@@ -352,11 +358,11 @@ else
                     @* The shared time axis shows actual stage overlap, which the ordered list
                        alone cannot show. *@
                     <RunGanttStrip Run="_run" ScrollTargetId="run-timeline-zone" Baselines="@(_run is null ? null : _baselines.Runs.GetValueOrDefault(_run.Id))" />
-                </OmniStack>
-            </ChildContent></OmniTabsItem>
+                </LyraStack>
+            </ChildContent></LyraTabsItem>
 
             @* Tab 2: Logs *@
-            <OmniTabsItem Key="logs" Title="@L["Logs"]"><Icon><OmniIcon Name="@MaterialIconMap.Resolve(("terminal"))" /></Icon><ChildContent>
+            <LyraTabsItem Key="logs" Title="@L["Logs"]"><Icon><LyraIcon Name="@MaterialIconMap.Resolve(("terminal"))" /></Icon><ChildContent>
                 @* Side-by-side split: run tree left, logs right. Orchestration runs get a wider left
                    column so the stage label + child-pipeline chip + description fit on one line. *@
                 @* R-80: the container the split asks its width of. The columns stack when this container (the
@@ -379,8 +385,8 @@ else
                         @if (_selectedStep is null)
                         {
                             <div class="run-logs-empty">
-                                <OmniIcon Name="OmniIconName.TerminalWindow" Class="run-empty-icon" />
-                                <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-text-muted omni-u-mt-sm">@L["SelectStepToViewLogs"]</OmniText>
+                                <LyraIcon Name="LyraIconName.TerminalWindow" Class="run-empty-icon" />
+                                <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-text-muted lyra-u-mt-sm">@L["SelectStepToViewLogs"]</LyraText>
                             </div>
                         }
                         else
@@ -388,31 +394,31 @@ else
                             <div class="run-logs-header run-step-logs-header">
                                 <div class="run-step-logs-heading">
                                     <StepStatusBadge Step="@_selectedStep" />
-                                    <OmniText Element="OmniTextElement.Strong" Class="omni-u-m-0 run-step-logs-title" title="@_selectedStep.StepName">@_selectedStep.StepName</OmniText>
+                                    <LyraText Element="LyraTextElement.Strong" Class="lyra-u-m-0 run-step-logs-title" title="@_selectedStep.StepName">@_selectedStep.StepName</LyraText>
                                     @if (_selectedStep.IsSystem)
                                     {
-                                        <OmniBadge Icon="@(BadgeIcon.Of(OmniIconName.Settings))" Fill="OmniFill.Solid" Tone="OmniTone.Neutral" Class="run-system-label">@L["System"]</OmniBadge>
+                                        <LyraBadge Icon="@(BadgeIcon.Of(LyraIconName.Settings))" Fill="LyraFill.Solid" Tone="LyraTone.Neutral" Class="run-system-label">@L["System"]</LyraBadge>
                                     }
                                     @if (_selectedStep.IsContainerIsolated)
                                     {
-                                        <OmniBadge Fill="OmniFill.Solid" Tone="OmniTone.Neutral" Class="run-system-label"><Icon><OmniIcon Name="OmniIconName.Package" /></Icon><ChildContent>@L["Container"]</ChildContent></OmniBadge>
+                                        <LyraBadge Fill="LyraFill.Solid" Tone="LyraTone.Neutral" Class="run-system-label"><Icon><LyraIcon Name="LyraIconName.Package" /></Icon><ChildContent>@L["Container"]</ChildContent></LyraBadge>
                                     }
                                     @if (_selectedStep.OutputVariables.TryGetValue("RELEASE_ID", out var releaseId))
                                     {
                                         <a href="/releases/@releaseId" class="pipeline-name-link">
-                                            <OmniBadge Fill="OmniFill.Solid" Tone="OmniTone.Success"><Icon><OmniIcon Name="OmniIconName.OpenExternal" /></Icon><ChildContent>@L["Release"]</ChildContent></OmniBadge>
+                                            <LyraBadge Fill="LyraFill.Solid" Tone="LyraTone.Success"><Icon><LyraIcon Name="LyraIconName.OpenExternal" /></Icon><ChildContent>@L["Release"]</ChildContent></LyraBadge>
                                         </a>
                                     }
                                     @foreach (var logArt in _run!.Artifacts.Where(a => a.StageName == _selectedStep.StageName))
                                     {
                                         <a href="/artifacts/@logArt.Id" class="pipeline-name-link">
-                                            <OmniBadge Fill="OmniFill.Solid" Tone="OmniTone.Accent"><Icon><OmniIcon Name="OmniIconName.Archive" /></Icon><ChildContent>@logArt.Name</ChildContent></OmniBadge>
+                                            <LyraBadge Fill="LyraFill.Solid" Tone="LyraTone.Accent"><Icon><LyraIcon Name="LyraIconName.Archive" /></Icon><ChildContent>@logArt.Name</ChildContent></LyraBadge>
                                         </a>
                                     }
                                     @{ var logDur = FormatDuration(_selectedStep.StartedAt, _selectedStep.CompletedAt, Clock); }
                                     @if (!string.IsNullOrEmpty(logDur))
                                     {
-                                        <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="omni-u-text-muted run-step-logs-duration">@logDur</OmniText>
+                                        <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted" Class="lyra-u-text-muted run-step-logs-duration">@logDur</LyraText>
                                     }
                                 </div>
                                 <div class="run-step-logs-toolbar">
@@ -420,18 +426,18 @@ else
                                     {
                                         @* The framed toggle buttons are filled while their content
                                            is visible. *@
-                                        <OmniButton Variant="@(_showCommand ? OmniButtonVariant.Secondary : OmniButtonVariant.Ghost)" Class="run-logs-toggle" aria-pressed="@(_showCommand ? "true" : "false")" OnClick="@(() => _showCommand = !_showCommand)" title="@(_showCommand ? L["HideCommand"] : L["ShowCommand"])"><Icon><OmniIcon Name="@MaterialIconMap.Resolve((_showCommand ? "code_off" : "code"))" /></Icon><ChildContent><span>@L["Command"]</span></ChildContent></OmniButton>
+                                        <LyraButton Variant="@(_showCommand ? LyraButtonVariant.Secondary : LyraButtonVariant.Ghost)" Class="run-logs-toggle" aria-pressed="@(_showCommand ? "true" : "false")" OnClick="@(() => _showCommand = !_showCommand)" title="@(_showCommand ? L["HideCommand"] : L["ShowCommand"])"><Icon><LyraIcon Name="@MaterialIconMap.Resolve((_showCommand ? "code_off" : "code"))" /></Icon><ChildContent><span>@L["Command"]</span></ChildContent></LyraButton>
                                     }
-                                    <OmniButton Variant="@(_showResults ? OmniButtonVariant.Secondary : OmniButtonVariant.Ghost)" Class="run-logs-toggle" aria-pressed="@(_showResults ? "true" : "false")" OnClick="@(() => _showResults = !_showResults)" title="@(_showResults ? L["HideOutput"] : L["ShowOutput"])"><Icon><OmniIcon Name="@MaterialIconMap.Resolve((_showResults ? "visibility" : "visibility_off"))" /></Icon><ChildContent><span>@L["Output"]</span></ChildContent></OmniButton>
-                                    <OmniTextBox @bind-Value="_logSearch" Placeholder="@L["SearchLogs"]" aria-label="@L["SearchLogs"]" Class="run-logs-search" />
+                                    <LyraButton Variant="@(_showResults ? LyraButtonVariant.Secondary : LyraButtonVariant.Ghost)" Class="run-logs-toggle" aria-pressed="@(_showResults ? "true" : "false")" OnClick="@(() => _showResults = !_showResults)" title="@(_showResults ? L["HideOutput"] : L["ShowOutput"])"><Icon><LyraIcon Name="@MaterialIconMap.Resolve((_showResults ? "visibility" : "visibility_off"))" /></Icon><ChildContent><span>@L["Output"]</span></ChildContent></LyraButton>
+                                    <LyraTextBox @bind-Value="_logSearch" Placeholder="@L["SearchLogs"]" aria-label="@L["SearchLogs"]" Class="run-logs-search" />
                                     <div class="run-step-logs-actions">
-                                        <OmniButton Variant="OmniButtonVariant.Secondary" OnClick="@CopyLogsAsync" title="@L["CopyLogs"]" Label="@L["CopyLogs"]"><Icon><OmniIcon Name="OmniIconName.Copy" /></Icon></OmniButton>
+                                        <LyraButton Variant="LyraButtonVariant.Secondary" OnClick="@CopyLogsAsync" title="@L["CopyLogs"]" Label="@L["CopyLogs"]"><Icon><LyraIcon Name="LyraIconName.Copy" /></Icon></LyraButton>
                                         @* STD-BTN detection 11: Copy visible, the other actions in the menu (R-2). *@
-                                        <OmniOverflowMenu Label="@L["MoreActions"]">
-                                            <OmniMenuItem OnClick="@ScrollLogsToTopAsync"><Icon><OmniIcon Name="OmniIconName.ArrowLineUp" /></Icon><ChildContent>@L["ScrollToTop"]</ChildContent></OmniMenuItem>
-                                            <OmniMenuItem OnClick="@ScrollLogsToBottomAsync"><Icon><OmniIcon Name="OmniIconName.ArrowLineDown" /></Icon><ChildContent>@L["ScrollToBottom"]</ChildContent></OmniMenuItem>
-                                            <OmniMenuItem OnClick="@ToggleFollowLogs"><Icon><OmniIcon Name="OmniIconName.ArrowDown" /></Icon><ChildContent>@L["FollowLogs"]</ChildContent></OmniMenuItem>
-                                        </OmniOverflowMenu>
+                                        <LyraOverflowMenu Label="@L["MoreActions"]">
+                                            <LyraMenuItem OnClick="@ScrollLogsToTopAsync"><Icon><LyraIcon Name="LyraIconName.ArrowLineUp" /></Icon><ChildContent>@L["ScrollToTop"]</ChildContent></LyraMenuItem>
+                                            <LyraMenuItem OnClick="@ScrollLogsToBottomAsync"><Icon><LyraIcon Name="LyraIconName.ArrowLineDown" /></Icon><ChildContent>@L["ScrollToBottom"]</ChildContent></LyraMenuItem>
+                                            <LyraMenuItem OnClick="@ToggleFollowLogs"><Icon><LyraIcon Name="LyraIconName.ArrowDown" /></Icon><ChildContent>@L["FollowLogs"]</ChildContent></LyraMenuItem>
+                                        </LyraOverflowMenu>
                                     </div>
                                 </div>
                             </div>
@@ -443,7 +449,7 @@ else
                             @if (_showCommand && !string.IsNullOrEmpty(_selectedStep.Command))
                             {
                                 <div class="run-cmd" title="@L["ExecutedCommand"]">
-                                    <OmniIcon Name="OmniIconName.ChevronRight" Class="run-cmd-icon" />
+                                    <LyraIcon Name="LyraIconName.ChevronRight" Class="run-cmd-icon" />
                                     <code class="run-cmd-text">@_selectedStep.Command</code>
                                 </div>
                             }
@@ -451,7 +457,7 @@ else
                             {
                                 <div class="run-logs-terminal run-logs-collapsed">
                                     <div class="step-log-empty">
-                                        <OmniIcon Name="OmniIconName.EyeSlash" Class="step-log-empty-icon" />
+                                        <LyraIcon Name="LyraIconName.EyeSlash" Class="step-log-empty-icon" />
                                         <span>@L["OutputHidden"]</span>
                                     </div>
                                 </div>
@@ -462,14 +468,14 @@ else
                                 @if (_selectedStep.Status == TaskExecutionStatus.Pending)
                                 {
                                     <div class="step-log-empty">
-                                        <OmniIcon Name="OmniIconName.Timer" Class="step-log-empty-icon" />
+                                        <LyraIcon Name="LyraIconName.Timer" Class="step-log-empty-icon" />
                                         <span>@GetPendingReason(_selectedStep, _stages, _run, L)</span>
                                     </div>
                                 }
                                 else if (_selectedStep.Status == TaskExecutionStatus.Assigned)
                                 {
                                     <div class="step-log-empty">
-                                        <OmniIcon Name="OmniIconName.Hourglass" Class="step-log-empty-icon" />
+                                        <LyraIcon Name="LyraIconName.Hourglass" Class="step-log-empty-icon" />
                                         <span>@GetQueueReason(_selectedStep, L)</span>
                                     </div>
                                 }
@@ -511,14 +517,14 @@ else
                                             {
                                                 @* The live view retains a bounded tail; complete
                                                    logs are fetched on demand, page by page. *@
-                                                <OmniAlert Severity="OmniSeverity.Info">
+                                                <LyraAlert Severity="LyraSeverity.Info">
                                                     <span>@L["EarlierLogLinesHidden"]</span>
-                                                    <OmniButton Variant="OmniButtonVariant.Secondary" OnClick="@ShowCompleteLogAsync" Busy="@_completeLogLoading"><Icon><OmniIcon Name="OmniIconName.ArrowLineUp" /></Icon><ChildContent><span>@L["ShowCompleteLog"]</span></ChildContent></OmniButton>
-                                                </OmniAlert>
+                                                    <LyraButton Variant="LyraButtonVariant.Secondary" OnClick="@ShowCompleteLogAsync" Busy="@_completeLogLoading"><Icon><LyraIcon Name="LyraIconName.ArrowLineUp" /></Icon><ChildContent><span>@L["ShowCompleteLog"]</span></ChildContent></LyraButton>
+                                                </LyraAlert>
                                             }
                                             <div class="run-logs-lines">
                                                 <AetheusVirtualList Items="@filteredLogs" ItemSize="21" OverscanCount="20" RenderAllUpTo="300" OnSpacersApplied="@(() => LogFollow.RepinAsync(_logsTerminal))" Context="entry">
-                                                    <div class="run-log-line @(entry.Log.Level == TaskLogLevel.Error ? "step-log-error" : "")"><span class="run-log-num">@entry.Num</span>@if (AnsiLine.HasSequences(entry.Log.Message)) { <OmniAnsiText Text="@entry.Log.Message" /> } else { @HighlightLogVariables(entry.Log.Message, _logVarRegex) }</div>
+                                                    <div class="run-log-line @(entry.Log.Level == TaskLogLevel.Error ? "step-log-error" : "")"><span class="run-log-num">@entry.Num</span>@if (AnsiLine.HasSequences(entry.Log.Message)) { <LyraAnsiText Text="@entry.Log.Message" /> } else { @HighlightLogVariables(entry.Log.Message, _logVarRegex) }</div>
                                                 </AetheusVirtualList>
                                             </div>
                                         }
@@ -530,32 +536,32 @@ else
                     </div>
                 </div>
                 </div>
-            </ChildContent></OmniTabsItem>
+            </ChildContent></LyraTabsItem>
 
             @if (ShowGateTab && _gateState.Result is { } gateResult)
             {
-                <OmniTabsItem Key="gate" Title="@L["AnalysisGateTab"]"><Icon><OmniIcon Name="@MaterialIconMap.Resolve(("rule"))" /></Icon><ChildContent>
+                <LyraTabsItem Key="gate" Title="@L["AnalysisGateTab"]"><Icon><LyraIcon Name="@MaterialIconMap.Resolve(("rule"))" /></Icon><ChildContent>
                     <PipelineRunGateFindings Gate="@gateResult" RunGrade="@_run?.GateGrade" BlockingTests="@(AssuranceVerdict?.BlockingTests ?? [])" FlakyTests="@(AssuranceVerdict?.FlakyTests ?? [])" RunIds="@_gateState.RunIds" ProjectId="@EffectiveProjectId" ProjectName="@_run?.ProjectName" FindingReopened="@(_ => _gateState.ReopenFindingAsync(Api, _pageCache))" />
-                </ChildContent></OmniTabsItem>
+                </ChildContent></LyraTabsItem>
             }
 
             @* G0: structural tab - YAML snapshot sits right after Journaux, before the data-driven tabs. *@
             @if (!string.IsNullOrEmpty(_run.YamlSnapshot))
             {
-                <OmniTabsItem Key="yaml" Title="YAML"><Icon><OmniIcon Name="@MaterialIconMap.Resolve(("data_object"))" /></Icon><ChildContent>
+                <LyraTabsItem Key="yaml" Title="YAML"><Icon><LyraIcon Name="@MaterialIconMap.Resolve(("data_object"))" /></Icon><ChildContent>
                     @* Definition left, full-height; `pipeline: <name>` refs are clickable and open the
                        referenced pipeline's live definition in a right peek pane (one at a time). *@
                     <div class="run-yaml-split">
                         <div class="run-yaml-pane">
                             <div class="run-logs-header">
-                                <OmniText Element="OmniTextElement.Strong" Class="omni-u-m-0">@L["Definition"]</OmniText>
-                                <span class="omni-u-text-muted run-yaml-subtitle">@_run.PipelineName</span>
+                                <LyraText Element="LyraTextElement.Strong" Class="lyra-u-m-0">@L["Definition"]</LyraText>
+                                <span class="lyra-u-text-muted run-yaml-subtitle">@_run.PipelineName</span>
                                 <div class="pipeline-list-spacer"></div>
                                 @* STD-BTN detection 11: Wrap visible, the other actions in the menu. *@
-                                <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@(() => _yamlWrap = !_yamlWrap)" title="@L["WrapLinesHint"]"><Icon><OmniIcon Name="OmniIconName.ArrowElbowDownLeft" /></Icon><ChildContent><span>@L["WrapLines"]</span></ChildContent></OmniButton>
-                                <OmniOverflowMenu Label="@L["MoreActions"]">
-                                    <OmniMenuItem OnClick="@CopyYamlAsync"><Icon><OmniIcon Name="OmniIconName.Copy" /></Icon><ChildContent>@L["Copy"]</ChildContent></OmniMenuItem>
-                                </OmniOverflowMenu>
+                                <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@(() => _yamlWrap = !_yamlWrap)" title="@L["WrapLinesHint"]"><Icon><LyraIcon Name="LyraIconName.ArrowElbowDownLeft" /></Icon><ChildContent><span>@L["WrapLines"]</span></ChildContent></LyraButton>
+                                <LyraOverflowMenu Label="@L["MoreActions"]">
+                                    <LyraMenuItem OnClick="@CopyYamlAsync"><Icon><LyraIcon Name="LyraIconName.Copy" /></Icon><ChildContent>@L["Copy"]</ChildContent></LyraMenuItem>
+                                </LyraOverflowMenu>
                             </div>
                             <div class="run-yaml-code @(_yamlWrap ? "run-yaml-wrap" : "")">
                                 @foreach (var yl in PipelineYamlLines.Parse(_run.YamlSnapshot))
@@ -569,15 +575,15 @@ else
                             <PipelineDefinitionPeek PipelineName="@_peekName" ProjectId="@(_run.ProjectId)" OnClose="ClosePeek" />
                         }
                     </div>
-                </ChildContent></OmniTabsItem>
+                </ChildContent></LyraTabsItem>
             }
 
             @* R-18: the database's expand/contract tracking, only for a run a migrate step reported on. *@
             @if (_schemaState.HasGate && _schemaState.Schema is { } schema)
             {
-                <OmniTabsItem Key="schema" Title="@L["SchemaTab"]"><Icon><OmniIcon Name="@MaterialIconMap.Resolve(("storage"))" /></Icon><ChildContent>
+                <LyraTabsItem Key="schema" Title="@L["SchemaTab"]"><Icon><LyraIcon Name="@MaterialIconMap.Resolve(("storage"))" /></Icon><ChildContent>
                     <PipelineRunSchemaTab Schema="@schema" />
-                </ChildContent></OmniTabsItem>
+                </ChildContent></LyraTabsItem>
             }
 
             <PipelineRunResultsTabs Run="@_run" Metrics="@_metrics" StepLogs="@_stepLogsCache"
@@ -587,5 +593,5 @@ else
        </Tabs>
     </UrlSyncedTabs>
     }
-    </OmniStack>
+    </LyraStack>
 }

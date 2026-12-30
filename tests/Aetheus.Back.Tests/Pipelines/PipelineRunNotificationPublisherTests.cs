@@ -268,7 +268,7 @@ public sealed class PipelineRunNotificationPublisherTests
     public async Task R19_ARejectedRun_CarriesTheRefusingOutputs_InThePayload()
     {
         _repo.GetSuccessfulStepOutputsAsync(9, Arg.Any<CancellationToken>()).Returns([
-            new StepOutputProjection("Qa", "seal", """{"UNIT_TEST_GATE_STATUS":"3","SMOKE_GATE_STATUS":"2","CANDIDATE_DEPLOYABLE":"false"}"""),
+            new StepOutputProjection("Qa", "seal", """{"UNIT_TEST_GATE_STATUS":"3","UNIT_TEST_FAILED_TESTS":"A.Red","SMOKE_GATE_STATUS":"2","CANDIDATE_DEPLOYABLE":"false"}"""),
             new StepOutputProjection("Qa", "other", """{"FOO":"bar"}""")]);
         string? payload = null;
         await _userNotifications.RecordProjectEventAsync(
@@ -280,6 +280,7 @@ public sealed class PipelineRunNotificationPublisherTests
         using var document = System.Text.Json.JsonDocument.Parse(payload!);
         Assert.Equal("UNIT_TEST_GATE_STATUS=3, CANDIDATE_DEPLOYABLE=false", document.RootElement.GetProperty("Cause").GetString());
         Assert.Equal("Qa / seal", document.RootElement.GetProperty("CauseStep").GetString());
+        Assert.Equal("A.Red", document.RootElement.GetProperty("FailedTests").GetString());
     }
 
     [Fact]

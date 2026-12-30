@@ -176,6 +176,68 @@ public sealed class PipelineRunPreflightChainTests
         Assert.Contains(sets, set => set.ServerIds.Order().SequenceEqual([1, 2]));
     }
 
+    private static PipelineYamlDefinition WithADockerStage(PipelineYamlDefinition definition) => definition with
+    {
+        Stages =
+        [
+            .. definition.Stages,
+            new PipelineStageDefinition
+            {
+                Name = "Stack",
+                Agent = string.Empty,
+                Demands = [RunnerDemands.Docker],
+                Condition = "ne(variables['COMPOSE_FILE'], '')",
+                Steps = [new PipelineStepDefinition { Name = "up", Shell = "docker compose up -d" }]
+            }
+        ]
+    };
+
+    // The reboot-window guard holds a launch when every server of one set has a window: a set that asks Docker for a stage
+    // that never runs would hold a run whose workspace goes to a runner without Docker.
+    [Theory]
+    [InlineData("", false)]
+    [InlineData("compose.yml", true)]
+    public async Task ADockerStage_IsJudgedByTheRebootGuard_OnlyWhenItRuns(string composeFile, bool judged)
+    {
+        var sets = (await BuildSut().FindBlockingProblemsAsync(
+            WithADockerStage(Child()),
+            new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["COMPOSE_FILE"] = composeFile },
+            organizationId: 3,
+            projectId: 5,
+            TestContext.Current.CancellationToken)).RunnerCandidateSets;
+
+        Assert.Contains(sets, set => !set.Needs.RequireDocker);
+        Assert.Equal(judged, sets.Exists(set => set.Needs.RequireDocker));
+    }
+
+    // A triggered child: its own empty value decides, but a name its parent forwards or holds is seeded, not known yet.
+    [Theory]
+    [InlineData(null, null, false)]
+    [InlineData("COMPOSE_FILE", null, true)]
+    [InlineData(null, "COMPOSE_FILE", true)]
+    public async Task ADockerStageOfAChild_IsLeftOut_OnlyWhenTheParentCannotSetItsVariable(
+        string? forwarded, string? heldByParent, bool judged)
+    {
+        ChildExists("aetheus-qa", WithADockerStage(Child()));
+        _variables.ResolveVariablesWithWarningsAsync(
+                Arg.Any<PipelineYamlDefinition>(), Arg.Any<int?>(), Arg.Any<Dictionary<string, string>?>(),
+                Arg.Any<CancellationToken>(), Arg.Any<int?>(), Arg.Any<int?>(), Arg.Any<string?>(),
+                Arg.Any<int?>(), Arg.Any<bool>())
+            .Returns(call => Task.FromResult((
+                new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["COMPOSE_FILE"] = string.Empty },
+                new List<string>(),
+                new HashSet<string>(StringComparer.OrdinalIgnoreCase))));
+        var parent = Orchestrator("aetheus-qa");
+        if (forwarded is not null) parent.Stages[0].Steps[0].Variables[forwarded] = "$(LATER)";
+        var parentVariables = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        if (heldByParent is not null) parentVariables[heldByParent] = string.Empty;
+
+        var sets = (await BuildSut().FindBlockingProblemsAsync(
+            parent, parentVariables, organizationId: 3, projectId: 5, TestContext.Current.CancellationToken)).RunnerCandidateSets;
+
+        Assert.Equal(judged, sets.Exists(set => set.Needs.RequireDocker));
+    }
+
     [Fact]
     public async Task AnEnvironmentThatRefusesInAChildRefusesTheParentLaunch()
     {

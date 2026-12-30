@@ -7,12 +7,12 @@
 *@
 @if (Run is { Status: PipelineStatus.AwaitingResume })
 {
-    <OmniAlert Severity="OmniSeverity.Warning" Title="@L["RunAwaitingResumeTitle"]" data-testid="run-awaiting-resume">
+    <LyraAlert Severity="LyraSeverity.Warning" Title="@L["RunAwaitingResumeTitle"]" data-testid="run-awaiting-resume">
         <div>@DetailText</div>
-        <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Small" Wrap="true" Class="omni-u-mt-md">
-            <OmniSplitButton Text="@L["ResumeRun"]" Variant="OmniButtonVariant.Primary" OnClick="@ResumeAsync" Busy="@Working" MenuLabel="@L["MoreActions"]" Class="run-resume-actions"><Icon><OmniIcon Name="OmniIconName.Play" /></Icon><ChildContent>
-                <OmniMenuItem Tone="OmniTone.Danger" OnClick="@CancelAsync" Class="run-resume-cancel"><Icon><OmniIcon Name="OmniIconName.Stop" /></Icon><ChildContent>@L["CancelRun"]</ChildContent></OmniMenuItem>
-            </ChildContent></OmniSplitButton>
-        </OmniStack>
-    </OmniAlert>
+        <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.Small" Wrap="true" Class="lyra-u-mt-md">
+            <LyraSplitButton Text="@L["ResumeRun"]" Variant="LyraButtonVariant.Primary" OnClick="@ResumeAsync" Busy="@Working" MenuLabel="@L["MoreActions"]" Class="run-resume-actions"><Icon><LyraIcon Name="LyraIconName.Play" /></Icon><ChildContent>
+                <LyraMenuItem Tone="LyraTone.Danger" OnClick="@CancelAsync" Class="run-resume-cancel"><Icon><LyraIcon Name="LyraIconName.Stop" /></Icon><ChildContent>@L["CancelRun"]</ChildContent></LyraMenuItem>
+            </ChildContent></LyraSplitButton>
+        </LyraStack>
+    </LyraAlert>
 }

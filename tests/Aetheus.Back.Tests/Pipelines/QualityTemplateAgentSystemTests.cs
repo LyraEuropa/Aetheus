@@ -74,8 +74,9 @@ public sealed class QualityTemplateAgentSystemTests
             .Select(twin => (Linux: Assert.Single(steps, step => step.Name + WindowsSuffix == twin.Name), Windows: twin))
             .ToList();
 
-        // The SDK manifest, the project quality commands and the JavaScript scope (FireHistory, 2026-12-13).
-        Assert.Equal(3, pairs.Count);
+        // The SDK manifest, the project quality commands, the JavaScript scope (FireHistory, 2026-12-13) and the check that the
+        // agent publishes the build warnings (ADR-067).
+        Assert.Equal(4, pairs.Count);
         Assert.All(pairs, pair =>
         {
             Assert.Equal(platform == "Linux", ShippedTemplateResolution.Met(pair.Linux.Condition, variables));
@@ -126,7 +127,7 @@ public sealed class QualityTemplateAgentSystemTests
             .Where(step => step.Name.EndsWith(WindowsSuffix, StringComparison.Ordinal)).ToList();
         var variables = new Dictionary<string, string> { ["WORKSPACE"] = @"C:\w\1\s", ["BUILD_SOURCEVERSION"] = new string('a', 40) };
 
-        Assert.Equal(3, windowsSteps.Count);
+        Assert.Equal(4, windowsSteps.Count);
         Assert.All(windowsSteps, step =>
         {
             var command = PipelineCommandBuilder.BuildStepCommand(step, variables, isWindows: true);

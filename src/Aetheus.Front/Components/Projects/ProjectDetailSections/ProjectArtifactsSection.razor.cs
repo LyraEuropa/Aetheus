@@ -77,9 +77,9 @@ public partial class ProjectArtifactsSection : IAsyncDisposable
             _pipelinesHub.On<int, PipelineStatus>("PipelineRunCompleted", (_, _) => InvokeAsync(RefreshAsync));
             await _pipelinesHub.StartAsync();
         }
-        catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException or TaskCanceledException)
+        catch (Exception ex) when (ExpectedFailures.IsRealtime(ex))
         {
-            // Hub unavailable: the section works without live updates (same stance as ReleasesList).
+            // Hub unavailable, or the section left while it connected: the section works without live updates (same stance as ReleasesList).
             Logger.LogRealtimeUnavailable(ex, "ProjectArtifactsSection.OnAfterRenderAsync");
         }
     }
@@ -180,12 +180,12 @@ public partial class ProjectArtifactsSection : IAsyncDisposable
 
     private static string FormatSize(long bytes) => DisplayFormatting.Size(bytes);
 
-    private static OmniTone GetPolicyBadge(ArtifactRetentionPolicy policy) => policy switch
+    private static LyraTone GetPolicyBadge(ArtifactRetentionPolicy policy) => policy switch
     {
-        ArtifactRetentionPolicy.Build => OmniTone.Accent,
-        ArtifactRetentionPolicy.Deployed => OmniTone.Warning,
-        ArtifactRetentionPolicy.Released => OmniTone.Success,
-        _ => OmniTone.Neutral
+        ArtifactRetentionPolicy.Build => LyraTone.Accent,
+        ArtifactRetentionPolicy.Deployed => LyraTone.Warning,
+        ArtifactRetentionPolicy.Released => LyraTone.Success,
+        _ => LyraTone.Neutral
     };
 
     private sealed record PolicyOption(string Label, ArtifactRetentionPolicy Value);

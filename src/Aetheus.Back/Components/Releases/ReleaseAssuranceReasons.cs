@@ -8,8 +8,9 @@ namespace Aetheus.Back.Components.Releases;
 /// R-24: what lowered the letter of a candidate's sealed verdict, read from the output variables its run published
 /// (the same variables the seal graded from): the flaky tests of each suite (<c>UNIT_TEST_FLAKY_TESTS</c>,
 /// <c>QA_CURRENT_INTEGRATION_FLAKY_TESTS</c>, ...), the required tests that did not pass
-/// (<c>CANDIDATE_BLOCKING_TESTS</c>, <c>name=Status</c> separated by commas) and the grades of the Quality and
-/// Security gates. A letter below A, or a refusal, that none of these explains still gets one reason saying the
+/// (<c>CANDIDATE_BLOCKING_TESTS</c>, <c>name=Status</c> separated by commas), the cap of a candidate a part of which did
+/// not run (<c>CANDIDATE_GRADE_CAP</c>, <c>CANDIDATE_GRADE_CAP_REASON</c>) and the grades of the Quality and Security
+/// gates. A letter below A, or a refusal, that none of these explains still gets one reason saying the
 /// detail was not recorded, so a grade below A is never stored without a reason.
 /// </summary>
 internal static partial class ReleaseAssuranceReasons
@@ -53,30 +54,50 @@ internal static partial class ReleaseAssuranceReasons
             });
         }
 
-        var failed = 0;
-        foreach (var entry in Split(variables.GetValueOrDefault("CANDIDATE_BLOCKING_TESTS")))
-        {
-            var separator = entry.LastIndexOf('=');
-            failed++;
-            reasons.Add(new AnalysisGradeReasonDto
-            {
-                Kind = AnalysisGradeReasonKind.FailedTests,
-                Subject = Truncate(separator > 0 ? entry[..separator] : entry, 200),
-                Detail = separator > 0 ? Truncate(entry[(separator + 1)..], 200) : null
-            });
-        }
+        var failedTests = Split(variables.GetValueOrDefault("CANDIDATE_BLOCKING_TESTS"))
+            .Select(entry => FailedTests(variables, entry)).ToList();
+        reasons.AddRange(failedTests);
+
+        if (Cap(variables) is { } cap) reasons.Add(cap);
 
         foreach (var (analysis, variable) in new[] { ("quality", "ANALYSIS_QUALITY_GRADE"), ("security", "ANALYSIS_SECURITY_GRADE") })
             if (Enum.TryParse<AnalysisGrade>(variables.GetValueOrDefault(variable), ignoreCase: true, out var analysisGrade)
                 && analysisGrade != AnalysisGrade.A)
                 reasons.Add(new AnalysisGradeReasonDto { Kind = AnalysisGradeReasonKind.AnalysisGrade, Subject = analysis, Grade = analysisGrade });
 
-        if (deployable == false && failed == 0)
+        if (deployable == false && failedTests.Count == 0)
             reasons.Add(new AnalysisGradeReasonDto { Kind = AnalysisGradeReasonKind.NotDeployable });
         if (reasons.Count == 0)
             reasons.Add(new AnalysisGradeReasonDto { Kind = AnalysisGradeReasonKind.SealWithoutDetail });
         return reasons;
     }
+
+    /// <summary>One entry of the blocking tests, "suite=status".</summary>
+    private static AnalysisGradeReasonDto FailedTests(IReadOnlyDictionary<string, string> variables, string entry)
+    {
+        var separator = entry.LastIndexOf('=');
+        var suite = separator > 0 ? entry[..separator] : entry;
+        return new AnalysisGradeReasonDto
+        {
+            Kind = AnalysisGradeReasonKind.FailedTests,
+            Subject = Truncate(suite, 200),
+            // PIPE-28: the failing tests by name when their suite published them, else the status the seal wrote.
+            Detail = FailedTestNames(variables, suite) ?? (separator > 0 ? Truncate(entry[(separator + 1)..], 200) : null)
+        };
+    }
+
+    private static string? FailedTestNames(IReadOnlyDictionary<string, string> variables, string suite) =>
+        PipelineControlVerdict.TestGateStatusVariables.ContainsKey(suite)
+        && variables.GetValueOrDefault(PipelineControlVerdict.FailedTestsVariable(suite))?.Trim() is { Length: > 0 } names
+            ? Truncate(names)
+            : null;
+
+    /// <summary>The cap of a candidate a part of which did not run; null without a cap or without its reason.</summary>
+    private static AnalysisGradeReasonDto? Cap(IReadOnlyDictionary<string, string> variables) =>
+        Enum.TryParse<AnalysisGrade>(variables.GetValueOrDefault("CANDIDATE_GRADE_CAP"), ignoreCase: true, out var cap)
+        && variables.GetValueOrDefault("CANDIDATE_GRADE_CAP_REASON")?.Trim() is { Length: > 0 } reason
+            ? new AnalysisGradeReasonDto { Kind = AnalysisGradeReasonKind.GradeCapped, Grade = cap, Detail = Truncate(reason) }
+            : null;
 
     private static IEnumerable<string> Split(string? list) =>
         (list ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);

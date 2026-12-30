@@ -156,13 +156,13 @@ public class ServerModulesSectionRenderTests : BunitContext
     // ── GetModuleStatusBadge - all enum arms ──────────────────────────────────
 
     [Theory]
-    [InlineData(ServerModuleStatus.Active, OmniTone.Success)]
-    [InlineData(ServerModuleStatus.Inactive, OmniTone.Neutral)]
-    [InlineData(ServerModuleStatus.Error, OmniTone.Danger)]
-    public void GetModuleStatusBadge_KnownStatus_ReturnsExpected(ServerModuleStatus status, OmniTone expected)
+    [InlineData(ServerModuleStatus.Active, LyraTone.Success)]
+    [InlineData(ServerModuleStatus.Inactive, LyraTone.Neutral)]
+    [InlineData(ServerModuleStatus.Error, LyraTone.Danger)]
+    public void GetModuleStatusBadge_KnownStatus_ReturnsExpected(ServerModuleStatus status, LyraTone expected)
     {
         var method = typeof(ServerModulesSection).GetMethod("GetModuleStatusBadge", PrivStatic)!;
-        var result = (OmniTone)method.Invoke(null, [(object)status])!;
+        var result = (LyraTone)method.Invoke(null, [(object)status])!;
         Assert.Equal(expected, result);
     }
 
@@ -170,8 +170,8 @@ public class ServerModulesSectionRenderTests : BunitContext
     public void GetModuleStatusBadge_UnknownStatus_ReturnsWarning()
     {
         var method = typeof(ServerModulesSection).GetMethod("GetModuleStatusBadge", PrivStatic)!;
-        var result = (OmniTone)method.Invoke(null, [(object)(ServerModuleStatus)999])!;
-        Assert.Equal(OmniTone.Warning, result);
+        var result = (LyraTone)method.Invoke(null, [(object)(ServerModuleStatus)999])!;
+        Assert.Equal(LyraTone.Warning, result);
     }
 
     // ── _moduleTypes static field ─────────────────────────────────────────────

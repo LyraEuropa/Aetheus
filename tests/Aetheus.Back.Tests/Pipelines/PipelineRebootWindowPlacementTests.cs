@@ -64,7 +64,7 @@ public sealed class PipelineRebootWindowPlacementTests : IDisposable
     {
         _clock.SetUtcNow(now ?? BeforeReboot);
         _db.Servers.Add(Runner(LinuxId, "build-host-01.example", OsType.Linux, online: true));
-        _db.Servers.Add(Runner(WindowsId, "DESKTOP-G3DN2PK", OsType.Windows, windowsOnline));
+        _db.Servers.Add(Runner(WindowsId, "WORKSTATION-01", OsType.Windows, windowsOnline));
         _db.ServerRebootSchedules.Add(new ServerRebootSchedule
         {
             ServerId = LinuxId,
@@ -123,6 +123,23 @@ public sealed class PipelineRebootWindowPlacementTests : IDisposable
         await SeedFleetAsync();
 
         Assert.Equal(WindowsId, (await ResolveAsync()).Server?.Id);
+    }
+
+    // D21-28: a reboot postponed for what runs on its server may take hours to leave, and takes no new stage meanwhile.
+    [Theory]
+    [InlineData(RebootScheduleOutcome.Postponed, WindowsId)]
+    [InlineData(RebootScheduleOutcome.Skipped, LinuxId)]
+    public async Task ThreeHoursAfterItsTime_APostponedRebootStillSendsTheStageElsewhere_ASettledOneDoesNot(
+        RebootScheduleOutcome outcome, int expected)
+    {
+        await SeedFleetAsync(now: BeforeReboot);
+        var schedule = await _db.ServerRebootSchedules.SingleAsync(Ct);
+        schedule.LastOutcome = outcome;
+        schedule.LastOccurrenceUtc = new DateTime(2026, 12, 14, 1, 5, 0, DateTimeKind.Utc);
+        await _db.SaveChangesAsync(Ct);
+        _clock.SetUtcNow(new DateTimeOffset(2026, 12, 14, 4, 5, 0, TimeSpan.Zero));
+
+        Assert.Equal(expected, (await ResolveAsync()).Server?.Id);
     }
 
     [Fact]

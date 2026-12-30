@@ -164,13 +164,13 @@ function Write-LinuxSuiteSummary([string]$OutDir, [string[]]$Suites, [bool]$Filt
     return $failedSuites
 }
 
-function Remove-LinuxSuiteContainers([string]$RunId) {
-    # By label (Testcontainers' own containers) and by name: only this run's, never a pattern of other projects.
-    $labelled = @(& docker ps -a -q --filter "label=aetheus.testcontainers.run=$linuxSuitePrefix-$RunId" 2>$null)
-    if ($labelled.Count -gt 0) { & docker rm -f @labelled 2>&1 | Out-Null }
-    foreach ($name in @("$linuxSuitePrefix-$RunId", "$linuxSuitePrefix-cli-$RunId")) {
-        if (@(& docker ps -a -q --filter "name=^/$name$" 2>$null).Count -gt 0) { & docker rm -f $name 2>&1 | Out-Null }
-    }
+function Remove-LinuxSuiteContainers([string]$RunId, [string]$ContainerId) {
+    # By label (Testcontainers' own containers), by id and by name: only this run's, never a pattern of other projects.
+    Remove-TestcontainersRun "$linuxSuitePrefix-$RunId" | Out-Null
+    # The runner by its id (empty when this run created none): its stable name may be another run's by now.
+    if ($ContainerId) { & docker rm -f $ContainerId 2>&1 | Out-Null }
+    $cli = "$linuxSuitePrefix-cli-$RunId"
+    if (@(& docker ps -a -q --filter "name=^/$cli$" 2>$null).Count -gt 0) { & docker rm -f $cli 2>&1 | Out-Null }
 }
 
 # Returns the process exit code: 0 only when every selected suite ran its tests and none failed.
@@ -213,14 +213,17 @@ function Invoke-LinuxSuite([string[]]$Suites, [string]$TestArgs) {
         return 1
     }
 
-    $runId = (Get-Date -Format "MMddHHmmss")
-    $container = "$linuxSuitePrefix-$runId"
+    # With the process id: two launchers started in the same second must not share a label or a container name.
+    $runId = "$(Get-Date -Format "MMddHHmmss")-$PID"
+    # The runner mounts the Docker socket, so it keeps a stable name (host-access-container.ps1).
+    $containerBase = "$linuxSuitePrefix-$(Get-RepositoryContainerId $root)"
+    $container = $null
     $outDir = Join-Path $linuxSuiteResultsRoot $runId
     New-Item -ItemType Directory -Path $outDir -Force | Out-Null
     $startedAt = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
-    Write-Step "Linux suite: $($selected -join ', ') in $container ($cpus CPUs on cpuset $cpuSet, $memoryGb GB; PostgreSQL limited to $databaseMb MB)"
+    Write-Step "Linux suite: $($selected -join ', ') in $containerBase ($cpus CPUs on cpuset $cpuSet, $memoryGb GB; PostgreSQL limited to $databaseMb MB)"
     $needsDockerCli = $selected -contains "Integration"
-    $createArgs = @("create", "--name", $container,
+    $createArgs = @(
         "--cpus", "$cpus", "--cpuset-cpus", $cpuSet, "--memory", "${memoryGb}g", "--memory-swap", "${memoryGb}g",
         "--mount", "type=bind,src=$root,dst=/src,readonly",
         "-v", "/var/run/docker.sock:/var/run/docker.sock",
@@ -237,8 +240,9 @@ function Invoke-LinuxSuite([string[]]$Suites, [string]$TestArgs) {
         $image, "bash", "/tmp/aetheus-linux-run.sh")
     $watch = [System.Diagnostics.Stopwatch]::StartNew()
     try {
-        & docker @createArgs | Out-Null
-        if ($LASTEXITCODE -ne 0) { throw "docker create of $container failed (exit $LASTEXITCODE; is $image pullable?)." }
+        $created = Use-HostAccessContainerName $containerBase { param($containerName) & docker create --name $containerName @createArgs }
+        if ($created.ExitCode -ne 0) { throw "docker create of $containerBase failed (exit $($created.ExitCode); is $image pullable?): $($created.Lines -join ' ')" }
+        $container = $created.Id
         $scriptFile = Join-Path $env:TEMP "aetheus-linux-run-$(Get-Random).sh"
         [System.IO.File]::WriteAllText($scriptFile, $linuxSuiteRunnerScript)
         & docker cp $scriptFile "${container}:/tmp/aetheus-linux-run.sh" | Out-Null
@@ -263,7 +267,7 @@ function Invoke-LinuxSuite([string[]]$Suites, [string]$TestArgs) {
         Write-Host "  $($_.Exception.Message)" -ForegroundColor Red
         return 1
     } finally {
-        Remove-LinuxSuiteContainers $runId
+        Remove-LinuxSuiteContainers $runId $container
     }
     $platformFile = Join-Path $outDir "platform.txt"
     if (Test-Path -LiteralPath $platformFile) { Write-Host "  Ran in: $((Get-Content -LiteralPath $platformFile -Raw).Trim())" -ForegroundColor Cyan }

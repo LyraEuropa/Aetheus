@@ -33,7 +33,7 @@ public class CronControllerTests
     [Fact]
     public async Task SaveJob_Authorized_InvokesService()
     {
-        _authz.HasPermissionAsync(Arg.Any<ClaimsPrincipal>(), ResourceType.Server, 1, Permission.Write, Arg.Any<CancellationToken>())
+        _authz.HasPermissionAsync(Arg.Any<ClaimsPrincipal>(), ResourceType.Server, 1, Permission.Admin, Arg.Any<CancellationToken>())
             .Returns(true);
 
         var request = new CronJobSaveRequest { User = "root", Schedule = "* * * * *", Command = "echo hi" };
@@ -43,10 +43,24 @@ public class CronControllerTests
         await _service.Received(1).SaveJobAsync(1, request, Arg.Any<CancellationToken>());
     }
 
+    // A1206-1: a saved job is a free shell command, and a free command is Server Admin everywhere (F-15).
+    [Fact]
+    public async Task SaveJob_WithServerWriteOnly_IsForbiddenAndQueuesNothing()
+    {
+        _authz.HasPermissionAsync(Arg.Any<ClaimsPrincipal>(), ResourceType.Server, 1, Permission.Write, Arg.Any<CancellationToken>())
+            .Returns(true);
+
+        var result = await _sut.SaveJob(1, new CronJobSaveRequest { User = "deploy", Schedule = "* * * * *", Command = "id" },
+            TestContext.Current.CancellationToken);
+
+        Assert.IsType<ForbidResult>(result);
+        await _service.DidNotReceiveWithAnyArgs().SaveJobAsync(default, default!, TestContext.Current.CancellationToken);
+    }
+
     [Fact]
     public async Task SaveJob_Unauthorized_ReturnsForbid()
     {
-        _authz.HasPermissionAsync(Arg.Any<ClaimsPrincipal>(), ResourceType.Server, 1, Permission.Write, Arg.Any<CancellationToken>())
+        _authz.HasPermissionAsync(Arg.Any<ClaimsPrincipal>(), ResourceType.Server, 1, Permission.Admin, Arg.Any<CancellationToken>())
             .Returns(false);
 
         var result = await _sut.SaveJob(1, new CronJobSaveRequest(), TestContext.Current.CancellationToken);

@@ -80,6 +80,26 @@ public sealed class PipelineRunDeployedReleasesTests : IDisposable
         Assert.False(release.IsAlreadyDeployed);
     }
 
+    [Theory]
+    [InlineData(false, AnalysisGrade.F)]
+    [InlineData(true, AnalysisGrade.B)]
+    [InlineData(null, null)]
+    public async Task PIPE28_TheGateVerdictOfTheRelease_IsServedAsRecorded(bool? deployable, AnalysisGrade? grade)
+    {
+        await SeedAsync();
+        var recorded = await _db.Releases.SingleAsync(Ct);
+        recorded.Deployable = deployable;
+        recorded.AssuranceGrade = grade;
+        await _db.SaveChangesAsync(Ct);
+
+        var release = Assert.Single(await PipelineRunDeployedReleases.ResolveAsync(_db, [3167], false, Ct)).Value;
+
+        Assert.Equal(deployable, release.Deployable);
+        Assert.Equal(grade, release.AssuranceGrade);
+        // The release status never says it: a refused release is Published like any other.
+        Assert.Equal(ReleaseStatus.Published, release.Status);
+    }
+
     [Fact]
     public async Task TheRepositoryTheRunBuilt_IsResolved_SoTheCommitsLinkToTheirPages()
     {

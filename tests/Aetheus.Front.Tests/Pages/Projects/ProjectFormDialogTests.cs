@@ -14,7 +14,7 @@ namespace Aetheus.Front.Tests.Pages.Projects;
 /// Behavioural tests for ProjectFormDialog.razor(.cs). Covers the create vs. edit render paths
 /// (field prefill, submit label, Delete button presence) and the successful submit, which issues
 /// the real create/update API call and closes the dialog with the resulting <see cref="ProjectDto"/>
-/// payload (captured by a spy OmniDialogService).
+/// payload (captured by a spy LyraDialogService).
 /// </summary>
 public class ProjectFormDialogTests : BunitContext
 {
@@ -30,15 +30,15 @@ public class ProjectFormDialogTests : BunitContext
     }
 
     /// <summary>
-    /// Registers a spy OmniDialogService (lazy factory so the provider isn't built early) that records the
+    /// Registers a spy LyraDialogService (lazy factory so the provider isn't built early) that records the
     /// Close payload. OnSubmit lands on the spy, so we can assert exactly what was sent back to the caller.
     /// </summary>
     private void RegisterSpyDialog() =>
-        Services.AddSingleton<OmniDialogService>(sp => new SpyDialogService(
+        Services.AddSingleton<LyraDialogService>(sp => new SpyDialogService(
             sp.GetRequiredService<NavigationManager>(),
             sp.GetRequiredService<IJSRuntime>()));
 
-    private SpyDialogService Spy() => (SpyDialogService)Services.GetRequiredService<OmniDialogService>();
+    private SpyDialogService Spy() => (SpyDialogService)Services.GetRequiredService<LyraDialogService>();
 
     private static ProjectDetailDto MakeProject() => new()
     {
@@ -90,7 +90,7 @@ public class ProjectFormDialogTests : BunitContext
     {
         var cut = Render<ProjectFormDialog>();
 
-        // The localizer stub echoes the key, so the OmniFormField labels surface verbatim.
+        // The localizer stub echoes the key, so the LyraFormField labels surface verbatim.
         Assert.Contains("Name", cut.Markup);
         Assert.Contains("RepositoryUrl", cut.Markup);
         Assert.Contains("DefaultBranch", cut.Markup);

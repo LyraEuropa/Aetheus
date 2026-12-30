@@ -44,7 +44,7 @@ public class ServerRkhunterExtendedTests : BunitContext
     public void Renders_InstalledState_ShowsInstalledBadge_WithoutTitleHeading()
     {
         var cut = RenderInstalled();
-        Assert.Contains(cut.FindAll(".omni-badge"), badge => badge.TextContent.Trim() == "Installed");
+        Assert.Contains(cut.FindAll(".lyra-badge"), badge => badge.TextContent.Trim() == "Installed");
         Assert.DoesNotContain("NotInstalled", cut.Markup, StringComparison.Ordinal);
         Assert.DoesNotContain("RKHunter", cut.Markup, StringComparison.Ordinal);
     }

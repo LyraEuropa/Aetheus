@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: EUPL-1.2
+using Aetheus.Back.Components.Pipelines;
 using Aetheus.Back.Services;
 
 namespace Aetheus.Back.Tests.Pipelines;
@@ -59,5 +60,38 @@ public sealed class PipelineAnalysisGateRuleValidatorTests
         var rule = Assert.Single(gate.AnalysisRules);
         Assert.Equal("quality.coverage.line", rule.Key);
         Assert.Equal(82, rule.Minimum);
+    }
+
+    /// <summary>REG-27b: a percentage, on a quality gate only; the message names the field.</summary>
+    [Theory]
+    [InlineData("quality", "95", null)]
+    [InlineData("quality", "\"${{ parameters.minimumCoverage }}\"", null)]
+    [InlineData("quality", "0", "must be a percentage")]
+    [InlineData("quality", "101", "must be a percentage")]
+    [InlineData("quality", "high", "must be a percentage")]
+    [InlineData("security", "95", "only for quality gates")]
+    public void ValidateStages_AcceptsOnlyAPercentageAsTheMinimumCoverageOfAQualityGate(
+        string scope, string value, string? refusal)
+    {
+        var yaml = $"""
+            stages:
+              - name: Analyze
+                steps:
+                  - name: Gate
+                    type: analysis-gate
+                    analysis_scope: {scope}
+                    analysis_minimum_coverage: {value}
+            """;
+
+        var definition = YamlParsingHelper.ParseAndValidate(yaml)!;
+        List<string> errors = [];
+
+        PipelineDefinitionValidator.ValidateStages(definition, errors, []);
+
+        var ofTheField = errors.Where(error => error.Contains("analysis_minimum_coverage", StringComparison.Ordinal)).ToList();
+        if (refusal is null)
+            Assert.Empty(ofTheField);
+        else
+            Assert.Contains(refusal, Assert.Single(ofTheField), StringComparison.Ordinal);
     }
 }

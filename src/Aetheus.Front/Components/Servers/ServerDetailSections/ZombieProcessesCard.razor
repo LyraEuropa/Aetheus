@@ -1,29 +1,29 @@
 @* SPDX-License-Identifier: EUPL-1.2 *@
 @* O-37: the zombie processes of a Linux host that stayed unreaped for a minute, with their parent and cgroup, to find who does not reap them. *@
-<OmniCard>
-    <HeaderContent><OmniText Element="OmniTextElement.Strong" Class="omni-u-m-0">@L["Zombies_Title"]</OmniText></HeaderContent>
+<LyraCard>
+    <HeaderContent><LyraText Element="LyraTextElement.Strong" Class="lyra-u-m-0">@L["Zombies_Title"]</LyraText></HeaderContent>
     <ChildContent>
         @if (Status is not { } status)
         {
-            <OmniText Element="OmniTextElement.Paragraph" Tone="OmniTextTone.Muted" Class="omni-u-m-0">@L["Zombies_NotReported"]</OmniText>
+            <LyraText Element="LyraTextElement.Paragraph" Tone="LyraTextTone.Muted" Class="lyra-u-m-0">@L["Zombies_NotReported"]</LyraText>
         }
         else
         {
-            <OmniStack Gap="OmniSpacing.Medium">
-                <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-m-0">@LatestText(status.Latest)</OmniText>
+            <LyraStack Gap="LyraSpacing.Medium">
+                <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-m-0">@LatestText(status.Latest)</LyraText>
                 @foreach (var sample in SamplesOf(status.Latest))
                 {
-                    <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-m-0"><code>@SampleText(sample)</code></OmniText>
+                    <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-m-0"><code>@SampleText(sample)</code></LyraText>
                 }
                 @if ((status.Latest?.Count ?? 0) == 0 && status.LastSeen is { } lastSeen)
                 {
-                    <OmniText Element="OmniTextElement.Strong" Class="omni-u-m-0">@LastSeenText(lastSeen, status.LastSeenAtUtc)</OmniText>
+                    <LyraText Element="LyraTextElement.Strong" Class="lyra-u-m-0">@LastSeenText(lastSeen, status.LastSeenAtUtc)</LyraText>
                     @foreach (var sample in SamplesOf(lastSeen))
                     {
-                        <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-m-0"><code>@SampleText(sample)</code></OmniText>
+                        <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-m-0"><code>@SampleText(sample)</code></LyraText>
                     }
                 }
-            </OmniStack>
+            </LyraStack>
         }
     </ChildContent>
-</OmniCard>
+</LyraCard>

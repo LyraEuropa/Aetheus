@@ -10,12 +10,16 @@ namespace Aetheus.Back.Components.Servers;
 /// stored one costs no write.</summary>
 internal static class MachineRebootRecorder
 {
+    /// <summary>The reading is stamped with the moment the backend first received it, on the backend's clock: the agent's own
+    /// (<see cref="MachineRebootDataDto.CollectedAtUtc"/>) only tells one reading from another.</summary>
     /// <returns>Whether the stored reading changed and must be saved.</returns>
-    public static bool Record(Server server, ServerHeartbeatDto heartbeat)
+    public static bool Record(Server server, ServerHeartbeatDto heartbeat, DateTime nowUtc)
     {
         if (heartbeat.MachineReboots is not { Collected: true } reported) return false;
 
-        var json = JsonSerializer.Serialize(reported);
+        var stored = Read(server.MachineRebootJson);
+        var received = stored?.CollectedAtUtc == reported.CollectedAtUtc ? stored?.ReceivedAtUtc : nowUtc;
+        var json = JsonSerializer.Serialize(reported with { ReceivedAtUtc = reported.CollectedAtUtc is null ? null : received });
         if (string.Equals(json, server.MachineRebootJson, StringComparison.Ordinal)) return false;
 
         server.MachineRebootJson = json;

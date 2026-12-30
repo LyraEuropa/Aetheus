@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: EUPL-1.2
 using Aetheus.Front.Components.Notifications;
 using Bunit;
-using OmniEurope.Blazor.Components;
+using LyraEuropa.Blazor.Components;
 
 namespace Aetheus.Front.Tests.Pages.Notifications;
 
@@ -28,10 +28,10 @@ public sealed class NotificationSeverityBadgeTests : BunitContext
     }
 
     [Theory]
-    [InlineData(AlertSeverity.Critical, OmniTone.Danger)]
-    [InlineData(AlertSeverity.Warning, OmniTone.Warning)]
-    [InlineData(AlertSeverity.Info, OmniTone.Accent)]
-    public void TheSeverityTone_IsTheOneOfTheAlertScreens(AlertSeverity severity, OmniTone tone) =>
+    [InlineData(AlertSeverity.Critical, LyraTone.Danger)]
+    [InlineData(AlertSeverity.Warning, LyraTone.Warning)]
+    [InlineData(AlertSeverity.Info, LyraTone.Accent)]
+    public void TheSeverityTone_IsTheOneOfTheAlertScreens(AlertSeverity severity, LyraTone tone) =>
         Assert.Equal(tone, NotificationLabels.SeverityTone(severity));
 
     [Fact]

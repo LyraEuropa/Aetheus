@@ -89,11 +89,14 @@ public static class HubConnectionExtensions
     /// <summary>
     /// Leaves a hub group before the connection is disposed. Best effort: a connection that is not (or no
     /// longer) active, or a transport that dropped, loses every group membership anyway, so such a failure
-    /// is logged (Debug) and the caller goes on disposing; any other failure propagates.
+    /// is logged (Debug) and the caller goes on disposing; any other failure propagates. A connection still
+    /// opening has joined nothing, and a call made on it waits for the end of that start (two minutes when the
+    /// server does not answer): it is skipped, so the disposal that follows cancels the start at once.
     /// </summary>
     public static async Task LeaveBestEffortAsync(this HubConnection connection, string method, params object?[] args)
     {
         ArgumentNullException.ThrowIfNull(connection);
+        if (connection.State is HubConnectionState.Connecting or HubConnectionState.Reconnecting) return;
         try
         {
             await connection.InvokeCoreAsync(method, args);

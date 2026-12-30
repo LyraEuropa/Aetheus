@@ -25,7 +25,7 @@ public class ProjectServerDialogTests : BunitContext
     {
         var cut = Render<ProjectServerDialog>();
 
-        var labels = cut.FindComponent<OmniDropDown<ProjectServerType>>().Instance.Options.Select(o => o.Text).ToList();
+        var labels = cut.FindComponent<LyraDropDown<ProjectServerType>>().Instance.Options.Select(o => o.Text).ToList();
         Assert.Equal(["Enum_ProjectServerType_AgentServer", "Enum_ProjectServerType_ExternalHost"], labels);
     }
 
@@ -121,7 +121,7 @@ public class ProjectServerDialogTests : BunitContext
     {
         // Behavioural (not a record set-then-get tautology): the dialog binds the provided field values
         // into the real form inputs a user would submit, and exposes a wired submit button. (OnSubmit
-        // then packages these into a ProjectServerDialogResult passed to OmniDialogService.Close - a close a
+        // then packages these into a ProjectServerDialogResult passed to LyraDialogService.Close - a close a
         // standalone bUnit render cannot observe, since OnClose only fires for a stacked dialog.)
         var cut = Render<ProjectServerDialog>(p => p
             .Add(x => x.Type, ProjectServerType.ExternalHost)

@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: EUPL-1.2
 using Aetheus.Front.Tests.TestDoubles;
 using Bunit;
+using LyraEuropa.Blazor.Components;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.JSInterop;
-using OmniEurope.Blazor.Components;
 
 namespace Aetheus.Front.Tests.Shared;
 
@@ -96,8 +96,8 @@ public sealed class AppErrorsViewTests : BunitContext
         OrderBy = "OccurrenceCount asc",
         Filters =
         [
-            new GridFilterDescriptor(nameof(AppErrorEventDto.ExceptionType), "TimeoutException", OmniDataGridFilterOperator.In),
-            new GridFilterDescriptor(nameof(AppErrorEventDto.OccurrenceCount), "5", OmniDataGridFilterOperator.GreaterThanOrEquals)
+            new GridFilterDescriptor(nameof(AppErrorEventDto.ExceptionType), "TimeoutException", LyraDataGridFilterOperator.In),
+            new GridFilterDescriptor(nameof(AppErrorEventDto.OccurrenceCount), "5", LyraDataGridFilterOperator.GreaterThanOrEquals)
         ]
     };
 
@@ -131,19 +131,19 @@ public sealed class AppErrorsViewTests : BunitContext
             TotalCount = 1
         });
         var cut = Render<AppErrorsView>(parameters => parameters.Add(component => component.AppId, 7));
-        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("tr[data-omni-row-index='0']")));
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("tr[data-lyra-row-index='0']")));
         var errorFetchesBefore = handler.Requests.Count(request => request.Url.Contains("/errors", StringComparison.Ordinal));
 
-        cut.Find("tr[data-omni-row-index='0']").Click();
+        cut.Find("tr[data-lyra-row-index='0']").Click();
 
-        var dialogs = (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+        var dialogs = (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
         Assert.Equal(1, dialogs.OpenCount);
         Assert.Equal(typeof(AppErrorDetailDialog), dialogs.LastComponent);
         Assert.Equal("ErrorDetails", dialogs.LastTitle);
         var passed = Assert.IsType<AppErrorEventDto>(dialogs.LastParameters![nameof(AppErrorDetailDialog.Error)]);
         Assert.Equal(4, passed.Id);
         // The dialog closed (immediately here): the grid keeps its row and nothing was re-fetched.
-        Assert.Single(cut.FindAll("tr[data-omni-row-index]"));
+        Assert.Single(cut.FindAll("tr[data-lyra-row-index]"));
         Assert.Contains("InvalidOperationException", cut.Markup, StringComparison.Ordinal);
         Assert.Equal(errorFetchesBefore, handler.Requests.Count(request => request.Url.Contains("/errors", StringComparison.Ordinal)));
     }
@@ -152,7 +152,7 @@ public sealed class AppErrorsViewTests : BunitContext
     public void R361_DetailDialog_ShowsEveryFieldOfTheGroup_AndClosesOnClose()
     {
         BunitTestHelper.RegisterServices(this);
-        Services.AddSingleton<OmniDialogService>(sp => new SpyDialogService(
+        Services.AddSingleton<LyraDialogService>(sp => new SpyDialogService(
             sp.GetRequiredService<NavigationManager>(), sp.GetRequiredService<IJSRuntime>()));
         var cut = Render<AppErrorDetailDialog>(parameters => parameters.Add(component => component.Error, new AppErrorEventDto
         {
@@ -177,7 +177,7 @@ public sealed class AppErrorsViewTests : BunitContext
 
         cut.FindAll("button").Single(button => button.TextContent.Contains("Close", StringComparison.Ordinal)).Click();
 
-        var spy = (SpyDialogService)Services.GetRequiredService<OmniDialogService>();
+        var spy = (SpyDialogService)Services.GetRequiredService<LyraDialogService>();
         Assert.True(spy.Closed);
     }
 
@@ -200,7 +200,7 @@ public sealed class AppErrorsViewTests : BunitContext
         // A secondary action of the footer, named by the localized label (the keys are echoed in tests).
         var copy = cut.Find(".dialog-footer .app-error-detail-copy");
         Assert.Equal("CopyAsMarkdown", copy.GetAttribute("aria-label"));
-        Assert.Contains("omni-button--secondary", copy.ClassList);
+        Assert.Contains("lyra-button--secondary", copy.ClassList);
 
         copy.Click();
 
@@ -280,14 +280,14 @@ public sealed class AppErrorsViewTests : BunitContext
 
     private BunitJSModuleInterop DownloadModule()
     {
-        var module = JSInterop.SetupModule("./_content/OmniEurope.Blazor/omni-document-editor.js");
+        var module = JSInterop.SetupModule("./_content/LyraEuropa.Blazor/lyra-document-editor.js");
         module.SetupVoid("download", _ => true).SetVoidResult();
         return module;
     }
 
     /// <summary>The Markdown button of the grid's export bar (Markdown, then CSV).</summary>
     private static AngleSharp.Dom.IElement MarkdownExportButton(IRenderedComponent<AppErrorsView> cut) =>
-        cut.FindAll(".omni-data-grid__export-button")[0];
+        cut.FindAll(".lyra-data-grid__export-button")[0];
 
     [Fact]
     public async Task R2011_Export_ReadsEveryErrorGroup_NotThePageOnScreen_FromTheBarUnderTheGrid()
@@ -296,19 +296,19 @@ public sealed class AppErrorsViewTests : BunitContext
         var module = DownloadModule();
         var cut = Render<AppErrorsView>(parameters => parameters.Add(component => component.AppId, 7).Add(component => component.AppName, "Shop"));
         cut.WaitForAssertion(() => Assert.Contains("group 1", cut.Markup, StringComparison.Ordinal));
-        Assert.Empty(cut.FindComponents<OmniMarkdownExportButton<AppErrorEventDto>>());
+        Assert.Empty(cut.FindComponents<LyraMarkdownExportButton<AppErrorEventDto>>());
         // Markdown is the bar's one blue button, CSV stays Ghost.
-        Assert.Contains("omni-button--primary", MarkdownExportButton(cut).ClassList);
-        Assert.Single(cut.FindAll(".omni-data-grid__export .omni-button--primary"));
+        Assert.Contains("lyra-button--primary", MarkdownExportButton(cut).ClassList);
+        Assert.Single(cut.FindAll(".lyra-data-grid__export .lyra-button--primary"));
 
         await MarkdownExportButton(cut).ClickAsync(new());
 
         cut.WaitForAssertion(() => Assert.Single(module.Invocations["download"]));
         var download = module.Invocations["download"].Single();
-        // The application's name, then the content; OE appends its generation time once.
+        // The application's name, then the content; LE appends its generation time once.
         Assert.Matches(@"^shop-errors-\d{4}-\d{2}-\d{2}-\d{4}\.md$", Assert.IsType<string>(download.Arguments[0]));
         var raw = System.Text.Encoding.UTF8.GetString(Assert.IsType<byte[]>(download.Arguments[2]));
-        // OE 1.14 writes the data inert; assert what a Markdown viewer shows.
+        // LE 1.14 writes the data inert; assert what a Markdown viewer shows.
         var markdown = Aetheus.Front.Tests.Shared.MarkdownExportText.AsRead(raw);
         Assert.Contains(handler.Requests, request => request.Url.Contains("errors?page=1&pageSize=200", StringComparison.Ordinal)
             && request.Url.Contains("sortBy=LastSeenAt&sortDescending=true", StringComparison.Ordinal));

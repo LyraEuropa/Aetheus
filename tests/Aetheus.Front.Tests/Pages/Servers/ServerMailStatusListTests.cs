@@ -33,7 +33,7 @@ public sealed class ServerMailStatusListTests : BunitContext
     {
         _handler = BunitTestHelper.RegisterServices(this);
         BunitTestHelper.UseImmediateDialogs(this);
-        _dialog = (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+        _dialog = (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
         StubDiagnostics(AllGreen);
     }
 
@@ -77,8 +77,8 @@ public sealed class ServerMailStatusListTests : BunitContext
     /// <summary>Opens the header's "..." menu of mail actions and returns its items.</summary>
     private IReadOnlyList<IElement> OpenMenu()
     {
-        Host.Find(".mail-actions-menu .omni-overflow-menu__trigger").Click();
-        return Host.FindAll(".omni-overflow-menu__popup .omni-menu__item");
+        Host.Find(".mail-actions-menu .lyra-overflow-menu__trigger").Click();
+        return Host.FindAll(".lyra-overflow-menu__popup .lyra-menu__item");
     }
 
     private void ChooseMenuItem(string key) =>
@@ -137,12 +137,12 @@ public sealed class ServerMailStatusListTests : BunitContext
         cut.WaitForAssertion(() => Assert.Equal(2, cut.FindComponents<MailStatusFix>().Count));
         var fixes = cut.FindComponents<MailStatusFix>();
         Assert.Equal(["spf:example.com", "dmarc:example.com"], fixes.Select(f => f.Instance.Item.Key).ToArray());
-        var spfCode = fixes[0].FindComponent<OmniCodeBlock>().Instance;
+        var spfCode = fixes[0].FindComponent<LyraCodeBlock>().Instance;
         Assert.Equal(("TXT example.com", "v=spf1 mx a ~all"), (spfCode.Title, spfCode.Code));
         Assert.Contains("MailFixTxt", fixes[0].Markup, StringComparison.Ordinal);
         Assert.Contains("MailFixWhatSpf", fixes[0].Markup, StringComparison.Ordinal);
         Assert.Contains("MailFixEffectSpf", fixes[0].Markup, StringComparison.Ordinal);
-        Assert.Equal("v=DMARC1; p=quarantine", fixes[1].FindComponent<OmniCodeBlock>().Instance.Code);
+        Assert.Equal("v=DMARC1; p=quarantine", fixes[1].FindComponent<LyraCodeBlock>().Instance.Code);
         Assert.Contains("MailFixEffectDmarc", fixes[1].Markup, StringComparison.Ordinal);
         // Each fix sits right under its own line.
         var lines = cut.FindAll(".mail-status-lines > *").ToList();
@@ -189,7 +189,7 @@ public sealed class ServerMailStatusListTests : BunitContext
         var cut = RenderList();
 
         cut.WaitForAssertion(() => Assert.Equal("hostname-dns", cut.FindComponent<MailStatusFix>().Instance.Item.Key));
-        Assert.Equal("A mail.example.com", cut.FindComponent<OmniCodeBlock>().Instance.Title);
+        Assert.Equal("A mail.example.com", cut.FindComponent<LyraCodeBlock>().Instance.Title);
     }
 
     [Fact]
@@ -247,8 +247,8 @@ public sealed class ServerMailStatusListTests : BunitContext
 
         cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll(".mail-status-all-green")));
         Assert.Empty(cut.FindComponents<MailStatusFix>());
-        var test = cut.FindComponents<OmniButton>().Single(b => b.Find("button").TextContent.Contains("MailSendTest", StringComparison.Ordinal));
-        Assert.Equal(OmniButtonVariant.Primary, test.Instance.Variant);
+        var test = cut.FindComponents<LyraButton>().Single(b => b.Find("button").TextContent.Contains("MailSendTest", StringComparison.Ordinal));
+        Assert.Equal(LyraButtonVariant.Primary, test.Instance.Variant);
     }
 
     [Fact]
@@ -489,7 +489,7 @@ public sealed class ServerMailStatusListTests : BunitContext
         _handler.SetJsonResponse(System.Net.Http.HttpMethod.Post, "api/servers/10/mail/action", new MailTaskQueuedDto { TaskId = 61 });
         var cut = RenderList();
         cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll(".mail-status-all-green")));
-        var services = cut.FindComponents<OmniSplitButton>().Single(b => b.Instance.MenuLabel == "MailServiceActions");
+        var services = cut.FindComponents<LyraSplitButton>().Single(b => b.Instance.MenuLabel == "MailServiceActions");
 
         services.Find("button").Click();
 
@@ -509,10 +509,10 @@ public sealed class ServerMailStatusListTests : BunitContext
         _handler.SetJsonResponse(System.Net.Http.HttpMethod.Post, "api/servers/10/mail/action", new MailTaskQueuedDto { TaskId = 62 });
         var cut = RenderList();
         cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll(".mail-status-all-green")));
-        var services = Assert.Single(cut.FindComponents<OmniSplitButton>());
+        var services = Assert.Single(cut.FindComponents<LyraSplitButton>());
 
-        await services.Find(".omni-split-button__toggle").ClickAsync(new());
-        var items = services.FindAll(".omni-split-button__menu .omni-menu__item");
+        await services.Find(".lyra-split-button__toggle").ClickAsync(new());
+        var items = services.FindAll(".lyra-split-button__menu .lyra-menu__item");
 
         // Restart, start, stop and reload, for Postfix then for Dovecot.
         Assert.Equal(8, items.Count);
@@ -544,7 +544,7 @@ public sealed class ServerMailStatusListTests : BunitContext
         // The menu is sent to the header outlet, not drawn in the card.
         Assert.Empty(cut.FindAll(".mail-status .mail-actions-menu"));
         Assert.Single(Host.FindAll("[data-outlet=\"mail-header-menu\"] .mail-actions-menu"));
-        var trigger = Host.Find(".mail-actions-menu .omni-overflow-menu__trigger");
+        var trigger = Host.Find(".mail-actions-menu .lyra-overflow-menu__trigger");
         Assert.Equal("MoreActions", trigger.GetAttribute("aria-label"));
         var items = OpenMenu().Select(i => i.TextContent.Trim()).ToList();
         Assert.Equal(["MailRestartOpenDkim", "MailRunServerCheck", "MailSendTest", "MailMeasureUsage"], items);
@@ -552,7 +552,7 @@ public sealed class ServerMailStatusListTests : BunitContext
         var tools = cut.Find(".mail-status-tools");
         foreach (var key in new[] { "MailRestartOpenDkim", "MailRunServerCheck", "MailSendTest", "MailMeasureUsage" })
             Assert.DoesNotContain(key, tools.TextContent, StringComparison.Ordinal);
-        Assert.Equal(["MailServiceActions"], cut.FindComponents<OmniSplitButton>().Select(b => b.Instance.MenuLabel).ToArray());
+        Assert.Equal(["MailServiceActions"], cut.FindComponents<LyraSplitButton>().Select(b => b.Instance.MenuLabel).ToArray());
     }
 
     [Fact]

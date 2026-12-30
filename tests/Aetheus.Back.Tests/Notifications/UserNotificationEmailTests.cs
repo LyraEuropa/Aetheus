@@ -241,4 +241,19 @@ public sealed class UserNotificationEmailTests : IDisposable
             Arg.Is<IReadOnlyList<NotificationEmail>>(emails => emails.Count == 3 && emails.Any(email => email.To == "alice@x.org")),
             Arg.Any<CancellationToken>());
     }
+
+    [Fact]
+    public async Task AdministratorEvent_WithItsMailWithheld_IsRecordedWithTheReason_AndNotMailed()
+    {
+        _db.Roles.Add(new Role { Id = 1, Name = "Admin" });
+        _db.UserRoles.Add(new UserRole { UserId = 1, RoleId = 1 });
+        await _db.SaveChangesAsync(Ct);
+
+        await _sut.RecordAdministratorEventAsync("alert.triggered", "Container risk", "{}", Ct, "Withheld.");
+
+        var row = await _db.NotificationDeliveries.SingleAsync(Ct);
+        Assert.Equal(NotificationDeliveryStatus.NotConfigured, row.Status);
+        Assert.Equal("Withheld.", row.ErrorMessage);
+        Assert.Empty(_emailer.ReceivedCalls());
+    }
 }

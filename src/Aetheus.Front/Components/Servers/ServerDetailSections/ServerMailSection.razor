@@ -1,6 +1,6 @@
 @* SPDX-License-Identifier: EUPL-1.2 *@
 
-<OmniStack>
+<LyraStack>
 @* Reinstallation is offered whenever the host has a mail stack. *@
 <AgentOfflineNotice Server="@Server" />
 
@@ -24,10 +24,10 @@
 else if (_countsFailed)
 {
     @* SITE-FUNC-METRICS-001: a failed read is said, not shown as a load that never ends. *@
-    <OmniAlert Severity="OmniSeverity.Danger" Class="mail-counts-failed">
+    <LyraAlert Severity="LyraSeverity.Danger" Class="mail-counts-failed">
         @L["LoadFailed"]
-        <OmniButton Variant="OmniButtonVariant.Secondary" OnClick="@ReadCountsAsync"><Icon><OmniIcon Name="OmniIconName.Refresh" /></Icon><ChildContent><span>@L["Retry"]</span></ChildContent></OmniButton>
-    </OmniAlert>
+        <LyraButton Variant="LyraButtonVariant.Secondary" OnClick="@ReadCountsAsync"><Icon><LyraIcon Name="LyraIconName.Refresh" /></Icon><ChildContent><span>@L["Retry"]</span></ChildContent></LyraButton>
+    </LyraAlert>
 }
 else if (!_countsRead)
 {
@@ -48,178 +48,178 @@ else
     <UrlSyncedTabs Slugs="@TabSlugs" Change="@OnTabChanged">
         <Tabs>
             @* --- Accounts tab --- *@
-            <OmniTabsItem Key="accounts" Title="@L["MailAccounts"]"><Icon><OmniIcon Name="@MaterialIconMap.Resolve(("people"))" /></Icon><ChildContent>
-                <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Small" Align="OmniAlignment.Center" Class="omni-u-mb-sm">
-                    <CountBadge Value="@_accountCount" Variant="OmniTone.Accent" />
+            <LyraTabsItem Key="accounts" Title="@L["MailAccounts"]"><Icon><LyraIcon Name="@MaterialIconMap.Resolve(("people"))" /></Icon><ChildContent>
+                <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.Small" Align="LyraAlignment.Center" Class="lyra-u-mb-sm">
+                    <CountBadge Value="@_accountCount" Variant="LyraTone.Accent" />
                     <div class="blade-content-spacer"></div>
                     @* Recette R3-49: Add is the one visible action; "Client mail" (R1-17), "Purger" and, for an administrator, the administrator access (R1-41) sit in the menu next to it. *@
-                    <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@OpenAddAccountDialogAsync" Disabled="@AgentOffline" title="@L["AddAccount"]"><Icon><OmniIcon Name="OmniIconName.UserPlus" /></Icon><ChildContent><span>@L["Add"]</span></ChildContent></OmniButton>
+                    <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@OpenAddAccountDialogAsync" Disabled="@AgentOffline" title="@L["AddAccount"]"><Icon><LyraIcon Name="LyraIconName.UserPlus" /></Icon><ChildContent><span>@L["Add"]</span></ChildContent></LyraButton>
                     <ServerMailAccountsMenu ServerId="@ServerId" CanManage="@CanManageTasks" Follower="@_follower" OnAccountsChanged="@ReloadDataAsync" />
-                </OmniStack>
+                </LyraStack>
                 <AetheusDataGrid FullHeight="true" @ref="_accountsGrid" Data="@_accounts" Count="@_accountCount"
                     TItem="MailAccountDto" RowClick="@OpenMailboxFromRow" IsLoading="@_accountsLoading" LoadData="@LoadAccountsAsync" ExportRead="@ReadAccountsExportAsync" ExportName="@L["MailAccounts"]"
-                    PageSize="25" Density="OmniDensity.Compact" AllowSorting="true" EmptyText="@L["NoRecords"]"
+                    PageSize="25" Density="LyraDensity.Compact" AllowSorting="true" EmptyText="@L["NoRecords"]"
                     Virtualize="@AetheusGrid.RemoteVirtualization"
-                    VirtualData="@(() => new OmniDataGridResult<MailAccountDto>(_accounts, _accountCount))">
+                    VirtualData="@(() => new LyraDataGridResult<MailAccountDto>(_accounts, _accountCount))">
                     <Columns>
-                        <OmniDataGridColumn Frozen="true" TItem="MailAccountDto" Property="Email" Title="@L["Email"]" Filterable="true" />
-                        <OmniDataGridColumn TItem="MailAccountDto" Title="@L["Quota"]" Width="200px" Filterable="false" >
+                        <LyraDataGridColumn Frozen="true" TItem="MailAccountDto" Property="Email" Title="@L["Email"]" Filterable="true" />
+                        <LyraDataGridColumn TItem="MailAccountDto" Title="@L["Quota"]" Width="200px" Filterable="false" >
                             <Template Context="a">
-                                <OmniStack Gap="OmniSpacing.XSmall">
-                                    <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="omni-u-m-0">@QuotaText(a)</OmniText>
+                                <LyraStack Gap="LyraSpacing.XSmall">
+                                    <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted" Class="lyra-u-m-0">@QuotaText(a)</LyraText>
                                     @if (a.QuotaMb > 0)
                                     {
-                                        <OmniProgressBar Value="@UsagePercent(a)" ShowValue="false" Class="h-progress-thin"
+                                        <LyraProgressBar Value="@UsagePercent(a)" ShowValue="false" Class="h-progress-thin"
                                             Tone="@QuotaStyle(a)" />
                                     }
-                                </OmniStack>
+                                </LyraStack>
                             </Template>
-                        </OmniDataGridColumn>
-                        <OmniDataGridColumn TItem="MailAccountDto" Title="@L["Status"]" Width="200px" Sortable="false">
+                        </LyraDataGridColumn>
+                        <LyraDataGridColumn TItem="MailAccountDto" Title="@L["Status"]" Width="200px" Sortable="false">
                             <Template Context="a">
                                 <MailRecordBadges IsActive="@a.IsActive" Source="@a.Source" MissingSince="@a.MissingSince" />
                             </Template>
-                        </OmniDataGridColumn>
-                        <OmniDataGridColumn TItem="MailAccountDto" Property="CreatedAt" Title="@L["Created"]" Width="140px" Filterable="true" >
+                        </LyraDataGridColumn>
+                        <LyraDataGridColumn TItem="MailAccountDto" Property="CreatedAt" Title="@L["Created"]" Width="140px" Filterable="true" >
                             <Template Context="a">
-                                <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-m-0">@a.CreatedAt.ToString("d")</OmniText>
+                                <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-m-0">@a.CreatedAt.ToString("d")</LyraText>
                             </Template>
-                        </OmniDataGridColumn>
-                        <OmniDataGridColumn TItem="MailAccountDto" Title="@L["Actions"]" Width="120px" Sortable="false">
+                        </LyraDataGridColumn>
+                        <LyraDataGridColumn TItem="MailAccountDto" Title="@L["Actions"]" Width="120px" Sortable="false">
                             <Template Context="a">
                                 @* Recette R1-17: the integrated mailbox of the account. *@
                                 @* Recette R3-51: the mailbox is the main action of the row (blue, user-chosen exception), a click on the row opens it. *@
-                                <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.XSmall" @onclick:stopPropagation="true" @onkeydown:stopPropagation="true">
-                                    <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@(() => OpenMailbox(a))" Disabled="@(!a.IsActive || a.MissingSince is not null)" title="@L["MailboxOpen"]" Label="@L["MailboxOpen"]"><Icon><OmniIcon Name="@MaterialIconMap.Resolve("inbox")" /></Icon></OmniButton>
-                                    <OmniOverflowMenu Label="@L["MoreActions"]">
+                                <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.XSmall" @onclick:stopPropagation="true" @onkeydown:stopPropagation="true">
+                                    <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@(() => OpenMailbox(a))" Disabled="@(!a.IsActive || a.MissingSince is not null)" title="@L["MailboxOpen"]" Label="@L["MailboxOpen"]"><Icon><LyraIcon Name="@MaterialIconMap.Resolve("inbox")" /></Icon></LyraButton>
+                                    <LyraOverflowMenu Label="@L["MoreActions"]">
                                         @* The password of the account, typed or generated into a vault (an application's SMTP sender). *@
-                                        <OmniMenuItem Disabled="@(AgentOffline || a.MissingSince is not null)" OnClick="@(() => ChangeAccountPasswordAsync(a))"><Icon><OmniIcon Name="OmniIconName.LockKey" /></Icon><ChildContent>@L["ChangePassword"]</ChildContent></OmniMenuItem>
+                                        <LyraMenuItem Disabled="@(AgentOffline || a.MissingSince is not null)" OnClick="@(() => ChangeAccountPasswordAsync(a))"><Icon><LyraIcon Name="LyraIconName.LockKey" /></Icon><ChildContent>@L["ChangePassword"]</ChildContent></LyraMenuItem>
                                         @* Recette R-33: whether Dovecot accepts the value the application reads from its vault (helper version 7). *@
-                                        <OmniMenuItem Disabled="@(AgentOffline || a.MissingSince is not null || Mail.HelperVersion < MailVaultPasswordTestDialog.MinimumHelperVersion)" OnClick="@(() => TestVaultPasswordAsync(a))" Class="mail-vault-password-test"><Icon><OmniIcon Name="OmniIconName.ShieldCheck" /></Icon><ChildContent>@L["MailVaultPasswordTest"]</ChildContent></OmniMenuItem>
-                                        <OmniMenuItem Tone="OmniTone.Danger" Disabled="@AgentOffline" OnClick="@(() => ShowConfirm(L["DeleteAccount"], string.Format(L["ConfirmDeleteMailAccount"], a.Email),
-                                                () => DeleteAccountAsync(a)))"><Icon><OmniIcon Name="OmniIconName.Delete" /></Icon><ChildContent>@L["Delete"]</ChildContent></OmniMenuItem>
-                                    </OmniOverflowMenu>
-                                </OmniStack>
+                                        <LyraMenuItem Disabled="@(AgentOffline || a.MissingSince is not null || Mail.HelperVersion < MailVaultPasswordTestDialog.MinimumHelperVersion)" OnClick="@(() => TestVaultPasswordAsync(a))" Class="mail-vault-password-test"><Icon><LyraIcon Name="LyraIconName.ShieldCheck" /></Icon><ChildContent>@L["MailVaultPasswordTest"]</ChildContent></LyraMenuItem>
+                                        <LyraMenuItem Tone="LyraTone.Danger" Disabled="@AgentOffline" OnClick="@(() => ShowConfirm(L["DeleteAccount"], string.Format(L["ConfirmDeleteMailAccount"], a.Email),
+                                                () => DeleteAccountAsync(a)))"><Icon><LyraIcon Name="LyraIconName.Delete" /></Icon><ChildContent>@L["Delete"]</ChildContent></LyraMenuItem>
+                                    </LyraOverflowMenu>
+                                </LyraStack>
                             </Template>
-                        </OmniDataGridColumn>
+                        </LyraDataGridColumn>
                     </Columns>
                 </AetheusDataGrid>
-            </ChildContent></OmniTabsItem>
+            </ChildContent></LyraTabsItem>
 
             @* --- Domains tab --- *@
-            <OmniTabsItem Key="domains" Title="@L["MailDomains"]"><Icon><OmniIcon Name="@MaterialIconMap.Resolve(("dns"))" /></Icon><ChildContent>
-                <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Small" Align="OmniAlignment.Center" Class="omni-u-mb-sm">
-                    <CountBadge Value="@_domainCount" Variant="OmniTone.Accent" />
+            <LyraTabsItem Key="domains" Title="@L["MailDomains"]"><Icon><LyraIcon Name="@MaterialIconMap.Resolve(("dns"))" /></Icon><ChildContent>
+                <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.Small" Align="LyraAlignment.Center" Class="lyra-u-mb-sm">
+                    <CountBadge Value="@_domainCount" Variant="LyraTone.Accent" />
                     <div class="blade-content-spacer"></div>
-                    <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@OpenAddDomainDialogAsync" Disabled="@AgentOffline" title="@L["AddDomain"]"><Icon><OmniIcon Name="OmniIconName.Add" /></Icon><ChildContent><span>@L["Add"]</span></ChildContent></OmniButton>
-                </OmniStack>
+                    <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@OpenAddDomainDialogAsync" Disabled="@AgentOffline" title="@L["AddDomain"]"><Icon><LyraIcon Name="LyraIconName.Add" /></Icon><ChildContent><span>@L["Add"]</span></ChildContent></LyraButton>
+                </LyraStack>
                 <AetheusDataGrid FullHeight="true" @ref="_domainsGrid" Data="@_domains" Count="@_domainCount"
                     TItem="MailDomainDto" RowClick="@ShowDnsRecordsAsync" IsLoading="@_domainsLoading" LoadData="@LoadDomainsAsync" ExportRead="@ReadDomainsExportAsync" ExportName="@L["MailDomains"]"
-                    PageSize="25" Density="OmniDensity.Compact" AllowSorting="true" EmptyText="@L["NoMailDomains"]"
+                    PageSize="25" Density="LyraDensity.Compact" AllowSorting="true" EmptyText="@L["NoMailDomains"]"
                     Virtualize="@AetheusGrid.RemoteVirtualization"
-                    VirtualData="@(() => new OmniDataGridResult<MailDomainDto>(_domains, _domainCount))">
+                    VirtualData="@(() => new LyraDataGridResult<MailDomainDto>(_domains, _domainCount))">
                     <Columns>
-                        <OmniDataGridColumn Frozen="true" TItem="MailDomainDto" Property="Name" Title="@L["DomainName"]" Filterable="true" />
-                        <OmniDataGridColumn TItem="MailDomainDto" Property="DkimSelector" Title="DKIM" Width="120px" Filterable="true" >
+                        <LyraDataGridColumn Frozen="true" TItem="MailDomainDto" Property="Name" Title="@L["DomainName"]" Filterable="true" />
+                        <LyraDataGridColumn TItem="MailDomainDto" Property="DkimSelector" Title="DKIM" Width="120px" Filterable="true" >
                             <Template Context="d">
-                                <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-m-0">@d.DkimSelector</OmniText>
+                                <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-m-0">@d.DkimSelector</LyraText>
                             </Template>
-                        </OmniDataGridColumn>
-                        <OmniDataGridColumn TItem="MailDomainDto" Title="DNS" ExportValue="@DnsExport" Width="17rem" Filterable="false" >
+                        </LyraDataGridColumn>
+                        <LyraDataGridColumn TItem="MailDomainDto" Title="DNS" ExportValue="@DnsExport" Width="17rem" Filterable="false" >
                             <Template Context="d">
-                                <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.XSmall">
-                                    <OmniBadge Icon="@(BadgeIcon.ForState(d.HasSpf ? OmniTone.Success : OmniTone.Neutral))" Fill="OmniFill.Solid" Tone="@(d.HasSpf ? OmniTone.Success : OmniTone.Neutral)">SPF</OmniBadge>
-                                    <OmniBadge Icon="@(BadgeIcon.ForState(d.HasDkim ? OmniTone.Success : OmniTone.Neutral))" Fill="OmniFill.Solid" Tone="@(d.HasDkim ? OmniTone.Success : OmniTone.Neutral)">DKIM</OmniBadge>
-                                    <OmniBadge Icon="@(BadgeIcon.ForState(d.HasDmarc ? OmniTone.Success : OmniTone.Neutral))" Fill="OmniFill.Solid" Tone="@(d.HasDmarc ? OmniTone.Success : OmniTone.Neutral)">DMARC</OmniBadge>
-                                </OmniStack>
+                                <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.XSmall">
+                                    <LyraBadge Icon="@(BadgeIcon.ForState(d.HasSpf ? LyraTone.Success : LyraTone.Neutral))" Fill="LyraFill.Solid" Tone="@(d.HasSpf ? LyraTone.Success : LyraTone.Neutral)">SPF</LyraBadge>
+                                    <LyraBadge Icon="@(BadgeIcon.ForState(d.HasDkim ? LyraTone.Success : LyraTone.Neutral))" Fill="LyraFill.Solid" Tone="@(d.HasDkim ? LyraTone.Success : LyraTone.Neutral)">DKIM</LyraBadge>
+                                    <LyraBadge Icon="@(BadgeIcon.ForState(d.HasDmarc ? LyraTone.Success : LyraTone.Neutral))" Fill="LyraFill.Solid" Tone="@(d.HasDmarc ? LyraTone.Success : LyraTone.Neutral)">DMARC</LyraBadge>
+                                </LyraStack>
                             </Template>
-                        </OmniDataGridColumn>
-                        <OmniDataGridColumn TItem="MailDomainDto" Title="@L["Status"]" Width="200px" Sortable="false">
+                        </LyraDataGridColumn>
+                        <LyraDataGridColumn TItem="MailDomainDto" Title="@L["Status"]" Width="200px" Sortable="false">
                             <Template Context="d">
                                 <MailRecordBadges IsActive="@d.IsActive" Source="@d.Source" MissingSince="@d.MissingSince" />
                             </Template>
-                        </OmniDataGridColumn>
-                        <OmniDataGridColumn TItem="MailDomainDto" Title="@L["Actions"]" Width="200px" Sortable="false">
+                        </LyraDataGridColumn>
+                        <LyraDataGridColumn TItem="MailDomainDto" Title="@L["Actions"]" Width="200px" Sortable="false">
                             <Template Context="d">
                                 @* One visible action per row (the DNS records, also run by a click on the row), the others
                                    behind "…", the destructive one in Danger. *@
-                                <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.XSmall" Class="mail-domain-row-actions" @onclick:stopPropagation="true" @onkeydown:stopPropagation="true">
-                                    <OmniButton Variant="OmniButtonVariant.Secondary" OnClick="@(() => ShowDnsRecordsAsync(d))" title="@L["DnsRecords"]" Label="@L["DnsRecords"]"><Icon><OmniIcon Name="OmniIconName.Database" /></Icon></OmniButton>
-                                    <OmniOverflowMenu Label="@L["MoreActions"]">
-                                        <OmniMenuItem OnClick="@(() => VerifyDnsAsync(d))"><Icon><OmniIcon Name="OmniIconName.ShieldCheck" /></Icon><ChildContent>@L["MailVerifyDns"]</ChildContent></OmniMenuItem>
-                                        <OmniMenuItem Disabled="@AgentOffline" OnClick="@(() => ShowDkimRotation(d))"><Icon><OmniIcon Name="OmniIconName.Key" /></Icon><ChildContent>@L["RotateDkimKey"]</ChildContent></OmniMenuItem>
-                                        <OmniMenuItem Tone="OmniTone.Danger" Disabled="@AgentOffline" OnClick="@(() => ShowConfirm(L["DeleteDomain"], string.Format(L["ConfirmDeleteMailDomain"], d.Name),
-                                                () => DeleteDomainAsync(d)))"><Icon><OmniIcon Name="OmniIconName.Delete" /></Icon><ChildContent>@L["Delete"]</ChildContent></OmniMenuItem>
-                                    </OmniOverflowMenu>
-                                </OmniStack>
+                                <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.XSmall" Class="mail-domain-row-actions" @onclick:stopPropagation="true" @onkeydown:stopPropagation="true">
+                                    <LyraButton Variant="LyraButtonVariant.Secondary" OnClick="@(() => ShowDnsRecordsAsync(d))" title="@L["DnsRecords"]" Label="@L["DnsRecords"]"><Icon><LyraIcon Name="LyraIconName.Database" /></Icon></LyraButton>
+                                    <LyraOverflowMenu Label="@L["MoreActions"]">
+                                        <LyraMenuItem OnClick="@(() => VerifyDnsAsync(d))"><Icon><LyraIcon Name="LyraIconName.ShieldCheck" /></Icon><ChildContent>@L["MailVerifyDns"]</ChildContent></LyraMenuItem>
+                                        <LyraMenuItem Disabled="@AgentOffline" OnClick="@(() => ShowDkimRotation(d))"><Icon><LyraIcon Name="LyraIconName.Key" /></Icon><ChildContent>@L["RotateDkimKey"]</ChildContent></LyraMenuItem>
+                                        <LyraMenuItem Tone="LyraTone.Danger" Disabled="@AgentOffline" OnClick="@(() => ShowConfirm(L["DeleteDomain"], string.Format(L["ConfirmDeleteMailDomain"], d.Name),
+                                                () => DeleteDomainAsync(d)))"><Icon><LyraIcon Name="LyraIconName.Delete" /></Icon><ChildContent>@L["Delete"]</ChildContent></LyraMenuItem>
+                                    </LyraOverflowMenu>
+                                </LyraStack>
                             </Template>
-                        </OmniDataGridColumn>
+                        </LyraDataGridColumn>
                     </Columns>
                 </AetheusDataGrid>
-            </ChildContent></OmniTabsItem>
+            </ChildContent></LyraTabsItem>
 
             @* --- State tab (R1-29) --- *@
-            <OmniTabsItem Key="status" Title="@L["MailStatusTab"]"><Icon><OmniIcon Name="OmniIconName.ListChecks" /></Icon><ChildContent>
+            <LyraTabsItem Key="status" Title="@L["MailStatusTab"]"><Icon><LyraIcon Name="LyraIconName.ListChecks" /></Icon><ChildContent>
                 <ServerMailStatusList @ref="_statusList" ServerId="@ServerId" Mail="@Mail" CanManage="@CanManageTasks"
                     DefaultSender="@DefaultSender" OnUsageMeasured="@ReloadDataAsync" />
-            </ChildContent></OmniTabsItem>
+            </ChildContent></LyraTabsItem>
 
             @* --- Aliases tab --- *@
-            <OmniTabsItem Key="aliases" Title="@L["Aliases"]"><Icon><OmniIcon Name="@MaterialIconMap.Resolve(("alternate_email"))" /></Icon><ChildContent>
-                <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Small" Align="OmniAlignment.Center" Class="omni-u-mb-sm">
-                    <CountBadge Value="@_aliasCount" Variant="OmniTone.Accent" />
+            <LyraTabsItem Key="aliases" Title="@L["Aliases"]"><Icon><LyraIcon Name="@MaterialIconMap.Resolve(("alternate_email"))" /></Icon><ChildContent>
+                <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.Small" Align="LyraAlignment.Center" Class="lyra-u-mb-sm">
+                    <CountBadge Value="@_aliasCount" Variant="LyraTone.Accent" />
                     <div class="blade-content-spacer"></div>
-                    <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@OpenAddAliasDialogAsync" Disabled="@AgentOffline" title="@L["AddAlias"]"><Icon><OmniIcon Name="OmniIconName.Add" /></Icon><ChildContent><span>@L["Add"]</span></ChildContent></OmniButton>
-                </OmniStack>
+                    <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@OpenAddAliasDialogAsync" Disabled="@AgentOffline" title="@L["AddAlias"]"><Icon><LyraIcon Name="LyraIconName.Add" /></Icon><ChildContent><span>@L["Add"]</span></ChildContent></LyraButton>
+                </LyraStack>
                 <AetheusDataGrid FullHeight="true" @ref="_aliasesGrid" Data="@_aliases" Count="@_aliasCount"
                     TItem="MailAliasDto" IsLoading="@_aliasesLoading" LoadData="@LoadAliasesAsync" ExportRead="@ReadAliasesExportAsync" ExportName="@L["Aliases"]"
-                    PageSize="25" Density="OmniDensity.Compact" AllowSorting="true" EmptyText="@L["NoMailAliases"]"
+                    PageSize="25" Density="LyraDensity.Compact" AllowSorting="true" EmptyText="@L["NoMailAliases"]"
                     Virtualize="@AetheusGrid.RemoteVirtualization"
-                    VirtualData="@(() => new OmniDataGridResult<MailAliasDto>(_aliases, _aliasCount))">
+                    VirtualData="@(() => new LyraDataGridResult<MailAliasDto>(_aliases, _aliasCount))">
                         <Columns>
-                            <OmniDataGridColumn Frozen="true" TItem="MailAliasDto" Property="SourceEmail" Title="@L["Source"]" Width="250px" Filterable="true" />
-                            <OmniDataGridColumn TItem="MailAliasDto" Title="" Width="40px" Filterable="false" >
+                            <LyraDataGridColumn Frozen="true" TItem="MailAliasDto" Property="SourceEmail" Title="@L["Source"]" Width="250px" Filterable="true" />
+                            <LyraDataGridColumn TItem="MailAliasDto" Title="" Width="40px" Filterable="false" >
                                 <Template Context="a">
-                                    <OmniIcon Name="OmniIconName.ArrowRight" Class="icon-md-app" />
+                                    <LyraIcon Name="LyraIconName.ArrowRight" Class="icon-md-app" />
                                 </Template>
-                            </OmniDataGridColumn>
-                            <OmniDataGridColumn TItem="MailAliasDto" Property="DestinationEmail" Title="@L["Destination"]" Width="250px" Filterable="true" />
-                            <OmniDataGridColumn TItem="MailAliasDto" Title="@L["Status"]" Width="200px" Sortable="false">
+                            </LyraDataGridColumn>
+                            <LyraDataGridColumn TItem="MailAliasDto" Property="DestinationEmail" Title="@L["Destination"]" Width="250px" Filterable="true" />
+                            <LyraDataGridColumn TItem="MailAliasDto" Title="@L["Status"]" Width="200px" Sortable="false">
                                 <Template Context="a">
                                     <MailRecordBadges IsActive="@a.IsActive" Source="@a.Source" MissingSince="@a.MissingSince" />
                                 </Template>
-                            </OmniDataGridColumn>
-                            <OmniDataGridColumn TItem="MailAliasDto" Title="" Width="80px" TextAlign="OmniAlignment.End" Filterable="false" >
+                            </LyraDataGridColumn>
+                            <LyraDataGridColumn TItem="MailAliasDto" Title="" Width="80px" TextAlign="LyraAlignment.End" Filterable="false" >
                                 <Template Context="a">
-                                    <OmniButton Variant="OmniButtonVariant.Danger" Disabled="@AgentOffline" OnClick="@(() => ShowConfirm(L["DeleteAlias"], L["ConfirmDeleteAlias"],
-                                            () => DeleteAliasAsync(a)))" title="@L["Delete"]" Label="@L["Delete"]"><Icon><OmniIcon Name="OmniIconName.Delete" /></Icon></OmniButton>
+                                    <LyraButton Variant="LyraButtonVariant.Danger" Disabled="@AgentOffline" OnClick="@(() => ShowConfirm(L["DeleteAlias"], L["ConfirmDeleteAlias"],
+                                            () => DeleteAliasAsync(a)))" title="@L["Delete"]" Label="@L["Delete"]"><Icon><LyraIcon Name="LyraIconName.Delete" /></Icon></LyraButton>
                                 </Template>
-                            </OmniDataGridColumn>
+                            </LyraDataGridColumn>
                         </Columns>
                 </AetheusDataGrid>
-            </ChildContent></OmniTabsItem>
+            </ChildContent></LyraTabsItem>
 
             @* --- Spam filter tab --- *@
-            <OmniTabsItem Key="spam" Title="@L["MailSpamFilter"]"><Icon><OmniIcon Name="@MaterialIconMap.Resolve("shield")" /></Icon><ChildContent>
+            <LyraTabsItem Key="spam" Title="@L["MailSpamFilter"]"><Icon><LyraIcon Name="@MaterialIconMap.Resolve("shield")" /></Icon><ChildContent>
                 <ServerMailSpamTab Spam="@Mail.SpamFilter" ServerId="@ServerId" CanManage="@CanManageTasks" Follower="@_follower" />
-            </ChildContent></OmniTabsItem>
+            </ChildContent></LyraTabsItem>
 
             @* --- Queue tab --- *@
-            <OmniTabsItem Key="queue" Title="@L["MailQueue"]"><Icon><OmniIcon Name="@MaterialIconMap.Resolve("queue")" /></Icon><ChildContent>
+            <LyraTabsItem Key="queue" Title="@L["MailQueue"]"><Icon><LyraIcon Name="@MaterialIconMap.Resolve("queue")" /></Icon><ChildContent>
                 <ServerMailQueueTab @ref="_queueTab" ServerId="@ServerId" QueueSize="@Mail.QueueSize" CanManage="@CanManageTasks" Delivery="@Mail.Delivery" HostIpv4="@Server.IpAddress" HelperVersion="@Mail.HelperVersion" />
-            </ChildContent></OmniTabsItem>
+            </ChildContent></LyraTabsItem>
 
             @* --- Logs tab --- *@
-            <OmniTabsItem Key="logs" Title="@L["Logs"]"><Icon><OmniIcon Name="@MaterialIconMap.Resolve("article")" /></Icon><ChildContent>
+            <LyraTabsItem Key="logs" Title="@L["Logs"]"><Icon><LyraIcon Name="@MaterialIconMap.Resolve("article")" /></Icon><ChildContent>
                 <ServerMailLogsTab @ref="_logsTab" ServerId="@ServerId" />
-            </ChildContent></OmniTabsItem>
+            </ChildContent></LyraTabsItem>
 
             @* --- Relations tab --- *@
-            <OmniTabsItem Key="relations" Title="@L["Relations"]"><Icon><OmniIcon Name="@MaterialIconMap.Resolve(("link"))" /></Icon><ChildContent>
+            <LyraTabsItem Key="relations" Title="@L["Relations"]"><Icon><LyraIcon Name="@MaterialIconMap.Resolve(("link"))" /></Icon><ChildContent>
                 <ModuleLinksTab ServerId="ServerId" SourceType="ModuleLinkType.Mail" Resources="@MailResourceNames" />
-            </ChildContent></OmniTabsItem>
+            </ChildContent></LyraTabsItem>
         </Tabs>
     </UrlSyncedTabs>
 }
 }
-</OmniStack>
+</LyraStack>

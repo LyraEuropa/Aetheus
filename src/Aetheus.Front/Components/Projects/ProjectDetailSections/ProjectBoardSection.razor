@@ -6,17 +6,17 @@
 @if (_canWrite)
 {
     <SectionContent SectionName="@PageHeaderActions.SectionName">
-        <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@OpenCreateAsync" Label="@L["Create"]" title="@L["Create"]"><Icon><OmniIcon Name="OmniIconName.Add" /></Icon><ChildContent><span>@L["Create"]</span></ChildContent></OmniButton>
+        <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@OpenCreateAsync" Label="@L["Create"]" title="@L["Create"]"><Icon><LyraIcon Name="LyraIconName.Add" /></Icon><ChildContent><span>@L["Create"]</span></ChildContent></LyraButton>
     </SectionContent>
 }
 
-<OmniStack Orientation="OmniOrientation.Horizontal" Wrap="true" Align="OmniAlignment.Center" Class="omni-u-mb-md" Gap="OmniSpacing.Medium">
+<LyraStack Orientation="LyraOrientation.Horizontal" Wrap="true" Align="LyraAlignment.Center" Class="lyra-u-mb-md" Gap="LyraSpacing.Medium">
     @* The breadcrumb leaf already reads "Board" - no need to repeat it as a section title. *@
-    <OmniDropDown aria-label="@L["Assignee"]" TValue="string" Options="@(Assignees.ToOptions(item => (string)item, item => item))" @bind-Value="_assigneeFilter" AllowEmpty="true"
+    <LyraDropDown aria-label="@L["Assignee"]" TValue="string" Options="@(Assignees.ToOptions(item => (string)item, item => item))" @bind-Value="_assigneeFilter" AllowEmpty="true"
         Placeholder="@L["Assignee"]" @bind-Value:after="StateHasChanged" Class="kanban-filter" />
-    <OmniDropDown aria-label="@L["Tags"]" TValue="string" Options="@(Tags.ToOptions(item => (string)item, item => item))" @bind-Value="_tagFilter" AllowEmpty="true"
+    <LyraDropDown aria-label="@L["Tags"]" TValue="string" Options="@(Tags.ToOptions(item => (string)item, item => item))" @bind-Value="_tagFilter" AllowEmpty="true"
         Placeholder="@L["Tags"]" @bind-Value:after="StateHasChanged" Class="kanban-filter" />
-</OmniStack>
+</LyraStack>
 
 @if (_loading)
 {
@@ -31,7 +31,7 @@ else
             <div class="kanban-column">
                 <div class="kanban-column-header">
                     <span>@L.Localize(columnStatus)</span>
-                    <CountBadge Value="@ColumnItems(columnStatus).Count()" Variant="OmniTone.Neutral" />
+                    <CountBadge Value="@ColumnItems(columnStatus).Count()" Variant="LyraTone.Neutral" />
                 </div>
                 <div class="kanban-column-drop @(_dropTarget == columnStatus ? "kanban-drop-active" : "")"
                      @ondragover:preventDefault="true"
@@ -45,24 +45,24 @@ else
                              @ondragstart="@(() => OnDragStart(card))"
                              @ondragend="@OnDragEnd"
                              @onclick="@(() => OpenEditAsync(card))">
-                        <OmniCard Class="@($"kanban-card {(_dragged?.Id == card.Id ? "kanban-card-dragging" : "")}")">
+                        <LyraCard Class="@($"kanban-card {(_dragged?.Id == card.Id ? "kanban-card-dragging" : "")}")">
                             <div class="kanban-card-title">@card.Title</div>
                             <div class="kanban-card-meta">
-                                <OmniBadge Icon="@(BadgeIcon.For(TypeBadge(card.Type)))" Fill="OmniFill.Solid" Tone="@TypeBadge(card.Type)">@L.Localize(card.Type)</OmniBadge>
+                                <LyraBadge Icon="@(BadgeIcon.For(TypeBadge(card.Type)))" Fill="LyraFill.Solid" Tone="@TypeBadge(card.Type)">@L.Localize(card.Type)</LyraBadge>
                                 @if (!string.IsNullOrEmpty(card.AssigneeName))
                                 {
-                                    <OmniBadge Icon="@(BadgeIcon.Of(OmniIconName.User))" Fill="OmniFill.Solid" Tone="OmniTone.Neutral">@card.AssigneeName</OmniBadge>
+                                    <LyraBadge Icon="@(BadgeIcon.Of(LyraIconName.User))" Fill="LyraFill.Solid" Tone="LyraTone.Neutral">@card.AssigneeName</LyraBadge>
                                 }
                                 @foreach (var tag in card.Tags)
                                 {
-                                    <OmniBadge Icon="@(BadgeIcon.For(OmniTone.Neutral))" Fill="OmniFill.Solid" Tone="OmniTone.Neutral">@tag</OmniBadge>
+                                    <LyraBadge Icon="@(BadgeIcon.For(LyraTone.Neutral))" Fill="LyraFill.Solid" Tone="LyraTone.Neutral">@tag</LyraBadge>
                                 }
                                 @if (_canWrite)
                                 {
-                                    <span @onclick:stopPropagation="true"><OmniButton Variant="OmniButtonVariant.Danger" OnClick="@(() => DeleteAsync(card))" title="@L["Delete"]" Label="@L["Delete"]"><Icon><OmniIcon Name="OmniIconName.Delete" /></Icon></OmniButton></span>
+                                    <span @onclick:stopPropagation="true"><LyraButton Variant="LyraButtonVariant.Danger" OnClick="@(() => DeleteAsync(card))" title="@L["Delete"]" Label="@L["Delete"]"><Icon><LyraIcon Name="LyraIconName.Delete" /></Icon></LyraButton></span>
                                 }
                             </div>
-                        </OmniCard>
+                        </LyraCard>
                         </div>
                     }
                 </div>

@@ -275,6 +275,20 @@ public class DockerControllerTests
         await _service.DidNotReceiveWithAnyArgs().GetContainerEnvVarsAsync(default, default!, TestContext.Current.CancellationToken);
     }
 
+    // A1206-2: an inspection and a resolved Compose file print the same environment.
+    [Fact]
+    public async Task InspectAndComposeFile_WithServerReadButWithoutTheEnvPermission_AreForbiddenAndQueueNothing()
+    {
+        _authz.HasPermissionAsync(Arg.Any<ClaimsPrincipal>(), PermissionKeys.ServerDockerContainerEnvView, 1, Arg.Any<CancellationToken>())
+            .Returns(false);
+
+        Assert.IsType<ForbidResult>(await _sut.InspectContainer(1, "abc123def456", TestContext.Current.CancellationToken));
+        Assert.IsType<ForbidResult>(await _sut.GetComposeFile(1, "monitoring", TestContext.Current.CancellationToken));
+
+        await _service.DidNotReceiveWithAnyArgs().InspectContainerAsync(default, default!, TestContext.Current.CancellationToken);
+        await _service.DidNotReceiveWithAnyArgs().GetComposeFileAsync(default, default!, TestContext.Current.CancellationToken);
+    }
+
     [Fact]
     public async Task ListContainerFiles_ReturnsOk()
     {

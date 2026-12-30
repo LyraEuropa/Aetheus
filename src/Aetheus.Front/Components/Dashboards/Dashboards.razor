@@ -4,15 +4,15 @@
 
 <PageTitle>@L["Dashboards"] - Aetheus</PageTitle>
 
-<OmniPageHeader Title="@L["Dashboards"]" Subtitle="@Breadcrumb.Subtitle()">
-    <Icon><OmniIcon Name="@MaterialIconMap.Resolve("space_dashboard")" /></Icon>
+<LyraPageHeader Title="@L["Dashboards"]" Subtitle="@Breadcrumb.Subtitle()">
+    <Icon><LyraIcon Name="@MaterialIconMap.Resolve("space_dashboard")" /></Icon>
     <Badges>
         <HelpLink PageKey="dashboards" />
     </Badges>
     <ActionsContent>
-        <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@CreateDashboard" Label="@L["Create"]" title="@L["Create"]"><Icon><OmniIcon Name="OmniIconName.Add" /></Icon><ChildContent><span>@L["Create"]</span></ChildContent></OmniButton>
+        <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@CreateDashboard" Label="@L["Create"]" title="@L["Create"]"><Icon><LyraIcon Name="LyraIconName.Add" /></Icon><ChildContent><span>@L["Create"]</span></ChildContent></LyraButton>
     </ActionsContent>
-</OmniPageHeader>
+</LyraPageHeader>
 
 @if (_loading)
 {
@@ -23,38 +23,38 @@ else if (_dashboards.Count == 0)
     @* B-bis: no blue Info banner - use the shared empty state with a create action. *@
     <EmptyState Icon="dashboard" Title="@L["NoRecords"]">
         <ActionContent>
-            <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@CreateDashboard" Label="@L["Create"]" title="@L["Create"]"><Icon><OmniIcon Name="OmniIconName.Add" /></Icon><ChildContent><span>@L["Create"]</span></ChildContent></OmniButton>
+            <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@CreateDashboard" Label="@L["Create"]" title="@L["Create"]"><Icon><LyraIcon Name="LyraIconName.Add" /></Icon><ChildContent><span>@L["Create"]</span></ChildContent></LyraButton>
         </ActionContent>
     </EmptyState>
 }
 else
 {
-    @* R-3: the dashboards are OE cards of one OmniTileGrid (same width, same height). *@
-    <OmniTileGrid Columns="3" Gap="OmniSpacing.Large">
+    @* R-3: the dashboards are LE cards of one LyraTileGrid (same width, same height). *@
+    <LyraTileGrid Columns="3" Gap="LyraSpacing.Large">
         @foreach (var dashboard in _dashboards)
         {
-                <OmniCard Class="omni-u-p-lg">
-                    <OmniStack Orientation="OmniOrientation.Horizontal" Align="OmniAlignment.Center" Justify="OmniJustification.Between" Gap="OmniSpacing.Large">
-                        <OmniHeading Level="OmniHeadingLevel.H5">@dashboard.Name</OmniHeading>
+                <LyraCard Class="lyra-u-p-lg">
+                    <LyraStack Orientation="LyraOrientation.Horizontal" Align="LyraAlignment.Center" Justify="LyraJustification.Between" Gap="LyraSpacing.Large">
+                        <LyraHeading Level="LyraHeadingLevel.H5">@dashboard.Name</LyraHeading>
                         @if (dashboard.IsDefault)
                         {
-                            <OmniBadge Icon="@(BadgeIcon.Of(OmniIconName.Star))" Fill="OmniFill.Solid" Tone="OmniTone.Success">@L["IsDefault"]</OmniBadge>
+                            <LyraBadge Icon="@(BadgeIcon.Of(LyraIconName.Star))" Fill="LyraFill.Solid" Tone="LyraTone.Success">@L["IsDefault"]</LyraBadge>
                         }
-                    </OmniStack>
-                    <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-mt-sm">
+                    </LyraStack>
+                    <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-mt-sm">
                         @dashboard.Widgets.Count @L["Widgets"]
-                    </OmniText>
-                    <OmniText Element="OmniTextElement.Caption" Tone="OmniTextTone.Muted" Class="omni-u-mt-xs">
+                    </LyraText>
+                    <LyraText Element="LyraTextElement.Caption" Tone="LyraTextTone.Muted" Class="lyra-u-mt-xs">
                         @dashboard.CreatedAt.ToString("g")
-                    </OmniText>
+                    </LyraText>
                     @* STD-BTN detection 11: Edit visible, the other actions in the menu. *@
-                    <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Small" Align="OmniAlignment.Center" Class="omni-u-mt-md">
-                        <OmniButton Variant="OmniButtonVariant.Secondary" OnClick="@(() => EditDashboard(dashboard))"><Icon><OmniIcon Name="OmniIconName.Edit" /></Icon><ChildContent><span>@L["Edit"]</span></ChildContent></OmniButton>
-                        <OmniOverflowMenu Label="@L["MoreActions"]">
-                            <OmniMenuItem Tone="OmniTone.Danger" OnClick="@(() => DeleteDashboard(dashboard.Id))"><Icon><OmniIcon Name="OmniIconName.Delete" /></Icon><ChildContent>@L["Delete"]</ChildContent></OmniMenuItem>
-                        </OmniOverflowMenu>
-                    </OmniStack>
-                </OmniCard>
+                    <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.Small" Align="LyraAlignment.Center" Class="lyra-u-mt-md">
+                        <LyraButton Variant="LyraButtonVariant.Secondary" OnClick="@(() => EditDashboard(dashboard))"><Icon><LyraIcon Name="LyraIconName.Edit" /></Icon><ChildContent><span>@L["Edit"]</span></ChildContent></LyraButton>
+                        <LyraOverflowMenu Label="@L["MoreActions"]">
+                            <LyraMenuItem Tone="LyraTone.Danger" OnClick="@(() => DeleteDashboard(dashboard.Id))"><Icon><LyraIcon Name="LyraIconName.Delete" /></Icon><ChildContent>@L["Delete"]</ChildContent></LyraMenuItem>
+                        </LyraOverflowMenu>
+                    </LyraStack>
+                </LyraCard>
         }
-    </OmniTileGrid>
+    </LyraTileGrid>
 }

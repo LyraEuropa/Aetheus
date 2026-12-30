@@ -36,9 +36,8 @@ public class AgentPoolService(
 
     public async Task<AgentPoolDto> CreatePoolAsync(CreateAgentPoolRequest request, CancellationToken ct = default)
     {
-        var organizationId = request.OrganizationId
-            ?? await repo.GetDefaultOrganizationIdAsync(ct).ConfigureAwait(false)
-            ?? throw new BadRequestException("No organization exists yet: create one before an agent pool.");
+        // The controller resolved it (ORG25-2); no organization is ever picked here.
+        var organizationId = request.OrganizationId ?? throw ResourceAuthorizationServiceExtensions.OrganizationRequired();
         await EnsureValidAsync(request, organizationId, exceptPoolId: null, ct).ConfigureAwait(false);
 
         var pool = new AgentPool

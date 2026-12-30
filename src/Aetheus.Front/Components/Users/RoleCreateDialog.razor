@@ -1,26 +1,26 @@
 @* SPDX-License-Identifier: EUPL-1.2 *@
 
 <EditForm Model="_model" OnValidSubmit="OnSubmit">
-    <OmniDataAnnotationsValidator Localizer="@L" />
-    <OmniStack Gap="OmniSpacing.Large">
-        <OmniStack Gap="OmniSpacing.Small">
-            <OmniFormField For="oe-pages-users-rolecreatedialog-1"><LabelContent>@L["Name"]</LabelContent><ChildContent>
-                <OmniTextBox @bind-Value="_model.Name" maxlength="50" aria-label="@L["Name"]" Id="oe-pages-users-rolecreatedialog-1" />
+    <LyraDataAnnotationsValidator Localizer="@L" />
+    <LyraStack Gap="LyraSpacing.Large">
+        <LyraStack Gap="LyraSpacing.Small">
+            <LyraFormField For="oe-pages-users-rolecreatedialog-1"><LabelContent>@L["Name"]</LabelContent><ChildContent>
+                <LyraTextBox @bind-Value="_model.Name" maxlength="50" aria-label="@L["Name"]" Id="oe-pages-users-rolecreatedialog-1" />
                 <ValidationMessage For="@(() => _model.Name)" />
-            </ChildContent></OmniFormField>
-            <OmniFormField For="oe-pages-users-rolecreatedialog-2"><LabelContent>@L["Description"]</LabelContent><ChildContent>
-                <OmniTextArea @bind-Value="_model.Description" MaxLength="200" Rows="3" aria-label="@L["Description"]" Id="oe-pages-users-rolecreatedialog-2" />
-            </ChildContent></OmniFormField>
-        </OmniStack>
+            </ChildContent></LyraFormField>
+            <LyraFormField For="oe-pages-users-rolecreatedialog-2"><LabelContent>@L["Description"]</LabelContent><ChildContent>
+                <LyraTextArea @bind-Value="_model.Description" MaxLength="200" Rows="3" aria-label="@L["Description"]" Id="oe-pages-users-rolecreatedialog-2" />
+            </ChildContent></LyraFormField>
+        </LyraStack>
 
         @if (!string.IsNullOrEmpty(_error))
         {
-            <OmniAlert Severity="OmniSeverity.Danger"><Icon><OmniIcon Name="OmniIconName.Error" /></Icon><ChildContent>@_error</ChildContent></OmniAlert>
+            <LyraAlert Severity="LyraSeverity.Danger"><Icon><LyraIcon Name="LyraIconName.Error" /></Icon><ChildContent>@_error</ChildContent></LyraAlert>
         }
 
-        <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Small" Justify="OmniJustification.End" Class="omni-u-mt-sm">
-            <OmniButton Variant="OmniButtonVariant.Primary" ButtonType="OmniButtonType.Submit" Class="@(_saving ? "btn-busy" : null)" Busy="@(_saving)"><Icon><OmniIcon Name="OmniIconName.Add" /></Icon><ChildContent><span>@L["Create"]</span></ChildContent></OmniButton>
-            <OmniButton Variant="OmniButtonVariant.Secondary" OnClick="@Cancel"><Icon><OmniIcon Name="OmniIconName.Close" /></Icon><ChildContent><span>@L["GoBack"]</span></ChildContent></OmniButton>
-        </OmniStack>
-    </OmniStack>
+        <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.Small" Justify="LyraJustification.End" Class="lyra-u-mt-sm">
+            <LyraButton Variant="LyraButtonVariant.Primary" ButtonType="LyraButtonType.Submit" Class="@(_saving ? "btn-busy" : null)" Busy="@(_saving)"><Icon><LyraIcon Name="LyraIconName.Add" /></Icon><ChildContent><span>@L["Create"]</span></ChildContent></LyraButton>
+            <LyraButton Variant="LyraButtonVariant.Secondary" OnClick="@Cancel"><Icon><LyraIcon Name="LyraIconName.Close" /></Icon><ChildContent><span>@L["GoBack"]</span></ChildContent></LyraButton>
+        </LyraStack>
+    </LyraStack>
 </EditForm>

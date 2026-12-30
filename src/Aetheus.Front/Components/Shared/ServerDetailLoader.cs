@@ -354,6 +354,13 @@ public sealed class ServerDetailLoader : IAsyncDisposable
                 // until a full reload even after a re-install with --enable-package-manage flipped it on.
                 DockerAvailable = h.DockerAvailable,
                 PackageManagementAvailable = capabilities.PackageManagement,
+                PatchManagementAvailable = capabilities.PatchManagement,
+                FirewallManagementAvailable = capabilities.FirewallManagement,
+                TeamspeakSetupAvailable = capabilities.TeamspeakSetup,
+                // ORG25-6: the grants the agent announces. A page loaded before an install or a reinstall gave one kept
+                // saying it was missing until a full reload. A beat without a list announces none, as the back stores it
+                // (ServerHeartbeatCapabilityProjector): the page never offers what the server would refuse.
+                AgentCapabilities = h.AgentCapabilities ?? [],
                 MailSetupAvailable = capabilities.MailSetup,
                 DeploymentTargetAvailable = capabilities.DeploymentTarget,
                 InsecureTls = h.InsecureTls,
@@ -425,9 +432,9 @@ public sealed class ServerDetailLoader : IAsyncDisposable
                 OnChanged?.Invoke();
             }
         }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        catch (Exception ex) when (ct.IsCancellationRequested && ExpectedFailures.IsRealtime(ex))
         {
-            // Navigation cancelled a best-effort connection attempt.
+            // Navigation cancelled a best-effort connection attempt (SignalR may report it as failed transports).
             _logger.LogCancelled("ServerDetailLoader.StartHubAsync");
         }
         catch (Exception ex)
@@ -465,7 +472,8 @@ public sealed class ServerDetailLoader : IAsyncDisposable
         catch (Exception ex) { _logger.LogDebug(ex, "[ServerDetailLoader] hub dispose failed"); }
     }
 
-    internal static (bool? PackageManagement, bool MailSetup, bool? DeploymentTarget)
+    internal static (bool? PackageManagement, bool MailSetup, bool? DeploymentTarget,
+            bool? PatchManagement, bool? FirewallManagement, bool TeamspeakSetup)
         ResolveSudoersCapabilities(ServerDetailDto server, ServerHeartbeatDto heartbeat)
     {
         var authoritative = heartbeat.SudoersInventoryAvailable == true
@@ -473,8 +481,12 @@ public sealed class ServerDetailLoader : IAsyncDisposable
         return authoritative
             ? (heartbeat.SudoersHashes.ContainsKey("aetheus-package"),
                 heartbeat.SudoersHashes.ContainsKey("aetheus-mail"),
-                heartbeat.SudoersHashes.ContainsKey("aetheus-deploy"))
-            : (server.PackageManagementAvailable, server.MailSetupAvailable, server.DeploymentTargetAvailable);
+                heartbeat.SudoersHashes.ContainsKey("aetheus-deploy"),
+                heartbeat.SudoersHashes.ContainsKey("aetheus-patch"),
+                heartbeat.SudoersHashes.ContainsKey("aetheus-firewall"),
+                heartbeat.SudoersHashes.ContainsKey("aetheus-teamspeak"))
+            : (server.PackageManagementAvailable, server.MailSetupAvailable, server.DeploymentTargetAvailable,
+                server.PatchManagementAvailable, server.FirewallManagementAvailable, server.TeamspeakSetupAvailable);
     }
 
     /// <summary>Capability flags computed from the loaded server - sane defaults when not loaded.</summary>
@@ -577,7 +589,8 @@ public sealed class ServerDetailLoader : IAsyncDisposable
         Tags = [.. update.Tags],
         PipelineRunnerEnabled = update.PipelineRunnerEnabled,
         RequireContainerIsolation = update.RequireContainerIsolation,
-        DevelopmentWorkstation = update.DevelopmentWorkstation
+        DevelopmentWorkstation = update.DevelopmentWorkstation,
+        MaxConcurrentPipelineRuns = update.MaxConcurrentPipelineRuns
     };
 
     private void OnLocationChanged(object? sender, LocationChangedEventArgs e)

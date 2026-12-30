@@ -20,7 +20,7 @@ public sealed class ServerCertbotConventionTests : BunitContext
     }
 
     private Aetheus.Front.Tests.TestDoubles.ImmediateDialogService Confirmation =>
-        (Aetheus.Front.Tests.TestDoubles.ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+        (Aetheus.Front.Tests.TestDoubles.ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
 
     [Theory]
     [InlineData(0, true)]
@@ -207,7 +207,7 @@ public sealed class ServerCertbotConventionTests : BunitContext
             ]
         });
 
-        foreach (var trigger in cut.FindAll("tbody .omni-overflow-menu__trigger").ToList())
+        foreach (var trigger in cut.FindAll("tbody .lyra-overflow-menu__trigger").ToList())
             trigger.Click();
         var items = cut.FindAll(".certbot-remove-domain");
         Assert.Equal(2, items.Count);
@@ -227,7 +227,7 @@ public sealed class ServerCertbotConventionTests : BunitContext
             ]
         });
 
-        cut.Find("tbody .omni-overflow-menu__trigger").Click();
+        cut.Find("tbody .lyra-overflow-menu__trigger").Click();
         cut.FindAll(".certbot-remove-domain")[1].Click();
         // Declined: nothing is sent; the question is destructive and names its verb.
         Assert.DoesNotContain(_handler.RequestDetails, request => request.Url.Contains("certbot/action"));
@@ -236,7 +236,7 @@ public sealed class ServerCertbotConventionTests : BunitContext
         Assert.True(Confirmation.LastConfirmOptions.Destructive);
 
         Confirmation.ConfirmResult = true;
-        cut.Find("tbody .omni-overflow-menu__trigger").Click();
+        cut.Find("tbody .lyra-overflow-menu__trigger").Click();
         cut.FindAll(".certbot-remove-domain")[1].Click();
 
         cut.WaitForAssertion(() => Assert.Contains(_handler.RequestDetails, request =>
@@ -277,7 +277,7 @@ public sealed class ServerCertbotConventionTests : BunitContext
             RenewalCheckSucceeded = false
         });
 
-        Assert.Empty(cut.FindAll(".omni-badge[data-testid=certbot-renewal-check]"));
+        Assert.Empty(cut.FindAll(".lyra-badge[data-testid=certbot-renewal-check]"));
         Assert.Equal("CertbotRenewalCheckFailed", cut.Find(".certbot-renewal-failures [data-testid=certbot-renewal-check]").TextContent.Trim());
     }
 
@@ -290,7 +290,7 @@ public sealed class ServerCertbotConventionTests : BunitContext
             Certificates = [Certificate("ok.example.com", CertbotRenewalConvention.Conforming, "webroot", "/var/www/aetheus-acme")]
         });
 
-        Assert.Contains("omni-button--primary", cut.Find("button[title='Renew']").ClassList);
+        Assert.Contains("lyra-button--primary", cut.Find("button[title='Renew']").ClassList);
     }
 
     [Fact]
@@ -349,7 +349,7 @@ public sealed class ServerCertbotConventionTests : BunitContext
     };
 
     private static string RowOrder(IRenderedComponent<PageHeaderOutletHost> cut) =>
-        string.Join(',', cut.FindAll("tr[data-omni-row-index]").Select(row => row.TextContent.Trim()[..1]));
+        string.Join(',', cut.FindAll("tr[data-lyra-row-index]").Select(row => row.TextContent.Trim()[..1]));
 
     /// <summary>R-49: the Expiration and Domains columns sort; dates sort as dates, domains alphabetically.</summary>
     [Theory]
@@ -359,10 +359,10 @@ public sealed class ServerCertbotConventionTests : BunitContext
     {
         var cut = Render(ThreeCertificatesToSort());
 
-        cut.Find($"th[data-omni-col='{column}'] .omni-data-grid__sort").Click();
+        cut.Find($"th[data-lyra-col='{column}'] .lyra-data-grid__sort").Click();
         Assert.Equal(ascending, RowOrder(cut));
 
-        cut.Find($"th[data-omni-col='{column}'] .omni-data-grid__sort").Click();
+        cut.Find($"th[data-lyra-col='{column}'] .lyra-data-grid__sort").Click();
         Assert.Equal(descending, RowOrder(cut));
     }
 
@@ -371,7 +371,7 @@ public sealed class ServerCertbotConventionTests : BunitContext
     {
         var cut = Render(ThreeCertificatesToSort());
 
-        var withoutSort = cut.FindAll("thead th").Where(th => th.QuerySelector(".omni-data-grid__sort") is null).ToList();
+        var withoutSort = cut.FindAll("thead th").Where(th => th.QuerySelector(".lyra-data-grid__sort") is null).ToList();
         Assert.Single(withoutSort);
         Assert.Contains("Actions", withoutSort[0].TextContent, StringComparison.Ordinal);
     }
@@ -434,7 +434,7 @@ public sealed class ServerCertbotConventionTests : BunitContext
 
         Assert.True(cut.FindMenuItem("CertbotRetestFailed")!.HasAttribute("disabled"));
         Assert.False(cut.FindMenuItem("CertbotRenewalCheck")!.HasAttribute("disabled"));
-        cut.FindAll("tbody .omni-overflow-menu__trigger")[1].Click();
+        cut.FindAll("tbody .lyra-overflow-menu__trigger")[1].Click();
         Assert.True(cut.Find(".certbot-retest-one").HasAttribute("disabled"));
     }
 
@@ -443,7 +443,7 @@ public sealed class ServerCertbotConventionTests : BunitContext
     {
         var cut = Render(OneFailure());
 
-        cut.FindAll("tbody .omni-overflow-menu__trigger")[1].Click();
+        cut.FindAll("tbody .lyra-overflow-menu__trigger")[1].Click();
         var item = cut.Find(".certbot-retest-one");
         Assert.Equal("CertbotRetestOne", item.TextContent.Trim());
         item.Click();
@@ -519,7 +519,7 @@ public sealed class ServerCertbotConventionTests : BunitContext
     {
         var cut = Render(new CertbotDataDto { IsInstalled = true });
 
-        var standalone = cut.FindAll("button:not(.omni-menu__item):not(.omni-overflow-menu__trigger)")
+        var standalone = cut.FindAll("button:not(.lyra-menu__item):not(.lyra-overflow-menu__trigger)")
             .Select(b => b.TextContent.Trim()).ToList();
         Assert.Contains("Create", standalone);
         Assert.DoesNotContain("CertbotNormalize", standalone);
@@ -540,7 +540,7 @@ public sealed class ServerCertbotConventionTests : BunitContext
         });
 
         var row = cut.Find("button[title='Renew']").ParentElement!;
-        var standalone = row.QuerySelectorAll("button:not(.omni-menu__item):not(.omni-overflow-menu__trigger)")
+        var standalone = row.QuerySelectorAll("button:not(.lyra-menu__item):not(.lyra-overflow-menu__trigger)")
             .Select(b => b.GetAttribute("title")).ToList();
         Assert.Equal(["Renew"], standalone);
         Assert.NotNull(cut.FindMenuItem("Revoke"));

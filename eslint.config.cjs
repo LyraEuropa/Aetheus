@@ -47,8 +47,8 @@ module.exports = [
         files: [
             'src/Aetheus.Front/wwwroot/js/dockerGraph.js',
             'src/Aetheus.Front/wwwroot/js/aetheus-analytics-bootstrap.js',
-            'src/Aetheus.Front/wwwroot/js/omni-code-editor-frame.js',
-            'src/Aetheus.Front/wwwroot/js/omni-monaco-frame.js'
+            'src/Aetheus.Front/wwwroot/js/lyra-code-editor-frame.js',
+            'src/Aetheus.Front/wwwroot/js/lyra-monaco-frame.js'
         ],
         languageOptions: { sourceType: 'module' }
     },

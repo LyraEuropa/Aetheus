@@ -5,7 +5,7 @@ namespace Aetheus.Front.Components.Shared;
 public partial class NotificationBody
 {
     [Inject] private IJSRuntime Js { get; set; } = default!;
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
 
     [Parameter] public string Summary { get; set; } = string.Empty;
@@ -42,5 +42,5 @@ public partial class NotificationBody
                 [nameof(NotificationDetailDialog.Detail)] = Detail,
                 [nameof(NotificationDetailDialog.CorrelationId)] = CorrelationId
             },
-            new OmniDialogOptions { Width = "min(40rem, 96vw)", CloseDialogOnEsc = true, ShowClose = true, AutoFocusFirstElement = false });
+            new LyraDialogOptions { Width = "min(40rem, 96vw)", CloseDialogOnEsc = true, ShowClose = true, AutoFocusFirstElement = false });
 }

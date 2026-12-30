@@ -156,11 +156,15 @@ public sealed class PipelineRunPreflightService(
 
         var stages = PipelineWorkspaceRunnerStage.PlaceAll(YamlParsingHelper.FlattenJobs(definition));
 
+        var undecided = PipelineUnresolvedVariableGuard.BuildNamesSetDuringTheRun(definition);
+        undecided.UnionWith(state.NamesFromParent);
+
         // Deduplicates fleet, environment and referenced-pipeline checks by their own keys to bound
         // database and network work on the synchronous launch path.
         foreach (var stage in stages)
             await CheckRunnerIsConfiguredAsync(
-                stage, resolvedVariables, organizationId, projectId, problems, state, ct).ConfigureAwait(false);
+                stage, resolvedVariables, organizationId, projectId, problems, state,
+                mayRun: !PipelineStepReach.StageNeverRuns(stage, resolvedVariables, undecided), ct).ConfigureAwait(false);
 
         // After the runner check: a stage nobody is configured for is refused there, and this one only
         // asks whether a configured runner can serve the candidate's scanner steps.
@@ -316,10 +320,13 @@ public sealed class PipelineRunPreflightService(
             // whatever its parent is.
             var parentImport = state.ImportedProjectId;
             state.ImportedProjectId = target.IsExternalImport ? target.ProjectId : null;
+            var grandparentNames = state.NamesFromParent;
+            state.NamesFromParent = NamesFromParent(parentVariables, reference);
             await CheckOnePipelineAsync(
                 childDefinition, childVariables, parentPipelineName, parentTemplateName, childOnSameCommit, organizationId,
                 projectId, childProblems, state, ct).ConfigureAwait(false);
             state.ImportedProjectId = parentImport;
+            state.NamesFromParent = grandparentNames;
             problems.AddRange(childProblems.Select(problem => problem.InChain(childPath)));
             // The chain itself is a requirement: reaching this line means the child's definition
             // resolved and its variables could be supplied, which is what an orchestrator fails on.
@@ -335,12 +342,26 @@ public sealed class PipelineRunPreflightService(
         }
     }
 
+    private static List<string> NamesFromParent(
+        IReadOnlyDictionary<string, string> parentVariables, ChildPipelineReference reference)
+    {
+        // Every trigger writes the parent's identity over the child's own values; only the names matter here.
+        var context = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        PipelineTriggerStepCoordinator.ApplyUpstreamContext(context, string.Empty, 0, []);
+        return [.. parentVariables.Keys, .. reference.ForwardedNames, .. context.Keys];
+    }
+
     private sealed class ChainPreflightState
     {
         public Dictionary<string, IReadOnlyCollection<int>> CandidateCache { get; } = new(StringComparer.Ordinal);
 
         /// <summary>O-31b: the project of the pipeline being checked when it is imported (R-11), else null.</summary>
         public int? ImportedProjectId { get; set; }
+
+        /// <summary>The names the pipeline being checked may receive from its parent. The child's resolution seeds them with
+        /// the parent's values or empty ones, not with what the child will read, so no stage condition is decided on
+        /// them.</summary>
+        public IReadOnlyCollection<string> NamesFromParent { get; set; } = [];
 
         /// <summary>O-31b: the linked servers of each imported project met in the chain, read once.</summary>
         public Dictionary<int, IReadOnlyCollection<int>> LinkedServers { get; } = [];
@@ -421,6 +442,9 @@ public sealed class PipelineRunPreflightService(
     /// is currently offline is not a preflight failure: the planner already parks the run and picks
     /// it up when the runner comes back, and turning that into a launch error would make a transient
     /// outage look like a broken pipeline.
+    ///
+    /// A stage that is certain not to run (<paramref name="mayRun"/> false) needs no runner of the reboot-window guard: its
+    /// Docker demand must not hold a run whose workspace is placed without it (<see cref="PipelineWorkspaceRunnerStage"/>).
     /// </summary>
     private async Task CheckRunnerIsConfiguredAsync(
         PipelineStageDefinition stage,
@@ -429,6 +453,7 @@ public sealed class PipelineRunPreflightService(
         int? projectId,
         List<PipelineProblem> problems,
         ChainPreflightState state,
+        bool mayRun,
         CancellationToken ct)
     {
         var candidateCache = state.CandidateCache;
@@ -452,8 +477,9 @@ public sealed class PipelineRunPreflightService(
         var selectorLabel = DescribeSelector(effective, deploymentStage);
         if (configured.Count > 0)
         {
-            await RecordRunnerSetAsync(cacheKey, configured, RunnerPlacementNeeds.Of(effective, deploymentStage), state, ct)
-                .ConfigureAwait(false);
+            if (mayRun)
+                await RecordRunnerSetAsync(cacheKey, configured, RunnerPlacementNeeds.Of(effective, deploymentStage), state, ct)
+                    .ConfigureAwait(false);
             var incapable = await FindIncapableRunnerReasonAsync(
                 stage, configured, deploymentStage, state, cacheKey, ct).ConfigureAwait(false);
             if (incapable is not null) problems.Add(incapable);

@@ -19,8 +19,7 @@ public sealed class ServerSystemUpdateOptions
 
 /// <summary>
 /// O-36 (user decision 2026-12-13): a little before each occurrence of an enabled reboot schedule, orders the server's agent
-/// to apply the available system updates, so the reboot that follows (O-31: only when <c>/var/run/reboot-required</c>
-/// appears) starts the updated system. Only in the lead window (<see cref="ServerSystemUpdateOptions.LeadMinutes"/> before
+/// to apply the available system updates, so the reboot that follows starts the updated system. Only in the lead window (<see cref="ServerSystemUpdateOptions.LeadMinutes"/> before
 /// the occurrence, up to the occurrence itself), only for an agent that announces the <c>host.system-update</c> grant
 /// (written only by the installer's explicit <c>--enable-host-system-update</c>, Linux: a Windows agent never announces it,
 /// so it is never ordered anything), only while no task other than a reboot order is queued, claimed or running on the
@@ -29,9 +28,8 @@ public sealed class ServerSystemUpdateOptions
 /// <see cref="SystemUpdateOutcome.NoReport"/> (<see cref="RecordNoReport"/>, which <see cref="ServerRebootScheduler"/>
 /// applies too when it meets such an order first). This class orders the updates and never the reboot; the reboot is
 /// <see cref="ServerRebootScheduler"/>'s, and it reads what happened here: it waits while the update order is open or
-/// packages are being installed, skips the night when dpkg was left half-done, after updates that failed, timed out or
-/// never reported waits for a package check taken after them (and skips the night without one), and counts the
-/// agent's report that the host now asks for a reboot.
+/// packages are being installed, skips the night when dpkg was left half-done, and after updates that failed, timed out or
+/// never reported waits for a package check taken after them (and skips the night without one).
 /// </summary>
 internal sealed class ServerSystemUpdateScheduler(
     IServerRebootRepository repository, ITaskService taskService, IAuditService audit, TimeProvider clock,
@@ -42,19 +40,10 @@ internal sealed class ServerSystemUpdateScheduler(
     private TimeSpan Lead => TimeSpan.FromMinutes(Math.Clamp(
         options.Value.LeadMinutes, ServerSystemUpdateOrder.MinLeadMinutes, ServerSystemUpdateOrder.MaxLeadMinutes));
 
-    public async Task RunOnceAsync(CancellationToken ct)
-    {
-        var schedules = await repository.GetEnabledAsync(ct).ConfigureAwait(false);
-        foreach (var schedule in schedules)
-        {
-            await HandleAsync(schedule, ct).ConfigureAwait(false);
-        }
-    }
+    public Task RunOnceAsync(CancellationToken ct) => EnabledRebootSchedulePass.RunAsync(repository, clock, HandleAsync, ct);
 
-    private async Task HandleAsync(ServerRebootSchedule schedule, CancellationToken ct)
+    private async Task HandleAsync(ServerRebootSchedule schedule, DateTime now, CancellationToken ct)
     {
-        var now = clock.GetUtcNow().UtcDateTime;
-
         // An order whose task closed without the agent's report (agent restarted, task timed out or cancelled): whether
         // the updates ran is unknown.
         if (schedule.UpdateOutcome == SystemUpdateOutcome.Ordered
@@ -80,7 +69,7 @@ internal sealed class ServerSystemUpdateScheduler(
         if (!AgentCapabilities.IsDeclared(capabilities, AgentCapabilities.HostSystemUpdate))
             return;
 
-        var busy = await repository.FindBusyTaskNameAsync(schedule.ServerId, null, ct).ConfigureAwait(false)
+        var busy = await repository.FindBusyTaskNameAsync(schedule.ServerId, ct).ConfigureAwait(false)
             ?? await repository.FindRunHoldingServerAsync(schedule.ServerId, ct).ConfigureAwait(false);
         if (busy is not null)
         {

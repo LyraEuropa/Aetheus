@@ -11,7 +11,7 @@ public partial class RollbackReleaseDialog
     [Parameter] public List<PipelineDto> Pipelines { get; set; } = [];
 
     [Inject] private ApiClient Api { get; set; } = default!;
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
 
     private int? _pipelineId;

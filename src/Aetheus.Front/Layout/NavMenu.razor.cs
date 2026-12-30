@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: EUPL-1.2
+using LyraEuropa.Blazor.Components;
 using Microsoft.AspNetCore.Components.Routing;
-using OmniEurope.Blazor.Components;
 
 namespace Aetheus.Front.Layout;
 
@@ -263,8 +263,8 @@ public partial class NavMenu : IDisposable
 
     private static RenderFragment IconFor(string material) => builder =>
     {
-        builder.OpenComponent<OmniIcon>(0);
-        builder.AddComponentParameter(1, nameof(OmniIcon.Name), MaterialIconMap.Resolve(material));
+        builder.OpenComponent<LyraIcon>(0);
+        builder.AddComponentParameter(1, nameof(LyraIcon.Name), MaterialIconMap.Resolve(material));
         builder.CloseComponent();
     };
 

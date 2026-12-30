@@ -36,10 +36,10 @@ public sealed class VariableLibraryEditCellKeyboardTests : BunitContext
         cut.FindAll("input").Any(input => input.GetAttribute("value") == "SITE_DOMAIN");
 
     // R-75: the grid edits a row from a single click or key anywhere in an editable cell (EditTrigger Cell).
-    // The pointer is decided by the OE grid script, which bUnit does not run; the keyboard path is the real
-    // button OE puts in every editable cell, which this drives.
+    // The pointer is decided by the LE grid script, which bUnit does not run; the keyboard path is the real
+    // button LE puts in every editable cell, which this drives.
     private static AngleSharp.Dom.IElement CellButton(IRenderedComponent<VariableLibraryEdit> cut, string column) =>
-        cut.Find($"tbody td[data-omni-col='{column}'] button.omni-data-grid__edit-cell");
+        cut.Find($"tbody td[data-lyra-col='{column}'] button.lyra-data-grid__edit-cell");
 
     [Theory]
     [InlineData("Key")]

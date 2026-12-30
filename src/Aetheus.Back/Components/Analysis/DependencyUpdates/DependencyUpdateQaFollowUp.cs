@@ -28,9 +28,9 @@ internal sealed class DependencyUpdateQaFollowUp(
         if (await repository.FindOfCiRunAsync(domainEvent.PipelineRunId, ct).ConfigureAwait(false) is not { } update) return;
         if (update.QaPipelineId is not { } qaPipelineId || update.QaPipelineRunId is not null) return;
 
-        if (domainEvent.Status != PipelineStatus.Success)
+        if (domainEvent.Outcome != PipelineStatus.Success)
         {
-            Note(update, $"QA not started: the CI run {domainEvent.PipelineRunId} ended as {domainEvent.Status}.");
+            Note(update, $"QA not started: the CI run {domainEvent.PipelineRunId} ended as {domainEvent.Outcome}.");
             await repository.SaveAsync(ct).ConfigureAwait(false);
             return;
         }

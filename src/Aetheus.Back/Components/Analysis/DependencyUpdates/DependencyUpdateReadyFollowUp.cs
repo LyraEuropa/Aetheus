@@ -35,10 +35,10 @@ internal sealed class DependencyUpdateReadyFollowUp(
         if (await repository.FindOfQaRunAsync(domainEvent.PipelineRunId, ct).ConfigureAwait(false) is { } update)
         {
             if (update.ReadyHandledAt is not null) return;
-            if (domainEvent.Status != PipelineStatus.Success)
+            if (domainEvent.Outcome != PipelineStatus.Success)
             {
-                if (domainEvent.Status.IsTerminal())
-                    await autoMerge.RunNotGreenAsync(update, "QA", domainEvent.PipelineRunId, domainEvent.Status, false, ct).ConfigureAwait(false);
+                if (domainEvent.Outcome.IsTerminal())
+                    await autoMerge.RunNotGreenAsync(update, "QA", domainEvent.PipelineRunId, domainEvent.Outcome, false, ct).ConfigureAwait(false);
                 return;
             }
 
@@ -51,9 +51,9 @@ internal sealed class DependencyUpdateReadyFollowUp(
         }
 
         // A red CI starts no QA (DependencyUpdateQaFollowUp): the update needs attention from here.
-        if (domainEvent.Status != PipelineStatus.Success && domainEvent.Status.IsTerminal()
+        if (domainEvent.Outcome != PipelineStatus.Success && domainEvent.Outcome.IsTerminal()
             && await repository.FindOfCiRunAsync(domainEvent.PipelineRunId, ct).ConfigureAwait(false) is { ReadyHandledAt: null } ciUpdate)
-            await autoMerge.RunNotGreenAsync(ciUpdate, "CI", domainEvent.PipelineRunId, domainEvent.Status, false, ct).ConfigureAwait(false);
+            await autoMerge.RunNotGreenAsync(ciUpdate, "CI", domainEvent.PipelineRunId, domainEvent.Outcome, false, ct).ConfigureAwait(false);
     }
 
     /// <summary>The sweep of each pass: an update whose completion event was lost (a restart, a handler that never ran) is handled here

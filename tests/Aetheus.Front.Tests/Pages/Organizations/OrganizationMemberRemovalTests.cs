@@ -4,8 +4,8 @@ using Aetheus.Front.Components.Organizations;
 using Aetheus.Front.Tests.TestDoubles;
 using Aetheus.Shared.Components.Organizations;
 using Bunit;
+using LyraEuropa.Blazor.Components;
 using Microsoft.Extensions.DependencyInjection;
-using OmniEurope.Blazor.Components;
 
 namespace Aetheus.Front.Tests.Pages.Organizations;
 
@@ -24,12 +24,13 @@ public sealed class OrganizationMemberRemovalTests : BunitContext
             Id: 1, Name: "Aetheus", Slug: "aetheus", Description: "",
             CreatedAt: DateTime.UtcNow, UpdatedAt: DateTime.UtcNow,
             Members: [new OrganizationMemberDto(7, 70, "alice", "alice@example.org", OrganizationRole.Member, DateTime.UtcNow)],
-            Projects: []));
+            Projects: [])
+        { ChangeableLevels = Enum.GetValues<OrganizationRole>() });
         _handler.SetJsonResponse("api/users", new PaginatedResult<UserDto> { Items = [], TotalCount = 0 });
         _handler.SetJsonResponse("api/projects", new PaginatedResult<ProjectDto> { Items = [], TotalCount = 0 });
     }
 
-    private ImmediateDialogService Dialog => (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+    private ImmediateDialogService Dialog => (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
 
     private bool RemovalSent() => _handler.Requests.Any(request => request.Method == "DELETE" && request.Url.EndsWith(MemberUrl, StringComparison.Ordinal));
 
@@ -63,7 +64,7 @@ public sealed class OrganizationMemberRemovalTests : BunitContext
         var cut = await RemoveAliceAsync();
 
         Assert.True(RemovalSent());
-        Assert.Contains(Services.Toasts(), toast => toast.Severity == OmniSeverity.Success);
+        Assert.Contains(Services.Toasts(), toast => toast.Severity == LyraSeverity.Success);
         cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("button[title='Remove']")));
     }
 
@@ -77,8 +78,8 @@ public sealed class OrganizationMemberRemovalTests : BunitContext
 
         Assert.True(RemovalSent());
         // O-21: a refusal (here a bare 403) is a "save refused" warning, not an error reported as a client error.
-        Assert.Contains(Services.Toasts(), toast => toast.Severity == OmniSeverity.Warning && toast.Detail == "AccessDenied");
-        Assert.DoesNotContain(Services.Toasts(), toast => toast.Severity == OmniSeverity.Danger);
+        Assert.Contains(Services.Toasts(), toast => toast.Severity == LyraSeverity.Warning && toast.Detail == "AccessDenied");
+        Assert.DoesNotContain(Services.Toasts(), toast => toast.Severity == LyraSeverity.Danger);
         Assert.NotEmpty(cut.FindAll("button[title='Remove']"));
     }
 }

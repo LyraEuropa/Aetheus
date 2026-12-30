@@ -6,17 +6,17 @@ namespace Aetheus.Front.Components.Pipelines;
 /// <c>false</c> to go back.</summary>
 public partial class DeploymentGateOverrideDialog
 {
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
 
     [Parameter, EditorRequired] public IReadOnlyList<DeploymentGateWarningDto> Warnings { get; set; } = [];
 
-    private static OmniIconName IconOf(DeploymentGateWarningKind kind) => kind switch
+    private static LyraIconName IconOf(DeploymentGateWarningKind kind) => kind switch
     {
-        DeploymentGateWarningKind.NoGrade or DeploymentGateWarningKind.NoVerdict => OmniIconName.Question,
-        DeploymentGateWarningKind.Rejected => OmniIconName.Prohibit,
-        DeploymentGateWarningKind.BlockingTests => OmniIconName.Bug,
-        DeploymentGateWarningKind.SecurityFindings => OmniIconName.ShieldWarning,
-        _ => OmniIconName.Warning
+        DeploymentGateWarningKind.NoGrade or DeploymentGateWarningKind.NoVerdict => LyraIconName.Question,
+        DeploymentGateWarningKind.Rejected => LyraIconName.Prohibit,
+        DeploymentGateWarningKind.BlockingTests => LyraIconName.Bug,
+        DeploymentGateWarningKind.SecurityFindings => LyraIconName.ShieldWarning,
+        _ => LyraIconName.Warning
     };
 }

@@ -3,38 +3,38 @@
    own login before Aetheus holds it, in memory only. No field takes the focus on open.
    Recette R1-41 / R3-50: an administrator of a server whose administrator access is prepared opens the
    mailbox without its password (the main action, traced in the audit log); typing it stays possible. *@
-<OmniTemplateForm TModel="MailboxUnlockModel" Model="@_model" OnValidSubmit="@UnlockAsync">
-    <OmniDataAnnotationsValidator Localizer="@L" />
-    <OmniStack Gap="OmniSpacing.Medium">
+<LyraTemplateForm TModel="MailboxUnlockModel" Model="@_model" OnValidSubmit="@UnlockAsync">
+    <LyraDataAnnotationsValidator Localizer="@L" />
+    <LyraStack Gap="LyraSpacing.Medium">
         @if (CanOpenAsAdministrator)
         {
-            <OmniAlert Severity="OmniSeverity.Info" Class="mailbox-admin-open">
-                <OmniStack Gap="OmniSpacing.Small">
-                    <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-m-0">@L["MailboxAdminOpenExplain"]</OmniText>
+            <LyraAlert Severity="LyraSeverity.Info" Class="mailbox-admin-open">
+                <LyraStack Gap="LyraSpacing.Small">
+                    <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-m-0">@L["MailboxAdminOpenExplain"]</LyraText>
                     @if (_adminError is not null)
                     {
-                        <OmniText Element="OmniTextElement.Paragraph" Tone="OmniTextTone.Danger" Class="omni-u-m-0 mailbox-admin-open-error">@_adminError</OmniText>
+                        <LyraText Element="LyraTextElement.Paragraph" Tone="LyraTextTone.Danger" Class="lyra-u-m-0 mailbox-admin-open-error">@_adminError</LyraText>
                     }
-                    <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Small">
-                        <OmniButton Variant="OmniButtonVariant.Primary" Busy="@_adminBusy" Class="mailbox-admin-open-button" OnClick="@OpenAsAdministratorAsync"><Icon><OmniIcon Name="@MaterialIconMap.Resolve("admin_panel_settings")" /></Icon><ChildContent><span>@L["MailboxAdminOpen"]</span></ChildContent></OmniButton>
-                    </OmniStack>
-                </OmniStack>
-            </OmniAlert>
+                    <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.Small">
+                        <LyraButton Variant="LyraButtonVariant.Primary" Busy="@_adminBusy" Class="mailbox-admin-open-button" OnClick="@OpenAsAdministratorAsync"><Icon><LyraIcon Name="@MaterialIconMap.Resolve("admin_panel_settings")" /></Icon><ChildContent><span>@L["MailboxAdminOpen"]</span></ChildContent></LyraButton>
+                    </LyraStack>
+                </LyraStack>
+            </LyraAlert>
         }
-        <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-m-0">@L["MailboxUnlockExplain"]</OmniText>
-        <OmniFormField Label="@L["Password"]" For="mailbox-unlock-password" Error="@_error">
-            <OmniPassword Id="mailbox-unlock-password" @bind-Value="_model.Password" />
-        </OmniFormField>
+        <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-m-0">@L["MailboxUnlockExplain"]</LyraText>
+        <LyraFormField Label="@L["Password"]" For="mailbox-unlock-password" Error="@_error">
+            <LyraPassword Id="mailbox-unlock-password" @bind-Value="_model.Password" />
+        </LyraFormField>
         <ValidationMessage For="@(() => _model.Password)" />
-    </OmniStack>
+    </LyraStack>
     <DialogFooter OnCancel="@(() => Dialog.Close())">
         @if (CanOpenAsAdministrator)
         {
-            <OmniButton Variant="OmniButtonVariant.Secondary" ButtonType="OmniButtonType.Submit" Busy="@_busy"><Icon><OmniIcon Name="@MaterialIconMap.Resolve("lock_open")" /></Icon><ChildContent><span>@L["MailboxUnlock"]</span></ChildContent></OmniButton>
+            <LyraButton Variant="LyraButtonVariant.Secondary" ButtonType="LyraButtonType.Submit" Busy="@_busy"><Icon><LyraIcon Name="@MaterialIconMap.Resolve("lock_open")" /></Icon><ChildContent><span>@L["MailboxUnlock"]</span></ChildContent></LyraButton>
         }
         else
         {
-            <OmniButton Variant="OmniButtonVariant.Primary" ButtonType="OmniButtonType.Submit" Busy="@_busy"><Icon><OmniIcon Name="@MaterialIconMap.Resolve("lock_open")" /></Icon><ChildContent><span>@L["MailboxUnlock"]</span></ChildContent></OmniButton>
+            <LyraButton Variant="LyraButtonVariant.Primary" ButtonType="LyraButtonType.Submit" Busy="@_busy"><Icon><LyraIcon Name="@MaterialIconMap.Resolve("lock_open")" /></Icon><ChildContent><span>@L["MailboxUnlock"]</span></ChildContent></LyraButton>
         }
     </DialogFooter>
-</OmniTemplateForm>
+</LyraTemplateForm>

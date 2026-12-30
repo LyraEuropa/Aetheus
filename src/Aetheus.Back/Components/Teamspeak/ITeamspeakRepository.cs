@@ -18,5 +18,7 @@ public interface ITeamspeakRepository
     /// <summary>The distinct platforms of a server's connected clients, for the Platform
     /// filter.</summary>
     Task<List<string>> GetClientPlatformsAsync(int serverId, CancellationToken ct = default);
+    /// <summary>Whether the task runs a privilege key command on this server.</summary>
+    Task<bool> IsTokenTaskAsync(int serverId, int taskId, CancellationToken ct = default);
     Task AddTaskAsync(ServerTask task, CancellationToken ct = default);
 }

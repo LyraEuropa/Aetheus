@@ -8,23 +8,28 @@ namespace Aetheus.Front.Components.Plugins;
 public partial class PluginRegisterDialog
 {
     [Inject] private ApiClient Api { get; set; } = default!;
+    [Inject] private ActiveOrganizationService Organizations { get; set; } = default!;
     [Inject] private NotifyHelper Toast { get; set; } = default!;
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
 
     private readonly RegisterPluginRequest _model = new();
     private bool _busy;
+    private int? _organizationId;
+    private bool _organizationMissing;
 
-    private List<OmniOption<PluginType>> TypeOptions => Enum.GetValues<PluginType>()
-        .Select(t => new OmniOption<PluginType>(t, L.Localize(t)))
+    private List<LyraOption<PluginType>> TypeOptions => Enum.GetValues<PluginType>()
+        .Select(t => new LyraOption<PluginType>(t, L.Localize(t)))
         .ToList();
 
     private async Task SubmitAsync()
     {
+        _organizationMissing = Organizations.MustBeNamed(_organizationId);
+        if (_organizationMissing) return;
         _busy = true;
         try
         {
-            var result = await Api.Settings.RegisterPluginAsync(_model);
+            var result = await Api.Settings.RegisterPluginAsync(_model with { OrganizationId = _organizationId });
             if (result is not null)
             {
                 Toast.Success("Registered", "PluginRegistered");
@@ -43,6 +48,6 @@ public partial class PluginRegisterDialog
 
     private void Cancel() => Dialog.Close(false);
 
-    public static OmniDialogOptions OmniDialogOptions() =>
+    public static LyraDialogOptions LyraDialogOptions() =>
         new() { Width = "640px", CloseDialogOnOverlayClick = false };
 }

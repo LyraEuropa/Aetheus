@@ -91,21 +91,21 @@ public class ServerCertbotSectionExtendedTests : BunitContext
     {
         var cut = RenderSection();
         // FilterPlacement="Row": the filter row is rendered and no column header holds a filter button,
-        // except the Expiry column, whose AdvancedFilter adds the From and To range menu (R-52, OE 1.10.0).
-        Assert.Single(cut.FindAll("tr.omni-data-grid__filters"));
-        var menu = Assert.Single(cut.FindAll(".omni-data-grid__filter-menu"));
-        Assert.Contains("Expiry", menu.QuerySelector(".omni-data-grid__filter-menu-panel")!.GetAttribute("aria-label"), StringComparison.Ordinal);
+        // except the Expiry column, whose AdvancedFilter adds the From and To range menu (R-52, LE 1.10.0).
+        Assert.Single(cut.FindAll("tr.lyra-data-grid__filters"));
+        var menu = Assert.Single(cut.FindAll(".lyra-data-grid__filter-menu"));
+        Assert.Contains("Expiry", menu.QuerySelector(".lyra-data-grid__filter-menu-panel")!.GetAttribute("aria-label"), StringComparison.Ordinal);
     }
 
     [Fact]
     public void TheExpiryFilter_IsOneTextInputForADayAMonthOrAYear_NotTwoDatePickers()
     {
         var cut = RenderSection();
-        // R-52 (OE 1.10.0): the date column reads dd/mm/yyyy, mm/yyyy or yyyy in one field; the From and To
+        // R-52 (LE 1.10.0): the date column reads dd/mm/yyyy, mm/yyyy or yyyy in one field; the From and To
         // range pickers live in the header menu of the same filter (AdvancedFilter), not in the filter row.
-        Assert.Empty(cut.FindAll("tr.omni-data-grid__filters input[type=date]"));
-        Assert.NotEmpty(cut.FindAll("tr.omni-data-grid__filters input[type=text]"));
-        Assert.NotEmpty(cut.FindAll(".omni-data-grid__filter-menu input[type=date]"));
+        Assert.Empty(cut.FindAll("tr.lyra-data-grid__filters input[type=date]"));
+        Assert.NotEmpty(cut.FindAll("tr.lyra-data-grid__filters input[type=text]"));
+        Assert.NotEmpty(cut.FindAll(".lyra-data-grid__filter-menu input[type=date]"));
     }
 
     [Fact]
@@ -217,7 +217,7 @@ public class ServerCertbotSectionExtendedTests : BunitContext
             || b.GetAttribute("title") == text);
         Assert.False(Button("NewCertificate").HasAttribute("disabled"));
 
-        ((Aetheus.Front.Tests.TestDoubles.ImmediateDialogService)Services.GetRequiredService<OmniDialogService>()).ConfirmResult = true;
+        ((Aetheus.Front.Tests.TestDoubles.ImmediateDialogService)Services.GetRequiredService<LyraDialogService>()).ConfirmResult = true;
         cut.FindMenuItem("RenewAll")!.Click();
 
         // Renew all is a menu entry now (R3-41), so the zone's visible action carries the interlock.

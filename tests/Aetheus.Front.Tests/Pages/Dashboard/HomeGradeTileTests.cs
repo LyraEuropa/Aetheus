@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: EUPL-1.2
 using Bunit;
-using OmniEurope.Blazor.Components;
+using LyraEuropa.Blazor.Components;
 
 namespace Aetheus.Front.Tests.Pages;
 
-/// <summary>R14-5 (2026-12-14): the dashboard's tile of the projects per grade, a donut of the OE chart; R14-6: the
+/// <summary>R14-5 (2026-12-14): the dashboard's tile of the projects per grade, a donut of the LE chart; R14-6: the
 /// count badges of the tiles swap their status name for an icon when the tile is narrow.</summary>
 public sealed class HomeGradeTileTests : BunitContext
 {
@@ -63,10 +63,10 @@ public sealed class HomeGradeTileTests : BunitContext
             var tile = cut.Find("[data-testid=dashboard-grade-tile]");
             var chart = tile.QuerySelector("[data-testid=dashboard-grade-donut]")!;
             // One slice per grade present (not six), in the order A, B, D.
-            var slices = chart.QuerySelectorAll("path.omni-chart-color-0, path.omni-chart-color-1, path.omni-chart-color-2");
+            var slices = chart.QuerySelectorAll("path.lyra-chart-color-0, path.lyra-chart-color-1, path.lyra-chart-color-2");
             Assert.Equal(3, slices.Length);
-            Assert.Equal(["A", "B", "D"], chart.QuerySelectorAll("path[data-omni-tip]").Select(slice => slice.GetAttribute("data-omni-tip")![0].ToString()));
-            Assert.Contains("3", slices[0].GetAttribute("data-omni-tip"), StringComparison.Ordinal);
+            Assert.Equal(["A", "B", "D"], chart.QuerySelectorAll("path[data-lyra-tip]").Select(slice => slice.GetAttribute("data-lyra-tip")![0].ToString()));
+            Assert.Contains("3", slices[0].GetAttribute("data-lyra-tip"), StringComparison.Ordinal);
             // The slot of each slice names its grade, so the stylesheet paints it with that grade's colour.
             Assert.Contains("grade-donut-slot-0-a", chart.ClassName, StringComparison.Ordinal);
             Assert.Contains("grade-donut-slot-1-b", chart.ClassName, StringComparison.Ordinal);
@@ -120,7 +120,7 @@ public sealed class HomeGradeTileTests : BunitContext
             Assert.Equal(5, narrow.Count);
             Assert.All(narrow, badge =>
             {
-                Assert.NotNull(badge.QuerySelector(".omni-icon"));
+                Assert.NotNull(badge.QuerySelector(".lyra-icon"));
                 Assert.False(string.IsNullOrWhiteSpace(badge.GetAttribute("title")));
                 Assert.Equal("img", badge.GetAttribute("role"));
                 Assert.StartsWith(badge.TextContent.Trim(), badge.GetAttribute("aria-label"), StringComparison.Ordinal);

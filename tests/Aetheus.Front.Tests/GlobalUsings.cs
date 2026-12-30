@@ -80,6 +80,6 @@ global using Aetheus.Shared.Components.VariableLibraries;
 global using Aetheus.Shared.Components.Vaults;
 global using Aetheus.Shared.Components.Webhooks;
 global using Aetheus.Shared.Components.WorkItems;
-global using OmniEurope.Blazor.Components;
+global using LyraEuropa.Blazor.Components;
 global using static Aetheus.Front.Tests.FormModelTestHelper;
 global using BunitContext = Aetheus.Front.Tests.InteractiveBunitContext;

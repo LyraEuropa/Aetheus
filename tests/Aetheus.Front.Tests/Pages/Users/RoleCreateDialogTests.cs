@@ -12,7 +12,7 @@ namespace Aetheus.Front.Tests.Pages.Users;
 /// <summary>
 /// Behavioural tests for RoleCreateDialog.razor.cs: the form renders the name/description fields,
 /// and a valid OnSubmit issues the real POST and closes the dialog with the created role
-/// (captured by a spy OmniDialogService).
+/// (captured by a spy LyraDialogService).
 /// </summary>
 public class RoleCreateDialogTests : BunitContext
 {
@@ -25,11 +25,11 @@ public class RoleCreateDialogTests : BunitContext
     }
 
     private void RegisterSpyDialog() =>
-        Services.AddSingleton<OmniDialogService>(sp => new SpyDialogService(
+        Services.AddSingleton<LyraDialogService>(sp => new SpyDialogService(
             sp.GetRequiredService<NavigationManager>(),
             sp.GetRequiredService<IJSRuntime>()));
 
-    private SpyDialogService Spy() => (SpyDialogService)Services.GetRequiredService<OmniDialogService>();
+    private SpyDialogService Spy() => (SpyDialogService)Services.GetRequiredService<LyraDialogService>();
 
     private static void SetModel(IRenderedComponent<RoleCreateDialog> cut, string prop, object? value)
     {

@@ -5,6 +5,7 @@ namespace Aetheus.Back.Components.PackageRegistry;
 [ApiController]
 [Route("api/package-registry")]
 [Authorize(Roles = "Admin")]
+[NotOrganizationScoped("The package registry is one for the platform: a package has no owner.")]
 public class PackageRegistryAdminController(IPackageRegistryAdminService registry) : ControllerBase
 {
     [HttpGet]

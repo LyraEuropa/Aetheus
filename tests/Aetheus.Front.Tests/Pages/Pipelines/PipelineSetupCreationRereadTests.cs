@@ -88,7 +88,7 @@ public sealed class PipelineSetupCreationRereadTests : BunitContext
 
     private async Task FinishAsync(IRenderedComponent<PipelineSetupWizard> cut)
     {
-        await cut.Find(".omni-wizard__actions button.omni-wizard__finish").ClickAsync(new MouseEventArgs());
+        await cut.Find(".lyra-wizard__actions button.lyra-wizard__finish").ClickAsync(new MouseEventArgs());
         cut.WaitForAssertion(() => Assert.Equal(7, CreatedPipelines().Count()));
     }
 

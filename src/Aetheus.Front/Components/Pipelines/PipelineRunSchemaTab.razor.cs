@@ -10,6 +10,6 @@ public partial class PipelineRunSchemaTab
     [Parameter, EditorRequired] public PipelineRunSchemaDto Schema { get; set; } = default!;
 
     /// <summary>A contract is the rarer, riskier kind, so it is the one that is not green.</summary>
-    internal static OmniTone KindTone(SchemaMigrationKind kind) =>
-        kind == SchemaMigrationKind.Contract ? OmniTone.Warning : OmniTone.Info;
+    internal static LyraTone KindTone(SchemaMigrationKind kind) =>
+        kind == SchemaMigrationKind.Contract ? LyraTone.Warning : LyraTone.Info;
 }

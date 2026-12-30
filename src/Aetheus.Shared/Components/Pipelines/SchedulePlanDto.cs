@@ -87,6 +87,22 @@ public sealed record ScheduledTaskDto
     /// <summary>True when the task starts only after a successful run of the followed pipeline (<c>when: success</c>),
     /// false when it starts after any end (<c>when: completed</c>, the default).</summary>
     public bool AfterSuccessOnly { get; init; }
+
+    /// <summary>D21-29: the latest start of a chained task (<c>after.not_after</c>, <c>HH:mm</c> in
+    /// <see cref="AfterTimeZone"/>), null when its start is not bounded. An expected run of the followed pipeline that ends
+    /// outside the night window draws no occurrence: the engine skips that night.</summary>
+    public string? AfterNotAfter { get; init; }
+
+    /// <summary>D21-29: the opening of the night window (<c>after.not_before</c>), null for its default (12 hours before
+    /// <see cref="AfterNotAfter"/>).</summary>
+    public string? AfterNotBefore { get; init; }
+
+    /// <summary>D21-29: the time zone of the window (<c>after.time_zone</c>), null for UTC.</summary>
+    public string? AfterTimeZone { get; init; }
+
+    /// <summary>The moments of the plan (UTC) at which this chained task will not start: the followed pipeline is expected to
+    /// end then, outside the night window (<see cref="AfterNotAfter"/>). Empty when its start is not bounded.</summary>
+    public List<DateTime> ExcludedStartsUtc { get; init; } = [];
 }
 
 public sealed record SchedulePlanDto

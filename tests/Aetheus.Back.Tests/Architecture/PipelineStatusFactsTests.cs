@@ -12,6 +12,7 @@ public sealed class PipelineStatusFactsTests
     [InlineData(PipelineStatus.Failed)]
     [InlineData(PipelineStatus.Cancelled)]
     [InlineData(PipelineStatus.Partial)]
+    [InlineData(PipelineStatus.Rejected)]
     public void Terminal_statuses_are_terminal(PipelineStatus status) => Assert.True(status.IsTerminal());
 
     [Theory]
@@ -27,6 +28,8 @@ public sealed class PipelineStatusFactsTests
         Assert.True(PipelineStatus.Partial.IsUnsuccessful());
         Assert.True(PipelineStatus.Failed.IsUnsuccessful());
         Assert.True(PipelineStatus.Cancelled.IsUnsuccessful());
+        // No run ends Rejected any more (PIPE-28); the ones recorded before still are ended, and not successes.
+        Assert.True(PipelineStatus.Rejected.IsUnsuccessful());
 
         // A run still going is not an unsuccessful ending: it has not ended.
         Assert.False(PipelineStatus.Running.IsUnsuccessful());

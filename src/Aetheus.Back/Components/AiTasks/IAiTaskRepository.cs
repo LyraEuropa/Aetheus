@@ -46,9 +46,10 @@ public interface IAiTaskRepository
     Task<AiRunResult?> FindResultAsync(int id, CancellationToken ct);
     Task AddResultAsync(AiRunResult result, CancellationToken ct);
     Task<(List<AiRunResult> Items, int Total)> GetResultsPageAsync(
-        int? definitionId, int? pipelineRunId, int page, int pageSize, CancellationToken ct);
+        int? definitionId, int? pipelineRunId, int page, int pageSize, CancellationToken ct,
+        int? organizationId = null);
     Task<List<AiProfileConsumptionDto>> GetConsumptionByProfileAsync(
-        DateTime since, int? projectId, CancellationToken ct);
+        DateTime since, int? projectId, CancellationToken ct, int? organizationId = null);
     /// <summary>Own-read for the run-scoped RBAC check; see the implementation for why.</summary>
     Task<int?> GetRunPipelineIdAsync(int pipelineRunId, CancellationToken ct);
     Task SaveChangesAsync(CancellationToken ct);

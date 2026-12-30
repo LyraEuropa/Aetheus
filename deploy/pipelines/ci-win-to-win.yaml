@@ -93,7 +93,7 @@ stages:
               metric: coverage.line.percent
               category: coverage
               direction: higher-is-better
-              a: 75
+              # No a: the A starts at the minimum of coverage (analysis_minimum_coverage, 85 by default).
               b: 65
               c: 55
               d: 40

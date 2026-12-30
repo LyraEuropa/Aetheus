@@ -41,6 +41,23 @@ public abstract class E2ETestBase : BrowserTest
     }
     protected static string AdminPassword => PlaywrightConfig.AdminPassword;
 
+    /// <summary>An API client signed in as the seeded administrator, for the set-up and the clean-up of a test
+    /// (the UI under test is driven by <see cref="Page"/>, never by this client).</summary>
+    protected static async Task<HttpClient> CreateAdminClientAsync()
+    {
+        var http = new HttpClient(new HttpClientHandler
+        {
+            ServerCertificateCustomValidationCallback = (_, _, _, _) => true
+        });
+        var adminLogin = await System.Net.Http.Json.HttpClientJsonExtensions.PostAsJsonAsync(http, $"{BackendUrl}/api/auth/login",
+            new { Email = AdminEmail, Password = AdminPassword });
+        adminLogin.EnsureSuccessStatusCode();
+        var adminBody = await System.Net.Http.Json.HttpContentJsonExtensions.ReadFromJsonAsync<JsonElement>(adminLogin.Content);
+        http.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue(
+            "Bearer", adminBody.GetProperty("token").GetString());
+        return http;
+    }
+
     /// <summary>
     /// R-14 (owner decision 2026-10-28): <c>POST /api/users</c> takes no password; the account is closed until its
     /// welcome link is used. A test that signs in as a new account gives it <paramref name="password"/> over the
@@ -214,7 +231,7 @@ public abstract class E2ETestBase : BrowserTest
                 var submitStateHandle = await Page.WaitForFunctionAsync("""
                     () => {
                         if (location.pathname === '/') return 'root';
-                        if (document.querySelector('.login-container .omni-alert--danger, .login-container .omni-alert'))
+                        if (document.querySelector('.login-container .lyra-alert--danger, .login-container .lyra-alert'))
                             return 'login-error';
                         return null;
                     }
@@ -235,7 +252,7 @@ public abstract class E2ETestBase : BrowserTest
                 // retry the complete login flow a bounded number of times.
                 var stateHandle = await Page.WaitForFunctionAsync("""
                     () => {
-                        const panel = document.querySelector('.omni-panel-menu');
+                        const panel = document.querySelector('.lyra-panel-menu');
                         if (panel && getComputedStyle(panel).visibility !== 'hidden') return 'ready';
                         if (location.pathname === '/login') return 'login';
                         return null;
@@ -279,7 +296,7 @@ public abstract class E2ETestBase : BrowserTest
                     return failure && !failure.hidden ? 'start-failed' : null;
                 }
                 """,
-                $"[data-testid='{PlaywrightConfig.BlazorReadyTestId}'], .omni-panel-menu, #Email",
+                $"[data-testid='{PlaywrightConfig.BlazorReadyTestId}'], .lyra-panel-menu, #Email",
                 new() { Timeout = AppReadyTimeoutMs });
             var state = await stateHandle.JsonValueAsync<string>();
             var networkChanged = _browserDiagnostics
@@ -358,7 +375,7 @@ public abstract class E2ETestBase : BrowserTest
         // deterministic "chrome is up" signal. The login page renders no chrome, so fall
         // back to the menu / username-field selector for that route.
         await Page.WaitForSelectorAsync(
-            $"[data-testid='{PlaywrightConfig.BlazorReadyTestId}'], .omni-panel-menu, #Email",
+            $"[data-testid='{PlaywrightConfig.BlazorReadyTestId}'], .lyra-panel-menu, #Email",
             new() { State = WaitForSelectorState.Attached, Timeout = AppReadyTimeoutMs });
 
         // Wait for every page-level loading indicator to clear rather than sleeping a fixed delay.
@@ -373,14 +390,14 @@ public abstract class E2ETestBase : BrowserTest
 
     protected async Task WaitForDataGridAsync()
     {
-        await Page.WaitForSelectorAsync(".omni-data-grid", new() { Timeout = AppReadyTimeoutMs });
+        await Page.WaitForSelectorAsync(".lyra-data-grid", new() { Timeout = AppReadyTimeoutMs });
     }
 
     // R-36: a wait is a veil (content area or one component) as well as a loader; both count here.
     protected async Task WaitForNoSpinnerAsync()
     {
         await Page.WaitForFunctionAsync("""
-            () => [...document.querySelectorAll('.aetheus-loader, .omni-page-veil')]
+            () => [...document.querySelectorAll('.aetheus-loader, .lyra-page-veil')]
                 .every(element => {
                     const style = getComputedStyle(element);
                     const rect = element.getBoundingClientRect();
@@ -393,7 +410,7 @@ public abstract class E2ETestBase : BrowserTest
     // Match the menu item's exact text so "Logs" does not also match "System Logs".
     protected ILocator SidebarNavItem(string text)
     {
-        return Page.Locator(".omni-panel-menu a.omni-panel-menu__link, .rz-panel-menu a.rz-navigation-item-link")
+        return Page.Locator(".lyra-panel-menu a.lyra-panel-menu__link, .rz-panel-menu a.rz-navigation-item-link")
             .Filter(new()
             {
                 Has = Page.GetByText(text, new() { Exact = true })

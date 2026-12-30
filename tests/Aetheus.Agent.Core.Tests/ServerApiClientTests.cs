@@ -67,13 +67,13 @@ public class ServerApiClientTests
         };
         _handler.SetResponse(HttpStatusCode.OK, tasks);
 
-        var result = await _sut.GetPendingTasksAsync(1, 2, excludeBuildWork: false, TestContext.Current.CancellationToken);
+        var result = await _sut.GetPendingTasksAsync(1, 2, excludeBuildWork: false, heldTaskIds: [], TestContext.Current.CancellationToken);
 
         Assert.Single(result);
         Assert.Equal("Deploy", result[0].Name);
         AssertRequest(
             HttpMethod.Post,
-            $"/api/tasks/claim?serverId=1&take=2&agentSessionId={_agentState.SessionId}");
+            $"/api/tasks/claim?serverId=1&take=2&agentSessionId={_agentState.SessionId}&reportsHeldTasks=true");
         Assert.Empty(JsonDocument.Parse(_handler.CapturedBody!).RootElement.EnumerateObject());
     }
 
@@ -83,11 +83,24 @@ public class ServerApiClientTests
     {
         _handler.SetResponse(HttpStatusCode.OK, new List<PendingTaskDto>());
 
-        await _sut.GetPendingTasksAsync(1, 1, excludeBuildWork: true, TestContext.Current.CancellationToken);
+        await _sut.GetPendingTasksAsync(1, 1, excludeBuildWork: true, heldTaskIds: [], TestContext.Current.CancellationToken);
 
         AssertRequest(
             HttpMethod.Post,
-            $"/api/tasks/claim?serverId=1&take=1&agentSessionId={_agentState.SessionId}&excludeBuildWork=true");
+            $"/api/tasks/claim?serverId=1&take=1&agentSessionId={_agentState.SessionId}&excludeBuildWork=true&reportsHeldTasks=true");
+    }
+
+    // A29-4: the held tasks travel on every claim, so the control plane can tell a lost one from a running one.
+    [Fact]
+    public async Task GetPendingTasksAsync_NamesTheTasksTheAgentHolds()
+    {
+        _handler.SetResponse(HttpStatusCode.OK, new List<PendingTaskDto>());
+
+        await _sut.GetPendingTasksAsync(1, 1, excludeBuildWork: false, heldTaskIds: [12, 13], TestContext.Current.CancellationToken);
+
+        AssertRequest(
+            HttpMethod.Post,
+            $"/api/tasks/claim?serverId=1&take=1&agentSessionId={_agentState.SessionId}&reportsHeldTasks=true&heldTaskIds=12&heldTaskIds=13");
     }
 
     [Fact]
@@ -96,10 +109,10 @@ public class ServerApiClientTests
         _handler.SetResponse(HttpStatusCode.InternalServerError);
 
         await Assert.ThrowsAsync<HttpRequestException>(
-            () => _sut.GetPendingTasksAsync(1, 2, excludeBuildWork: false, TestContext.Current.CancellationToken));
+            () => _sut.GetPendingTasksAsync(1, 2, excludeBuildWork: false, heldTaskIds: [], TestContext.Current.CancellationToken));
         AssertRequest(
             HttpMethod.Post,
-            $"/api/tasks/claim?serverId=1&take=2&agentSessionId={_agentState.SessionId}");
+            $"/api/tasks/claim?serverId=1&take=2&agentSessionId={_agentState.SessionId}&reportsHeldTasks=true");
     }
 
     [Fact]
@@ -115,7 +128,7 @@ public class ServerApiClientTests
                 Name = "fenced"
             }
         });
-        await _sut.GetPendingTasksAsync(1, 1, excludeBuildWork: false, TestContext.Current.CancellationToken);
+        await _sut.GetPendingTasksAsync(1, 1, excludeBuildWork: false, heldTaskIds: [], TestContext.Current.CancellationToken);
 
         _handler.SetResponse(HttpStatusCode.OK);
         await _sut.StartTaskAsync(7, TestContext.Current.CancellationToken);

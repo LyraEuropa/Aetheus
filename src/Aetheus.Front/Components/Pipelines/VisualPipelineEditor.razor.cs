@@ -9,7 +9,7 @@ public partial class VisualPipelineEditor : IAsyncDisposable
     [Inject] private IUserPreferences Preferences { get; set; } = default!;
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
     [Inject] private YamlSerializationService YamlService { get; set; } = default!;
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private ApiClient Api { get; set; } = default!;
     [Inject] private ILogger<VisualPipelineEditor> Logger { get; set; } = default!;
 
@@ -367,7 +367,7 @@ public partial class VisualPipelineEditor : IAsyncDisposable
         var confirmed = await Dialog.Confirm(
             L["DeleteStageConfirm"].Value,
             L["DeleteStage"].Value,
-            new OmniConfirmOptions { Destructive = true, OkButtonText = L["Delete"].Value, CancelButtonText = L["GoBack"].Value });
+            new LyraConfirmOptions { Destructive = true, OkButtonText = L["Delete"].Value, CancelButtonText = L["GoBack"].Value });
         if (confirmed != true) return;
 
         var stages = _definition.Stages.ToList();
@@ -446,7 +446,7 @@ public partial class VisualPipelineEditor : IAsyncDisposable
         var result = await Dialog.OpenAsync<StepEditDialog>(
             L["AddStep"].Value,
             new Dictionary<string, object?> { { "Step", null } },
-            new OmniDialogOptions { Width = "500px", AutoFocusFirstElement = false });
+            new LyraDialogOptions { Width = "500px", AutoFocusFirstElement = false });
 
         if (result is PipelineStepDefinition newStep)
         {
@@ -471,7 +471,7 @@ public partial class VisualPipelineEditor : IAsyncDisposable
         var result = await Dialog.OpenAsync<StepEditDialog>(
             L["EditStep"].Value,
             new Dictionary<string, object?> { { "Step", stage.Steps[stepIndex] } },
-            new OmniDialogOptions { Width = "500px", AutoFocusFirstElement = false });
+            new LyraDialogOptions { Width = "500px", AutoFocusFirstElement = false });
 
         if (result is PipelineStepDefinition updated)
         {
@@ -561,11 +561,11 @@ public partial class VisualPipelineEditor : IAsyncDisposable
         _ => L["Local"]
     };
 
-    private static OmniTone ProvenanceStyle(PipelineElementProvenance provenance) => provenance switch
+    private static LyraTone ProvenanceStyle(PipelineElementProvenance provenance) => provenance switch
     {
-        PipelineElementProvenance.Inherited => OmniTone.Neutral,
-        PipelineElementProvenance.Overridden => OmniTone.Warning,
-        _ => OmniTone.Accent
+        PipelineElementProvenance.Inherited => LyraTone.Neutral,
+        PipelineElementProvenance.Overridden => LyraTone.Warning,
+        _ => LyraTone.Accent
     };
 
     // --- Zoom / Layout ---

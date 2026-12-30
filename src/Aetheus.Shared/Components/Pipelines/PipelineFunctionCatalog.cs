@@ -189,23 +189,11 @@ public static class PipelineFunctionCatalog
         ],
         ["CANDIDATE_ASSURANCE_GRADE"]);
 
-    /// <summary>Recette R-23 (W8): the verdict of a candidate whose analyses are graded by their own Quality and
-    /// Security pipelines (the wizard's candidate, <c>application-candidate@4</c>), from the grades those gates
-    /// published (<c>ANALYSIS_QUALITY_GRADE</c>, <c>ANALYSIS_SECURITY_GRADE</c>, handed up by the trigger steps). The
-    /// release step reads both outputs, so the release carries its grade and its deployability.</summary>
-    public static readonly PipelineFunctionDescriptor GradeCandidateFromGates = new(
-        "grade-candidate-from-gates",
-        PipelineFunctionAccess.Build,
-        "Publishes the worst grade of the Quality and Security gates that ran, and of the flaky tests the CI and QA named (none A, 1-10 B, 11-20 C, more F), as the candidate's assurance grade, and whether it reaches the deployment threshold. A gate that ran without a grade leaves the candidate ungraded (none) and not deployable; with no gate, both are none.",
-        [
-            new PipelineFunctionParameter("quality_enabled", Required: false, "false when the project has no Quality pipeline. Defaults to APPLICATION_QUALITY_ENABLED; any other value counts the gate."),
-            new PipelineFunctionParameter("security_enabled", Required: false, "false when the project has no Security pipeline. Defaults to APPLICATION_SECURITY_ENABLED; any other value counts the gate."),
-            new PipelineFunctionParameter("quality_grade", Required: false, "Grade of the Quality gate, A to F. Defaults to ANALYSIS_QUALITY_GRADE."),
-            new PipelineFunctionParameter("security_grade", Required: false, "Grade of the Security gate, A to F. Defaults to ANALYSIS_SECURITY_GRADE."),
-            new PipelineFunctionParameter("minimum_grade", Required: false, "Lowest grade a deployable candidate may have, A to F. Defaults to AETHEUS_DEPLOY_MINIMUM_GRADE, else E."),
-            new PipelineFunctionParameter("flaky_tests", Required: false, "One-line list of the flaky tests to grade (A, B, +N more). Defaults to UNIT_TEST_FLAKY_TESTS and QA_CURRENT_INTEGRATION_FLAKY_TESTS, the lists the generic CI and QA publish; none counts no test.")
-        ],
-        ["CANDIDATE_ASSURANCE_GRADE", "CANDIDATE_DEPLOYABLE"]);
+    /// <inheritdoc cref="PipelineGradeFunctions.GradeCandidateFromGates"/>
+    public static readonly PipelineFunctionDescriptor GradeCandidateFromGates = PipelineGradeFunctions.GradeCandidateFromGates;
+
+    /// <inheritdoc cref="PipelineGradeFunctions.CapAnalysisGrade"/>
+    public static readonly PipelineFunctionDescriptor CapAnalysisGrade = PipelineGradeFunctions.CapAnalysisGrade;
 
     /// <summary>Verifies a candidate assurance contract against its artifact: seal, source commit,
     /// evidence hashes, grade consistency and the deployment threshold. Port of
@@ -379,12 +367,12 @@ public static class PipelineFunctionCatalog
 
     /// <summary>Refuses an idle frontend that is not safe to put behind Apache: no HTML, unresolved
     /// asset placeholders, a Blazor bootstrap script it names but does not serve, missing or
-    /// incompatible OmniEurope.Blazor assets, a cacheable index. Port of the idle-frontend checks of
+    /// incompatible LyraEuropa.Blazor assets, a cacheable index. Port of the idle-frontend checks of
     /// <c>release-fast-deploy.sh</c> (the heredoc program of the .pipeline YAML) (incident 2247).</summary>
     public static readonly PipelineFunctionDescriptor VerifyIdleFrontend = new(
         "verify-idle-frontend",
         PipelineFunctionAccess.Deployment,
-        "Fetches the idle frontend's index and fails unless it is HTML without unresolved '#[' asset placeholders, names a Blazor bootstrap script it serves, references a compatible OmniEurope.Blazor stylesheet and interop script, and is sent with Cache-Control no-cache and not no-store (revalidated on every use, still eligible for the browser's back/forward cache).",
+        "Fetches the idle frontend's index and fails unless it is HTML without unresolved '#[' asset placeholders, names a Blazor bootstrap script it serves, references a compatible LyraEuropa.Blazor stylesheet (the package's former name is accepted too) and interop script, and is sent with Cache-Control no-cache and not no-store (revalidated on every use, still eligible for the browser's back/forward cache).",
         [new PipelineFunctionParameter("url", Required: true, "Base URL of the idle frontend, for instance http://127.0.0.1:<idle front port>/.")],
         []);
 
@@ -840,11 +828,12 @@ public static class PipelineFunctionCatalog
         // PLAN-002 lot 1.10
         EnsureNodeRuntime, QaStackIdentity, ExtractAgentRelease, SignAgentRelease, VerifySchemaContract,
         VerifyNMinusOneAgentContract, RunQaIntegrationSuite, RunQaDeployedProbes, RunQaE2eSuite,
-        RebaseCoverageSources, MergeRoslynSecuritySarif, PublishFailedTests, WriteIntegrationManifest,
+        RebaseCoverageSources, MergeRoslynSecuritySarif, PipelineBuildFunctions.CollectBuildWarnings, PublishFailedTests, WriteIntegrationManifest,
         GenerateDeliveryContract, GenerateArtifactProvenance, VerifyReleaseAncestry, PayloadEvidence,
         RecordNightlyQualification, VerifyPublicDistribution,
         // Recette R-23 (W8)
         GradeCandidateFromGates,
+        CapAnalysisGrade,
         // Recette R-90
         ScanDotnetRuntimeCve
     ];

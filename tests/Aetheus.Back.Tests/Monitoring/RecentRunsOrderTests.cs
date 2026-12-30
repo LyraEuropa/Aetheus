@@ -70,5 +70,46 @@ public sealed class RecentRunsOrderTests : IDisposable
             runs.Select(run => run.Id));
     }
 
+    [Fact]
+    public async Task RecentRuns_AFinishedRoot_WhoseTriggeredRunIsInProgress_ReadsAmongTheGroupsInProgress_AndSurvivesTheCut()
+    {
+        var pipeline = new Pipeline { Name = "candidate", YamlDefinition = "name: candidate" };
+        _db.Pipelines.Add(pipeline);
+        await _db.SaveChangesAsync(Ct);
+        // The candidate finished long ago and chained a deployment still running: the group is in progress.
+        var candidate = Run(pipeline.Id, PipelineStatus.Success, Now.AddHours(-9), Now.AddHours(-8));
+        var finishedRecent = Run(pipeline.Id, PipelineStatus.Success, Now.AddMinutes(-50), Now.AddMinutes(-10));
+        var runningRoot = Run(pipeline.Id, PipelineStatus.Running, Now.AddHours(-2), completedAt: null);
+        _db.PipelineRuns.AddRange(candidate, finishedRecent, runningRoot);
+        await _db.SaveChangesAsync(Ct);
+        var deploy = Run(pipeline.Id, PipelineStatus.WaitingForApproval, Now.AddHours(-8), completedAt: null);
+        _db.PipelineRuns.Add(deploy);
+        await _db.SaveChangesAsync(Ct);
+        _db.PipelineStepRuns.Add(new PipelineStepRun { PipelineRunId = candidate.Id, StageName = "s", StepName = "chain", TriggeredRunId = deploy.Id });
+        await _db.SaveChangesAsync(Ct);
+
+        // Two groups only: the two in progress win over the most recently finished root.
+        var runs = await new MonitoringRepository(_db).GetRecentRunsAsync(2, null, null, Ct);
+
+        Assert.Equivalent(new[] { runningRoot.Id, candidate.Id, deploy.Id }, runs.Select(run => run.Id));
+        Assert.DoesNotContain(finishedRecent.Id, runs.Select(run => run.Id));
+    }
+
+    [Fact]
+    public async Task RecentRuns_TheDefaultCut_IsTwentyGroups()
+    {
+        var pipeline = new Pipeline { Name = "candidate", YamlDefinition = "name: candidate" };
+        _db.Pipelines.Add(pipeline);
+        await _db.SaveChangesAsync(Ct);
+        _db.PipelineRuns.AddRange(Enumerable.Range(1, 25).Select(i =>
+            Run(pipeline.Id, PipelineStatus.Success, Now.AddHours(-i - 1), Now.AddHours(-i))));
+        await _db.SaveChangesAsync(Ct);
+
+        var runs = await new MonitoringRepository(_db).GetRecentRunsAsync(DashboardRunGroupLimits.Default, null, null, Ct);
+
+        Assert.Equal(20, DashboardRunGroupLimits.Default);
+        Assert.Equal(20, runs.Count);
+    }
+
     public void Dispose() => _db.Dispose();
 }

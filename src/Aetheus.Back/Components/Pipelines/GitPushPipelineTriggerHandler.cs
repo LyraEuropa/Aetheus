@@ -46,8 +46,8 @@ internal sealed class GitPushPipelineTriggerHandler(
     }
 
     /// <summary>Q12 (2026-11-27): a push runs the pipelines read from the pushed repository only, those that name
-    /// it and, when it is the project's primary repository, those that name none. A push to OmniEurope.MCP used to
-    /// try every pipeline of the OmniEurope project with the MCP commit, and one that could not resolve its
+    /// it and, when it is the project's primary repository, those that name none. A push to LyraEuropa.MCP used to
+    /// try every pipeline of the LyraEuropa project with the MCP commit, and one that could not resolve its
     /// repository stopped the loop for every pipeline after it.</summary>
     private static bool IsReadFromThePushedRepository(
         PipelineDto pipeline, GitPushProcessedEvent push, GitLightRepoDto? primary) =>

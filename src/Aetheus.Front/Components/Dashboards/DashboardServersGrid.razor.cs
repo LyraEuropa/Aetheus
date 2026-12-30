@@ -19,6 +19,21 @@ public partial class DashboardServersGrid
     [Parameter] public bool Large { get; set; }
 
     private AetheusDataGrid<ServerDto>? _grid;
+    private IReadOnlyList<ServerDto>? _sourceServers;
+    private IReadOnlyList<ServerDto>? _rows;
+
+    /// <summary>The servers alphabetical by host name (culture-aware, case-insensitive), whatever order the list came in and whatever
+    /// their heartbeat; two of the same host name keep a stable order (by id).</summary>
+    internal static IReadOnlyList<ServerDto> InHostnameOrder(IEnumerable<ServerDto> servers) =>
+        [.. servers.OrderBy(server => server.Hostname, StringComparer.CurrentCultureIgnoreCase).ThenBy(server => server.Id)];
+
+    protected override void OnParametersSet()
+    {
+        if (ReferenceEquals(Servers, _sourceServers))
+            return;
+        _sourceServers = Servers;
+        _rows = Servers is null ? null : InHostnameOrder(Servers);
+    }
     // Header filter text, built once so the column sees the same delegate on every render.
     private Func<string, string>? _serverStatusText;
     private Func<string, string> ServerStatusText => _serverStatusText ??= GridFilterText.ForEnum<ServerStatus>(L);

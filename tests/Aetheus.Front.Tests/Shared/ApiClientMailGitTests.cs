@@ -203,7 +203,7 @@ public class ApiClientMailGitTests
 
         var result = await _api.Git.DeleteGitRepoAsync(1, Xunit.TestContext.Current.CancellationToken);
 
-        Assert.True(result.Success);
+        Assert.Null(Assert.IsType<RepositoryRemovalDto>(result).Warning);
         AssertRequest(HttpMethod.Delete, url);
     }
 

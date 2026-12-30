@@ -47,7 +47,7 @@ public sealed class VisualPipelineEditorKeyboardTests : BunitContext
 
     private PipelineYamlDefinition Parse(string yaml) => Services.GetRequiredService<YamlSerializationService>().Parse(yaml)!;
 
-    private ImmediateDialogService Dialog => (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+    private ImmediateDialogService Dialog => (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
 
     private IRenderedComponent<VisualPipelineEditor> RenderEditor() =>
         Render<VisualPipelineEditor>(p => p

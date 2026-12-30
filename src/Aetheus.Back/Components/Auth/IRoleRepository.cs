@@ -8,7 +8,7 @@ public interface IRoleRepository
     Task<(List<RoleDto> Items, int Total)> GetRolesPagedAsync(
         string? search, int page, int pageSize, string? sortBy, bool sortDescending,
         CancellationToken ct = default, IReadOnlyList<GridFilter>? filters = null,
-        IReadOnlyList<int>? organizationIds = null, IReadOnlyList<string>? siteRoleNames = null);
+        IReadOnlyList<int>? organizationIds = null, IReadOnlyList<string>? siteRoleNames = null, IReadOnlyList<int>? roleIds = null);
 
     /// <summary>The role; with <paramref name="organizationIds"/>, its holder count counts those organizations only.</summary>
     Task<RoleDto?> GetRoleAsync(int id, CancellationToken ct = default, IReadOnlyList<int>? organizationIds = null);

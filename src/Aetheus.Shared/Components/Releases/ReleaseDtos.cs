@@ -40,6 +40,10 @@ public sealed record ReleaseDto
     public bool? Deployable { get; init; }
     public int? BlockingTestCount { get; init; }
 
+    /// <summary>What lowered <see cref="AssuranceGrade"/> below A (or refused the release), as recorded when it was
+    /// published; empty for an A, and for a release published before the reasons were kept.</summary>
+    public IReadOnlyList<AnalysisGradeReasonDto> AssuranceReasons { get; init; } = [];
+
     /// <summary>This is the release deployed just before the one production runs.</summary>
     public bool IsPreviousDeployment { get; init; }
     /// <summary>The pipeline that deployed the live release, set only when this previous deployment can

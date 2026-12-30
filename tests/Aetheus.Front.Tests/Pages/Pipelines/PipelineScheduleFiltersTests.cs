@@ -3,11 +3,11 @@ using System.Globalization;
 using Aetheus.Front.Components.Pipelines;
 using Aetheus.Front.Tests.TestDoubles;
 using Bunit;
+using LyraEuropa.Blazor.Components;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Time.Testing;
-using OmniEurope.Blazor.Components;
 
 namespace Aetheus.Front.Tests.Pages.Pipelines;
 
@@ -135,8 +135,8 @@ public sealed class PipelineScheduleFiltersTests : BunitContext
             .Order(StringComparer.Ordinal)];
 
     private static string[] BlockIds(IRenderedComponent<PipelineSchedule> cut) =>
-        [.. cut.FindAll("[data-omni-scheduler-appointment]")
-            .Select(block => block.GetAttribute("data-omni-scheduler-appointment")!.Split('|')[0])
+        [.. cut.FindAll("[data-lyra-scheduler-appointment]")
+            .Select(block => block.GetAttribute("data-lyra-scheduler-appointment")!.Split('|')[0])
             .Distinct().Order(StringComparer.Ordinal)];
 
     private static AngleSharp.Dom.IElement[] GenreButtons(IRenderedComponent<PipelineSchedule> cut) =>
@@ -453,8 +453,8 @@ public sealed class PipelineScheduleFiltersTests : BunitContext
     {
         var cut = await RenderPageAsync("?kind=cve");
 
-        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("[data-omni-scheduler-appointment]")), BunitTestHelper.AsyncRenderWait);
-        var block = cut.Find("[data-omni-scheduler-appointment^='cve:0|']");
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("[data-lyra-scheduler-appointment]")), BunitTestHelper.AsyncRenderWait);
+        var block = cut.Find("[data-lyra-scheduler-appointment^='cve:0|']");
         Assert.Contains("CVE watch · 15 min (planned, cannot be moved)", block.OuterHtml, StringComparison.Ordinal);
         Assert.Contains("schedule-block--locked", block.OuterHtml, StringComparison.Ordinal);
     }
@@ -463,18 +463,18 @@ public sealed class PipelineScheduleFiltersTests : BunitContext
     public async Task DroppingTheCveWatchBlockThePlanGaveAsReadOnly_WritesNothing_AndSaysOnlyASiteAdministratorMovesIt()
     {
         var cut = await RenderPageAsync("?kind=cve");
-        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("[data-omni-scheduler-appointment]")), BunitTestHelper.AsyncRenderWait);
-        var block = cut.Find("[data-omni-scheduler-appointment^='cve:0|']");
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("[data-lyra-scheduler-appointment]")), BunitTestHelper.AsyncRenderWait);
+        var block = cut.Find("[data-lyra-scheduler-appointment^='cve:0|']");
         var start = DateTimeOffset.Parse(block.GetAttribute("data-start")!, CultureInfo.InvariantCulture);
         var end = DateTimeOffset.Parse(block.GetAttribute("data-end")!, CultureInfo.InvariantCulture);
-        var appointment = new OmniSchedulerAppointment(block.GetAttribute("data-omni-scheduler-appointment")!, "block", start, end);
+        var appointment = new LyraSchedulerAppointment(block.GetAttribute("data-lyra-scheduler-appointment")!, "block", start, end);
         var newStart = start.AddHours(2);
 
-        await cut.InvokeAsync(() => cut.FindComponent<OmniScheduler>().Instance.OnAppointmentMove
-            .InvokeAsync(new OmniSchedulerAppointmentMove(appointment, newStart, newStart + (end - start))));
+        await cut.InvokeAsync(() => cut.FindComponent<LyraScheduler>().Instance.OnAppointmentMove
+            .InvokeAsync(new LyraSchedulerAppointmentMove(appointment, newStart, newStart + (end - start))));
 
         Assert.DoesNotContain(_handler.RequestDetails, request => request.Method == "PUT");
-        var toast = Assert.Single(Services.GetRequiredService<OmniOverlayService>().Notifications);
+        var toast = Assert.Single(Services.GetRequiredService<LyraOverlayService>().Notifications);
         Assert.Equal("Only a site administrator can move the CVE watch.", toast.Message);
     }
 
@@ -496,18 +496,18 @@ public sealed class PipelineScheduleFiltersTests : BunitContext
     public async Task DroppingARestoreCheckBlock_WritesNothing_AndSaysItIsChangedInThePolicy()
     {
         var cut = await RenderPageAsync("?kind=backup");
-        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("[data-omni-scheduler-appointment^='restore:5|']")), BunitTestHelper.AsyncRenderWait);
-        var block = cut.Find("[data-omni-scheduler-appointment^='restore:5|']");
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("[data-lyra-scheduler-appointment^='restore:5|']")), BunitTestHelper.AsyncRenderWait);
+        var block = cut.Find("[data-lyra-scheduler-appointment^='restore:5|']");
         var start = DateTimeOffset.Parse(block.GetAttribute("data-start")!, CultureInfo.InvariantCulture);
         var end = DateTimeOffset.Parse(block.GetAttribute("data-end")!, CultureInfo.InvariantCulture);
-        var appointment = new OmniSchedulerAppointment(block.GetAttribute("data-omni-scheduler-appointment")!, "block", start, end);
+        var appointment = new LyraSchedulerAppointment(block.GetAttribute("data-lyra-scheduler-appointment")!, "block", start, end);
         var newStart = start.AddHours(1);
 
-        await cut.InvokeAsync(() => cut.FindComponent<OmniScheduler>().Instance.OnAppointmentMove
-            .InvokeAsync(new OmniSchedulerAppointmentMove(appointment, newStart, newStart + (end - start))));
+        await cut.InvokeAsync(() => cut.FindComponent<LyraScheduler>().Instance.OnAppointmentMove
+            .InvokeAsync(new LyraSchedulerAppointmentMove(appointment, newStart, newStart + (end - start))));
 
         Assert.DoesNotContain(_handler.RequestDetails, request => request.Method == "PUT");
-        var toast = Assert.Single(Services.GetRequiredService<OmniOverlayService>().Notifications);
+        var toast = Assert.Single(Services.GetRequiredService<LyraOverlayService>().Notifications);
         Assert.Equal("The restore-check cadence is changed in the backup policy, not in the planner.", toast.Message);
     }
 }

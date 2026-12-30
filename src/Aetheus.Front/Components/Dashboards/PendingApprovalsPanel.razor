@@ -4,15 +4,15 @@
 
 @if (Approvals.Items.Count > 0)
 {
-<OmniAlert Severity="OmniSeverity.Warning"
+<LyraAlert Severity="LyraSeverity.Warning"
     Title="@string.Format(L["PendingApprovalsTooltip"].Value, Approvals.Items.Count)"
     Class="pending-approvals-panel">
         <ul class="pending-approvals-list">
             @foreach (var approval in Approvals.Items)
             {
                 <li>
-                    <OmniLink Href="@($"/pipelines/runs/{approval.PipelineRunId}")">@($"{approval.PipelineName} #{approval.PipelineRunNumber}")</OmniLink>
-                    <span class="omni-u-text-muted">
+                    <LyraLink Href="@($"/pipelines/runs/{approval.PipelineRunId}")">@($"{approval.PipelineName} #{approval.PipelineRunNumber}")</LyraLink>
+                    <span class="lyra-u-text-muted">
                         @(approval.Scope == ApprovalScope.Pipeline
                             ? string.Format(L["PendingPipelineApprovalLine"].Value, approval.StageName, approval.RequestedAt.ToLocalTime().ToString("g"))
                             : string.Format(L["PendingApprovalLine"].Value, approval.StageName, approval.EnvironmentName, approval.RequestedAt.ToLocalTime().ToString("g")))
@@ -20,5 +20,5 @@
                 </li>
             }
         </ul>
-</OmniAlert>
+</LyraAlert>
 }

@@ -32,7 +32,11 @@ public class ServerHub(IResourceAuthorizationService authz) : Hub
         // Only the organizations whose role grants Read on every server get the org group (ADR-059).
         var orgIds = await authz.GetOrganizationIdsWithPermissionAsync(Context.User!, ResourceType.Server, Permission.Read).ConfigureAwait(false);
         if (accessibleIds.Count == 0 && orgIds.Count == 0)
+        {
+            // The organization chosen for the site may own nothing yet (ORG25-1): nothing to follow is not a refusal.
+            if (authz.SelectedOrganizationId is not null) return;
             throw new HubException("Access denied.");
+        }
         foreach (var id in accessibleIds)
             await Groups.AddToGroupAsync(Context.ConnectionId, HubGroups.Server(id)).ConfigureAwait(false);
         foreach (var orgId in orgIds)

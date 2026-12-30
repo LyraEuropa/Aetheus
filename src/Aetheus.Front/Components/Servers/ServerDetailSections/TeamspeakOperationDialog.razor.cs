@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: EUPL-1.2
 
-using OmniEurope.Blazor.Components;
+using LyraEuropa.Blazor.Components;
 
 namespace Aetheus.Front.Components.Servers.ServerDetailSections;
 
 public partial class TeamspeakOperationDialog
 {
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
     [Parameter] public TeamspeakDialogMode Mode { get; set; }
     [Parameter] public TeamspeakDialogModel Model { get; set; } = new();
@@ -30,9 +30,9 @@ public partial class TeamspeakOperationDialog
     };
     // STD-BTN (revised 2026-09-28): Kick and Ban stay red on the button that confirms them, like the
     // grid button that opened this dialog; in every other mode the submit is the dialog's main action, blue.
-    private OmniButtonVariant SubmitStyle => Mode is TeamspeakDialogMode.Kick or TeamspeakDialogMode.Ban
-        ? OmniButtonVariant.Danger
-        : OmniButtonVariant.Primary;
+    private LyraButtonVariant SubmitStyle => Mode is TeamspeakDialogMode.Kick or TeamspeakDialogMode.Ban
+        ? LyraButtonVariant.Danger
+        : LyraButtonVariant.Primary;
 
     // Copy the model once so repeated dialog parameter updates do not reset typed input.
     protected override void OnInitialized()

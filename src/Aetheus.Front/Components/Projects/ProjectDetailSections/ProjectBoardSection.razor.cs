@@ -116,7 +116,7 @@ public partial class ProjectBoardSection : ProjectWritableSectionBase, IAsyncDis
         var result = await Dialog.OpenAsync<WorkItemEditDialog>(
             item is null ? L["Create"] : L["Edit"],
             new Dictionary<string, object?> { ["ProjectId"] = ProjectId, ["Item"] = item },
-            new OmniDialogOptions { Width = "640px", CloseDialogOnOverlayClick = true, AutoFocusFirstElement = false });
+            new LyraDialogOptions { Width = "640px", CloseDialogOnOverlayClick = true, AutoFocusFirstElement = false });
         if (result is true) await LoadAsync();
     }
 
@@ -124,7 +124,7 @@ public partial class ProjectBoardSection : ProjectWritableSectionBase, IAsyncDis
     {
         var confirmed = await Dialog.Confirm(
             string.Format(L["DeleteWorkItemConfirm"], item.Title), L["Delete"].Value,
-            new OmniConfirmOptions { Destructive = true, OkButtonText = L["Delete"].Value, CancelButtonText = L["GoBack"].Value });
+            new LyraConfirmOptions { Destructive = true, OkButtonText = L["Delete"].Value, CancelButtonText = L["GoBack"].Value });
         if (confirmed != true) return;
 
         await Veil.RunAsync(async () =>
@@ -140,12 +140,12 @@ public partial class ProjectBoardSection : ProjectWritableSectionBase, IAsyncDis
         });
     }
 
-    private static OmniTone TypeBadge(WorkItemType type) => type switch
+    private static LyraTone TypeBadge(WorkItemType type) => type switch
     {
-        WorkItemType.Bug => OmniTone.Danger,
-        WorkItemType.Feature => OmniTone.Success,
-        WorkItemType.Epic => OmniTone.Accent,
-        _ => OmniTone.Neutral
+        WorkItemType.Bug => LyraTone.Danger,
+        WorkItemType.Feature => LyraTone.Success,
+        WorkItemType.Epic => LyraTone.Accent,
+        _ => LyraTone.Neutral
     };
 
     public async ValueTask DisposeAsync()

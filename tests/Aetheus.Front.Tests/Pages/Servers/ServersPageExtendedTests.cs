@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: EUPL-1.2
 using System.Reflection;
 using Bunit;
+using LyraEuropa.Blazor.Components;
 using Microsoft.Extensions.DependencyInjection;
-using OmniEurope.Blazor.Components;
 using ServersPage = Aetheus.Front.Components.Servers.Servers;
 
 namespace Aetheus.Front.Tests.Pages.Servers;
@@ -155,7 +155,7 @@ public class ServersPageExtendedTests : BunitContext
             Assert.Equal(2, cut.FindComponent<AetheusDataGrid<ServerDto>>().Instance.Count);
         });
         var notification = Assert.Single(Services.Toasts());
-        Assert.Equal(OmniSeverity.Danger, notification.Severity);
+        Assert.Equal(LyraSeverity.Danger, notification.Severity);
     }
 
     // ── Empty state only after the load ───────────────────────────────────────

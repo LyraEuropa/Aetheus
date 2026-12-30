@@ -11,9 +11,6 @@ namespace Aetheus.Front.Components.Pipelines;
 /// </summary>
 internal sealed class PipelineSetupExistingNames(ApiClient api)
 {
-    /// <summary>The names the project's pipelines are listed with; the largest page the API serves.</summary>
-    private const int PageSize = 200;
-
     private HashSet<string> _names = new(StringComparer.Ordinal);
     private int? _projectId;
 
@@ -29,8 +26,8 @@ internal sealed class PipelineSetupExistingNames(ApiClient api)
         if (_projectId == projectId) return;
         try
         {
-            var page = await api.Pipelines.GetPipelinesAsync(1, PageSize, projectId: projectId);
-            _names = new HashSet<string>(page.Items.Select(pipeline => pipeline.Name), StringComparer.Ordinal);
+            var pipelines = await api.Pipelines.GetProjectOwnedPipelinesAsync(projectId);
+            _names = new HashSet<string>(pipelines.Select(pipeline => pipeline.Name), StringComparer.Ordinal);
             _projectId = projectId;
         }
         catch (Exception exception) when (RunParametersReading.IsTransportFailure(exception))

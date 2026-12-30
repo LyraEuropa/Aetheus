@@ -534,6 +534,8 @@ public class ServerServiceTests
 
     // --- GetServerLogsAsync ---
 
+    private static readonly TaskLogReader s_logReader = new(SeesContainerEnvironment: false, CanWrite: true, CanAdmin: false);
+
     [Fact]
     public async Task GetServerLogsAsync_ReturnsPaginatedResult()
     {
@@ -541,10 +543,10 @@ public class ServerServiceTests
         {
             new() { Id = 1, TaskId = 1, Level = TaskLogLevel.Info, Message = "Started" }
         };
-        _repoMock.GetLogsPagedAsync(1, 1, 10, Arg.Any<IReadOnlyList<GridFilter>?>(), Arg.Any<IReadOnlyList<GridSort>?>(), Arg.Any<CancellationToken>())
+        _repoMock.GetLogsPagedAsync(1, s_logReader, 1, 10, Arg.Any<IReadOnlyList<GridFilter>?>(), Arg.Any<IReadOnlyList<GridSort>?>(), Arg.Any<CancellationToken>())
             .Returns((logs, 1));
 
-        var result = await _sut.GetServerLogsAsync(1, new PaginationRequest { Page = 1, PageSize = 10 }, ct: TestContext.Current.CancellationToken);
+        var result = await _sut.GetServerLogsAsync(1, new PaginationRequest { Page = 1, PageSize = 10 }, s_logReader, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(1, result.TotalCount);
         Assert.Equal("Started", result.Items[0].Message);
@@ -555,7 +557,7 @@ public class ServerServiceTests
     public async Task GetServerLogsAsync_PassesFiltersAndSortToTheRepository()
     {
         var filters = new List<GridFilter> { new() { Field = "Level", Operator = GridFilterOperator.In, Value = "Error" } };
-        _repoMock.GetLogsPagedAsync(1, 1, 50, Arg.Any<IReadOnlyList<GridFilter>?>(), Arg.Any<IReadOnlyList<GridSort>?>(), Arg.Any<CancellationToken>())
+        _repoMock.GetLogsPagedAsync(1, s_logReader, 1, 50, Arg.Any<IReadOnlyList<GridFilter>?>(), Arg.Any<IReadOnlyList<GridSort>?>(), Arg.Any<CancellationToken>())
             .Returns((new List<TaskLog>(), 0));
 
         await _sut.GetServerLogsAsync(1, new PaginationRequest
@@ -565,10 +567,10 @@ public class ServerServiceTests
             Filters = filters,
             SortBy = "Level",
             SortDescending = true
-        }, ct: TestContext.Current.CancellationToken);
+        }, s_logReader, ct: TestContext.Current.CancellationToken);
 
         await _repoMock.Received(1).GetLogsPagedAsync(
-            1, 1, 50,
+            1, s_logReader, 1, 50,
             Arg.Is<IReadOnlyList<GridFilter>?>(sent => sent != null && sent.Single().Field == "Level"),
             Arg.Is<IReadOnlyList<GridSort>?>(sent => sent != null && sent.Single().Field == "Level" && sent.Single().Descending),
             Arg.Any<CancellationToken>());
@@ -827,8 +829,8 @@ public class ServerServiceTests
     [Fact]
     public async Task ProcessHeartbeatAsync_ToolchainAvailable_DoesNotReEnableDisabledRunner()
     {
-        // Self-heals DOWN only: a heartbeat reporting the toolchain present must NOT override a
-        // deliberate admin disable.
+        // A heartbeat reporting the toolchain present must NOT override a deliberate admin disable
+        // (no automatic marker); only an automatic disable heals back up.
         var server = new Server
         {
             Id = 1,

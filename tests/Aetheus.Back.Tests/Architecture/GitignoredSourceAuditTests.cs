@@ -49,11 +49,14 @@ public sealed class GitignoredSourceAuditTests
         // --exclude-standard : honour .gitignore / .git/info/exclude / global excludes
         // Restrict git's walk to the only two extensions this audit can flag. Scanning every ignored
         // build artifact in a large worktree can take indefinitely while producing data we discard.
+        // The pipeline caches (.pipeline-cache holds the cold scenario's NuGet packages, some of them shipping .cs
+        // content files) and staged artifacts are third-party or generated output, like obj/ and bin/.
         // Nested worktrees (agents' .claude/worktrees, manual .worktrees) are filtered out below anyway; keeping
         // git out of them avoids walking their build outputs, which pushed this call past its timeout under load.
         var output = RunGit(repoRoot, "ls-files", "--others", "--ignored", "--exclude-standard",
             "--", ":(glob)**/*.cs", ":(glob)**/*.razor",
-            ":(exclude,glob).claude/worktrees/**", ":(exclude,glob).worktrees/**");
+            ":(exclude,glob).claude/worktrees/**", ":(exclude,glob).worktrees/**",
+            ":(exclude,glob).pipeline-cache/**", ":(exclude,glob).pipeline-artifacts/**");
 
         var offenders = output
             .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)

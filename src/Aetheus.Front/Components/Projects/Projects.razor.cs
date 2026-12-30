@@ -12,7 +12,7 @@ public partial class Projects : IAsyncDisposable
     [Inject] private BreadcrumbService Breadcrumb { get; set; } = default!;
     [Inject] private PermissionService Permissions { get; set; } = default!;
     [Inject] private HubConnectionFactory HubFactory { get; set; } = default!;
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private NavigationManager Nav { get; set; } = default!;
     [Inject] private IUserPreferences Preferences { get; set; } = default!;
     [Inject] private ListCacheService Cache { get; set; } = default!;
@@ -32,8 +32,8 @@ public partial class Projects : IAsyncDisposable
     private bool _favoritesOnly;
     private HashSet<int> _favoriteProjectIds = [];
 
-    private List<OmniOption<ProjectStatus?>> _statusOptions = [];
-    private List<OmniOption<ProjectSortOption>> _sortOptions = [];
+    private List<LyraOption<ProjectStatus?>> _statusOptions = [];
+    private List<LyraOption<ProjectSortOption>> _sortOptions = [];
     private HubConnection? _hubConnection;
     private HubConnection? _pipelineHub;
     private bool _disposed;
@@ -302,7 +302,7 @@ public partial class Projects : IAsyncDisposable
         var result = await Dialog.OpenAsync<ProjectFormDialog>(
             L["NewProject"],
             new Dictionary<string, object?>(),
-            ProjectFormDialog.OmniDialogOptions());
+            ProjectFormDialog.LyraDialogOptions());
         if (result is ProjectDto created)
         {
             await LoadDataAndRender();
@@ -312,7 +312,7 @@ public partial class Projects : IAsyncDisposable
             var setUp = await Dialog.Confirm(
                 string.Format(L["SetUpNewProjectPipelinesConfirm"].Value, created.Name),
                 L["ProjectCreated"].Value,
-                new OmniConfirmOptions { OkButtonText = L["SetUpPipelines"].Value, CancelButtonText = L["OpenProject"].Value });
+                new LyraConfirmOptions { OkButtonText = L["SetUpPipelines"].Value, CancelButtonText = L["OpenProject"].Value });
             // The secondary button opens the new project; closing the dialog (null) stays on the list.
             if (setUp == true)
                 Nav.NavigateTo($"/pipelines/setup?projectId={created.Id}");
@@ -333,12 +333,12 @@ public partial class Projects : IAsyncDisposable
         string.IsNullOrWhiteSpace(project.LastCommitSha) ? "-" : project.LastCommitSha;
 
     /// <summary>Online reads blue (Accent, the Primary colour, recette R-64), offline red, unknown neutral.</summary>
-    private static OmniTone ProductionStatusTone(ProjectProductionStatus status) =>
+    private static LyraTone ProductionStatusTone(ProjectProductionStatus status) =>
         status switch
         {
-            ProjectProductionStatus.Online => OmniTone.Accent,
-            ProjectProductionStatus.Offline => OmniTone.Danger,
-            _ => OmniTone.Neutral
+            ProjectProductionStatus.Online => LyraTone.Accent,
+            ProjectProductionStatus.Offline => LyraTone.Danger,
+            _ => LyraTone.Neutral
         };
 
     /// <summary>

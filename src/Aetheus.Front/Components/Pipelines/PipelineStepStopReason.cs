@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: EUPL-1.2
-using OmniEurope.Blazor.Components;
+using LyraEuropa.Blazor.Components;
 
 namespace Aetheus.Front.Components.Pipelines;
 
@@ -14,7 +14,7 @@ internal static class PipelineStepStopReason
     /// <param name="Severity">The alert colour: red for a failure, orange for a timeout, blue for a cancellation.</param>
     /// <param name="Headline">The sentence that says why, localized.</param>
     /// <param name="Detail">The raw reason the back recorded, shown folded; null when there is none.</param>
-    internal sealed record View(OmniSeverity Severity, string Headline, string? Detail);
+    internal sealed record View(LyraSeverity Severity, string Headline, string? Detail);
 
     /// <summary>A step stopped for a reason worth saying when it failed, timed out, was cancelled or was skipped.</summary>
     public static bool Applies(PipelineStepRunDto step) =>
@@ -33,7 +33,7 @@ internal static class PipelineStepStopReason
         if (!Applies(step) || step.TaskId is not { } taskId || !logs.TryGetValue(taskId, out var lines)) return null;
         var line = lines.LastOrDefault(l => l.Level == TaskLogLevel.Error && !string.IsNullOrWhiteSpace(l.Message))
                    ?? lines.LastOrDefault(l => l.Message.Contains("error", StringComparison.OrdinalIgnoreCase));
-        return line is null ? null : OmniAnsi.Strip(line.Message).Trim();
+        return line is null ? null : LyraAnsi.Strip(line.Message).Trim();
     }
 
     public static View? For(PipelineStepRunDto step, IStringLocalizer<AppStrings> l)
@@ -45,9 +45,9 @@ internal static class PipelineStepStopReason
         var detail = string.IsNullOrWhiteSpace(step.FailureReason) ? null : step.FailureReason.Trim();
         var severity = step.Status switch
         {
-            TaskExecutionStatus.Failed => OmniSeverity.Danger,
-            TaskExecutionStatus.Timeout => OmniSeverity.Warning,
-            _ => OmniSeverity.Info
+            TaskExecutionStatus.Failed => LyraSeverity.Danger,
+            TaskExecutionStatus.Timeout => LyraSeverity.Warning,
+            _ => LyraSeverity.Info
         };
         // A skipped step has its condition and values shown with its logs: it needs no raw detail.
         if (step.Status == TaskExecutionStatus.Skipped)

@@ -14,8 +14,8 @@
     @if (ShowCopy)
     {
         <span @onclick:stopPropagation="true" @onkeydown:stopPropagation="true" class="short-id__copy">
-            <OmniButton Variant="OmniButtonVariant.Secondary" OnClick="@CopyAsync" Class="short-id__copy-btn"
-                        title="@L["Copy"]" Label="@L["Copy"]"><Icon><OmniIcon Name="OmniIconName.Copy" /></Icon></OmniButton>
+            <LyraButton Variant="LyraButtonVariant.Secondary" OnClick="@CopyAsync" Class="short-id__copy-btn"
+                        title="@L["Copy"]" Label="@L["Copy"]"><Icon><LyraIcon Name="LyraIconName.Copy" /></Icon></LyraButton>
         </span>
     }
 </span>

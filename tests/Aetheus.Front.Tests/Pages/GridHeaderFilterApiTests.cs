@@ -23,7 +23,7 @@ public sealed class GridHeaderFilterApiTests : BunitContext
     {
         Skip = 0,
         Top = 25,
-        Filters = [new GridFilterDescriptor(field, value, OmniDataGridFilterOperator.Equals)]
+        Filters = [new GridFilterDescriptor(field, value, LyraDataGridFilterOperator.Equals)]
     };
 
     private bool Sent(string path, string field, string value) => _handler.Requests.Any(request =>

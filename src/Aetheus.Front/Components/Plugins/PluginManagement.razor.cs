@@ -7,7 +7,7 @@ public partial class PluginManagement : IAsyncDisposable
     [Inject] private BusyVeil Veil { get; set; } = default!;
     [Inject] private ApiClient Api { get; set; } = default!;
     [Inject] private NotifyHelper Toast { get; set; } = default!;
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
     [Inject] private AuthStateProvider Auth { get; set; } = default!;
     [Inject] private NavigationManager Navigation { get; set; } = default!;
@@ -131,7 +131,7 @@ public partial class PluginManagement : IAsyncDisposable
     private async Task OpenRegisterDialog()
     {
         var result = await Dialog.OpenAsync<PluginRegisterDialog>(
-            L["Register"], new Dictionary<string, object?>(), PluginRegisterDialog.OmniDialogOptions());
+            L["Register"], new Dictionary<string, object?>(), PluginRegisterDialog.LyraDialogOptions());
         // R-10: the dialog hands back the plugin the server registered; the grid draws it at once.
         if (result is PluginRegistrationDto registered) await ShowPluginAsync(registered);
     }
@@ -177,7 +177,7 @@ public partial class PluginManagement : IAsyncDisposable
     private async Task UnregisterPlugin(PluginRegistrationDto plugin)
     {
         var confirmed = await Dialog.Confirm(L["DeleteConfirm"].Value, L["Unregister"].Value,
-            new OmniConfirmOptions { Destructive = true, OkButtonText = L["Unregister"].Value, CancelButtonText = L["GoBack"].Value });
+            new LyraConfirmOptions { Destructive = true, OkButtonText = L["Unregister"].Value, CancelButtonText = L["GoBack"].Value });
         if (confirmed != true) return;
 
         await Veil.RunAsync(async () =>
@@ -197,12 +197,12 @@ public partial class PluginManagement : IAsyncDisposable
         });
     }
 
-    private static OmniTone GetStatusBadgeStyle(PluginStatus status) => status switch
+    private static LyraTone GetStatusBadgeStyle(PluginStatus status) => status switch
     {
-        PluginStatus.Enabled => OmniTone.Success,
-        PluginStatus.Disabled => OmniTone.Warning,
-        PluginStatus.Error => OmniTone.Danger,
-        _ => OmniTone.Accent
+        PluginStatus.Enabled => LyraTone.Success,
+        PluginStatus.Disabled => LyraTone.Warning,
+        PluginStatus.Error => LyraTone.Danger,
+        _ => LyraTone.Accent
     };
 
     public async ValueTask DisposeAsync()

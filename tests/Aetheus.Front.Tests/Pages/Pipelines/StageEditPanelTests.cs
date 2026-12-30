@@ -82,8 +82,8 @@ public class StageEditPanelTests : BunitContext
             .Add(x => x.AvailableServers, new List<string>())
             .Add(x => x.OtherStageNames, new List<string>()));
 
-        var closeBtn = cut.FindComponents<OmniButton>().FirstOrDefault(button =>
-            button.FindComponents<OmniIcon>().Any(icon => icon.Instance.Name == OmniIconName.Close));
+        var closeBtn = cut.FindComponents<LyraButton>().FirstOrDefault(button =>
+            button.FindComponents<LyraIcon>().Any(icon => icon.Instance.Name == LyraIconName.Close));
         Assert.NotNull(closeBtn);
     }
 
@@ -98,8 +98,8 @@ public class StageEditPanelTests : BunitContext
             .Add(x => x.OtherStageNames, new List<string>())
             .Add(x => x.OnClose, () => { closed = true; }));
 
-        var closeBtn = cut.FindComponents<OmniButton>().First(button =>
-            button.FindComponents<OmniIcon>().Any(icon => icon.Instance.Name == OmniIconName.Close));
+        var closeBtn = cut.FindComponents<LyraButton>().First(button =>
+            button.FindComponents<LyraIcon>().Any(icon => icon.Instance.Name == LyraIconName.Close));
         await cut.InvokeAsync(() => closeBtn.Find("button").Click());
 
         Assert.True(closed);
@@ -151,13 +151,13 @@ public class StageEditPanelTests : BunitContext
             .Add(x => x.OtherStageNames, new List<string>()));
 
         // R-2: each step keeps one visible action (Edit) and one menu holding move up, move down and delete.
-        Assert.Equal(stage.Steps.Count, cut.FindAll(".omni-overflow-menu__trigger").Count);
-        Assert.Contains(cut.FindComponents<OmniIcon>(), icon => icon.Instance.Name == OmniIconName.Edit);
+        Assert.Equal(stage.Steps.Count, cut.FindAll(".lyra-overflow-menu__trigger").Count);
+        Assert.Contains(cut.FindComponents<LyraIcon>(), icon => icon.Instance.Name == LyraIconName.Edit);
         Assert.NotNull(cut.FindMenuItem("MoveUp"));
         Assert.NotNull(cut.FindMenuItem("MoveDown"));
         Assert.NotNull(cut.FindMenuItem("Delete"));
-        Assert.Contains(cut.FindComponents<OmniIcon>(), icon => icon.Instance.Name == OmniIconName.Upgrade);
-        Assert.Contains(cut.FindComponents<OmniIcon>(), icon => icon.Instance.Name == OmniIconName.ArrowDown);
+        Assert.Contains(cut.FindComponents<LyraIcon>(), icon => icon.Instance.Name == LyraIconName.Upgrade);
+        Assert.Contains(cut.FindComponents<LyraIcon>(), icon => icon.Instance.Name == LyraIconName.ArrowDown);
     }
 
     [Fact]

@@ -7,7 +7,7 @@ namespace Aetheus.Front.Components.Users;
 public partial class UserOwnedPipelines
 {
     [Inject] private ApiClient Api { get; set; } = default!;
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private NavigationManager Nav { get; set; } = default!;
     [Inject] private AuthStateProvider Auth { get; set; } = default!;
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
@@ -54,7 +54,7 @@ public partial class UserOwnedPipelines
                     L["TransferUserPipelinesDescription"].Value, _owned.Count, Username),
                 [nameof(PipelineOwnerTransferDialog.DefaultOwner)] = Auth.Username == Username ? null : Auth.Username,
             },
-            new OmniDialogOptions { Width = "560px", AutoFocusFirstElement = false });
+            new LyraDialogOptions { Width = "560px", AutoFocusFirstElement = false });
         if (result is PipelineOwnerTransferResultDto)
         {
             await LoadAsync();

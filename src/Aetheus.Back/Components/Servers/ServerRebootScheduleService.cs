@@ -42,8 +42,8 @@ internal sealed class ServerRebootScheduleService(
             throw new BadRequestException($"Unknown time zone: {request.TimeZoneId}.");
         var windows = await repository.IsWindowsServerAsync(serverId, ct).ConfigureAwait(false)
             ?? throw new NotFoundException($"Server {serverId} not found.");
-        // O-31b (decision of 2026-12-13): only Linux agents reboot their host through Aetheus; a Windows agent never
-        // reports that its host asks for a reboot, so a schedule there would only hold runs for a reboot that never comes.
+        // O-31b (decision of 2026-12-13): only Linux agents reboot their host through Aetheus; a schedule on a
+        // Windows server would only hold runs for a reboot that never comes.
         if (windows)
             throw new BadRequestException(
                 $"Server {serverId} runs Windows: Aetheus schedules host reboots for Linux servers only.",
@@ -170,14 +170,22 @@ internal sealed class ServerRebootScheduleService(
         var order = ReadOrder(task.EnvironmentVariables);
         if (order.Version != schedule.Version)
             return RebootOrderRefusal.ScheduleChanged;
-        if (schedule.LastTaskId != taskId)
+        if (schedule.LastTaskId != taskId || !await IsTheOnlyOrderAsync(schedule, task, ct).ConfigureAwait(false))
             return RebootOrderRefusal.NotTheCurrentOrder;
         if (order.NotAfterUtc is not { } notAfter || clock.GetUtcNow().UtcDateTime > notAfter)
             return RebootOrderRefusal.Expired;
 
-        var busy = await repository.FindBusyTaskNameAsync(agentServerId, taskId, ct).ConfigureAwait(false);
+        var busy = await repository.FindRunningWorkAsync(agentServerId, taskId, ct).ConfigureAwait(false);
         return busy is null ? RebootOrderRefusal.None : RebootOrderRefusal.ServerBusy;
     }
+
+    /// <summary>Never two reboots for one occurrence, even when two backends each gave an order: the order is still open, and no
+    /// other one of its occurrence was taken by an agent without being refused.</summary>
+    private async Task<bool> IsTheOnlyOrderAsync(ServerRebootSchedule schedule, RebootOrderTaskRow task, CancellationToken ct) =>
+        task.Status is TaskExecutionStatus.Pending or TaskExecutionStatus.Assigned or TaskExecutionStatus.Running
+        && schedule.LastOccurrenceUtc is { } occurrence
+        && await repository.FindOrderEndAsync(schedule.ServerId, occurrence, task.TaskId, ct).ConfigureAwait(false) is { } deciding
+        && deciding.TaskId == task.TaskId;
 
     private static (int? Version, DateTime? NotAfterUtc) ReadOrder(string environmentJson)
     {
@@ -217,6 +225,7 @@ internal sealed class ServerRebootScheduleService(
             LastTaskStatus = row.LastTaskStatus,
             LastTaskCompletedAtUtc = row.LastTaskCompletedAtUtc,
             LastTaskFailureReason = row.LastTaskFailureReason,
+            LastTaskFailureCode = row.LastTaskFailureCode,
             CanManage = canManage,
             AgentCanReboot = AgentCapabilities.IsDeclared(row.AgentCapabilitiesJson, AgentCapabilities.HostReboot),
             AgentCanUpdate = AgentCapabilities.IsDeclared(row.AgentCapabilitiesJson, AgentCapabilities.HostSystemUpdate),

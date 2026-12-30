@@ -37,18 +37,18 @@ public partial class ProjectDependencyUpdatesPanel
         }
     }
 
-    internal static OmniTone StatusTone(DependencyUpdateStatus status) => status switch
+    internal static LyraTone StatusTone(DependencyUpdateStatus status) => status switch
     {
-        DependencyUpdateStatus.BranchPushed => OmniTone.Success,
-        DependencyUpdateStatus.Failed => OmniTone.Danger,
-        DependencyUpdateStatus.LockRefreshing => OmniTone.Info,
-        DependencyUpdateStatus.Merged => OmniTone.Success,
-        _ => OmniTone.Warning
+        DependencyUpdateStatus.BranchPushed => LyraTone.Success,
+        DependencyUpdateStatus.Failed => LyraTone.Danger,
+        DependencyUpdateStatus.LockRefreshing => LyraTone.Info,
+        DependencyUpdateStatus.Merged => LyraTone.Success,
+        _ => LyraTone.Warning
     };
 
     private string StatusText(DependencyUpdateStatus status) => L[$"DependencyUpdateStatus{status}"];
 
-    private static OmniTone RunTone(PipelineStatus? status) => status is { } known ? PipelineHelper.GetRunBadge(known) : OmniTone.Neutral;
+    private static LyraTone RunTone(PipelineStatus? status) => status is { } known ? PipelineHelper.GetRunBadge(known) : LyraTone.Neutral;
 
     private string RunText(DependencyUpdateRunDto run) =>
         run.Status is { } status ? L[$"DependencyUpdateRun{status}"] : L["DependencyUpdateRunNotFound"];

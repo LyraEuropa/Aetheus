@@ -156,16 +156,20 @@ public sealed class RbacAuditIntegrationTests(PostgresFixture fixture) : IClassF
         var userB = await RbacAuditSeed.CreateUserAsync(factory.Services, "dup-b", (RoleNames.Contributor, b.OrganizationId));
         using var client = await IntegrationUsers.LoginClientAsync(factory, userB.Username);
         int tainted;
+        int foreignServerId;
         using (var seedScope = factory.Services.CreateScope())
         {
             var db = seedScope.ServiceProvider.GetRequiredService<AppDbContext>();
             // A B environment that (legacy row, or written before the fix) carries A's server and A's project server.
             var environment = new Environment { Name = $"tainted-{Guid.NewGuid():N}", ProjectId = b.ProjectId };
-            environment.Servers.Add(new EnvironmentServer { ServerId = a.ServerId });
+            var foreign = ServerOf(b.OrganizationId);
+            environment.Servers.Add(new EnvironmentServer { Server = foreign });
             environment.LinkedProjectServers.Add(new EnvironmentProjectServer { ProjectServerId = a.ProjectServerId });
             db.Add(environment);
             await db.SaveChangesAsync(ct);
+            await GiveAwayKeepingLinksAsync(db, foreign.Id, a.OrganizationId, ct);
             tainted = environment.Id;
+            foreignServerId = foreign.Id;
         }
 
         var duplicated = await client.PostAsJsonAsync($"/api/environments/{tainted}/duplicate", new DuplicateEnvironmentRequest(), ct);
@@ -180,7 +184,7 @@ public sealed class RbacAuditIntegrationTests(PostgresFixture fixture) : IClassF
         Assert.Contains(copied.StatusCode, Refused);
         using var scope = factory.Services.CreateScope();
         var verify = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        Assert.Equal(1, await verify.EnvironmentServers.CountAsync(link => link.ServerId == a.ServerId && link.Environment.ProjectId == b.ProjectId, ct));
+        Assert.Equal(1, await verify.EnvironmentServers.CountAsync(link => link.ServerId == foreignServerId && link.Environment.ProjectId == b.ProjectId, ct));
     }
 
     [Fact]
@@ -212,24 +216,38 @@ public sealed class RbacAuditIntegrationTests(PostgresFixture fixture) : IClassF
         var b = await RbacAuditSeed.SeedTenantAsync(factory.Services, "b");
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        db.EnvironmentServers.Add(new EnvironmentServer { EnvironmentId = b.EnvironmentId, ServerId = a.ServerId });
+        var foreign = ServerOf(b.OrganizationId);
+        db.EnvironmentServers.Add(new EnvironmentServer { EnvironmentId = b.EnvironmentId, Server = foreign });
         db.ProjectServers.Add(new ProjectServer
         {
             ProjectId = b.ProjectId,
-            ServerId = a.ServerId,
+            Server = foreign,
             Type = ProjectServerType.AgentServer,
             DisplayName = "foreign",
             Host = "foreign.test"
         });
         await db.SaveChangesAsync(ct);
+        await GiveAwayKeepingLinksAsync(db, foreign.Id, a.OrganizationId, ct);
 
         var servers = await db.ServerIdsOfProject(b.ProjectId).ToListAsync(ct);
-        var projects = await db.ProjectIdsOfServer(a.ServerId).ToListAsync(ct);
+        var projects = await db.ProjectIdsOfServer(foreign.Id).ToListAsync(ct);
 
         Assert.Contains(b.ServerId, servers);
-        Assert.DoesNotContain(a.ServerId, servers);
+        Assert.DoesNotContain(foreign.Id, servers);
         Assert.DoesNotContain(b.ProjectId, projects);
     }
+
+    private static Server ServerOf(int organizationId)
+    {
+        var name = $"foreign-{Guid.NewGuid():N}";
+        return new Server { Name = name, Hostname = $"{name}.test", OrganizationId = organizationId, Status = ServerStatus.Online };
+    }
+
+    /// <summary>A link between two organizations, as an older version could leave it: saving one is refused today
+    /// (<c>ServerLinkGuard</c>), so the server changes organization under its links.</summary>
+    private static async Task GiveAwayKeepingLinksAsync(AppDbContext db, int serverId, int organizationId, CancellationToken ct) =>
+        Assert.Equal(1, await db.Servers.Where(server => server.Id == serverId)
+            .ExecuteUpdateAsync(set => set.SetProperty(server => server.OrganizationId, organizationId), ct));
 
     // --- Finding 3 (high): editing the definition makes the editor the owner automated runs act as ---
 

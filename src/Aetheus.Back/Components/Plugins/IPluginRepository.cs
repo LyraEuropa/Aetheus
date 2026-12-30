@@ -12,7 +12,7 @@ public interface IPluginRepository
         IReadOnlyList<GridFilter>? columnFilters = null, int? organizationId = null);
 
     /// <summary>The distinct authors of the registered plugins.</summary>
-    Task<List<string>> GetAuthorsAsync(CancellationToken ct = default);
+    Task<List<string>> GetAuthorsAsync(CancellationToken ct = default, int? organizationId = null);
     Task<PluginRegistration?> FindAsync(int id, CancellationToken ct = default);
     Task<PluginRegistration?> FindByNameVersionAsync(string name, string version, CancellationToken ct = default);
     Task AddAsync(PluginRegistration plugin, CancellationToken ct = default);

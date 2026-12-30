@@ -103,7 +103,7 @@ public class ServerMailSectionTests : BunitContext
 
         var method = typeof(ServerMailSection).GetMethod("ShowConfirm", BindingFlags.NonPublic | BindingFlags.Instance)!;
         await cut.InvokeAsync(() => (Task)method.Invoke(cut.Instance, ["Title", "Message", (Func<Task>)(() => Task.CompletedTask)])!);
-        var dialog = (Aetheus.Front.Tests.TestDoubles.ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+        var dialog = (Aetheus.Front.Tests.TestDoubles.ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
 
         Assert.Equal("Title", dialog.LastTitle);
         Assert.Equal("Message", dialog.LastConfirmMessage);
@@ -115,7 +115,7 @@ public class ServerMailSectionTests : BunitContext
         var cut = RenderSection();
         var executed = false;
 
-        var dialog = (Aetheus.Front.Tests.TestDoubles.ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+        var dialog = (Aetheus.Front.Tests.TestDoubles.ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
         dialog.ConfirmResult = true;
         var method = typeof(ServerMailSection).GetMethod("ShowConfirm", BindingFlags.NonPublic | BindingFlags.Instance)!;
         await cut.InvokeAsync(() => (Task)method.Invoke(cut.Instance, ["Title", "Message", (Func<Task>)(() => { executed = true; return Task.CompletedTask; })])!);
@@ -154,7 +154,7 @@ public class ServerMailSectionTests : BunitContext
 
         var dnsField = typeof(ServerMailSection).GetField("_dnsRecords", BindingFlags.NonPublic | BindingFlags.Instance)!;
         Assert.NotNull(dnsField.GetValue(cut.Instance));
-        var dialog = (Aetheus.Front.Tests.TestDoubles.ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+        var dialog = (Aetheus.Front.Tests.TestDoubles.ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
         Assert.Equal(typeof(MailOperationDialog), dialog.LastComponent);
         Assert.Equal(MailDialogMode.DnsRecords, dialog.LastParameters!["Mode"]);
         Assert.Same(dnsField.GetValue(cut.Instance), dialog.LastParameters["DnsRecords"]);
@@ -182,9 +182,9 @@ public class ServerMailSectionTests : BunitContext
         cut.WaitForAssertion(() => Assert.Contains("admin@example.com", cut.Markup, StringComparison.Ordinal));
         Assert.Empty(cut.FindComponents<ServerMailSetupAssistant>());
         Assert.Empty(cut.FindComponents<ServerMailStatusList>());
-        Assert.DoesNotContain(cut.FindComponents<OmniTabsItem>(), tab => tab.Instance.Key == "diagnostics");
+        Assert.DoesNotContain(cut.FindComponents<LyraTabsItem>(), tab => tab.Instance.Key == "diagnostics");
         Assert.Equal(["accounts", "domains", "status", "aliases", "spam", "queue", "logs", "relations"],
-            cut.FindComponents<OmniTabsItem>().Select(tab => tab.Instance.Key).Distinct().ToArray());
+            cut.FindComponents<LyraTabsItem>().Select(tab => tab.Instance.Key).Distinct().ToArray());
     }
 
     [Fact]

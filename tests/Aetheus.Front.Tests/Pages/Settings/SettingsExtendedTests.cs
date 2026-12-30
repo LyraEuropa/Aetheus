@@ -86,7 +86,7 @@ public class SettingsExtendedTests : BunitContext
         var cut = Render<SettingsPage>();
         var method = typeof(SettingsPage).GetMethod("OnTabChange", InstPriv)!;
 
-        method.Invoke(cut.Instance, ["security"]); // OE tabs report their key; "security" is index 2
+        method.Invoke(cut.Instance, ["security"]); // LE tabs report their key; "security" is index 2
 
         var idx = (int)typeof(SettingsPage)
             .GetField("_selectedTabIndex", InstPriv)!

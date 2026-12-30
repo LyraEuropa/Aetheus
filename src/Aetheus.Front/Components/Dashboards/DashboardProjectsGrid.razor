@@ -9,22 +9,22 @@
         <EmptyState Icon="folder" Title="@L["EmptyDashboardProjects"]" />
     </EmptyTemplate>
     <Columns>
-        <OmniDataGridColumn Class="omni-data-grid__cell--text" Frozen="true" TItem="ProjectDto" Property="Name" Title="@L["Name"]" Filterable="true" >
+        <LyraDataGridColumn Class="lyra-data-grid__cell--text" Frozen="true" TItem="ProjectDto" Property="Name" Title="@L["Name"]" Filterable="true" >
             <Template Context="project">
                 <span @onclick:stopPropagation="true" @onkeydown:stopPropagation="true">
-                    <OmniLink Href="@($"/projects/{project.Id}")">@project.Name</OmniLink>
+                    <LyraLink Href="@($"/projects/{project.Id}")">@project.Name</LyraLink>
                 </span>
             </Template>
-        </OmniDataGridColumn>
-        <OmniDataGridColumn TItem="ProjectDto" Property="Description" Truncate="true" Title="@L["Description"]" MinWidth="6rem" Filterable="true" />
-        <OmniDataGridColumn TItem="ProjectDto" Title="@L["Version"]" Width="13rem" MinWidth="8rem">
+        </LyraDataGridColumn>
+        <LyraDataGridColumn TItem="ProjectDto" Property="Description" Truncate="true" Title="@L["Description"]" MinWidth="6rem" Filterable="true" />
+        <LyraDataGridColumn TItem="ProjectDto" Title="@L["Version"]" Width="13rem" MinWidth="8rem">
             <Template Context="project">
                 <ProjectVersionCell Project="@project" Compact="true" />
             </Template>
-        </OmniDataGridColumn>
+        </LyraDataGridColumn>
         @* The project's latest grade: the deployed release's, else the newest candidate's, else the build (quality) grade. A
            project with none shows an empty cell, never a placeholder letter. The tooltip names which grade it is. *@
-        <OmniDataGridColumn TItem="ProjectDto" Property="LatestGrade" Title="@L["AnalysisGrade"]" Width="6rem" MinWidth="5rem">
+        <LyraDataGridColumn TItem="ProjectDto" Property="LatestGrade" Title="@L["AnalysisGrade"]" Width="6rem" MinWidth="5rem">
             <Template Context="project">
                 @if (project.LatestGrade is { } grade)
                 {
@@ -33,7 +33,7 @@
                     </span>
                 }
             </Template>
-        </OmniDataGridColumn>
-        <OmniDataGridColumn TItem="ProjectDto" Property="PipelineCount" Title="@L["Pipelines"]" Width="6.5rem" Filterable="true" FilterType="OmniDataGridColumnFilterType.Number" FilterOperators="@GridFilterText.NumberOperators" />
+        </LyraDataGridColumn>
+        <LyraDataGridColumn TItem="ProjectDto" Property="PipelineCount" Title="@L["Pipelines"]" Width="6.5rem" Filterable="true" FilterType="LyraDataGridColumnFilterType.Number" FilterOperators="@GridFilterText.NumberOperators" />
     </Columns>
 </AetheusDataGrid>

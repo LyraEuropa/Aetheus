@@ -17,32 +17,32 @@ else if (_report is null || _report.MeasuredAt is null)
 }
 else
 {
-    @* The same OE key-figure tiles as the Performance tab: half the row from the small breakpoint, a third
+    @* The same LE key-figure tiles as the Performance tab: half the row from the small breakpoint, a third
        from the large one, one per line on a phone. *@
     @* R-14: the tiles, the grid and its note are separated by this stack's gap, not by margins. *@
-    <OmniStack>
-    <OmniTileGrid Columns="3" Class="tiles-above-grid">
-        <OmniStatTile Class="app-performance-tile" Value="@TotalText" Title="@L["AppDatabaseTotal"]" Detail="@TotalTrendText" data-testid="app-database-total" />
-        <OmniStatTile Class="app-performance-tile" Value="@LargestSizeText" Title="@L["AppDatabaseLargestTable"]" Detail="@LargestNameText" data-testid="app-database-largest" />
-        <OmniStatTile Class="app-performance-tile" Value="@MeasuredAtText" Title="@L["AppDatabaseMeasuredAt"]" Detail="@DatabaseNameText" data-testid="app-database-measured" />
-    </OmniTileGrid>
+    <LyraStack>
+    <LyraTileGrid Columns="3" Class="tiles-above-grid">
+        <LyraStatTile Class="app-performance-tile" Value="@TotalText" Title="@L["AppDatabaseTotal"]" Detail="@TotalTrendText" data-testid="app-database-total" />
+        <LyraStatTile Class="app-performance-tile" Value="@LargestSizeText" Title="@L["AppDatabaseLargestTable"]" Detail="@LargestNameText" data-testid="app-database-largest" />
+        <LyraStatTile Class="app-performance-tile" Value="@MeasuredAtText" Title="@L["AppDatabaseMeasuredAt"]" Detail="@DatabaseNameText" data-testid="app-database-measured" />
+    </LyraTileGrid>
 
     <AetheusDataGrid FullHeight="true" Data="@_report.Tables" TItem="AppDatabaseTableSizeDto" KeyProperty="" Virtualize="true" EmptyText="@L["AppDatabaseNoTables"]">
         <Columns>
-            <OmniDataGridColumn Class="omni-data-grid__cell--text" Frozen="true" TItem="AppDatabaseTableSizeDto" Property="Name" Title="@L["AppDatabaseTable"]" Filterable="true">
+            <LyraDataGridColumn Class="lyra-data-grid__cell--text" Frozen="true" TItem="AppDatabaseTableSizeDto" Property="Name" Title="@L["AppDatabaseTable"]" Filterable="true">
                 <Template Context="table"><code>@TableName(table)</code></Template>
-            </OmniDataGridColumn>
-            <OmniDataGridColumn TItem="AppDatabaseTableSizeDto" Property="TotalBytes" Title="@L["Size"]" Width="8rem" TextAlign="OmniAlignment.End" Filterable="true" FilterType="OmniDataGridColumnFilterType.Number" FilterOperators="@GridFilterText.NumberOperators">
+            </LyraDataGridColumn>
+            <LyraDataGridColumn TItem="AppDatabaseTableSizeDto" Property="TotalBytes" Title="@L["Size"]" Width="8rem" TextAlign="LyraAlignment.End" Filterable="true" FilterType="LyraDataGridColumnFilterType.Number" FilterOperators="@GridFilterText.NumberOperators">
                 <Template Context="table">@Bytes(table.TotalBytes)</Template>
-            </OmniDataGridColumn>
-            <OmniDataGridColumn TItem="AppDatabaseTableSizeDto" Property="EstimatedRows" Title="@L["AppDatabaseRows"]" Width="9rem" TextAlign="OmniAlignment.End" Filterable="true" FilterType="OmniDataGridColumnFilterType.Number" FilterOperators="@GridFilterText.NumberOperators">
+            </LyraDataGridColumn>
+            <LyraDataGridColumn TItem="AppDatabaseTableSizeDto" Property="EstimatedRows" Title="@L["AppDatabaseRows"]" Width="9rem" TextAlign="LyraAlignment.End" Filterable="true" FilterType="LyraDataGridColumnFilterType.Number" FilterOperators="@GridFilterText.NumberOperators">
                 <Template Context="table">@Rows(table.EstimatedRows)</Template>
-            </OmniDataGridColumn>
-            <OmniDataGridColumn TItem="AppDatabaseTableSizeDto" Property="TotalBytesDayBefore" Title="@L["AppDatabaseTrend"]" Width="8rem" TextAlign="OmniAlignment.End" Sortable="false" Filterable="false">
+            </LyraDataGridColumn>
+            <LyraDataGridColumn TItem="AppDatabaseTableSizeDto" Property="TotalBytesDayBefore" Title="@L["AppDatabaseTrend"]" Width="8rem" TextAlign="LyraAlignment.End" Sortable="false" Filterable="false">
                 <Template Context="table"><span data-testid="app-database-trend">@Trend(table.TotalBytes, table.TotalBytesDayBefore)</span></Template>
-            </OmniDataGridColumn>
+            </LyraDataGridColumn>
         </Columns>
     </AetheusDataGrid>
-    <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted">@L["AppDatabaseNote"]</OmniText>
-    </OmniStack>
+    <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted">@L["AppDatabaseNote"]</LyraText>
+    </LyraStack>
 }

@@ -51,6 +51,10 @@ internal sealed class GatedHubConnection(string hubPath, Action changed) : HubCo
     private readonly TaskCompletionSource _start = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly List<(string Method, object?[] Args)> _invoked = [];
     private int _startRequested;
+
+    /// <summary>What the server answers to an invocation it refuses; null accepts every one.</summary>
+    public Exception? Refusal { get; set; }
+
     private int _disposed;
 
     public bool StartRequested => Volatile.Read(ref _startRequested) == 1;
@@ -76,7 +80,7 @@ internal sealed class GatedHubConnection(string hubPath, Action changed) : HubCo
     {
         lock (_invoked) _invoked.Add((methodName, args));
         changed();
-        return Task.FromResult<object?>(null);
+        return Refusal is { } refusal ? Task.FromException<object?>(refusal) : Task.FromResult<object?>(null);
     }
 
     public override async ValueTask DisposeAsync()

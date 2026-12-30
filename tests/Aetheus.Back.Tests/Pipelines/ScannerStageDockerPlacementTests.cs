@@ -24,7 +24,7 @@ public class ScannerStageDockerPlacementTests
     };
 
     private static Server Runner(bool dockerAvailable) =>
-        new() { Id = 6, Name = "DESKTOP-G3DN2PK", DockerAvailable = dockerAvailable };
+        new() { Id = 6, Name = "WORKSTATION-01", DockerAvailable = dockerAvailable };
 
     [Fact]
     public void CheckIsolationPolicy_ScannerStageOnARunnerWithoutDocker_IsRefusedWithTheReason()
@@ -34,7 +34,7 @@ public class ScannerStageDockerPlacementTests
         Assert.NotNull(refusal);
         Assert.Contains("Stage 'Scan source'", refusal, StringComparison.Ordinal);
         Assert.Contains("'Scan secrets'", refusal, StringComparison.Ordinal);
-        Assert.Contains("runner 'DESKTOP-G3DN2PK' has no Docker available", refusal, StringComparison.Ordinal);
+        Assert.Contains("runner 'WORKSTATION-01' has no Docker available", refusal, StringComparison.Ordinal);
         Assert.Contains("Docker Desktop", refusal, StringComparison.Ordinal);
     }
 
@@ -65,6 +65,6 @@ public class ScannerStageDockerPlacementTests
             "Scan source", ScannerStage(), Runner(dockerAvailable: false), restart, RestartReported.AddSeconds(30));
 
         Assert.NotNull(wait);
-        Assert.Contains("waits for Docker on runner 'DESKTOP-G3DN2PK'", wait, StringComparison.Ordinal);
+        Assert.Contains("waits for Docker on runner 'WORKSTATION-01'", wait, StringComparison.Ordinal);
     }
 }

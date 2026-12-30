@@ -64,24 +64,24 @@ internal static class PipelineCatalogView
     /// <summary>Combine each chip's colour with its icon, label and count so status remains
     /// understandable without colour; STD-BTN uses blue for Up to date rather than a
     /// success-coloured button.</summary>
-    public static OmniButtonVariant Variant(PipelineCatalogStatus status) => status switch
+    public static LyraButtonVariant Variant(PipelineCatalogStatus status) => status switch
     {
-        PipelineCatalogStatus.Failed => OmniButtonVariant.Danger,
-        PipelineCatalogStatus.Running => OmniButtonVariant.Info,
-        PipelineCatalogStatus.Outdated => OmniButtonVariant.Warning,
-        PipelineCatalogStatus.Current => OmniButtonVariant.Primary,
-        _ => OmniButtonVariant.Secondary
+        PipelineCatalogStatus.Failed => LyraButtonVariant.Danger,
+        PipelineCatalogStatus.Running => LyraButtonVariant.Info,
+        PipelineCatalogStatus.Outdated => LyraButtonVariant.Warning,
+        PipelineCatalogStatus.Current => LyraButtonVariant.Primary,
+        _ => LyraButtonVariant.Secondary
     };
 
     /// <summary>The chip's icon: with its label and count, the chip never relies on colour alone.</summary>
-    public static OmniIconName Icon(PipelineCatalogStatus status) => status switch
+    public static LyraIconName Icon(PipelineCatalogStatus status) => status switch
     {
-        PipelineCatalogStatus.Failed => OmniIconName.Error,
-        PipelineCatalogStatus.Running => OmniIconName.Play,
-        PipelineCatalogStatus.NeverRun => OmniIconName.Hourglass,
-        PipelineCatalogStatus.Current => OmniIconName.CheckCircle,
-        PipelineCatalogStatus.OffCatalog => OmniIconName.LinkBreak,
-        _ => OmniIconName.Warning
+        PipelineCatalogStatus.Failed => LyraIconName.Error,
+        PipelineCatalogStatus.Running => LyraIconName.Play,
+        PipelineCatalogStatus.NeverRun => LyraIconName.Hourglass,
+        PipelineCatalogStatus.Current => LyraIconName.CheckCircle,
+        PipelineCatalogStatus.OffCatalog => LyraIconName.LinkBreak,
+        _ => LyraIconName.Warning
     };
 
     public static string ChipCssClass(PipelineCatalogStatus status, bool active) =>

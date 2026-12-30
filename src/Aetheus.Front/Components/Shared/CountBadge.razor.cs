@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: EUPL-1.2
 
 using System.Globalization;
-using OmniEurope.Blazor.Components;
+using LyraEuropa.Blazor.Components;
 
 namespace Aetheus.Front.Components.Shared;
 
@@ -15,7 +15,7 @@ public partial class CountBadge
     [Parameter] public string? Text { get; set; }
 
     /// <summary>Visual tone of the count.</summary>
-    [Parameter] public OmniTone Variant { get; set; } = OmniTone.Neutral;
+    [Parameter] public LyraTone Variant { get; set; } = LyraTone.Neutral;
 
     [Parameter] public string? Class { get; set; }
 
@@ -26,5 +26,5 @@ public partial class CountBadge
     /// unread counter).</summary>
     private string DisplayText => Text ?? Value.ToString(CultureInfo.InvariantCulture);
 
-    private OmniTone OmniVariant => Variant;
+    private LyraTone LyraVariant => Variant;
 }

@@ -15,6 +15,7 @@ public partial class DockerComposeTab
 {
     [Inject] private ApiClient Api { get; set; } = default!;
     [Inject] private NotifyHelper Toast { get; set; } = default!;
+    [Inject] private PermissionService Permissions { get; set; } = default!;
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
 
     [Parameter, EditorRequired] public int ServerId { get; set; }
@@ -22,6 +23,13 @@ public partial class DockerComposeTab
     /// <summary>BACK-012: the backend takes Server.Admin for this tab's agent-reaching writes (compose
     /// deploy, image build and delete, container shell); without it they are not offered.</summary>
     [Parameter] public bool CanAdmin { get; set; }
+
+    /// <summary>A1206-2: the file is the one Docker resolves, every variable of the stack written out, so opening it
+    /// takes the permission of a container's environment (R-11).</summary>
+    private bool CanViewEnv => Permissions.Can(PermissionKeys.ServerDockerContainerEnvView, ServerId);
+
+    internal Task OpenFromRowAsync(DockerComposeStackDto stack) =>
+        CanViewEnv ? OpenComposeEditorAsync(stack.Name) : Task.CompletedTask;
 
     private ServerTaskFollower? _follower;
     [Parameter, EditorRequired] public IReadOnlyList<DockerComposeStackDto> Stacks { get; set; } = [];
@@ -36,7 +44,7 @@ public partial class DockerComposeTab
     private string _composeSearch = string.Empty;
 
     // Each heartbeat brings a new stack list; stacks that were not there read bold.
-    private OmniDataGrid<DockerComposeStackDto>? _grid;
+    private LyraDataGrid<DockerComposeStackDto>? _grid;
     private readonly LiveGridRows _liveRows = new();
 
     protected override Task OnParametersSetAsync() => _liveRows.ObserveAsync(_grid, Stacks);

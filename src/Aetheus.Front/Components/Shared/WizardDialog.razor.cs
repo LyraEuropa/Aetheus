@@ -3,13 +3,13 @@ using Microsoft.AspNetCore.Components.Web;
 
 namespace Aetheus.Front.Components.Shared;
 
-/// <summary> Aetheus' steps in OE's <see cref="OmniWizard"/> : the wizard draws the progress, the
+/// <summary> Aetheus' steps in LE's <see cref="LyraWizard"/> : the wizard draws the progress, the
 /// step list, the body and the navigation; this component maps <see cref="WizardStep"/> onto <see
-/// cref="OmniWizardStep"/>, lets the host move forward in code (<see cref="NextStep"/>) and keeps
+/// cref="LyraWizardStep"/>, lets the host move forward in code (<see cref="NextStep"/>) and keeps
 /// Escape as Cancel on a page. </summary>
 public partial class WizardDialog
 {
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
 
     [Parameter, EditorRequired] public List<WizardStep> Steps { get; set; } = [];

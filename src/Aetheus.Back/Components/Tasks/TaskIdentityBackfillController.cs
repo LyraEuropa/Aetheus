@@ -8,6 +8,7 @@ namespace Aetheus.Back.Components.Tasks;
 [ApiController]
 [Route("api/admin/task-identity-backfill")]
 [Authorize(Roles = "Admin")]
+[NotOrganizationScoped("A one-time repair of the platform data.")]
 // Read by the Performance page, whose own traffic must not announce a change of itself.
 [DisableHttpMetrics]
 public class TaskIdentityBackfillController(ITaskService taskService) : ControllerBase

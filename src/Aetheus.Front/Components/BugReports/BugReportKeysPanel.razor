@@ -1,50 +1,51 @@
 @* SPDX-License-Identifier: EUPL-1.2 *@
 @* The ingestion keys of a project: generated here, shown once, listed by their leading fragment, revoked here. *@
-<OmniStack>
-    <OmniText Element="OmniTextElement.Paragraph">@L["BugReportKeysIntro"]</OmniText>
+<LyraStack>
+    <LyraText Element="LyraTextElement.Paragraph">@L["BugReportKeysIntro"]</LyraText>
 
     @if (_revealedKey is not null)
     {
-        <OmniCard>
-            <OmniStack Orientation="OmniOrientation.Vertical" Gap="OmniSpacing.Medium">
-                <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Small" Align="OmniAlignment.Center">
-                    <OmniIcon Name="OmniIconName.Warning" />
-                    <OmniText Element="OmniTextElement.Strong" Class="omni-u-m-0">@L["BugReportKeyRevealTitle"]</OmniText>
-                </OmniStack>
-                <OmniText Element="OmniTextElement.Paragraph">@L["BugReportKeyRevealWarning"]</OmniText>
-                <OmniTextBox Value="@_revealedKey" ReadOnly="true" Class="omni-u-w-100" aria-label="@L["BugReportKeys"]" ValueExpression="@(() => _revealedKey)" data-testid="bug-report-revealed-key" />
-                <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Small">
-                    <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@CopyRevealedAsync" title="@L["Copy"]" Label="@L["Copy"]"><Icon><OmniIcon Name="OmniIconName.Copy" /></Icon></OmniButton>
-                    <OmniButton Variant="OmniButtonVariant.Secondary" OnClick="@DismissReveal"><Icon><OmniIcon Name="OmniIconName.Close" /></Icon><ChildContent><span>@L["Close"]</span></ChildContent></OmniButton>
-                </OmniStack>
-            </OmniStack>
-        </OmniCard>
+        <LyraCard>
+            <LyraStack Orientation="LyraOrientation.Vertical" Gap="LyraSpacing.Medium">
+                <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.Small" Align="LyraAlignment.Center">
+                    <LyraIcon Name="LyraIconName.Warning" />
+                    <LyraText Element="LyraTextElement.Strong" Class="lyra-u-m-0">@L["BugReportKeyRevealTitle"]</LyraText>
+                </LyraStack>
+                <LyraText Element="LyraTextElement.Paragraph">@L["BugReportKeyRevealWarning"]</LyraText>
+                <LyraTextBox Value="@_revealedKey" ReadOnly="true" Class="lyra-u-w-100" aria-label="@L["BugReportKeys"]" ValueExpression="@(() => _revealedKey)" data-testid="bug-report-revealed-key" />
+                <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.Small">
+                    <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@CopyRevealedAsync" title="@L["Copy"]" Label="@L["Copy"]"><Icon><LyraIcon Name="LyraIconName.Copy" /></Icon></LyraButton>
+                    <LyraButton Variant="LyraButtonVariant.Secondary" OnClick="@DismissReveal"><Icon><LyraIcon Name="LyraIconName.Close" /></Icon><ChildContent><span>@L["Close"]</span></ChildContent></LyraButton>
+                </LyraStack>
+            </LyraStack>
+        </LyraCard>
     }
 
-    <OmniTemplateForm TModel="NewKeyModel" Model="@_form" OnValidSubmit="@CreateAsync">
-        <OmniDataAnnotationsValidator Localizer="@L" />
-        <OmniRow Gap="OmniSpacing.Large" Align="OmniAlignment.End">
-            <OmniFormField Label="@L["BugReportKeyName"]" For="BugReportKeyName">
-                <OmniTextBox @bind-Value="_form.Name" Id="BugReportKeyName" maxlength="64" />
+    <LyraTemplateForm TModel="NewKeyModel" Model="@_form" OnValidSubmit="@CreateAsync">
+        <UnsavedFormSignal />
+        <LyraDataAnnotationsValidator Localizer="@L" />
+        <LyraRow Gap="LyraSpacing.Large" Align="LyraAlignment.End">
+            <LyraFormField Label="@L["BugReportKeyName"]" For="BugReportKeyName">
+                <LyraTextBox @bind-Value="_form.Name" Id="BugReportKeyName" maxlength="64" />
                 <ValidationMessage For="@(() => _form.Name)" />
-            </OmniFormField>
-            <OmniButton Variant="OmniButtonVariant.Primary" ButtonType="OmniButtonType.Submit" Class="@(_creating ? "btn-busy" : null)" Busy="@_creating" title="@L["BugReportKeyCreate"]"><Icon><OmniIcon Name="OmniIconName.Add" /></Icon><ChildContent><span>@L["Create"]</span></ChildContent></OmniButton>
-        </OmniRow>
-    </OmniTemplateForm>
+            </LyraFormField>
+            <LyraButton Variant="LyraButtonVariant.Primary" ButtonType="LyraButtonType.Submit" Class="@(_creating ? "btn-busy" : null)" Busy="@_creating" title="@L["BugReportKeyCreate"]"><Icon><LyraIcon Name="LyraIconName.Add" /></Icon><ChildContent><span>@L["Create"]</span></ChildContent></LyraButton>
+        </LyraRow>
+    </LyraTemplateForm>
 
     <AetheusDataGrid FullHeight="true" IsLoading="@_loading" Data="@_keys" TItem="BugReportKeyDto" KeyProperty="Id" Virtualize="true"
         aria-label="@L["BugReportKeys"]">
         <EmptyTemplate>
-            <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-text-muted omni-u-p-lg">@L["BugReportKeysEmpty"]</OmniText>
+            <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-text-muted lyra-u-p-lg">@L["BugReportKeysEmpty"]</LyraText>
         </EmptyTemplate>
         <Columns>
-            <OmniDataGridColumn Frozen="true" TItem="BugReportKeyDto" Property="Name" Filterable="true" Title="@L["BugReportKeyName"]" />
-            <OmniDataGridColumn TItem="BugReportKeyDto" Property="KeyPrefix" Filterable="true" Title="@L["BugReportKeyPrefix"]" Width="10rem">
+            <LyraDataGridColumn Frozen="true" TItem="BugReportKeyDto" Property="Name" Filterable="true" Title="@L["BugReportKeyName"]" />
+            <LyraDataGridColumn TItem="BugReportKeyDto" Property="KeyPrefix" Filterable="true" Title="@L["BugReportKeyPrefix"]" Width="10rem">
                 <Template Context="key"><span class="text-mono">@key.KeyPrefix</span></Template>
-            </OmniDataGridColumn>
-            <OmniDataGridColumn TItem="BugReportKeyDto" Property="CreatedBy" Filterable="true" Title="@L["BugReportKeyCreatedBy"]" Width="10rem" />
-            <OmniDataGridColumn TItem="BugReportKeyDto" Property="CreatedAt" Title="@L["BugReportKeyCreatedAt"]" FormatString="{0:g}" Width="10rem" Filterable="true" FilterType="OmniDataGridColumnFilterType.DateRange" FilterIncludesTime="true" />
-            <OmniDataGridColumn TItem="BugReportKeyDto" Property="LastUsedAt" Title="@L["BugReportKeyLastUsed"]" Width="10rem">
+            </LyraDataGridColumn>
+            <LyraDataGridColumn TItem="BugReportKeyDto" Property="CreatedBy" Filterable="true" Title="@L["BugReportKeyCreatedBy"]" Width="10rem" />
+            <LyraDataGridColumn TItem="BugReportKeyDto" Property="CreatedAt" Title="@L["BugReportKeyCreatedAt"]" FormatString="{0:g}" Width="10rem" Filterable="true" FilterType="LyraDataGridColumnFilterType.DateRange" FilterIncludesTime="true" />
+            <LyraDataGridColumn TItem="BugReportKeyDto" Property="LastUsedAt" Title="@L["BugReportKeyLastUsed"]" Width="10rem">
                 <Template Context="key">
                     @if (key.LastUsedAt is { } used)
                     {
@@ -52,23 +53,23 @@
                     }
                     else
                     {
-                        <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted">@L["BugReportKeyNever"]</OmniText>
+                        <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted">@L["BugReportKeyNever"]</LyraText>
                     }
                 </Template>
-            </OmniDataGridColumn>
-            <OmniDataGridColumn TItem="BugReportKeyDto" Title="@L["BugReportStatus"]" Width="8rem" Sortable="false" Filterable="false">
+            </LyraDataGridColumn>
+            <LyraDataGridColumn TItem="BugReportKeyDto" Title="@L["BugReportStatus"]" Width="8rem" Sortable="false" Filterable="false">
                 <Template Context="key">
-                    <OmniBadge Icon="@(BadgeIcon.ForState(KeyTone(key)))" Fill="OmniFill.Solid" Tone="@KeyTone(key)">@(key.RevokedAt is null ? L["BugReportKeyActive"] : L["BugReportKeyRevoked"])</OmniBadge>
+                    <LyraBadge Icon="@(BadgeIcon.ForState(KeyTone(key)))" Fill="LyraFill.Solid" Tone="@KeyTone(key)">@(key.RevokedAt is null ? L["BugReportKeyActive"] : L["BugReportKeyRevoked"])</LyraBadge>
                 </Template>
-            </OmniDataGridColumn>
-            <OmniDataGridColumn TItem="BugReportKeyDto" Title="@L["Actions"]" Width="90px" Sortable="false" Filterable="false">
+            </LyraDataGridColumn>
+            <LyraDataGridColumn TItem="BugReportKeyDto" Title="@L["Actions"]" Width="90px" Sortable="false" Filterable="false">
                 <Template Context="key">
                     @if (key.RevokedAt is null)
                     {
-                        <OmniButton Variant="OmniButtonVariant.Danger" OnClick="@(() => RevokeAsync(key))" Label="@L["BugReportKeyRevoke"]" title="@L["BugReportKeyRevoke"]"><Icon><OmniIcon Name="OmniIconName.Prohibit" /></Icon></OmniButton>
+                        <LyraButton Variant="LyraButtonVariant.Danger" OnClick="@(() => RevokeAsync(key))" Label="@L["BugReportKeyRevoke"]" title="@L["BugReportKeyRevoke"]"><Icon><LyraIcon Name="LyraIconName.Prohibit" /></Icon></LyraButton>
                     }
                 </Template>
-            </OmniDataGridColumn>
+            </LyraDataGridColumn>
         </Columns>
     </AetheusDataGrid>
-</OmniStack>
+</LyraStack>

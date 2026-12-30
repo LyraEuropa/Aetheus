@@ -15,12 +15,12 @@ public partial class NotificationChannelEditDialog : EntityEditDialogBase
     private bool _loadFailed;
     private bool CanSubmit => !IsEdit || (!_loading && !_notFound && !_loadFailed);
 
-    private List<OmniOption<NotificationChannelType>> _types = [];
+    private List<LyraOption<NotificationChannelType>> _types = [];
 
     protected override async Task OnInitializedAsync()
     {
         _types = Enum.GetValues<NotificationChannelType>()
-            .Select(type => new OmniOption<NotificationChannelType>(type, L.Localize(type)))
+            .Select(type => new LyraOption<NotificationChannelType>(type, L.Localize(type)))
             .ToList();
         if (ChannelId is not int id) return;
         _loading = true;

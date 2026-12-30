@@ -56,10 +56,10 @@ internal sealed class ServerHeartbeatProcessor(
         var server = await repo.FindServerAsync(serverId, ct).ConfigureAwait(false);
         if (server is null) return;
         // Before anything reads the containers: stored rows, broadcast and risk alerts see the same roles.
-        heartbeat = DevelopmentWorkstationContainers.Explain(server, heartbeat);
+        heartbeat = DevelopmentWorkstationContainers.Explain(server, ReportedContainerSecurity.Merge(heartbeat));
 
         // Before the new session id is saved: the sweep that fails the replaced session's tasks must find the cause.
-        RecordPreviousExit(server, heartbeat);
+        await RecordPreviousExitAsync(server, heartbeat, ct).ConfigureAwait(false);
 
         // The authenticated heartbeat itself proves that the agent is alive. Persist presence before
         // optional inventory sections so one malformed/duplicated collector payload cannot roll back
@@ -68,7 +68,8 @@ internal sealed class ServerHeartbeatProcessor(
         await repo.SaveChangesAsync(ct).ConfigureAwait(false);
 
         var fingerprints = HeartbeatInventoryFingerprints.Compute(
-            server.HeartbeatInventoryFingerprintsJson, heartbeat, timeProvider.GetUtcNow().UtcDateTime);
+            server.HeartbeatInventoryFingerprintsJson, heartbeat, timeProvider.GetUtcNow().UtcDateTime,
+            server.DevelopmentWorkstation);
         var (previousBlockedCount, previousWarningCount) = await ReadPreviousSecurityCountersAsync(
             serverId, heartbeat, fingerprints, ct).ConfigureAwait(false);
         timer.Mark("presence");
@@ -114,7 +115,7 @@ internal sealed class ServerHeartbeatProcessor(
         if (await _sshConfig.CheckAsync(server, heartbeat, ct).ConfigureAwait(false))
             await repo.SaveChangesAsync(ct).ConfigureAwait(false);
         timer.Mark("ssh");
-        var machineChanged = MachineRebootRecorder.Record(server, heartbeat);
+        var machineChanged = MachineRebootRecorder.Record(server, heartbeat, timeProvider.GetUtcNow().UtcDateTime);
         machineChanged |= MachineJobsRecorder.Record(server, heartbeat);
         if (machineChanged)
             await repo.SaveChangesAsync(ct).ConfigureAwait(false);
@@ -128,14 +129,18 @@ internal sealed class ServerHeartbeatProcessor(
     /// <summary>
     /// The agent says once how its previous process ended: it is logged and kept for the sweep that fails the
     /// replaced session's tasks. An agent that sends nothing (older, or no restart) leaves everything as before;
-    /// silence is never read as a clean exit.
+    /// silence is never read as a clean exit. Whether the host rebooted is also recorded on the server's reboot schedule, with the
+    /// presence save: the memory of this process may have gone down with that very host.
     /// </summary>
-    private void RecordPreviousExit(Server server, ServerHeartbeatDto heartbeat)
+    private async Task RecordPreviousExitAsync(Server server, ServerHeartbeatDto heartbeat, CancellationToken ct)
     {
         if (heartbeat.PreviousExit is not { } exit)
             return;
         var info = AgentRestartInfo.From(exit, timeProvider.GetUtcNow().UtcDateTime);
         restartRegistry?.Record(server.Id, info);
+        if (info.HostRebooted != HostRebootVerdict.Unknown)
+            await heartbeatRepo.SettleScheduledRebootAsync(server.Id, info.HostRebooted, heartbeat.AgentSessionId, info.ReportedAtUtc, ct)
+                .ConfigureAwait(false);
         logger.Log(
             PreviousExitLevel(info.Kind),
             "Agent of server {ServerId} restarted: {Kind} {Reason} (host rebooted: {HostRebooted})",
@@ -301,7 +306,7 @@ internal sealed class ServerHeartbeatProcessor(
     /// </summary>
     private void BroadcastHeartbeat(int serverId, ServerHeartbeatDto heartbeat)
     {
-        var supplemented = heartbeat with { Services = ServerDataMapper.SupplementWithWellKnown(heartbeat.Services) };
+        var supplemented = ReportedContainerSecurity.WithoutIdentity(heartbeat) with { Services = ServerDataMapper.SupplementWithWellKnown(heartbeat.Services) };
         var deadline = new CancellationTokenSource(BroadcastTimeout);
         var sends = Task.WhenAll(
             serverHub.Clients.Groups([HubGroups.AllServers, HubGroups.Server(serverId)]).SendAsync("ServerHeartbeat", serverId, supplemented, deadline.Token),

@@ -4,35 +4,35 @@
 @if (State.Phase is PipelineSetupFirstPushPhase.Offered or PipelineSetupFirstPushPhase.Waiting)
 {
     var waiting = State.Waiting;
-    <OmniAlert Severity="OmniSeverity.Info" Title="@L["PipelineSetupFirstPushTitle"]" data-testid="setup-first-push">
-        <OmniStack Gap="OmniSpacing.Small">
+    <LyraAlert Severity="LyraSeverity.Info" Title="@L["PipelineSetupFirstPushTitle"]" data-testid="setup-first-push">
+        <LyraStack Gap="LyraSpacing.Small">
             <span>@L[waiting ? "PipelineSetupFirstPushWaiting" : "PipelineSetupFirstPushHint"]</span>
-            <OmniCodeBlock Code="@State.Commands" Language="bash" Wrap="true" data-testid="setup-first-push-commands" />
+            <LyraCodeBlock Code="@State.Commands" Language="bash" Wrap="true" data-testid="setup-first-push-commands" />
             @* R-52: the address alone, with its own Copy button, to paste into a Git client or a `git remote add`. *@
-            <OmniFormField Label="@L["PipelineSetupFirstPushUrl"]" Class="omni-u-w-100" For="setup-first-push-url">
-                <OmniTextBox Id="setup-first-push-url" Value="@State.CloneUrl" ValueExpression="@(() => State.CloneUrl)" ReadOnly="true" ShowCopy="true" CopyIconOnly="true" Type="OmniTextBoxType.Url"
-                             Class="omni-u-w-100" data-testid="setup-first-push-url" />
-            </OmniFormField>
+            <LyraFormField Label="@L["PipelineSetupFirstPushUrl"]" Class="lyra-u-w-100" For="setup-first-push-url">
+                <LyraTextBox Id="setup-first-push-url" Value="@State.CloneUrl" ValueExpression="@(() => State.CloneUrl)" ReadOnly="true" ShowCopy="true" CopyIconOnly="true" Type="LyraTextBoxType.Url"
+                             Class="lyra-u-w-100" data-testid="setup-first-push-url" />
+            </LyraFormField>
             <div>
                 @if (waiting)
                 {
-                    <OmniButton Variant="OmniButtonVariant.Secondary" OnClick="@Skip" data-testid="setup-first-push-stop"><Icon><OmniIcon Name="OmniIconName.Close" /></Icon><ChildContent><span>@L["PipelineSetupFirstPushStop"]</span></ChildContent></OmniButton>
+                    <LyraButton Variant="LyraButtonVariant.Secondary" OnClick="@Skip" data-testid="setup-first-push-stop"><Icon><LyraIcon Name="LyraIconName.Close" /></Icon><ChildContent><span>@L["PipelineSetupFirstPushStop"]</span></ChildContent></LyraButton>
                 }
                 else
                 {
-                    <OmniSplitButton Text="@L["PipelineSetupFirstPushAccept"]" Variant="OmniButtonVariant.Primary" OnClick="@Accept"
+                    <LyraSplitButton Text="@L["PipelineSetupFirstPushAccept"]" Variant="LyraButtonVariant.Primary" OnClick="@Accept"
                                      data-testid="setup-first-push-accept">
-                        <Icon><OmniIcon Name="OmniIconName.Upload" /></Icon>
+                        <Icon><LyraIcon Name="LyraIconName.Upload" /></Icon>
                         <ChildContent>
-                            <OmniMenuItem OnClick="@Skip" Class="setup-first-push-skip">@L["PipelineSetupFirstPushSkip"]</OmniMenuItem>
+                            <LyraMenuItem OnClick="@Skip" Class="setup-first-push-skip">@L["PipelineSetupFirstPushSkip"]</LyraMenuItem>
                         </ChildContent>
-                    </OmniSplitButton>
+                    </LyraSplitButton>
                 }
             </div>
-        </OmniStack>
-    </OmniAlert>
+        </LyraStack>
+    </LyraAlert>
 }
 else if (State.Phase == PipelineSetupFirstPushPhase.Received)
 {
-    <OmniAlert Severity="OmniSeverity.Success" data-testid="setup-first-push-received">@L["PipelineSetupFirstPushReceived"]</OmniAlert>
+    <LyraAlert Severity="LyraSeverity.Success" data-testid="setup-first-push-received">@L["PipelineSetupFirstPushReceived"]</LyraAlert>
 }

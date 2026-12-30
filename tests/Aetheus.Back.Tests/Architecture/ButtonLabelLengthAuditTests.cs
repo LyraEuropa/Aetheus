@@ -11,7 +11,7 @@ public sealed class ButtonLabelLengthAuditTests
 
     /// <summary>A whole button. Its visible label is a child, not a parameter, so the block has to be
     /// read as a unit: a title or an aria-label inside the opening tag is not what the user reads.</summary>
-    private const string OmniButtonBlock = """<OmniButton\b(?:(?!</OmniButton>).)*?</OmniButton>""";
+    private const string LyraButtonBlock = """<LyraButton\b(?:(?!</LyraButton>).)*?</LyraButton>""";
 
     /// <summary>The label the user actually reads on the button.</summary>
     private const string VisibleLabel = """<span[^>]*>\s*@L\["(?<key>\w+)"\]\s*</span>""";
@@ -60,7 +60,7 @@ public sealed class ButtonLabelLengthAuditTests
 
         var keys = files
             .Where(path => !path.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
-            .SelectMany(path => Regex.Matches(File.ReadAllText(path), OmniButtonBlock, RegexOptions.Singleline))
+            .SelectMany(path => Regex.Matches(File.ReadAllText(path), LyraButtonBlock, RegexOptions.Singleline))
             .SelectMany(button => Regex.Matches(button.Value, VisibleLabel, RegexOptions.Singleline))
             .Select(match => match.Groups["key"].Value)
             .ToList();

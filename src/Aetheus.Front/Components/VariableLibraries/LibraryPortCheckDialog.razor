@@ -1,40 +1,40 @@
 @* SPDX-License-Identifier: EUPL-1.2 *@
 @namespace Aetheus.Front.Components.VariableLibraries
 @* Check the library PORT_ values for both declared claims and observed listeners. *@
-<OmniStack Gap="OmniSpacing.Large">
-    <OmniText Element="OmniTextElement.Paragraph">@L["PortCheckLibraryHint"]</OmniText>
+<LyraStack Gap="LyraSpacing.Large">
+    <LyraText Element="LyraTextElement.Paragraph">@L["PortCheckLibraryHint"]</LyraText>
 
-    <OmniFormField Label="@L["Server"]" For="lib-check-server" Required="true" Class="omni-u-w-100">
-        <OmniDropDown Id="lib-check-server" name="lib-check-server" TValue="int?" Options="@(_servers.ToOptions(item => (int?)item.ServerId, item => item.ServerName))" @bind-Value="_serverId" AllowEmpty="true" Placeholder="@L["Server"]" Class="w-100" />
-    </OmniFormField>
+    <LyraFormField Label="@L["Server"]" For="lib-check-server" Required="true" Class="lyra-u-w-100">
+        <LyraDropDown Id="lib-check-server" name="lib-check-server" TValue="int?" Options="@(_servers.ToOptions(item => (int?)item.ServerId, item => item.ServerName))" @bind-Value="_serverId" AllowEmpty="true" Placeholder="@L["Server"]" Class="w-100" />
+    </LyraFormField>
 
     @if (_error is not null)
     {
-        <OmniAlert Severity="OmniSeverity.Warning"><Icon><OmniIcon name="OmniIconName.Warning" /></Icon><ChildContent>@_error</ChildContent></OmniAlert>
+        <LyraAlert Severity="LyraSeverity.Warning"><Icon><LyraIcon name="LyraIconName.Warning" /></Icon><ChildContent>@_error</ChildContent></LyraAlert>
     }
 
     @if (_result is not null)
     {
-        <OmniStack Gap="OmniSpacing.Small">
-            <OmniStack Orientation="OmniOrientation.Horizontal" Align="OmniAlignment.Center" Gap="OmniSpacing.Medium">
-                <OmniText Element="OmniTextElement.Strong" Class="omni-u-m-0">@_result.ServerName</OmniText>
-                <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="omni-u-m-0">@ScanCaption</OmniText>
-            </OmniStack>
+        <LyraStack Gap="LyraSpacing.Small">
+            <LyraStack Orientation="LyraOrientation.Horizontal" Align="LyraAlignment.Center" Gap="LyraSpacing.Medium">
+                <LyraText Element="LyraTextElement.Strong" Class="lyra-u-m-0">@_result.ServerName</LyraText>
+                <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted" Class="lyra-u-m-0">@ScanCaption</LyraText>
+            </LyraStack>
 
             @foreach (var entry in _result.Entries)
             {
-                <OmniStack Orientation="OmniOrientation.Horizontal" Align="OmniAlignment.Center" Gap="OmniSpacing.Medium">
+                <LyraStack Orientation="LyraOrientation.Horizontal" Align="LyraAlignment.Center" Gap="LyraSpacing.Medium">
                     <PortVerdictBadge Entry="@entry" />
-                    <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-m-0">@entry.Port</OmniText>
-                    <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="omni-u-m-0">@ObservationText(entry)</OmniText>
-                </OmniStack>
+                    <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-m-0">@entry.Port</LyraText>
+                    <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted" Class="lyra-u-m-0">@ObservationText(entry)</LyraText>
+                </LyraStack>
             }
 
             @if (_result.Entries.Count > 0 && !_result.Entries.Any(IsConflict))
             {
-                <OmniAlert Severity="OmniSeverity.Success"><Icon><OmniIcon Name="OmniIconName.Check" /></Icon><ChildContent>@L["PortCheckNoConflict"]</ChildContent></OmniAlert>
+                <LyraAlert Severity="LyraSeverity.Success"><Icon><LyraIcon Name="LyraIconName.Check" /></Icon><ChildContent>@L["PortCheckNoConflict"]</ChildContent></LyraAlert>
             }
-        </OmniStack>
+        </LyraStack>
     }
 
     <DialogFooter OnCancel="@(() => Dialog.Close())">
@@ -42,13 +42,13 @@
            again goes into the menu. *@
         @if (_conflicting.Count > 0)
         {
-            <OmniSplitButton Text="@L["PortReallocate"]" Variant="OmniButtonVariant.Primary" OnClick="@ReallocateAsync" Busy="@(_busy)"><Icon><OmniIcon Name="OmniIconName.Archive" /></Icon><ChildContent>
-                <OmniMenuItem OnClick="@CheckAsync" Disabled="@(_serverId is null)"><Icon><OmniIcon Name="OmniIconName.Check" /></Icon><ChildContent>@L["CheckPorts"]</ChildContent></OmniMenuItem>
-            </ChildContent></OmniSplitButton>
+            <LyraSplitButton Text="@L["PortReallocate"]" Variant="LyraButtonVariant.Primary" OnClick="@ReallocateAsync" Busy="@(_busy)"><Icon><LyraIcon Name="LyraIconName.Archive" /></Icon><ChildContent>
+                <LyraMenuItem OnClick="@CheckAsync" Disabled="@(_serverId is null)"><Icon><LyraIcon Name="LyraIconName.Check" /></Icon><ChildContent>@L["CheckPorts"]</ChildContent></LyraMenuItem>
+            </ChildContent></LyraSplitButton>
         }
         else
         {
-            <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@CheckAsync" Disabled="@(_serverId is null)" Class="@(_busy ? "btn-busy" : null)" Busy="@(_busy)"><Icon><OmniIcon name="OmniIconName.Check" /></Icon><ChildContent><span>@L["CheckPorts"]</span></ChildContent></OmniButton>
+            <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@CheckAsync" Disabled="@(_serverId is null)" Class="@(_busy ? "btn-busy" : null)" Busy="@(_busy)"><Icon><LyraIcon name="LyraIconName.Check" /></Icon><ChildContent><span>@L["CheckPorts"]</span></ChildContent></LyraButton>
         }
     </DialogFooter>
-</OmniStack>
+</LyraStack>

@@ -143,11 +143,11 @@ public class ProjectQualitySectionTests : BunitContext
         Assert.Contains("AnalysisDuplicatedCode", cut.Markup);
         Assert.DoesNotContain(">grade.duplication<", cut.Markup);
         // The fact tiles sit on a row of their own, at the foot of the card.
-        Assert.NotEmpty(cut.FindAll(".analysis-grade-overview > .analysis-grade-meta-tiles, .analysis-grade-overview .omni-card__body > .analysis-grade-meta-tiles"));
+        Assert.NotEmpty(cut.FindAll(".analysis-grade-overview > .analysis-grade-meta-tiles, .analysis-grade-overview .lyra-card__body > .analysis-grade-meta-tiles"));
         // Display the first eight commit characters in a tile.
-        var commit = cut.FindAll(".analysis-grade-meta-tiles .omni-stat-tile")
-            .Single(tile => tile.QuerySelector(".omni-stat-tile__label")!.TextContent.Trim() == "Commit");
-        Assert.Equal("aaaaaaaa", commit.QuerySelector(".omni-stat-tile__value")!.TextContent.Trim());
+        var commit = cut.FindAll(".analysis-grade-meta-tiles .lyra-stat-tile")
+            .Single(tile => tile.QuerySelector(".lyra-stat-tile__label")!.TextContent.Trim() == "Commit");
+        Assert.Equal("aaaaaaaa", commit.QuerySelector(".lyra-stat-tile__value")!.TextContent.Trim());
         // Omit limiting-domain prose and the required, complete and freshness line.
         Assert.DoesNotContain("AnalysisLimitingDomain", cut.Markup, StringComparison.Ordinal);
         Assert.DoesNotContain("AnalysisFreshness", cut.Markup, StringComparison.Ordinal);
@@ -174,13 +174,13 @@ public class ProjectQualitySectionTests : BunitContext
         Assert.Equal(2, layout.Children.Length);
         Assert.NotNull(layout.Children[0].QuerySelector("[data-testid='grade-row-gate']"));
         Assert.True(layout.Children[1].ClassList.Contains("analysis-run-gate-metrics"));
-        Assert.Empty(layout.QuerySelectorAll(".omni-accordion, .omni-accordion__toggle, [aria-expanded]"));
+        Assert.Empty(layout.QuerySelectorAll(".lyra-accordion, .lyra-accordion__toggle, [aria-expanded]"));
         var globalRow = layout.Children[0].QuerySelector("[data-testid='grade-row-gate']")!;
-        Assert.Contains("AnalysisProjectGradeCriterion", globalRow.QuerySelector(".analysis-grade-row-help .omni-tooltip__content")!.TextContent, StringComparison.Ordinal);
-        Assert.Contains("omni-badge--large", globalRow.QuerySelector(".grade-badge")!.ClassList);
-        var tiles = layout.QuerySelectorAll(".analysis-run-gate-metrics > .omni-stat-tile");
+        Assert.Contains("AnalysisProjectGradeCriterion", globalRow.QuerySelector(".analysis-grade-row-help .lyra-tooltip__content")!.TextContent, StringComparison.Ordinal);
+        Assert.Contains("lyra-badge--large", globalRow.QuerySelector(".grade-badge")!.ClassList);
+        var tiles = layout.QuerySelectorAll(".analysis-run-gate-metrics > .lyra-stat-tile");
         Assert.Equal(2, tiles.Length);
-        Assert.All(tiles, tile => { Assert.Contains("omni-stat-tile--wrap", tile.ClassList); Assert.Contains("omni-stat-tile--large", tile.ClassList); });
+        Assert.All(tiles, tile => { Assert.Contains("lyra-stat-tile--wrap", tile.ClassList); Assert.Contains("lyra-stat-tile--large", tile.ClassList); });
     }
 
     // Recettes R-73 and R-74: a grade is never "incomplete". A grade computed on part of its measures says so and how many
@@ -515,13 +515,13 @@ public class ProjectQualitySectionTests : BunitContext
         var cut = Render<ProjectQualitySection>(parameters => parameters.Add(component => component.ProjectId, 2));
         cut.WaitForState(() => cut.Markup.Contains("Translated cells", StringComparison.Ordinal));
 
-        var status = cut.Find("tbody td[data-omni-col='Status']");
-        Assert.Equal("Enum_AnalysisFindingStatus_Open", status.QuerySelector(".omni-badge")?.TextContent.Trim());
-        var openFilterOption = cut.FindAll("th[data-omni-col='Status'] .omni-multi-select__option")
+        var status = cut.Find("tbody td[data-lyra-col='Status']");
+        Assert.Equal("Enum_AnalysisFindingStatus_Open", status.QuerySelector(".lyra-badge")?.TextContent.Trim());
+        var openFilterOption = cut.FindAll("th[data-lyra-col='Status'] .lyra-multi-select__option")
             .Single(option => option.GetAttribute("aria-selected") == "true");
         Assert.Contains(status.TextContent.Trim(), openFilterOption.TextContent, StringComparison.Ordinal);
-        Assert.Equal("Enum_AnalysisSeverity_High", cut.Find("tbody td[data-omni-col='Severity'] .omni-badge").TextContent.Trim());
-        Assert.Equal("Enum_AnalysisCategory_Secrets", cut.Find("tbody td[data-omni-col='Category']").TextContent.Trim());
+        Assert.Equal("Enum_AnalysisSeverity_High", cut.Find("tbody td[data-lyra-col='Severity'] .lyra-badge").TextContent.Trim());
+        Assert.Equal("Enum_AnalysisCategory_Secrets", cut.Find("tbody td[data-lyra-col='Category']").TextContent.Trim());
     }
 
     /// <summary>The default "open only" filter is the Status column's own filter, ticked and marked
@@ -536,14 +536,14 @@ public class ProjectQualitySectionTests : BunitContext
         navigation.NavigateTo(navigation.GetUriWithQueryParameter("tab", "findings"));
 
         var cut = Render<ProjectQualitySection>(parameters => parameters.Add(component => component.ProjectId, 2));
-        var toggle = cut.WaitForElement("th[data-omni-col='Status'] .omni-data-grid__filter-menu-toggle");
+        var toggle = cut.WaitForElement("th[data-lyra-col='Status'] .lyra-data-grid__filter-menu-toggle");
 
-        Assert.Contains("omni-data-grid__filter-menu-toggle--active", toggle.ClassName, StringComparison.Ordinal);
-        var open = cut.FindAll("th[data-omni-col='Status'] .omni-multi-select__option")
+        Assert.Contains("lyra-data-grid__filter-menu-toggle--active", toggle.ClassName, StringComparison.Ordinal);
+        var open = cut.FindAll("th[data-lyra-col='Status'] .lyra-multi-select__option")
             .Single(option => option.GetAttribute("aria-selected") == "true");
         Assert.Contains("Open", open.TextContent, StringComparison.Ordinal);
 
-        cut.Find("th[data-omni-col='Status'] .omni-data-grid__filter-reset").Click();
+        cut.Find("th[data-lyra-col='Status'] .lyra-data-grid__filter-reset").Click();
 
         cut.WaitForAssertion(() => Assert.Contains(_handler.Requests, request =>
             request.Url.EndsWith("api/analysis/projects/2/findings?page=1&pageSize=25", StringComparison.Ordinal)));
@@ -560,10 +560,10 @@ public class ProjectQualitySectionTests : BunitContext
         navigation.NavigateTo(navigation.GetUriWithQueryParameter("tab", "findings"));
 
         var cut = Render<ProjectQualitySection>(parameters => parameters.Add(component => component.ProjectId, 2));
-        cut.WaitForElement("th[data-omni-col='Status'] .omni-multi-select__checkbox");
+        cut.WaitForElement("th[data-lyra-col='Status'] .lyra-multi-select__checkbox");
 
         // Members in declaration order: Open, Fixed, Accepted, FalsePositive, Mitigated.
-        cut.FindAll("th[data-omni-col='Status'] .omni-multi-select__checkbox")[1].Change(true);
+        cut.FindAll("th[data-lyra-col='Status'] .lyra-multi-select__checkbox")[1].Change(true);
 
         cut.WaitForAssertion(() => Assert.Contains(_handler.Requests, request =>
             request.Url.Contains("findings?page=1&pageSize=25&statuses=Fixed&statuses=Open", StringComparison.Ordinal)));
@@ -645,16 +645,16 @@ public class ProjectQualitySectionTests : BunitContext
 
         var cut = Render<ProjectQualitySection>(parameters => parameters.Add(component => component.ProjectId, 8));
 
-        cut.WaitForAssertion(() => Assert.Equal(6, cut.FindAll(".analysis-grade-meta-tiles .omni-stat-tile").Count));
-        var tiles = cut.FindAll(".analysis-grade-meta-tiles .omni-stat-tile");
-        // (OmniStatTile.Href: the tile root is itself the link; OnClick: the tile root is itself the button.)
+        cut.WaitForAssertion(() => Assert.Equal(6, cut.FindAll(".analysis-grade-meta-tiles .lyra-stat-tile").Count));
+        var tiles = cut.FindAll(".analysis-grade-meta-tiles .lyra-stat-tile");
+        // (LyraStatTile.Href: the tile root is itself the link; OnClick: the tile root is itself the button.)
         Assert.All(tiles, tile => Assert.Contains(tile.TagName.ToLowerInvariant(), new[] { "a", "button" }));
-        var byLabel = tiles.ToDictionary(tile => tile.QuerySelector(".omni-stat-tile__label")!.TextContent.Trim());
+        var byLabel = tiles.ToDictionary(tile => tile.QuerySelector(".lyra-stat-tile__label")!.TextContent.Trim());
         Assert.Equal("/git-repositories/commits/41", byLabel["Commit"].GetAttribute("href"));
         Assert.Equal("/git-repositories/commits/41", byLabel["Date"].GetAttribute("href"));
         Assert.Equal("/pipelines/runs/2464", byLabel["LastRun"].GetAttribute("href"));
         Assert.Equal("/releases/12", byLabel["LatestRelease"].GetAttribute("href"));
-        Assert.Equal("1.5.24", byLabel["LatestRelease"].QuerySelector(".omni-stat-tile__value")!.TextContent.Trim());
+        Assert.Equal("1.5.24", byLabel["LatestRelease"].QuerySelector(".lyra-stat-tile__value")!.TextContent.Trim());
         Assert.Equal("button", byLabel["Fixed"].TagName.ToLowerInvariant());
         Assert.Equal("button", byLabel["AnalysisLastRun"].TagName.ToLowerInvariant());
     }
@@ -673,9 +673,9 @@ public class ProjectQualitySectionTests : BunitContext
 
         var cut = Render<ProjectQualitySection>(parameters => parameters.Add(component => component.ProjectId, 9));
 
-        cut.WaitForAssertion(() => Assert.Equal("c-4dafab96", cut.FindAll(".analysis-grade-meta-tiles .omni-stat-tile")
-            .Single(tile => tile.QuerySelector(".omni-stat-tile__label")!.TextContent.Trim() == "LatestRelease")
-            .QuerySelector(".omni-stat-tile__value")!.TextContent.Trim()));
+        cut.WaitForAssertion(() => Assert.Equal("c-4dafab96", cut.FindAll(".analysis-grade-meta-tiles .lyra-stat-tile")
+            .Single(tile => tile.QuerySelector(".lyra-stat-tile__label")!.TextContent.Trim() == "LatestRelease")
+            .QuerySelector(".lyra-stat-tile__value")!.TextContent.Trim()));
     }
 
     /// <summary>R-26: a third tab lists every fixed finding, and its title carries their count.</summary>
@@ -702,7 +702,7 @@ public class ProjectQualitySectionTests : BunitContext
         Assert.Contains(cut.FindAll("[role='tab']"), tab => tab.TextContent.Contains("AnalysisFixedFindings · 3", StringComparison.Ordinal));
         Assert.Contains(_handler.Requests, request => request.Url.Contains("findings?page=1&pageSize=25&status=Fixed", StringComparison.Ordinal));
         // The Status column would only repeat "Fixed".
-        Assert.Empty(cut.FindAll("th[data-omni-col='Status']"));
+        Assert.Empty(cut.FindAll("th[data-lyra-col='Status']"));
     }
 
     /// <summary>The Fixed tab reads its findings once: the section's own first read and the grid's first load are one request.</summary>
@@ -825,7 +825,7 @@ public class ProjectQualitySectionTests : BunitContext
         await cut.InvokeAsync(() => (Task)load.Invoke(grid.Instance, [new GridLoadArgs
         {
             Skip = 0, Top = 25,
-            Filters = [new GridFilterDescriptor("Id", "1094", OmniDataGridFilterOperator.Equals)]
+            Filters = [new GridFilterDescriptor("Id", "1094", LyraDataGridFilterOperator.Equals)]
         }])!);
 
         Assert.Contains(_handler.Requests, request => request.Url.Contains("api/analysis/projects/2/findings", StringComparison.Ordinal)
@@ -856,7 +856,7 @@ public class ProjectQualitySectionTests : BunitContext
             new PaginatedResult<AnalysisFindingDto> { Items = Findings(1, 200), TotalCount = 201, Page = 1, PageSize = 200 });
         _handler.SetJsonResponse("api/analysis/projects/2/findings?page=2&pageSize=200&status=Open",
             new PaginatedResult<AnalysisFindingDto> { Items = Findings(201, 1), TotalCount = 201, Page = 2, PageSize = 200 });
-        var module = JSInterop.SetupModule("./_content/OmniEurope.Blazor/omni-document-editor.js");
+        var module = JSInterop.SetupModule("./_content/LyraEuropa.Blazor/lyra-document-editor.js");
         module.SetupVoid("download", _ => true).SetVoidResult();
         var navigation = Services.GetRequiredService<NavigationManager>();
         navigation.NavigateTo(navigation.GetUriWithQueryParameter("tab", "findings"));
@@ -864,12 +864,12 @@ public class ProjectQualitySectionTests : BunitContext
         cut.WaitForState(() => cut.Markup.Contains("Finding 25", StringComparison.Ordinal));
 
         // Export Markdown only.
-        await Assert.Single(cut.FindAll(".omni-data-grid__export-button")).ClickAsync(new());
+        await Assert.Single(cut.FindAll(".lyra-data-grid__export-button")).ClickAsync(new());
 
         cut.WaitForAssertion(() => Assert.Single(module.Invocations["download"]));
         var download = module.Invocations["download"].Single();
         var raw = System.Text.Encoding.UTF8.GetString(Assert.IsType<byte[]>(download.Arguments[2]));
-        // OE 1.14 writes the data inert; assert what a Markdown viewer shows.
+        // LE 1.14 writes the data inert; assert what a Markdown viewer shows.
         var markdown = Aetheus.Front.Tests.Shared.MarkdownExportText.AsRead(raw);
         Assert.Contains(_handler.Requests, request => request.Url.EndsWith("findings?page=2&pageSize=200&status=Open", StringComparison.Ordinal));
         var rows = markdown.Split('\n').Where(line => line.Contains("| Finding ", StringComparison.Ordinal)).ToList();

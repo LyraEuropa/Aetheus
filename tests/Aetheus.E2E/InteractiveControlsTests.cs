@@ -27,14 +27,14 @@ public sealed class InteractiveControlsTests : E2ETestBase
 
         var projectRadio = Page.GetByRole(AriaRole.Radio, new() { Name = "Project", Exact = true });
         await Expect(projectRadio).ToBeCheckedAsync(new() { Timeout = 5000 });
-        var projectSelector = Page.Locator("select.omni-drop-down");
+        var projectSelector = Page.Locator("select.lyra-drop-down");
         await Expect(projectSelector).ToBeVisibleAsync(new() { Timeout = 5000 });
 
         // Clicks the visible radio label to exercise the user's interaction path.
-        var globalText = Page.GetByText("Global", new() { Exact = true });
+        var globalText = Page.GetByText("Whole platform", new() { Exact = true });
         await Expect(globalText).ToBeVisibleAsync();
         await globalText.ClickAsync();
-        await Expect(Page.GetByRole(AriaRole.Radio, new() { Name = "Global", Exact = true }))
+        await Expect(Page.GetByRole(AriaRole.Radio, new() { Name = "Whole platform", Exact = true }))
             .ToBeCheckedAsync(new() { Timeout = 5000 });
         await Expect(projectSelector).ToHaveCountAsync(0, new() { Timeout = 5000 });
     }
@@ -58,12 +58,12 @@ public sealed class InteractiveControlsTests : E2ETestBase
         var password = Page.Locator("input[type='password']").First;
         var feedback = Page.GetByText("Password must be at least 12 characters.", new() { Exact = true });
         await Expect(password).ToBeVisibleAsync(new() { Timeout = 10000 });
-        await Expect(feedback).ToHaveClassAsync(new Regex("omni-u-text-muted"));
+        await Expect(feedback).ToHaveClassAsync(new Regex("lyra-u-text-muted"));
 
         await password.FillAsync("123456789012");
 
         await Expect(password).ToBeFocusedAsync();
-        await Expect(feedback).ToHaveClassAsync(new Regex("omni-u-text-success"), new() { Timeout = 5000 });
+        await Expect(feedback).ToHaveClassAsync(new Regex("lyra-u-text-success"), new() { Timeout = 5000 });
     }
 
     [Test]
@@ -80,7 +80,7 @@ public sealed class InteractiveControlsTests : E2ETestBase
         AllowBrowserDiagnostic(new Regex(
             @"ERR_FAILED|Failed to (?:start|complete)|WebSocket.*failed|Failed to fetch",
             RegexOptions.IgnoreCase));
-        var dialog = Page.Locator(".omni-connection-overlay");
+        var dialog = Page.Locator(".lyra-connection-overlay");
         await Expect(dialog).ToHaveCountAsync(0);
 
         const string taskHubPattern = "**/hubs/servers**";
@@ -169,7 +169,7 @@ public sealed class InteractiveControlsTests : E2ETestBase
             // Re-asserting its absence is stricter than ignoring it - the click below still has to
             // happen on a genuinely reconnected page.
             await Expect(dialog).ToHaveCountAsync(0, new() { Timeout = 30000 });
-            // OE 1.2.0 puts the popover Id on its trigger and sets aria-controls only while the panel
+            // LE 1.2.0 puts the popover Id on its trigger and sets aria-controls only while the panel
             // exists, so the closed trigger is found by its id and the link is checked once open.
             var trackerButton = Page.Locator("button#task-tracker.task-tracker-btn");
             await trackerButton.ClickAsync();

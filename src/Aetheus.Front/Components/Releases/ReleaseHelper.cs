@@ -3,17 +3,17 @@ namespace Aetheus.Front.Components.Releases;
 
 internal static class ReleaseHelper
 {
-    internal static OmniTone GetReleaseBadge(ReleaseStatus status) => status switch
+    internal static LyraTone GetReleaseBadge(ReleaseStatus status) => status switch
     {
-        ReleaseStatus.Detected => OmniTone.Accent,
-        ReleaseStatus.Building => OmniTone.Warning,
-        ReleaseStatus.Published => OmniTone.Success,
-        ReleaseStatus.Deployed => OmniTone.Success,
-        ReleaseStatus.Failed => OmniTone.Danger,
-        ReleaseStatus.RolledBack => OmniTone.Neutral,
-        ReleaseStatus.Promoted => OmniTone.Accent,
-        ReleaseStatus.Superseded => OmniTone.Neutral,
-        _ => OmniTone.Neutral
+        ReleaseStatus.Detected => LyraTone.Accent,
+        ReleaseStatus.Building => LyraTone.Warning,
+        ReleaseStatus.Published => LyraTone.Success,
+        ReleaseStatus.Deployed => LyraTone.Success,
+        ReleaseStatus.Failed => LyraTone.Danger,
+        ReleaseStatus.RolledBack => LyraTone.Neutral,
+        ReleaseStatus.Promoted => LyraTone.Accent,
+        ReleaseStatus.Superseded => LyraTone.Neutral,
+        _ => LyraTone.Neutral
     };
 
     /// <summary>Shorten opaque identifiers through <see cref="ShortId"/>, retaining the candidate

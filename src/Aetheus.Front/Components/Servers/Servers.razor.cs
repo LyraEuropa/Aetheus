@@ -9,7 +9,7 @@ public partial class Servers : IAsyncDisposable
     [Inject] private TimeProvider Clock { get; set; } = default!;
     [Inject] private ApiClient Api { get; set; } = default!;
     [Inject] private NavigationManager Navigation { get; set; } = default!;
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private NotifyHelper Toast { get; set; } = default!;
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
     [Inject] private BreadcrumbService Breadcrumb { get; set; } = default!;
@@ -335,7 +335,7 @@ public partial class Servers : IAsyncDisposable
         => Dialog.OpenAsync<ContactAgentDialog>(
             L["ContactAgent"],
             new Dictionary<string, object?> { { "ServerId", server.Id }, { "ServerName", server.Name } },
-            new OmniDialogOptions { Width = "480px", CloseDialogOnOverlayClick = false, AutoFocusFirstElement = false });
+            new LyraDialogOptions { Width = "480px", CloseDialogOnOverlayClick = false, AutoFocusFirstElement = false });
 
     // Retired servers are excluded from this grid and listed in the dialog that offers permanent
     // deletion.
@@ -343,13 +343,13 @@ public partial class Servers : IAsyncDisposable
         => Dialog.OpenAsync<RetiredServersDialog>(
             L["RetiredServers"],
             new Dictionary<string, object?>(),
-            new OmniDialogOptions { Width = "900px", CloseDialogOnOverlayClick = false, AutoFocusFirstElement = false });
+            new LyraDialogOptions { Width = "900px", CloseDialogOnOverlayClick = false, AutoFocusFirstElement = false });
 
     private Task OpenPortCheckDialog()
         => Dialog.OpenAsync<Aetheus.Front.Components.Shared.PortCheckDialog>(
             L["CheckPorts"],
             new Dictionary<string, object?>(),
-            new OmniDialogOptions { Width = "640px", CloseDialogOnOverlayClick = false, AutoFocusFirstElement = false });
+            new LyraDialogOptions { Width = "640px", CloseDialogOnOverlayClick = false, AutoFocusFirstElement = false });
 
     private async Task OnUpdateAllAgents()
     {
@@ -392,7 +392,7 @@ public partial class Servers : IAsyncDisposable
         var confirmed = await Dialog.Confirm(
             summary,
             L["UpdateAllAgents"],
-            new OmniConfirmOptions { OkButtonText = L["Update"], CancelButtonText = L["GoBack"] });
+            new LyraConfirmOptions { OkButtonText = L["Update"], CancelButtonText = L["GoBack"] });
         if (confirmed != true) return;
 
         var result = await Api.Servers.UpdateAllAgentsAsync();
@@ -411,7 +411,7 @@ public partial class Servers : IAsyncDisposable
         var confirmed = await Dialog.Confirm(
             string.Format(L["RetireServerConfirm"], server.Name),
             L["RetireServer"],
-            new OmniConfirmOptions { Destructive = true, OkButtonText = L["Retire"], CancelButtonText = L["GoBack"] });
+            new LyraConfirmOptions { Destructive = true, OkButtonText = L["Retire"], CancelButtonText = L["GoBack"] });
         if (confirmed != true) return;
 
         await Veil.RunAsync(() => RetireServerConfirmedAsync(server));

@@ -50,6 +50,11 @@ public sealed class DeliveryPipelineTemplateSeederTests
         Assert.Contains(templates, template => template.Name == "application-release-fast");
         Assert.Contains(templates, template => template.Name == "publish-observability-packages");
         Assert.DoesNotContain(templates, template => template.Name.Contains("aetheus", StringComparison.OrdinalIgnoreCase));
+        // The in-memory provider ignores the length of the column (500); a longer entry would stop the backend at startup.
+        var changelogLimit = db.Model.FindEntityType(typeof(PipelineTemplateVersion))!
+            .FindProperty(nameof(PipelineTemplateVersion.ChangelogEntry))!.GetMaxLength();
+        Assert.All(templates.SelectMany(template => template.Versions), version =>
+            Assert.True(version.ChangelogEntry.Length <= changelogLimit, $"{version.ChangelogEntry.Length}: {version.ChangelogEntry}"));
         // Every published version has its own shipped template file.
         Assert.All(templates, template =>
         {
@@ -58,7 +63,9 @@ public sealed class DeliveryPipelineTemplateSeederTests
             Assert.Equal(Enumerable.Range(1, shippedFiles), template.Versions.Select(version => version.Version).Order());
         });
         var candidate = Assert.Single(templates, template => template.Name == "application-candidate");
-        Assert.Equal(9, candidate.LatestVersion);
+        Assert.Equal(10, candidate.LatestVersion);
+        Assert.Contains("2026-12-21", candidate.Versions.Single(version => version.Version == 10).ChangelogEntry,
+            StringComparison.Ordinal);
         Assert.Contains("O-34", candidate.Versions.Single(version => version.Version == 8).ChangelogEntry,
             StringComparison.Ordinal);
         Assert.Contains("PLAN-002", candidate.Versions.Single(version => version.Version == 7).ChangelogEntry,
@@ -260,7 +267,7 @@ public sealed class DeliveryPipelineTemplateSeederTests
 
         Assert.Equal(scope, gate.AnalysisScope);
         Assert.NotNull(gate.AnalysisGrading);
-        Assert.Empty(PipelineAnalysisGradingValidator.Validate(scope, gate.AnalysisGrading));
+        Assert.Empty(PipelineAnalysisGradingValidator.Validate(scope, QualityGradingScales.GradingOf(gate)));
         Assert.All(gate.AnalysisGrading.Rules, rule => Assert.Null(rule.FindingScore));
         Assert.NotEmpty(gate.AnalysisGrading.RequiredDomains);
         Assert.Contains(stages.SelectMany(stage => stage.Steps), step => step.Type == "scanner");

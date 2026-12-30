@@ -29,7 +29,7 @@ public sealed class EnvironmentEditProductionApprovalTests : BunitContext
 
     private static async Task ChooseTypeAsync(IRenderedComponent<EnvironmentEdit> cut, EnvironmentType type)
     {
-        var dropDown = cut.FindComponent<OmniDropDown<EnvironmentType>>();
+        var dropDown = cut.FindComponent<LyraDropDown<EnvironmentType>>();
         await cut.InvokeAsync(() => dropDown.Instance.ValueChanged.InvokeAsync(type));
     }
 

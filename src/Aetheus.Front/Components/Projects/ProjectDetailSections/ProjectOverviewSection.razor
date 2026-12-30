@@ -7,8 +7,8 @@ else
 {
     <UrlSyncedTabs Slugs="@TabSlugs" Class="project-overview-tabs">
         <Tabs>
-            <OmniTabsItem Key="overview" Title="@L["Overview"]"><Icon><OmniIcon Name="@MaterialIconMap.Resolve(("dashboard"))" /></Icon><ChildContent>
-                <OmniStack>
+            <LyraTabsItem Key="overview" Title="@L["Overview"]"><Icon><LyraIcon Name="@MaterialIconMap.Resolve(("dashboard"))" /></Icon><ChildContent>
+                <LyraStack>
                 @if (ShowGettingStarted)
                 {
                     <OnboardingStepList Title="@L["ProjectGettingStartedTitle"]"
@@ -21,13 +21,13 @@ else
                    dependent pipelines and a provisioning action. *@
                 @if (_unmet.Count > 0 && !_unmetDismissed)
                 {
-                    <OmniAlert Severity="OmniSeverity.Warning" Class="unmet-requirements-alert" data-testid="unmet-requirements">
-                        <OmniStack Orientation="OmniOrientation.Vertical" Gap="OmniSpacing.Small">
+                    <LyraAlert Severity="LyraSeverity.Warning" Class="unmet-requirements-alert" data-testid="unmet-requirements">
+                        <LyraStack Orientation="LyraOrientation.Vertical" Gap="LyraSpacing.Small">
                             @* A project that is never deployed can dismiss this warning for good,
                                until its list of missing libraries and vaults changes. *@
                             <div class="unmet-requirements-head">
                                 <strong>@string.Format(L["UnmetRequirementsTitle"], _unmet.SelectMany(item => item.Pipelines).Distinct().Count())</strong>
-                                <OmniButton Variant="OmniButtonVariant.Secondary" OnClick="@DismissUnmetAsync" Class="unmet-requirements-dismiss"><Icon><OmniIcon Name="OmniIconName.Close" /></Icon><ChildContent><span>@L["IgnoreMessage"]</span></ChildContent></OmniButton>
+                                <LyraButton Variant="LyraButtonVariant.Secondary" OnClick="@DismissUnmetAsync" Class="unmet-requirements-dismiss"><Icon><LyraIcon Name="LyraIconName.Close" /></Icon><ChildContent><span>@L["IgnoreMessage"]</span></ChildContent></LyraButton>
                             </div>
                             @foreach (var item in _unmet)
                             {
@@ -41,16 +41,16 @@ else
                             {
                                 @* The button and its explanation wrap instead of overlapping. *@
                                 <div class="unmet-requirements-actions">
-                                    <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@ProvisionUnmetAsync" Class="@(_provisioningUnmet ? "btn-busy" : null)" Busy="@(_provisioningUnmet)"><Icon><OmniIcon Name="OmniIconName.Add" /></Icon><ChildContent><span>@L["PipelineSetupProvision"]</span></ChildContent></OmniButton>
-                                    <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="omni-u-m-0 unmet-requirements-hint">@L["PipelineSetupProvisionHint"]</OmniText>
+                                    <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@ProvisionUnmetAsync" Class="@(_provisioningUnmet ? "btn-busy" : null)" Busy="@(_provisioningUnmet)"><Icon><LyraIcon Name="LyraIconName.Add" /></Icon><ChildContent><span>@L["PipelineSetupProvision"]</span></ChildContent></LyraButton>
+                                    <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted" Class="lyra-u-m-0 unmet-requirements-hint">@L["PipelineSetupProvisionHint"]</LyraText>
                                 </div>
                             }
                             @if (_unmetError is not null)
                             {
-                                <span class="omni-u-text-danger">@_unmetError</span>
+                                <span class="lyra-u-text-danger">@_unmetError</span>
                             }
-                        </OmniStack>
-                    </OmniAlert>
+                        </LyraStack>
+                    </LyraAlert>
                 }
                 @* R-68: the variables and secrets still to fill, the same list as the pipelines page, so the project's
                    to-do is visible without opening it. *@
@@ -61,61 +61,59 @@ else
                 <ProjectCollectionSetupResult ProjectId="@Project.Id" />
                 @* Two balanced cards: "Information" (description, status, dates, tags) on the left,
                    "Repository" (git source, branch, last git activity) on the right. *@
-                <OmniTileGrid Columns="2" Gap="OmniSpacing.Large">
+                <LyraTileGrid Columns="2" Gap="LyraSpacing.Large">
                         @* Both card headers occupy one control-height row so their details align. *@
-                        <OmniCard Class="overview-info-card">
+                        <LyraCard Class="overview-info-card">
                             <HeaderContent>
-                                <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Medium" Align="OmniAlignment.Center" Justify="OmniJustification.Between" Class="overview-card-heading">
-                                    <OmniText Element="OmniTextElement.Strong" Class="omni-u-m-0">@L["Information"]</OmniText>
-                                </OmniStack>
+                                <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.Medium" Align="LyraAlignment.Center" Justify="LyraJustification.Between" Class="overview-card-heading">
+                                    <LyraText Element="LyraTextElement.Strong" Class="lyra-u-m-0">@L["Information"]</LyraText>
+                                </LyraStack>
                             </HeaderContent>
                             <ChildContent>
-                            @* OE labelled lines, each with its icon (OmniDescriptionItem.Icon). *@
-                            <OmniDescriptionList>
+                            @* LE labelled lines, each with its icon (LyraDescriptionItem.Icon). *@
+                            <LyraDescriptionList>
                                 @if (!string.IsNullOrWhiteSpace(Project.Description))
                                 {
-                                    <OmniDescriptionItem Term="@L["Description"]"><Icon><OmniIcon Name="OmniIconName.TextAlignLeft" /></Icon><ChildContent>@Project.Description</ChildContent></OmniDescriptionItem>
+                                    <LyraDescriptionItem Term="@L["Description"]"><Icon><LyraIcon Name="LyraIconName.TextAlignLeft" /></Icon><ChildContent>@Project.Description</ChildContent></LyraDescriptionItem>
                                 }
                                 @* R-29: the production addresses, one per line, each opening in a new tab. They come from the address the
                                    latest successful production deployment deployed (read by the back end, never composed here); nothing
                                    is shown while the project has no production deployment. *@
                                 @if (Project.ProductionAddress is { } production)
                                 {
-                                    <OmniDescriptionItem Term="@($"{L["Application"]} · {L["Production"]}")" Class="project-production-app-url">
-                                        <Icon><OmniIcon Name="OmniIconName.Globe" /></Icon>
-                                        <ChildContent><OmniLink Href="@production.AppUrl" NewTab="true" Class="project-production-app-link">@production.AppUrl</OmniLink></ChildContent>
-                                    </OmniDescriptionItem>
+                                    <LyraDescriptionItem Term="@($"{L["Application"]} · {L["Production"]}")" Class="project-production-app-url">
+                                        <Icon><LyraIcon Name="LyraIconName.Globe" /></Icon>
+                                        <ChildContent><LyraLink Href="@production.AppUrl" NewTab="true" Class="project-production-app-link">@production.AppUrl</LyraLink></ChildContent>
+                                    </LyraDescriptionItem>
                                     @if (production.ApiUrl is { Length: > 0 } productionApiUrl)
                                     {
-                                        <OmniDescriptionItem Term="@($"{L["RunDeployedApi"]} · {L["Production"]}")" Class="project-production-api-url">
-                                            <Icon><OmniIcon Name="OmniIconName.Link" /></Icon>
-                                            <ChildContent><OmniLink Href="@productionApiUrl" NewTab="true" Class="project-production-api-link">@productionApiUrl</OmniLink></ChildContent>
-                                        </OmniDescriptionItem>
+                                        <LyraDescriptionItem Term="@($"{L["RunDeployedApi"]} · {L["Production"]}")" Class="project-production-api-url">
+                                            <Icon><LyraIcon Name="LyraIconName.Link" /></Icon>
+                                            <ChildContent><LyraLink Href="@productionApiUrl" NewTab="true" Class="project-production-api-link">@productionApiUrl</LyraLink></ChildContent>
+                                        </LyraDescriptionItem>
                                     }
                                 }
-                                @* The version of the application deployed in production, read from the deployed release; "Version unknown" when
-                                   the platform does not know it (never a made-up number). *@
-                                <OmniDescriptionItem Term="@L["Application"]">
-                                    <Icon><OmniIcon Name="OmniIconName.Tag" /></Icon>
-                                    <ChildContent><span data-testid="project-deployed-version" title="@ProjectDeployedVersionText.FullValue(Project.DeployedVersion)">@ProjectDeployedVersionText.For(L, Project.DeployedVersion)</span></ChildContent>
-                                </OmniDescriptionItem>
+                                @* VER-27: a library shows the version nuget.org publishes (A29-7: and its site's, when one is deployed); an application the one deployed in production;
+                                   one never deployed (a desktop application) its published release, tagged "candidate"; else "Version
+                                   unknown" (never a made-up number). *@
+                                <ProjectOverviewVersionItem Project="@Project" />
                                 @* R-30: one item per fact (status, grade, each date), each with its own term. *@
-                                <OmniDescriptionItem Term="@L["Status"]">
-                                    <Icon><OmniIcon Name="OmniIconName.Broadcast" /></Icon>
+                                <LyraDescriptionItem Term="@L["Status"]">
+                                    <Icon><LyraIcon Name="LyraIconName.Broadcast" /></Icon>
                                     <ChildContent>
-                                        <OmniBadge Icon="@(BadgeIcon.ForState(Project.Status == ProjectStatus.Active ? OmniTone.Success : OmniTone.Neutral))" Fill="OmniFill.Solid" Tone="@(Project.Status == ProjectStatus.Active ? OmniTone.Success : OmniTone.Neutral)">@L[Project.Status.ToString()]</OmniBadge>
+                                        <LyraBadge Icon="@(BadgeIcon.ForState(Project.Status == ProjectStatus.Active ? LyraTone.Success : LyraTone.Neutral))" Fill="LyraFill.Solid" Tone="@(Project.Status == ProjectStatus.Active ? LyraTone.Success : LyraTone.Neutral)">@L[Project.Status.ToString()]</LyraBadge>
                                     </ChildContent>
-                                </OmniDescriptionItem>
+                                </LyraDescriptionItem>
                                 @* R-29: two grades. "Note build": the grade of the project's latest finished graded run (any pipeline, a
                                    nightly included) lowered by its open findings, the one the menu and the lists show; its badge opens the
                                    project's Quality page (R-11), the run it comes from stays one click away in the link beside it. "Note
                                    déployée": the sealed verdict of the deployed release, its badge opens the run that sealed it (or the
                                    Quality page when there is no letter, its tooltip then says why). Each shows its run right after the badge
                                    and, below A, its reasons in plain words (R-24). *@
-                                <OmniDescriptionItem Term="@L["ProjectBuildGrade"]">
-                                    <Icon><OmniIcon Name="OmniIconName.Medal" /></Icon>
+                                <LyraDescriptionItem Term="@L["ProjectBuildGrade"]">
+                                    <Icon><LyraIcon Name="LyraIconName.Medal" /></Icon>
                                     <ChildContent>
-                                      <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Small" Align="OmniAlignment.Center" Wrap="true"
+                                      <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.Small" Align="LyraAlignment.Center" Wrap="true"
                                                  data-testid="project-build-grade">
                                         <a href="@QualityHref" class="project-grade-run-link" title="@L["ProjectBuildGradeHelp"]">
                                             <GradeBadge Value="@Project.LatestGateGrade" />
@@ -123,13 +121,13 @@ else
                                         <ProjectGradeCause Grade="@Project.LatestGateGrade" ProjectId="@Project.Id" RunId="@Project.LatestGateGradeRunId"
                                                            RunNumber="@Project.LatestGateGradeRunNumber" PipelineName="@Project.LatestGateGradePipelineName"
                                                            Reasons="@Project.LatestGateGradeReasons" />
-                                      </OmniStack>
+                                      </LyraStack>
                                     </ChildContent>
-                                </OmniDescriptionItem>
-                                <OmniDescriptionItem Term="@L["ProjectDeployedGrade"]">
-                                    <Icon><OmniIcon Name="OmniIconName.Medal" /></Icon>
+                                </LyraDescriptionItem>
+                                <LyraDescriptionItem Term="@L["ProjectDeployedGrade"]">
+                                    <Icon><LyraIcon Name="LyraIconName.Medal" /></Icon>
                                     <ChildContent>
-                                      <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Small" Align="OmniAlignment.Center" Wrap="true"
+                                      <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.Small" Align="LyraAlignment.Center" Wrap="true"
                                                  data-testid="project-deployed-grade">
                                         <a href="@GradeHref(Project.DeployedGradeQualification?.PipelineRunId)" class="project-grade-run-link"
                                             title="@ProjectGradeLabel.For(L, Project.DeployedGradeQualification)">
@@ -140,41 +138,41 @@ else
                                                            RunNumber="@Project.DeployedGradeQualification?.PipelineRunNumber"
                                                            PipelineName="@Project.DeployedGradePipelineName"
                                                            Reasons="@(Project.DeployedGradeQualification?.Reasons ?? [])" />
-                                      </OmniStack>
+                                      </LyraStack>
                                     </ChildContent>
-                                </OmniDescriptionItem>
-                                <OmniDescriptionItem Term="@L["Created"]">
-                                    <Icon><OmniIcon Name="OmniIconName.CalendarBlank" /></Icon>
+                                </LyraDescriptionItem>
+                                <LyraDescriptionItem Term="@L["Created"]">
+                                    <Icon><LyraIcon Name="LyraIconName.CalendarBlank" /></Icon>
                                     <ChildContent>@Project.CreatedAt.ToString("g")</ChildContent>
-                                </OmniDescriptionItem>
-                                <OmniDescriptionItem Term="@L["Updated"]">
-                                    <Icon><OmniIcon Name="OmniIconName.CalendarBlank" /></Icon>
+                                </LyraDescriptionItem>
+                                <LyraDescriptionItem Term="@L["Updated"]">
+                                    <Icon><LyraIcon Name="LyraIconName.CalendarBlank" /></Icon>
                                     <ChildContent>@Project.UpdatedAt.ToString("g")</ChildContent>
-                                </OmniDescriptionItem>
+                                </LyraDescriptionItem>
                                 @if (Project.Tags.Count > 0)
                                 {
-                                    <OmniDescriptionItem Term="@L["Tags"]">
-                                        <Icon><OmniIcon Name="OmniIconName.Tag" /></Icon>
+                                    <LyraDescriptionItem Term="@L["Tags"]">
+                                        <Icon><LyraIcon Name="LyraIconName.Tag" /></Icon>
                                         <ChildContent>
                                             @foreach (var tag in Project.Tags)
                                             {
-                                                <OmniBadge Icon="@(BadgeIcon.For(OmniTone.Neutral))" Fill="OmniFill.Solid" Tone="OmniTone.Neutral">@tag</OmniBadge>
+                                                <LyraBadge Icon="@(BadgeIcon.For(LyraTone.Neutral))" Fill="LyraFill.Solid" Tone="LyraTone.Neutral">@tag</LyraBadge>
                                             }
                                         </ChildContent>
-                                    </OmniDescriptionItem>
+                                    </LyraDescriptionItem>
                                 }
-                            </OmniDescriptionList>
+                            </LyraDescriptionList>
                             </ChildContent>
-                        </OmniCard>
-                        <OmniCard Class="overview-info-card">
+                        </LyraCard>
+                        <LyraCard Class="overview-info-card">
                             <HeaderContent>
-                                <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Medium" Align="OmniAlignment.Center" Justify="OmniJustification.Between" Class="overview-card-heading">
-                                    <OmniText Element="OmniTextElement.Strong" Class="omni-u-m-0">@L["Repository"]</OmniText>
+                                <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.Medium" Align="LyraAlignment.Center" Justify="LyraJustification.Between" Class="overview-card-heading">
+                                    <LyraText Element="LyraTextElement.Strong" Class="lyra-u-m-0">@L["Repository"]</LyraText>
                                     @if (Permissions.CanWrite(ResourceType.Project, Project.Id))
                                     {
-                                        <OmniButton Variant="OmniButtonVariant.Primary" OnClick="AddGitRepository" title="@L["AddGitRepository"]"><Icon><OmniIcon Name="OmniIconName.Add" /></Icon><ChildContent><span>@L["Add"]</span></ChildContent></OmniButton>
+                                        <LyraButton Variant="LyraButtonVariant.Primary" OnClick="AddGitRepository" title="@L["AddGitRepository"]"><Icon><LyraIcon Name="LyraIconName.Add" /></Icon><ChildContent><span>@L["Add"]</span></ChildContent></LyraButton>
                                     }
-                                </OmniStack>
+                                </LyraStack>
                             </HeaderContent>
                             <ChildContent>
                             @* R-25: an internal repository is linked through InternalRepositoryId, never through RepositoryUrl; the
@@ -185,168 +183,168 @@ else
                             }
                             else
                             {
-                                <OmniDescriptionList>
+                                <LyraDescriptionList>
                                     @if (_primaryGitRepository is not null)
                                     {
-                                        <OmniDescriptionItem Term="@L["RepositoryName"]">
-                                            <Icon><OmniIcon Name="OmniIconName.FolderOpen" /></Icon>
+                                        <LyraDescriptionItem Term="@L["RepositoryName"]">
+                                            <Icon><LyraIcon Name="LyraIconName.FolderOpen" /></Icon>
                                             <ChildContent><a class="pipeline-name-link" href="@($"/git-repositories/{_primaryGitRepository.Id}")">@_primaryGitRepository.Name</a></ChildContent>
-                                        </OmniDescriptionItem>
+                                        </LyraDescriptionItem>
                                     }
                                     else if (Project.InternalRepositoryId is { } internalRepositoryId)
                                     {
-                                        <OmniDescriptionItem Term="@L["RepositoryName"]">
-                                            <Icon><OmniIcon Name="OmniIconName.FolderOpen" /></Icon>
+                                        <LyraDescriptionItem Term="@L["RepositoryName"]">
+                                            <Icon><LyraIcon Name="LyraIconName.FolderOpen" /></Icon>
                                             <ChildContent><a class="pipeline-name-link" data-testid="overview-internal-repository" href="@($"/git-repositories/{internalRepositoryId}")">@L["ProjectOverviewOpenRepository"]</a></ChildContent>
-                                        </OmniDescriptionItem>
+                                        </LyraDescriptionItem>
                                     }
                                     @if (!string.IsNullOrWhiteSpace(RepositoryDisplayUrl))
                                     {
-                                        <OmniDescriptionItem Term="@RepositoryUrlTerm">
-                                            <Icon><OmniIcon Name="OmniIconName.Link" /></Icon>
-                                            @* The clone address, read-only in OE's copyable field,
+                                        <LyraDescriptionItem Term="@RepositoryUrlTerm">
+                                            <Icon><LyraIcon Name="LyraIconName.Link" /></Icon>
+                                            @* The clone address, read-only in LE's copyable field,
                                                so a long URL stays inside the card (the field
                                                scrolls, the page does not) and the Copy button
                                                welded to its end puts it on the clipboard. *@
                                             <ChildContent>
-                                                <OmniTextBox Value="@RepositoryDisplayUrl" ReadOnly="true" ShowCopy="true" CopyIconOnly="true"
+                                                <LyraTextBox Value="@RepositoryDisplayUrl" ReadOnly="true" ShowCopy="true" CopyIconOnly="true"
                                                              Id="project-overview-clone-url" ValueExpression="@(() => RepositoryDisplayUrl)"
                                                              aria-label="@RepositoryUrlTerm" Class="overview-clone-url" />
                                             </ChildContent>
-                                        </OmniDescriptionItem>
+                                        </LyraDescriptionItem>
                                     }
                                     @* R-30: one item per fact; an absent branch or git date hides only its own item. *@
                                     @if (!string.IsNullOrWhiteSpace(RepositoryDisplayBranch))
                                     {
-                                        <OmniDescriptionItem Term="@L["DefaultBranch"]">
-                                            <Icon><OmniIcon Name="OmniIconName.Graph" /></Icon>
+                                        <LyraDescriptionItem Term="@L["DefaultBranch"]">
+                                            <Icon><LyraIcon Name="LyraIconName.Graph" /></Icon>
                                             <ChildContent>@RepositoryDisplayBranch</ChildContent>
-                                        </OmniDescriptionItem>
+                                        </LyraDescriptionItem>
                                     }
                                     @if (Project.LastGitUpdateAt is { } lastGitUpdateAt)
                                     {
-                                        <OmniDescriptionItem Term="@L["LastGitUpdate"]">
-                                            <Icon><OmniIcon Name="OmniIconName.GitCommit" /></Icon>
+                                        <LyraDescriptionItem Term="@L["LastGitUpdate"]">
+                                            <Icon><LyraIcon Name="LyraIconName.GitCommit" /></Icon>
                                             <ChildContent><span title="@lastGitUpdateAt.ToString("F")">@RelativeTime.FormatAgo(L, lastGitUpdateAt, Clock)</span></ChildContent>
-                                        </OmniDescriptionItem>
+                                        </LyraDescriptionItem>
                                     }
-                                </OmniDescriptionList>
+                                </LyraDescriptionList>
                                 <ProjectRepositorySourceNotice ProjectId="@Project.Id" RepositoryUrl="@Project.RepositoryUrl"
                                                                HasRepository="@(_primaryGitRepository is not null)" ReadsFromMirror="@_readsFromMirror"
                                                                CanWrite="@Permissions.CanWrite(ResourceType.Project, Project.Id)" OnMirrored="@ProjectMirrored" />
                             }
                             </ChildContent>
-                        </OmniCard>
-                </OmniTileGrid>
+                        </LyraCard>
+                </LyraTileGrid>
 
-                <OmniHeading Level="OmniHeadingLevel.H5">@L["ProjectSections"]</OmniHeading>
+                <LyraHeading Level="LyraHeadingLevel.H5">@L["ProjectSections"]</LyraHeading>
                 <div class="project-section-grid-scroll" role="region" aria-label="@L["ProjectSections"]" tabindex="0">
-                    <OmniTileGrid Columns="6" Class="project-section-grid">
+                    <LyraTileGrid Columns="6" Class="project-section-grid">
                         @* No Overview tile (it is the page being read), tiles wrap with the width. *@
                         @foreach (var navItem in ProjectNavigationCatalog.VisibleItems(Permissions, Project.Id).Where(item => item.Slug != "overview"))
                         {
                             @* Only while something runs the Pipelines tile says so, in its description line; a finished run is read on the Pipelines page. *@
                             var running = navItem.Slug == "pipelines" && LatestRunStatus is PipelineStatus.Running or PipelineStatus.Pending or PipelineStatus.WaitingForApproval;
-                            @* The tile is itself the link to the section; FitTitle keeps the title on one line (R-57, OE 1.10.0), and R-9
-                               centres the icon and the title (OE 1.11.1 IconAlign and TitleAlign). *@
-                            <OmniNavTile Href="@(navItem.Href(Project.Id))" Title="@L[navItem.LabelKey]" Description="@(running ? L.Localize(PipelineStatus.Running) : null)" FitTitle="true"
-                                         IconAlign="OmniAlignment.Center" TitleAlign="OmniAlignment.Center">
-                                <Icon><OmniIcon Name="@MaterialIconMap.Resolve(navItem.Icon)" /></Icon>
-                            </OmniNavTile>
+                            @* The tile is itself the link to the section; FitTitle keeps the title on one line (R-57, LE 1.10.0), and R-9
+                               centres the icon and the title (LE 1.11.1 IconAlign and TitleAlign). *@
+                            <LyraNavTile Href="@(navItem.Href(Project.Id))" Title="@L[navItem.LabelKey]" Description="@(running ? L.Localize(PipelineStatus.Running) : null)" FitTitle="true"
+                                         IconAlign="LyraAlignment.Center" TitleAlign="LyraAlignment.Center">
+                                <Icon><LyraIcon Name="@MaterialIconMap.Resolve(navItem.Icon)" /></Icon>
+                            </LyraNavTile>
                         }
-                    </OmniTileGrid>
+                    </LyraTileGrid>
                 </div>
 
                 @* F-bis: coverage + LOC of the run behind the most recent release (shown only when real data exists) *@
                 @if (_lastReleaseMetrics is { } metrics)
                 {
-                    <OmniHeading Level="OmniHeadingLevel.H5">@L["LastReleaseMetrics"]</OmniHeading>
-                    <OmniCard Class="omni-u-p-md">
-                        <OmniRow Gap="OmniSpacing.ExtraLarge" Align="OmniAlignment.Center">
-                            <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Small" Align="OmniAlignment.Center">
-                                <NumberBadge Fill="OmniFill.Solid" Tone="OmniTone.Neutral" title="@metrics.Version">@ReleaseHelper.ShortVersion(metrics.Version)</NumberBadge>
-                                <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="omni-u-text-muted omni-u-m-0" title="@metrics.When.ToString("F")">@RelativeTime.FormatAgo(L, metrics.When, Clock)</OmniText>
-                            </OmniStack>
+                    <LyraHeading Level="LyraHeadingLevel.H5">@L["LastReleaseMetrics"]</LyraHeading>
+                    <LyraCard Class="lyra-u-p-md">
+                        <LyraRow Gap="LyraSpacing.ExtraLarge" Align="LyraAlignment.Center">
+                            <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.Small" Align="LyraAlignment.Center">
+                                <NumberBadge Fill="LyraFill.Solid" Tone="LyraTone.Neutral" title="@metrics.Version">@ReleaseHelper.ShortVersion(metrics.Version)</NumberBadge>
+                                <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted" Class="lyra-u-text-muted lyra-u-m-0" title="@metrics.When.ToString("F")">@RelativeTime.FormatAgo(L, metrics.When, Clock)</LyraText>
+                            </LyraStack>
                             @if (metrics.CoverageLineRate is { } cov)
                             {
-                                <OmniStack Orientation="OmniOrientation.Vertical" Gap="OmniSpacing.ExtraLarge">
-                                    <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="omni-u-text-muted omni-u-m-0">@L["Coverage"]</OmniText>
-                                    <OmniHeading Level="OmniHeadingLevel.H5" Class="@($"{CoverageColorClass(cov)} omni-u-m-0")">@($"{cov * 100:F1}%")</OmniHeading>
-                                </OmniStack>
+                                <LyraStack Orientation="LyraOrientation.Vertical" Gap="LyraSpacing.ExtraLarge">
+                                    <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted" Class="lyra-u-text-muted lyra-u-m-0">@L["Coverage"]</LyraText>
+                                    <LyraHeading Level="LyraHeadingLevel.H5" Class="@($"{CoverageColorClass(cov)} lyra-u-m-0")">@($"{cov * 100:F1}%")</LyraHeading>
+                                </LyraStack>
                             }
                             @if (metrics.LinesOfCode is { } loc)
                             {
-                                <OmniStack Orientation="OmniOrientation.Vertical" Gap="OmniSpacing.ExtraLarge">
-                                    <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="omni-u-text-muted omni-u-m-0">@L["LinesOfCode"]</OmniText>
-                                    <OmniHeading Level="OmniHeadingLevel.H5" Class="omni-u-m-0">@loc.ToString("N0")</OmniHeading>
-                                </OmniStack>
+                                <LyraStack Orientation="LyraOrientation.Vertical" Gap="LyraSpacing.ExtraLarge">
+                                    <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted" Class="lyra-u-text-muted lyra-u-m-0">@L["LinesOfCode"]</LyraText>
+                                    <LyraHeading Level="LyraHeadingLevel.H5" Class="lyra-u-m-0">@loc.ToString("N0")</LyraHeading>
+                                </LyraStack>
                             }
-                        </OmniRow>
-                    </OmniCard>
+                        </LyraRow>
+                    </LyraCard>
                 }
 
-                @* The two tiles take the dashboard tiles' size (R-3: OE cards of one OmniTileGrid). *@
-                <OmniTileGrid Columns="2" Gap="OmniSpacing.Large" Class="dashboard-tile-row project-overview-recent-row">
-                        <OmniCard Class="dashboard-tile project-overview-recent-card">
-                            <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Small" Align="OmniAlignment.Center" Class="omni-u-mb-sm">
-                                <OmniIcon Name="OmniIconName.GitCommit" />
-                                <OmniHeading Level="OmniHeadingLevel.H5" Class="omni-u-m-0">@L["RecentCommits"]</OmniHeading>
-                            </OmniStack>
+                @* The two tiles take the dashboard tiles' size (R-3: LE cards of one LyraTileGrid). *@
+                <LyraTileGrid Columns="2" Gap="LyraSpacing.Large" Class="dashboard-tile-row project-overview-recent-row">
+                        <LyraCard Class="dashboard-tile project-overview-recent-card">
+                            <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.Small" Align="LyraAlignment.Center" Class="lyra-u-mb-sm">
+                                <LyraIcon Name="LyraIconName.GitCommit" />
+                                <LyraHeading Level="LyraHeadingLevel.H5" Class="lyra-u-m-0">@L["RecentCommits"]</LyraHeading>
+                            </LyraStack>
 
                             <AetheusDataGrid Data="@_recentCommits" TItem="RecentCommitView" PageSize="20" Virtualize="@(_recentCommits.Count > 20)"
                 IsLoading="@_loadingRecentCommits" EmptyText="@L["NoRecentCommits"]"
                                     RowClick="@OnRecentCommitClick" class="aetheus-clickable-rows project-overview-recent-grid">
                                 <Columns>
-                                    <OmniDataGridColumn Frozen="true" TItem="RecentCommitView" Property="ShortSha" Title="@L["Commit"]" Width="6rem" Filterable="true" >
+                                    <LyraDataGridColumn Frozen="true" TItem="RecentCommitView" Property="ShortSha" Title="@L["Commit"]" Width="6rem" Filterable="true" >
                                         <Template Context="commit">
                                             <a href="@CommitHref(commit)" title="@commit.RepositoryName" @onclick:stopPropagation="true" @onkeydown:stopPropagation="true">@commit.ShortSha</a>
                                         </Template>
-                                    </OmniDataGridColumn>
-                                    <OmniDataGridColumn TItem="RecentCommitView" Property="BranchName" Title="@L["Branch"]" Filterable="true" FilterType="OmniDataGridColumnFilterType.MultiSelect" />
-                                    <OmniDataGridColumn TItem="RecentCommitView" Property="Message" Truncate="true" Title="@L["Message"]" MinWidth="8rem" Filterable="true" />
-                                    <OmniDataGridColumn TItem="RecentCommitView" Property="AuthorDate" Title="@L["Date"]" Width="6.5rem" Filterable="true" FilterType="OmniDataGridColumnFilterType.DateRange" FilterIncludesTime="true" >
+                                    </LyraDataGridColumn>
+                                    <LyraDataGridColumn TItem="RecentCommitView" Property="BranchName" Title="@L["Branch"]" Filterable="true" FilterType="LyraDataGridColumnFilterType.MultiSelect" />
+                                    <LyraDataGridColumn TItem="RecentCommitView" Property="Message" Truncate="true" Title="@L["Message"]" MinWidth="8rem" Filterable="true" />
+                                    <LyraDataGridColumn TItem="RecentCommitView" Property="AuthorDate" Title="@L["Date"]" Width="6.5rem" Filterable="true" FilterType="LyraDataGridColumnFilterType.DateRange" FilterIncludesTime="true" >
                                         <Template Context="commit">
                                             <span title="@commit.AuthorDate.ToString("F")">@RelativeTime.FormatAgo(L, commit.AuthorDate, Clock)</span>
                                         </Template>
-                                    </OmniDataGridColumn>
+                                    </LyraDataGridColumn>
                                 </Columns>
                             </AetheusDataGrid>
-                        </OmniCard>
-                        <OmniCard Class="dashboard-tile project-overview-recent-card">
-                            <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Small" Align="OmniAlignment.Center" Class="omni-u-mb-sm">
-                                <OmniIcon Name="OmniIconName.Reset" />
-                                <OmniHeading Level="OmniHeadingLevel.H5" Class="omni-u-m-0">@L["RecentPipelines"]</OmniHeading>
-                            </OmniStack>
-                            <PipelineRunsGrid Items="@_recentPipelineRuns" Compact="true"
+                        </LyraCard>
+                        <LyraCard Class="dashboard-tile project-overview-recent-card">
+                            <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.Small" Align="LyraAlignment.Center" Class="lyra-u-mb-sm">
+                                <LyraIcon Name="LyraIconName.Reset" />
+                                <LyraHeading Level="LyraHeadingLevel.H5" Class="lyra-u-m-0">@L["RecentPipelines"]</LyraHeading>
+                            </LyraStack>
+                            <PipelineRunsGrid Items="@_recentPipelineRuns" StateKey="pipeline-runs.project" Compact="true"
                                 IsLoading="@_loadingRecentPipelines" MaxGroups="@RecentItemLimit"
                                 CssClass="project-overview-recent-grid"
                                 EmptyTitleKey="NoRecentPipelines" EmptyDescriptionKey="NoRecentPipelines" />
-                        </OmniCard>
-                </OmniTileGrid>
-                </OmniStack>
-            </ChildContent></OmniTabsItem>
+                        </LyraCard>
+                </LyraTileGrid>
+                </LyraStack>
+            </ChildContent></LyraTabsItem>
 
             @* R-12: the project's findings, read where the project is opened; the count in the title is the CURRENT (open) ones. *@
-            <OmniTabsItem Key="findings" Title="@CountedTabTitle.For(L["ProjectFindingsTab"], _openFindingCount)"><Icon><OmniIcon Name="@MaterialIconMap.Resolve(("policy"))" /></Icon><ChildContent>
+            <LyraTabsItem Key="findings" Title="@CountedTabTitle.For(L["ProjectFindingsTab"], _openFindingCount)"><Icon><LyraIcon Name="@MaterialIconMap.Resolve(("policy"))" /></Icon><ChildContent>
                 <ProjectFindingsGrid @ref="_findingsGrid" ProjectId="@Project.Id" />
-            </ChildContent></OmniTabsItem>
+            </ChildContent></LyraTabsItem>
 
             @* R-10: the database's expand/contract tracking, grouped by environment (read when the tab is first opened). *@
             @if (ShowExpandContractTab)
             {
-                <OmniTabsItem Key="expand-contract" Title="@L["SchemaTrackingTabProject"]"><Icon><OmniIcon Name="OmniIconName.Database" /></Icon><ChildContent>
+                <LyraTabsItem Key="expand-contract" Title="@L["SchemaTrackingTabProject"]"><Icon><LyraIcon Name="LyraIconName.Database" /></Icon><ChildContent>
                     <ProjectSchemaTracking ProjectId="@Project.Id" />
-                </ChildContent></OmniTabsItem>
+                </ChildContent></LyraTabsItem>
             }
 
-            <OmniTabsItem Key="readme"Title="@L["Readme"]"><Icon><OmniIcon Name="@MaterialIconMap.Resolve(("description"))" /></Icon><ChildContent>
+            <LyraTabsItem Key="readme"Title="@L["Readme"]"><Icon><LyraIcon Name="@MaterialIconMap.Resolve(("description"))" /></Icon><ChildContent>
                 <section class="project-readme-panel">
                     @if (!string.IsNullOrWhiteSpace(_readmeBranch))
                     {
-                        <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Small" Align="OmniAlignment.Center" Class="omni-u-mb-md">
-                            <OmniText Element="OmniTextElement.Strong" Class="omni-u-text-muted omni-u-m-0">@L["DefaultBranch"]</OmniText>
-                            <OmniBadge Icon="@(BadgeIcon.Of(OmniIconName.GitFork))" Fill="OmniFill.Solid" Tone="OmniTone.Neutral">@_readmeBranch</OmniBadge>
-                        </OmniStack>
+                        <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.Small" Align="LyraAlignment.Center" Class="lyra-u-mb-md">
+                            <LyraText Element="LyraTextElement.Strong" Class="lyra-u-text-muted lyra-u-m-0">@L["DefaultBranch"]</LyraText>
+                            <LyraBadge Icon="@(BadgeIcon.Of(LyraIconName.GitFork))" Fill="LyraFill.Solid" Tone="LyraTone.Neutral">@_readmeBranch</LyraBadge>
+                        </LyraStack>
                     }
                     @if (string.IsNullOrEmpty(_readmeHtml))
                     {
@@ -359,9 +357,9 @@ else
                         <article class="readme-rendered project-readme-content">@((MarkupString)_readmeHtml)</article>
                     }
                 </section>
-            </ChildContent></OmniTabsItem>
+            </ChildContent></LyraTabsItem>
 
-            <OmniTabsItem Key="changelog" Title="@L["Changelog"]"><Icon><OmniIcon Name="@MaterialIconMap.Resolve(("history"))" /></Icon><ChildContent>
+            <LyraTabsItem Key="changelog" Title="@L["Changelog"]"><Icon><LyraIcon Name="@MaterialIconMap.Resolve(("history"))" /></Icon><ChildContent>
                 @if (_changelog.Count == 0)
                 {
                     <EmptyState Icon="history" Title="@L["NoProjectChangelog"]"
@@ -369,31 +367,31 @@ else
                 }
                 else
                 {
-                    <OmniTimeline Class="project-activity-timeline project-changelog-timeline" Label="@L["Changelog"]">
+                    <LyraTimeline Class="project-activity-timeline project-changelog-timeline" Label="@L["Changelog"]">
                             @foreach (var release in _changelog)
                             {
                                 var when = release.PublishedAt ?? release.DetectedAt;
-                                <OmniTimelineItem>
-                                        <OmniStack Orientation="OmniOrientation.Vertical" Gap="OmniSpacing.Small" Class="project-changelog-entry">
-                                            <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="omni-u-text-muted omni-u-m-0"
-                                                title="@when.ToString("F")">@RelativeTime.FormatAgo(L, when, Clock)</OmniText>
-                                            <OmniRow Gap="OmniSpacing.Small" Align="OmniAlignment.Center">
+                                <LyraTimelineItem>
+                                        <LyraStack Orientation="LyraOrientation.Vertical" Gap="LyraSpacing.Small" Class="project-changelog-entry">
+                                            <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted" Class="lyra-u-text-muted lyra-u-m-0"
+                                                title="@when.ToString("F")">@RelativeTime.FormatAgo(L, when, Clock)</LyraText>
+                                            <LyraRow Gap="LyraSpacing.Small" Align="LyraAlignment.Center">
                                                 @* The c-/vc- names shortened, the whole value
                                                    copyable, name and tag linked to the release. *@
-                                                <OmniText Element="OmniTextElement.Strong" Class="omni-u-m-0"><ShortId Value="@release.Version" Href="@($"/releases/{release.Id}")" /></OmniText>
+                                                <LyraText Element="LyraTextElement.Strong" Class="lyra-u-m-0"><ShortId Value="@release.Version" Href="@($"/releases/{release.Id}")" /></LyraText>
                                                 <ReleaseStatusBadge Status="@release.Status" />
                                                 @if (!string.IsNullOrWhiteSpace(release.TagName))
                                                 {
-                                                    <OmniBadge Fill="OmniFill.Solid" Tone="OmniTone.Neutral" Icon="@BadgeIcon.Of(OmniIconName.Tag)"><ShortId Value="@release.TagName" Href="@($"/releases/{release.Id}")" Copyable="false" /></OmniBadge>
+                                                    <LyraBadge Fill="LyraFill.Solid" Tone="LyraTone.Neutral" Icon="@BadgeIcon.Of(LyraIconName.Tag)"><ShortId Value="@release.TagName" Href="@($"/releases/{release.Id}")" Copyable="false" /></LyraBadge>
                                                 }
-                                            </OmniRow>
-                                            <OmniText Element="OmniTextElement.Paragraph" Class="project-changelog-copy omni-u-m-0">@release.Changelog</OmniText>
-                                        </OmniStack>
-                                </OmniTimelineItem>
+                                            </LyraRow>
+                                            <LyraText Element="LyraTextElement.Paragraph" Class="project-changelog-copy lyra-u-m-0">@release.Changelog</LyraText>
+                                        </LyraStack>
+                                </LyraTimelineItem>
                             }
-                    </OmniTimeline>
+                    </LyraTimeline>
                 }
-            </ChildContent></OmniTabsItem>
+            </ChildContent></LyraTabsItem>
         </Tabs>
     </UrlSyncedTabs>
 }

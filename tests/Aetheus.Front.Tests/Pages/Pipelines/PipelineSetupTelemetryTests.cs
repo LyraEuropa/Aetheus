@@ -66,7 +66,7 @@ public sealed class PipelineSetupTelemetryTests : BunitContext
 
     private async Task FinishAsync(IRenderedComponent<PipelineSetupWizard> cut, int pipelines)
     {
-        await cut.Find(".omni-wizard__actions button.omni-wizard__finish").ClickAsync(new MouseEventArgs());
+        await cut.Find(".lyra-wizard__actions button.lyra-wizard__finish").ClickAsync(new MouseEventArgs());
         cut.WaitForAssertion(() => Assert.Equal(pipelines, _handler.RequestDetails.Count(request =>
             request.Method == HttpMethod.Post.Method
             && request.Url.EndsWith("api/pipelines", StringComparison.OrdinalIgnoreCase))));

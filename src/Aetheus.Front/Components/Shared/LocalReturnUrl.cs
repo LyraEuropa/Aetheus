@@ -3,14 +3,14 @@ namespace Aetheus.Front.Components.Shared;
 
 /// <summary> A page opened to fix something for another page (create an environment for the
 /// pipeline setup wizard, add a server) brings the user back to it. The address travels as
-/// <c>?returnUrl=</c> and is validated by OE's <see cref="OmniReturnUrl.IsLocal"/>, so only a path
+/// <c>?returnUrl=</c> and is validated by LE's <see cref="LyraReturnUrl.IsLocal"/>, so only a path
 /// of this application is ever followed: never an open redirect. </summary>
 public static class LocalReturnUrl
 {
     public const string Parameter = "returnUrl";
 
     /// <summary>The address when it is a local path of the application; null otherwise.</summary>
-    public static string? Validated(string? returnUrl) => OmniReturnUrl.IsLocal(returnUrl) ? returnUrl : null;
+    public static string? Validated(string? returnUrl) => LyraReturnUrl.IsLocal(returnUrl) ? returnUrl : null;
 
     /// <summary>
     /// <paramref name="path"/> carrying <paramref name="returnUrl"/> in its query when it is local; the

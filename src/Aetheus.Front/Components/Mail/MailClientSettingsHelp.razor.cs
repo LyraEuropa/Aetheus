@@ -6,7 +6,7 @@ namespace Aetheus.Front.Components.Mail;
 /// button.</summary>
 public partial class MailClientSettingsHelp
 {
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
 
     [Parameter, EditorRequired] public int ServerId { get; set; }

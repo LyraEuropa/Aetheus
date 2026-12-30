@@ -3,105 +3,105 @@
 
 <PageTitle>@L["Alerts"] - Aetheus</PageTitle>
 
-<OmniPageHeader Title="@L["Alerts"]" Subtitle="@Breadcrumb.Subtitle()">
-    <Icon><OmniIcon Name="@MaterialIconMap.Resolve("notifications")" /></Icon>
+<LyraPageHeader Title="@L["Alerts"]" Subtitle="@Breadcrumb.Subtitle()">
+    <Icon><LyraIcon Name="@MaterialIconMap.Resolve("notifications")" /></Icon>
     <Badges>
         <HelpLink PageKey="alerts" />
     </Badges>
     <ActionsContent>
-        <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@OpenCreateDialogAsync" Label="@L["Create"]" title="@L["Create"]"><Icon><OmniIcon Name="OmniIconName.Add" /></Icon><ChildContent><span>@L["Create"]</span></ChildContent></OmniButton>
+        <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@OpenCreateDialogAsync" Label="@L["Create"]" title="@L["Create"]"><Icon><LyraIcon Name="LyraIconName.Add" /></Icon><ChildContent><span>@L["Create"]</span></ChildContent></LyraButton>
     </ActionsContent>
-</OmniPageHeader>
+</LyraPageHeader>
 
-<OmniStack Class="page-fill-body">
+<LyraStack Class="page-fill-body">
 @if (_recent.Count > 0)
 {
-    <OmniStack>
-    <OmniStack Orientation="OmniOrientation.Horizontal" Align="OmniAlignment.Center" Justify="OmniJustification.Between" Gap="OmniSpacing.Large">
-        <OmniHeading Level="OmniHeadingLevel.H5" Class="omni-u-m-0">@L["RecentAlerts"] (@_recent.Count)</OmniHeading>
+    <LyraStack>
+    <LyraStack Orientation="LyraOrientation.Horizontal" Align="LyraAlignment.Center" Justify="LyraJustification.Between" Gap="LyraSpacing.Large">
+        <LyraHeading Level="LyraHeadingLevel.H5" Class="lyra-u-m-0">@L["RecentAlerts"] (@_recent.Count)</LyraHeading>
         @* The section's action sits in its action menu, named after what it does: it empties this
            session's list of recent alerts (and the unread count), it does not mark them read. *@
-        <OmniOverflowMenu Label="@L["MoreActions"]">
-            <OmniMenuItem OnClick="@(() => AlertNotify.ClearRecent())"><Icon><OmniIcon Name="OmniIconName.Broom" /></Icon><ChildContent>@L["ClearRecentAlerts"]</ChildContent></OmniMenuItem>
-        </OmniOverflowMenu>
-    </OmniStack>
+        <LyraOverflowMenu Label="@L["MoreActions"]">
+            <LyraMenuItem OnClick="@(() => AlertNotify.ClearRecent())"><Icon><LyraIcon Name="LyraIconName.Broom" /></Icon><ChildContent>@L["ClearRecentAlerts"]</ChildContent></LyraMenuItem>
+        </LyraOverflowMenu>
+    </LyraStack>
     @* Never a pager; the list keeps at most AlertNotificationService.MaxRecent (50) alerts. *@
     @* The trigger instant tells the rows apart for the bold new-row mark. A row opens its alert's page
        when the alert's source stores its occurrences (OccurrenceId), the others stay unlinked. *@
-    <AetheusDataGrid @ref="_recentGrid" RowClick="@OpenRecentAlert" ExportName="@L["RecentAlerts"]" Data="@_recent" TItem="AlertTriggeredDto" PageSize="50" Virtualize="@(_recent.Count > 50)" KeyProperty="TriggeredAt" class="omni-u-mb-2xl">
+    <AetheusDataGrid @ref="_recentGrid" RowClick="@OpenRecentAlert" ExportName="@L["RecentAlerts"]" Data="@_recent" TItem="AlertTriggeredDto" PageSize="50" Virtualize="@(_recent.Count > 50)" KeyProperty="TriggeredAt" class="lyra-u-mb-2xl">
         <Columns>
-            <OmniDataGridColumn Frozen="true" TItem="AlertTriggeredDto" Property="TriggeredAt" Title="@L["TriggeredAt"]" Width="170px" FormatString="{0:g}" Filterable="true" FilterType="OmniDataGridColumnFilterType.DateRange" FilterIncludesTime="true" />
-            <OmniDataGridColumn TItem="AlertTriggeredDto" Property="Severity" Title="@L["Severity"]" Width="120px" Filterable="true" FilterType="OmniDataGridColumnFilterType.MultiSelect" FormatFilterValue="@SeverityText" >
-                <Template Context="a"><OmniBadge Icon="@(BadgeIcon.ForState(RecentSeverityBadge(a.Severity)))" Fill="OmniFill.Solid" Tone="@RecentSeverityBadge(a.Severity)">@RecentSeverityText(a.Severity)</OmniBadge></Template>
-            </OmniDataGridColumn>
-            <OmniDataGridColumn TItem="AlertTriggeredDto" Property="ServerName" Title="@L["Server"]" Filterable="true" FilterType="OmniDataGridColumnFilterType.MultiSelect" FilterSearchable="true" >
+            <LyraDataGridColumn Frozen="true" TItem="AlertTriggeredDto" Property="TriggeredAt" Title="@L["TriggeredAt"]" Width="170px" FormatString="{0:g}" Filterable="true" FilterType="LyraDataGridColumnFilterType.DateRange" FilterIncludesTime="true" />
+            <LyraDataGridColumn TItem="AlertTriggeredDto" Property="Severity" Title="@L["Severity"]" Width="120px" Filterable="true" FilterType="LyraDataGridColumnFilterType.MultiSelect" FormatFilterValue="@SeverityText" >
+                <Template Context="a"><LyraBadge Icon="@(BadgeIcon.ForState(RecentSeverityBadge(a.Severity)))" Fill="LyraFill.Solid" Tone="@RecentSeverityBadge(a.Severity)">@RecentSeverityText(a.Severity)</LyraBadge></Template>
+            </LyraDataGridColumn>
+            <LyraDataGridColumn TItem="AlertTriggeredDto" Property="ServerName" Title="@L["Server"]" Filterable="true" FilterType="LyraDataGridColumnFilterType.MultiSelect" FilterSearchable="true" >
                 <Template Context="a"><EntityNameLink Kind="EntityNameKind.Server" Id="a.ServerId" Name="@a.ServerName" /></Template>
-            </OmniDataGridColumn>
-            <OmniDataGridColumn TItem="AlertTriggeredDto" Property="Message" Truncate="true" Title="@L["AlertMessage"]" Filterable="true" />
+            </LyraDataGridColumn>
+            <LyraDataGridColumn TItem="AlertTriggeredDto" Property="Message" Truncate="true" Title="@L["AlertMessage"]" Filterable="true" />
         </Columns>
     </AetheusDataGrid>
-    </OmniStack>
+    </LyraStack>
 }
 
-<OmniHeading Level="OmniHeadingLevel.H5">@L["AlertRules"]</OmniHeading>
+<LyraHeading Level="LyraHeadingLevel.H5">@L["AlertRules"]</LyraHeading>
 @* Recette R-198 (rule R-049): the rules scroll in a virtualized full-height grid, no pager. *@
 <AetheusDataGrid @ref="_rulesGrid" RowClick="@(alert => OpenEditDialogAsync(alert))" ExportName="@L["AlertRules"]" FullHeight="true" Virtualize="@AetheusGrid.RemoteVirtualization" Data="@_rules" Count="@_ruleCount" LoadData="@LoadRulesAsync" ExportRead="@ReadRulesExportAsync"
-        VirtualData="@(() => new OmniDataGridResult<AlertRuleDto>(_rules, _ruleCount))" TItem="AlertRuleDto" class="aetheus-grid-fullheight">
+        VirtualData="@(() => new LyraDataGridResult<AlertRuleDto>(_rules, _ruleCount))" TItem="AlertRuleDto" class="aetheus-grid-fullheight">
         <EmptyTemplate>
             <EmptyState Icon="notifications_off" Title="@L["NoAlerts"]" Description="@L["NoAlertsDescription"]" />
         </EmptyTemplate>
         <Columns>
-            <OmniDataGridColumn Frozen="true" TItem="AlertRuleDto" Property="Name" Title="@L["AlertName"]" Filterable="true" />
-            <OmniDataGridColumn TItem="AlertRuleDto" Property="Severity" Title="@L["Severity"]" Width="130px" Filterable="true" FilterType="OmniDataGridColumnFilterType.MultiSelect" FormatFilterValue="@SeverityText" >
+            <LyraDataGridColumn Frozen="true" TItem="AlertRuleDto" Property="Name" Title="@L["AlertName"]" Filterable="true" />
+            <LyraDataGridColumn TItem="AlertRuleDto" Property="Severity" Title="@L["Severity"]" Width="130px" Filterable="true" FilterType="LyraDataGridColumnFilterType.MultiSelect" FormatFilterValue="@SeverityText" >
                 <Template Context="alert">
-                    <OmniBadge Icon="@(BadgeIcon.ForState(GetSeverityBadgeStyle(alert.Severity)))" Fill="OmniFill.Solid" Tone="@GetSeverityBadgeStyle(alert.Severity)">@L.Localize(alert.Severity)</OmniBadge>
+                    <LyraBadge Icon="@(BadgeIcon.ForState(GetSeverityBadgeStyle(alert.Severity)))" Fill="LyraFill.Solid" Tone="@GetSeverityBadgeStyle(alert.Severity)">@L.Localize(alert.Severity)</LyraBadge>
                 </Template>
-            </OmniDataGridColumn>
-            <OmniDataGridColumn TItem="AlertRuleDto" Property="Metric" Title="@L["Metric"]" Width="130px" Filterable="true" FilterType="OmniDataGridColumnFilterType.MultiSelect" FormatFilterValue="@MetricText" >
+            </LyraDataGridColumn>
+            <LyraDataGridColumn TItem="AlertRuleDto" Property="Metric" Title="@L["Metric"]" Width="130px" Filterable="true" FilterType="LyraDataGridColumnFilterType.MultiSelect" FormatFilterValue="@MetricText" >
                 <Template Context="alert">
-                    <OmniBadge Icon="@(BadgeIcon.For(GetMetricBadgeStyle(alert.Metric)))" Fill="OmniFill.Solid" Tone="@GetMetricBadgeStyle(alert.Metric)">@L.Localize(alert.Metric)</OmniBadge>
+                    <LyraBadge Icon="@(BadgeIcon.For(GetMetricBadgeStyle(alert.Metric)))" Fill="LyraFill.Solid" Tone="@GetMetricBadgeStyle(alert.Metric)">@L.Localize(alert.Metric)</LyraBadge>
                 </Template>
-            </OmniDataGridColumn>
-            <OmniDataGridColumn TItem="AlertRuleDto" Title="@L["Threshold"]" ExportValue="@ThresholdExport" Width="140px" Filterable="false" >
+            </LyraDataGridColumn>
+            <LyraDataGridColumn TItem="AlertRuleDto" Title="@L["Threshold"]" ExportValue="@ThresholdExport" Width="140px" Filterable="false" >
                 <Template Context="alert">
                     @AlertThresholdUnit.Symbol(alert.Operator) @AlertThresholdUnit.Format(alert.Metric, alert.Threshold)
                 </Template>
-            </OmniDataGridColumn>
-            <OmniDataGridColumn TItem="AlertRuleDto" Property="SustainedSeconds" Title="@L["SustainedSeconds"]" Width="140px" Filterable="true" FilterType="OmniDataGridColumnFilterType.Number" FilterOperators="@GridFilterText.NumberOperators" />
-            <OmniDataGridColumn TItem="AlertRuleDto" Property="IsEnabled" Title="@L["Status"]" Width="110px" Filterable="true" FilterType="OmniDataGridColumnFilterType.Select" FilterValues="@GridFilterText.Booleans" FormatFilterValue="@EnabledText" >
+            </LyraDataGridColumn>
+            <LyraDataGridColumn TItem="AlertRuleDto" Property="SustainedSeconds" Title="@L["SustainedSeconds"]" Width="140px" Filterable="true" FilterType="LyraDataGridColumnFilterType.Number" FilterOperators="@GridFilterText.NumberOperators" />
+            <LyraDataGridColumn TItem="AlertRuleDto" Property="IsEnabled" Title="@L["Status"]" Width="110px" Filterable="true" FilterType="LyraDataGridColumnFilterType.Select" FilterValues="@GridFilterText.Booleans" FormatFilterValue="@EnabledText" >
                 <Template Context="alert">
                     @if (alert.IsEnabled)
                     {
-                        <OmniBadge Icon="@(BadgeIcon.ForState(OmniTone.Success))" Fill="OmniFill.Solid" Tone="OmniTone.Success">@L["Active"]</OmniBadge>
+                        <LyraBadge Icon="@(BadgeIcon.ForState(LyraTone.Success))" Fill="LyraFill.Solid" Tone="LyraTone.Success">@L["Active"]</LyraBadge>
                     }
                     else
                     {
-                        <OmniBadge Icon="@(BadgeIcon.ForState(OmniTone.Neutral))" Fill="OmniFill.Solid" Tone="OmniTone.Neutral">@L["Disabled"]</OmniBadge>
+                        <LyraBadge Icon="@(BadgeIcon.ForState(LyraTone.Neutral))" Fill="LyraFill.Solid" Tone="LyraTone.Neutral">@L["Disabled"]</LyraBadge>
                     }
                 </Template>
-            </OmniDataGridColumn>
-            <OmniDataGridColumn TItem="AlertRuleDto" Property="LastTriggeredAt" Title="@L["LastTriggered"]" Width="160px" Filterable="true" FilterType="OmniDataGridColumnFilterType.DateRange" FilterIncludesTime="true" >
+            </LyraDataGridColumn>
+            <LyraDataGridColumn TItem="AlertRuleDto" Property="LastTriggeredAt" Title="@L["LastTriggered"]" Width="160px" Filterable="true" FilterType="LyraDataGridColumnFilterType.DateRange" FilterIncludesTime="true" >
                 <Template Context="alert">
                     @if (alert.LastTriggeredAt.HasValue)
                     {
-                        <NumberBadge Fill="OmniFill.Solid" Tone="OmniTone.Danger">@alert.LastTriggeredAt.Value.ToString("g")</NumberBadge>
+                        <NumberBadge Fill="LyraFill.Solid" Tone="LyraTone.Danger">@alert.LastTriggeredAt.Value.ToString("g")</NumberBadge>
                     }
                     else
                     {
-                        <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted">-</OmniText>
+                        <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted">-</LyraText>
                     }
                 </Template>
-            </OmniDataGridColumn>
-            <OmniDataGridColumn TItem="AlertRuleDto" Title="@L["Actions"]" Sortable="false" Filterable="false" >
+            </LyraDataGridColumn>
+            <LyraDataGridColumn TItem="AlertRuleDto" Title="@L["Actions"]" Sortable="false" Filterable="false" >
                 <Template Context="alert">
                     <span @onclick:stopPropagation="true" @onkeydown:stopPropagation="true">
-                    <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.XSmall">
-                        <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@(() => OpenEditDialogAsync(alert))" title="@L["Edit"]" Label="@L["Edit"]"><Icon><OmniIcon Name="OmniIconName.Edit" /></Icon></OmniButton>
-                        <OmniButton Variant="OmniButtonVariant.Danger" OnClick="@(() => DeleteAlert(alert))" title="@L["Delete"]" Label="@L["Delete"]"><Icon><OmniIcon Name="OmniIconName.Delete" /></Icon></OmniButton>
-                    </OmniStack>
+                    <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.XSmall">
+                        <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@(() => OpenEditDialogAsync(alert))" title="@L["Edit"]" Label="@L["Edit"]"><Icon><LyraIcon Name="LyraIconName.Edit" /></Icon></LyraButton>
+                        <LyraButton Variant="LyraButtonVariant.Danger" OnClick="@(() => DeleteAlert(alert))" title="@L["Delete"]" Label="@L["Delete"]"><Icon><LyraIcon Name="LyraIconName.Delete" /></Icon></LyraButton>
+                    </LyraStack>
                     </span>
                 </Template>
-            </OmniDataGridColumn>
+            </LyraDataGridColumn>
         </Columns>
     </AetheusDataGrid>
-</OmniStack>
+</LyraStack>

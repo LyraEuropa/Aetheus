@@ -21,7 +21,7 @@ public partial class PipelineSchedulePlanView
     private static readonly TimeOnly NightStart = new(20, 0);
     private static readonly TimeOnly NightEnd = new(8, 0);
 
-    // The day view (R-38) is the 24 hours: OmniScheduler draws no grid when the end equals the start, so the last
+    // The day view (R-38) is the 24 hours: LyraScheduler draws no grid when the end equals the start, so the last
     // slot ends at 23:59 and the grid holds 96 quarter hours.
     private static readonly TimeOnly DayStart = new(0, 0);
     private static readonly TimeOnly DayEnd = new(23, 59);
@@ -30,7 +30,7 @@ public partial class PipelineSchedulePlanView
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
     [Inject] private IJSRuntime Js { get; set; } = default!;
     [Inject] private NotifyHelper Notify { get; set; } = default!;
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
 
     /// <summary>The plan the page read: its tasks, and the window it covers.</summary>
     [Parameter, EditorRequired] public SchedulePlanDto Plan { get; set; } = default!;
@@ -69,8 +69,8 @@ public partial class PipelineSchedulePlanView
     /// <summary>R-46: the day in the URL (<c>?date=</c>, an ISO day).</summary>
     [Parameter, SupplyParameterFromQuery(Name = PipelineSchedulePlanUrl.DateKey)] public string? DateQuery { get; set; }
 
-    // R-3: the direction of the time axis, kept for the life of the page only (not in the URL); OE's default is vertical.
-    private OmniOrientation _orientation = OmniOrientation.Vertical;
+    // R-3: the direction of the time axis, kept for the life of the page only (not in the URL); LE's default is vertical.
+    private LyraOrientation _orientation = LyraOrientation.Vertical;
     private string _mode = Night;
     private string _defaultMode = Night;
     private DateTimeOffset _defaultNightDate;
@@ -79,15 +79,15 @@ public partial class PipelineSchedulePlanView
     private DateTimeOffset _dayDate;
     private DateTimeOffset _weekDate;
     private SchedulePlanDto? _loadedFor;
-    private Func<DateTimeOffset, DateTimeOffset, CancellationToken, Task<IReadOnlyList<OmniSchedulerAppointment>>> _load = default!;
-    private IReadOnlyList<OmniSchedulerAppointment> _items = [];
+    private Func<DateTimeOffset, DateTimeOffset, CancellationToken, Task<IReadOnlyList<LyraSchedulerAppointment>>> _load = default!;
+    private IReadOnlyList<LyraSchedulerAppointment> _items = [];
 
     // Null while the page's plan holds the span shown (the scheduler then draws _items); otherwise the loader of that span.
-    private Func<DateTimeOffset, DateTimeOffset, CancellationToken, Task<IReadOnlyList<OmniSchedulerAppointment>>>? _loadParameter;
+    private Func<DateTimeOffset, DateTimeOffset, CancellationToken, Task<IReadOnlyList<LyraSchedulerAppointment>>>? _loadParameter;
 
     private int SwitchedOff => Plan.Tasks.Count(task => !task.Enabled);
 
-    private IReadOnlyList<OmniOption<string>> ModeOptions =>
+    private IReadOnlyList<LyraOption<string>> ModeOptions =>
     [
         new(Night, L["ScheduleViewNight"].Value),
         new(Day, L["ScheduleViewDay"].Value),
@@ -95,23 +95,23 @@ public partial class PipelineSchedulePlanView
         new(Cards, L["ScheduleViewCards"].Value)
     ];
 
-    private IReadOnlyList<OmniOption<OmniOrientation>> OrientationOptions =>
+    private IReadOnlyList<LyraOption<LyraOrientation>> OrientationOptions =>
     [
-        new(OmniOrientation.Vertical, L["ScheduleOrientationVertical"].Value),
-        new(OmniOrientation.Horizontal, L["ScheduleOrientationHorizontal"].Value)
+        new(LyraOrientation.Vertical, L["ScheduleOrientationVertical"].Value),
+        new(LyraOrientation.Horizontal, L["ScheduleOrientationHorizontal"].Value)
     ];
 
-    private static OmniIconName OrientationIcon(OmniOrientation orientation) =>
-        orientation == OmniOrientation.Horizontal ? OmniIconName.Rows : OmniIconName.Columns;
+    private static LyraIconName OrientationIcon(LyraOrientation orientation) =>
+        orientation == LyraOrientation.Horizontal ? LyraIconName.Rows : LyraIconName.Columns;
 
-    private void OnOrientationChanged(OmniOrientation orientation) => _orientation = orientation;
+    private void OnOrientationChanged(LyraOrientation orientation) => _orientation = orientation;
 
-    private static OmniIconName ModeIcon(string mode) => mode switch
+    private static LyraIconName ModeIcon(string mode) => mode switch
     {
-        Night => OmniIconName.ThemeDark,
-        Day => OmniIconName.ThemeLight,
-        Week => OmniIconName.CalendarBlank,
-        _ => OmniIconName.Cards
+        Night => LyraIconName.ThemeDark,
+        Day => LyraIconName.ThemeLight,
+        Week => LyraIconName.CalendarBlank,
+        _ => LyraIconName.Cards
     };
 
     protected override async Task OnInitializedAsync()
@@ -181,7 +181,7 @@ public partial class PipelineSchedulePlanView
             [PipelineSchedulePlanUrl.DateKey] = day is { } d ? PipelineSchedulePlanUrl.FormatDate(d) : null
         }));
 
-    private async Task<IReadOnlyList<OmniSchedulerAppointment>> LoadAppointmentsAsync(
+    private async Task<IReadOnlyList<LyraSchedulerAppointment>> LoadAppointmentsAsync(
         SchedulePlanDto plan, DateTimeOffset start, DateTimeOffset end, CancellationToken ct)
     {
         var from = start.UtcDateTime;
@@ -193,10 +193,10 @@ public partial class PipelineSchedulePlanView
 
     /// <summary>One appointment per occurrence of a switched-on task, then of each server action (R-8). A
     /// switched-off task has no occurrence, so nothing is drawn for it.</summary>
-    private IReadOnlyList<OmniSchedulerAppointment> Appointments(SchedulePlanDto plan) =>
+    private IReadOnlyList<LyraSchedulerAppointment> Appointments(SchedulePlanDto plan) =>
     [
         .. plan.Tasks.Where(task => task.Enabled).SelectMany(task => task.Occurrences.Select(occurrence =>
-            new OmniSchedulerAppointment(
+            new LyraSchedulerAppointment(
                 AppointmentId(task.PipelineId, occurrence.StartUtc), Title(task, occurrence),
                 InZone(occurrence.StartUtc), InZone(occurrence.EndUtc), SchedulePhrases.PipelineDuration(L, task))
             {
@@ -229,7 +229,7 @@ public partial class PipelineSchedulePlanView
         if (occurrence.OverlapMinutes > 0)
             marks.Add(string.Format(L[Plan.ExecutionCapacity > 1 ? "ScheduleBlockOverCapacity" : "ScheduleBlockOverlap"].Value, SchedulePhrases.Minutes(occurrence.OverlapMinutes)));
         if (!Movable(task)) marks.Add(L["ScheduleBlockLocked"].Value);
-        // The duration is always in the visible text (user decision 2026-11-25): OmniScheduler draws only the title.
+        // The duration is always in the visible text (user decision 2026-11-25): LyraScheduler draws only the title.
         var label = SchedulePhrases.BlockLabel(task.PipelineName, task);
         return marks.Count == 0 ? label : $"{label} ({string.Join(", ", marks)})";
     }
@@ -248,7 +248,7 @@ public partial class PipelineSchedulePlanView
 
     /// <summary>A drop on the calendar: decided by <see cref="ScheduleMovePlanner"/>, a refusal is said in a toast
     /// and writes nothing, a drop that changes nothing writes nothing, anything else is handed to the page once.</summary>
-    private async Task MoveAsync(OmniSchedulerAppointmentMove move)
+    private async Task MoveAsync(LyraSchedulerAppointmentMove move)
     {
         // R-37: a block dropped back on its own cell does nothing at all, whatever it is.
         if (ScheduleMovePlanner.IsOwnSlot(move.Appointment.Start, move.Start, Zone, Slot)) return;
@@ -287,7 +287,7 @@ public partial class PipelineSchedulePlanView
     /// <summary>A drop of a scheduled action's block (R-8): the same rules as a pipeline's (<see cref="ScheduleMovePlanner"/>),
     /// the right being the one the plan read for that action (<see cref="ScheduledServerActionDto.Movable"/>). The page writes
     /// the schedule where the action keeps it.</summary>
-    private async Task MoveServerActionAsync(OmniSchedulerAppointmentMove move, ScheduledServerActionDto action)
+    private async Task MoveServerActionAsync(LyraSchedulerAppointmentMove move, ScheduledServerActionDto action)
     {
         var title = ServerActionPlannerTask.Title(L, action);
         if (action.Kind == ServerActionKind.CveWatch)
@@ -324,7 +324,7 @@ public partial class PipelineSchedulePlanView
     /// <summary>A drop of the CVE watch block: the watch has one local time a day, so the time of the drop (read in the zone of the
     /// watch, <see cref="CveWatchMovePlanner"/>) is the new time of its daily pass and its date is ignored. Only a site
     /// administrator gets a movable block, and the endpoint that stores it refuses any other role again.</summary>
-    private async Task MoveCveWatchAsync(OmniSchedulerAppointmentMove move, ScheduledServerActionDto action, string title)
+    private async Task MoveCveWatchAsync(LyraSchedulerAppointmentMove move, ScheduledServerActionDto action, string title)
     {
         var decision = CveWatchMovePlanner.Decide(action, move.Appointment.Start, move.Start, Zone);
         if (decision.Refusal is not null)
@@ -346,7 +346,7 @@ public partial class PipelineSchedulePlanView
 
     /// <summary>R-44: a click on a block opens the small info of its pipeline (<see cref="PipelineScheduleBlockInfo"/>), or of its
     /// server action (<see cref="ServerActionBlockInfo"/>, R-8).</summary>
-    private async Task OpenInfoAsync(OmniSchedulerAppointment appointment)
+    private async Task OpenInfoAsync(LyraSchedulerAppointment appointment)
     {
         object? result;
         if (ServerActionBlocks.Find(Plan, appointment.Id) is { } action)
@@ -354,14 +354,14 @@ public partial class PipelineSchedulePlanView
             result = await Dialog.OpenAsync<ServerActionBlockInfo>(
                 ServerActionPlannerTask.Title(L, action),
                 new Dictionary<string, object?> { ["Action"] = action },
-                new OmniDialogOptions { Width = "440px", AutoFocusFirstElement = false });
+                new LyraDialogOptions { Width = "440px", AutoFocusFirstElement = false });
         }
         else if (TaskOf(appointment) is { } task)
         {
             result = await Dialog.OpenAsync<PipelineScheduleBlockInfo>(
                 task.PipelineName,
                 new Dictionary<string, object?> { ["Task"] = task, ["CanWrite"] = CanWrite?.Invoke(task) ?? false },
-                new OmniDialogOptions { Width = "440px", AutoFocusFirstElement = false });
+                new LyraDialogOptions { Width = "440px", AutoFocusFirstElement = false });
         }
         else
         {
@@ -374,7 +374,7 @@ public partial class PipelineSchedulePlanView
         else if (result is PipelineScheduleTaskRequest request) await OnTaskAction.InvokeAsync(request);
     }
 
-    private ScheduledTaskDto? TaskOf(OmniSchedulerAppointment appointment)
+    private ScheduledTaskDto? TaskOf(LyraSchedulerAppointment appointment)
     {
         var separator = appointment.Id.IndexOf('|', StringComparison.Ordinal);
         return separator > 0 && int.TryParse(appointment.Id.AsSpan(0, separator), NumberStyles.None, CultureInfo.InvariantCulture, out var pipelineId)

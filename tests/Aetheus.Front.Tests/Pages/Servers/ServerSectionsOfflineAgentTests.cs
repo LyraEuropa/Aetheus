@@ -3,9 +3,9 @@ using System.Reflection;
 using Aetheus.Front.Components.Servers.ServerDetailSections;
 using Aetheus.Front.Tests.TestDoubles;
 using Bunit;
+using LyraEuropa.Blazor.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
-using OmniEurope.Blazor.Components;
 
 namespace Aetheus.Front.Tests.Pages.Servers;
 
@@ -38,7 +38,7 @@ public sealed class ServerSectionsOfflineAgentTests : BunitContext
 
     private void AssertOfflineToast() =>
         Assert.Contains(Services.Toasts(), toast =>
-            toast.Severity == OmniSeverity.Danger && toast.Summary == "TaskAgentOffline");
+            toast.Severity == LyraSeverity.Danger && toast.Summary == "TaskAgentOffline");
 
     [Fact]
     public async Task Apache_OfflineAgent_ShowsTheNotice_DisablesTest_AndSendsNothing()
@@ -46,8 +46,8 @@ public sealed class ServerSectionsOfflineAgentTests : BunitContext
         var cut = this.RenderWithPageHeader<ServerApacheSection>(p => p.Add(x => x.Server, Server(ServerStatus.Offline)).Add(x => x.ServerId, 30));
 
         Assert.Contains("AgentOfflineActionBlocked", cut.Find(".agent-offline-notice").TextContent, StringComparison.Ordinal);
-        cut.Find(".omni-overflow-menu__trigger").Click();
-        Assert.True(cut.Find(".omni-menu__item[title='TestConfig']").HasAttribute("disabled"));
+        cut.Find(".lyra-overflow-menu__trigger").Click();
+        Assert.True(cut.Find(".lyra-menu__item[title='TestConfig']").HasAttribute("disabled"));
 
         // The handler behind the disabled button refuses too (a stale render, a keyboard path).
         var execute = typeof(ServerApacheSection).GetMethod("ExecuteActionAsync", Priv)!;
@@ -66,8 +66,8 @@ public sealed class ServerSectionsOfflineAgentTests : BunitContext
         var cut = this.RenderWithPageHeader<ServerApacheSection>(p => p.Add(x => x.Server, Server(ServerStatus.Online)).Add(x => x.ServerId, 30));
 
         Assert.Empty(cut.FindAll(".agent-offline-notice"));
-        cut.Find(".omni-overflow-menu__trigger").Click();
-        var test = cut.Find(".omni-menu__item[title='TestConfig']");
+        cut.Find(".lyra-overflow-menu__trigger").Click();
+        var test = cut.Find(".lyra-menu__item[title='TestConfig']");
         Assert.False(test.HasAttribute("disabled"));
         await cut.InvokeAsync(() => test.Click());
 
@@ -259,12 +259,12 @@ public sealed class ServerSectionsOfflineAgentTests : BunitContext
         var offline = status == ServerStatus.Offline;
         // R3-42: Restart is the row's button; Stop and the logs sit behind its menu, which cannot open offline.
         Assert.Equal(offline, cut.Find("button[title='Restart']").HasAttribute("disabled"));
-        Assert.Equal(offline, cut.Find("tbody .omni-overflow-menu__trigger").HasAttribute("disabled"));
+        Assert.Equal(offline, cut.Find("tbody .lyra-overflow-menu__trigger").HasAttribute("disabled"));
         if (!offline)
         {
-            cut.Find("tbody .omni-overflow-menu__trigger").Click();
-            Assert.False(cut.FindAll(".omni-menu__item").Single(i => i.TextContent.Trim() == "Stop").HasAttribute("disabled"));
-            Assert.False(cut.FindAll(".omni-menu__item").Single(i => i.TextContent.Trim() == "ViewLogs").HasAttribute("disabled"));
+            cut.Find("tbody .lyra-overflow-menu__trigger").Click();
+            Assert.False(cut.FindAll(".lyra-menu__item").Single(i => i.TextContent.Trim() == "Stop").HasAttribute("disabled"));
+            Assert.False(cut.FindAll(".lyra-menu__item").Single(i => i.TextContent.Trim() == "ViewLogs").HasAttribute("disabled"));
         }
         var execute = typeof(DockerContainersTab).GetMethod("DockerActionAsync", Priv)!;
         await cut.InvokeAsync(() => (Task)execute.Invoke(cut.Instance, ["abc123def456", DockerContainerAction.Restart])!);
@@ -292,8 +292,8 @@ public sealed class ServerSectionsOfflineAgentTests : BunitContext
         var offline = status == ServerStatus.Offline;
         Assert.Equal(offline, images.Find("button[title='Delete']").HasAttribute("disabled"));
         // Restart sits in the stack row's "More actions" menu (STD-BTN detection 11).
-        compose.Find(".omni-overflow-menu__trigger").Click();
-        Assert.Equal(offline, compose.Find(".omni-menu__item[title='Restart']").HasAttribute("disabled"));
+        compose.Find(".lyra-overflow-menu__trigger").Click();
+        Assert.Equal(offline, compose.Find(".lyra-menu__item[title='Restart']").HasAttribute("disabled"));
         var remove = typeof(DockerImagesTab).GetMethod("RemoveImageAsync", Priv)!;
         await images.InvokeAsync(() => (Task)remove.Invoke(images.Instance, ["sha256:0123456789ab"])!);
         var action = typeof(DockerComposeTab).GetMethod("ComposeActionAsync", Priv)!;
@@ -396,10 +396,10 @@ public sealed class ServerSectionsOfflineAgentTests : BunitContext
         });
         var cut = Render<ServerMailSetupAssistant>(p => p.Add(x => x.Server, server).Add(x => x.ServerId, 10));
         cut.Find("#mail-setup-domain").Input("example.com");
-        cut.Find("button.omni-wizard__next").Click();
+        cut.Find("button.lyra-wizard__next").Click();
         cut.WaitForAssertion(() => Assert.True(cut.Instance.ARecordOk));
-        cut.Find("button.omni-wizard__next").Click();
-        cut.Find("button.omni-wizard__next").Click();
+        cut.Find("button.lyra-wizard__next").Click();
+        cut.Find("button.lyra-wizard__next").Click();
         Assert.Equal(ServerMailSetupAssistant.StepOutbound, cut.Instance.Step);
 
         // The DNS checks run on the backend and stay live; the port 25 probe is an agent task.

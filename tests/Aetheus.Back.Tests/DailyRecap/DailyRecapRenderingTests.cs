@@ -2,7 +2,7 @@
 using System.Globalization;
 using Aetheus.Back.Components.DailyRecap;
 using Aetheus.Back.Components.Notifications.MailTemplates;
-using OmniEurope.Blazor.Components;
+using LyraEuropa.Blazor.Components;
 
 namespace Aetheus.Back.Tests;
 
@@ -66,7 +66,7 @@ public sealed class DailyRecapRenderingTests
     }
 
     /// <summary>The recap as it is sent: its default template rendered with the recap's values and blocks (recette R1-75).</summary>
-    internal static OmniMailRenderResult RenderMail(RecapDocument document, string languageTag)
+    internal static LyraMailRenderResult RenderMail(RecapDocument document, string languageTag)
     {
         var language = MailTemplateLanguages.Normalize(languageTag);
         var (subject, body) = MailTemplateDefaults.For(MailTemplateKind.DailyRecap, language);

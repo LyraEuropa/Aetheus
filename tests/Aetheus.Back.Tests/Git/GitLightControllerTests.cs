@@ -164,26 +164,6 @@ public class GitLightControllerTests
     }
 
     [Fact]
-    public async Task DeleteRepository_NotFound_Returns404()
-    {
-        _serviceMock.DeleteRepositoryAsync(99, TestContext.Current.CancellationToken).Returns(false);
-
-        var result = await _sut.DeleteRepository(99, TestContext.Current.CancellationToken);
-
-        Assert.IsType<NotFoundResult>(result);
-    }
-
-    [Fact]
-    public async Task DeleteRepository_Found_ReturnsNoContent()
-    {
-        _serviceMock.DeleteRepositoryAsync(1, TestContext.Current.CancellationToken).Returns(true);
-
-        var result = await _sut.DeleteRepository(1, TestContext.Current.CancellationToken);
-
-        Assert.IsType<NoContentResult>(result);
-    }
-
-    [Fact]
     public async Task GetCommits_ReturnsOk()
     {
         _serviceMock.GetCommitsAsync(1, null, 1, 30, null, TestContext.Current.CancellationToken)

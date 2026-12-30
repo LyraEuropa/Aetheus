@@ -75,7 +75,7 @@ public class ServerCertbotSectionComplexTests : BunitContext
     public async Task OpenCreateDialog_OpensDialog()
     {
         var cut = RenderSection();
-        var dialog = Services.GetRequiredService<OmniDialogService>();
+        var dialog = Services.GetRequiredService<LyraDialogService>();
         var opened = false;
         dialog.OnOpen += (_, _, _, _) => opened = true;
 
@@ -98,7 +98,7 @@ public class ServerCertbotSectionComplexTests : BunitContext
         Assert.Contains("UseWebroot", cut.Markup);
     }
 
-    // Dialog Cancel button is wired and clickable (closes via OmniDialogService in the real flow).
+    // Dialog Cancel button is wired and clickable (closes via LyraDialogService in the real flow).
     [Fact]
     public void CreateDialog_CancelButtonWired()
     {

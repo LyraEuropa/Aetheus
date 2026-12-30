@@ -49,7 +49,7 @@ public sealed class PipelineSetupDependencyUpdatesTests : BunitContext
     {
         await cut.InvokeAsync(cut.FindComponent<WizardDialog>().Instance.NextStep);
         cut.WaitForAssertion(() => Assert.Contains("setup-summary", cut.Markup, StringComparison.Ordinal));
-        await cut.Find(".omni-wizard__actions button.omni-wizard__finish").ClickAsync(new MouseEventArgs());
+        await cut.Find(".lyra-wizard__actions button.lyra-wizard__finish").ClickAsync(new MouseEventArgs());
         cut.WaitForAssertion(() => Assert.EndsWith("/projects/7", Services.GetRequiredService<NavigationManager>().Uri, StringComparison.Ordinal));
     }
 

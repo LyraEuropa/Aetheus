@@ -56,13 +56,25 @@ public sealed class DockerContainerRiskBadgesTests : BunitContext
         var cut = RenderBadges(Container("probe", DockerContainerRisks.Privileged | DockerContainerRisks.DockerSocket
             | DockerContainerRisks.DangerousCapabilities, caps: "SYS_ADMIN"));
 
-        var badges = cut.FindComponents<OmniBadge>();
+        var badges = cut.FindComponents<LyraBadge>();
         Assert.Equal(3, badges.Count);
-        Assert.All(badges, b => Assert.Equal(OmniTone.Danger, b.Instance.Tone));
+        Assert.All(badges, b => Assert.Equal(LyraTone.Danger, b.Instance.Tone));
         Assert.Equal(
             ["Privileged", "DockerSocket", "DangerousCapabilities"],
             cut.FindAll("[data-docker-risk]").Select(e => e.GetAttribute("data-docker-risk")));
         Assert.Contains("DockerRiskCapabilities", cut.Markup, StringComparison.Ordinal);
+    }
+
+    /// <summary>AL27: every flag of the enum has its badge; one without would be counted by the warning and named nowhere.</summary>
+    [Fact]
+    public void EveryFlag_HasItsBadge()
+    {
+        var flags = Enum.GetValues<DockerContainerRisks>().Where(r => r != DockerContainerRisks.None).ToList();
+
+        var cut = RenderBadges(Container("probe", flags.Aggregate((all, risk) => all | risk), caps: "SYS_ADMIN"));
+
+        Assert.Equal(flags.Select(f => f.ToString()).Order(StringComparer.Ordinal),
+            cut.FindAll("[data-docker-risk]").Select(e => e.GetAttribute("data-docker-risk")).Order(StringComparer.Ordinal));
     }
 
     [Fact]
@@ -75,8 +87,8 @@ public sealed class DockerContainerRiskBadgesTests : BunitContext
         Assert.Contains("DockerRoleBuildKitBuilder", cut.Find("[data-docker-role]").TextContent, StringComparison.Ordinal);
         Assert.Equal("true", cut.Find("[data-docker-risk=Privileged]").GetAttribute("data-expected"));
         Assert.Equal("false", cut.Find("[data-docker-risk=DockerSocket]").GetAttribute("data-expected"));
-        var tones = cut.FindComponents<OmniBadge>().Select(b => b.Instance.Tone).ToList();
-        Assert.Equal([OmniTone.Info, OmniTone.Neutral, OmniTone.Danger], tones);
+        var tones = cut.FindComponents<LyraBadge>().Select(b => b.Instance.Tone).ToList();
+        Assert.Equal([LyraTone.Info, LyraTone.Neutral, LyraTone.Danger], tones);
     }
 
     [Fact]
@@ -104,8 +116,8 @@ public sealed class DockerContainerRiskBadgesTests : BunitContext
     [Fact]
     public void CleanOrUninspectedContainer_DrawsNoBadge()
     {
-        Assert.Empty(RenderBadges(Container("web")).FindComponents<OmniBadge>());
-        Assert.Empty(RenderBadges(Container("old", DockerContainerRisks.Privileged, inspected: false)).FindComponents<OmniBadge>());
+        Assert.Empty(RenderBadges(Container("web")).FindComponents<LyraBadge>());
+        Assert.Empty(RenderBadges(Container("old", DockerContainerRisks.Privileged, inspected: false)).FindComponents<LyraBadge>());
     }
 
     [Fact]
@@ -116,8 +128,8 @@ public sealed class DockerContainerRiskBadgesTests : BunitContext
             Container("probe", DockerContainerRisks.DockerSocket),
             Container("buildx_buildkit_aetheus-a0", DockerContainerRisks.Privileged, AetheusContainerRole.BuildKitBuilder));
 
-        var alert = cut.FindComponent<OmniAlert>();
-        Assert.Equal(OmniSeverity.Danger, alert.Instance.Severity);
+        var alert = cut.FindComponent<LyraAlert>();
+        Assert.Equal(LyraSeverity.Danger, alert.Instance.Severity);
         Assert.Equal("DockerRiskSummaryTitle", alert.Instance.Title);
         Assert.Contains("DockerRiskSummary", cut.Find(".docker-risk-summary").TextContent, StringComparison.Ordinal);
         Assert.Empty(cut.FindAll(".docker-risk-unknown"));

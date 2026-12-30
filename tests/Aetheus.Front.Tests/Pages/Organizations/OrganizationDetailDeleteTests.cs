@@ -4,9 +4,9 @@ using Aetheus.Front.Components.Organizations;
 using Aetheus.Front.Tests.TestDoubles;
 using Aetheus.Shared.Components.Organizations;
 using Bunit;
+using LyraEuropa.Blazor.Components;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
-using OmniEurope.Blazor.Components;
 
 namespace Aetheus.Front.Tests.Pages.Organizations;
 
@@ -28,14 +28,14 @@ public sealed class OrganizationDetailDeleteTests : BunitContext
         _handler.SetJsonResponse("api/projects", new PaginatedResult<ProjectDto> { Items = [], TotalCount = 0 });
     }
 
-    private ImmediateDialogService Dialog => (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+    private ImmediateDialogService Dialog => (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
 
     private string Location => Services.GetRequiredService<NavigationManager>().Uri;
 
     private bool DeleteSent() => _handler.Requests.Any(request => request.Method == "DELETE" && request.Url.EndsWith(DeleteUrl, StringComparison.Ordinal));
 
     private static AngleSharp.Dom.IElement? FindDeleteButton(IRenderedComponent<OrganizationDetail> cut) =>
-        cut.FindAll("button.omni-button--danger").FirstOrDefault(button => button.TextContent.Trim() == "Delete");
+        cut.FindAll("button.lyra-button--danger").FirstOrDefault(button => button.TextContent.Trim() == "Delete");
 
     private async Task DeleteAsync()
     {
@@ -66,7 +66,7 @@ public sealed class OrganizationDetailDeleteTests : BunitContext
 
         Assert.True(DeleteSent());
         Assert.EndsWith("/admin/organizations", Location, StringComparison.Ordinal);
-        Assert.Contains(Services.Toasts(), toast => toast.Severity == OmniSeverity.Success);
+        Assert.Contains(Services.Toasts(), toast => toast.Severity == LyraSeverity.Success);
     }
 
     [Fact]
@@ -80,7 +80,7 @@ public sealed class OrganizationDetailDeleteTests : BunitContext
         Assert.True(DeleteSent());
         Assert.DoesNotContain("/admin/organizations", Location, StringComparison.Ordinal);
         // O-21: a refusal (here a bare 409) is a "save refused" warning, not an error reported as a client error.
-        Assert.Contains(Services.Toasts(), toast => toast.Severity == OmniSeverity.Warning && toast.Detail == "ConflictingOperation");
-        Assert.DoesNotContain(Services.Toasts(), toast => toast.Severity == OmniSeverity.Danger);
+        Assert.Contains(Services.Toasts(), toast => toast.Severity == LyraSeverity.Warning && toast.Detail == "ConflictingOperation");
+        Assert.DoesNotContain(Services.Toasts(), toast => toast.Severity == LyraSeverity.Danger);
     }
 }

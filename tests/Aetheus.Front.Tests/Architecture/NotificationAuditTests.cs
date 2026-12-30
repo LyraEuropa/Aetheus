@@ -11,10 +11,10 @@ public sealed partial class NotificationAuditTests
     private static partial Regex NotificationServiceType();
 
     /// <summary>A member, parameter or injection typed as the overlay service, with its name.</summary>
-    [GeneratedRegex(@"\bOmniOverlayService\??\s+@?(?<name>[A-Za-z_]\w*)")]
+    [GeneratedRegex(@"\bLyraOverlayService\??\s+@?(?<name>[A-Za-z_]\w*)")]
     private static partial Regex OverlayMember();
 
-    [GeneratedRegex(@"<OmniOverlayService>\(\)\s*\??\.\s*Notify\s*\(")]
+    [GeneratedRegex(@"<LyraOverlayService>\(\)\s*\??\.\s*Notify\s*\(")]
     private static partial Regex ResolvedOverlayNotify();
 
     [Fact]
@@ -33,7 +33,7 @@ public sealed partial class NotificationAuditTests
     }
 
     [Fact]
-    public void NoFileButNotifyHelper_CallsOmniOverlayServiceNotify()
+    public void NoFileButNotifyHelper_CallsLyraOverlayServiceNotify()
     {
         var front = Path.Combine(RepositoryScan.Root, "src", "Aetheus.Front");
         var files = FrontSources(front);
@@ -41,7 +41,7 @@ public sealed partial class NotificationAuditTests
         // The scan has to see the helper's own call, or it would pass on a pattern that matches nothing.
         Assert.True(
             CallsOverlayNotify(File.ReadAllText(files.Single(IsNotifyHelper))),
-            "The detector no longer recognises NotifyHelper's own call to OmniOverlayService.Notify.");
+            "The detector no longer recognises NotifyHelper's own call to LyraOverlayService.Notify.");
 
         var offenders = files
             .Where(file => !IsNotifyHelper(file))
@@ -53,11 +53,11 @@ public sealed partial class NotificationAuditTests
     }
 
     [Theory]
-    [InlineData("@inject OmniOverlayService Overlays\n@code { void F() => Overlays.Notify(\"x\"); }", true)]
-    [InlineData("[Inject] private OmniOverlayService Overlay { get; set; } = default!;\nvoid F() => Overlay?.Notify(\"x\");", true)]
-    [InlineData("sealed class C(OmniOverlayService overlay) { void F() => overlay.Notify(\"x\", OmniSeverity.Danger); }", true)]
-    [InlineData("void F() => Services.GetRequiredService<OmniOverlayService>().Notify(\"x\");", true)]
-    [InlineData("sealed class C(OmniOverlayService overlay) { Task F() => overlay.OpenDialogAsync(request); }", false)]
+    [InlineData("@inject LyraOverlayService Overlays\n@code { void F() => Overlays.Notify(\"x\"); }", true)]
+    [InlineData("[Inject] private LyraOverlayService Overlay { get; set; } = default!;\nvoid F() => Overlay?.Notify(\"x\");", true)]
+    [InlineData("sealed class C(LyraOverlayService overlay) { void F() => overlay.Notify(\"x\", LyraSeverity.Danger); }", true)]
+    [InlineData("void F() => Services.GetRequiredService<LyraOverlayService>().Notify(\"x\");", true)]
+    [InlineData("sealed class C(LyraOverlayService overlay) { Task F() => overlay.OpenDialogAsync(request); }", false)]
     [InlineData("[Inject] private NotifyHelper Toast { get; set; } = default!;\nvoid F() => Toast.Notify(NotificationSeverity.Error, \"T\", \"m\");", false)]
     public void Detector_TellsAnOverlayNotifyCallFromTheHelpersOwn(string source, bool expected) =>
         Assert.Equal(expected, CallsOverlayNotify(source));

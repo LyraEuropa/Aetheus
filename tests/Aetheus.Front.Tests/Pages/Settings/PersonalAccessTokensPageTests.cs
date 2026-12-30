@@ -58,7 +58,7 @@ public class PersonalAccessTokensPageTests : BunitContext
         handler.SetPaginatedJsonResponse(HttpMethod.Get, "personal-access-tokens", Array.Empty<PersonalAccessTokenDto>());
 
         var cut = Render<PersonalAccessTokens>();
-        var grid = cut.FindComponent<OmniDataGrid<PersonalAccessTokenDto>>();
+        var grid = cut.FindComponent<LyraDataGrid<PersonalAccessTokenDto>>();
         await cut.InvokeAsync(grid.Instance.ReloadAsync);
 
         Assert.Contains("PatEmptyTitle", cut.Markup);
@@ -101,7 +101,7 @@ public class PersonalAccessTokensPageTests : BunitContext
 
         var cut = Render<PersonalAccessTokens>();
 
-        Assert.False(cut.FindComponent<OmniFieldset>().Instance.Expanded);
+        Assert.False(cut.FindComponent<LyraFieldset>().Instance.Expanded);
         Assert.False(FormIsOpen(cut));
         // The grid follows the folded form directly: no other card sits between them.
         Assert.Single(cut.FindAll(".pat-create-form"));
@@ -114,7 +114,7 @@ public class PersonalAccessTokensPageTests : BunitContext
         handler.SetPaginatedJsonResponse(HttpMethod.Get, "personal-access-tokens", Array.Empty<PersonalAccessTokenDto>());
         var cut = Render<PersonalAccessTokens>();
 
-        var fieldset = cut.FindComponent<OmniFieldset>();
+        var fieldset = cut.FindComponent<LyraFieldset>();
         await cut.InvokeAsync(() => fieldset.Instance.ExpandedChanged.InvokeAsync(true));
         Assert.True(FormIsOpen(cut));
 
@@ -136,7 +136,7 @@ public class PersonalAccessTokensPageTests : BunitContext
             PlaintextToken = "aeth_pat_SUPERSECRETVALUE1234567890"
         });
         var cut = Render<PersonalAccessTokens>();
-        await cut.InvokeAsync(() => cut.FindComponent<OmniFieldset>().Instance.ExpandedChanged.InvokeAsync(true));
+        await cut.InvokeAsync(() => cut.FindComponent<LyraFieldset>().Instance.ExpandedChanged.InvokeAsync(true));
 
         cut.Find("input#Name").Input("deploy");
         await cut.Find("button[type=\"submit\"]").ClickAsync(new());
@@ -161,9 +161,9 @@ public class PersonalAccessTokensPageTests : BunitContext
             Top = 25,
             Filters =
             [
-                new GridFilterDescriptor(nameof(PersonalAccessTokenDto.Scope), "ReadWrite", OmniDataGridFilterOperator.In),
+                new GridFilterDescriptor(nameof(PersonalAccessTokenDto.Scope), "ReadWrite", LyraDataGridFilterOperator.In),
                 new GridFilterDescriptor(nameof(PersonalAccessTokenDto.ExpiresAt), "2026-10-01",
-                    OmniDataGridFilterOperator.GreaterThanOrEquals, OmniDataGridFilterOperator.LessThan, "2026-11-01")
+                    LyraDataGridFilterOperator.GreaterThanOrEquals, LyraDataGridFilterOperator.LessThan, "2026-11-01")
             ]
         }));
 

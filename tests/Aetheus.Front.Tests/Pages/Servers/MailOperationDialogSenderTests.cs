@@ -60,13 +60,13 @@ public sealed class MailOperationDialogSenderTests : BunitContext
 
     private const string RecipientInput = "#oe-formfield-pages-servers-serverdetailsections-mailoperationdialog-22";
 
-    private ImmediateDialogService DialogService => (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+    private ImmediateDialogService DialogService => (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
 
     private IReadOnlyList<string> OpenRecipientSuggestions(IRenderedComponent<MailOperationDialog> cut)
     {
-        cut.Find("[data-omni-autocomplete-toggle]").Click();
-        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll(".omni-autocomplete__results li")));
-        return [.. cut.FindAll(".omni-autocomplete__results li").Select(option => option.TextContent.Trim())];
+        cut.Find("[data-lyra-autocomplete-toggle]").Click();
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll(".lyra-autocomplete__results li")));
+        return [.. cut.FindAll(".lyra-autocomplete__results li").Select(option => option.TextContent.Trim())];
     }
 
     [Fact]
@@ -74,7 +74,7 @@ public sealed class MailOperationDialogSenderTests : BunitContext
     {
         var cut = RenderTest(string.Empty, Account("admin@example.com"));
 
-        var required = cut.FindAll("label.omni-label--required").Select(label => label.TextContent).ToList();
+        var required = cut.FindAll("label.lyra-label--required").Select(label => label.TextContent).ToList();
         Assert.Contains(required, text => text.Contains("Sender", StringComparison.Ordinal));
         Assert.Contains(required, text => text.Contains("Recipient", StringComparison.Ordinal));
     }
@@ -95,7 +95,7 @@ public sealed class MailOperationDialogSenderTests : BunitContext
         cut.Find(RecipientInput).Input("BOB");
 
         cut.WaitForAssertion(() => Assert.Equal(["bob@example.com"],
-            cut.FindAll(".omni-autocomplete__results li").Select(option => option.TextContent.Trim()).ToArray()));
+            cut.FindAll(".lyra-autocomplete__results li").Select(option => option.TextContent.Trim()).ToArray()));
     }
 
     [Fact]
@@ -104,7 +104,7 @@ public sealed class MailOperationDialogSenderTests : BunitContext
         var cut = RenderTest(string.Empty, Account("admin@example.com"), Account("bob@example.com"));
 
         OpenRecipientSuggestions(cut);
-        cut.FindAll(".omni-autocomplete__results li").First(option => option.TextContent.Trim() == "bob@example.com").Click();
+        cut.FindAll(".lyra-autocomplete__results li").First(option => option.TextContent.Trim() == "bob@example.com").Click();
         cut.Find("form").Submit();
 
         cut.WaitForAssertion(() => Assert.Equal(1, DialogService.CloseCount));

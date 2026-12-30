@@ -15,10 +15,10 @@ internal static class AiVerdictText
         _ => localizer["AiVerdictNone"]
     };
 
-    public static OmniTone Tone(AiVerdict verdict) => verdict switch
+    public static LyraTone Tone(AiVerdict verdict) => verdict switch
     {
-        AiVerdict.Pass => OmniTone.Success,
-        AiVerdict.Fail => OmniTone.Danger,
-        _ => OmniTone.Neutral
+        AiVerdict.Pass => LyraTone.Success,
+        AiVerdict.Fail => LyraTone.Danger,
+        _ => LyraTone.Neutral
     };
 }

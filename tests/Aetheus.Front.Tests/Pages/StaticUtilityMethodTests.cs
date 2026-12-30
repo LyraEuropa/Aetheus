@@ -57,14 +57,14 @@ public class StaticUtilityMethodTests
     // --- PipelinesComp.GetRunBadge (delegates to PipelineHelper) ---
 
     [Theory]
-    [InlineData(PipelineStatus.Success, OmniTone.Success)]
-    [InlineData(PipelineStatus.Failed, OmniTone.Danger)]
-    [InlineData(PipelineStatus.Running, OmniTone.Accent)]
+    [InlineData(PipelineStatus.Success, LyraTone.Success)]
+    [InlineData(PipelineStatus.Failed, LyraTone.Danger)]
+    [InlineData(PipelineStatus.Running, LyraTone.Accent)]
     // Partial uses amber, while cancelled runs use neutral grey.
-    [InlineData(PipelineStatus.Cancelled, OmniTone.Warning)]
-    [InlineData(PipelineStatus.Partial, OmniTone.Warning)]
-    [InlineData(PipelineStatus.Pending, OmniTone.Neutral)]
-    public void Pipelines_GetRunBadge_ReturnsExpected(PipelineStatus status, OmniTone expected)
+    [InlineData(PipelineStatus.Cancelled, LyraTone.Warning)]
+    [InlineData(PipelineStatus.Partial, LyraTone.Warning)]
+    [InlineData(PipelineStatus.Pending, LyraTone.Neutral)]
+    public void Pipelines_GetRunBadge_ReturnsExpected(PipelineStatus status, LyraTone expected)
     {
         Assert.Equal(expected, PipelinesComp.GetRunBadge(status));
     }

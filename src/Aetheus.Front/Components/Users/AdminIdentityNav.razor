@@ -1,21 +1,21 @@
 @* SPDX-License-Identifier: EUPL-1.2 *@
 @namespace Aetheus.Front.Components.Users
-@* R-7: the Users, Organizations and Roles pages as three OE tabs, each tab its own route. The tabs hold no
+@* R-7: the Users, Organizations and Roles pages as three LE tabs, each tab its own route. The tabs hold no
    panel content (the page below is the content of the selected tab): selecting a tab navigates, and the side
    menu, which follows the URL, highlights the same entry (R-20). An organization's administrator sees the tabs
    its permissions open, and the organization switcher when it administers several (owner decision 2026-10-28). *@
-<OmniTabs Value="@ActiveSection" ValueChanged="OnTabChanged" Label="@L["Administration"]" Class="iam-section-tabs">
+<LyraTabs Value="@ActiveSection" ValueChanged="OnTabChanged" Label="@L["Administration"]" Class="iam-section-tabs">
     @if (Shows(UsersSection))
     {
-        <OmniTabsItem Key="@UsersSection" Title="@L["Users"]"><Icon><OmniIcon Name="OmniIconName.Users" /></Icon></OmniTabsItem>
+        <LyraTabsItem Key="@UsersSection" Title="@L["Users"]"><Icon><LyraIcon Name="LyraIconName.Users" /></Icon></LyraTabsItem>
     }
     @if (Shows(OrganizationsSection))
     {
-        <OmniTabsItem Key="@OrganizationsSection" Title="@L["Organizations"]"><Icon><OmniIcon Name="OmniIconName.Buildings" /></Icon></OmniTabsItem>
+        <LyraTabsItem Key="@OrganizationsSection" Title="@L["Organizations"]"><Icon><LyraIcon Name="LyraIconName.Buildings" /></Icon></LyraTabsItem>
     }
     @if (Shows(RolesSection))
     {
-        <OmniTabsItem Key="@RolesSection" Title="@L["Roles"]"><Icon><OmniIcon Name="OmniIconName.ShieldCheck" /></Icon></OmniTabsItem>
+        <LyraTabsItem Key="@RolesSection" Title="@L["Roles"]"><Icon><LyraIcon Name="LyraIconName.ShieldCheck" /></Icon></LyraTabsItem>
     }
-</OmniTabs>
+</LyraTabs>
 <AdministrationOrganizationSwitcher PermissionKey="@SwitcherKey" Changed="@OrganizationChanged" />

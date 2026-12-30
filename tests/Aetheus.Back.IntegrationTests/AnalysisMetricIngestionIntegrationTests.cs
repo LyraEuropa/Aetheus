@@ -7,6 +7,7 @@ using Aetheus.Back.Components.Notifications;
 using Aetheus.Back.Data;
 using Aetheus.Back.Data.Entities;
 using Aetheus.Back.Services;
+using Aetheus.Tests.Shared;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using NSubstitute;
@@ -209,6 +210,7 @@ public sealed class AnalysisMetricIngestionIntegrationTests(PostgresFixture fixt
             repository,
             new AnalysisIngestGate(runtime),
             new AnalysisPolicyEngine(repository),
+            RunQualitySettingsKit.ReaderOf(db),
             TimeProvider.System,
             Substitute.For<IAuditService>(),
             new DbTransactionScope(db),

@@ -144,12 +144,14 @@ public sealed class EnrollmentService(
         // for the first heartbeat, like deployment.apply, because it needs the probed deploy grant.
         var capabilities = new HashSet<string>(AgentCapabilities.SoftwareCapabilities, StringComparer.Ordinal)
         {
-            AgentCapabilities.PipelineFunctions
+            AgentCapabilities.PipelineFunctions,
+            AgentCapabilities.BuildWarningsFunction
         };
         if (!pipelineRunnerAvailable)
         {
             capabilities.Remove(AgentCapabilities.PipelineBuild);
             capabilities.Remove(AgentCapabilities.PipelineFunctions);
+            capabilities.Remove(AgentCapabilities.BuildWarningsFunction);
         }
         if (dockerAvailable)
             capabilities.Add(AgentCapabilities.DockerExecution);

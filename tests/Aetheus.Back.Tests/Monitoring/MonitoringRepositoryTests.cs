@@ -333,14 +333,14 @@ public class MonitoringRepositoryTests : IDisposable
         Assert.Equal([child.Id], result.Select(run => run.Id));
     }
 
-    /// <summary>The server rows come back as the tile's DTO, online first then by
-    /// heartbeat.</summary>
+    /// <summary>The server rows come back as the tile's DTO, alphabetical by host name (case-insensitive), never by
+    /// status or heartbeat.</summary>
     [Fact]
-    public async Task R480_DashboardServers_AreProjected_OnlineFirst_ThenMostRecentlyActive()
+    public async Task R480_DashboardServers_AreProjected_AlphabeticalByHostname_WhateverTheHeartbeatAndStatus()
     {
         var now = DateTime.UtcNow;
         _db.Servers.AddRange(
-            new Server { Name = "off", Hostname = "off", Status = ServerStatus.Offline, LastHeartbeat = now, SudoersBaseline = "secret-ish" },
+            new Server { Name = "off", Hostname = "Off", Status = ServerStatus.Offline, LastHeartbeat = now, SudoersBaseline = "secret-ish" },
             new Server
             {
                 Name = "old",
@@ -359,14 +359,14 @@ public class MonitoringRepositoryTests : IDisposable
 
         var result = await _repo.GetDashboardServersAsync(ct: TestContext.Current.CancellationToken);
 
-        Assert.Equal(["new", "old", "off", "never"], result.Select(server => server.Name));
-        Assert.Equal("Ubuntu", result[1].OsDescription);
+        Assert.Equal(["never", "new", "off", "old"], result.Select(server => server.Name));
+        Assert.Equal("Ubuntu", result[3].OsDescription);
         // The tile's capability icons: build, deploy, manage, and the diagnostics tooltip.
-        Assert.Equal(((bool?)true, (bool?)true, (bool?)true), (result[1].PipelineRunnerEnabled, result[1].DeploymentTargetAvailable, result[1].PackageManagementAvailable));
-        Assert.Equal(["sudo blocked"], result[1].CapabilityDiagnostics);
-        Assert.Equal(((bool?)false, (bool?)false, (bool?)false), (result[0].PipelineRunnerEnabled, result[0].DeploymentTargetAvailable, result[0].PackageManagementAvailable));
+        Assert.Equal(((bool?)true, (bool?)true, (bool?)true), (result[3].PipelineRunnerEnabled, result[3].DeploymentTargetAvailable, result[3].PackageManagementAvailable));
+        Assert.Equal(["sudo blocked"], result[3].CapabilityDiagnostics);
+        Assert.Equal(((bool?)false, (bool?)false, (bool?)false), (result[2].PipelineRunnerEnabled, result[2].DeploymentTargetAvailable, result[2].PackageManagementAvailable));
         // Never phoned home: unknown capabilities (the tile's question mark), not "none".
-        Assert.Equal(((bool?)null, (bool?)null, (bool?)null), (result[3].PipelineRunnerEnabled, result[3].DeploymentTargetAvailable, result[3].PackageManagementAvailable));
+        Assert.Equal(((bool?)null, (bool?)null, (bool?)null), (result[0].PipelineRunnerEnabled, result[0].DeploymentTargetAvailable, result[0].PackageManagementAvailable));
     }
 
 

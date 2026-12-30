@@ -21,7 +21,7 @@ public sealed class PermissionKeyAuthorizationTests
 
     public PermissionKeyAuthorizationTests()
     {
-        _sut = new ResourceAuthorizationService(_repo, new MemoryCache(new MemoryCacheOptions()), _evictor);
+        _sut = new ResourceAuthorizationService(_repo, new MemoryCache(new MemoryCacheOptions()), _evictor, new OrganizationSelection());
         _repo.GetRoleIdsForUserAsync("bob", Arg.Any<CancellationToken>()).Returns([]);
         _repo.GetOrganizationRoleGrantsAsync("bob", Arg.Any<CancellationToken>())
             .Returns([new OrganizationRoleGrant(Org, RoleInOrg, "Server contributor")]);

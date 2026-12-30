@@ -7,7 +7,7 @@ namespace Aetheus.Back.Components.Analysis;
 /// <summary>
 /// At the end of a successful run, closes the findings of the scanners the run's pipeline no longer runs
 /// (<see cref="AnalysisUnrunScannerRepository"/>): the reports alone never close them, as a skipped or removed scanner
-/// step publishes no report. Any other end of a run closes nothing.
+/// step publishes no report. Any other end of a run closes nothing, a Success whose result is refused included.
 /// </summary>
 internal sealed class AnalysisUnrunScannerClosure(
     AnalysisUnrunScannerRepository repository,
@@ -17,7 +17,7 @@ internal sealed class AnalysisUnrunScannerClosure(
     public async Task HandleAsync(PipelineRunCompletedEvent domainEvent, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(domainEvent);
-        if (domainEvent.Status != PipelineStatus.Success) return;
+        if (domainEvent.Outcome != PipelineStatus.Success) return;
         var closed = await repository.CloseFindingsOfScannersNoLongerRunAsync(
             domainEvent.PipelineRunId, domainEvent.Scope, timeProvider.GetUtcNow().UtcDateTime, ct).ConfigureAwait(false);
         if (closed > 0)

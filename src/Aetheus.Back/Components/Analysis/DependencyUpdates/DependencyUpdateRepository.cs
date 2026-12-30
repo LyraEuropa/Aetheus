@@ -253,11 +253,16 @@ internal sealed class DependencyUpdateRepository(AppDbContext db)
             .OrderBy(update => update.Id)
             .ToListAsync(ct);
 
-    /// <summary>The status of each run asked for, in one query; a run that does not exist is absent.</summary>
-    public Task<Dictionary<int, PipelineStatus>> GetRunStatusesAsync(IReadOnlyCollection<int> runIds, CancellationToken ct)
+    /// <summary>The outcome of each run asked for, in one query: a run that ended Success with failing tests reads
+    /// <see cref="PipelineStatus.Rejected"/>, as its completion event does. A run that does not exist is absent.</summary>
+    public async Task<Dictionary<int, PipelineStatus>> GetRunStatusesAsync(IReadOnlyCollection<int> runIds, CancellationToken ct)
     {
         var ids = runIds.ToArray();
-        return db.PipelineRuns.AsNoTracking().Where(run => ids.Contains(run.Id)).ToDictionaryAsync(run => run.Id, run => run.Status, ct);
+        var runs = await db.PipelineRuns.AsNoTracking()
+            .Where(run => ids.Contains(run.Id))
+            .Select(run => new { run.Id, run.Status, run.ResultRefused })
+            .ToListAsync(ct).ConfigureAwait(false);
+        return runs.ToDictionary(run => run.Id, run => run.Status.OutcomeOf(run.ResultRefused));
     }
 
     /// <summary>The names of pipelines by id; a deleted pipeline is absent.</summary>

@@ -16,7 +16,7 @@ public partial class MailVaultPasswordTestDialog : IDisposable
     internal const int MinimumHelperVersion = 7;
 
     [Inject] private ApiClient Api { get; set; } = default!;
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
     [Inject] private TaskTrackerService Tracker { get; set; } = default!;
     [Inject] private NotifyHelper Toast { get; set; } = default!;
@@ -38,7 +38,7 @@ public partial class MailVaultPasswordTestDialog : IDisposable
     internal bool Busy => _queuing || _running;
     internal bool? Accepted => _accepted;
 
-    private IReadOnlyList<OmniOption<int>> VaultOptions => WritableVaults.ToOptions(vault => vault.Id, MailOperationDialog.VaultLabel);
+    private IReadOnlyList<LyraOption<int>> VaultOptions => WritableVaults.ToOptions(vault => vault.Id, MailOperationDialog.VaultLabel);
 
     protected override void OnInitialized()
     {

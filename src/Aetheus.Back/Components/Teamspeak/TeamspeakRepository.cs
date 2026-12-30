@@ -126,6 +126,11 @@ public class TeamspeakRepository(AppDbContext db) : ITeamspeakRepository
             .Order(StringComparer.OrdinalIgnoreCase)];
     }
 
+    public Task<bool> IsTokenTaskAsync(int serverId, int taskId, CancellationToken ct = default) =>
+        db.Tasks.AnyAsync(task => task.Id == taskId && task.ServerId == serverId
+            && task.Operation == OperationKind.TeamspeakServerQuery
+            && task.Name.StartsWith(TeamspeakQueryCommands.TokenTaskPrefix), ct);
+
     public Task AddTaskAsync(ServerTask task, CancellationToken ct = default) =>
         ServerTaskRepositoryOperations.AddTaskAsync(db, task, ct);
 }

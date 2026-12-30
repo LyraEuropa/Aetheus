@@ -152,7 +152,7 @@ public class GitRepositoriesTests : BunitContext
         // Count the repo loads issued so far (the init-time cross-project list). Creating a repo needs a
         // target project, so with no filter ShowCreateDialog must RETURN before opening the dialog - which
         // means it never reaches the post-dialog reload, so the api/git/repos GET count stays unchanged.
-        // (If it reached the real OmniDialogService.OpenAsync, the awaited Task would never resolve and this
+        // (If it reached the real LyraDialogService.OpenAsync, the awaited Task would never resolve and this
         // test would hang - so completing AND not reloading is the meaningful signal it returned early.)
         var reposLoadsBefore = _handler.Requests.Count(r => r.Method == "GET" && r.Url.Contains("api/git/repos"));
 
@@ -177,8 +177,8 @@ public class GitRepositoriesTests : BunitContext
 
         cut.WaitForAssertion(() =>
         {
-            Assert.Contains("omni-button--primary", cut.FindAll("button[title='View']").Single().ClassName, StringComparison.Ordinal);
-            Assert.Contains("omni-button--danger", cut.FindAll("button[title='Delete']").Single().ClassName, StringComparison.Ordinal);
+            Assert.Contains("lyra-button--primary", cut.FindAll("button[title='View']").Single().ClassName, StringComparison.Ordinal);
+            Assert.Contains("lyra-button--danger", cut.FindAll("button[title='Delete']").Single().ClassName, StringComparison.Ordinal);
         });
     }
 }

@@ -1,8 +1,8 @@
 @* SPDX-License-Identifier: EUPL-1.2 *@
-<OmniHeading Level="OmniHeadingLevel.H5">@L["DataRetention"]</OmniHeading>
+<LyraHeading Level="LyraHeadingLevel.H5">@L["DataRetention"]</LyraHeading>
 @if (_loadFailed)
 {
-    <OmniAlert Severity="OmniSeverity.Warning">@L["DataRetentionLoadFailed"]</OmniAlert>
+    <LyraAlert Severity="LyraSeverity.Warning">@L["DataRetentionLoadFailed"]</LyraAlert>
 }
 else if (_model is null)
 {
@@ -10,66 +10,72 @@ else if (_model is null)
 }
 else
 {
-    <OmniText>@L["DataRetentionHelp"]</OmniText>
-    <OmniTemplateForm TModel="DataRetentionFormModel" Model="@_model" OnValidSubmit="@OnSubmit" Class="project-data-retention">
-        <OmniDataAnnotationsValidator Localizer="@L" />
-        <OmniRow Gap="OmniSpacing.Large">
-            <OmniColumn Span="12" MediumSpan="4">
-                <OmniFormField Label="@L["DataRetentionProfileLabel"]" For="project-data-retention-profile">
-                    <OmniDropDown Id="project-data-retention-profile" @bind-Value="_model.Profile" Options="@_profileOptions" />
-                </OmniFormField>
-            </OmniColumn>
-            <OmniColumn Span="12" MediumSpan="4">
-                <OmniFormField For="project-data-retention-export" Id="project-data-retention-export-field" Label="@ExportIntervalLabel" Help="@L["TelemetrySendIntervalPackageHelp"]">
-                    <OmniNumeric @bind-Value="_model.TelemetryExportIntervalMinutes" Id="project-data-retention-export"
+    <LyraText>@L["DataRetentionHelp"]</LyraText>
+    <LyraTemplateForm TModel="DataRetentionFormModel" Model="@_model" OnValidSubmit="@OnSubmit" Class="project-data-retention">
+        <UnsavedFormSignal />
+        <LyraDataAnnotationsValidator Localizer="@L" />
+        @* Aligned on their start: a message under a field, on one line or two, moves none of its neighbours. Labels stay short. *@
+        <LyraRow Gap="LyraSpacing.Large" Align="LyraAlignment.Start">
+            <LyraColumn Span="12" MediumSpan="4">
+                <LyraFormField Label="@L["DataRetentionProfileLabel"]" For="project-data-retention-profile">
+                    <LyraDropDown Id="project-data-retention-profile" @bind-Value="_model.Profile" Options="@_profileOptions" />
+                </LyraFormField>
+            </LyraColumn>
+            <LyraColumn Span="12" MediumSpan="4">
+                <LyraFormField For="project-data-retention-export" Id="project-data-retention-export-field" Label="@L["DataRetentionExportInterval"]" Help="@L["TelemetrySendIntervalPackageHelp"]">
+                    <LyraNumeric @bind-Value="_model.TelemetryExportIntervalMinutes" Id="project-data-retention-export"
                         Minimum="DataRetentionProfiles.MinimumExportIntervalMinutes" Maximum="DataRetentionProfiles.MaximumExportIntervalMinutes"
                         Placeholder="@ProfileValue(Defaults.TelemetryExportIntervalMinutes)" />
+                    @if (SavedIntervalText is { } saved)
+                    {
+                        <LyraText Class="project-data-retention-current" Id="project-data-retention-export-current">@L["DataRetentionExportIntervalCurrent", saved]</LyraText>
+                    }
                     <ValidationMessage For="@(() => _model.TelemetryExportIntervalMinutes)" />
-                </OmniFormField>
-            </OmniColumn>
-            <OmniColumn Span="12" MediumSpan="4">
-                <OmniFormField For="project-data-retention-telemetry"><LabelContent>@L["DataRetentionTelemetryDetail"]</LabelContent><ChildContent>
-                    <OmniNumeric @bind-Value="_model.TelemetryDetailRetentionDays" Id="project-data-retention-telemetry"
+                </LyraFormField>
+            </LyraColumn>
+            <LyraColumn Span="12" MediumSpan="4">
+                <LyraFormField For="project-data-retention-telemetry"><LabelContent>@L["DataRetentionTelemetryDetail"]</LabelContent><ChildContent>
+                    <LyraNumeric @bind-Value="_model.TelemetryDetailRetentionDays" Id="project-data-retention-telemetry"
                         Minimum="DataRetentionProfiles.MinimumTelemetryDetailDays" Maximum="DataRetentionProfiles.MaximumTelemetryDetailDays"
                         Placeholder="@ProfileValue(Defaults.TelemetryDetailRetentionDays)" />
                     <ValidationMessage For="@(() => _model.TelemetryDetailRetentionDays)" />
-                </ChildContent></OmniFormField>
-            </OmniColumn>
-            <OmniColumn Span="12" MediumSpan="4">
-                <OmniFormField For="project-data-retention-aggregates"><LabelContent>@L["DataRetentionAggregates"]</LabelContent><ChildContent>
-                    <OmniNumeric @bind-Value="_model.TelemetryAggregateRetentionMonths" Id="project-data-retention-aggregates"
+                </ChildContent></LyraFormField>
+            </LyraColumn>
+            <LyraColumn Span="12" MediumSpan="4">
+                <LyraFormField For="project-data-retention-aggregates"><LabelContent>@L["DataRetentionAggregates"]</LabelContent><ChildContent>
+                    <LyraNumeric @bind-Value="_model.TelemetryAggregateRetentionMonths" Id="project-data-retention-aggregates"
                         Minimum="DataRetentionProfiles.MinimumAggregateMonths" Maximum="DataRetentionProfiles.MaximumAggregateMonths"
                         Placeholder="@ProfileValue(Defaults.TelemetryAggregateRetentionMonths)" />
                     <ValidationMessage For="@(() => _model.TelemetryAggregateRetentionMonths)" />
-                </ChildContent></OmniFormField>
-            </OmniColumn>
-            <OmniColumn Span="12" MediumSpan="4">
-                <OmniFormField For="project-data-retention-analysis"><LabelContent>@L["DataRetentionAnalysisDetail"]</LabelContent><ChildContent>
-                    <OmniNumeric @bind-Value="_model.AnalysisDetailRetentionDays" Id="project-data-retention-analysis"
+                </ChildContent></LyraFormField>
+            </LyraColumn>
+            <LyraColumn Span="12" MediumSpan="4">
+                <LyraFormField For="project-data-retention-analysis"><LabelContent>@L["DataRetentionAnalysisDetail"]</LabelContent><ChildContent>
+                    <LyraNumeric @bind-Value="_model.AnalysisDetailRetentionDays" Id="project-data-retention-analysis"
                         Minimum="DataRetentionProfiles.MinimumAnalysisDetailDays" Maximum="DataRetentionProfiles.MaximumAnalysisDetailDays"
                         Placeholder="@ProfileValue(Defaults.AnalysisDetailRetentionDays)" />
                     <ValidationMessage For="@(() => _model.AnalysisDetailRetentionDays)" />
-                </ChildContent></OmniFormField>
-            </OmniColumn>
-            <OmniColumn Span="12" MediumSpan="4">
-                <OmniFormField For="project-data-retention-logs"><LabelContent>@L["DataRetentionAppLogs"]</LabelContent><ChildContent>
-                    <OmniNumeric @bind-Value="_model.AppLogRetentionDays" Id="project-data-retention-logs"
+                </ChildContent></LyraFormField>
+            </LyraColumn>
+            <LyraColumn Span="12" MediumSpan="4">
+                <LyraFormField For="project-data-retention-logs"><LabelContent>@L["DataRetentionAppLogs"]</LabelContent><ChildContent>
+                    <LyraNumeric @bind-Value="_model.AppLogRetentionDays" Id="project-data-retention-logs"
                         Minimum="DataRetentionProfiles.MinimumAppLogDays" Maximum="DataRetentionProfiles.MaximumAppLogDays"
                         Placeholder="@ProfileValue(Defaults.AppLogRetentionDays)" />
                     <ValidationMessage For="@(() => _model.AppLogRetentionDays)" />
-                </ChildContent></OmniFormField>
-            </OmniColumn>
-            <OmniColumn Span="12" MediumSpan="4">
-                <OmniFormField For="project-data-retention-budget"><LabelContent>@L["DataRetentionStorageBudget"]</LabelContent><ChildContent>
-                    <OmniNumeric @bind-Value="_model.StorageBudgetMegabytes" Id="project-data-retention-budget"
+                </ChildContent></LyraFormField>
+            </LyraColumn>
+            <LyraColumn Span="12" MediumSpan="4">
+                <LyraFormField For="project-data-retention-budget"><LabelContent>@L["DataRetentionStorageBudget"]</LabelContent><ChildContent>
+                    <LyraNumeric @bind-Value="_model.StorageBudgetMegabytes" Id="project-data-retention-budget"
                         Minimum="ProjectStorageDefaults.MinimumBudgetMegabytes" Maximum="ProjectStorageDefaults.MaximumBudgetMegabytes"
                         Placeholder="@DefaultValue(ProjectStorageDefaults.DefaultBudgetMegabytes)" />
                     <ValidationMessage For="@(() => _model.StorageBudgetMegabytes)" />
-                </ChildContent></OmniFormField>
-            </OmniColumn>
-        </OmniRow>
-        <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Small" Class="omni-u-mt-lg">
-            <OmniButton Variant="OmniButtonVariant.Primary" ButtonType="OmniButtonType.Submit" Id="project-data-retention-save" Busy="@_saving"><Icon><OmniIcon Name="OmniIconName.Save" /></Icon><ChildContent><span>@L["Save"]</span></ChildContent></OmniButton>
-        </OmniStack>
-    </OmniTemplateForm>
+                </ChildContent></LyraFormField>
+            </LyraColumn>
+        </LyraRow>
+        <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.Small" Class="lyra-u-mt-lg">
+            <LyraButton Variant="LyraButtonVariant.Primary" ButtonType="LyraButtonType.Submit" Id="project-data-retention-save" Busy="@_saving"><Icon><LyraIcon Name="LyraIconName.Save" /></Icon><ChildContent><span>@L["Save"]</span></ChildContent></LyraButton>
+        </LyraStack>
+    </LyraTemplateForm>
 }

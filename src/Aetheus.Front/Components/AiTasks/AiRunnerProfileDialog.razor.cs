@@ -15,7 +15,8 @@ public partial class AiRunnerProfileDialog
     private const string OpenAiModelExample = "gpt-5.5";
 
     [Inject] private ApiClient Api { get; set; } = default!;
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private ActiveOrganizationService Organizations { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
     [Inject] private NotifyHelper Notify { get; set; } = default!;
 
@@ -24,6 +25,8 @@ public partial class AiRunnerProfileDialog
     private bool IsEdit => ProfileId.HasValue;
     private EditModel _model = new();
     private bool _busy;
+    private int? _organizationId;
+    private bool _organizationMissing;
     private bool _loading;
     private bool _testing;
     private bool _hasStoredKey;
@@ -32,13 +35,13 @@ public partial class AiRunnerProfileDialog
     // Displays backend validation errors when a provider connection test is refused.
     private string? _testRefusal;
 
-    private IReadOnlyList<OmniOption<AiProvider?>> ProviderOptions =>
+    private IReadOnlyList<LyraOption<AiProvider?>> ProviderOptions =>
     [
         new(AiProvider.Anthropic, L["AiProviderAnthropic"]),
         new(AiProvider.OpenAi, L["AiProviderOpenAi"])
     ];
 
-    private IReadOnlyList<OmniOption<AiReasoningEffort>> EffortOptions =>
+    private IReadOnlyList<LyraOption<AiReasoningEffort>> EffortOptions =>
     [
         new(AiReasoningEffort.Default, L["AiEffortDefault"]),
         new(AiReasoningEffort.Low, L["AiEffortLow"]),
@@ -81,13 +84,13 @@ public partial class AiRunnerProfileDialog
 
     /// <summary>The suggestions of the model field: the list read at the provider (or the application's
     /// fixed one) filtered by what is typed. The field takes any text, so a model the list lacks is typed.</summary>
-    private Task<IReadOnlyList<OmniOption<string>>> SearchModelsAsync(string text, CancellationToken cancellationToken)
+    private Task<IReadOnlyList<LyraOption<string>>> SearchModelsAsync(string text, CancellationToken cancellationToken)
     {
-        IReadOnlyList<OmniOption<string>> found =
+        IReadOnlyList<LyraOption<string>> found =
         [
             .. ListedModels(_model.Provider)
                 .Where(known => string.IsNullOrWhiteSpace(text) || known.Contains(text.Trim(), StringComparison.OrdinalIgnoreCase))
-                .Select(known => new OmniOption<string>(known, known))
+                .Select(known => new LyraOption<string>(known, known))
         ];
         return Task.FromResult(found);
     }
@@ -161,6 +164,8 @@ public partial class AiRunnerProfileDialog
 
     private async Task SubmitAsync()
     {
+        _organizationMissing = !IsEdit && Organizations.MustBeNamed(_organizationId);
+        if (_organizationMissing) return;
         _busy = true;
         try
         {
@@ -176,7 +181,7 @@ public partial class AiRunnerProfileDialog
             }
             else
             {
-                var created = await Api.Ai.CreateAiRunnerProfileAsync(Fill(new CreateAiRunnerProfileRequest()));
+                var created = await Api.Ai.CreateAiRunnerProfileAsync(Fill(new CreateAiRunnerProfileRequest { OrganizationId = _organizationId }));
                 if (created is not null)
                 {
                     Notify.Success("Created");
@@ -232,13 +237,13 @@ public partial class AiRunnerProfileDialog
             {
                 ShowModelList(profile);
                 if (string.IsNullOrWhiteSpace(profile.ModelListError)) Notify.Success("AiModelListRefreshed");
-                else Notify.Notify(OmniSeverity.Warning, "AiModelListRefreshFailed", profile.ModelListError);
+                else Notify.Notify(LyraSeverity.Warning, "AiModelListRefreshFailed", profile.ModelListError);
             }
             else if (!string.IsNullOrWhiteSpace(outcome.ErrorMessage))
             {
                 // A 400 is the caller's to explain; a 429 or another failure is already shown by the
                 // global error notifier with the backend's reason.
-                Notify.Notify(OmniSeverity.Warning, "AiModelListRefreshFailed", outcome.ErrorMessage);
+                Notify.Notify(LyraSeverity.Warning, "AiModelListRefreshFailed", outcome.ErrorMessage);
             }
         }
         finally

@@ -2,8 +2,8 @@
 using Aetheus.Front.Components.Servers.ServerDetailSections;
 using Aetheus.Front.Tests.TestDoubles;
 using Bunit;
+using LyraEuropa.Blazor.Components;
 using Microsoft.Extensions.DependencyInjection;
-using OmniEurope.Blazor.Components;
 
 namespace Aetheus.Front.Tests.Pages.Servers;
 
@@ -11,7 +11,7 @@ namespace Aetheus.Front.Tests.Pages.Servers;
 /// leaves at once, the read behind them is quiet (no bar), and a refused removal says so.</summary>
 public sealed class ServerPortsentryWhitelistRowChangesTests : BunitContext
 {
-    private const string Bar = "thead > tr.omni-data-grid__progress .omni-loading-bar";
+    private const string Bar = "thead > tr.lyra-data-grid__progress .lyra-loading-bar";
     private const string WhitelistUrl = "api/servers/50/portsentry/whitelist";
     private readonly BunitTestHelper.TestHandler _handler;
 
@@ -19,7 +19,7 @@ public sealed class ServerPortsentryWhitelistRowChangesTests : BunitContext
     {
         _handler = BunitTestHelper.RegisterServices(this);
         BunitTestHelper.UseImmediateDialogs(this);
-        ((ImmediateDialogService)Services.GetRequiredService<OmniDialogService>()).ConfirmResult = true;
+        ((ImmediateDialogService)Services.GetRequiredService<LyraDialogService>()).ConfirmResult = true;
         _handler.SetJsonResponse("portsentry/filter-values", new PortsentryFilterValuesDto());
         _handler.SetJsonResponse("api/servers/50/portsentry/blocked", new PaginatedResult<PortsentryBlockedIpDto>());
     }
@@ -53,6 +53,21 @@ public sealed class ServerPortsentryWhitelistRowChangesTests : BunitContext
     private static AetheusDataGrid<PortsentryWhitelistIpDto> GridOf(IRenderedComponent<PageHeaderOutletHost> cut) =>
         cut.FindComponent<AetheusDataGrid<PortsentryWhitelistIpDto>>().Instance;
 
+    // A1206-8: nothing sends the list to the server, so neither the page nor the confirmation lets anybody count on it.
+    [Fact]
+    public async Task TheWhitelist_SaysItIsSavedButNotAppliedOnTheServer()
+    {
+        var cut = RenderSection(Entry(1, "10.0.0.1"));
+        Assert.Contains("PortsentryWhitelistNotApplied", cut.Find(".portsentry-whitelist-not-applied").TextContent, StringComparison.Ordinal);
+        _handler.SetJsonResponse(HttpMethod.Post, WhitelistUrl, Entry(2, "10.0.0.2"));
+
+        cut.Find("input#WlIp").Input("10.0.0.2");
+        await cut.FindAll("button").First(button => button.TextContent.Trim() == "Add").ClickAsync(new());
+
+        cut.WaitForAssertion(() => Assert.Contains(Services.Toasts(), toast => toast.Summary == "PortsentryWhitelistSavedNotApplied"));
+        Assert.DoesNotContain(Services.Toasts(), toast => toast.Summary == "Saved");
+    }
+
     [Fact]
     public async Task AnAddedAddress_ShowsAtOnce_AndTheReadBehindItDrawsNoBar()
     {
@@ -82,7 +97,7 @@ public sealed class ServerPortsentryWhitelistRowChangesTests : BunitContext
 
         await cut.FindAll("button[title='Delete']")[1].ClickAsync(new());
         Assert.Contains("10.0.0.2", cut.Markup, StringComparison.Ordinal);
-        Assert.Contains(Services.Toasts(), toast => toast.Severity == OmniSeverity.Danger);
+        Assert.Contains(Services.Toasts(), toast => toast.Severity == LyraSeverity.Danger);
 
         _handler.SetResponse(HttpMethod.Delete, WhitelistUrl + "/2", System.Net.HttpStatusCode.NoContent);
         var (gate, release) = HoldTheNextWhitelistRead();

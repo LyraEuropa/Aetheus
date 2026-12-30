@@ -5,6 +5,25 @@ namespace Aetheus.Back.Services;
 
 public interface IResourceAuthorizationService
 {
+    /// <summary>The organization this request is limited to (ORG25-1), null for all. Every form taking the
+    /// <see cref="ClaimsPrincipal"/> that lists, or that answers for no resource in particular, is narrowed to it; a
+    /// check on one resource is not (a direct link still answers by rights), nor is any form taking a username
+    /// (background work).</summary>
+    int? SelectedOrganizationId { get; }
+
+    /// <summary>True when the caller may limit the site to <paramref name="organizationId"/>: one it is a member of, or
+    /// any existing one for a site-wide Admin.</summary>
+    Task<bool> CanSelectOrganizationAsync(ClaimsPrincipal user, int organizationId, CancellationToken ct = default);
+
+    /// <summary>The organizations whose data a list may show the caller: null for every one (a site-wide Admin with
+    /// nothing chosen), else its memberships, narrowed to the chosen organization. What a list of
+    /// organization-owned rows that are not a <see cref="ResourceType"/> filters on.</summary>
+    Task<List<int>?> GetVisibleOrganizationIdsAsync(ClaimsPrincipal user, CancellationToken ct = default);
+
+    /// <summary>The organization a new resource goes to when the request names none (ORG25-2): the chosen one, else the
+    /// only one the caller may create it in; null when there are several, and the caller must then name it.</summary>
+    Task<int?> ResolveCreationOrganizationAsync(ClaimsPrincipal user, ResourceType resourceType, CancellationToken ct = default);
+
     Task<bool> HasPermissionAsync(ClaimsPrincipal user, ResourceType resourceType, int? resourceId, Permission required, CancellationToken ct = default);
 
     /// <summary>
@@ -19,6 +38,20 @@ public interface IResourceAuthorizationService
 
     Task<List<int>?> GetAccessibleResourceIdsAsync(ClaimsPrincipal user, ResourceType resourceType, Permission required, CancellationToken ct = default);
 
+    /// <summary>True when a role the user holds in the organization a moved server left (ORG25-3) grants
+    /// <paramref name="required"/> on its servers, <paramref name="serverId"/> being the row that keeps the history there;
+    /// false for any other server. It opens the history only (tasks, logs, the retired list), through
+    /// <see cref="ServerHistoryAccess"/>: no action may rest on it, and <see cref="HasPermissionAsync(ClaimsPrincipal, ResourceType, int?, Permission, CancellationToken)"/>
+    /// keeps refusing that row.</summary>
+    Task<bool> HasMovedAwayServerPermissionAsync(ClaimsPrincipal user, int serverId, Permission required, CancellationToken ct = default);
+
+    /// <summary>The same for a named permission of a server.</summary>
+    Task<bool> HasMovedAwayServerPermissionAsync(ClaimsPrincipal user, int serverId, string permissionKey, CancellationToken ct = default);
+
+    /// <summary>The rows whose history the user may read that way, narrowed to the chosen organization. A site-wide Admin
+    /// needs none: every list already shows it everything.</summary>
+    Task<int[]> GetMovedAwayServerIdsAsync(ClaimsPrincipal user, CancellationToken ct = default);
+
     /// <summary>
     /// The same read scope for a user known by username only (a mail recipient, no request): null for
     /// everything (a site-wide wildcard), else the ids of the resources the user's roles reach.
@@ -26,9 +59,8 @@ public interface IResourceAuthorizationService
     Task<List<int>?> GetAccessibleResourceIdsForUsernameAsync(string username, ResourceType resourceType, Permission required, CancellationToken ct = default);
 
     /// <summary>
-    /// Organization ids the user belongs to (empty when none / unauthenticated). Used by the hubs to
-    /// subscribe non-admin members to the per-org aggregate groups so they receive realtime
-    /// Created/Registered events for org-scoped resources that did not exist when they connected.
+    /// Organization ids the user belongs to (empty when none / unauthenticated), whatever is chosen. A list
+    /// reads <see cref="GetVisibleOrganizationIdsAsync"/> instead, which follows the choice.
     /// </summary>
     Task<List<int>> GetUserOrganizationIdsAsync(ClaimsPrincipal user, CancellationToken ct = default);
 

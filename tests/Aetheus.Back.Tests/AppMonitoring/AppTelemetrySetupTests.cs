@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: EUPL-1.2
 using Aetheus.Back.Components.AppMonitoring;
+using Aetheus.Back.Components.Audit;
 using Aetheus.Back.Components.Notifications;
 using Aetheus.Back.Data;
 using Aetheus.Back.Data.Entities;
@@ -34,7 +35,7 @@ public sealed class AppTelemetrySetupTests : IDisposable
         _service = new AppMonitoringService(
             _repository, Substitute.For<INotificationService>(), Substitute.For<IEntityChangeNotifier>(),
             new FakeTimeProvider(new DateTimeOffset(2026, 11, 3, 12, 0, 0, TimeSpan.Zero)),
-            NullLogger<AppMonitoringService>.Instance);
+            NullLogger<AppMonitoringService>.Instance, Substitute.For<IAuditService>());
     }
 
     public void Dispose() => _db.Dispose();

@@ -17,7 +17,7 @@ public sealed class ServerMailDeliveryPanelTests : BunitContext
     {
         _handler = BunitTestHelper.RegisterServices(this);
         BunitTestHelper.UseImmediateDialogs(this);
-        _dialog = (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+        _dialog = (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
     }
 
     private static MailDeliveryStateDto Reported() => new()

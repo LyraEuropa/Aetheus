@@ -1,11 +1,11 @@
 @* SPDX-License-Identifier: EUPL-1.2 *@
 @namespace Aetheus.Front.Components.Settings
-@* Bind every appearance-window control to OE's OmniAppearanceState (the user preference omni.appearance)
+@* Bind every appearance-window control to LE's LyraAppearanceState (the user preference omni.appearance)
    so changes are stored and applied; bound rather than left to follow the state. The content width row
-   (centred or full width) shows because FullWidthChanged is bound (R1-25); OmniMain in MainLayout
+   (centred or full width) shows because FullWidthChanged is bound (R1-25); LyraMain in MainLayout
    applies it, and full width is the default (LegacyAppearanceMigration). An unset theme uses
    Essentiel, and theme-specific motion controls remain available. *@
-<OmniAppearanceWindow Open="_open" OpenChanged="@(open => _open = open)"
+<LyraAppearanceWindow Open="_open" OpenChanged="@(open => _open = open)"
                       Title="@L["Theme"]"
                       Appearance="Appearance.Appearance" AppearanceChanged="Appearance.SetAppearanceAsync"
                       Preset="Appearance.Preset" PresetChanged="Appearance.SetPresetAsync"

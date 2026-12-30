@@ -383,6 +383,7 @@ deploy_agent_remote() {
         fi
 
         cp "$INSTALL_SCRIPT" "$PUBLISH_DIR/"
+        cp -r "$ROOT_DIR/deploy/agent-host-config" "$PUBLISH_DIR/"
         chmod +x "$PUBLISH_DIR/Aetheus.Agent.Linux" "$PUBLISH_DIR/install-agent-linux.sh"
 
         write_step "Running local install ($([[ $upgrade_mode -eq 1 ]] && echo upgrade || echo fresh))..."
@@ -418,47 +419,35 @@ deploy_agent_remote() {
     fi
 
     cp "$INSTALL_SCRIPT" "$PUBLISH_DIR/"
-
-    local tarball="/tmp/aetheus-agent-linux-${version}.tar.gz"
-    write_step "Packaging $tarball..."
-    if ! tar -czf "$tarball" -C "$PUBLISH_DIR" .; then
-        echo "${C_RED}  tar failed.${C_RESET}"
-        exit 1
-    fi
-    echo "${C_GREEN}  Tarball: $(ls -lh "$tarball" | awk '{print $5}')${C_RESET}"
-
-    local remote_tarball="/tmp/aetheus-agent.tar.gz"
-    local scp_args=()
-    [[ -n "$ssh_port" ]] && scp_args+=(-P "$ssh_port")
-    scp_args+=("$tarball" "${ssh_host}:${remote_tarball}")
-
-    write_step "SCP to ${ssh_host}${ssh_port:+:$ssh_port}..."
-    if ! scp "${scp_args[@]}"; then
-        echo "${C_RED}  scp failed.${C_RESET}"
-        exit 1
-    fi
-
-    local remote_dir remote_cmd
-    if [[ "$upgrade_mode" -eq 1 ]]; then
-        remote_dir="/tmp/aetheus-agent-upgrade"
-    else
-        remote_dir="/tmp/aetheus-agent-install"
-    fi
-
-    remote_cmd="set -e; \
-        rm -rf '$remote_dir'; \
-        mkdir -p '$remote_dir'; \
-        cd '$remote_dir'; \
-        tar -xzf '$remote_tarball'; \
-        chmod +x Aetheus.Agent.Linux install-agent-linux.sh; \
-        sudo sh ./install-agent-linux.sh $upgrade_flag"
+    cp -r "$ROOT_DIR/deploy/agent-host-config" "$PUBLISH_DIR/"
+    chmod +x "$PUBLISH_DIR/Aetheus.Agent.Linux" "$PUBLISH_DIR/install-agent-linux.sh"
 
     local ssh_args=()
     [[ -n "$ssh_port" ]] && ssh_args+=(-p "$ssh_port")
-    ssh_args+=(-t "$ssh_host" "$remote_cmd")
+
+    # The archive is written and extracted in a folder the server has just created for the SSH account alone (mktemp,
+    # 0700), never under a name another account could have taken first: root runs what it holds.
+    write_step "Sending the agent to ${ssh_host}${ssh_port:+:$ssh_port}..."
+    local remote_dir
+    if ! remote_dir="$(tar -czf - -C "$PUBLISH_DIR" . | ssh "${ssh_args[@]}" "$ssh_host" \
+        'umask 077; d="$(mktemp -d /tmp/aetheus-agent.XXXXXXXXXX)" && cat > "$d/agent.tar.gz" && printf "%s\n" "$d"')"; then
+        echo "${C_RED}  Sending the agent failed.${C_RESET}"
+        exit 1
+    fi
+    # Only that name goes into the next command, whatever a login script of the server printed besides.
+    remote_dir="$(printf '%s\n' "$remote_dir" | tail -n 1)"
+    if [[ ! "$remote_dir" =~ ^/tmp/aetheus-agent\.[A-Za-z0-9]{10}$ ]]; then
+        echo "${C_RED}  The server did not name the folder it created for the agent.${C_RESET}"
+        exit 1
+    fi
+
+    local remote_cmd="trap 'rm -rf -- $remote_dir' EXIT; \
+        mkdir '$remote_dir/agent' \
+        && tar -xzf '$remote_dir/agent.tar.gz' -C '$remote_dir/agent' \
+        && sudo sh '$remote_dir/agent/install-agent-linux.sh' $upgrade_flag"
 
     write_step "Running remote install ($([[ $upgrade_mode -eq 1 ]] && echo upgrade || echo fresh))..."
-    if ! ssh "${ssh_args[@]}"; then
+    if ! ssh "${ssh_args[@]}" -t "$ssh_host" "$remote_cmd"; then
         echo "${C_RED}  Remote install failed.${C_RESET}"
         exit 1
     fi
@@ -1010,6 +999,13 @@ kill_port() {
         signal_pid TERM "$p"
     done
 }
+
+# The E2E backend needs an encryption key, which only the local development settings carry. A checkout
+# without them (the public distribution ships a template) is told so now, not after every other suite.
+if [[ $TEST_E2E -eq 1 && -z "${Auth__EncryptionKey:-}" && ! -f "$ROOT/src/Aetheus.Back/appsettings.Development.json" ]]; then
+    echo "${C_RED}The E2E suite needs src/Aetheus.Back/appsettings.Development.json: copy appsettings.Development.json.example beside it and replace every CHANGE_ME (README, Configure).${C_RESET}"
+    exit 1
+fi
 
 kill_port 5301
 kill_port 5401

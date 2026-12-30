@@ -9,60 +9,82 @@ public class RoleRepository(AppDbContext db, TimeProvider? time = null) : IRoleR
     public async Task<(List<RoleDto> Items, int Total)> GetRolesPagedAsync(
         string? search, int page, int pageSize, string? sortBy, bool sortDescending,
         CancellationToken ct = default, IReadOnlyList<GridFilter>? filters = null,
-        IReadOnlyList<int>? organizationIds = null, IReadOnlyList<string>? siteRoleNames = null)
+        IReadOnlyList<int>? organizationIds = null, IReadOnlyList<string>? siteRoleNames = null, IReadOnlyList<int>? roleIds = null)
     {
-        var roles = db.Roles.AsNoTracking();
-        // Limited to organizations: their own roles, and the roles of every organization (only the names of
-        // siteRoleNames when given, the built-in roles for an organization's administrator).
-        if (organizationIds is not null)
-            roles = roles.Where(r => (r.OrganizationId != null && organizationIds.Contains(r.OrganizationId.Value))
-                || (r.OrganizationId == null && (siteRoleNames == null || siteRoleNames.Contains(r.Name))));
-        var query = roles
-            .Select(r => new RoleDto
-            {
-                Id = r.Id,
-                Name = r.Name,
-                Description = r.Description,
-                CreatedAt = r.CreatedAt,
-                UpdatedAt = r.UpdatedAt,
-                OrganizationId = r.OrganizationId,
-                OrganizationName = r.Organization != null ? r.Organization.Name : null,
-                PermissionCount = r.ResourcePermissions.Count,
-                // Limited to organizations, the holders there only.
-                UserCount = organizationIds == null
-                    ? (r.Name == RoleNames.Admin ? r.UserRoles.Count : 0) + r.OrganizationAssignments.Count
-                    : r.OrganizationAssignments.Count(assignment => organizationIds.Contains(assignment.OrganizationId))
-            });
-        if (!string.IsNullOrWhiteSpace(search))
-        {
-            var pattern = $"%{search.Trim()}%";
-            query = query.Where(role =>
-                EF.Functions.ILike(role.Name, pattern) ||
-                (role.Description != null && EF.Functions.ILike(role.Description, pattern)));
-        }
+        var query = SearchRoles(QueryRoles(organizationIds, siteRoleNames, roleIds), search);
 
         // The header filters, before the count.
         query = RoleListQuery.Columns.ApplyFilters(query, filters);
 
         var total = await query.CountAsync(ct).ConfigureAwait(false);
-        query = (sortBy?.Trim().ToLowerInvariant(), sortDescending) switch
-        {
-            ("description", false) => query.OrderBy(role => role.Description).ThenBy(role => role.Name),
-            ("description", true) => query.OrderByDescending(role => role.Description).ThenBy(role => role.Name),
-            ("createdat", false) => query.OrderBy(role => role.CreatedAt).ThenBy(role => role.Name),
-            ("createdat", true) => query.OrderByDescending(role => role.CreatedAt).ThenBy(role => role.Name),
-            ("updatedat", false) => query.OrderBy(role => role.UpdatedAt).ThenBy(role => role.Name),
-            ("updatedat", true) => query.OrderByDescending(role => role.UpdatedAt).ThenBy(role => role.Name),
-            ("permissioncount", false) => query.OrderBy(role => role.PermissionCount).ThenBy(role => role.Name),
-            ("permissioncount", true) => query.OrderByDescending(role => role.PermissionCount).ThenBy(role => role.Name),
-            ("usercount", false) => query.OrderBy(role => role.UserCount).ThenBy(role => role.Name),
-            ("usercount", true) => query.OrderByDescending(role => role.UserCount).ThenBy(role => role.Name),
-            (_, true) => query.OrderByDescending(role => role.Name).ThenBy(role => role.Id),
-            _ => query.OrderBy(role => role.Name).ThenBy(role => role.Id)
-        };
-        var items = await query.Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(ct).ConfigureAwait(false);
+        var items = await SortRoles(query, sortBy, sortDescending)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync(ct)
+            .ConfigureAwait(false);
         return (items, total);
     }
+
+    /// <summary>The grid rows of the roles the caller may list: those of <paramref name="roleIds"/> when given and,
+    /// limited to organizations, their own roles and the roles of every organization (only the names of
+    /// <paramref name="siteRoleNames"/> when given, the built-in roles for an organization's administrator).
+    /// The filter and the projection stay in one method: they share <paramref name="organizationIds"/> as one SQL
+    /// parameter.</summary>
+    private IQueryable<RoleDto> QueryRoles(
+        IReadOnlyList<int>? organizationIds, IReadOnlyList<string>? siteRoleNames, IReadOnlyList<int>? roleIds)
+    {
+        var roles = db.Roles.AsNoTracking();
+        if (roleIds is not null)
+            roles = roles.Where(r => roleIds.Contains(r.Id));
+        if (organizationIds is not null)
+            roles = roles.Where(r => (r.OrganizationId != null && organizationIds.Contains(r.OrganizationId.Value))
+                || (r.OrganizationId == null && (siteRoleNames == null || siteRoleNames.Contains(r.Name))));
+        return roles.Select(r => new RoleDto
+        {
+            Id = r.Id,
+            Name = r.Name,
+            Description = r.Description,
+            CreatedAt = r.CreatedAt,
+            UpdatedAt = r.UpdatedAt,
+            OrganizationId = r.OrganizationId,
+            OrganizationName = r.Organization != null ? r.Organization.Name : null,
+            PermissionCount = r.ResourcePermissions.Count,
+            // Limited to organizations, the holders there only.
+            UserCount = organizationIds == null
+                ? (r.Name == RoleNames.Admin ? r.UserRoles.Count : 0) + r.OrganizationAssignments.Count
+                : r.OrganizationAssignments.Count(assignment => organizationIds.Contains(assignment.OrganizationId))
+        });
+    }
+
+    private static IQueryable<RoleDto> SearchRoles(IQueryable<RoleDto> query, string? search)
+    {
+        if (string.IsNullOrWhiteSpace(search))
+            return query;
+        var pattern = $"%{search.Trim()}%";
+        return query.Where(role =>
+            EF.Functions.ILike(role.Name, pattern) ||
+            (role.Description != null && EF.Functions.ILike(role.Description, pattern)));
+    }
+
+    /// <summary>A column sort then by name; by name (the default and any unknown column) then by id.</summary>
+    private static IQueryable<RoleDto> SortRoles(IQueryable<RoleDto> query, string? sortBy, bool descending) =>
+        sortBy?.Trim().ToLowerInvariant() switch
+        {
+            "description" => OrderThenByName(query, role => role.Description, descending),
+            "createdat" => OrderThenByName(query, role => role.CreatedAt, descending),
+            "updatedat" => OrderThenByName(query, role => role.UpdatedAt, descending),
+            "permissioncount" => OrderThenByName(query, role => role.PermissionCount, descending),
+            "usercount" => OrderThenByName(query, role => role.UserCount, descending),
+            _ => Order(query, role => role.Name, descending).ThenBy(role => role.Id)
+        };
+
+    private static IQueryable<RoleDto> OrderThenByName<TKey>(
+        IQueryable<RoleDto> query, System.Linq.Expressions.Expression<Func<RoleDto, TKey>> key, bool descending) =>
+        Order(query, key, descending).ThenBy(role => role.Name);
+
+    private static IOrderedQueryable<RoleDto> Order<TKey>(
+        IQueryable<RoleDto> query, System.Linq.Expressions.Expression<Func<RoleDto, TKey>> key, bool descending) =>
+        descending ? query.OrderByDescending(key) : query.OrderBy(key);
 
     public async Task<RoleDto?> GetRoleAsync(int id, CancellationToken ct = default, IReadOnlyList<int>? organizationIds = null)
     {

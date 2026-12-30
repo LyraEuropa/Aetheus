@@ -4,7 +4,7 @@ using System.Text.RegularExpressions;
 
 namespace Aetheus.Back.Tests.Architecture;
 
-/// <summary>Grid busy state reaches OE through the shared wrapper or the page's IsLoading parameter
+/// <summary>Grid busy state reaches LE through the shared wrapper or the page's IsLoading parameter
 /// and uses the table loading bar. Existing rows remain visible without an application
 /// veil.</summary>
 public sealed class GridWrapperAuditTests
@@ -12,7 +12,7 @@ public sealed class GridWrapperAuditTests
     // Quote-aware: a '>' inside an attribute value (a lambda's arrow, a generic such as
     // Array.Empty<MonitoredAppStatusDto>()) does not end the tag; the former "=>" special case missed the
     // generic and read MonitoredAppsStatusGrid's tag as ending before its Busy.
-    private static readonly Regex GridOpeningTag = new(@"<OmniDataGrid\b(?<attributes>(?:""[^""]*""|[^>""])*)>", RegexOptions.Singleline);
+    private static readonly Regex GridOpeningTag = new(@"<LyraDataGrid\b(?<attributes>(?:""[^""]*""|[^>""])*)>", RegexOptions.Singleline);
     private static readonly Regex BusyAttribute = new(@"\sBusy=""(?<value>[^""]*)""", RegexOptions.Compiled);
     private static readonly Regex LoadingBarOff = new(@"\sShowLoadingBar=""(?:false|@false)""", RegexOptions.Compiled);
     private static readonly Regex IsLoadingParameter = new(@"\[Parameter\]\s*public\s+bool\s+IsLoading\s*\{\s*get;\s*set;\s*\}", RegexOptions.Compiled);
@@ -62,7 +62,7 @@ public sealed class GridWrapperAuditTests
                 .Any(match => LoadingBarOff.IsMatch(match.Groups["attributes"].Value)))
             .Select(file => file.Name)
             .ToList();
-        Assert.True(barOff.Count == 0, "These turn OE's grid loading bar off: " + string.Join(", ", barOff));
+        Assert.True(barOff.Count == 0, "These turn LE's grid loading bar off: " + string.Join(", ", barOff));
 
         var veiled = files.Where(file => file.Text.Contains(Veil, StringComparison.Ordinal)).Select(file => file.Name).ToList();
         Assert.True(veiled.Count == 0, "These still draw the Aetheus loading veil over a grid: " + string.Join(", ", veiled));

@@ -45,7 +45,7 @@ public sealed class AppImmediateActionsControllerTests
 
     private AppImmediateActionsController Controller()
     {
-        var authz = new ResourceAuthorizationService(_permissions, new MemoryCache(new MemoryCacheOptions()), new AuthzCacheEvictor());
+        var authz = new ResourceAuthorizationService(_permissions, new MemoryCache(new MemoryCacheOptions()), new AuthzCacheEvictor(), new OrganizationSelection());
         var user = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Name, "bob")], "test"));
         return new AppImmediateActionsController(_actions, _monitoring, authz)
         {

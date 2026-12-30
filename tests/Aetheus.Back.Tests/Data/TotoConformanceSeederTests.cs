@@ -236,7 +236,7 @@ public sealed class TotoConformanceSeederTests
             Substitute.For<IAuditService>(), NullLogger<PipelineService>.Instance,
             Substitute.For<IEntityChangeNotifier>(), Substitute.For<IHttpContextAccessor>(),
             TimeProvider.System, new PipelineTemplateResolver(repository),
-            Substitute.For<IOrganizationRepository>());
+            Substitute.For<IOrganizationRepository>(), Substitute.For<IPipelineDeletionGuardRepository>());
         var yaml = TotoConformanceSeeder.LoadPipelineFiles()[$".pipeline/{name}.yaml"];
 
         var result = await editor.ValidateYamlStrictAsync(

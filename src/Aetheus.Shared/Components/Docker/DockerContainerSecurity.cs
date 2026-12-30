@@ -17,7 +17,31 @@ public enum DockerContainerRisks
     HostNetwork = 8,
     /// <summary><c>CapAdd</c> holds a capability that escapes the container (see
     /// <see cref="DockerContainerSecurity.DangerousCapabilityNames"/>).</summary>
-    DangerousCapabilities = 16
+    DangerousCapabilities = 16,
+    // The flags below came after the first contract: see DockerContainerSecurity.FirstContractRisks.
+    /// <summary>The root of the host is bind-mounted, read-only or not: every file of the host, its keys included.</summary>
+    HostRootMount = 32,
+    /// <summary>The host's <c>/proc</c> or <c>/sys</c>, or a path under them, is bind-mounted writable: kernel settings
+    /// such as <c>kernel.core_pattern</c> run a program on the host.</summary>
+    HostSystemMount = 64,
+    /// <summary>The same mount, read-only: the host's processes, kernel and hardware are readable.</summary>
+    HostSystemMountReadOnly = 128,
+    /// <summary><c>--device</c> (a CDI name included) or a device cgroup rule: a host device is open to the container. A disk gives every file
+    /// of the host and Docker does not say what the device is, so it counts as one.</summary>
+    HostDevice = 256,
+    /// <summary><c>systempaths=unconfined</c>: the kernel files Docker hides or makes read-only
+    /// (<c>/proc/sys</c>, <c>/proc/sysrq-trigger</c>, <c>/proc/kcore</c>) are open.</summary>
+    UnmaskedSystemPaths = 512,
+    /// <summary><c>seccomp=unconfined</c>: no system call is filtered.</summary>
+    SeccompUnconfined = 1024,
+    /// <summary><c>apparmor=unconfined</c>: no AppArmor profile applies.</summary>
+    AppArmorUnconfined = 2048,
+    /// <summary><c>--gpus</c>: the graphics cards of the host are open to the container. They give no file of the host, only
+    /// a large kernel driver to attack, hence not <see cref="HostDevice"/>.</summary>
+    HostGpu = 4096,
+    /// <summary><c>label=disable</c>: SELinux does not separate the container from the host. Not reported when Docker wrote
+    /// it itself, for the host PID or IPC namespace.</summary>
+    SelinuxDisabled = 8192
 }
 
 /// <summary>A container Aetheus itself starts and that needs some of the <see cref="DockerContainerRisks"/>.
@@ -50,6 +74,19 @@ public enum AetheusContainerRole
 
 public static class DockerContainerSecurity
 {
+    /// <summary>The flags every server reads in <see cref="DockerContainerDto.Risks"/>. Enums travel by name, so a server
+    /// older than a flag would refuse the whole heartbeat that names it: the agent sends the later flags apart, in
+    /// <see cref="DockerContainerDto.ExtendedRisks"/>, which an older server ignores.</summary>
+    public const DockerContainerRisks FirstContractRisks =
+        DockerContainerRisks.Privileged | DockerContainerRisks.DockerSocket | DockerContainerRisks.HostPid
+        | DockerContainerRisks.HostNetwork | DockerContainerRisks.DangerousCapabilities;
+
+    /// <summary>The flags that are root on the host by themselves.</summary>
+    private const DockerContainerRisks CriticalRisks =
+        DockerContainerRisks.Privileged | DockerContainerRisks.DockerSocket | DockerContainerRisks.HostPid
+        | DockerContainerRisks.HostRootMount | DockerContainerRisks.HostSystemMount | DockerContainerRisks.HostDevice
+        | DockerContainerRisks.UnmaskedSystemPaths;
+
     /// <summary>Capabilities whose addition is reported (Docker may prefix them with <c>CAP_</c>).</summary>
     public static readonly IReadOnlyList<string> DangerousCapabilityNames =
         ["ALL", "SYS_ADMIN", "NET_ADMIN", "SYS_MODULE", "SYS_PTRACE", "SYS_RAWIO", "DAC_READ_SEARCH"];
@@ -81,12 +118,12 @@ public static class DockerContainerSecurity
         return container.SecurityInspected && UnexpectedRisks(container) != DockerContainerRisks.None;
     }
 
-    /// <summary>Privileged, the socket, the host PID namespace, ALL or SYS_ADMIN are root on the host;
-    /// the host network or another capability alone is a warning.</summary>
+    /// <summary>Privileged, the socket, the host PID namespace, the host's root, a writable <c>/proc</c> or <c>/sys</c>, a
+    /// device, unmasked system paths, ALL or SYS_ADMIN are root on the host; the host network, a read-only <c>/proc</c> or
+    /// <c>/sys</c>, a graphics card, a missing seccomp, AppArmor or SELinux protection or another capability alone is a warning.</summary>
     public static bool IsCritical(DockerContainerRisks unexpected, string dangerousCapabilities)
     {
-        if ((unexpected & (DockerContainerRisks.Privileged | DockerContainerRisks.DockerSocket
-                | DockerContainerRisks.HostPid)) != DockerContainerRisks.None)
+        if ((unexpected & CriticalRisks) != DockerContainerRisks.None)
             return true;
         if ((unexpected & DockerContainerRisks.DangerousCapabilities) == DockerContainerRisks.None)
             return false;

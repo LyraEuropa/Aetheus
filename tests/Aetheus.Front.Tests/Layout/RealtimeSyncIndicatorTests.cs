@@ -45,7 +45,7 @@ public sealed class RealtimeSyncIndicatorTests : BunitContext
         Assert.Equal("status", veil.GetAttribute("role"));
         Assert.Equal("true", veil.GetAttribute("aria-busy"));
         Assert.Single(cut.FindComponents<AetheusLoader>());
-        Assert.Empty(cut.FindAll(".omni-notification"));
+        Assert.Empty(cut.FindAll(".lyra-notification"));
 
         catchUp.Dispose();
 

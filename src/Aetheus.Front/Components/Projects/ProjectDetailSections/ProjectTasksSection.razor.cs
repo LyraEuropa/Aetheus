@@ -49,15 +49,15 @@ public partial class ProjectTasksSection : ProjectPagedSectionBase<ServerTaskDto
         int projectId, int page, int pageSize, string sortBy, bool sortDescending, IReadOnlyList<GridFilter> filters) =>
         Api.Projects.GetProjectTasksAsync(projectId, page, pageSize, sortBy, sortDescending, filters: filters);
 
-    private static OmniTone GetFailureBadge(string failureCode) =>
-        failureCode == TaskFailureCodes.ToolError ? OmniTone.Warning : OmniTone.Danger;
+    private static LyraTone GetFailureBadge(string failureCode) =>
+        failureCode == TaskFailureCodes.ToolError ? LyraTone.Warning : LyraTone.Danger;
 
-    private static OmniIconName GetFailureIcon(string failureCode) => failureCode switch
+    private static LyraIconName GetFailureIcon(string failureCode) => failureCode switch
     {
-        TaskFailureCodes.InfrastructureMismatch => OmniIconName.Wrench,
-        TaskFailureCodes.TestsFailed => OmniIconName.Flask,
-        TaskFailureCodes.BuildFailed => OmniIconName.Wrench,
-        _ => OmniIconName.Warning
+        TaskFailureCodes.InfrastructureMismatch => LyraIconName.Wrench,
+        TaskFailureCodes.TestsFailed => LyraIconName.Flask,
+        TaskFailureCodes.BuildFailed => LyraIconName.Wrench,
+        _ => LyraIconName.Warning
     };
 
     private static string SourceServerName(ServerTaskDto task) =>

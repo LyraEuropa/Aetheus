@@ -31,23 +31,23 @@ public class ProjectServersSectionMethodTests : BunitContext
     }
 
     [Theory]
-    [InlineData(ProjectServerType.AgentServer, OmniTone.Accent)]
-    [InlineData(ProjectServerType.ExternalHost, OmniTone.Warning)]
-    public void GetTypeBadge_ReturnsExpected(ProjectServerType type, OmniTone expected)
+    [InlineData(ProjectServerType.AgentServer, LyraTone.Accent)]
+    [InlineData(ProjectServerType.ExternalHost, LyraTone.Warning)]
+    public void GetTypeBadge_ReturnsExpected(ProjectServerType type, LyraTone expected)
     {
         var method = typeof(ProjectServersSection).GetMethod("GetTypeBadge", BindingFlags.NonPublic | BindingFlags.Static)!;
-        var result = (OmniTone)method.Invoke(null, [type])!;
+        var result = (LyraTone)method.Invoke(null, [type])!;
         Assert.Equal(expected, result);
     }
 
     [Theory]
-    [InlineData(ServerStatus.Online, OmniTone.Success)]
-    [InlineData(ServerStatus.Offline, OmniTone.Danger)]
-    [InlineData(null, OmniTone.Neutral)]
-    public void GetStatusBadge_ReturnsExpected(ServerStatus? status, OmniTone expected)
+    [InlineData(ServerStatus.Online, LyraTone.Success)]
+    [InlineData(ServerStatus.Offline, LyraTone.Danger)]
+    [InlineData(null, LyraTone.Neutral)]
+    public void GetStatusBadge_ReturnsExpected(ServerStatus? status, LyraTone expected)
     {
         var method = typeof(ProjectServersSection).GetMethod("GetStatusBadge", BindingFlags.NonPublic | BindingFlags.Static)!;
-        var result = (OmniTone)method.Invoke(null, [status])!;
+        var result = (LyraTone)method.Invoke(null, [status])!;
         Assert.Equal(expected, result);
     }
 

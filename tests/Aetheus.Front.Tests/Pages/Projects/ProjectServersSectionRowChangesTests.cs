@@ -12,7 +12,7 @@ namespace Aetheus.Front.Tests.Pages.Projects;
 /// were and says so.</summary>
 public sealed class ProjectServersSectionRowChangesTests : BunitContext
 {
-    private const string Bar = "thead > tr.omni-data-grid__progress .omni-loading-bar";
+    private const string Bar = "thead > tr.lyra-data-grid__progress .lyra-loading-bar";
     private const string ListUrl = "api/projects/10/servers?";
     private const string ServersUrl = "api/projects/10/servers";
     private readonly BunitTestHelper.TestHandler _handler;
@@ -22,7 +22,7 @@ public sealed class ProjectServersSectionRowChangesTests : BunitContext
     {
         _handler = BunitTestHelper.RegisterServices(this);
         BunitTestHelper.UseImmediateDialogs(this);
-        _dialogs = (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+        _dialogs = (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
         _dialogs.ConfirmResult = true;
         _handler.SetJsonResponse("api/servers", new PaginatedResult<ServerDto> { Items = [], TotalCount = 0, Page = 1, PageSize = 200 });
         _handler.SetJsonResponse(HttpMethod.Get, "api/projects/10", new ProjectDetailDto { Id = 10, Name = "site" });
@@ -95,7 +95,7 @@ public sealed class ProjectServersSectionRowChangesTests : BunitContext
 
         Assert.DoesNotContain("cache-node", cut.Markup, StringComparison.Ordinal);
         Assert.Contains("db-back", cut.Markup, StringComparison.Ordinal);
-        Assert.Contains(Services.Toasts(), toast => toast.Severity == OmniSeverity.Danger && toast.Detail == "SaveFailed");
+        Assert.Contains(Services.Toasts(), toast => toast.Severity == LyraSeverity.Danger && toast.Detail == "SaveFailed");
     }
 
     [Fact]
@@ -132,7 +132,7 @@ public sealed class ProjectServersSectionRowChangesTests : BunitContext
 
         Assert.Contains("db-back", cut.Markup, StringComparison.Ordinal);
         Assert.DoesNotContain("db-primary", cut.Markup, StringComparison.Ordinal);
-        Assert.Contains(Services.Toasts(), toast => toast.Severity == OmniSeverity.Danger && toast.Detail == "SaveFailed");
+        Assert.Contains(Services.Toasts(), toast => toast.Severity == LyraSeverity.Danger && toast.Detail == "SaveFailed");
     }
 
     [Fact]
@@ -145,7 +145,7 @@ public sealed class ProjectServersSectionRowChangesTests : BunitContext
         await cut.FindAll("button[title='Delete']")[1].ClickAsync(new());
         await cut.InvokeAsync(() => grid.BackgroundRefresh);
         Assert.Contains("db-back", cut.Markup, StringComparison.Ordinal);
-        Assert.Contains(Services.Toasts(), toast => toast.Severity == OmniSeverity.Danger && toast.Detail == "DeleteFailed");
+        Assert.Contains(Services.Toasts(), toast => toast.Severity == LyraSeverity.Danger && toast.Detail == "DeleteFailed");
 
         _handler.SetResponse(HttpMethod.Delete, "api/projects/10/servers/2", HttpStatusCode.NoContent);
         var gate = HoldTheNextListRead();
@@ -175,7 +175,7 @@ public sealed class ProjectServersSectionRowChangesTests : BunitContext
         _handler.SetResponse(HttpMethod.Delete, "api/projects/10/servers/2", HttpStatusCode.Conflict);
         await cut.FindAll("button[title='Delete']")[1].ClickAsync(new());
         await cut.InvokeAsync(() => grid.BackgroundRefresh);
-        Assert.Contains(Services.Toasts(), toast => toast.Severity == OmniSeverity.Danger && toast.Detail == "DeleteFailed");
+        Assert.Contains(Services.Toasts(), toast => toast.Severity == LyraSeverity.Danger && toast.Detail == "DeleteFailed");
         Assert.Equal(before, DetailReads());
 
         _handler.SetResponse(HttpMethod.Delete, "api/projects/10/servers/2", HttpStatusCode.NoContent);

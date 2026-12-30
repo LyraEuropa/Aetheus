@@ -63,11 +63,11 @@ public partial class CveWatchRunPage : ComponentBase
 
     private Func<CveWatchRunFindingDto, object?> StatusExport => _statusExport ??= finding => L.Localize(finding.Status);
 
-    private static OmniTone SeverityTone(AnalysisSeverity severity) => severity switch
+    private static LyraTone SeverityTone(AnalysisSeverity severity) => severity switch
     {
-        AnalysisSeverity.Critical => OmniTone.Danger,
-        AnalysisSeverity.High => OmniTone.Warning,
-        AnalysisSeverity.Medium => OmniTone.Info,
-        _ => OmniTone.Neutral
+        AnalysisSeverity.Critical => LyraTone.Danger,
+        AnalysisSeverity.High => LyraTone.Warning,
+        AnalysisSeverity.Medium => LyraTone.Info,
+        _ => LyraTone.Neutral
     };
 }

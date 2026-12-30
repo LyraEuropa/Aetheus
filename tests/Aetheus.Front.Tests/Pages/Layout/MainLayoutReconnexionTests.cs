@@ -65,13 +65,13 @@ public class MainLayoutReconnexionTests : BunitContext
 
         // After the grace period elapses, the dialog appears. Wait on the MARKUP (not just the field) so
         // the child ConnectionLostDialog has actually re-rendered with Visible=true before asserting.
-        await cut.WhenRenderedAsync(() => Assert.Single(cut.FindAll(".omni-connection-overlay")));
+        await cut.WhenRenderedAsync(() => Assert.Single(cut.FindAll(".lyra-connection-overlay")));
         Assert.True(GetField<bool>(cut.Instance, "_showOfflineDialog"));
 
         // Reconnect: the dialog closes again, without a page reload.
         await InvokeHandleConnectionStateChanged(cut, true);
         Assert.False(GetField<bool>(cut.Instance, "_showOfflineDialog"));
-        Assert.Empty(cut.FindAll(".omni-connection-overlay"));
+        Assert.Empty(cut.FindAll(".lyra-connection-overlay"));
     }
 
     // ── (b) drop-at-startup (never connected) still surfaces the dialog ───────
@@ -90,7 +90,7 @@ public class MainLayoutReconnexionTests : BunitContext
         _time.Advance(TimeSpan.FromSeconds(2));
         await HandledAsync(drop);
 
-        await cut.WhenRenderedAsync(() => Assert.Single(cut.FindAll(".omni-connection-overlay")));
+        await cut.WhenRenderedAsync(() => Assert.Single(cut.FindAll(".lyra-connection-overlay")));
         Assert.True(GetField<bool>(cut.Instance, "_showOfflineDialog"));
     }
 
@@ -107,7 +107,7 @@ public class MainLayoutReconnexionTests : BunitContext
         await HandledAsync(await InvokeHandleConnectionStateChanged(cut, false));
 
         Assert.False(GetField<bool>(cut.Instance, "_showOfflineDialog"));
-        Assert.Empty(cut.FindAll(".omni-connection-overlay"));
+        Assert.Empty(cut.FindAll(".lyra-connection-overlay"));
     }
 
     [Fact]
@@ -125,7 +125,7 @@ public class MainLayoutReconnexionTests : BunitContext
         {
             Assert.True(cut.Instance.BackendConnected);
             Assert.False(GetField<bool>(cut.Instance, "_showOfflineDialog"));
-            Assert.Empty(cut.FindAll(".omni-connection-overlay"));
+            Assert.Empty(cut.FindAll(".lyra-connection-overlay"));
         });
     }
 
@@ -155,7 +155,7 @@ public class MainLayoutReconnexionTests : BunitContext
 
         Assert.Null(GetField<CancellationTokenSource?>(cut.Instance, "_offlineDelayCts"));
         Assert.False(GetField<bool>(cut.Instance, "_showOfflineDialog"));
-        Assert.Empty(cut.FindAll(".omni-connection-overlay"));
+        Assert.Empty(cut.FindAll(".lyra-connection-overlay"));
     }
 
     [Fact]
@@ -173,7 +173,7 @@ public class MainLayoutReconnexionTests : BunitContext
         Assert.False(GetField<bool>(cut.Instance, "_showOfflineDialog"));
         Assert.False(GetField<bool>(cut.Instance, "_connectAttempted"));
         Assert.Null(GetField<CancellationTokenSource?>(cut.Instance, "_offlineDelayCts"));
-        Assert.Empty(cut.FindAll(".omni-connection-overlay"));
+        Assert.Empty(cut.FindAll(".lyra-connection-overlay"));
     }
 
     // ── OnManualReconnect with an expired session → redirect to /login ────

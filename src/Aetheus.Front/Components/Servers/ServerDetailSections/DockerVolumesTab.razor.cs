@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: EUPL-1.2
-using OmniEurope.Blazor.Components;
+using LyraEuropa.Blazor.Components;
 
 namespace Aetheus.Front.Components.Servers.ServerDetailSections;
 
@@ -16,12 +16,12 @@ public partial class DockerVolumesTab
     private string _volumeSearch = string.Empty;
 
     // Each heartbeat brings a new volume list; volumes that were not there read bold.
-    private OmniDataGrid<DockerVolumeDto>? _grid;
+    private LyraDataGrid<DockerVolumeDto>? _grid;
     private readonly LiveGridRows _liveRows = new();
 
     protected override Task OnParametersSetAsync() => _liveRows.ObserveAsync(_grid, Volumes);
 
-    private IReadOnlyList<OmniDataGridGroup> _volumeGroups =
+    private IReadOnlyList<LyraDataGridGroup> _volumeGroups =
     [
         new(nameof(DockerVolumeDto.Project), false)
     ];

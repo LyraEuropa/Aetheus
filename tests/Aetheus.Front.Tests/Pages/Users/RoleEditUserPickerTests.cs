@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: EUPL-1.2
 using Bunit;
+using LyraEuropa.Blazor.Components;
 using Microsoft.Extensions.DependencyInjection;
-using OmniEurope.Blazor.Components;
 
 namespace Aetheus.Front.Tests.Pages.Users;
 
@@ -33,8 +33,8 @@ public sealed class RoleEditUserPickerTests : BunitContext
     {
         Services.GetRequiredService<Bunit.TestDoubles.BunitNavigationManager>().NavigateTo("/admin/roles/5?tab=users");
         var cut = Render<RoleEdit>(parameters => parameters.Add(component => component.Id, 5));
-        cut.WaitForAssertion(() => Assert.Single(cut.FindComponents<OmniAutocomplete<int?>>()));
-        var picker = cut.FindComponent<OmniAutocomplete<int?>>();
+        cut.WaitForAssertion(() => Assert.Single(cut.FindComponents<LyraAutocomplete<int?>>()));
+        var picker = cut.FindComponent<LyraAutocomplete<int?>>();
 
         var options = await cut.InvokeAsync(() => picker.Instance.Search!("bo", Xunit.TestContext.Current.CancellationToken));
 

@@ -108,8 +108,8 @@ public class ProjectServersSectionExtendedTests : BunitContext
 
         var method = typeof(ProjectServersSection)
             .GetMethod("GetTypeBadge", BindingFlags.NonPublic | BindingFlags.Static)!;
-        var result = (OmniTone)method.Invoke(null, [ProjectServerType.AgentServer])!;
-        Assert.Equal(OmniTone.Accent, result);
+        var result = (LyraTone)method.Invoke(null, [ProjectServerType.AgentServer])!;
+        Assert.Equal(LyraTone.Accent, result);
     }
 
     [Fact]
@@ -120,8 +120,8 @@ public class ProjectServersSectionExtendedTests : BunitContext
 
         var method = typeof(ProjectServersSection)
             .GetMethod("GetTypeBadge", BindingFlags.NonPublic | BindingFlags.Static)!;
-        var result = (OmniTone)method.Invoke(null, [ProjectServerType.ExternalHost])!;
-        Assert.Equal(OmniTone.Warning, result);
+        var result = (LyraTone)method.Invoke(null, [ProjectServerType.ExternalHost])!;
+        Assert.Equal(LyraTone.Warning, result);
     }
 
     [Fact]
@@ -133,8 +133,8 @@ public class ProjectServersSectionExtendedTests : BunitContext
         var method = typeof(ProjectServersSection)
             .GetMethod("GetTypeBadge", BindingFlags.NonPublic | BindingFlags.Static)!;
         // Pass an enum value outside known cases
-        var result = (OmniTone)method.Invoke(null, [(ProjectServerType)99])!;
-        Assert.Equal(OmniTone.Neutral, result);
+        var result = (LyraTone)method.Invoke(null, [(ProjectServerType)99])!;
+        Assert.Equal(LyraTone.Neutral, result);
     }
 
     [Fact]
@@ -145,8 +145,8 @@ public class ProjectServersSectionExtendedTests : BunitContext
 
         var method = typeof(ProjectServersSection)
             .GetMethod("GetStatusBadge", BindingFlags.NonPublic | BindingFlags.Static)!;
-        var result = (OmniTone)method.Invoke(null, [(ServerStatus?)ServerStatus.Online])!;
-        Assert.Equal(OmniTone.Success, result);
+        var result = (LyraTone)method.Invoke(null, [(ServerStatus?)ServerStatus.Online])!;
+        Assert.Equal(LyraTone.Success, result);
     }
 
     [Fact]
@@ -157,8 +157,8 @@ public class ProjectServersSectionExtendedTests : BunitContext
 
         var method = typeof(ProjectServersSection)
             .GetMethod("GetStatusBadge", BindingFlags.NonPublic | BindingFlags.Static)!;
-        var result = (OmniTone)method.Invoke(null, [(ServerStatus?)ServerStatus.Offline])!;
-        Assert.Equal(OmniTone.Danger, result);
+        var result = (LyraTone)method.Invoke(null, [(ServerStatus?)ServerStatus.Offline])!;
+        Assert.Equal(LyraTone.Danger, result);
     }
 
     [Fact]
@@ -169,8 +169,8 @@ public class ProjectServersSectionExtendedTests : BunitContext
 
         var method = typeof(ProjectServersSection)
             .GetMethod("GetStatusBadge", BindingFlags.NonPublic | BindingFlags.Static)!;
-        var result = (OmniTone)method.Invoke(null, [(ServerStatus?)null])!;
-        Assert.Equal(OmniTone.Neutral, result);
+        var result = (LyraTone)method.Invoke(null, [(ServerStatus?)null])!;
+        Assert.Equal(LyraTone.Neutral, result);
     }
 
     [Fact]
@@ -239,10 +239,10 @@ public class ProjectServersSectionExtendedTests : BunitContext
         {
             Filters =
             [
-                new GridFilterDescriptor(nameof(ProjectServerDto.Type), "ExternalHost", OmniDataGridFilterOperator.In),
-                new GridFilterDescriptor(nameof(ProjectServerDto.DisplayName), "web", OmniDataGridFilterOperator.Contains),
-                new GridFilterDescriptor(nameof(ProjectServerDto.Host), "10.0", OmniDataGridFilterOperator.StartsWith),
-                new GridFilterDescriptor(nameof(ProjectServerDto.Port), "22", OmniDataGridFilterOperator.Equals)
+                new GridFilterDescriptor(nameof(ProjectServerDto.Type), "ExternalHost", LyraDataGridFilterOperator.In),
+                new GridFilterDescriptor(nameof(ProjectServerDto.DisplayName), "web", LyraDataGridFilterOperator.Contains),
+                new GridFilterDescriptor(nameof(ProjectServerDto.Host), "10.0", LyraDataGridFilterOperator.StartsWith),
+                new GridFilterDescriptor(nameof(ProjectServerDto.Port), "22", LyraDataGridFilterOperator.Equals)
             ]
         }));
 

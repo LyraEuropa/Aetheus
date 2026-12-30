@@ -60,6 +60,26 @@ public sealed class PipelineAetheusStepDispatchTests
         Assert.Equal("7", environment["AETHEUS_RUN_ID"]);
     }
 
+    // D21-27: the claim reads from the step whether it deploys, whatever its type; the stage says it at the dispatch.
+    [Theory]
+    [InlineData("execution_role: deploy", true, false)] // the function works in the workspace only
+    [InlineData("execution_role: deploy\n    changes_host: true", true, true)]
+    [InlineData("deployment_role: start", true, true)]
+    [InlineData("execution_role: build", false, null)]
+    [InlineData("description: none", false, null)]
+    public async Task ATypedStep_IsRecordedAsADeployment_AndAsAChangeOfTheHost_AsItsStageSays(
+        string stageLine, bool deploys, bool? changesHost)
+    {
+        var definition = YamlParsingHelper.ParseAndValidate(
+            Yaml.Replace("    agent: linux-01", $"    agent: linux-01\n    {stageLine}", StringComparison.Ordinal))!;
+        var stepRun = new PipelineStepRun { Id = 3, PipelineRunId = 7, StageName = "Build", StepName = "Detect languages" };
+
+        await DispatchAsync(YamlParsingHelper.FlattenJobs(definition).Single(), stepRun, []);
+
+        Assert.Equal(deploys, stepRun.IsDeployment);
+        Assert.Equal(changesHost, stepRun.ChangesHost);
+    }
+
     [Fact]
     public void AnUnknownFunction_IsRefusedAtValidation_NotAtDispatch()
     {

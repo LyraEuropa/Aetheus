@@ -22,6 +22,7 @@ public class OrganizationsControllerTests
     {
         _authz.HasPermissionAsync(Arg.Any<ClaimsPrincipal>(), PermissionKeys.OrganizationMembersManage, Arg.Any<int?>(), Arg.Any<CancellationToken>())
             .Returns(true);
+        MayChange(OrganizationRole.Member, OrganizationRole.Maintainer, OrganizationRole.Owner);
         _sut = new OrganizationsController(_serviceMock, _authz, _grants);
         _sut.ControllerContext = new ControllerContext
         {
@@ -32,6 +33,9 @@ public class OrganizationsControllerTests
             }
         };
     }
+
+    private void MayChange(params OrganizationRole[] levels) =>
+        _grants.GetChangeableLevelsAsync(Arg.Any<ClaimsPrincipal>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(levels);
 
     private void ActAsOrganizationAdmin() =>
         _sut.ControllerContext.HttpContext.User = new ClaimsPrincipal(new ClaimsIdentity(
@@ -267,52 +271,51 @@ public class OrganizationsControllerTests
         Assert.IsType<NoContentResult>(result);
     }
 
-    // O-21: a holder of org.members.manage alone neither gives nor takes the Owner level (Organization Admin):
-    // it would otherwise promote itself, or demote the organization's administrator, and gain more than it holds.
-    // The level read and the decision happen in the service, on the member it writes (under the owners lock when an Owner
-    // is demoted or removed): the controller hands it what the caller may do.
-    [Fact]
-    public async Task MembersManagerAlone_NeitherGivesNorTakesTheOwnerLevel()
+    // O-21, AET-1: a holder of org.members.manage alone neither gives nor takes a level carrying rights it lacks: it would
+    // otherwise promote itself or a second account, or demote the organization's administrator. The level read and the
+    // decision happen in the service, on the member it writes (under the owners lock): the controller hands it what the
+    // caller may do.
+    [Theory]
+    [InlineData(OrganizationRole.Owner, OrganizationErrorCodes.OwnerLevelNeedsFullAdministration)]
+    [InlineData(OrganizationRole.Maintainer, OrganizationErrorCodes.RoleRightsNotHeld)]
+    public async Task MembersManagerAlone_NeitherGivesNorTakesALevelItDoesNotHold(OrganizationRole level, string code)
     {
         ActAsOrganizationAdmin();
+        MayChange(OrganizationRole.Member);
         var ct = TestContext.Current.CancellationToken;
-        MemberChangeAuthority? updateAuthority = null;
-        MemberChangeAuthority? removeAuthority = null;
+        MemberChangeAuthority? authority = null;
         _serviceMock.UpdateMemberAsync(1, 10, Arg.Any<UpdateOrganizationMemberRequest>(),
-                Arg.Do<MemberChangeAuthority>(authority => updateAuthority = authority), Arg.Any<CancellationToken>())
-            .Returns(new OrganizationMemberDto(10, 5, "bob", null, OrganizationRole.Maintainer, DateTime.UtcNow));
-        _serviceMock.RemoveMemberAsync(1, 11, Arg.Do<MemberChangeAuthority>(authority => removeAuthority = authority),
-            Arg.Any<CancellationToken>()).Returns(true);
+                Arg.Do<MemberChangeAuthority>(given => authority = given), Arg.Any<CancellationToken>())
+            .Returns(new OrganizationMemberDto(10, 5, "bob", null, OrganizationRole.Member, DateTime.UtcNow));
 
         var refused = Assert.IsType<ObjectResult>((await _sut.AddMember(1,
-            new AddOrganizationMemberRequest { UserLogin = "bob", Role = OrganizationRole.Owner }, ct)).Result);
+            new AddOrganizationMemberRequest { UserLogin = "bob", Role = level }, ct)).Result);
         Assert.Equal(StatusCodes.Status403Forbidden, refused.StatusCode);
-        Assert.Equal(OrganizationErrorCodes.OwnerLevelNeedsFullAdministration, Assert.IsType<ApiError>(refused.Value).Code);
+        Assert.Equal(code, Assert.IsType<ApiError>(refused.Value).Code);
         await _serviceMock.DidNotReceive().AddMemberAsync(Arg.Any<int>(), Arg.Any<AddOrganizationMemberRequest>(), Arg.Any<CancellationToken>());
 
-        await _sut.UpdateMember(1, 10, new UpdateOrganizationMemberRequest { Role = OrganizationRole.Maintainer }, ct);
-        await _sut.RemoveMember(1, 11, ct);
-        Assert.False(await Assert.IsType<MemberChangeAuthority>(updateAuthority).MayTouchOwnerLevelAsync(ct));
-        Assert.False(await Assert.IsType<MemberChangeAuthority>(removeAuthority).MayTouchOwnerLevelAsync(ct));
+        await _sut.UpdateMember(1, 10, new UpdateOrganizationMemberRequest { Role = level }, ct);
+        Assert.False(await Assert.IsType<MemberChangeAuthority>(authority).MayTakeLevelAsync(level, ct));
+        Assert.False(await authority.MayGiveLevelToAsync(5, level, ct));
+        Assert.True(await authority.MayTakeLevelAsync(OrganizationRole.Member, ct));
+        Assert.True(await authority.MayGiveLevelToAsync(5, OrganizationRole.Member, ct));
     }
 
     [Fact]
-    public async Task FullOrganizationAdministrator_MayTouchTheOwnerLevel_AndRemovalAsksTheRolesOfTheMember()
+    public async Task TheCaller_GivesItselfOnlyALevelWhoseRightsItHolds_AndARemovalAsksTheRolesOfTheMember()
     {
-        ActAsOrganizationAdmin();
+        _sut.ControllerContext.HttpContext.User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, "5")], "test"));
         var ct = TestContext.Current.CancellationToken;
-        foreach (var key in PermissionCatalog.OrganizationAdministrationKeys)
-            _authz.HasPermissionAsync(Arg.Any<ClaimsPrincipal>(), key, 1, Arg.Any<CancellationToken>()).Returns(true);
-        MemberChangeAuthority? removeAuthority = null;
-        _serviceMock.RemoveMemberAsync(1, 10, Arg.Do<MemberChangeAuthority>(authority => removeAuthority = authority),
-            Arg.Any<CancellationToken>()).Returns(true);
-        _grants.HoldsRolesOfAsync(Arg.Any<ClaimsPrincipal>(), 1, 5, Arg.Any<CancellationToken>()).Returns(false);
+        MemberChangeAuthority? authority = null;
+        _serviceMock.RemoveMemberAsync(1, 10, Arg.Do<MemberChangeAuthority>(given => authority = given), Arg.Any<CancellationToken>()).Returns(true);
+        _grants.HoldsMembershipLevelAsync(Arg.Any<ClaimsPrincipal>(), 1, Arg.Any<OrganizationRole>(), Arg.Any<CancellationToken>()).Returns(false);
+        _grants.HoldsRolesOfAsync(Arg.Any<ClaimsPrincipal>(), 1, 6, Arg.Any<CancellationToken>()).Returns(false);
 
         Assert.IsType<NoContentResult>(await _sut.RemoveMember(1, 10, ct));
 
-        var authority = Assert.IsType<MemberChangeAuthority>(removeAuthority);
-        Assert.True(await authority.MayTouchOwnerLevelAsync(ct));
-        Assert.False(await authority.MayTakeRolesOfAsync(5, ct));
-        await _grants.Received(1).HoldsRolesOfAsync(Arg.Any<ClaimsPrincipal>(), 1, 5, Arg.Any<CancellationToken>());
+        Assert.False(await Assert.IsType<MemberChangeAuthority>(authority).MayGiveLevelToAsync(5, OrganizationRole.Member, ct));
+        Assert.True(await authority.MayGiveLevelToAsync(6, OrganizationRole.Member, ct));
+        Assert.False(await authority.MayTakeRolesOfAsync(6, ct));
+        await _grants.Received(1).HoldsRolesOfAsync(Arg.Any<ClaimsPrincipal>(), 1, 6, Arg.Any<CancellationToken>());
     }
 }

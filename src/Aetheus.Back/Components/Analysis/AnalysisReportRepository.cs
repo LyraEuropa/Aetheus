@@ -19,7 +19,14 @@ internal sealed class AnalysisReportRepository(AppDbContext db)
                 run.Pipeline.Project.DefaultBranch,
                 null,
                 run.Pipeline.Project.Name,
-                run.YamlSnapshot ?? run.Pipeline.YamlDefinition))
+                run.YamlSnapshot ?? run.Pipeline.YamlDefinition,
+                // Only the outputs that say why a measure was not taken (AnalysisGradeMissingCauses): nearly always none.
+                run.StepRuns
+                    .Where(step => step.Status == TaskExecutionStatus.Success
+                        && step.OutputVariablesJson != null
+                        && step.OutputVariablesJson.Contains(AnalysisGradeMissingCauses.AgentTooOld))
+                    .Select(step => step.OutputVariablesJson!)
+                    .ToList()))
             .FirstOrDefaultAsync(ct);
     }
 

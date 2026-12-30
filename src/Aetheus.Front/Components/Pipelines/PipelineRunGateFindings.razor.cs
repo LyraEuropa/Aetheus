@@ -12,7 +12,7 @@ public partial class PipelineRunGateFindings : IDisposable
     [Inject] private NavigationManager Navigation { get; set; } = default!;
     [Inject] private TimeProvider Clock { get; set; } = default!;
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private ApiClient Api { get; set; } = default!;
     [Inject] private NotifyHelper Toast { get; set; } = default!;
     [Inject] private PermissionService Permissions { get; set; } = default!;
@@ -176,7 +176,7 @@ public partial class PipelineRunGateFindings : IDisposable
                         ProjectName, "project", $"run-{Gate.PipelineRunId}-findings", Clock.LocalNow(), "md"),
                     [nameof(TextExportDialog.ContentType)] = "text/markdown"
                 },
-                new OmniDialogOptions { Width = "min(52rem, 96vw)", CloseDialogOnEsc = true, ShowClose = true, AutoFocusFirstElement = false });
+                new LyraDialogOptions { Width = "min(52rem, 96vw)", CloseDialogOnEsc = true, ShowClose = true, AutoFocusFirstElement = false });
         }
         catch (HttpRequestException)
         {

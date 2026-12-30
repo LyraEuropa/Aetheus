@@ -2,12 +2,12 @@
 
 namespace Aetheus.Front.Components.Settings;
 
-/// <summary> The site's appearance in OE's <see cref="OmniAppearanceWindow"/>, opened from the user
+/// <summary> The site's appearance in LE's <see cref="LyraAppearanceWindow"/>, opened from the user
 /// menu. It reads the user's appearance when it opens; each change is stored and repainted at once by
-/// OE's <see cref="OmniAppearanceState"/>, the same source the settings page uses. </summary>
+/// LE's <see cref="LyraAppearanceState"/>, the same source the settings page uses. </summary>
 public partial class SiteAppearanceWindow : IDisposable
 {
-    [Inject] private OmniAppearanceState Appearance { get; set; } = default!;
+    [Inject] private LyraAppearanceState Appearance { get; set; } = default!;
 
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
 

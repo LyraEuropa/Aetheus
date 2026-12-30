@@ -6,6 +6,8 @@ namespace Aetheus.Back.Components.Monitoring;
 /// Completes <see cref="PipelineRunDto.GateGrade"/> for a run that owns no <c>AnalysisEvaluation</c>
 /// by rolling up a grade from wherever the run's own gate actually lives, in priority order:
 /// <list type="number">
+/// <item>F for a run whose tests failed, its own or those of a run it triggered (PIPE-28): it wins over every other
+/// letter, the run's own evaluations included, since a run with failing tests ends Success and its grade says so;</item>
 /// <item>the run's own sealed assurance letter (a candidate run delegates every analysis to a child
 /// pipeline and publishes its verdict via the <c>CANDIDATE_ASSURANCE_GRADE</c> output variable, see
 /// <c>deploy/pipelines/toto-conformance-fixture/common/deploy/scripts/generate-candidate-assurance-contract.mjs</c>);</item>
@@ -23,14 +25,17 @@ public static class PipelineRunGradeAggregation
 {
     private const string AssuranceGradeVariable = "CANDIDATE_ASSURANCE_GRADE";
     private const string CandidateVersionParameter = "candidateVersion";
+    private const string GateStatusSuffix = "_GATE_STATUS";
 
     public static async Task<List<PipelineRunDto>> ApplyAsync(
         AppDbContext db, List<PipelineRunDto> runs, CancellationToken ct)
     {
-        var ungradedIds = runs.Where(r => r.GateGrade is null).Select(r => r.Id).ToList();
-        if (ungradedIds.Count == 0) return runs;
+        var (failedTests, ownGrades) = await ReadOutputGradesAsync(
+            db, [.. runs.Select(run => run.Id)], [.. runs.Where(run => run.GateGrade is null).Select(run => run.Id)], ct).ConfigureAwait(false);
+        if (failedTests.Count > 0)
+            runs = [.. runs.Select(run => failedTests.Contains(run.Id) ? run with { GateGrade = AnalysisGrade.F } : run)];
 
-        var ownGrades = await GetAssuranceGradesAsync(db, ungradedIds, ct).ConfigureAwait(false);
+        if (runs.All(run => run.GateGrade is not null)) return runs;
 
         var childIdsByRun = runs
             .Where(r => r.GateGrade is null && !ownGrades.ContainsKey(r.Id))
@@ -108,7 +113,44 @@ public static class PipelineRunGradeAggregation
         }).ToList();
     }
 
-    /// <summary>A run's own grade: its evaluations if any, else its sealed assurance letter.</summary>
+    /// <summary>What the step outputs say of the runs, in one read (the dashboard's number of commands is bounded): those, among
+    /// <paramref name="runIds"/>, whose result is refused and whose outputs (their own or handed up by a trigger step) hold a test
+    /// suite with failures; and the sealed letter of those, among <paramref name="ungradedIds"/>, that published one.</summary>
+    private static async Task<(HashSet<int> FailedTests, Dictionary<int, AnalysisGrade> Assurance)> ReadOutputGradesAsync(
+        AppDbContext db, List<int> runIds, List<int> ungradedIds, CancellationToken ct)
+    {
+        var rows = await db.PipelineStepRuns
+            .Where(s => runIds.Contains(s.PipelineRunId)
+                && s.OutputVariablesJson != null
+                && (((s.PipelineRun.ResultRefused || s.PipelineRun.Status == PipelineStatus.Rejected)
+                        && s.OutputVariablesJson.Contains(GateStatusSuffix))
+                    || (ungradedIds.Contains(s.PipelineRunId) && s.OutputVariablesJson.Contains(AssuranceGradeVariable))))
+            .Select(s => new
+            {
+                s.PipelineRunId,
+                Refused = s.PipelineRun.ResultRefused || s.PipelineRun.Status == PipelineStatus.Rejected,
+                s.OutputVariablesJson
+            })
+            .ToListAsync(ct).ConfigureAwait(false);
+
+        var ungraded = ungradedIds.ToHashSet();
+        var failedTests = new HashSet<int>();
+        var assurance = new Dictionary<int, AnalysisGrade>();
+        foreach (var row in rows)
+        {
+            var vars = PipelineRunListRows.DeserializeResolvedVariables(row.OutputVariablesJson);
+            if (row.Refused && PipelineControlVerdict.FailedSuites(vars).Count > 0) failedTests.Add(row.PipelineRunId);
+            if (ungraded.Contains(row.PipelineRunId)
+                && vars.TryGetValue(AssuranceGradeVariable, out var letter)
+                && Enum.TryParse<AnalysisGrade>(letter, ignoreCase: true, out var grade))
+            {
+                assurance.TryAdd(row.PipelineRunId, grade);
+            }
+        }
+        return (failedTests, assurance);
+    }
+
+    /// <summary>A run's own grade: F with failing tests, else its evaluations if any, else its sealed assurance letter.</summary>
     private static async Task<Dictionary<int, AnalysisGrade>> GetOwnGradesAsync(
         AppDbContext db, List<int> runIds, CancellationToken ct)
     {
@@ -117,38 +159,13 @@ public static class PipelineRunGradeAggregation
             .GroupBy(e => e.PipelineRunId!.Value)
             .Select(g => new { RunId = g.Key, Grade = g.Max(e => e.Grade) })
             .ToDictionaryAsync(x => x.RunId, x => x.Grade!.Value, ct).ConfigureAwait(false);
-
-        var remaining = runIds.Except(evalGrades.Keys).ToList();
-        if (remaining.Count == 0) return evalGrades;
-
-        var assurance = await GetAssuranceGradesAsync(db, remaining, ct).ConfigureAwait(false);
+        var (failedTests, assurance) = await ReadOutputGradesAsync(
+            db, runIds, [.. runIds.Except(evalGrades.Keys)], ct).ConfigureAwait(false);
         foreach (var (id, grade) in assurance)
             evalGrades[id] = grade;
+        foreach (var runId in failedTests)
+            evalGrades[runId] = AnalysisGrade.F;
         return evalGrades;
-    }
-
-    private static async Task<Dictionary<int, AnalysisGrade>> GetAssuranceGradesAsync(
-        AppDbContext db, List<int> runIds, CancellationToken ct)
-    {
-        var rows = await db.PipelineStepRuns
-            .Where(s => runIds.Contains(s.PipelineRunId)
-                && s.OutputVariablesJson != null
-                && s.OutputVariablesJson.Contains(AssuranceGradeVariable))
-            .Select(s => new { s.PipelineRunId, s.OutputVariablesJson })
-            .ToListAsync(ct).ConfigureAwait(false);
-
-        var result = new Dictionary<int, AnalysisGrade>();
-        foreach (var row in rows)
-        {
-            if (result.ContainsKey(row.PipelineRunId)) continue;
-            var vars = PipelineRunListRows.DeserializeResolvedVariables(row.OutputVariablesJson);
-            if (vars.TryGetValue(AssuranceGradeVariable, out var letter)
-                && Enum.TryParse<AnalysisGrade>(letter, ignoreCase: true, out var grade))
-            {
-                result[row.PipelineRunId] = grade;
-            }
-        }
-        return result;
     }
 
     private static async Task<Dictionary<int, AnalysisGrade>> GetReleaseCandidateGradesAsync(

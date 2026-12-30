@@ -35,81 +35,54 @@
             <Microsoft.AspNetCore.Components.Sections.SectionOutlet SectionName="@PageHeaderActions.SectionName" />
             @if (IsOverview)
             {
-            @* "Configuration", the server's settings, rather than a bare "Edit". *@
+            @* "Configuration" opens the server's Properties page: its name, type and tags, and its scheduled reboot. *@
             @if (_canWrite)
             {
-                <OmniButton Variant="OmniButtonVariant.Primary" title="@L["Configuration"]" Label="@L["Configuration"]"
-                            OnClick="@(_ => OpenEditDialog())">
-                    <Icon><OmniIcon Name="OmniIconName.Settings" /></Icon><ChildContent><span>@L["Configuration"]</span></ChildContent>
-                </OmniButton>
+                <LyraButton Variant="LyraButtonVariant.Primary" title="@L["Configuration"]" Label="@L["Configuration"]"
+                            OnClick="@GoToProperties">
+                    <Icon><LyraIcon Name="LyraIconName.Settings" /></Icon><ChildContent><span>@L["Configuration"]</span></ChildContent>
+                </LyraButton>
             }
             @* Group agent actions, configuration import/export and port checks in Tools. Port
                checks require only Read, so the menu itself is not gated on write permission. *@
-            <OmniOverflowMenu Label="@L["Tools"]">
+            <LyraOverflowMenu Label="@L["Tools"]">
                 @if (_canWrite)
                 {
-                    <OmniMenuItem OnClick="@OpenContactAgentDialog"><Icon><OmniIcon Name="OmniIconName.CellTower" /></Icon><ChildContent>@L["ContactAgent"]</ChildContent></OmniMenuItem>
-                    <OmniMenuItem OnClick="@UpdateAgentAsync"><Icon><OmniIcon Name="OmniIconName.Download" /></Icon><ChildContent>@L["UpdateAgent"]</ChildContent></OmniMenuItem>
+                    <LyraMenuItem OnClick="@OpenContactAgentDialog"><Icon><LyraIcon Name="LyraIconName.CellTower" /></Icon><ChildContent>@L["ContactAgent"]</ChildContent></LyraMenuItem>
+                    <LyraMenuItem OnClick="@UpdateAgentAsync"><Icon><LyraIcon Name="LyraIconName.Download" /></Icon><ChildContent>@L["UpdateAgent"]</ChildContent></LyraMenuItem>
                     @* R3-58: the installer's --enable-* flags exist on Linux only. *@
                     @if (CanEnableAgentCapabilities)
                     {
-                        <OmniMenuItem OnClick="@OpenAgentCapabilitiesDialog"><Icon><OmniIcon Name="OmniIconName.ShieldCheck" /></Icon><ChildContent>@L["EnableAgentCapabilities"]</ChildContent></OmniMenuItem>
+                        <LyraMenuItem OnClick="@OpenAgentCapabilitiesDialog"><Icon><LyraIcon Name="LyraIconName.ShieldCheck" /></Icon><ChildContent>@L["EnableAgentCapabilities"]</ChildContent></LyraMenuItem>
                     }
-                    <OmniMenuItem OnClick="@GoToConfiguration"><Icon><OmniIcon Name="OmniIconName.Upload" /></Icon><ChildContent>@L["ImportYaml"]</ChildContent></OmniMenuItem>
+                    <LyraMenuItem OnClick="@GoToConfiguration"><Icon><LyraIcon Name="LyraIconName.Upload" /></Icon><ChildContent>@L["ImportYaml"]</ChildContent></LyraMenuItem>
                 }
-                <OmniMenuItem OnClick="@GoToConfiguration"><Icon><OmniIcon Name="OmniIconName.Download" /></Icon><ChildContent>@L["ExportYaml"]</ChildContent></OmniMenuItem>
-                <OmniMenuItem OnClick="@OpenPortCheckDialog"><Icon><OmniIcon Name="OmniIconName.MagnifyingGlassPlus" /></Icon><ChildContent>@L["CheckPorts"]</ChildContent></OmniMenuItem>
+                <LyraMenuItem OnClick="@GoToConfiguration"><Icon><LyraIcon Name="LyraIconName.Download" /></Icon><ChildContent>@L["ExportYaml"]</ChildContent></LyraMenuItem>
+                <LyraMenuItem OnClick="@OpenPortCheckDialog"><Icon><LyraIcon Name="LyraIconName.MagnifyingGlassPlus" /></Icon><ChildContent>@L["CheckPorts"]</ChildContent></LyraMenuItem>
+                @if (Auth.IsAdmin)
+                {
+                    <LyraMenuItem OnClick="@MoveServerAsync"><Icon><LyraIcon Name="LyraIconName.ArrowRight" /></Icon><ChildContent>@L["MoveServer"]</ChildContent></LyraMenuItem>
+                }
                 @if (_canWrite)
                 {
-                    <OmniMenuItem OnClick="@OnRetireServer" Disabled="@_deleteBusy"><Icon><OmniIcon Name="OmniIconName.Delete" /></Icon><ChildContent>@L["RetireServer"]</ChildContent></OmniMenuItem>
+                    <LyraMenuItem OnClick="@OnRetireServer" Disabled="@_deleteBusy"><Icon><LyraIcon Name="LyraIconName.Delete" /></Icon><ChildContent>@L["RetireServer"]</ChildContent></LyraMenuItem>
                 }
-            </OmniOverflowMenu>
+            </LyraOverflowMenu>
             }
         </text>;
     }
-    <OmniDetailShell State="@DetailState" BackHref="/servers" BackText="@L["BackToServers"]" NotFoundTitle="@L["ServerNotFound"]">
+    <LyraDetailShell State="@DetailState" BackHref="/servers" BackText="@L["BackToServers"]" NotFoundTitle="@L["ServerNotFound"]">
         <HeaderContent>
             @* The section is the title and breadcrumb leaf; the server name is an ancestor. *@
-            <OmniPageHeader ShowBack="true" BackHref="@BackHref" Subtitle="@Breadcrumb.Subtitle()" ActionsContent="@headerActions">
-                <Icon><OmniIcon Name="@MaterialIconMap.Resolve(SectionIcon)" /></Icon>
+            <LyraPageHeader ShowBack="true" BackHref="@BackHref" Subtitle="@Breadcrumb.Subtitle()" ActionsContent="@headerActions">
+                <Icon><LyraIcon Name="@MaterialIconMap.Resolve(SectionIcon)" /></Icon>
                 <Badges><Microsoft.AspNetCore.Components.Sections.SectionOutlet SectionName="@PageHeaderActions.BadgesSectionName" /></Badges>
-            </OmniPageHeader>
+            </LyraPageHeader>
         </HeaderContent>
         <ChildContent>
-            <OmniStack>
+            <LyraStack>
             @if (Loader.Server is not null)
             {
-                @if (_editVisible)
-                {
-                    <OmniCard Class="edit-panel">
-                        <OmniHeading Level="OmniHeadingLevel.H5" Class="omni-u-mb-sm">@L["EditServer"]</OmniHeading>
-                        <OmniRow Gap="OmniSpacing.Large">
-                            <OmniColumn Span="12" MediumSpan="6">
-                                <OmniStack Gap="OmniSpacing.XSmall">
-                                    <OmniLabel For="server-edit-name">@L["Name"]</OmniLabel>
-                                    <OmniTextBox Id="server-edit-name" @bind-Value="_editName" Autocomplete="organization" maxlength="100" />
-                                </OmniStack>
-                            </OmniColumn>
-                            <OmniColumn Span="6" MediumSpan="3">
-                                <OmniStack Gap="OmniSpacing.XSmall">
-                                    <OmniLabel For="server-edit-type">@L["Type"]</OmniLabel>
-                                    <OmniDropDown Id="server-edit-type" TValue="ServerType" name="server-edit-type" Options="@(_serverTypes.ToOptions(item => (ServerType)item, item => item))" @bind-Value="_editType" />
-                                </OmniStack>
-                            </OmniColumn>
-                            <OmniColumn Span="6" MediumSpan="3">
-                                <OmniStack Gap="OmniSpacing.XSmall">
-                                    <OmniLabel For="server-edit-tags">@L["TagsCommaSeparated"]</OmniLabel>
-                                    <OmniTextBox Id="server-edit-tags" @bind-Value="_editTags" />
-                                </OmniStack>
-                            </OmniColumn>
-                        </OmniRow>
-                        <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Small" Class="omni-u-mt-md">
-                            <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@SaveEditAsync" Class="@(_editSaving ? "btn-busy" : null)" Busy="@(_editSaving)"><Icon><OmniIcon Name="OmniIconName.Save" /></Icon><ChildContent><span>@L["Save"]</span></ChildContent></OmniButton>
-                            <OmniButton Variant="OmniButtonVariant.Secondary" OnClick="@(() => _editVisible = false)"><Icon><OmniIcon Name="OmniIconName.Close" /></Icon><ChildContent><span>@L["GoBack"]</span></ChildContent></OmniButton>
-                        </OmniStack>
-                    </OmniCard>
-                }
-
                 <AgentUpdateProgressCard @ref="_agentUpdateProgress" ServerId="Loader.Server.Id" Hub="Loader.Hub"
                     Request="@Loader.Server.AgentUpdateRequest"
                     OnRetry="@UpdateAgentAsync" OnStale="@ReloadAgentUpdateAsync" />
@@ -119,7 +92,7 @@
             <div class="blade-content" data-testid="server-section-body">
                 @Body
             </div>
-            </OmniStack>
+            </LyraStack>
         </ChildContent>
-    </OmniDetailShell>
+    </LyraDetailShell>
 </CascadingValue>

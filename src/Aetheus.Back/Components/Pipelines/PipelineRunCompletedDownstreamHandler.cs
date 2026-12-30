@@ -8,12 +8,13 @@ using YamlDotNet.Core;
 namespace Aetheus.Back.Components.Pipelines;
 
 /// <summary>
-/// Pipeline chaining: when an upstream run SUCCEEDS, trigger each pipeline declared under the upstream
+/// Pipeline chaining: when an upstream run SUCCEEDS and none of its controls refuses what it built, trigger each pipeline declared under the upstream
 /// YAML's <c>on_success:</c> list, forwarding the upstream context (and optional release selector) as
 /// variables so a downstream <c>type: deploy</c> step can deploy the produced release. Resolution is
 /// project-scoped; a target that cannot be started is skipped without failing the upstream run, and the
 /// exact reason is written on the upstream run (a warning its page shows) and notified to the project's
-/// subscribers (recette R-48), not only logged.
+/// subscribers (recette R-48), not only logged. PIPE-28: this is the gate between a candidate and its deployment. A
+/// candidate with failing tests ends Success with an F, and starts nothing: the reason is written on the run.
 /// </summary>
 public sealed class PipelineRunCompletedDownstreamHandler(
     IPipelineRepository repo,
@@ -47,6 +48,11 @@ public sealed class PipelineRunCompletedDownstreamHandler(
             return;
         }
         if (def?.OnSuccess is not { Count: > 0 }) return;
+        if (domainEvent.Outcome != PipelineStatus.Success)
+        {
+            await SkipForRefusedResultAsync(run, ct).ConfigureAwait(false);
+            return;
+        }
         if (DependencyUpdateBranch.IsOurs(run.BranchName))
         {
             await SkipForDependencyUpdateAsync(run, ct).ConfigureAwait(false);
@@ -71,6 +77,20 @@ public sealed class PipelineRunCompletedDownstreamHandler(
 
         foreach (var trigger in def.OnSuccess)
             await TriggerDownstreamAsync(trigger, run, pid, chain, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>PIPE-28: a run that ended Success with failing tests, or whose seal refuses the package, starts nothing: what it
+    /// built never reaches production on its own. The outputs that refuse it are named on the run.</summary>
+    private async Task SkipForRefusedResultAsync(PipelineRun run, CancellationToken ct)
+    {
+        var refusal = PipelineRunOutcomeCause.ForRejection(await repo.GetSuccessfulStepOutputsAsync(run.Id, ct).ConfigureAwait(false) ?? []);
+        var reason = $"this run's own controls refuse its result ({refusal.Cause ?? "no refusing output is recorded"}): nothing is deployed from it automatically";
+        logger.LogInformation("Downstream chaining skipped for run {RunId}: {Reason}", run.Id, reason);
+        await repo.AppendRunWarningsAsync(run.Id,
+            [PipelineProblem.Of(
+                PipelineProblemCodes.OnSuccessFollowUpsNotStarted,
+                $"The on_success follow-ups were not started: {reason}",
+                ("detail", reason)).ToStored()], ct).ConfigureAwait(false);
     }
 
     /// <summary>PLAN-007: a run on the branch of an automatic dependency update tests that branch; it never starts what follows a

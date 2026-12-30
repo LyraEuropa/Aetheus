@@ -4,58 +4,41 @@
 @inject Aetheus.Front.Components.Shared.BreadcrumbService Breadcrumb
 
 @* Show monitored applications across projects with status, online audience and the latest received
-   event. *@
+   event; administrators get a second tab to free the disk space of the purged tables. *@
 <PageTitle>@L["Supervision"] - Aetheus</PageTitle>
 
-<OmniPageHeader Title="@L["Supervision"]" Subtitle="@Breadcrumb.Subtitle()">
-    <Icon><OmniIcon Name="@MaterialIconMap.Resolve("monitor_heart")" /></Icon>
+<LyraPageHeader Title="@L["Supervision"]" Subtitle="@Breadcrumb.Subtitle()">
+    <Icon><LyraIcon Name="@MaterialIconMap.Resolve("monitor_heart")" /></Icon>
     <Badges>
         <HelpLink PageKey="supervision" />
     </Badges>
-</OmniPageHeader>
+</LyraPageHeader>
 
 
-<OmniStack Class="page-fill-body">
-@if (_loadFailed)
+<LyraStack Class="page-fill-body">
+@* The tabs hold no panel: what is below the strip is the selected tab, so the grid keeps filling the page. *@
+@if (Auth.IsAdmin)
 {
-    <OmniAlert Severity="OmniSeverity.Danger">
+    <UrlSyncedTabs Slugs="@TabSlugs" @bind-SelectedIndex="_tab" Class="supervision-tabs">
+        <Tabs>
+            <LyraTabsItem Key="applications" Title="@L["Applications"]"><Icon><LyraIcon Name="@MaterialIconMap.Resolve("monitor_heart")" /></Icon></LyraTabsItem>
+            <LyraTabsItem Key="space" Title="@L["ReclaimSpaceTab"]"><Icon><LyraIcon Name="LyraIconName.Broom" /></Icon></LyraTabsItem>
+        </Tabs>
+    </UrlSyncedTabs>
+}
+@if (Auth.IsAdmin && _tab == 1)
+{
+    <ReclaimSpaceView />
+}
+else if (_loadFailed)
+{
+    <LyraAlert Severity="LyraSeverity.Danger">
         @L["GridLoadFailed"]
-    </OmniAlert>
+    </LyraAlert>
 }
 else
 {
-    @* Everything at a glance, all applications together, above their list. *@
-    @if (_summary is not null)
-    {
-        <OmniTileGrid Columns="4" Gap="OmniSpacing.Small" Class="supervision-totals tiles-scroll-row">
-            <OmniStatTile Value="@Number(_summary.TotalCount)" Title="@L["MonitoredApps"]" Detail="@AppsDetail" />
-            @if (_summary.Audience is { } audience)
-            {
-                @* R-23: a plain 0 when no application measures its audience (user request 2026-12-17); the detail says why. *@
-                @* User decision 2026-12-17: when every measuring application is out of service (down) the online tile is not drawn. *@
-                @if (audience.OnlineVisitorState != OnlineAudienceState.Unavailable)
-                {
-                    <OmniStatTile Value="@Number(audience.OnlineVisitors)"
-                                  Detail="@OnlineAudienceText.UnmeasuredHint(L, audience.OnlineVisitorState, audience.OnlineVisitorLastEventAt)"
-                                  Title="@L["CurrentVisitors"]" data-testid="supervision-online-tile" />
-                }
-                <OmniStatTile Value="@Number(audience.VisitorsToday)" Title="@L["UniqueVisitorsToday"]" />
-                <OmniStatTile Value="@Number(audience.VisitorsThisWeek)" Title="@L["UniqueVisitorsThisWeek"]" />
-                <OmniStatTile Value="@Number(audience.VisitorsThisMonth)" Title="@L["UniqueVisitorsThisMonth"]" />
-                <OmniStatTile Value="@Number(audience.SessionsThisMonth)" Title="@L["SessionsThisMonth"]" />
-                <OmniStatTile Value="@Number(audience.PageViewsThisMonth)" Title="@L["PageViewsThisMonth"]" />
-            }
-        </OmniTileGrid>
-        @if (_summary.Audience is { ApplicationCount: > 1 })
-        {
-            <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="supervision-totals-note">@L["SupervisionAudienceNote"]</OmniText>
-        }
-    }
     <SupervisionProjectsGrid Applications="@_summary?.Applications" Storage="@_storage" StorageFailed="@_storageFailed"
-        IsLoading="@(_summary is null || _storageLoading)" ShowReclaimLink="@Auth.IsAdmin" />
-    @if (Auth.IsAdmin)
-    {
-        <ReclaimSpaceView />
-    }
+        IsLoading="@(_summary is null || _storageLoading)" />
 }
-</OmniStack>
+</LyraStack>

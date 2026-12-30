@@ -17,6 +17,7 @@ public partial class UserCreate
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
     [Inject] private PermissionService Permissions { get; set; } = default!;
     [Inject] private AdministrationScopeService Scope { get; set; } = default!;
+    [Inject] private ActiveOrganizationService Orgs { get; set; } = default!;
 
     private readonly UserModel _model = new();
     private readonly EditContext _editContext;
@@ -31,6 +32,13 @@ public partial class UserCreate
     private IReadOnlyList<AdministeredOrganizationDto>? _administered;
     private int? _initialOrganizationId;
     private bool _ready;
+
+    /// <summary>ORG25-2: which organization the account will belong to. The server attaches it to the one chosen for the
+    /// site; with every organization chosen, a site Admin's account without a role in one belongs to none.</summary>
+    private string? OrganizationNotice =>
+        Orgs.Active is { } active ? L["UserCreateAttachedTo", active.Name].Value
+        : Auth.IsAdmin ? L["UserCreateWithoutOrganization"].Value
+        : null;
 
     public UserCreate() => _editContext = new EditContext(_model);
 
@@ -47,6 +55,10 @@ public partial class UserCreate
             await Scope.EnsureLoadedAsync();
             _administered = Scope.OrganizationsFor(PermissionKeys.OrganizationMembersManage);
             _initialOrganizationId = Scope.SelectedOrFirstFor(PermissionKeys.OrganizationMembersManage);
+        }
+        else
+        {
+            _initialOrganizationId = Orgs.Active?.Id;
         }
         _ready = true;
 

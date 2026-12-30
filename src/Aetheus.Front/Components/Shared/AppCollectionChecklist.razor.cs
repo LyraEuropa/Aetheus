@@ -121,11 +121,11 @@ public partial class AppCollectionChecklist
 
     private static string Date(DateTime? value) => value?.ToLocalTime().ToString("g", System.Globalization.CultureInfo.CurrentCulture) ?? "-";
 
-    private static OmniTone Tone(LineStatus status) => status switch
+    private static LyraTone Tone(LineStatus status) => status switch
     {
-        LineStatus.Ready => OmniTone.Success,
-        LineStatus.Missing => OmniTone.Warning,
-        _ => OmniTone.Neutral
+        LineStatus.Ready => LyraTone.Success,
+        LineStatus.Missing => LyraTone.Warning,
+        _ => LyraTone.Neutral
     };
 
     private string StatusText(LineStatus status) => status switch

@@ -21,7 +21,7 @@ public sealed class GradeCandidateFromGatesFunctionTests : IDisposable
         ["ANALYSIS_SECURITY_GRADE"] = "",
         ["AETHEUS_DEPLOY_MINIMUM_GRADE"] = "",
         ["UNIT_TEST_FLAKY_TESTS"] = "",
-        ["QA_CURRENT_INTEGRATION_FLAKY_TESTS"] = ""
+        ["QA_CURRENT_INTEGRATION_FLAKY_TESTS"] = "",
     };
     private readonly Dictionary<string, string> _parameters = new(StringComparer.Ordinal);
 
@@ -58,6 +58,22 @@ public sealed class GradeCandidateFromGatesFunctionTests : IDisposable
     {
         _env["ANALYSIS_QUALITY_GRADE"] = "B";
         _env["ANALYSIS_SECURITY_GRADE"] = "F";
+
+        var published = await PublishedAsync();
+
+        Assert.Equal("F", published["CANDIDATE_ASSURANCE_GRADE"]);
+        Assert.Equal("false", published["CANDIDATE_DEPLOYABLE"]);
+    }
+
+    /// <summary>PIPE-28: failing tests no longer stop the run, so the verdict says it: F, not deployable, above two A gates and
+    /// the most permissive threshold.</summary>
+    [Fact]
+    public async Task PIPE28_FailedTests_GradeTheCandidateF_AndItIsNotDeployable()
+    {
+        _env["ANALYSIS_QUALITY_GRADE"] = "A";
+        _env["ANALYSIS_SECURITY_GRADE"] = "A";
+        _env["AETHEUS_DEPLOY_MINIMUM_GRADE"] = "F";
+        _env["QA_CURRENT_E2E_GATE_STATUS"] = "1";
 
         var published = await PublishedAsync();
 
@@ -215,4 +231,82 @@ public sealed class GradeCandidateFromGatesFunctionTests : IDisposable
         Assert.Equal(
             ["CANDIDATE_ASSURANCE_GRADE", "CANDIDATE_DEPLOYABLE"],
             PipelineFunctionCatalog.GradeCandidateFromGates.Outputs);
+
+    /// <summary>User decision 2026-12-21: a Windows CI skipped for lack of a Windows agent caps the candidate at B, with its
+    /// reason (application-candidate@10 sets CANDIDATE_GRADE_CAP and its reason); a worse grade stays worse.</summary>
+    [Theory]
+    [InlineData("A", "A", "B")]
+    [InlineData("A", "B", "B")]
+    [InlineData("A", "D", "D")]
+    public async Task AGradeCap_IsTheBestGradeTheCandidateCanHave(string quality, string security, string expected)
+    {
+        _env["ANALYSIS_QUALITY_GRADE"] = quality;
+        _env["ANALYSIS_SECURITY_GRADE"] = security;
+        _parameters["grade_cap"] = "B";
+        _parameters["grade_cap_reason"] = "windows-ci-skipped-without-agent";
+
+        var published = await PublishedAsync();
+
+        Assert.Equal(expected, published["CANDIDATE_ASSURANCE_GRADE"]);
+        Assert.Equal("true", published["CANDIDATE_DEPLOYABLE"]);
+        Assert.Contains(_harness.Log, entry => entry.Line.Contains("no Windows agent was online", StringComparison.Ordinal));
+    }
+
+    /// <summary>W6: a run told by hand that its Windows CI was skipped, or launched without the one its project declares, says
+    /// that, not that an agent was missing.</summary>
+    [Theory]
+    [InlineData("windows-ci-declared-skipped", "the run was told that the Windows CI was skipped")]
+    [InlineData("windows-ci-emptied-at-launch", "the run was launched without the Windows CI its project declares")]
+    public async Task ACapDecidedAtTheLaunch_IsLoggedWithItsOwnReason(string reason, string expected)
+    {
+        _env["ANALYSIS_QUALITY_GRADE"] = "A";
+        _env["ANALYSIS_SECURITY_GRADE"] = "A";
+        _parameters["grade_cap"] = "B";
+        _parameters["grade_cap_reason"] = reason;
+
+        var published = await PublishedAsync();
+
+        Assert.Equal("B", published["CANDIDATE_ASSURANCE_GRADE"]);
+        Assert.Contains(_harness.Log, entry => entry.Line.Contains(expected, StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("G", "a reason")]
+    [InlineData("B", "")]
+    public async Task AGradeCapThatIsNotAGrade_OrHasNoReason_FailsTheStep(string cap, string reason)
+    {
+        _env["ANALYSIS_QUALITY_GRADE"] = "A";
+        _env["ANALYSIS_SECURITY_GRADE"] = "A";
+        _parameters["grade_cap"] = cap;
+        _parameters["grade_cap_reason"] = reason;
+        _env[PipelineFunctionVariables.ParametersJson] = JsonSerializer.Serialize(_parameters);
+
+        var (result, _) = await _harness.RunAsync(new GradeCandidateFromGatesFunction(), _env);
+
+        Assert.NotEqual(0, result.ExitCode);
+    }
+
+    /// <summary>The cap travels as parameters only. A variable that an older agent ignores would publish an A; an agent
+    /// whose catalog does not know the parameters refuses the step, so the candidate fails visibly instead.</summary>
+    [Fact]
+    public async Task AnAgentThatDoesNotKnowTheCap_RefusesTheStep_AndPublishesNoGrade()
+    {
+        var known = PipelineFunctionCatalog.GradeCandidateFromGates;
+        var older = known with { Parameters = [.. known.Parameters.Where(parameter => !parameter.Name.StartsWith("grade_cap", StringComparison.Ordinal))] };
+        var executor = new PipelineFunctionOperationExecutor([new GradeCandidateFromGatesFunction()], _ => older);
+        _env["ANALYSIS_QUALITY_GRADE"] = "A";
+        _env["ANALYSIS_SECURITY_GRADE"] = "A";
+        _env["WORKSPACE"] = _harness.Workspace;
+        _env[PipelineFunctionVariables.ParametersJson] = JsonSerializer.Serialize(
+            new Dictionary<string, string> { ["grade_cap"] = "B", ["grade_cap_reason"] = "windows-ci-skipped-without-agent" });
+        List<string> lines = [];
+
+        var result = await executor.ExecuteAsync(
+            known.Operation, known.Name, _env, 60, (line, _) => { lines.Add(line); return Task.CompletedTask; },
+            TestContext.Current.CancellationToken);
+
+        Assert.NotEqual(0, result.ExitCode);
+        Assert.Contains(lines, line => line.Contains("no parameter 'grade_cap'", StringComparison.Ordinal));
+        Assert.DoesNotContain(lines, line => line.Contains("CANDIDATE_ASSURANCE_GRADE", StringComparison.Ordinal));
+    }
 }

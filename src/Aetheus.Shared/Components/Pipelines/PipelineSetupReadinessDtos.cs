@@ -144,11 +144,11 @@ public sealed record PipelineSetupDesktopDto
     [StringLength(100)]
     public string? Framework { get; init; }
 
-    /// <summary>The product description <c>oe-installer</c> reads, <c>Installer/product.json</c> beside the project, when present.</summary>
+    /// <summary>The product description <c>lyra-installer</c> reads, <c>Installer/product.json</c> beside the project, when present.</summary>
     [StringLength(500)]
     public string? InstallerDefinition { get; init; }
 
-    /// <summary>The license <c>oe-installer</c> shows, <c>Installer/License.rtf</c> beside the project, when present.</summary>
+    /// <summary>The license <c>lyra-installer</c> shows, <c>Installer/License.rtf</c> beside the project, when present.</summary>
     [StringLength(500)]
     public string? InstallerLicense { get; init; }
 }

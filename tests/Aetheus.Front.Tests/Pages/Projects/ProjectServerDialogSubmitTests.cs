@@ -11,7 +11,7 @@ namespace Aetheus.Front.Tests.Pages.Projects;
 
 /// <summary>
 /// Behavioural tests for ProjectServerDialog.razor.cs - OnSubmit/OnCancel assert the
-/// real dialog-close payload (captured by a spy OmniDialogService), OnTypeChanged /
+/// real dialog-close payload (captured by a spy LyraDialogService), OnTypeChanged /
 /// OnAgentServerSelected assert the mutated state, and the edit-mode template assertions
 /// check that the type/agent selectors are actually hidden.
 /// </summary>
@@ -32,16 +32,16 @@ public class ProjectServerDialogSubmitTests : BunitContext
     ];
 
     /// <summary>
-    /// Registers a spy OmniDialogService (lazy factory so the provider isn't built early) that
-    /// records the Close payload. The dialog injects OmniDialogService, so OnSubmit/OnCancel land
+    /// Registers a spy LyraDialogService (lazy factory so the provider isn't built early) that
+    /// records the Close payload. The dialog injects LyraDialogService, so OnSubmit/OnCancel land
     /// on the spy and we can assert exactly what was sent back to the caller.
     /// </summary>
     private void RegisterSpyDialog() =>
-        Services.AddSingleton<OmniDialogService>(sp => new SpyDialogService(
+        Services.AddSingleton<LyraDialogService>(sp => new SpyDialogService(
             sp.GetRequiredService<NavigationManager>(),
             sp.GetRequiredService<IJSRuntime>()));
 
-    private SpyDialogService Spy() => (SpyDialogService)Services.GetRequiredService<OmniDialogService>();
+    private SpyDialogService Spy() => (SpyDialogService)Services.GetRequiredService<LyraDialogService>();
 
     private IRenderedComponent<ProjectServerDialog> RenderDialog(
         ProjectServerType type = ProjectServerType.ExternalHost,
@@ -255,7 +255,7 @@ public class ProjectServerDialogSubmitTests : BunitContext
         Assert.DoesNotContain("ExternalHost", cut.Markup);
         Assert.DoesNotContain("AgentServer", cut.Markup);
         // …and the submit button shows the edit-mode "save" icon, not "add".
-        Assert.Contains(cut.FindComponents<OmniIcon>(), icon => icon.Instance.Name == OmniIconName.Save);
+        Assert.Contains(cut.FindComponents<LyraIcon>(), icon => icon.Instance.Name == LyraIconName.Save);
     }
 
     [Fact]
@@ -264,6 +264,6 @@ public class ProjectServerDialogSubmitTests : BunitContext
         var cut = RenderDialog(editing: null);
 
         Assert.Contains("ExternalHost", cut.Markup);
-        Assert.Contains(cut.FindComponents<OmniIcon>(), icon => icon.Instance.Name == OmniIconName.Add);
+        Assert.Contains(cut.FindComponents<LyraIcon>(), icon => icon.Instance.Name == LyraIconName.Add);
     }
 }

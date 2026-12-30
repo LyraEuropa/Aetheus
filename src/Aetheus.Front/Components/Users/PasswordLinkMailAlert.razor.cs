@@ -9,11 +9,11 @@ public partial class PasswordLinkMailAlert
 
     [Parameter, EditorRequired] public WelcomeMailResultDto Result { get; set; } = default!;
 
-    private OmniSeverity Severity => Result.Status switch
+    private LyraSeverity Severity => Result.Status switch
     {
-        WelcomeMailStatus.Sent => OmniSeverity.Success,
-        WelcomeMailStatus.NotConfigured => OmniSeverity.Warning,
-        _ => OmniSeverity.Danger
+        WelcomeMailStatus.Sent => LyraSeverity.Success,
+        WelcomeMailStatus.NotConfigured => LyraSeverity.Warning,
+        _ => LyraSeverity.Danger
     };
 
     private string CssClass => "password-link-mail password-link-mail-" + Result.Status.ToString().ToLowerInvariant();

@@ -16,7 +16,7 @@ public class ResourceAuthorizationServiceTests
 
     public ResourceAuthorizationServiceTests()
     {
-        _sut = new ResourceAuthorizationService(_permissionRepoMock, _cache, _evictor);
+        _sut = new ResourceAuthorizationService(_permissionRepoMock, _cache, _evictor, new OrganizationSelection());
     }
 
     private static ClaimsPrincipal CreateUser(string username, params string[] roles)
@@ -34,6 +34,28 @@ public class ResourceAuthorizationServiceTests
         var result = await _sut.HasPermissionAsync(user, ResourceType.Vault, 1, Permission.Admin, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result);
+    }
+
+    /// <summary>ORG25-3: the row a moved server leaves opens its history to the roles of the organization it left, and nothing
+    /// else: every other check still refuses it.</summary>
+    [Theory]
+    [InlineData(1, true)]
+    [InlineData(2, false)]
+    public async Task TheHistoryOfAMovedServer_IsReadByTheOrganizationItLeft_AndGivesNoRight(int leftOrganizationId, bool readable)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        _permissionRepoMock.GetRoleIdsForUserAsync("zz-former", Arg.Any<CancellationToken>()).Returns([]);
+        _permissionRepoMock.GetOrganizationRoleGrantsAsync("zz-former", Arg.Any<CancellationToken>())
+            .Returns([new OrganizationRoleGrant(1, 9, RoleNames.OrganizationAdmin)]);
+        _permissionRepoMock.HasPermissionAsync(Arg.Is<List<int>>(roles => roles.Contains(9)), ResourceType.Server, Arg.Any<int?>(), Arg.Any<Permission>(), Arg.Any<CancellationToken>())
+            .Returns(true);
+        _permissionRepoMock.GetMovedAwayServerOrganizationIdAsync(40, Arg.Any<CancellationToken>()).Returns(leftOrganizationId);
+        var user = CreateUser("zz-former");
+
+        Assert.Equal(readable, await _sut.CanReadServerHistoryAsync(user, 40, ct));
+        Assert.False(await _sut.CanReadServerHistoryAsync(user, 41, ct));
+        foreach (var permission in new[] { Permission.Read, Permission.Write, Permission.Admin })
+            Assert.False(await _sut.HasPermissionAsync(user, ResourceType.Server, 40, permission, ct));
     }
 
     [Fact]
@@ -383,11 +405,11 @@ public class ResourceAuthorizationServiceTests
         var user = CreateUser("member");
 
         // Instance A (scope 1) caches the role held for organization 4.
-        var reader = new ResourceAuthorizationService(_permissionRepoMock, _cache, _evictor);
+        var reader = new ResourceAuthorizationService(_permissionRepoMock, _cache, _evictor, new OrganizationSelection());
         Assert.True(await reader.HasPermissionAsync(user, ResourceType.Server, 5, Permission.Read, ct: TestContext.Current.CancellationToken));
 
         // Instance B (scope 2, e.g. the OrganizationService handling the removal) invalidates.
-        var invalidator = new ResourceAuthorizationService(_permissionRepoMock, _cache, _evictor);
+        var invalidator = new ResourceAuthorizationService(_permissionRepoMock, _cache, _evictor, new OrganizationSelection());
         invalidator.InvalidateRoleCache("member");
 
         // Instance A must now re-query the repository - the stale roles are gone across scopes.

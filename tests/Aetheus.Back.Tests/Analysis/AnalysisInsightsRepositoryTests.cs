@@ -599,6 +599,29 @@ public sealed class AnalysisInsightsRepositoryTests : IDisposable
             StringComparer.OrdinalIgnoreCase);
     }
 
+    /// <summary>PIPE-28: a run whose tests failed ends Success with its result refused: the last accepted run stays the
+    /// reference, and with none there is no reference.</summary>
+    [Fact]
+    public async Task PIPE28_GetBaselineMetricValuesAsync_NeverTakesARunWhoseResultIsRefused()
+    {
+        _db.Pipelines.Add(new Pipeline { Id = 1, Name = "ci" });
+        _db.PipelineRuns.AddRange(
+            new PipelineRun { Id = 5, PipelineId = 1, Status = PipelineStatus.Success },
+            new PipelineRun { Id = 6, PipelineId = 1, Status = PipelineStatus.Success, ResultRefused = true });
+        _db.AnalysisReports.AddRange(
+            Report(1, 10, branch: "main", pipelineRunId: 5, completedAt: NowUtc.AddDays(-2)),
+            Report(2, 10, branch: "main", pipelineRunId: 6, completedAt: NowUtc.AddDays(-1)));
+        _db.AnalysisMetrics.AddRange(
+            new AnalysisMetric { Id = 1, OrganizationId = 7, ProjectId = 10, AnalysisReportId = 1, Key = "coverage", Value = 80 },
+            new AnalysisMetric { Id = 2, OrganizationId = 7, ProjectId = 10, AnalysisReportId = 2, Key = "coverage", Value = 12 },
+            new AnalysisMetric { Id = 3, OrganizationId = 7, ProjectId = 10, AnalysisReportId = 2, Key = "complexity", Value = 3 });
+        await SaveAsync();
+        _db.ChangeTracker.Clear();
+
+        Assert.Equal(80, Assert.Single(await _repository.GetBaselineMetricValuesAsync(10, "main", 9, "trivy", null, ["coverage"], Ct)).Value);
+        Assert.Empty(await _repository.GetBaselineMetricValuesAsync(10, "main", 9, "trivy", null, ["complexity"], Ct));
+    }
+
     [Fact]
     public async Task GetBaselineMetricValuesAsync_AModuleMeasuredForTheFirstTimeHasNoPreviousValue()
     {

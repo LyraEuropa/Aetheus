@@ -79,7 +79,7 @@ public sealed class PipelineProductionValuesTests : BunitContext
             Assert.NotNull(row.QuerySelector($"[data-testid='setup-production-kind-{name}']"));
             Assert.Contains(name, row.QuerySelector("label")!.TextContent, StringComparison.Ordinal);
             // The help sits behind the "?" of the label, and the field no longer repeats it as a placeholder.
-            Assert.NotNull(row.QuerySelector(".omni-form-field__help-mark"));
+            Assert.NotNull(row.QuerySelector(".lyra-form-field__help-mark"));
             Assert.Null(row.QuerySelector($"#setup-production-value-{name}")!.GetAttribute("placeholder"));
         }
     }

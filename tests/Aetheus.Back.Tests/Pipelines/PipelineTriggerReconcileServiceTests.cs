@@ -354,6 +354,96 @@ public class PipelineTriggerReconcileServiceTests
         await _runService.DidNotReceiveWithAnyArgs().ResolveCompletedTriggerStepAsync(default!, default, default!, TestContext.Current.CancellationToken);
     }
 
+    // D21-27: a server runs one pipeline run at a time. A candidate queued behind a nightly must not expire without having
+    // run: the timeout counts from the first step handed to the child, and leaves out 6 h of wait for a place at most.
+    [Theory]
+    [InlineData(15_713, null)] // still waiting for a place
+    [InlineData(30_000, null)] // past the 6 h backstop too, but 9000 s have not passed since the longest wait
+    [InlineData(15_713, 8_000)] // handed its first step 8 000 s ago
+    [InlineData(22_000, 8_000)] // same, past the 6 h backstop
+    public async Task Pass1_ChildThatWaitsOrWaitedForAPlace_IsNotTimedOutOnThatWait(int waitedSeconds, int? handedSecondsAgo)
+    {
+        ParentWaiting(timeoutLine: "timeout_seconds: 9000", waitedSeconds);
+        ChildStarted(handedSecondsAgo, polledSecondsAgo: 0);
+
+        await _sut.ReconcileAsync(TestContext.Current.CancellationToken);
+
+        await _repo.DidNotReceiveWithAnyArgs().TryResolveTriggeredStepAsync(
+            default, default, default, default, default, default, default, TestContext.Current.CancellationToken);
+        await _runService.DidNotReceiveWithAnyArgs().ResolveCompletedTriggerStepAsync(default!, default, default!, TestContext.Current.CancellationToken);
+    }
+
+    [Theory]
+    [InlineData(15_713, 9_100, 0)] // its own 9000 s have passed since its first step
+    [InlineData(30_700, null, 0)] // the wait for a place is left out for 6 h, not for ever
+    [InlineData(15_713, null, 9_100)] // the agent stopped polling 9 100 s ago: since then it waits for a machine
+    [InlineData(15_713, null, null)] // no agent ever polled for it
+    public async Task Pass1_ChildPastTheTimeoutOnceTheWaitForAPlaceIsLeftOut_TimesOutTheStep(
+        int waitedSeconds, int? handedSecondsAgo, int? polledSecondsAgo)
+    {
+        var step = ParentWaiting(timeoutLine: "timeout_seconds: 9000", waitedSeconds);
+        ChildStarted(handedSecondsAgo, polledSecondsAgo);
+
+        await _sut.ReconcileAsync(TestContext.Current.CancellationToken);
+
+        await _repo.Received(1).TryResolveTriggeredStepAsync(
+            step.Id, TaskExecutionStatus.Timeout, -1, Arg.Any<string?>(), Arg.Any<string?>(),
+            Arg.Is<string?>(reason => reason!.Contains("timeout_seconds (9000 s)", StringComparison.Ordinal)
+                && reason.Contains("of wait for a place", StringComparison.Ordinal) == polledSecondsAgo.HasValue),
+            Arg.Any<DateTime>(), Arg.Any<CancellationToken>());
+    }
+
+    // A child that had begun is held again between two of its steps (a deployment that keeps the server): that wait is not
+    // its doing either.
+    [Theory]
+    [InlineData(6_800, false)] // 15 000 s since its first step, of which 8 200 s of work
+    [InlineData(5_900, true)] // 9 100 s of work
+    public async Task Pass1_ChildHeldAgainAfterItsFirstStep_IsTimedOutOnItsOwnWorkOnly(int waitedSinceFirstStep, bool timedOut)
+    {
+        ParentWaiting(timeoutLine: "timeout_seconds: 9000", waitedSeconds: 15_713);
+        ChildStarted(handedSecondsAgo: 15_000, polledSecondsAgo: null, waitedSinceFirstStep);
+
+        await _sut.ReconcileAsync(TestContext.Current.CancellationToken);
+
+        await _repo.ReceivedWithAnyArgs(timedOut ? 1 : 0).TryResolveTriggeredStepAsync(
+            default, default, default, default, default, default, default, TestContext.Current.CancellationToken);
+    }
+
+    // Without a timeout_seconds only the 6 h backstop applies: it leaves out the same wait.
+    [Theory]
+    [InlineData(30_000, false)]
+    [InlineData(43_300, true)]
+    public async Task Pass1_ChildQueuedWithoutAWrittenTimeout_ReachesTheBackstopOnlyPastTheLongestWait(int waitedSeconds, bool failed)
+    {
+        ParentWaiting(timeoutLine: "", waitedSeconds);
+        ChildStarted(handedSecondsAgo: null, polledSecondsAgo: 0);
+
+        await _sut.ReconcileAsync(TestContext.Current.CancellationToken);
+
+        await _runService.ReceivedWithAnyArgs(failed ? 1 : 0).ResolveCompletedTriggerStepAsync(
+            default!, default, default!, TestContext.Current.CancellationToken);
+    }
+
+    // The agent of the nightly's server restarts while the candidate is queued: the hours behind the nightly still do not count.
+    [Fact]
+    public async Task Pass1_AgentRestartingWhileTheChildWaitsForAPlace_DoesNotTimeOutTheStep()
+    {
+        ParentWaiting(timeoutLine: "timeout_seconds: 9000", waitedSeconds: 15_713);
+        ChildStarted(handedSecondsAgo: null, polledSecondsAgo: 300);
+
+        await _sut.ReconcileAsync(TestContext.Current.CancellationToken);
+
+        await _repo.DidNotReceiveWithAnyArgs().TryResolveTriggeredStepAsync(
+            default, default, default, default, default, default, default, TestContext.Current.CancellationToken);
+    }
+
+    private void ChildStarted(int? handedSecondsAgo, int? polledSecondsAgo, int waitedSinceFirstStep = 0) =>
+        _repo.GetTriggeredChildStartAsync(99, Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
+            .Returns(new TriggeredChildStart(
+                Ago(handedSecondsAgo), Ago(polledSecondsAgo), TimeSpan.FromSeconds(waitedSinceFirstStep)));
+
+    private static DateTime? Ago(int? seconds) => seconds is { } value ? DateTime.UtcNow.AddSeconds(-value) : null;
+
     [Fact]
     public async Task Pass1_ChildSucceededAfterTheStepTimeout_IsMirroredAsBefore()
     {

@@ -272,9 +272,22 @@ public sealed class PipelineTriggerStepCoordinator(
         }
 
         var reusedCheckpoint = await checkpoints.TryReuseCheckpointAsync(
-            run, target, targetName, preparation, parameters, stepRun, now, ct).ConfigureAwait(false);
+            run, target, targetName, preparation, parameters, vars, stepRun, now, ct).ConfigureAwait(false);
         if (reusedCheckpoint)
             return;
+
+        // skip_without_agent: no child is started while no agent of its system is online. The step stays Running without a
+        // child; the reconciliation sweep starts it when an agent is back, or skips it (PipelineTriggerAgentWait).
+        if (await PipelineTriggerAgentWait.MustWaitForAgentAsync(repo, run, stepDef, ct).ConfigureAwait(false))
+        {
+            stepRun.Status = TaskExecutionStatus.Running;
+            stepRun.StartedAt ??= now;
+            await repo.SaveChangesAsync(ct).ConfigureAwait(false);
+            logger.LogInformation(
+                "Trigger step {Step} of run {RunId} waits before launching pipeline {Target}: no {Os} agent is online",
+                stepRun.StepName, runId, targetName, stepDef.SkipWithoutAgent!.Os);
+            return;
+        }
 
         // A "run to end" run tests everything, its triggered children included. Only that flag differs
         // from the preparation authorized above. R-10: the child's first stage dispatch follows on its own

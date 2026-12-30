@@ -207,6 +207,22 @@ public sealed class PipelineRepository(
     public Task<bool> TryReopenTimedOutTriggerStepAsync(int stepId, CancellationToken ct = default)
         => _core.TryReopenTimedOutTriggerStepAsync(stepId, ct);
 
+    public Task<TriggeredChildStart?> GetTriggeredChildStartAsync(int childRunId, DateTime now, CancellationToken ct = default)
+        => _core.GetTriggeredChildStartAsync(childRunId, now, ct);
+
+    public Task<bool> TrySkipTriggerStepAsync(
+        int stepId, int? childRunId, string? outputVariablesJson, string reason, DateTime completedAt, CancellationToken ct = default)
+        => _core.TrySkipTriggerStepAsync(stepId, childRunId, outputVariablesJson, reason, completedAt, ct);
+
+    public Task<List<AbandonedSkippedChild>> GetAbandonedSkippedChildrenAsync(CancellationToken ct = default)
+        => _core.GetAbandonedSkippedChildrenAsync(ct);
+
+    public Task<List<int>> GetRunsLeftAfterAgentSkipAsync(CancellationToken ct = default)
+        => _core.GetRunsLeftAfterAgentSkipAsync(ct);
+
+    public Task<bool> HasRunClaimedAgentWorkAsync(int runId, CancellationToken ct = default)
+        => _core.HasRunClaimedAgentWorkAsync(runId, ct);
+
     public Task<List<int>> GetTriggeredChildRunIdsAsync(int parentRunId, CancellationToken ct = default)
         => _core.GetTriggeredChildRunIdsAsync(parentRunId, ct);
 
@@ -285,8 +301,8 @@ public sealed class PipelineRepository(
         => _core.IsRunCancellationRequestedAsync(runId, ct);
 
     public Task UpdatePipelineRunStatusAsync(
-        int runId, PipelineStatus status, CancellationToken ct = default, bool? artifactCollectionFailed = null)
-        => _core.UpdatePipelineRunStatusAsync(runId, status, ct, artifactCollectionFailed);
+        int runId, PipelineStatus status, CancellationToken ct = default, bool? artifactCollectionFailed = null, bool resultRefused = false)
+        => _core.UpdatePipelineRunStatusAsync(runId, status, ct, artifactCollectionFailed, resultRefused);
 
     public Task<bool> TryTransitionPipelineRunStatusAsync(int runId, PipelineStatus expectedStatus, PipelineStatus newStatus, CancellationToken ct = default)
         => _lifecycle.TryTransitionPipelineRunStatusAsync(runId, expectedStatus, newStatus, ct);
@@ -450,6 +466,9 @@ public sealed class PipelineRepository(
     public Task<List<EnvironmentCheck>> GetEnvironmentChecksAsync(int environmentId, CancellationToken ct = default)
         => _environments.GetEnvironmentChecksAsync(environmentId, ct);
 
+    public Task<List<Data.Entities.Environment>> FindProductionEnvironmentsAsync(int projectId, CancellationToken ct = default)
+        => _environments.FindProductionEnvironmentsAsync(projectId, ct);
+
     public Task<string?> FindRecordedProductionServerAsync(int projectId, CancellationToken ct = default)
         => _environments.FindRecordedProductionServerAsync(projectId, ct);
 
@@ -526,6 +545,12 @@ public sealed class PipelineRepository(
     public Task<List<int>> GetProjectLinkedServerIdsAsync(int projectId, CancellationToken ct = default)
         => _resolver.GetProjectLinkedServerIdsAsync(projectId, ct);
 
+    public Task<bool> HasOnlinePipelineRunnerAsync(OsType os, int? organizationId, int? linkedProjectId, CancellationToken ct = default)
+        => _resolver.HasOnlinePipelineRunnerAsync(os, organizationId, linkedProjectId, ct);
+
+    public Task<List<int>> FindAbsentPipelineRunnerIdsAsync(OsType os, int? organizationId, int? linkedProjectId, CancellationToken ct = default)
+        => _resolver.FindAbsentPipelineRunnerIdsAsync(os, organizationId, linkedProjectId, ct);
+
     public Task<Server?> FindAnyOnlineProjectRunnerAsync(int projectId, int? organizationId, OsType requiredOs = OsType.Unknown, CancellationToken ct = default)
         => _resolver.FindAnyOnlineProjectRunnerAsync(projectId, organizationId, requiredOs, ct);
 
@@ -552,6 +577,9 @@ public sealed class PipelineRepository(
 
     public Task<int?> GetRunAffinityServerIdAsync(int runId, CancellationToken ct = default)
         => _resolver.GetRunAffinityServerIdAsync(runId, ct);
+
+    public Task<DisabledRunnerCandidate[]> FindDisabledRunnerCandidatesAsync(string? pool, string? environment, string? agent, OsType requiredOs, int? organizationId, int? projectId, CancellationToken ct = default)
+        => _resolver.FindDisabledRunnerCandidatesAsync(pool, environment, agent, requiredOs, organizationId, projectId, ct);
 
     public Task<List<PipelineRunnerFacts>> GetRunnerFactsAsync(IReadOnlyCollection<int> serverIds, CancellationToken ct = default)
         => _resolver.GetRunnerFactsAsync(serverIds, ct);

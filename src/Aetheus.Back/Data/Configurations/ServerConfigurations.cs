@@ -8,8 +8,14 @@ internal sealed class ServerConfiguration : IEntityTypeConfiguration<Server>
 {
     public void Configure(EntityTypeBuilder<Server> builder)
     {
-        builder.HasIndex(e => e.Hostname).IsUnique();
-        builder.HasIndex(e => e.Name).IsUnique();
+        // INST-27: one active server per hostname and per name on the whole site, so nothing that names a server can reach
+        // two of them. A retired server no longer holds either: its machine can be installed in another organization.
+        // Within its organization the hostname stays unique, retired rows included: that row is the one that comes back.
+        // The trace of a moved server is not the machine (ORG25-3), so it holds nothing.
+        builder.HasIndex(e => e.Hostname, "IX_Servers_Hostname_Active").IsUnique().HasFilter("\"DeletedAt\" IS NULL");
+        builder.HasIndex(e => e.Name, "IX_Servers_Name_Active").IsUnique().HasFilter("\"DeletedAt\" IS NULL");
+        builder.HasIndex(e => new { e.OrganizationId, e.Hostname }, "IX_Servers_OrganizationId_Hostname_Machine")
+            .IsUnique().HasFilter("NOT \"MovedAway\"");
         builder.HasIndex(e => e.Status);
         builder.HasIndex(e => new { e.Status, e.LastHeartbeat });
         builder.Property(e => e.AgentSessionId).HasMaxLength(64);
@@ -21,9 +27,7 @@ internal sealed class ServerConfiguration : IEntityTypeConfiguration<Server>
         builder.Property(e => e.MachineIdHash).HasMaxLength(64);
         builder.HasIndex(e => new { e.OrganizationId, e.MachineIdHash });
         // A retired server keeps its row and links but disappears from every query that does not
-        // opt out by name (see ServerQueryFilters). Hostname/Name stay globally unique on purpose: the
-        // retired row still owns its identity, so the same machine revives it instead of duplicating it,
-        // and the change stays expand-only (no index is dropped).
+        // opt out by name (see ServerQueryFilters).
         builder.HasQueryFilter(ServerQueryFilters.ExcludeRetired, e => e.DeletedAt == null);
         builder.HasOne(e => e.Organization)
                .WithMany()

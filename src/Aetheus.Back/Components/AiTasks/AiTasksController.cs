@@ -20,15 +20,16 @@ public sealed class AiTasksController(
     public async Task<ActionResult<PaginatedResult<AiRunnerProfileDto>>> GetProfiles(
         [FromQuery] PaginationRequest request, CancellationToken ct,
         [FromQuery, Range(1, int.MaxValue)] int? organizationId = null) =>
-        // R-12: the Administration organization switcher narrows the list to one organization's profiles.
-        Ok(await profiles.GetProfilesAsync(request, ct, organizationId).ConfigureAwait(false));
+        // R-12, ORG25-1: one organization's profiles, the one named or the one chosen for the site.
+        Ok(await profiles.GetProfilesAsync(
+            request, ct, organizationId ?? authorization.SelectedOrganizationId).ConfigureAwait(false));
 
     [HttpGet("profile-options")]
     public async Task<ActionResult<List<AiRunnerProfileDto>>> GetProfileOptions(CancellationToken ct)
     {
         // ADR-059: membership alone grants nothing; the profiles offered are those of the organizations
         // where a role lets the caller read projects (an AI task is defined on a project or a server).
-        var organizationIds = User.IsInRole("Admin")
+        var organizationIds = User.IsInRole("Admin") && authorization.SelectedOrganizationId is null
             ? null
             : await authorization.GetOrganizationIdsWithPermissionAsync(
                 User, ResourceType.Project, Permission.Read, ct).ConfigureAwait(false);
@@ -51,7 +52,10 @@ public sealed class AiTasksController(
     public async Task<ActionResult<AiRunnerProfileDto>> CreateProfile(
         [FromBody] CreateAiRunnerProfileRequest request, CancellationToken ct)
     {
-        var profile = await profiles.CreateProfileAsync(request, ct).ConfigureAwait(false);
+        var organizationId = await authorization.RequireCreationOrganizationAsync(
+            User, ResourceType.Project, request.OrganizationId, ct).ConfigureAwait(false);
+        var profile = await profiles.CreateProfileAsync(
+            request with { OrganizationId = organizationId }, ct).ConfigureAwait(false);
         return CreatedAtAction(nameof(GetProfile), new { id = profile.Id }, profile);
     }
 
@@ -209,7 +213,9 @@ public sealed class AiTasksController(
             return Forbid();
         }
         return Ok(await service.GetResultsAsync(
-            definitionId, pipelineRunId, request, ct).ConfigureAwait(false));
+            definitionId, pipelineRunId, request, ct,
+            // One definition's or run's results answer by rights; the whole history follows the organization chosen (ORG25-1).
+            definitionId is null && pipelineRunId is null ? authorization.SelectedOrganizationId : null).ConfigureAwait(false));
     }
 
     [HttpGet("consumption")]
@@ -222,7 +228,8 @@ public sealed class AiTasksController(
             && !await authorization.HasPermissionAsync(
                 User, ResourceType.Project, projectId, Permission.Read, ct).ConfigureAwait(false))
             return Forbid();
-        return Ok(await service.GetConsumptionAsync(projectId, ct).ConfigureAwait(false));
+        return Ok(await service.GetConsumptionAsync(
+            projectId, ct, projectId is null ? authorization.SelectedOrganizationId : null).ConfigureAwait(false));
     }
 
     [HttpPost("results")]

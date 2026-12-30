@@ -4,8 +4,8 @@ using System.Net.Http;
 using Aetheus.Front.Components.VariableLibraries;
 using Aetheus.Front.Tests.TestDoubles;
 using Bunit;
+using LyraEuropa.Blazor.Components;
 using Microsoft.Extensions.DependencyInjection;
-using OmniEurope.Blazor.Components;
 
 namespace Aetheus.Front.Tests.Shared;
 
@@ -102,7 +102,7 @@ public sealed class LibraryPortCheckDialogTests : BunitContext
     private const string PreviewUrl = "api/variable-libraries/100/ports/free-preview";
     private const string ReallocateUrl = "api/variable-libraries/100/ports/reallocate";
 
-    private ImmediateDialogService Dialog => (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+    private ImmediateDialogService Dialog => (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
 
     private IRenderedComponent<LibraryPortCheckDialog> CheckWithAConflict()
     {

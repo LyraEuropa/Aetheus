@@ -15,6 +15,7 @@ public class PipelineService(
     TimeProvider timeProvider,
     IPipelineTemplateResolver templateResolver,
     IOrganizationRepository organizationRepository,
+    IPipelineDeletionGuardRepository deletionGuard,
     IPipelineAfterTriggerRepository? afterTriggers = null) : IPipelineService
 {
     private IPipelineTemplateResolver TemplateResolver => templateResolver;
@@ -314,6 +315,13 @@ public class PipelineService(
     {
         var pipeline = await repo.FindPipelineAsync(id, ct).ConfigureAwait(false);
         if (pipeline is null) return false;
+        var packages = await deletionGuard.GetPackageVersionsLeftDeployableAsync(id, pipeline.ProjectId, ct).ConfigureAwait(false);
+        if (packages.Count > 0)
+            throw new ConflictException(
+                $"Pipeline '{pipeline.Name}' published packages whose artifacts are still kept ({packages.Count}, newest {packages[0]}). "
+                + "Without it, nothing tells them from the site's releases and one could be put online. "
+                + "Keep it without a trigger until the release retention has archived them.",
+                PipelineErrorCodes.PackagesStillKept);
         var name = pipeline.Name;
         var location = pipeline.ProjectId is { } projectId
             ? new PipelineGitDefinitionLocation(

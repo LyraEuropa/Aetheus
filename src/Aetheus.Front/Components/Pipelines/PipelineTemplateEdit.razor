@@ -7,25 +7,25 @@
 @{
     // STD-BTN detection 11: Versions sits in the header menu, shown only once a template is loaded.
     RenderFragment templateMenu = @<text>
-        <OmniMenuItem OnClick="@ViewHistory"><Icon><OmniIcon Name="OmniIconName.Reset" /></Icon><ChildContent>@L["Versions"]</ChildContent></OmniMenuItem>
+        <LyraMenuItem OnClick="@ViewHistory"><Icon><LyraIcon Name="LyraIconName.Reset" /></Icon><ChildContent>@L["Versions"]</ChildContent></LyraMenuItem>
     </text>;
 }
-<OmniPageHeader Title="@(_isNew ? L["NewTemplate"] : _template?.Name ?? L["EditTemplate"])" ShowBack="true" Subtitle="@Breadcrumb.Subtitle()" MenuContent="@(_template is null ? null : templateMenu)">
-    <Icon><OmniIcon Name="@MaterialIconMap.Resolve("description")" /></Icon>
+<LyraPageHeader Title="@(_isNew ? L["NewTemplate"] : _template?.Name ?? L["EditTemplate"])" ShowBack="true" Subtitle="@Breadcrumb.Subtitle()" MenuContent="@(_template is null ? null : templateMenu)">
+    <Icon><LyraIcon Name="@MaterialIconMap.Resolve("description")" /></Icon>
     <Badges>
         @if (_template is not null)
         {
-            <NumberBadge Fill="OmniFill.Solid" Tone="OmniTone.Neutral">@($"v{_template.Version}")</NumberBadge>
+            <NumberBadge Fill="LyraFill.Solid" Tone="LyraTone.Neutral">@($"v{_template.Version}")</NumberBadge>
         }
     </Badges>
     <ActionsContent>
         @if (_template is not null)
         {
             @* STD-BTN detection 11: Use template visible, the other actions in the menu. *@
-            <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@UseTemplate" Label="@L["UseTemplate"]" title="@L["UseTemplate"]"><Icon><OmniIcon Name="OmniIconName.Add" /></Icon><ChildContent><span>@L["UseTemplate"]</span></ChildContent></OmniButton>
+            <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@UseTemplate" Label="@L["UseTemplate"]" title="@L["UseTemplate"]"><Icon><LyraIcon Name="LyraIconName.Add" /></Icon><ChildContent><span>@L["UseTemplate"]</span></ChildContent></LyraButton>
         }
     </ActionsContent>
-</OmniPageHeader>
+</LyraPageHeader>
 
 @if (_loading)
 {
@@ -33,61 +33,66 @@
 }
 else if (_notFound)
 {
-    <OmniAlert Severity="OmniSeverity.Warning">@L["TemplateNotFound"]</OmniAlert>
+    <LyraAlert Severity="LyraSeverity.Warning">@L["TemplateNotFound"]</LyraAlert>
 }
 else if (_loadFailed)
 {
-    <OmniAlert Severity="OmniSeverity.Danger">@L["LoadFailed"]</OmniAlert>
+    <LyraAlert Severity="LyraSeverity.Danger">@L["LoadFailed"]</LyraAlert>
 }
 else
 {
-    <OmniTemplateForm TModel="TemplateFormModel" Model="@_model" OnValidSubmit="@OnSubmitAsync">
-        <OmniDataAnnotationsValidator Localizer="@L" />
+    <LyraTemplateForm TModel="TemplateFormModel" Model="@_model" OnValidSubmit="@OnSubmitAsync">
+        <UnsavedFormSignal />
+        <LyraDataAnnotationsValidator Localizer="@L" />
         @* R-14: the blocks of the form (fields, YAML, changelog, actions) are separated only by this stack's gap. *@
-        <OmniStack>
+        <LyraStack>
         @if (_readOnly)
         {
             @* The server says the user cannot change this template (CanEdit): a shared delivery template, or no
                Write on it. It is shown to read, with no save. *@
-            <OmniAlert Severity="OmniSeverity.Info">@(_template!.IsShared ? L["SharedTemplateReadOnlyNote"] : L["ReadOnlyTemplateNote"])</OmniAlert>
+            <LyraAlert Severity="LyraSeverity.Info">@(_template!.IsShared ? L["SharedTemplateReadOnlyNote"] : L["ReadOnlyTemplateNote"])</LyraAlert>
         }
-        <OmniRow Gap="OmniSpacing.Large">
-            <OmniColumn Span="12" MediumSpan="6">
-                <OmniStack Gap="OmniSpacing.Small">
-                    <OmniFormField Label="@L["Name"]" Class="omni-u-w-100" For="Name">
-                        <OmniTextBox @bind-Value="_model.Name"
-                            Id="Name" Disabled="@(!_isNew)" Class="omni-u-w-100" />
-                    </OmniFormField>
+        <LyraRow Gap="LyraSpacing.Large">
+            <LyraColumn Span="12" MediumSpan="6">
+                <LyraStack Gap="LyraSpacing.Small">
+                    @if (_isNew)
+                    {
+                        <CreationOrganizationField Id="template-edit-organization" ResourceType="@ResourceType.PipelineTemplate" @bind-Value="_organizationId" ShowRequired="@_organizationMissing" />
+                    }
+                    <LyraFormField Label="@L["Name"]" Class="lyra-u-w-100" For="Name">
+                        <LyraTextBox @bind-Value="_model.Name"
+                            Id="Name" Disabled="@(!_isNew)" Class="lyra-u-w-100" />
+                    </LyraFormField>
                     <ValidationMessage For="@(() => _model.Name)" />
-                    <OmniFormField Label="@L["Category"]" Class="omni-u-w-100" For="Category">
-                        <OmniTextBox @bind-Value="_model.Category"
-                            Id="Category" Disabled="@_readOnly" Class="omni-u-w-100" />
-                    </OmniFormField>
+                    <LyraFormField Label="@L["Category"]" Class="lyra-u-w-100" For="Category">
+                        <LyraTextBox @bind-Value="_model.Category"
+                            Id="Category" Disabled="@_readOnly" Class="lyra-u-w-100" />
+                    </LyraFormField>
                     <ValidationMessage For="@(() => _model.Category)" />
-                </OmniStack>
-            </OmniColumn>
-            <OmniColumn Span="12" MediumSpan="6">
-                <OmniStack Gap="OmniSpacing.Small">
-                    <OmniFormField Label="@L["Description"]" Class="omni-u-w-100" For="Description">
-                        <OmniTextArea @bind-Value="_model.Description"
-                            Id="Description" Rows="3" Disabled="@_readOnly" Class="omni-u-w-100" />
-                    </OmniFormField>
+                </LyraStack>
+            </LyraColumn>
+            <LyraColumn Span="12" MediumSpan="6">
+                <LyraStack Gap="LyraSpacing.Small">
+                    <LyraFormField Label="@L["Description"]" Class="lyra-u-w-100" For="Description">
+                        <LyraTextArea @bind-Value="_model.Description"
+                            Id="Description" Rows="3" Disabled="@_readOnly" Class="lyra-u-w-100" />
+                    </LyraFormField>
                     @if (!_readOnly)
                     {
-                        <OmniFormField Label="@L["ChangelogEntry"]" Class="omni-u-w-100" For="ChangelogEntry">
-                            <OmniTextBox @bind-Value="_model.ChangelogEntry"
-                                Id="ChangelogEntry" Placeholder="@L["DescribeChanges"]" Class="omni-u-w-100" />
-                        </OmniFormField>
+                        <LyraFormField Label="@L["ChangelogEntry"]" Class="lyra-u-w-100" For="ChangelogEntry">
+                            <LyraTextBox @bind-Value="_model.ChangelogEntry"
+                                Id="ChangelogEntry" Placeholder="@L["DescribeChanges"]" Class="lyra-u-w-100" />
+                        </LyraFormField>
                         <ValidationMessage For="@(() => _model.ChangelogEntry)" />
                     }
-                </OmniStack>
-            </OmniColumn>
-        </OmniRow>
+                </LyraStack>
+            </LyraColumn>
+        </LyraRow>
 
-        <OmniText Element="OmniTextElement.Strong">@L["YAML"]</OmniText>
+        <LyraText Element="LyraTextElement.Strong">@L["YAML"]</LyraText>
         @if (_readOnly)
         {
-            <OmniCodeViewer Code="@_model.YamlContent" Title="@_model.Name" Language="yaml" />
+            <LyraCodeViewer Code="@_model.YamlContent" Title="@_model.Name" Language="yaml" />
         }
         else
         {
@@ -97,18 +102,18 @@ else
 
         @if (!string.IsNullOrWhiteSpace(_template?.Changelog))
         {
-            <OmniFieldset Collapsible="true" Expanded="false"><Legend>@L["Changelog"]</Legend><ChildContent>
+            <LyraFieldset Collapsible="true" Expanded="false"><Legend>@L["Changelog"]</Legend><ChildContent>
                 <pre class="text-block-pre">@_template.Changelog</pre>
-            </ChildContent></OmniFieldset>
+            </ChildContent></LyraFieldset>
         }
 
-        <OmniStack Orientation="OmniOrientation.Horizontal" Justify="OmniJustification.End" Gap="OmniSpacing.Small">
-            <OmniButton Variant="OmniButtonVariant.Secondary" OnClick="@Cancel"><Icon><OmniIcon Name="OmniIconName.Close" /></Icon><ChildContent><span>@L["GoBack"]</span></ChildContent></OmniButton>
+        <LyraStack Orientation="LyraOrientation.Horizontal" Justify="LyraJustification.End" Gap="LyraSpacing.Small">
+            <LyraButton Variant="LyraButtonVariant.Secondary" OnClick="@Cancel"><Icon><LyraIcon Name="LyraIconName.Close" /></Icon><ChildContent><span>@L["GoBack"]</span></ChildContent></LyraButton>
             @if (!_readOnly)
             {
-                <OmniButton Variant="OmniButtonVariant.Primary" ButtonType="OmniButtonType.Submit" Class="@(_saving ? "btn-busy" : null)" Busy="@(_saving)"><Icon><OmniIcon Name="OmniIconName.Save" /></Icon><ChildContent><span>@L["Save"]</span></ChildContent></OmniButton>
+                <LyraButton Variant="LyraButtonVariant.Primary" ButtonType="LyraButtonType.Submit" Class="@(_saving ? "btn-busy" : null)" Busy="@(_saving)"><Icon><LyraIcon Name="LyraIconName.Save" /></Icon><ChildContent><span>@L["Save"]</span></ChildContent></LyraButton>
             }
-        </OmniStack>
-        </OmniStack>
-    </OmniTemplateForm>
+        </LyraStack>
+        </LyraStack>
+    </LyraTemplateForm>
 }

@@ -149,8 +149,8 @@ public sealed class ServerMailStatusAdoptionTests : BunitContext
         Tracker.Upsert(InFlight(74008, "Mail - RestartOpenDkim"));
         var cut = RenderList();
 
-        Host.Find(".mail-actions-menu .omni-overflow-menu__trigger").Click();
-        var item = Host.FindAll(".omni-overflow-menu__popup .omni-menu__item")
+        Host.Find(".mail-actions-menu .lyra-overflow-menu__trigger").Click();
+        var item = Host.FindAll(".lyra-overflow-menu__popup .lyra-menu__item")
             .First(i => i.TextContent.Contains("MailRestartOpenDkim", StringComparison.Ordinal));
         Assert.True(item.HasAttribute("disabled") || item.GetAttribute("aria-disabled") == "true");
         item.Click();
@@ -164,7 +164,7 @@ public sealed class ServerMailStatusAdoptionTests : BunitContext
     {
         Tracker.Upsert(InFlight(74009, "Mail - RestartPostfix"));
         var cut = RenderList();
-        var services = cut.FindComponents<OmniSplitButton>().Single(b => b.Instance.MenuLabel == "MailServiceActions");
+        var services = cut.FindComponents<LyraSplitButton>().Single(b => b.Instance.MenuLabel == "MailServiceActions");
 
         Assert.True(services.Instance.Busy);
         services.Find("button").Click();

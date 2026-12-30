@@ -48,17 +48,8 @@ public sealed class PortAllocationService(
     public async Task<List<int>> ClaimLibraryPortsAsync(
         int libraryId, int serverId, IReadOnlyList<string> keys, CancellationToken ct = default)
     {
-        ArgumentNullException.ThrowIfNull(keys);
-
-        var scope = await repo.FindLibraryScopeAsync(libraryId, ct).ConfigureAwait(false)
-            ?? throw new NotFoundException($"Variable library {libraryId} was not found.");
-        if (!await repo.ServerExistsAsync(serverId, ct).ConfigureAwait(false))
-            throw new NotFoundException($"Server {serverId} was not found.");
-        var normalized = NormalizeKeys(keys);
-        if (scope.ProjectId is not { } projectId)
-            throw new BadRequestException(
-                $"'{scope.LibraryName}' belongs to no project, so a reservation could not name a holder "
-                + "any deployment would recognise. Attach the library to a project first.");
+        var (scope, projectId, normalized) = await ReservationScopeAsync(libraryId, serverId, keys, ct)
+            .ConfigureAwait(false);
 
         var ownerKey = PortRegistryService.ProjectOwnerKey(projectId);
         var claimed = new List<int>();
@@ -93,18 +84,8 @@ public sealed class PortAllocationService(
     private async Task<List<VariableEntryDto>> AllocateCoreAsync(
         int libraryId, int serverId, IReadOnlyList<string> keys, bool replaceExisting, CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(keys);
-
-        var scope = await repo.FindLibraryScopeAsync(libraryId, ct).ConfigureAwait(false)
-            ?? throw new NotFoundException($"Variable library {libraryId} was not found.");
-        if (!await repo.ServerExistsAsync(serverId, ct).ConfigureAwait(false))
-            throw new NotFoundException($"Server {serverId} was not found.");
-
-        var normalized = NormalizeKeys(keys);
-        if (scope.ProjectId is not { } projectId)
-            throw new BadRequestException(
-                $"'{scope.LibraryName}' belongs to no project, so a reservation could not name a holder "
-                + "any deployment would recognise. Attach the library to a project first.");
+        var (scope, projectId, normalized) = await ReservationScopeAsync(libraryId, serverId, keys, ct)
+            .ConfigureAwait(false);
 
         // A key the library already holds is filled when it is empty (R-85: PORT_FRONT and PORT_BACK exist
         // empty) and refused when it carries a value, before any port is reserved: a value somebody typed
@@ -233,6 +214,27 @@ public sealed class PortAllocationService(
             "Allocated ports {Ports} on server {ServerId} into library {LibraryId}.",
             string.Join(", ", ports), serverId, libraryId);
         return created;
+    }
+
+    /// <summary>What a reservation into a library on a server stands on: the library's scope, its project (the holder
+    /// the reserved ports are recorded for) and the normalized keys. Refuses, in this order, an unknown library, an
+    /// unknown server, keys <see cref="NormalizeKeys"/> refuses, and a library attached to no project.</summary>
+    private async Task<(LibraryScope Scope, int ProjectId, List<string> Keys)> ReservationScopeAsync(
+        int libraryId, int serverId, IReadOnlyList<string> keys, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(keys);
+
+        var scope = await repo.FindLibraryScopeAsync(libraryId, ct).ConfigureAwait(false)
+            ?? throw new NotFoundException($"Variable library {libraryId} was not found.");
+        if (!await repo.ServerExistsAsync(serverId, ct).ConfigureAwait(false))
+            throw new NotFoundException($"Server {serverId} was not found.");
+
+        var normalized = NormalizeKeys(keys);
+        if (scope.ProjectId is not { } projectId)
+            throw new BadRequestException(
+                $"'{scope.LibraryName}' belongs to no project, so a reservation could not name a holder "
+                + "any deployment would recognise. Attach the library to a project first.");
+        return (scope, projectId, normalized);
     }
 
     /// <summary>Releases what the failed allocation had already reserved, and says so if it cannot.</summary>

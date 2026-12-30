@@ -11,54 +11,54 @@
         {
             <HelpLink PageKey="vaults" />
         }
-        <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@NewVault" Disabled="@(!_canWrite)" title="@(!_canWrite ? L["InsufficientPermissions"] : "")" Label="@L["Create"]"><Icon><OmniIcon Name="OmniIconName.Add" /></Icon><ChildContent><span>@L["Create"]</span></ChildContent></OmniButton>
+        <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@NewVault" Disabled="@(!_canWrite)" title="@(!_canWrite ? L["InsufficientPermissions"] : "")" Label="@L["Create"]"><Icon><LyraIcon Name="LyraIconName.Add" /></Icon><ChildContent><span>@L["Create"]</span></ChildContent></LyraButton>
     </SectionContent>
 }
 
 <AetheusDataGrid @ref="_grid" TItem="VaultDto" Data="@_vaults"
     Count="@_totalCount" PageSize="20" IsLoading="@_loading" LoadData="@OnLoadData" ExportRead="@ReadExportAsync"
     Virtualize="@AetheusGrid.RemoteVirtualization"
-    VirtualData="@(() => new OmniDataGridResult<VaultDto>(_vaults, _totalCount))"
+    VirtualData="@(() => new LyraDataGridResult<VaultDto>(_vaults, _totalCount))"
     RowClick="@(v => Nav.NavigateTo(VaultHref(v.Id)))"
     EmptyText="@L["NoVaultsFound"]" FullHeight="true"
     GroupBy="@(IsGlobal ? ProjectGroups.Key : null)" GroupLabel="@ProjectGroups.Label(L)">
     <EmptyTemplate>
-        <EmptyState Icon="lock" Title="@L["NoVaultsFound"]" Description="@L["EmptyVaultsHint"]">
+        <EmptyState MayBelongToWholePlatform="@IsGlobal" Icon="lock" Title="@L["NoVaultsFound"]" Description="@L["EmptyVaultsHint"]">
             <ActionContent>
                 @if (_canWrite && (IsGlobal || IsProjectScope))
                 {
-                    <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@NewVault" title="@L["NewVault"]"><Icon><OmniIcon Name="OmniIconName.Add" /></Icon><ChildContent><span>@L["Create"]</span></ChildContent></OmniButton>
+                    <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@NewVault" title="@L["NewVault"]"><Icon><LyraIcon Name="LyraIconName.Add" /></Icon><ChildContent><span>@L["Create"]</span></ChildContent></LyraButton>
                 }
             </ActionContent>
         </EmptyState>
     </EmptyTemplate>
     <Columns>
-        <OmniDataGridColumn Class="omni-data-grid__cell--text" Frozen="true" TItem="VaultDto" Property="Name" Groupable="false" Title="@L["Name"]" Filterable="true" >
+        <LyraDataGridColumn Class="lyra-data-grid__cell--text" Frozen="true" TItem="VaultDto" Property="Name" Groupable="false" Title="@L["Name"]" Filterable="true" >
             <Template Context="vault">
-                <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Small" Align="OmniAlignment.Center">
+                <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.Small" Align="LyraAlignment.Center">
                     <a href="@VaultHref(vault.Id)" class="pipeline-name-link" @onclick:stopPropagation="true" @onkeydown:stopPropagation="true">@vault.Name</a>
                     @if (!Permissions.CanWrite(ResourceType.Vault, vault.Id))
                     {
-                        <OmniIcon Name="OmniIconName.Eye" Class="omni-u-text-muted icon-xs-app" title="@L["Read"]" />
+                        <LyraIcon Name="LyraIconName.Eye" Class="lyra-u-text-muted icon-xs-app" title="@L["Read"]" />
                     }
-                </OmniStack>
+                </LyraStack>
             </Template>
-        </OmniDataGridColumn>
+        </LyraDataGridColumn>
         @* Give the owning project a dedicated sortable column so its name remains readable. *@
         @if (!IsProjectScope)
         {
-            <OmniDataGridColumn TItem="VaultDto" Property="ProjectName" Title="@L["Project"]" Filterable="true" FilterType="OmniDataGridColumnFilterType.MultiSelect" FilterValues="@_filterValues.ProjectNames" FilterSearchable="true" >
+            <LyraDataGridColumn TItem="VaultDto" Property="ProjectName" Title="@L["Project"]" Filterable="true" FilterType="LyraDataGridColumnFilterType.MultiSelect" FilterValues="@_filterValues.ProjectNames" FilterSearchable="true" >
                 <Template Context="v"><EntityNameLink Kind="EntityNameKind.Project" Id="v.ProjectId" Name="@v.ProjectName" /></Template>
-            </OmniDataGridColumn>
+            </LyraDataGridColumn>
         }
-        <OmniDataGridColumn TItem="VaultDto" Property="Description" Groupable="false" Truncate="true" Title="@L["Description"]" MinWidth="10rem" Filterable="true" />
-        <OmniDataGridColumn TItem="VaultDto" Title="@L["UsedBy"]" Groupable="false" Sortable="false" Filterable="false" ExportValue="@(vault => string.Join(", ", UsersOf(vault.Id)?.Select(user => user.Name) ?? []))">
+        <LyraDataGridColumn TItem="VaultDto" Property="Description" Groupable="false" Truncate="true" Title="@L["Description"]" MinWidth="10rem" Filterable="true" />
+        <LyraDataGridColumn TItem="VaultDto" Title="@L["UsedBy"]" Groupable="false" Sortable="false" Filterable="false" ExportValue="@(vault => string.Join(", ", UsersOf(vault.Id)?.Select(user => user.Name) ?? []))">
             <Template Context="vault">
                 <ResourceUsageSummary Users="@UsersOf(vault.Id)" Loaded="@_usageLoaded" />
             </Template>
-        </OmniDataGridColumn>
-        <OmniDataGridColumn TItem="VaultDto" Property="SecretCount" Groupable="false" Title="@L["Secrets"]" Width="100px" TextAlign="OmniAlignment.Center" Filterable="true" FilterType="OmniDataGridColumnFilterType.Number" FilterOperators="@GridFilterText.NumberOperators" />
-        <OmniDataGridColumn TItem="VaultDto" Property="CreatedAt" Groupable="false" Title="@L["Created"]" FormatString="{0:g}" Width="160px" Filterable="true" />
-        <OmniDataGridColumn TItem="VaultDto" Property="UpdatedAt" Groupable="false" Title="@L["Updated"]" FormatString="{0:g}" Width="160px" Filterable="true" />
+        </LyraDataGridColumn>
+        <LyraDataGridColumn TItem="VaultDto" Property="SecretCount" Groupable="false" Title="@L["Secrets"]" Width="100px" TextAlign="LyraAlignment.Center" Filterable="true" FilterType="LyraDataGridColumnFilterType.Number" FilterOperators="@GridFilterText.NumberOperators" />
+        <LyraDataGridColumn TItem="VaultDto" Property="CreatedAt" Groupable="false" Title="@L["Created"]" FormatString="{0:g}" Width="160px" Filterable="true" />
+        <LyraDataGridColumn TItem="VaultDto" Property="UpdatedAt" Groupable="false" Title="@L["Updated"]" FormatString="{0:g}" Width="160px" Filterable="true" />
     </Columns>
 </AetheusDataGrid>

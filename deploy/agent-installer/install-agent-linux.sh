@@ -6,19 +6,24 @@ set -e
 # =============================================================================
 # install-agent-linux.sh - Aetheus Agent Installation Script
 # =============================================================================
-# Run this script from inside the extracted agent directory
-# (e.g. /opt/aetheus-agent/install-agent-linux.sh).
+# Run this script from the folder the agent archive was extracted in: a new one, outside
+# /opt/aetheus-agent, where it installs the agent.
 #
 # Modes (mutually exclusive):
-#   (default)   Clean install: prompts for URL/token/name, wipes any previous
-#               install, writes fresh config + service, starts and health-checks.
-#               Idempotent by design - an agent is disposable, so re-running the
-#               enrolment command from the web UI is safe: the elevation posture
-#               already on the box is re-derived and re-applied, and privileged
-#               state dirs are re-provisioned, without repeating any --enable-*.
+#   (default)   Clean install: prompts for URL/token/name, prepares and checks the new
+#               files (a full disk stops it there, nothing changed), removes the previous
+#               agent's own states (enrolment, keys, configuration, unfinished work), writes
+#               fresh config + service, enables and starts it, health-checks. Running it again
+#               over an existing agent stops that agent, and the steps it is running, then:
+#               - the elevation posture already on the box is re-derived and re-applied,
+#                 and privileged state dirs are re-provisioned, without repeating any
+#                 --enable-*;
+#               - everything in the work dir but that closed list of agent states is kept
+#                 (purge_agent_work_dir): backups, deployed applications and their data.
 #   --upgrade   Full integration refresh: binaries, systemd posture and root-owned helpers;
 #               Same posture preservation as the default mode, but additionally
-#               preserves appsettings.json, work dir and production secret-zero.
+#               preserves appsettings.json, work dir and production secret-zero, and leaves
+#               the service enabled or disabled at boot as it found it.
 #               Runs from anywhere: from the extracted new tarball, or from
 #               INSTALL_DIR itself (re-upgrade in place: posture and helpers are
 #               refreshed, binaries unchanged). From INSTALL_DIR the script first
@@ -29,8 +34,9 @@ set -e
 #               INSTALL_DIR, this script and agent-host-config/ (own_install_dir), and
 #               then prints the one command upgrading from a fresh archive instead.
 #   --purge     Full uninstall: stop service, remove unit, sudoers, install and
-#               work dirs, delete the system user. Prompts for confirmation
-#               unless --yes is given.
+#               work dirs, delete the system user. The work dir goes whole, with the
+#               backups and the data of the applications deployed there: the run names
+#               what it finds, then prompts for confirmation unless --yes is given.
 #
 # Usage:
 #   sudo sh install-agent-linux.sh
@@ -74,6 +80,10 @@ TEAMSPEAK_MARKER_FILE="/etc/aetheus-agent-teamspeak"
 # back on every --upgrade, the one an agent update from the UI runs included, so the choice outlives
 # the update; the value "auto" removes it and the default derived from MemTotal applies again.
 AGENT_MEMORY_LIMITS_FILE="/etc/aetheus-agent-memory-limits"
+# Root-owned record of what THIS installer added to the host outside its own files, so --purge can take it back or name it:
+# "folder <path>" (a folder it had to create), "package <name>", "apache-module <name>", and "complete" when the record was
+# opened by a first installation (without it, what an older installer added is not known).
+INSTALL_RECORD_FILE="/etc/aetheus-agent-install-record"
 # Where MemTotal is read for the default memory limits.
 MEMINFO_PATH="/proc/meminfo"
 # Root-owned record of the Apache sites directories on which THIS installer set the sticky bit (one path per
@@ -123,6 +133,14 @@ PACKAGE_MANAGE_SUDOERS_FILE="/etc/sudoers.d/aetheus-package"
 PATCH_MANAGE_SUDOERS_FILE="/etc/sudoers.d/aetheus-patch"
 # Recette R-8 - argv-exact systemctl reboot grant (host-reboot capability): the reboots Aetheus schedules.
 REBOOT_MANAGE_SUDOERS_FILE="/etc/sudoers.d/aetheus-reboot"
+# ADR-066 - same capability: the nightly reboot timer of the host itself. reboot-timer is the granted root helper, the only
+# writer of the two units; nightly-reboot-check decides for them and is granted to nobody. The units are written by the
+# helper at the hour set in Aetheus, never by this installer, which only removes them with the capability.
+REBOOT_TIMER_SUDOERS_FILE="/etc/sudoers.d/aetheus-reboot-timer"
+REBOOT_TIMER_HELPER_PATH="/usr/local/lib/aetheus/reboot-timer"
+NIGHTLY_REBOOT_CHECK_PATH="/usr/local/lib/aetheus/nightly-reboot-check"
+NIGHTLY_REBOOT_UNIT_DIR="/etc/systemd/system"
+NIGHTLY_REBOOT_STATE_DIR="/var/lib/aetheus-nightly-reboot"
 # O-36 - host-system-update capability, its own opt-in (--enable-host-system-update, never implied by another right): the
 # root oneshot unit that applies the system updates a little before the reboots Aetheus schedules, its root-owned helper,
 # and the exact grant that lets the agent start that unit (systemctl --no-block start, argv-exact).
@@ -167,13 +185,21 @@ CERTBOT_ISSUE_HELPER_PATH="$AETHEUS_HELPER_DIR/aetheus-certbot-issue"
 # Certbot lifecycle management (renew/delete/revoke a named lineage). Same boundary model as the issue
 # helper: root-owned, re-validates the cert name, runs a fixed certbot verb (no free-form argv).
 CERTBOT_MANAGE_HELPER_PATH="$AETHEUS_HELPER_DIR/aetheus-certbot-manage"
-# Use the ACME web root for automated and manual renewals so one validation path applies; the hook
-# reloads Apache and the weekly check leaves evidence for the agent collector. See
-# docs/retrospectives/RET-001-erreurs-pipelines-aetheus.md.
+# The certificates the agent issues renew through its ACME web root, the method certbot wrote in their own renewal file. The
+# installer imposes it on no other certificate: certbot puts cli.ini above every renewal file, so the block older installers
+# wrote there broke the renewal of the certificates issued another way (INST-27d), and it is now only removed. The hook reloads
+# Apache after a renewal and the weekly check leaves evidence for the agent collector.
 CERTBOT_CLI_INI="/etc/letsencrypt/cli.ini"
 CERTBOT_APACHE_DEPLOY_HOOK="/etc/letsencrypt/renewal-hooks/deploy/aetheus-apache"
+CERTBOT_RENEWAL_DIR="/etc/letsencrypt/renewal"
 CERTBOT_STATE_DIR="/var/lib/aetheus-certbot"
+# The ACME web roots of this server, one per line: the one in use, which the agent compares each certificate with, then the
+# former ones, whose certificates the next install or update moves to the one in use.
+CERTBOT_WEBROOTS_FILE="$CERTBOT_STATE_DIR/acme-webroot"
 CERTBOT_RENEWAL_CHECK_UNIT="aetheus-certbot-renewal-check"
+# The Apache setting the certificate helpers write to serve the challenges.
+ACME_APACHE_CONF="/etc/apache2/conf-available/aetheus-acme-webroot.conf"
+ACME_APACHE_LINK="/etc/apache2/conf-enabled/aetheus-acme-webroot.conf"
 DEPLOY_UNIT_TEMPLATE_PATH="/etc/systemd/system/aetheus-app@.service"
 DEPLOY_BASE_DIR="$WORK_DIR/deploy"
 # Static web root the deployment module makes agent-writable (via ACL) so a pipeline can publish a
@@ -190,8 +216,10 @@ DEFAULT_SERVER_URL="https://aetheus.example.com"
 
 # If the wizard command created a source URL marker, use it as prompt default.
 SCRIPT_DIR_PREVIEW="$(cd "$(dirname "$0")" && pwd)"
+# In INSTALL_DIR only when it is root's alone: the update supervisor downloads from this URL, the agent must not choose it.
 URL_MARKER_PATH="$SCRIPT_DIR_PREVIEW/.aetheus-server-url"
-if [ -f "$URL_MARKER_PATH" ]; then
+if [ -f "$URL_MARKER_PATH" ] && { [ "$(cd "$SCRIPT_DIR_PREVIEW" && pwd -P)" != "$(cd "$INSTALL_DIR" 2>/dev/null && pwd -P)" ] \
+    || [ -z "$(find "$URL_MARKER_PATH" \( ! -user "$(id -u)" -o -perm -g+w -o -perm -o+w -o -type l \) -print)" ]; }; then
     URL_FROM_MARKER="$(head -n 1 "$URL_MARKER_PATH" | tr -d '\r')"
     if [ -n "$URL_FROM_MARKER" ]; then
         DEFAULT_SERVER_URL="$URL_FROM_MARKER"
@@ -210,9 +238,10 @@ log_error() { printf "${RED}[ERROR]${NC} %s\n" "$1"; }
 # Render host configuration from the versioned agent-host-config templates so installed units,
 # helpers and settings share an explicit placeholder contract. See
 # docs/retrospectives/RET-001-erreurs-pipelines-aetheus.md.
-if [ -d "$SCRIPT_DIR_PREVIEW/agent-host-config" ]; then
-    HOST_CONFIG_DIR="$SCRIPT_DIR_PREVIEW/agent-host-config"
-else
+# The archive holds them beside this script. Only in the sources (deploy/agent-installer) are they in the folder above: anywhere
+# else that folder can be /tmp, where any account may have put its own.
+HOST_CONFIG_DIR="$SCRIPT_DIR_PREVIEW/agent-host-config"
+if [ ! -d "$HOST_CONFIG_DIR" ] && [ "${SCRIPT_DIR_PREVIEW##*/}" = agent-installer ]; then
     HOST_CONFIG_DIR="$(cd "$SCRIPT_DIR_PREVIEW/.." && pwd)/agent-host-config"
 fi
 
@@ -411,45 +440,225 @@ hand_config_to_agent() {
     fi
 }
 
+# --- Work in the folders the agent account writes to ---
+# WORK_DIR, PRODUCTION_STATE_DIR, the Apache sites and almost everything in INSTALL_DIR can be changed by the agent account
+# at any moment, between two commands of this script too: a name checked a moment ago may be a link to a file of the host.
+# So root never reads, writes, copies or changes the owner, mode or ACL of such a path directly. Either the agent account
+# does it (as_agent), which gives it nothing it did not have, or root first takes the folder back (take_dir_back), works on
+# names that can no longer change, and hands the folder over last. Removing (rm -rf) and renaming never follow a link.
+# The functions up to the next marker are also in agent-posture-upgrade, word for word (test-enforced).
+# Runs a command with the rights of the agent account, away from the terminal of root. The account may be missing (a first
+# install, a host half removed): nobody can then act in its folders, and the command runs as it is.
+as_agent() {
+    if id "$AGENT_USER" >/dev/null 2>&1; then
+        (cd / && setsid -w runuser -u "$AGENT_USER" -- "$@")
+    else
+        (cd / && "$@")
+    fi
+}
+
+# Writes stdin at $1 with mode $2, as the agent account, through a new file renamed over whatever is there.
+write_as_agent() {
+    # shellcheck disable=SC2016 # expanded by the inner shell
+    as_agent sh -c 'new="$(mktemp "$1.XXXXXX")" && { cat > "$new" && chmod "$2" "$new" && mv -fT -- "$new" "$1" || { rm -f -- "$new"; exit 1; }; }' _ "$1" "$2"
+}
+
+# Takes the folder $1 back for root, so that the agent account can no longer add, replace or remove an entry of it, not
+# even from a process that has it open. Refuses anything but a real folder. The folder holding $1 must already be out of
+# the agent's reach, or sticky; for a folder of the host write "$1/.", which follows a link an administrator made.
+take_dir_back() {
+    if [ -L "$1" ] || [ ! -d "$1" ]; then return 1; fi
+    chown -h root "$1" || return 1
+    if [ -L "$1" ] || [ ! -d "$1" ]; then return 1; fi
+    chmod go-w "$1"
+}
+
+# Prints the start of the file $1, a name the agent account writes, read with its rights: $2 blocks of 64 KiB, or all of it
+# without $2. The file is opened without waiting: a pipe left under that name reads as empty or fails, root never hangs.
+read_as_agent() {
+    as_agent dd if="$1" bs=64K ${2:+count="$2"} iflag=nonblock,fullblock status=none
+}
+
+# Copies the installed agent from $1 into $2, an empty folder only root can enter: folders and regular files with their
+# modes, without what the agent writes for itself. Links are left out. A copy that succeeds is whole.
+# When $1 is root's and no account can rename or replace its entries, root takes those that are root's alone itself, with
+# their owner: the installer, its templates, a file an administrator put there. The agent account can change the rest while
+# it is read, so its own rights read it, and the copy is the agent's.
+# The process that reads for root belongs to the agent account, which can alter what it sends. Root therefore names each
+# entry it asks for and accepts those names alone, once each, as folders and regular files: a name root took itself, one it
+# left out, any other, a path that leaves the folder or a link makes the whole copy fail. Nothing read that way is ever
+# root's: whoever runs or trusts a file of the copy as root must first check that root owns it (paths_others_can_change).
+copy_installed_agent() {
+    _cia_from="$1"
+    _cia_to="$2"
+    _cia_work="$(mktemp -d "$_cia_to/.copying.XXXXXX")" || return 1
+    mkdir "$_cia_work/asked" "$_cia_work/read" || return 1
+    _cia_rooted=0
+    if [ -z "$(find "$_cia_from" -maxdepth 0 \( ! -user "$(id -u)" -o -perm -o+w -o -perm -g+w ! -perm -1000 \) -print)" ]; then
+        _cia_rooted=1
+    fi
+    set --
+    for _cia_entry in "$_cia_from"/* "$_cia_from"/.[!.]* "$_cia_from"/..?*; do
+        if [ -L "$_cia_entry" ] || { [ ! -d "$_cia_entry" ] && [ ! -f "$_cia_entry" ]; }; then continue; fi
+        _cia_name="${_cia_entry##*/}"
+        case "$_cia_name" in
+            appsettings.json|data|plugins|teamspeak|.aetheus-upgrade-staging) continue ;;
+        esac
+        if [ "$_cia_rooted" -eq 1 ] && _cia_others="$(find "$_cia_entry" \( ! -user "$(id -u)" -o -perm -g+w -o -perm -o+w \
+            -o ! -type d ! -type f -o -type f ! -links 1 \) -print)" && [ -z "$_cia_others" ]; then
+            cp -a -- "$_cia_entry" "$_cia_to/$_cia_name" || return 1
+            continue
+        fi
+        # A server URL the agent account can write is never kept.
+        [ "$_cia_name" != .aetheus-server-url ] || continue
+        : > "$_cia_work/asked/$_cia_name" || return 1
+        set -- "$@" "./$_cia_name"
+    done
+    if [ "$#" -gt 0 ]; then
+        # Both commands run even when the first one failed: together they name everything that cannot be read.
+        _cia_listed=1
+        # shellcheck disable=SC2016 # expanded by the inner shell
+        as_agent sh -c 'cd "$1" && shift && exec find "$@" \( -type d -o -type f \) -print0' _ "$_cia_from" "$@" > "$_cia_work/list" \
+            || _cia_listed=0
+        # A pipeline only reports its last command: the reader says on its own that it read everything.
+        { as_agent tar -C "$_cia_from" --no-recursion --hard-dereference --null -cf - -T - < "$_cia_work/list" \
+            && : > "$_cia_work/all-read"; } \
+            | LC_ALL=C tar -C "$_cia_work/read" --no-same-owner --same-permissions -xvf - > "$_cia_work/received" || return 1
+        if [ "$_cia_listed" -eq 0 ] || [ ! -e "$_cia_work/all-read" ]; then
+            printf '%s\n' "$AGENT_USER cannot read everything in $_cia_from (see above): the copy would not be whole." >&2
+            return 1
+        fi
+        accept_what_was_read || return 1
+        chmod -R u+rwX,go-w,ug-s,-t "$_cia_work/read" || return 1
+        if id "$AGENT_USER" >/dev/null 2>&1; then
+            chown -hR "$AGENT_USER:$AGENT_GROUP" "$_cia_work/read" || return 1
+        fi
+        for _cia_entry in "$@"; do
+            mv -T -- "$_cia_work/read/${_cia_entry#./}" "$_cia_to/${_cia_entry#./}" || return 1
+        done
+    fi
+    rm -rf -- "$_cia_work"
+}
+
+# Whether what copy_installed_agent received is what it asked for. tar prints one line per entry, a line break in a name
+# escaped: each starts with "./", names something, never climbs and comes once.
+accept_what_was_read() {
+    _awr_refused="$(sed 's|/$||' "$_cia_work/received" | LC_ALL=C sort | uniq -d | head -n 1)"
+    [ -n "$_awr_refused" ] || _awr_refused="$(grep -vE '^\./[^/]' "$_cia_work/received" | head -n 1)"
+    [ -n "$_awr_refused" ] || _awr_refused="$(grep -E '/\.\.(/|$)' "$_cia_work/received" | head -n 1)"
+    # The whole path of the first one, after "./": never empty, even when the name starts with a line break.
+    [ -n "$_awr_refused" ] || _awr_refused="$(find "$_cia_work/read" -mindepth 1 \( ! -type d ! -type f -o -type f ! -links 1 \) \
+        -printf './%P' -quit)"
+    if [ -z "$_awr_refused" ]; then
+        for _awr_entry in "$_cia_work/read"/* "$_cia_work/read"/.[!.]* "$_cia_work/read"/..?*; do
+            [ -e "$_awr_entry" ] || continue
+            if [ ! -e "$_cia_work/asked/${_awr_entry##*/}" ] || [ -e "$_cia_to/${_awr_entry##*/}" ]; then _awr_refused="${_awr_entry##*/}"; fi
+        done
+        for _awr_entry in "$_cia_work/asked"/* "$_cia_work/asked"/.[!.]* "$_cia_work/asked"/..?*; do
+            [ -e "$_awr_entry" ] || continue
+            [ -e "$_cia_work/read/${_awr_entry##*/}" ] || _awr_refused="${_awr_entry##*/} (missing)"
+        done
+    fi
+    [ -n "$_awr_refused" ] || return 0
+    # The agent account chose that name: no control character reaches the terminal or the journal.
+    _awr_refused="$(printf '%s' "$_awr_refused" | LC_ALL=C tr -d '\000-\037\177')"
+    printf '%s\n' "What the process of $AGENT_USER returned from $_cia_from is not what root asked for: $_awr_refused. Copy refused." >&2
+    return 1
+}
+# --- End of the functions shared with the update supervisor ---
+
+# True when $1 is a regular file with a single name: neither a link nor another name of a file that lives elsewhere.
+is_plain_file() {
+    [ -n "$(find "$1" -maxdepth 0 -type f -links 1 -print 2>/dev/null)" ]
+}
+
+# Gives $1 and what it holds to the agent account. The folder holding $1 must be out of the agent's reach. A folder is
+# given after its content, and one the agent account can already write to is left as it is, content included: root never
+# works below a folder the agent could change meanwhile. Links and files with several names are left alone.
+give_tree_to_agent() {
+    _gta_list="$(mktemp)" || return 1
+    _gta_status=0
+    # One step at a time: a pipeline would hide a list that is not whole.
+    { find "$1" -type d \( -user "$AGENT_USER" -o -perm -g+w -o -perm -o+w \) -prune \
+        -o \( -type d -o -type f -links 1 \) ! -user "$AGENT_USER" -print0 > "$_gta_list" \
+        && LC_ALL=C sort -rz -o "$_gta_list" "$_gta_list" \
+        && xargs -0r chown -h "$AGENT_USER:$AGENT_GROUP" -- < "$_gta_list"; } || _gta_status=1
+    rm -f -- "$_gta_list"
+    return "$_gta_status"
+}
+
+# Prints the ServerUrl of the installed configuration, a file the agent account writes.
+installed_server_url() {
+    read_as_agent "$INSTALL_DIR/appsettings.json" 16 | tr -d '\000-\010\013-\037\177' \
+        | grep -oE '"ServerUrl"[[:space:]]*:[[:space:]]*"[^"]+"' \
+        | sed -E 's/.*"ServerUrl"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/' | head -1
+}
+# --- End of the work in the folders the agent account writes to ---
+
+# Hands PRODUCTION_STATE_DIR and what it holds to the agent account, for itself alone.
+own_production_state_dir() {
+    take_dir_back "$PRODUCTION_STATE_DIR/." && chmod 700 "$PRODUCTION_STATE_DIR/." && give_tree_to_agent "$PRODUCTION_STATE_DIR/."
+}
+
+# PRODUCTION_STATE_DIR stays root's while its secrets are read and copied; it goes back to the agent account in every case.
 preserve_production_environment() {
     if [ -L "$PRODUCTION_ENV_FILE" ] || [ -L "$LEGACY_PRODUCTION_ENV_FILE" ]; then
         log_error "Refusing to preserve a production environment through a symbolic link."
         exit 1
     fi
 
-    if [ -f "$PRODUCTION_ENV_FILE" ] && [ -f "$LEGACY_PRODUCTION_ENV_FILE" ] \
-        && ! cmp -s "$PRODUCTION_ENV_FILE" "$LEGACY_PRODUCTION_ENV_FILE"; then
-        log_error "Production environment conflict: canonical and legacy .env-prod files differ."
-        log_error "Installation stopped before cleanup; reconcile the files explicitly."
+    install -d -m 700 "$PRODUCTION_STATE_DIR"
+    _ppe_owner="$(stat -c %u "$PRODUCTION_STATE_DIR/.")"
+    if ! take_dir_back "$PRODUCTION_STATE_DIR/."; then
+        log_error "Cannot take $PRODUCTION_STATE_DIR back to preserve the production environment (see above): stopped before anything of the installed agent was touched."
+        # It may have failed after it changed the owner.
+        chown -h "$_ppe_owner" "$PRODUCTION_STATE_DIR/." || log_error "$PRODUCTION_STATE_DIR could not be given back to its owner (user $_ppe_owner): the deployments of this server cannot read it."
         exit 1
     fi
-
-    install -d -m 700 "$PRODUCTION_STATE_DIR"
+    _ppe_status=0
+    copy_production_environment || _ppe_status=1
     if id "$AGENT_USER" >/dev/null 2>&1; then
-        chown -R "$AGENT_USER:$AGENT_GROUP" "$PRODUCTION_STATE_DIR"
+        own_production_state_dir
     fi
+    if [ "$_ppe_status" -ne 0 ]; then
+        log_error "The production secrets could not be saved (see above): stopped before anything of the installed agent was touched."
+        exit 1
+    fi
+}
 
-    if [ ! -f "$PRODUCTION_ENV_FILE" ] && [ ! -f "$LEGACY_PRODUCTION_ENV_FILE" ]; then
-        return 0
+# Brings the secrets of the former place into PRODUCTION_STATE_DIR, then keeps a dated copy. PRODUCTION_STATE_DIR is
+# root's here; the former place is the agent's, so the agent account reads it.
+copy_production_environment() {
+    if { [ -e "$PRODUCTION_ENV_FILE" ] || [ -L "$PRODUCTION_ENV_FILE" ]; } && ! is_plain_file "$PRODUCTION_ENV_FILE"; then
+        log_error "Refusing to preserve $PRODUCTION_ENV_FILE: it is not a regular file with a single name."
+        return 1
     fi
-
-    if [ ! -f "$PRODUCTION_ENV_FILE" ]; then
-        log_info "Migrating production secrets outside the agent work directory..."
-        cp -p "$LEGACY_PRODUCTION_ENV_FILE" "$PRODUCTION_ENV_FILE.tmp.$$"
-        chmod 600 "$PRODUCTION_ENV_FILE.tmp.$$"
-        mv "$PRODUCTION_ENV_FILE.tmp.$$" "$PRODUCTION_ENV_FILE"
+    if [ -f "$LEGACY_PRODUCTION_ENV_FILE" ]; then
+        _cpe_former="$(mktemp "$PRODUCTION_ENV_FILE.XXXXXX")" || return 1
+        if ! read_as_agent "$LEGACY_PRODUCTION_ENV_FILE" > "$_cpe_former"; then
+            rm -f "$_cpe_former"
+            log_error "$AGENT_USER cannot read $LEGACY_PRODUCTION_ENV_FILE: installation stopped before cleanup, so it is not lost."
+            return 1
+        fi
+        if [ ! -f "$PRODUCTION_ENV_FILE" ]; then
+            log_info "Migrating production secrets outside the agent work directory..."
+            mv -T "$_cpe_former" "$PRODUCTION_ENV_FILE" || return 1
+        elif cmp -s "$PRODUCTION_ENV_FILE" "$_cpe_former"; then
+            rm -f "$_cpe_former"
+        else
+            rm -f "$_cpe_former"
+            log_error "Production environment conflict: canonical and legacy .env-prod files differ."
+            log_error "Installation stopped before cleanup; reconcile the files explicitly."
+            return 1
+        fi
     fi
+    [ -f "$PRODUCTION_ENV_FILE" ] || return 0
 
     INSTALLATION_DATE="$(date -u +"%Y%m%dT%H%M%SZ")"
     PRODUCTION_ENV_BACKUP="$PRODUCTION_STATE_DIR/.env-prod-$INSTALLATION_DATE"
     log_info "Backing up production secrets to $PRODUCTION_ENV_BACKUP..."
-    cp -p "$PRODUCTION_ENV_FILE" "$PRODUCTION_ENV_BACKUP.tmp.$$"
-    chmod 600 "$PRODUCTION_ENV_BACKUP.tmp.$$"
-    mv "$PRODUCTION_ENV_BACKUP.tmp.$$" "$PRODUCTION_ENV_BACKUP"
-
-    if id "$AGENT_USER" >/dev/null 2>&1; then
-        chown -R "$AGENT_USER:$AGENT_GROUP" "$PRODUCTION_STATE_DIR"
-    fi
+    _cpe_copy="$(mktemp "$PRODUCTION_ENV_FILE.XXXXXX")" || return 1
+    { cat "$PRODUCTION_ENV_FILE" > "$_cpe_copy" && mv -fT "$_cpe_copy" "$PRODUCTION_ENV_BACKUP"; } || { rm -f "$_cpe_copy"; return 1; }
 }
 
 show_help() {
@@ -457,14 +666,16 @@ show_help() {
 Usage: sudo sh install-agent-linux.sh [OPTIONS]
 
 Modes (mutually exclusive):
-  (none)                    Clean install (default)
+  (none)                    Clean install (default). Over an existing agent: replaces it and its
+                            enrolment, keeps the backups and the deployed applications
   --upgrade                 Replace binaries, service posture and helpers; preserve config/data.
                             Works from anywhere, /opt/aetheus-agent included (the script then
                             re-runs itself from a private temp copy of its payload)
   --bootstrap-update-supervisor
                             Install only the root-owned self-update supervisor for an
                             existing pre-supervisor agent; never replace or stop the agent
-  --purge                   Full uninstall (service, files, user)
+  --purge                   Full uninstall (service, files, user). Erases the whole work dir, the
+                            backups and the data of the deployed applications included
 
 Install options:
   --server-url URL          Backend API URL (e.g. https://aetheus-api.example.com); with --upgrade or
@@ -565,7 +776,10 @@ Elevation options (ALL DISABLED BY DEFAULT - opt in with --enable-* or --module 
   --enable-host-reboot      Recette R-8: tight NOPASSWD sudoers rule for 'systemctl reboot'
                             (argv-exact). Lets Aetheus run the daily reboot it schedules for
                             this server; the agent reboots only for a confirmed order of an
-                            enabled schedule, never while a task runs. Not part of
+                            enabled schedule, never while a task runs. Also installs the
+                            root-owned reboot-timer helper + a path-only grant for it, with
+                            which Aetheus sets the hour of the server's own nightly reboot
+                            timer (no timer is created by the installer). Not part of
                             --module server-management: request it explicitly.
   --enable-host-system-update
                             O-36: installs the root oneshot unit aetheus-system-update.service,
@@ -611,8 +825,9 @@ Disable options (use on --upgrade to revoke previously-enabled capabilities):
   --disable-certbot-introspection Remove the agent ACL entries on /etc/letsencrypt (kept
                                   while Certbot management stays enabled).
   --disable-certbot-manage        Remove the certbot sudoers rule, the issue/manage helpers
-                                  and the renewal-check timer; cli.ini and the Apache
-                                  deploy hook stay so manual renewals keep working.
+                                  and the renewal-check timer; the ACME web root and the
+                                  Apache deploy hook stay, the certificates the agent issued
+                                  renew through them.
   --disable-docker                Remove the agent from the docker group when this installer
                                   added it (recorded) or the account is the dedicated one.
   --disable-teamspeak             Remove the agent from the 'teamspeak' group and delete the
@@ -627,7 +842,8 @@ Disable options (use on --upgrade to revoke previously-enabled capabilities):
   --disable-service-enable        Remove the fixed-unit service-enable sudoers.
   --disable-package-manage        Remove the fixed-package apt-get sudoers.
   --disable-patch-manage          Remove the apt-get upgrade sudoers.
-  --disable-host-reboot           Remove the systemctl reboot sudoers.
+  --disable-host-reboot           Remove the systemctl reboot sudoers, the reboot-timer helper +
+                                  sudoers, and the nightly reboot timer it wrote.
   --disable-host-system-update    Remove the system-update unit, helper and sudoers.
   --disable-firewall-manage       Remove the firewall helper + sudoers (ufw rules stay).
   --disable-mail-setup            Remove the mail-setup and mail-manage helpers + sudoers.
@@ -693,6 +909,8 @@ fi
 # agent-owned and upgrades once from a fresh release archive instead (the refusal prints the command).
 UPGRADE_STAGING_MARKER=".aetheus-upgrade-staging"
 UPGRADE_STAGING_DIR=""
+# Root-only folder holding the new files until they are in place (stage_payload).
+PAYLOAD_STAGE=""
 # On disk, like the update supervisor: /tmp is often a tmpfs held in memory on a small VPS.
 UPGRADE_STAGING_PARENT="/var/tmp"
 # The two entries of INSTALL_DIR that root runs or renders: never the agent's (own_install_dir).
@@ -782,12 +1000,37 @@ refuse_unsafe_in_place_upgrade() {
     exit 1
 }
 
-# EXIT trap of the private copy: removes the temp dir it runs from, keeps the exit code.
+# 1 from just before the run stops the agent until the health check has passed.
+AGENT_STOPPED=0
+
+# In which state a run that failed after it stopped the agent leaves it, and what to do next.
+say_agent_state_and_next_step() {
+    if systemctl is-active --quiet "$SERVICE_NAME" 2>/dev/null; then
+        log_error "This run failed: the agent is started, but nothing confirms that it works (see the error above)."
+    else
+        log_error "This run failed after it had stopped the agent, and the agent is stopped now (see the error above)."
+    fi
+    if [ "$MODE" = upgrade ]; then
+        log_error "An update asked from the web page now puts the previous version back by itself. After an upgrade started by hand:"
+    fi
+    log_error "Fix the cause, then run the installation of the \"add an agent\" page again, with the rights this server needs."
+    log_error "It brings the agent back and keeps the backups and the applications of this server."
+}
+
+# EXIT trap: removes the temp dir the private copy runs from and the prepared files (stage_payload), says what to do when the
+# run failed after it stopped the agent, keeps the exit code. Each step is tried even when the one before failed.
 remove_upgrade_staging() {
     _rus_status=$?
+    set +e
     cd /
     if [ -n "$UPGRADE_STAGING_DIR" ]; then
         rm -rf "$UPGRADE_STAGING_DIR"
+    fi
+    if [ -n "$PAYLOAD_STAGE" ]; then
+        rm -rf "$PAYLOAD_STAGE"
+    fi
+    if [ "$_rus_status" -ne 0 ] && [ "${AGENT_STOPPED:-0}" -eq 1 ]; then
+        say_agent_state_and_next_step
     fi
     exit "$_rus_status"
 }
@@ -834,8 +1077,12 @@ reexec_upgrade_from_staging() {
     # The guard the old "run from outside" refusal stood for: a tarball extracted INTO INSTALL_DIR
     # has replaced the enrolled appsettings.json by the archive's default, whose WorkDirectory is
     # empty (the installer always writes it). Upgrading would keep a config that cannot enrol.
-    if [ -f "$INSTALL_DIR/appsettings.json" ] \
-        && grep -qE '"WorkDirectory"[[:space:]]*:[[:space:]]*""' "$INSTALL_DIR/appsettings.json"; then
+    _rus_config=""
+    if [ -f "$INSTALL_DIR/appsettings.json" ] && ! _rus_config="$(read_as_agent "$INSTALL_DIR/appsettings.json" 16)"; then
+        log_error "$AGENT_USER cannot read $INSTALL_DIR/appsettings.json. Nothing was changed."
+        exit 1
+    fi
+    if printf '%s' "$_rus_config" | grep -qE '"WorkDirectory"[[:space:]]*:[[:space:]]*""'; then
         log_error "$INSTALL_DIR/appsettings.json is the archive's default, not the enrolled configuration"
         log_error "(a new tarball was probably extracted into $INSTALL_DIR). Nothing was changed."
         log_error "Re-enrol the agent: generate a token in the web UI and run the default install mode."
@@ -862,22 +1109,19 @@ reexec_upgrade_from_staging() {
     }
     chmod 700 "$_rus_dir"
     log_info "Upgrade started from $INSTALL_DIR: copying the payload to $_rus_dir and re-running from there."
-    for _rus_entry in "$SCRIPT_DIR_PREVIEW"/* "$SCRIPT_DIR_PREVIEW"/.[!.]* "$SCRIPT_DIR_PREVIEW"/..?*; do
-        [ -e "$_rus_entry" ] || continue
-        case "${_rus_entry##*/}" in
-            appsettings.json|teamspeak|"$UPGRADE_STAGING_MARKER") continue ;;
-        esac
-        if ! cp -R "$_rus_entry" "$_rus_dir/"; then
+    if ! copy_installed_agent "$_rus_install" "$_rus_dir"; then
+        rm -rf "$_rus_dir"
+        log_error "Could not copy $INSTALL_DIR to $_rus_dir (disk full, or a file $AGENT_USER cannot read: see above). Nothing on the host was changed."
+        exit 1
+    fi
+    # Root's own copy, not what the agent account's process returned: that is what root runs and renders next.
+    for _rus_entry in "$_rus_name" "$INSTALLER_TEMPLATES_NAME"; do
+        if [ ! -e "$_rus_dir/$_rus_entry" ] || [ -n "$(paths_others_can_change "$_rus_dir/$_rus_entry")" ]; then
             rm -rf "$_rus_dir"
-            log_error "Could not copy $_rus_entry to $_rus_dir (disk full?). Nothing on the host was changed."
+            log_error "$_rus_entry is missing from root's own copy in $_rus_dir. Nothing on the host was changed."
             exit 1
         fi
     done
-    if [ ! -f "$_rus_dir/$_rus_name" ]; then
-        rm -rf "$_rus_dir"
-        log_error "The installer $_rus_name is missing from the copy in $_rus_dir. Nothing on the host was changed."
-        exit 1
-    fi
     printf '%s\n' "$_rus_dir" > "$_rus_dir/$UPGRADE_STAGING_MARKER"
     AETHEUS_AGENT_UPGRADE_STAGING="$_rus_dir"
     export AETHEUS_AGENT_UPGRADE_STAGING
@@ -972,14 +1216,21 @@ require_state_dir() {
     esac
 }
 
+# The name is also written in helpers that run as root: only these characters, listed one by one because a range such as A-Z
+# follows the locale in some shells. A leading dash is harmless, the path is always given whole.
 require_web_root() {
     _candidate="$1"
     case "$_candidate" in
         *..*|*/) echo "Invalid --acme-webroot: $_candidate" >&2; exit 1 ;;
         /var/www/*/*) echo "--acme-webroot must be a direct child of /var/www: $_candidate" >&2; exit 1 ;;
-        /var/www/?*) printf '%s' "$_candidate" ;;
+        /var/www/?*) ;;
         *) echo "--acme-webroot must live under /var/www: $_candidate" >&2; exit 1 ;;
     esac
+    case "${_candidate#/var/www/}" in
+        .|*[!ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._-]*)
+            echo "--acme-webroot accepts only the characters A-Z a-z 0-9 . _ - in the name under /var/www: $_candidate" >&2; exit 1 ;;
+    esac
+    printf '%s' "$_candidate"
 }
 
 # The memory limit options are written verbatim into the unit and into a root-owned file, so only the
@@ -1128,20 +1379,196 @@ if [ "$MODULE_DEPLOYMENT" -eq 1 ]; then
     ENABLE_DEPLOYMENT=1
 fi
 
-# R-249: the ACME web root the certbot and mail-manage helper templates declare as #{ACME_WEBROOT}#.
+# The web root the Aetheus setting of Apache serves the challenges from; nothing without that setting.
+acme_alias_root() {
+    [ -f "$ACME_APACHE_CONF" ] || return 0
+    sed -n 's|^Alias /\.well-known/acme-challenge/ \(/.*\)/\.well-known/acme-challenge/[[:space:]]*$|\1|p' "$ACME_APACHE_CONF" | head -n 1
+}
+
+# Reads the block older installers wrote in cli.ini (INST-27d). $1 = roots: prints the web roots it names; strip: prints the
+# file without it. What is taken for the block is only what those installers wrote, line for line and in a row: their two
+# comment lines, or their begin and end marks, with the two settings; a carriage return ends any of them, and the begin mark may
+# be glued to a last line that had no line feed. Anything else is the administrator's. A mark left alone goes too, unless a
+# method is still set in the file: it then shows where to look.
+read_cli_block() {
+    awk -v mode="$1" '
+        BEGIN {
+            open = "# BEGIN aetheus-managed"; close_ = "# END aetheus-managed"
+            first = "# Written by the Aetheus agent installer: a certificate requested without options renews"
+            second = "# through the Aetheus ACME web root, never through the Apache plugin."
+        }
+        { raw[NR] = $0; sub(/\r$/, ""); text[NR] = $0 }
+        END {
+            for (i = 1; i <= NR; i++) {
+                j = i; at = length(text[i]) - length(open) + 1; begun = 0; signed = 0; root = ""
+                if (at > 0 && substr(text[i], at) == open) { begun = 1; j++ }
+                if (j < NR && text[j] == first && text[j + 1] == second) { signed = 1; j += 2 }
+                if (!begun && !signed) continue
+                if (j <= NR && text[j] == "authenticator = webroot") j++
+                if (j <= NR && text[j] ~ /^webroot-path = \//) { root = substr(text[j], 16); j++ }
+                if (j <= NR && text[j] == close_) { ended = 1; j++ } else ended = 0
+                if (!signed && !ended) continue
+                if (mode == "roots" && root != "") print root
+                for (k = i; k < j; k++) gone[k] = 1
+                if (begun && at > 1) { delete gone[i]; text[i] = substr(text[i], 1, at - 1); raw[i] = text[i] (raw[i] ~ /\r$/ ? "\r" : "") }
+                i = j - 1
+            }
+            if (mode != "strip") exit
+            for (i = 1; i <= NR; i++)
+                if (!(i in gone) && text[i] ~ /^[ \t]*(authenticator|webroot[-_]path)[ \t]*[=:]/) method = 1
+            for (i = 1; i <= NR; i++)
+                if (!(i in gone) && (method || (text[i] != open && text[i] != close_))) print raw[i]
+        }' "$CERTBOT_CLI_INI"
+}
+
+# The ACME web root this server already uses: the one Apache serves, else the recorded one, else the one of the old cli.ini
+# block. A run without --acme-webroot keeps it: moving to the default would leave the certificates of the agent without theirs.
+# $1 = refused: prints instead those found before it that require_web_root refuses, each with its file, on one line.
+acme_webroot_in_use() {
+    _awu_alias="$(acme_alias_root)"
+    if [ -z "$_awu_alias" ] && [ -f "$ACME_APACHE_CONF" ]; then
+        # An alias written another way (quotes, a folder with another ending) is refused like a path, never missed in silence.
+        _awu_alias="$(sed -n 's|^[[:space:]]*Alias[[:space:]][[:space:]]*"\{0,1\}/\.well-known/acme-challenge/\{0,1\}"\{0,1\}[[:space:]][[:space:]]*||p' "$ACME_APACHE_CONF" | head -n 1)"
+    fi
+    _awu_recorded=""
+    if [ -f "$CERTBOT_WEBROOTS_FILE" ]; then _awu_recorded="$(head -n 1 "$CERTBOT_WEBROOTS_FILE")"; fi
+    _awu_block=""
+    if [ -f "$CERTBOT_CLI_INI" ]; then _awu_block="$(read_cli_block roots | tail -n 1)"; fi
+    _awu_refused=""
+    _awu_last=""
+    for _awu_from in "$ACME_APACHE_CONF" "$CERTBOT_WEBROOTS_FILE" "$CERTBOT_CLI_INI"; do
+        case "$_awu_from" in
+            "$ACME_APACHE_CONF") _awu_root="$_awu_alias" ;;
+            "$CERTBOT_WEBROOTS_FILE") _awu_root="$_awu_recorded" ;;
+            *) _awu_root="$_awu_block" ;;
+        esac
+        # In a subshell: require_web_root ends the run on a path it refuses, which here is only passed over.
+        if ( require_web_root "$_awu_root" ) >/dev/null 2>&1; then
+            [ "${1:-}" = refused ] || printf '%s' "$_awu_root"
+            break
+        fi
+        # The first web root of all, in the work dir of the agent, is Aetheus's own: leaving it is what every update does.
+        case "$_awu_root" in ""|"$_awu_last"|"$WORK_DIR/acme-webroot") continue ;; esac
+        _awu_last="$_awu_root"
+        _awu_refused="${_awu_refused:+$_awu_refused, }$_awu_root ($_awu_from)"
+    done
+    [ "${1:-}" != refused ] || printf '%s' "$_awu_refused" | LC_ALL=C tr '\000-\037\177' '[?*]'
+}
+
+# R-249: the ACME web root the certbot and mail-manage helper templates receive, quoted, as #{ACME_WEBROOT_QUOTED}#.
+ACME_WEBROOT_REFUSED=""
+if [ -z "$ACME_WEBROOT_OVERRIDE" ]; then
+    ACME_WEBROOT_REFUSED="$(acme_webroot_in_use refused)"
+    ACME_WEBROOT_OVERRIDE="$(acme_webroot_in_use)"
+fi
 ACME_WEBROOT="${ACME_WEBROOT_OVERRIDE:-/var/www/aetheus-acme}"
 
 # =============================================================================
 # Helper functions
 # =============================================================================
 
-# Stop and disable the service if it exists; returns 0 always (idempotent).
-stop_and_disable_service() {
+# Notes one line in $INSTALL_RECORD_FILE, once.
+record_added() {
+    grep -qxF -- "$1" "$INSTALL_RECORD_FILE" 2>/dev/null && return 0
+    printf '%s\n' "$1" >> "$INSTALL_RECORD_FILE"
+    chown root:root "$INSTALL_RECORD_FILE"
+    chmod 644 "$INSTALL_RECORD_FILE"
+}
+
+folder_is_recorded() {
+    [ -f "$INSTALL_RECORD_FILE" ] && grep -qxF -- "folder $1" "$INSTALL_RECORD_FILE"
+}
+
+# mkdir -p for folders the host may already have: each one that had to be created is recorded.
+make_host_folder() {
+    for _mhf_path in "$@"; do
+        _mhf_new=""
+        _mhf_up="$_mhf_path"
+        while [ ! -d "$_mhf_up" ]; do
+            _mhf_new="$_mhf_new $_mhf_up"
+            _mhf_up="$(dirname "$_mhf_up")"
+        done
+        mkdir -p "$_mhf_path" || return 1
+        # The paths are this script's own or passed require_web_root: none holds a space.
+        for _mhf_up in $_mhf_new; do record_added "folder $_mhf_up"; done
+    done
+}
+
+# Removes the folder $1 when nothing is left in it and no certificate renews through it (certbot refuses a web root that does not
+# exist, even one that is always empty); otherwise keeps it and says why. Never a failure: an uninstall goes on.
+remove_folder_if_empty() {
+    [ -d "$1" ] && [ ! -L "$1" ] || return 0
+    _rfe_names="$(certificates_of_webroot "$1" | tr '\n' ' ')"
+    if [ -n "$_rfe_names" ]; then
+        log_warn "  Kept, because these certificates renew through it: $1 (${_rfe_names% })."
+        return 0
+    fi
+    _rfe_left="$(ls -Aq "$1" | head -n 10 | tr '\n' ' ')"
+    if [ -n "$_rfe_left" ]; then
+        log_warn "  Kept: $1, which still holds: ${_rfe_left% }"
+    elif ! _rfe_error="$(rmdir "$1" 2>&1)"; then
+        log_warn "  Kept: $1, empty but not removable: $_rfe_error"
+    fi
+}
+
+# Erases the folder $1 with all it holds. A mount point is emptied and stays; anything else left is a failure.
+erase_folder() {
+    if rm -rf "${1:?}"; then return 0; fi
+    [ -d "$1" ] && [ -z "$(ls -A "$1")" ] || return 1
+    log_warn "  Kept: $1, emptied but not removable (a mount point)."
+}
+
+# The folders make_host_folder creates for this installer, and those above them: the only ones an uninstall removes from the
+# record. A web root given with --web-root elsewhere than below /var/www is named, never removed.
+is_installer_folder() {
+    case "$1" in
+        *..*|*/|/var/www/*/*) return 1 ;;
+        /var/www|/var/www/?*|/etc/needrestart|"$NEEDRESTART_CONF_DIR"|/etc/apache2|/etc/cron.d|/root/snap) return 0 ;;
+        /etc/letsencrypt|/etc/letsencrypt/renewal-hooks|/etc/letsencrypt/renewal-hooks/deploy|/var/lib/letsencrypt|/var/log/letsencrypt) return 0 ;;
+    esac
+    return 1
+}
+
+# --purge: takes back the folders this installer created outside its own, the deepest first, and names what it leaves.
+remove_recorded_additions() {
+    if [ -f "$INSTALL_RECORD_FILE" ]; then
+        sed -n 's/^folder //p' "$INSTALL_RECORD_FILE" | LC_ALL=C sort -r | while IFS= read -r _rra_folder; do
+            if is_installer_folder "$_rra_folder"; then
+                remove_folder_if_empty "$_rra_folder"
+            elif [ -d "$_rra_folder" ]; then
+                log_warn "  Kept: $_rra_folder, recorded as created by this installer but not one of its usual folders. Remove it by hand if nothing uses it."
+            fi
+        done
+        _rra_packages="$(sed -n 's/^package //p' "$INSTALL_RECORD_FILE" | tr '\n' ' ')"
+        _rra_modules="$(sed -n 's/^apache-module //p' "$INSTALL_RECORD_FILE" | tr '\n' ' ')"
+        if [ -n "$_rra_packages" ]; then
+            log_info "  Kept: the packages this installer added, which something else may use now: ${_rra_packages% }"
+        fi
+        if [ -n "$_rra_modules" ]; then
+            log_info "  Kept: the Apache modules this installer enabled, which a site may use now: ${_rra_modules% }"
+        fi
+    fi
+    if ! grep -qx complete "$INSTALL_RECORD_FILE" 2>/dev/null; then
+        log_info "  This agent was first installed by a version that kept no record: the packages, Apache modules and folders that version added are not known, and stay."
+    fi
+    rm -f "$INSTALL_RECORD_FILE"
+}
+
+# Stop the service if it runs; returns 0 always (idempotent). An update does only that: the service stays enabled, so that
+# the agent comes back at the next boot when the update fails, or when the machine reboots in the middle of it.
+stop_service() {
     if systemctl list-unit-files 2>/dev/null | grep -q "^${SERVICE_NAME}\.service"; then
         if systemctl is-active --quiet "$SERVICE_NAME" 2>/dev/null; then
             log_info "  Stopping ${SERVICE_NAME}..."
             systemctl stop "$SERVICE_NAME" || log_warn "  Failed to stop ${SERVICE_NAME}"
         fi
+    fi
+}
+
+# Stop and disable the service if it exists, before its unit is removed; returns 0 always (idempotent).
+stop_and_disable_service() {
+    stop_service
+    if systemctl list-unit-files 2>/dev/null | grep -q "^${SERVICE_NAME}\.service"; then
         if systemctl is-enabled --quiet "$SERVICE_NAME" 2>/dev/null; then
             log_info "  Disabling ${SERVICE_NAME}..."
             systemctl disable "$SERVICE_NAME" 2>/dev/null || log_warn "  Failed to disable ${SERVICE_NAME}"
@@ -1412,7 +1839,7 @@ revoke_teamspeak_access() {
         fi
     fi
     if [ -d "$_ts_dir" ]; then
-        if teamspeak_marker_has dir-created && [ -n "$INSTALL_DIR" ] && [ ! -L "$_ts_dir" ]; then
+        if teamspeak_marker_has dir-created && [ -n "$INSTALL_DIR" ] && take_dir_back "$_ts_dir"; then
             log_info "  Removing the TeamSpeak credentials directory $_ts_dir (created by this installer)..."
             for _ts_entry in "$_ts_dir"/* "$_ts_dir"/.[!.]*; do
                 [ -e "$_ts_entry" ] || [ -L "$_ts_entry" ] || continue
@@ -1421,11 +1848,12 @@ revoke_teamspeak_access() {
             done
             if ! rmdir "$_ts_dir"; then
                 _ts_dir_kept=1
+                chown -h "$AGENT_USER" "$_ts_dir"
                 log_warn "  $_ts_dir still holds entries this installer cannot delete (subdirectories): left in place."
             fi
         else
             _ts_dir_kept=1
-            log_warn "  $_ts_dir was not created by this installer (no record): left in place."
+            log_warn "  $_ts_dir was not created by this installer (no record, or a link): left in place."
         fi
     fi
     # The marker keeps the record of what stays, so a later run can still tell it apart.
@@ -1473,16 +1901,25 @@ ensure_teamspeak_access() {
     # Scaffold the agent-local credentials dir (inside INSTALL_DIR, owned by the agent, 0700).
     _ts_dir="$INSTALL_DIR/teamspeak"
     _ts_cred="$_ts_dir/query-credentials"
-    if [ ! -d "$_ts_dir" ]; then
-        _ts_dir_rec=1
+    if [ ! -e "$_ts_dir" ] && [ ! -L "$_ts_dir" ]; then
+        if as_agent mkdir "$_ts_dir"; then
+            _ts_dir_rec=1
+        fi
     fi
-    mkdir -p "$_ts_dir"
     write_teamspeak_marker enabled "$_ts_group_rec" "$_ts_dir_rec"
-    chown "$AGENT_USER:$AGENT_GROUP" "$_ts_dir"
+    if ! take_dir_back "$_ts_dir"; then
+        log_warn "  $_ts_dir is not a folder of $AGENT_USER (a link?): left as it is. Remove it, then run this again to use ServerQuery actions."
+        return 0
+    fi
     chmod 700 "$_ts_dir"
-    if [ -s "$_ts_cred" ]; then
-        chown "$AGENT_USER:$AGENT_GROUP" "$_ts_cred"
+    _ts_cred_set=0
+    if is_plain_file "$_ts_cred" && [ -s "$_ts_cred" ]; then
+        _ts_cred_set=1
         chmod 600 "$_ts_cred"
+        chown -h "$AGENT_USER:$AGENT_GROUP" "$_ts_cred"
+    fi
+    chown -h "$AGENT_USER:$AGENT_GROUP" "$_ts_dir"
+    if [ "$_ts_cred_set" -eq 1 ]; then
         log_info "  TeamSpeak query credential present."
     elif [ "${TEAMSPEAK_NAMED:-0}" -eq 1 ]; then
         # TeamSpeak access was asked for by name (--enable-teamspeak, --enable-teamspeak-setup), not only through a module: the missing credential is a gap to close.
@@ -1501,20 +1938,90 @@ json_escape() {
     printf '%s' "$1" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g'
 }
 
+# The machine identity the agent will enroll with (MachineIdentity.cs of Aetheus.Agent.Core: same key, same normalization).
+# Prints nothing when this host has none or openssl is missing.
+machine_id_hash() {
+    _mih_raw=""
+    for _mih_file in /etc/machine-id /var/lib/dbus/machine-id; do
+        [ -r "$_mih_file" ] || continue
+        _mih_raw="$(tr -d '[:space:]' < "$_mih_file" | tr '[:upper:]' '[:lower:]')"
+        [ -z "$_mih_raw" ] || break
+    done
+    if [ -z "$_mih_raw" ] || ! command -v openssl >/dev/null 2>&1; then return 0; fi
+    printf '%s' "$_mih_raw" | openssl dgst -sha256 -hmac "Aetheus.MachineIdentity.v1" | sed 's/.*[ =]//'
+}
+
+# INST-27: asks the server whether this token would install this machine, before anything of the agent already here is
+# stopped or removed. The token is not consumed. It goes through standard input: never on a command line, never in a message.
+# Without a machine identity only the token is asked about, because the hostname alone cannot tell which server this is.
+# Returns 1 with the reason and what to do when the installation would be refused.
+check_registration_token() {
+    if ! command -v curl >/dev/null 2>&1; then
+        log_warn "curl not available - the registration token is not checked before the installation."
+        return 0
+    fi
+    _crt_machine=""
+    _crt_hash="$(machine_id_hash)"
+    if [ -n "$_crt_hash" ]; then
+        _crt_machine=",\"hostname\":\"$(json_escape "$AGENT_NAME")\",\"machineIdHash\":\"$_crt_hash\""
+    fi
+    _crt_answer="$(printf '{"registrationToken":"%s"%s}' "$(json_escape "$REG_TOKEN")" "$_crt_machine" \
+        | curl -s ${CURL_K:-} --max-time 15 -H 'Content-Type: application/json' --data-binary @- -w '\n%{http_code}' \
+            "${SERVER_URL%/}/api/auth/registration-token-check")" || _crt_answer="000"
+    _crt_status="$(printf '%s\n' "$_crt_answer" | tail -n 1)"
+    _crt_code="$(printf '%s\n' "$_crt_answer" | sed -n 's/.*"code":"\([A-Za-z]*\)".*/\1/p' | head -n 1)"
+    case "$_crt_status" in
+        204)
+            log_info "The server accepts this registration token for this machine."
+            return 0 ;;
+        404|405)
+            log_info "This server does not check a token beforehand (older version): it will be checked at the enrollment."
+            return 0 ;;
+    esac
+    case "$_crt_code" in
+        RegistrationTokenUsed)
+            log_error "This registration token was already used: a token installs one agent only."
+            log_error "  Open the \"add an agent\" page again: it makes a new token. Then run its command." ;;
+        RegistrationTokenExpired)
+            log_error "This registration token has expired."
+            log_error "  Open the \"add an agent\" page again: it makes a new token. Then run its command." ;;
+        RegistrationTokenUnknown)
+            log_error "This server does not know this registration token."
+            log_error "  Copy it again in full from the \"add an agent\" page, and check that $SERVER_URL is the server that made it." ;;
+        ServerActiveInAnotherOrganization)
+            log_error "This machine is still an active server of another organization."
+            log_error "  Retire that server, or have an administrator move it, then run this command again. This token stays usable." ;;
+        *)
+            if [ "$_crt_status" = 429 ]; then
+                log_error "Too many installation attempts from this address: wait one minute, then run this command again."
+            else
+                log_error "The server did not confirm this registration token (HTTP ${_crt_status:-none}). Run this command again in a moment."
+            fi ;;
+    esac
+    log_error "Nothing was changed on this machine: an agent already installed keeps running as it was."
+    return 1
+}
+
 # Drives the "Last update" field shown on the agent detail page. Stamped on every fresh
 # install AND every --upgrade so the UI always reflects the most recent binary swap.
 # Format: ISO-8601 UTC ("2026-05-21T14:33:07Z"). Owned by $AGENT_USER (the agent reads it
-# at startup), mode 644 so the marker is readable even if the agent is later moved to a
-# different account. Safe to call when $WORK_DIR doesn't exist yet - we create it.
+# at startup) and written by it, mode 644 so the marker is readable even if the agent is later
+# moved to a different account. Safe to call when $WORK_DIR doesn't exist yet - we create it.
 write_installed_at_marker() {
-    _iat_path="$WORK_DIR/.installed-at"
-    mkdir -p "$WORK_DIR"
-    date -u +"%Y-%m-%dT%H:%M:%SZ" > "$_iat_path"
-    if id "$AGENT_USER" >/dev/null 2>&1; then
-        chown "$AGENT_USER:$AGENT_GROUP" "$_iat_path"
+    if ! id "$AGENT_USER" >/dev/null 2>&1; then
+        log_warn "  User $AGENT_USER missing: install timestamp not recorded."
+        return 0
     fi
-    chmod 644 "$_iat_path"
-    log_info "  Recorded install timestamp: $(cat "$_iat_path")"
+    if [ ! -d "$WORK_DIR" ]; then
+        mkdir -p "$WORK_DIR"
+        chown "$AGENT_USER:$AGENT_GROUP" "$WORK_DIR"
+    fi
+    _iat_now="$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
+    if printf '%s\n' "$_iat_now" | write_as_agent "$WORK_DIR/.installed-at" 644; then
+        log_info "  Recorded install timestamp: $_iat_now"
+    else
+        log_warn "  Could not record the install timestamp in $WORK_DIR/.installed-at (what is there is not a file?)."
+    fi
 }
 
 # Refresh the apt package index exactly once per run. A freshly-imaged box (the blank
@@ -1540,15 +2047,32 @@ ensure_apt_updated() {
     fi
 }
 
+# Whether the package manager already has the package $1.
+package_is_installed() {
+    if command -v dpkg-query >/dev/null 2>&1; then
+        [ "$(dpkg-query -W -f '${db:Status-Status}' "$1" 2>/dev/null)" = installed ]
+    else
+        command -v rpm >/dev/null 2>&1 && rpm -q "$1" >/dev/null 2>&1
+    fi
+}
+
 # Install a system package by name via the detected package manager.
 # Args: $1 = package name. Returns 0 on success, 1 on failure.
 install_package() {
     _ip_pkg="$1"
+    _ip_known=0
+    if package_is_installed "$_ip_pkg"; then _ip_known=1; fi
+    _ip_done=0
     if command -v apt-get >/dev/null 2>&1; then
         ensure_apt_updated
-        apt-get install -y "$_ip_pkg" >/dev/null 2>&1 && log_info "  '$_ip_pkg' installed." && return 0
+        apt-get install -y "$_ip_pkg" >/dev/null 2>&1 && _ip_done=1
     elif command -v yum >/dev/null 2>&1; then
-        yum install -y "$_ip_pkg" >/dev/null 2>&1 && log_info "  '$_ip_pkg' installed." && return 0
+        yum install -y "$_ip_pkg" >/dev/null 2>&1 && _ip_done=1
+    fi
+    if [ "$_ip_done" -eq 1 ]; then
+        log_info "  '$_ip_pkg' installed."
+        [ "$_ip_known" -eq 1 ] || record_added "package $_ip_pkg"
+        return 0
     fi
     log_warn "  Failed to install '$_ip_pkg'."
     return 1
@@ -1612,8 +2136,13 @@ ensure_pipeline_runner_packages() {
         || log_warn "  sshpass unavailable: SSH-based pipeline deployments fail on this host."
     # S-FEAT-BLDX: buildx is the modern (non-legacy) docker build backend. Best-effort: on a box without
     # the plugin, docker build still works via the legacy builder, so a missing plugin never blocks install.
-    ask_install_package "docker-buildx" "docker-buildx-plugin" "used for BuildKit / multi-platform container builds" \
-        || log_warn "  docker-buildx unavailable: docker build falls back to the legacy builder."
+    # It is a plugin of the docker command, not a command of its own, and of no use without Docker (INST-27b).
+    if ! command -v docker >/dev/null 2>&1; then
+        log_info "  Docker is not installed on this server: docker-buildx-plugin is not needed."
+    elif ! docker buildx version >/dev/null 2>&1; then
+        ask_install_package "docker-buildx" "docker-buildx-plugin" "used for BuildKit / multi-platform container builds" \
+            || log_warn "  docker-buildx unavailable: docker build falls back to the legacy builder."
+    fi
     # The .NET SDK the pipelines download runs on this host, and its wasm-tools workload links the
     # frontend with the Node.js bundled in the Emscripten pack. That Node.js needs libatomic.so.1, which
     # a minimal Ubuntu image does not ship: the frontend publish then dies with "error while loading
@@ -1698,12 +2227,14 @@ ensure_icu() {
         # Debian/Ubuntu ship no unversioned 'libicu' runtime package - pick the highest libicuNN.
         _icu_pkg="$(apt-cache --names-only search '^libicu[0-9][0-9]*$' 2>/dev/null | awk '{print $1}' | sort -V | tail -n1)"
         if [ -n "$_icu_pkg" ] && apt-get install -y "$_icu_pkg" >/dev/null 2>&1; then
+            record_added "package $_icu_pkg"
             log_info "  ICU runtime installed ($_icu_pkg)."
             return 0
         fi
     elif command -v yum >/dev/null 2>&1; then
         # RHEL/CentOS/Fedora provide the unversioned 'libicu'.
         if yum install -y libicu >/dev/null 2>&1; then
+            record_added "package libicu"
             log_info "  ICU runtime installed (libicu)."
             return 0
         fi
@@ -1711,6 +2242,32 @@ ensure_icu() {
     log_warn "  Could not install ICU automatically - the agent may FailFast at startup."
     log_warn "  Install it manually (e.g. 'apt-get install libicu74') or publish with InvariantGlobalization."
     return 1
+}
+
+# Grants the agent account $2 (rX, rwX) on everything below $1 and, by default, on what appears there later. The folders
+# are granted after what they hold, deepest first, and one the agent account already owns is left out with its content,
+# so nothing is granted through a name the agent can change. Files with several names are left out too.
+grant_agent_tree() {
+    _gat_list="$(mktemp)" || return 1
+    _gat_status=0
+    # One step at a time: a pipeline would hide a list that is not whole.
+    { find -H "$1" -type d \( -user "$AGENT_USER" -o -perm -o+w \) -prune -o -type f -links 1 -print0 > "$_gat_list" \
+        && xargs -0r setfacl -m "u:$AGENT_USER:$2" -- < "$_gat_list" \
+        && find -H "$1" -type d \( -user "$AGENT_USER" -o -perm -o+w \) -prune -o -type d -print0 > "$_gat_list" \
+        && LC_ALL=C sort -rz -o "$_gat_list" "$_gat_list" \
+        && xargs -0r setfacl -m "u:$AGENT_USER:$2,d:u:$AGENT_USER:$2" -- < "$_gat_list"; } || _gat_status=1
+    rm -f -- "$_gat_list"
+    return "$_gat_status"
+}
+
+# Lowers the agent's write on the Apache sites directories to read while root works on what they hold. The caller, or
+# apply_read_acls at the end, gives it back.
+withdraw_apache_sites_write() {
+    for _was_dir in /etc/apache2/sites-available /etc/apache2/sites-enabled; do
+        [ -d "$_was_dir" ] || continue
+        getfacl -p "$_was_dir" 2>/dev/null | grep -q "^user:$AGENT_USER:.w" || continue
+        setfacl -m "u:$AGENT_USER:rx" "$_was_dir" || return 1
+    done
 }
 
 # Grant the agent READ-ONLY access to a config tree via POSIX ACL - no sudo, no
@@ -1725,6 +2282,12 @@ grant_read_acl() {
     for _gra_dir in "$@"; do
         [ -d "$_gra_dir" ] || continue
         log_info "  Granting $AGENT_USER read access to $_gra_dir (${_gra_label})..."
+        # What the agent account put there itself (a folder in the Apache sites) is never walked by root.
+        if [ -n "$(find -H "$_gra_dir" \( -type d \( -user "$AGENT_USER" -o -perm -o+w \) -o -type f -links +1 \) -print -quit)" ]; then
+            grant_agent_tree "$_gra_dir" rX \
+                || log_warn "  setfacl failed on $_gra_dir (non-fatal)"
+            continue
+        fi
         # rX = read + dir-traverse only; default ACL so new files inherit it.
         setfacl -R  -m "u:$AGENT_USER:rX" "$_gra_dir" 2>/dev/null \
             || log_warn "  setfacl failed on $_gra_dir (non-fatal)"
@@ -1748,13 +2311,46 @@ revoke_agent_acl() {
         [ -e "$_raa_path" ] || continue
         getfacl -p "$_raa_path" 2>/dev/null | grep -q "user:$AGENT_USER:" || continue
         log_info "  Removing $AGENT_USER ACL entries from $_raa_path (${_raa_label})..."
+        _raa_bare="$(mktemp)"
+        only_agent_acls "$_raa_path" > "$_raa_bare"
         setfacl -R -x "u:$AGENT_USER" "$_raa_path" 2>/dev/null \
             || log_warn "  setfacl could not remove the $AGENT_USER entries on $_raa_path"
         if [ -d "$_raa_path" ]; then
             setfacl -R -d -x "u:$AGENT_USER" "$_raa_path" 2>/dev/null \
                 || log_warn "  setfacl could not remove the $AGENT_USER default entries on $_raa_path"
         fi
+        clear_bare_acls "$_raa_path" "$_raa_bare"
+        rm -f "$_raa_bare"
     done
+}
+
+# setfacl adds a mask to each path it names a user on, and to each folder default entries that then take the place of the
+# umask for what is created there. Removing the user leaves both. Lists the paths below $1 whose only named entries are the
+# agent's: without it their ACL says nothing more than their mode. A name getfacl has to escape is left out, and keeps them.
+only_agent_acls() {
+    getfacl -Rps "$1" 2>/dev/null | awk -v agent="user:$AGENT_USER:" '
+        function flush() { if (path != "" && ours && !others && index(path, "\\") == 0) print path }
+        /^# file: / { flush(); path = substr($0, 9); ours = 0; others = 0; next }
+        /^#/ || /^$/ { next }
+        {
+            entry = $0; sub(/^default:/, "", entry)
+            if (index(entry, agent) == 1) ours = 1
+            else if (entry ~ /^(user|group):[^:]/) others = 1
+        }
+        END { flush() }' | LC_ALL=C sort
+}
+
+# Turns the paths of the list $2 back into plain modes, once the agent's entries below $1 are gone. Only what the agent
+# account can no longer replace: nothing it owns, and no file with several names.
+clear_bare_acls() {
+    [ -s "$2" ] || return 0
+    _cba_newline='
+'
+    find -H "$1" -name "*$_cba_newline*" -prune -o -type d \( -user "$AGENT_USER" -o -perm -o+w \) -prune \
+        -o \( -type d -o -type f -links 1 \) ! -user "$AGENT_USER" -print | LC_ALL=C sort > "$2.safe"
+    LC_ALL=C comm -12 "$2" "$2.safe" | xargs -r -d '\n' setfacl -b -- \
+        || log_warn "  setfacl could not clear what the $AGENT_USER entries left on $1"
+    rm -f "$2.safe"
 }
 
 # Every ACL the installer may have granted to the agent user, taken back before --purge deletes the
@@ -1823,11 +2419,11 @@ revoke_apache_manage() {
         rm -f "$APACHE_STICKY_MARKER_FILE"
     fi
     for _ram_vhost in /etc/apache2/sites-available/*.conf; do
-        [ -f "$_ram_vhost" ] || continue
+        is_plain_file "$_ram_vhost" || continue
         head -n 1 "$_ram_vhost" | grep -Fq '# Managed by Aetheus' || continue
         if [ "$(stat -c %U "$_ram_vhost" 2>/dev/null)" = "$AGENT_USER" ]; then
             log_info "  Giving $_ram_vhost back to root:root..."
-            chown root:root "$_ram_vhost"
+            chown -h root:root "$_ram_vhost"
         fi
         _ram_link="/etc/apache2/sites-enabled/$(basename "$_ram_vhost")"
         if [ -L "$_ram_link" ] && [ "$(stat -c %U "$_ram_link" 2>/dev/null)" = "$AGENT_USER" ]; then
@@ -1837,7 +2433,9 @@ revoke_apache_manage() {
 }
 
 apply_read_acls() {
-    if [ "$ENABLE_APACHE" -eq 1 ]; then
+    if [ "$ENABLE_APACHE" -eq 1 ] && ! withdraw_apache_sites_write; then
+        log_warn "  setfacl could not lower the $AGENT_USER write on the Apache sites: its read access is left as it was."
+    elif [ "$ENABLE_APACHE" -eq 1 ]; then
         grant_read_acl "Apache introspection" /etc/apache2 /etc/httpd
         # R-19: the log tab tails error.log/access.log, which Debian keeps in a root:adm 0750 directory
         # (0640 files) and RHEL in a root 0700 one. The same read-only ACL (r on the files, traverse+list
@@ -1969,28 +2567,74 @@ derive_existing_posture() {
     fi
 }
 
-# Clear only agent state during reinstallation and preserve the deployment tree so delivered
-# applications retain their releases and secrets; keep the work directory for idempotent ownership
-# setup. See docs/retrospectives/RET-001-erreurs-pipelines-aetheus.md.
-# The projects directory holds the state of the blue-green deployments (live colour, transaction
-# journal, lock: STATE_DIR=$WORK_DIR/projects/<slug>-<environment>, R-97): wiping it would make the
-# next deployment forget which colour is live, so it stays too.
+# Names, through the log function $1 and after the word $2, the data in WORK_DIR that is not the agent's own.
+report_application_data() {
+    while IFS='|' read -r _rad_name _rad_what; do
+        if [ -e "$WORK_DIR/$_rad_name" ] || [ -L "$WORK_DIR/$_rad_name" ]; then
+            "$1" "  $2 $WORK_DIR/$_rad_name ($_rad_what)."
+        fi
+    done <<'DATA'
+backups|backup archives
+.deployments|deployed applications and the data they share with their containers
+docker-compose|Compose stacks started from Aetheus, with the files beside them
+deploy|releases and secrets of deployed applications
+projects|state of the projects' deployments
+DATA
+}
+
+# Removes, before a reinstall, the states of the previous agent. WORK_DIR is also the HOME of the agent account: backups
+# (BackupConstants.BaseDir), the data of delivered applications (~/.deployments, docker-compose/, deploy/, projects/) and
+# whatever a pipeline put there live beside them. So this is a closed list, each entry with the code that writes it again,
+# and everything it does not name stays. A new state of the agent is added here only when a reinstall must not find it.
+# Two known states are left on purpose: w/, the run workspaces, which RunWorkspaceReaper sweeps when the agent starts, and
+# .agent-last-reboot.json (RebootOccurrenceJournal), which stops a planned reboot from being run twice.
+# It runs with the agent account's rights: a file another account wrote below, a container's, stays and is reported, and
+# rm removes a link, never what it points to.
 purge_agent_work_dir() {
     [ -d "$WORK_DIR" ] || return 0
     [ -n "$(ls -A "$WORK_DIR" 2>/dev/null)" ] || return 0
-    log_info "  Purging agent state from the work dir ($WORK_DIR)..."
-    for _entry in "${WORK_DIR:?}"/* "${WORK_DIR:?}"/.[!.]* "${WORK_DIR:?}"/..?*; do
+    log_info "  Removing the previous agent's own states from $WORK_DIR..."
+    # In order: enrolment (EnrollmentService), its encryption keys (LinuxCredentialProtector), install date
+    # (write_installed_at_marker), exits (AgentExitJournal), interrupted maintenance (DockerStorageMaintenanceService),
+    # updates (AgentSelfUpdateOperationExecutor, AgentUpdateRecoveryState, agent-posture-upgrade), reports not sent under
+    # the former enrolment (DeploymentBuildRefusalOutbox), then what interrupted steps left (ContainerRunExecutor,
+    # ScannerOperationExecutor, AiRunOperationExecutor).
+    for _entry in \
+        "$WORK_DIR/.credentials" "$WORK_DIR"/.credentials.corrupt-* "$WORK_DIR/.enrollment-state" \
+        "$WORK_DIR/keys" \
+        "$WORK_DIR/.installed-at" \
+        "$WORK_DIR/.agent-running.json" "$WORK_DIR/.agent-last-exit.json" \
+        "$WORK_DIR/.docker-maintenance-pending" \
+        "$WORK_DIR/.agent-update" "$WORK_DIR/.agent-update-pending" "$WORK_DIR"/.agent-posture-upgrade-* \
+        "$WORK_DIR/outbox" \
+        "$WORK_DIR/cw" "$WORK_DIR/container-state" "$WORK_DIR/scans" "$WORK_DIR/ai-temp"; do
         [ -e "$_entry" ] || [ -L "$_entry" ] || continue
-        if [ "$_entry" = "$DEPLOY_BASE_DIR" ]; then
-            log_info "  Keeping the deployment tree ($DEPLOY_BASE_DIR)."
-            continue
-        fi
-        if [ "$_entry" = "$WORK_DIR/projects" ]; then
-            log_info "  Keeping the project state directories ($WORK_DIR/projects)."
-            continue
-        fi
-        rm -rf "$_entry" || log_warn "  Could not remove $_entry; remove it by hand."
+        as_agent rm -rf -- "$_entry" || log_warn "  Could not remove all of $_entry (see above); remove it by hand."
     done
+    # preserve_production_environment has just copied this one out, or found the same content there. Left behind, it would
+    # stop a later reinstall as a conflict once the secrets have changed.
+    if [ -f "$LEGACY_PRODUCTION_ENV_FILE" ] && [ ! -L "${LEGACY_PRODUCTION_ENV_FILE%/*}" ]; then
+        as_agent rm -f -- "$LEGACY_PRODUCTION_ENV_FILE" || log_warn "  Could not remove $LEGACY_PRODUCTION_ENV_FILE; remove it by hand."
+    fi
+    report_application_data log_info "Keeping"
+    log_info "  Keeping everything else in $WORK_DIR that is not a state of the agent."
+}
+
+# Removes, in a reinstall, the key files the agents from before $WORK_DIR/keys left in INSTALL_DIR: the new agent would take
+# them for its own (LinuxCredentialProtector, MigrateLegacyMaterial). They are worth something only with the credentials
+# they protect, so they stay as long as purge_agent_work_dir could not erase those. An update never comes here: there the
+# agent still needs them.
+purge_former_agent_keys() {
+    # Never through a link: without the agent account, root runs the command itself.
+    [ -d "$INSTALL_DIR/data/keys" ] && [ ! -L "$INSTALL_DIR/data" ] || return 0
+    for _pfk_entry in "$WORK_DIR/.credentials" "$WORK_DIR"/.credentials.corrupt-*; do
+        if [ -e "$_pfk_entry" ] || [ -L "$_pfk_entry" ]; then
+            log_warn "  $_pfk_entry is still there: keeping $INSTALL_DIR/data/keys, which may protect it."
+            return 0
+        fi
+    done
+    log_info "  Removing the previous agent's keys from $INSTALL_DIR/data/keys..."
+    as_agent rm -rf -- "$INSTALL_DIR/data/keys" || log_warn "  Could not remove all of $INSTALL_DIR/data/keys (see above); remove it by hand."
 }
 
 # Excludes the agent from needrestart's automatic restarts (apt, unattended-upgrades). Written even when
@@ -1998,7 +2642,7 @@ purge_agent_work_dir() {
 # unread Perl drop-in is harmless. Rendered to a temporary file then moved, so a rerun is idempotent.
 write_needrestart_exclusion() {
     log_info "Excluding the agent from needrestart automatic restarts..."
-    mkdir -p "$NEEDRESTART_CONF_DIR"
+    make_host_folder "$NEEDRESTART_CONF_DIR"
     render_host_config agent/needrestart-aetheus-agent.conf "$NEEDRESTART_CONF_FILE.tmp.$$"
     chown root:root "$NEEDRESTART_CONF_FILE.tmp.$$"
     chmod 644 "$NEEDRESTART_CONF_FILE.tmp.$$"
@@ -2130,8 +2774,22 @@ write_apache_manage_sudoers() {
     # default ACL: it would make unrelated future vhosts agent-writable. Sticky-bit protection
     # prevents the agent from unlinking/replacing root-owned shared-host entries. On upgrade, take
     # ownership only of files carrying the explicit Aetheus marker so existing managed vhosts stay
-    # editable without widening access to unrelated sites.
+    # editable without widening access to unrelated sites. The agent's write is withdrawn while root
+    # looks at the files, so none can become a link in between, then granted.
     if command -v setfacl >/dev/null 2>&1; then
+        if withdraw_apache_sites_write; then
+            for f in /etc/apache2/sites-available/*.conf; do
+                is_plain_file "$f" || continue
+                if head -n 1 "$f" | grep -Fq '# Managed by Aetheus'; then
+                    chmod u+rw "$f"
+                    chown -h "$AGENT_USER:$AGENT_GROUP" "$f"
+                    enabled="/etc/apache2/sites-enabled/$(basename "$f")"
+                    [ -L "$enabled" ] && chown -h "$AGENT_USER:$AGENT_GROUP" "$enabled"
+                fi
+            done
+        else
+            log_warn "  setfacl failed on the Apache sites directories: the owner of the managed vhosts is not checked."
+        fi
         for d in /etc/apache2/sites-available /etc/apache2/sites-enabled; do
             if [ -d "$d" ]; then
                 setfacl -m "u:$AGENT_USER:rwx" "$d" \
@@ -2145,15 +2803,6 @@ write_apache_manage_sudoers() {
                 log_info "  Sticky directory ACL on $d granted to $AGENT_USER."
             fi
         done
-        for f in /etc/apache2/sites-available/*.conf; do
-            [ -f "$f" ] || continue
-            if head -n 1 "$f" | grep -Fq '# Managed by Aetheus'; then
-                chown "$AGENT_USER:$AGENT_GROUP" "$f"
-                chmod u+rw "$f"
-                enabled="/etc/apache2/sites-enabled/$(basename "$f")"
-                [ -L "$enabled" ] && chown -h "$AGENT_USER:$AGENT_GROUP" "$enabled"
-            fi
-        done
     else
         log_warn "  setfacl not available - cannot set write ACL on Apache sites dirs."
     fi
@@ -2163,9 +2812,15 @@ write_apache_manage_sudoers() {
     # WebSocket upgrade (rewrite, proxy_wstunnel) and keep access_token out of the access log
     # (setenvif). a2enmod is idempotent; enable them at install time (configtest later confirms).
     if command -v a2enmod >/dev/null 2>&1; then
+        _wam_before=" $(ls /etc/apache2/mods-enabled 2>/dev/null | tr '\n' ' ')"
         a2enmod proxy proxy_http headers rewrite proxy_wstunnel setenvif >/dev/null 2>&1 \
             && log_info "  Enabled Apache modules: proxy, proxy_http, headers, rewrite, proxy_wstunnel, setenvif." \
             || log_warn "  Could not enable Apache proxy modules (a2enmod) - reverse proxy may need them."
+        for _wam_load in /etc/apache2/mods-enabled/*.load; do
+            [ -L "$_wam_load" ] || continue
+            _wam_name="${_wam_load##*/}"
+            case "$_wam_before" in *" $_wam_name "*) ;; *) record_added "apache-module ${_wam_name%.load}" ;; esac
+        done
     fi
 }
 
@@ -2176,21 +2831,9 @@ write_apache_manage_sudoers() {
 # Domains/email arrive via env (env_keep), never on the argv list.
 write_certbot_manage() {
     log_info "Configuring certbot management: root-owned production ACME/local TLS helper + sudoers..."
+    warn_refused_acme_webroot
     ensure_helper_dir
-
-    # Substitute only the host's ACME_WEBROOT and reject unresolved placeholders; require_web_root
-    # bounds it to a direct child of /var/www. See
-    # docs/retrospectives/RET-001-erreurs-pipelines-aetheus.md.
-    render_host_config certbot/aetheus-certbot-issue "$CERTBOT_ISSUE_HELPER_PATH"
-    chown root:root "$CERTBOT_ISSUE_HELPER_PATH"
-    chmod 755 "$CERTBOT_ISSUE_HELPER_PATH"
-
-    # Lifecycle helper: renew/delete/revoke a named lineage (or renew all). The cert name is the only
-    # variable and is re-validated here against the SAME shape the backend/agent enforce, so a fixed
-    # certbot verb runs argv-exact - certbot stays GTFOBins-forbidden as a free-form sudo target.
-    render_host_config certbot/aetheus-certbot-manage "$CERTBOT_MANAGE_HELPER_PATH"
-    chown root:root "$CERTBOT_MANAGE_HELPER_PATH"
-    chmod 755 "$CERTBOT_MANAGE_HELPER_PATH"
+    write_certbot_helpers
 
     render_host_config certbot/sudoers.d/aetheus-certbot "$CERTBOT_MANAGE_SUDOERS_FILE"
     chmod 440 "$CERTBOT_MANAGE_SUDOERS_FILE"
@@ -2202,27 +2845,41 @@ write_certbot_manage() {
     write_certbot_conventions
 }
 
-# Use the same ACME web root for automated and manual certificate renewal. See
-# docs/retrospectives/RET-001-erreurs-pipelines-aetheus.md.
-write_certbot_conventions() {
-    _cc_webroot="${ACME_WEBROOT_OVERRIDE:-/var/www/aetheus-acme}"
-    mkdir -p "$(dirname "$CERTBOT_CLI_INI")" "$(dirname "$CERTBOT_APACHE_DEPLOY_HOOK")" "$CERTBOT_STATE_DIR"
-    chmod 755 "$CERTBOT_STATE_DIR"
+# The value $1 as one word of a shell script, whatever it holds.
+sh_quote() {
+    printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"
+}
 
-    # cli.ini: only the marked block is ours; anything the operator wrote outside it is kept.
-    [ -f "$CERTBOT_CLI_INI" ] || : > "$CERTBOT_CLI_INI"
-    sed -i '/^# BEGIN aetheus-managed$/,/^# END aetheus-managed$/d' "$CERTBOT_CLI_INI"
-    if grep -Eq '^[[:space:]]*(authenticator|webroot-path|webroot_path|apache|standalone)[[:space:]]*(=|$)' "$CERTBOT_CLI_INI"; then
-        log_warn "  $CERTBOT_CLI_INI sets its own authenticator or web root outside the Aetheus block - review it."
-    fi
-    printf '%s\n' \
-        '# BEGIN aetheus-managed' \
-        '# Written by the Aetheus agent installer: a certificate requested without options renews' \
-        '# through the Aetheus ACME web root, never through the Apache plugin.' \
-        'authenticator = webroot' \
-        "webroot-path = $_cc_webroot" \
-        '# END aetheus-managed' >> "$CERTBOT_CLI_INI"
-    chmod 644 "$CERTBOT_CLI_INI"
+# Says once that the ACME web root found on this server is not the one used from now on.
+warn_refused_acme_webroot() {
+    [ -n "$ACME_WEBROOT_REFUSED" ] || return 0
+    log_warn "  The ACME web root is now $ACME_WEBROOT: the one this server used is refused, $ACME_WEBROOT_REFUSED. Only a direct child of /var/www is accepted, its name made of the characters A-Z a-z 0-9 . _ - only. The certificates of the agent move to the new one when Apache serves it and their renewal test passes; the others keep theirs. Check them with: certbot renew --dry-run"
+    ACME_WEBROOT_REFUSED=""
+}
+
+write_certbot_helpers() {
+    # Substitute only the host's ACME_WEBROOT and reject unresolved placeholders; require_web_root
+    # bounds it to a direct child of /var/www. See
+    # docs/retrospectives/RET-001-erreurs-pipelines-aetheus.md.
+    ACME_WEBROOT_QUOTED="$(sh_quote "$ACME_WEBROOT")"
+    render_host_config certbot/aetheus-certbot-issue "$CERTBOT_ISSUE_HELPER_PATH"
+    chown root:root "$CERTBOT_ISSUE_HELPER_PATH"
+    chmod 755 "$CERTBOT_ISSUE_HELPER_PATH"
+
+    # Lifecycle helper: renew/delete/revoke a named lineage (or renew all). The cert name is the only
+    # variable and is re-validated here against the SAME shape the backend/agent enforce, so a fixed
+    # certbot verb runs argv-exact - certbot stays GTFOBins-forbidden as a free-form sudo target.
+    render_host_config certbot/aetheus-certbot-manage "$CERTBOT_MANAGE_HELPER_PATH"
+    chown root:root "$CERTBOT_MANAGE_HELPER_PATH"
+    chmod 755 "$CERTBOT_MANAGE_HELPER_PATH"
+}
+
+# What the certificates the agent issues need to renew, and nothing about the others.
+write_certbot_conventions() {
+    make_host_folder "$(dirname "$CERTBOT_CLI_INI")" "$(dirname "$CERTBOT_APACHE_DEPLOY_HOOK")" "$ACME_WEBROOT"
+    # Before the block of an older installer goes: it may be the only place that names a former web root.
+    record_acme_webroots
+    remove_certbot_cli_block
 
     # Webroot renewals do not touch Apache, so nothing reloads it: without this hook a renewed
     # certificate is only served after the next restart.
@@ -2236,13 +2893,79 @@ write_certbot_conventions() {
     systemctl enable --now "$CERTBOT_RENEWAL_CHECK_UNIT.timer" >/dev/null 2>&1 \
         || log_warn "  Could not enable $CERTBOT_RENEWAL_CHECK_UNIT.timer."
 
-    # Bring lineages issued before the convention (Apache plugin, old web root) onto it now.
+    # The agent's own certificates follow its web root when --acme-webroot moves it. Every other one keeps its method: only the
+    # "Normalize" action of the Certbot section, which asks first, converts those.
     if command -v certbot >/dev/null 2>&1; then
-        if "$CERTBOT_MANAGE_HELPER_PATH" normalize; then
-            log_info "  Certbot lineages follow the Aetheus web root convention."
-        else
-            log_warn "  Some certbot lineages could not be normalized - see the output above and the Certbot section."
+        if ! "$CERTBOT_MANAGE_HELPER_PATH" normalize-own; then
+            log_warn "  Some certificates of the agent could not be moved to $ACME_WEBROOT - see the output above and the Certbot section."
+            # What Apache serves is what renews: a move that failed is given up whole, for the next certificates too.
+            _wcc_served="$(acme_alias_root)"
+            if [ -z "$_wcc_served" ] || [ "$_wcc_served" = "$ACME_WEBROOT" ]; then
+                :
+            elif ! ( require_web_root "$_wcc_served" ) >/dev/null 2>&1; then
+                log_warn "  Apache still serves $_wcc_served, which this installer refuses as a web root: the certificates that use it go on renewing, until the agent issues its next certificate, which makes Apache serve $ACME_WEBROOT instead. Run this update again before that."
+            else
+                log_warn "  The ACME web root stays $_wcc_served."
+                ACME_WEBROOT="$_wcc_served"
+                ACME_WEBROOT_OVERRIDE="$_wcc_served"
+                write_certbot_helpers
+                record_acme_webroots
+            fi
         fi
+        _wcc_roots="$(mktemp)"
+        known_acme_webroots > "$_wcc_roots"
+        report_acme_certificates "$_wcc_roots"
+        rm -f "$_wcc_roots"
+    fi
+}
+
+# Records the ACME web roots of this server, the one in use first.
+record_acme_webroots() {
+    mkdir -p "$CERTBOT_STATE_DIR"
+    chmod 755 "$CERTBOT_STATE_DIR"
+    { printf '%s\n' "$ACME_WEBROOT"; known_acme_webroots; } | awk '!seen[$0]++' > "$CERTBOT_WEBROOTS_FILE.new"
+    chmod 644 "$CERTBOT_WEBROOTS_FILE.new"
+    mv -f "$CERTBOT_WEBROOTS_FILE.new" "$CERTBOT_WEBROOTS_FILE"
+}
+
+# The ACME web roots this server has had, one per line: the recorded ones, the one Apache serves, the one an older installer
+# wrote in its cli.ini block, the default one, and the first one of all, in the agent's work dir.
+known_acme_webroots() {
+    {
+        if [ -f "$CERTBOT_WEBROOTS_FILE" ]; then cat "$CERTBOT_WEBROOTS_FILE"; fi
+        acme_alias_root
+        if [ -f "$CERTBOT_CLI_INI" ]; then read_cli_block roots; fi
+        printf '%s\n' "$ACME_WEBROOT" /var/www/aetheus-acme "$WORK_DIR/acme-webroot"
+    } | awk '/^\//' | LC_ALL=C sort -u
+}
+
+# Takes the block older installers wrote in cli.ini out of it (INST-27d). What the administrator wrote stays, the file too when it
+# is a link; a file that held nothing else goes. Lines that cannot be told from the administrator's are left, and said.
+remove_certbot_cli_block() {
+    [ -e "$CERTBOT_CLI_INI" ] || return 0
+    _rcb_marks='aetheus-managed|Written by the Aetheus agent installer'
+    _rcb_found=0
+    grep -Eq "$_rcb_marks" "$CERTBOT_CLI_INI" || _rcb_found=$?
+    [ "$_rcb_found" -ne 1 ] || return 0
+    _rcb_file="$(readlink -f "$CERTBOT_CLI_INI")"
+    _rcb_new="$_rcb_file.aetheus-new"
+    if [ "$_rcb_found" -ne 0 ] || ! cp -p "$_rcb_file" "$_rcb_new" || ! read_cli_block strip > "$_rcb_new"; then
+        rm -f "$_rcb_new"
+        log_warn "  $CERTBOT_CLI_INI could not be read or rewritten: left as it is. If it holds a '# BEGIN aetheus-managed' block, remove that block by hand: it applies to every certificate of this server."
+        return 0
+    fi
+    if cmp -s "$_rcb_new" "$_rcb_file"; then
+        rm -f "$_rcb_new"
+    else
+        if [ -s "$_rcb_new" ] || [ -L "$CERTBOT_CLI_INI" ]; then
+            mv -f "$_rcb_new" "$_rcb_file"
+        else
+            rm -f "$_rcb_new" "$_rcb_file"
+        fi
+        log_info "  Removed the Aetheus block of $CERTBOT_CLI_INI: it applied to every certificate of this server."
+    fi
+    if [ -f "$CERTBOT_CLI_INI" ] && grep -Eq "$_rcb_marks" "$CERTBOT_CLI_INI"; then
+        log_warn "  $CERTBOT_CLI_INI still holds lines of an older Aetheus installer, mixed with others in a way that does not tell whose they are: left as they are. Remove by hand its 'aetheus-managed' lines, and the 'authenticator' and 'webroot-path' lines you did not write."
     fi
 }
 
@@ -2250,9 +2973,173 @@ remove_certbot_conventions() {
     if [ -f "/etc/systemd/system/$CERTBOT_RENEWAL_CHECK_UNIT.timer" ]; then
         systemctl disable --now "$CERTBOT_RENEWAL_CHECK_UNIT.timer" >/dev/null
     fi
-    rm -f "/etc/systemd/system/$CERTBOT_RENEWAL_CHECK_UNIT.service" "/etc/systemd/system/$CERTBOT_RENEWAL_CHECK_UNIT.timer"
+    rm -f "/etc/systemd/system/$CERTBOT_RENEWAL_CHECK_UNIT.service" "/etc/systemd/system/$CERTBOT_RENEWAL_CHECK_UNIT.timer" \
+        "/var/lib/systemd/timers/stamp-$CERTBOT_RENEWAL_CHECK_UNIT.timer"
     systemctl daemon-reload
-    # cli.ini and the deploy hook stay: they keep manual renewals working without the agent.
+    # The block may be the only place that names the web root of the certificates that stay.
+    if [ -d "$CERTBOT_STATE_DIR" ] || { [ -f "$CERTBOT_CLI_INI" ] && [ -n "$(read_cli_block roots)" ]; }; then
+        record_acme_webroots
+    fi
+    remove_certbot_cli_block
+    # The deploy hook and the web root stay while the agent does: its certificates still renew through them. --purge
+    # decides for them (purge_certbot_traces).
+}
+
+# The names of the certificates that renew through the web root $1, one per line.
+certificates_of_webroot() {
+    for _cow_conf in "$CERTBOT_RENEWAL_DIR"/*.conf; do
+        [ -f "$_cow_conf" ] || continue
+        if awk -v root="$1" '
+            /^[[:space:]]*\[\[webroot_map\]\]/ { in_map = 1; next }
+            /^[[:space:]]*\[/ { in_map = 0; next }
+            {
+                at = index($0, "="); if (at == 0) next
+                key = substr($0, 1, at - 1); value = substr($0, at + 1)
+                gsub(/[[:space:]]/, "", key); gsub(/^[[:space:]]+|[[:space:]]+$/, "", value)
+                if (key == "authenticator" && value == "webroot") method = 1
+                if (key != "webroot_path" && !in_map) next
+                n = split(value, paths, /[[:space:]]*,[[:space:]]*/)
+                for (i = 1; i <= n; i++) if (paths[i] == root) uses = 1
+            }
+            END { exit !(method && uses) }' "$_cow_conf"; then
+            basename "$_cow_conf" .conf
+        fi
+    done
+}
+
+# Says how the certificates of the ACME web roots listed in the file $1 renew, from what is on the disk now: their own renewal
+# file, the web root, what Apache serves, and cli.ini, which certbot puts above every renewal file.
+report_acme_certificates() {
+    _rac_served=""
+    if [ -L "$ACME_APACHE_LINK" ]; then _rac_served="$(acme_alias_root)"; fi
+    _rac_imposed=""
+    if [ -f "$CERTBOT_CLI_INI" ]; then
+        _rac_imposed="$(awk '{ sub(/\r$/, "") } /^[ \t]*(authenticator|webroot|webroot[-_](path|map)|apache|nginx|standalone|manual)[ \t]*([=: ]|$)/ { printf "%s%s", sep, $0; sep = "; " }' "$CERTBOT_CLI_INI")"
+    fi
+    while IFS= read -r _rac_root; do
+        _rac_names="$(certificates_of_webroot "$_rac_root" | tr '\n' ' ')"
+        _rac_names="${_rac_names% }"
+        [ -n "$_rac_names" ] || continue
+        if [ ! -d "$_rac_root" ]; then
+            log_warn "  These certificates cannot renew, their web root $_rac_root does not exist: $_rac_names. Create it, or issue them again."
+        elif [ -d /etc/apache2 ] && ! command -v apache2ctl >/dev/null 2>&1; then
+            # The folder alone, which the unit of the agent needs, is not an Apache.
+            log_warn "  These certificates renew through $_rac_root: $_rac_names. Apache is not installed here, and Aetheus sets up no other web server for them: they renew only if one of your sites (nginx, for example) serves that folder; check with: certbot renew --dry-run"
+        elif [ -d /etc/apache2 ] && [ "$_rac_served" != "$_rac_root" ]; then
+            log_warn "  These certificates renew through $_rac_root, which the Aetheus setting of Apache does not serve: $_rac_names. They renew only if one of your sites serves it; check with: certbot renew --dry-run"
+        elif [ -z "$_rac_imposed" ]; then
+            log_info "  These certificates renew through $_rac_root: $_rac_names."
+        fi
+    done < "$1"
+    if [ -n "$_rac_imposed" ]; then
+        log_warn "  $CERTBOT_CLI_INI sets a renewal method that certbot applies to every certificate of this server, whatever its own: $_rac_imposed. Check them with: certbot renew --dry-run"
+    fi
+}
+
+# --purge: what certificate management wrote on this server. A certificate that renews through an Aetheus web root keeps what
+# its renewal needs (the folder, the Apache setting that serves it, the reload after a renewal), and the output says so: its
+# method is in its own renewal file, so it goes on renewing without the agent. Runs once the agent's write access on the Apache
+# sites is taken back.
+purge_certbot_traces() {
+    _pct_roots="$(mktemp)"
+    known_acme_webroots > "$_pct_roots"
+    remove_certbot_conventions
+    _pct_needed=0
+    while IFS= read -r _pct_root; do
+        _pct_names="$(certificates_of_webroot "$_pct_root" | tr '\n' ' ')"
+        [ -n "$_pct_names" ] || continue
+        case "$_pct_root" in
+            "$WORK_DIR"/*) log_warn "  These certificates renew through $_pct_root, which this uninstall erases: ${_pct_names% }. Issue them again before they expire." ;;
+            *)
+                _pct_needed=1
+                # A recorded folder is kept, and said, with the others of the record.
+                folder_is_recorded "$_pct_root" || remove_folder_if_empty "$_pct_root" ;;
+        esac
+    done < "$_pct_roots"
+
+    if [ "$_pct_needed" -eq 1 ]; then
+        for _pct_path in "$ACME_APACHE_CONF" "$CERTBOT_APACHE_DEPLOY_HOOK"; do
+            [ ! -f "$_pct_path" ] || log_warn "  Kept, for the same certificates: $_pct_path"
+        done
+        awk -v erased="$WORK_DIR/" 'index($0, erased) != 1' "$_pct_roots" > "$_pct_roots.kept"
+        report_acme_certificates "$_pct_roots.kept"
+        rm -f "$_pct_roots.kept"
+        log_warn "  Once these certificates are deleted, or renew another way, what is kept for them can be removed by hand."
+    else
+        rm -f "$CERTBOT_APACHE_DEPLOY_HOOK"
+        remove_acme_apache_settings
+        while IFS= read -r _pct_root; do
+            # A web root that was there before the agent is not its to remove.
+            [ "$_pct_root" = /var/www/aetheus-acme ] || folder_is_recorded "$_pct_root" || continue
+            for _pct_path in "$_pct_root/.well-known/acme-challenge" "$_pct_root/.well-known" "$_pct_root"; do
+                remove_folder_if_empty "$_pct_path"
+            done
+        done < "$_pct_roots"
+    fi
+    rm -f "$_pct_roots"
+
+    if [ -d "$CERTBOT_STATE_DIR" ]; then
+        rm -f "$CERTBOT_WEBROOTS_FILE" "$CERTBOT_WEBROOTS_FILE.new" "$CERTBOT_STATE_DIR/acme-proxy-rules" \
+            "$CERTBOT_STATE_DIR/renewal-check" "$CERTBOT_STATE_DIR/renewal-check.tmp"
+        rm -rf "${CERTBOT_STATE_DIR:?}/vhost-originals"
+        remove_folder_if_empty "$CERTBOT_STATE_DIR"
+    fi
+}
+
+# Takes back the Apache settings of the certificate helpers: the alias that served the challenges, and the condition put ahead
+# of the proxying rules of the sites (a comment line and the RewriteCond below it). Apache is tested before it is reloaded, and
+# every file is put back when it refuses.
+remove_acme_apache_settings() {
+    [ -d /etc/apache2 ] || return 0
+    _raa_saved="$(mktemp -d)"
+    # grep exit 1 = no site holds the condition; above, something under /etc/apache2 could not be read.
+    grep -rlF --exclude="${ACME_APACHE_CONF##*/}" '# aetheus-acme-webroot: keeps the ACME challenge' /etc/apache2 > "$_raa_saved/found" || [ $? -eq 1 ] \
+        || log_warn "  Part of /etc/apache2 could not be read: a site there may keep the '# aetheus-acme-webroot' line and the RewriteCond below it, which are harmless."
+    while IFS= read -r _raa_site; do
+        if is_plain_file "$_raa_site"; then printf '%s\n' "$_raa_site"; fi
+    done < "$_raa_saved/found" > "$_raa_saved/sites"
+    _raa_count=0
+    while IFS= read -r _raa_site; do
+        _raa_count=$((_raa_count + 1))
+        cp -p "$_raa_site" "$_raa_saved/$_raa_count"
+        awk '/^[ \t]*# aetheus-acme-webroot: keeps the ACME challenge/ { marked = 1; next }
+             marked && /^[ \t]*RewriteCond .*acme-challenge/ { marked = 0; next }
+             { marked = 0; print }' "$_raa_saved/$_raa_count" > "$_raa_saved/new"
+        cp "$_raa_saved/new" "$_raa_site"
+    done < "$_raa_saved/sites"
+    _raa_alias=0
+    if [ -f "$ACME_APACHE_CONF" ]; then
+        _raa_alias=1
+        cp -p "$ACME_APACHE_CONF" "$_raa_saved/alias"
+        _raa_link=0
+        if [ -L "$ACME_APACHE_LINK" ]; then _raa_link=1; fi
+        rm -f "$ACME_APACHE_LINK" "$ACME_APACHE_CONF"
+    fi
+    if [ "$_raa_count" -gt 0 ] || [ "$_raa_alias" -eq 1 ]; then
+        if command -v apache2ctl >/dev/null 2>&1 && ! apache2ctl configtest >/dev/null 2>&1; then
+            _raa_count=0
+            while IFS= read -r _raa_site; do
+                _raa_count=$((_raa_count + 1))
+                cp "$_raa_saved/$_raa_count" "$_raa_site"
+            done < "$_raa_saved/sites"
+            if [ "$_raa_alias" -eq 1 ]; then
+                cp -p "$_raa_saved/alias" "$ACME_APACHE_CONF"
+                [ "$_raa_link" -eq 0 ] || ln -s ../conf-available/aetheus-acme-webroot.conf "$ACME_APACHE_LINK"
+            fi
+            log_warn "  Apache refuses its configuration without the ACME settings of Aetheus: kept (run apache2ctl configtest)."
+        else
+            log_info "  Removed the ACME settings of Aetheus from Apache."
+            # The note a2enconf keeps of what it enabled, in a folder it creates for the first one.
+            rm -f /var/lib/apache2/conf/enabled_by_admin/aetheus-acme-webroot
+            if [ -d /var/lib/apache2/conf/enabled_by_admin ] && [ -z "$(ls -A /var/lib/apache2/conf/enabled_by_admin)" ]; then
+                remove_folder_if_empty /var/lib/apache2/conf/enabled_by_admin
+            fi
+            if systemctl is-active --quiet apache2; then
+                systemctl reload apache2 || log_warn "  Apache could not be reloaded."
+            fi
+        fi
+    fi
+    rm -rf "${_raa_saved:?}"
 }
 
 # Apply the configured sudoers state. With service-control disabled there is NO
@@ -2323,8 +3210,9 @@ apply_sudoers() {
     # Recette R-8 - fixed systemctl reboot allow-list (argv-exact, no helper) for the reboots Aetheus schedules.
     if [ "$ENABLE_HOST_REBOOT" -eq 1 ]; then
         write_host_reboot_sudoers
+        write_reboot_timer
     else
-        rm -f "$REBOOT_MANAGE_SUDOERS_FILE"
+        remove_host_reboot
     fi
     # O-36 - root oneshot unit + helper for the system updates before the scheduled reboots, and the argv-exact grant
     # that starts it. Its own opt-in: --enable-host-reboot does not imply it.
@@ -2512,9 +3400,21 @@ write_deploy_module() {
     # Group = the deploy-read group with setgid (2750) so every release dir/file the agent extracts under
     # it inherits that group - the transient DynamicUser then reads the payload via its group membership,
     # owner-agent keeps write, and other host users get nothing (o---).
-    mkdir -p "$DEPLOY_BASE_DIR"
-    chown "$AGENT_USER:$DEPLOY_READ_GROUP" "$DEPLOY_BASE_DIR"
-    chmod 2750 "$DEPLOY_BASE_DIR"
+    # $WORK_DIR is the agent's: root takes it back for these three commands, so that 'deploy' cannot become a link meanwhile.
+    mkdir -p "$WORK_DIR"
+    _wdm_status=0
+    if ! take_dir_back "$WORK_DIR/."; then
+        _wdm_status=1
+    elif [ -L "$DEPLOY_BASE_DIR" ]; then
+        log_warn "  $DEPLOY_BASE_DIR is a link: its owner and mode are left as they are."
+    else
+        { mkdir -p "$DEPLOY_BASE_DIR" && chown -h "$AGENT_USER:$DEPLOY_READ_GROUP" "$DEPLOY_BASE_DIR" && chmod 2750 "$DEPLOY_BASE_DIR"; } || _wdm_status=1
+    fi
+    chown "$AGENT_USER" "$WORK_DIR"
+    if [ "$_wdm_status" -ne 0 ]; then
+        log_error "Cannot prepare the deployment folder $DEPLOY_BASE_DIR."
+        exit 1
+    fi
 
     # $WORK_DIR is also the agent's systemd StateDirectory. It stays private (no read/list access),
     # but the deployed app's DynamicUser must be able to traverse this one parent component before
@@ -2529,12 +3429,16 @@ write_deploy_module() {
 
     # Static web root: make it agent-writable via ACL so a pipeline can publish a static site
     # (e.g. the vitrine) there without sudo, while Apache (www-data) still reads it. Recursive +
-    # default ACL so files created later inherit the grant. Requires 'acl' (setfacl); the installer
+    # default ACL so files created later inherit the grant; so an upgrade that finds the grant has nothing
+    # to walk (from then on the agent changes names there). Requires 'acl' (setfacl); the installer
     # already depends on it for other hash-derived capabilities.
     if [ -n "$DEPLOY_WEB_ROOT" ]; then
-        mkdir -p "$DEPLOY_WEB_ROOT"
+        make_host_folder "$DEPLOY_WEB_ROOT"
         if command -v setfacl >/dev/null 2>&1; then
-            if setfacl -R  -m "u:$AGENT_USER:rwx" "$DEPLOY_WEB_ROOT" && setfacl -R -d -m "u:$AGENT_USER:rwx" "$DEPLOY_WEB_ROOT"; then
+            _wdm_acl="$(getfacl -p "$DEPLOY_WEB_ROOT/." 2>/dev/null)"
+            if printf '%s\n' "$_wdm_acl" | grep -q "^user:$AGENT_USER:rwx" && printf '%s\n' "$_wdm_acl" | grep -q "^default:user:$AGENT_USER:rwx"; then
+                log_info "Web root $DEPLOY_WEB_ROOT is already agent-writable (ACL)."
+            elif setfacl -R -x "u:$AGENT_USER" "$DEPLOY_WEB_ROOT/." && setfacl -R -d -x "u:$AGENT_USER" "$DEPLOY_WEB_ROOT/." && grant_agent_tree "$DEPLOY_WEB_ROOT" rwx; then
                 log_info "Web root $DEPLOY_WEB_ROOT is agent-writable (ACL) for static-site publishing."
             else
                 log_warn "setfacl failed on $DEPLOY_WEB_ROOT: static-site publishing cannot write there."
@@ -2631,6 +3535,60 @@ write_host_reboot_sudoers() {
     }
 }
 
+# ADR-066 - the root helper with which Aetheus sets the hour of the host's own nightly reboot, and its path-only grant. An
+# existing timer is left exactly as it is: the helper alone writes it. Each script takes the place of the former one by
+# rename, because the reboot unit may be running it.
+write_reboot_timer() {
+    log_info "Configuring the nightly reboot timer helper + sudoers (ADR-066, root-owned helper boundary)..."
+    ensure_helper_dir
+    render_host_config reboot/nightly-reboot-check "$NIGHTLY_REBOOT_CHECK_PATH.new"
+    render_host_config reboot/reboot-timer "$REBOOT_TIMER_HELPER_PATH.new"
+    for _wrt_script in "$NIGHTLY_REBOOT_CHECK_PATH" "$REBOOT_TIMER_HELPER_PATH"; do
+        chown root:root "$_wrt_script.new"
+        chmod 755 "$_wrt_script.new"
+        mv -fT "$_wrt_script.new" "$_wrt_script"
+    done
+    mkdir -p "$NIGHTLY_REBOOT_STATE_DIR"
+    chown root:root "$NIGHTLY_REBOOT_STATE_DIR"
+    chmod 755 "$NIGHTLY_REBOOT_STATE_DIR"
+    # Root alone can open it, so nobody else can hold the lock of the helper.
+    : >> "$NIGHTLY_REBOOT_STATE_DIR/lock"
+    chown root:root "$NIGHTLY_REBOOT_STATE_DIR/lock"
+    chmod 600 "$NIGHTLY_REBOOT_STATE_DIR/lock"
+
+    render_host_config reboot/sudoers.d/aetheus-reboot-timer "$REBOOT_TIMER_SUDOERS_FILE"
+    chmod 440 "$REBOOT_TIMER_SUDOERS_FILE"
+    visudo -cf "$REBOOT_TIMER_SUDOERS_FILE" || {
+        log_error "Invalid nightly reboot timer sudoers syntax"
+        rm -f "$REBOOT_TIMER_SUDOERS_FILE"
+        exit 1
+    }
+}
+
+# Takes the host-reboot right back: the grants first (the agent can no longer set an hour), then the timer, so that the
+# host stops restarting at night, then the helper and its state. A host that never had it is left untouched.
+remove_host_reboot() {
+    rm -f "$REBOOT_MANAGE_SUDOERS_FILE" "$REBOOT_TIMER_SUDOERS_FILE"
+    _rhr_timer="${NIGHTLY_REBOOT_UNIT_DIR:?}/aetheus-nightly-reboot.timer"
+    _rhr_service="${NIGHTLY_REBOOT_UNIT_DIR:?}/aetheus-nightly-reboot.service"
+    if [ -f "$_rhr_timer" ] || [ -f "$_rhr_service" ]; then
+        log_info "Removing the nightly reboot timer..."
+        if [ -f "$_rhr_timer" ]; then
+            systemctl disable --now aetheus-nightly-reboot.timer
+        fi
+        if [ -f "$_rhr_service" ]; then
+            systemctl stop aetheus-nightly-reboot.service
+        fi
+        rm -f "$_rhr_timer" "$_rhr_service"
+        systemctl daemon-reload
+    fi
+    rm -f "$REBOOT_TIMER_HELPER_PATH" "$NIGHTLY_REBOOT_CHECK_PATH"
+    if [ -d "$NIGHTLY_REBOOT_STATE_DIR" ]; then
+        rm -f "${NIGHTLY_REBOOT_STATE_DIR:?}/lock" "${NIGHTLY_REBOOT_STATE_DIR:?}/last" "${NIGHTLY_REBOOT_STATE_DIR:?}/last.new"
+        remove_folder_if_empty "$NIGHTLY_REBOOT_STATE_DIR"
+    fi
+}
+
 # O-36 - the system updates before the reboots Aetheus schedules. They run in the root oneshot unit, outside the agent's
 # sandbox (dpkg needs to write the system and load kernel modules) and outside its cgroup (an agent restart neither kills
 # nor orphans them). The unit's root-owned helper is the boundary: a fixed apt-get update then a non-interactive upgrade
@@ -2703,6 +3661,8 @@ write_mail_setup() {
     # Keep mail operations behind the root-owned helper with argument validation and passwords on
     # stdin; share the certbot ACME web root so mail certificates use the same renewal path. See
     # docs/retrospectives/RET-001-erreurs-pipelines-aetheus.md.
+    warn_refused_acme_webroot
+    ACME_WEBROOT_QUOTED="$(sh_quote "$ACME_WEBROOT")"
     render_host_config mail/mail-manage "$MAIL_MANAGE_HELPER_PATH"
     chown root:root "$MAIL_MANAGE_HELPER_PATH"
     chmod 755 "$MAIL_MANAGE_HELPER_PATH"
@@ -2826,7 +3786,7 @@ print_posture_summary() {
         log_info "    patch manage    : off (can see pending updates; cannot apply them)"
     fi
     if [ "$ENABLE_HOST_REBOOT" -eq 1 ]; then
-        log_info "    host reboot     : ON  (sudoers ${REBOOT_MANAGE_SUDOERS_FILE}; systemctl reboot, argv-exact)"
+        log_info "    host reboot     : ON  (sudoers ${REBOOT_MANAGE_SUDOERS_FILE}; systemctl reboot, argv-exact; root helper ${REBOOT_TIMER_HELPER_PATH})"
     else
         log_info "    host reboot     : off (Aetheus cannot run the reboots it schedules)"
     fi
@@ -3018,7 +3978,7 @@ CapabilityBoundingSet="
     fi
 
     # Allow broad writes only for helpers that install or manage system software; keep ProtectSystem
-    # strict with narrow writable paths for Apache, certbot, cron and rkhunter. See
+    # strict with narrow writable paths for Apache, certbot, cron, the reboot timer and rkhunter. See
     # docs/retrospectives/RET-001-erreurs-pipelines-aetheus.md.
     READ_WRITE_PATHS_BLOCK=""
     if [ "$ENABLE_PACKAGE_MANAGE" -eq 1 ] || [ "$ENABLE_PATCH_MANAGE" -eq 1 ] \
@@ -3030,13 +3990,18 @@ ProtectSystem=false"
     else
         PROTECT_SYSTEM_BLOCK="ProtectSystem=strict"
         if [ "$ENABLE_APACHE_MANAGE" -eq 1 ]; then
-            mkdir -p /etc/apache2
+            make_host_folder /etc/apache2
             READ_WRITE_PATHS_BLOCK="$READ_WRITE_PATHS_BLOCK /etc/apache2"
         fi
         if [ "$ENABLE_CRON_MANAGE" -eq 1 ]; then
             # cron-apply writes /etc/cron.d/aetheus-<id> from inside this unit's mount namespace.
-            mkdir -p /etc/cron.d
+            make_host_folder /etc/cron.d
             READ_WRITE_PATHS_BLOCK="$READ_WRITE_PATHS_BLOCK /etc/cron.d"
+        fi
+        if [ "$ENABLE_HOST_REBOOT" -eq 1 ]; then
+            # reboot-timer writes its two units from inside this unit's mount namespace. The directory stays root's: the
+            # agent account itself still cannot write there.
+            READ_WRITE_PATHS_BLOCK="$READ_WRITE_PATHS_BLOCK /etc/systemd/system"
         fi
         if [ "$ENABLE_RKHUNTER_MANAGE" -eq 1 ]; then
             # rkhunter --update/--propupd write its database, and every run rewrites its log. The '-'
@@ -3047,7 +4012,8 @@ ProtectSystem=false"
             # Allow the unit's helpers to write challenge files and renewal-check evidence inside
             # its mount namespace. See docs/retrospectives/RET-001-erreurs-pipelines-aetheus.md.
             _rw_acme_webroot="${ACME_WEBROOT_OVERRIDE:-/var/www/aetheus-acme}"
-            mkdir -p /etc/letsencrypt /var/lib/letsencrypt /var/log/letsencrypt "$_rw_acme_webroot" "$CERTBOT_STATE_DIR"
+            make_host_folder /etc/letsencrypt /var/lib/letsencrypt /var/log/letsencrypt "$_rw_acme_webroot"
+            mkdir -p "$CERTBOT_STATE_DIR"
             READ_WRITE_PATHS_BLOCK="$READ_WRITE_PATHS_BLOCK /etc/letsencrypt /var/lib/letsencrypt /var/log/letsencrypt $_rw_acme_webroot $CERTBOT_STATE_DIR"
         fi
     fi
@@ -3070,7 +4036,7 @@ ProtectSystem=false"
     # keeps ProtectHome=true and snap certbot stays unable to create its user data directory.
     if [ "$ENABLE_CERTBOT_MANAGE" -eq 1 ]; then
         if [ "$(systemd_major_version)" -ge 242 ]; then
-            if ! mkdir -p /root/snap 2>/dev/null; then
+            if ! make_host_folder /root/snap 2>/dev/null; then
                 echo "WARNING: /root/snap cannot be created here (homes hidden); snap certbot needs it, run the installer outside the upgrade worker to create it." >&2
             fi
             PROTECT_HOME_BLOCK="ProtectHome=tmpfs
@@ -3159,22 +4125,23 @@ run_backend_probe() {
 
     # Pick the deployment shape: single-file binary if present, else dotnet + dll.
     if [ -f "$_pb_bin" ]; then
-        _pb_cmd="$_pb_bin --probe-backend"
+        set -- "$_pb_bin" --probe-backend
     elif [ -f "$_pb_dll" ] && command -v dotnet >/dev/null 2>&1; then
-        _pb_cmd="dotnet $_pb_dll --probe-backend"
+        set -- dotnet "$_pb_dll" --probe-backend
     else
         log_warn "  No agent binary found at $INSTALL_DIR - skipping runtime probe."
         return 0
     fi
 
-    # Run as the agent user with the install dir as CWD so the probe loads the
-    # same appsettings.json the running service will read.
-    if id "$AGENT_USER" >/dev/null 2>&1; then
-        _pb_output="$(cd "$INSTALL_DIR" && runuser -u "$AGENT_USER" -- sh -c "$_pb_cmd" 2>&1)" || _pb_rc=$?
-    else
-        _pb_output="$(cd "$INSTALL_DIR" && sh -c "$_pb_cmd" 2>&1)" || _pb_rc=$?
+    # Run as the agent user, away from the terminal of root (as_agent), with the install dir as CWD
+    # so the probe loads the same appsettings.json the running service will read.
+    if ! id "$AGENT_USER" >/dev/null 2>&1; then
+        log_warn "  User $AGENT_USER missing - skipping runtime probe (root never runs the agent's files)."
+        return 0
     fi
-    _pb_rc="${_pb_rc:-0}"
+    _pb_rc=0
+    # shellcheck disable=SC2016 # expanded by the inner shell
+    _pb_output="$(as_agent sh -c 'cd "$1" && shift && exec "$@"' _ "$INSTALL_DIR" "$@" 2>&1)" || _pb_rc=$?
 
     # Print the probe output verbatim - it already says what happened.
     [ -n "$_pb_output" ] && printf '  %s\n' "$_pb_output"
@@ -3194,9 +4161,9 @@ run_backend_probe() {
         log_error "  This build is framework-dependent and the .NET 10 runtime is not installed here."
         log_error "  This is NOT a backend connectivity problem (the URL above is irrelevant for now)."
         log_error "  Fix: install the .NET 10 runtime, then re-run this installer:"
-        log_error "    curl -fsSL ${DOTNET_INSTALLER_URL} -o /tmp/dotnet-install.sh \\"
-        log_error "      && echo '${DOTNET_INSTALLER_SHA256}  /tmp/dotnet-install.sh' | sha256sum -c - \\"
-        log_error "      && sudo bash /tmp/dotnet-install.sh --version ${DOTNET_RUNTIME_VERSION} --runtime dotnet --install-dir /usr/share/dotnet \\"
+        log_error "    d=\"\$(mktemp -d)\" && curl -fsSL ${DOTNET_INSTALLER_URL} -o \"\$d/dotnet-install.sh\" \\"
+        log_error "      && echo \"${DOTNET_INSTALLER_SHA256}  \$d/dotnet-install.sh\" | sha256sum -c - \\"
+        log_error "      && sudo bash \"\$d/dotnet-install.sh\" --version ${DOTNET_RUNTIME_VERSION} --runtime dotnet --install-dir /usr/share/dotnet \\"
         log_error "      && sudo ln -sf /usr/share/dotnet/dotnet /usr/local/bin/dotnet"
         log_error "  Or use a self-contained agent build (no runtime needed on the target)."
         return 1
@@ -3351,8 +4318,7 @@ if [ "$MODE" = "bootstrap-update-supervisor" ]; then
         log_error "Service ${SERVICE_NAME} is not installed."
         exit 1
     fi
-    EXISTING_URL="$(grep -oE '"ServerUrl"[[:space:]]*:[[:space:]]*"[^"]+"' "$INSTALL_DIR/appsettings.json" \
-        | sed -E 's/.*"ServerUrl"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/' | head -1)"
+    EXISTING_URL="$(installed_server_url)"
     resolve_update_server_url "$EXISTING_URL" || exit 1
     case "$UPDATE_SERVER_URL" in https://*) ;; *) log_error "The update URL must use HTTPS: $UPDATE_SERVER_URL"; exit 1 ;; esac
     install_agent_update_supervisor "$UPDATE_SERVER_URL"
@@ -3380,6 +4346,9 @@ fi
 # =============================================================================
 if [ "$MODE" = "purge" ]; then
     log_warn "PURGE mode: this will remove the service, $INSTALL_DIR, $WORK_DIR, and the $AGENT_USER user."
+    log_warn "  $WORK_DIR is erased whole and for good, with the backups and the data of the applications deployed there:"
+    report_application_data log_warn "Erasing"
+    log_warn "  Copy elsewhere first what must be kept."
     if [ "$ASSUME_YES" -ne 1 ]; then
         printf "Type 'PURGE' to confirm: "
         read _confirm
@@ -3412,8 +4381,9 @@ if [ "$MODE" = "purge" ]; then
     # And the ACLs the installer granted itself (Apache, Certbot, logs, web root), while the account
     # still exists: setfacl names the entries by user name, and userdel below would orphan them.
     if id "$AGENT_USER" >/dev/null 2>&1; then
-        revoke_apache_manage
+        # First, so that the agent can change nothing below the Apache sites any more.
         revoke_agent_acls
+        revoke_apache_manage
     fi
 
     if [ -f "$SUDOERS_FILE" ]; then
@@ -3427,6 +4397,7 @@ if [ "$MODE" = "purge" ]; then
     rm -f "$APACHE_CONFIGTEST_HELPER_PATH"
     rm -f "$APACHE_MODULE_HELPER_PATH"
     rm -f "$APACHE_READ_SITE_HELPER_PATH"
+    rm -f "$APACHE_RELOAD_HELPER_PATH"
     if [ -f "$RKHUNTER_MANAGE_SUDOERS_FILE" ]; then
         log_info "Removing RKHunter-manage sudoers file..."
         rm -f "$RKHUNTER_MANAGE_SUDOERS_FILE" "$RKHUNTER_HELPER_PATH"
@@ -3439,14 +4410,15 @@ if [ "$MODE" = "purge" ]; then
        [ -d "$AETHEUS_HELPER_DIR" ]; then
         log_info "Removing privileged-capability sudoers files + helpers..."
         rm -f "$CRON_MANAGE_SUDOERS_FILE" "$PORTSENTRY_MANAGE_SUDOERS_FILE" "$SERVICE_ENABLE_SUDOERS_FILE"
-        rm -f "$PACKAGE_MANAGE_SUDOERS_FILE" "$PATCH_MANAGE_SUDOERS_FILE" "$REBOOT_MANAGE_SUDOERS_FILE" "$SYSTEM_UPDATE_SUDOERS_FILE" "$FIREWALL_MANAGE_SUDOERS_FILE" "$MAIL_MANAGE_SUDOERS_FILE" "$DEPLOY_MANAGE_SUDOERS_FILE"
+        rm -f "$PACKAGE_MANAGE_SUDOERS_FILE" "$PATCH_MANAGE_SUDOERS_FILE" "$SYSTEM_UPDATE_SUDOERS_FILE" "$FIREWALL_MANAGE_SUDOERS_FILE" "$MAIL_MANAGE_SUDOERS_FILE" "$DEPLOY_MANAGE_SUDOERS_FILE"
+        remove_host_reboot
         rm -f "$CERTBOT_MANAGE_SUDOERS_FILE" "$TEAMSPEAK_SETUP_SUDOERS_FILE"
         rm -f "$CRON_HELPER_PATH" "$UNBLOCK_HELPER_PATH" "$PORTSENTRY_SETUP_HELPER_PATH" "$MAIL_SETUP_HELPER_PATH" "$MAIL_MANAGE_HELPER_PATH" "$DEPLOY_RESTART_HELPER_PATH" "$FIREWALL_HELPER_PATH" "$SYSTEM_UPDATE_HELPER_PATH"
         rm -f "$CERTBOT_ISSUE_HELPER_PATH" "$CERTBOT_MANAGE_HELPER_PATH" "$TEAMSPEAK_SETUP_HELPER_PATH"
         remove_system_update
-        remove_certbot_conventions
-        rmdir "$AETHEUS_HELPER_DIR" || log_warn "  $AETHEUS_HELPER_DIR is not empty: kept, with what someone else put there."
+        remove_folder_if_empty "$AETHEUS_HELPER_DIR"
     fi
+    purge_certbot_traces
     # Deployment unit template lives under /etc/systemd/system (not $AETHEUS_HELPER_DIR); remove it too.
     # Deployed app instances under $WORK_DIR/deploy go away with the $WORK_DIR rm -rf below.
     if [ -f "$DEPLOY_UNIT_TEMPLATE_PATH" ]; then
@@ -3462,12 +4434,14 @@ if [ "$MODE" = "purge" ]; then
 
     if [ -d "$INSTALL_DIR" ]; then
         log_info "Removing $INSTALL_DIR..."
-        rm -rf "$INSTALL_DIR"
+        erase_folder "$INSTALL_DIR"
     fi
+    # Previous agent files a rollback could not put back (agent-posture-upgrade, keep_saved_files).
+    rm -rf -- /var/lib/aetheus-agent-previous.*
 
     if [ -d "$WORK_DIR" ]; then
         log_info "Removing $WORK_DIR..."
-        rm -rf "$WORK_DIR"
+        erase_folder "$WORK_DIR"
     fi
 
     if id "$AGENT_USER" >/dev/null 2>&1; then
@@ -3487,16 +4461,24 @@ if [ "$MODE" = "purge" ]; then
             groupdel "$AGENT_GROUP" 2>/dev/null || log_warn "groupdel reported issues (non-fatal)"
         fi
     fi
+    if getent group "$DEPLOY_READ_GROUP" >/dev/null 2>&1; then
+        groupdel "$DEPLOY_READ_GROUP" || log_warn "  Could not remove the group $DEPLOY_READ_GROUP."
+    fi
 
     rm -f "$DOCKER_GROUP_MARKER_FILE" "$APACHE_STICKY_MARKER_FILE" "$TEAMSPEAK_MARKER_FILE" "$AGENT_MEMORY_LIMITS_FILE"
 
     log_info ""
+    remove_recorded_additions
     log_info "Purge complete. The agent is fully removed from this system."
+    # Empty on a server that never held the production secrets: nothing to keep then.
+    if [ -d "$PRODUCTION_STATE_DIR" ] && ! rmdir "$PRODUCTION_STATE_DIR" 2>/dev/null; then
+        log_info "  Kept: $PRODUCTION_STATE_DIR (production secrets)."
+    fi
     exit 0
 fi
 
-# Restores the executable bit on the native binaries the agent runs, after the files land in
-# $INSTALL_DIR. A tarball packed on Windows (.NET TarFile) loses the Unix +x bit, so this is never
+# Restores the executable bit on the native binaries the agent runs, in the prepared files ($1) before they
+# land in $INSTALL_DIR. A tarball packed on Windows (.NET TarFile) loses the Unix +x bit, so this is never
 # left to the archive. Two kinds of binary:
 #   - Aetheus.Agent.Linux: the self-contained apphost that systemd ExecStart and the pre-start probe
 #     run directly (absent in a framework-dependent build, hence the existence check).
@@ -3504,39 +4486,160 @@ fi
 #     Linux C library. It is bind-mounted read-only into a step container that runs as a non-root
 #     user, so it must be world-readable and world-executable (755), not only owner-executable.
 restore_executable_modes() {
-    if [ -f "$INSTALL_DIR/Aetheus.Agent.Linux" ]; then
-        chmod +x "$INSTALL_DIR/Aetheus.Agent.Linux"
+    if [ -f "$1/Aetheus.Agent.Linux" ]; then
+        chmod +x "$1/Aetheus.Agent.Linux"
     fi
-    for _fn_bin in "$INSTALL_DIR"/aetheus-fn/*/aetheus-fn; do
+    for _fn_bin in "$1"/aetheus-fn/*/aetheus-fn; do
         [ -f "$_fn_bin" ] || continue
         chmod 755 "$_fn_bin"
     done
 }
 
-# Removes from INSTALL_DIR the installer and agent-host-config/ that the payload in $1 is about to
-# replace, so the copy creates them anew as root: no inode the agent owned or held open before
-# (hosts installed before own_install_dir) survives, and cp never writes through a symbolic link
-# planted in their place. An entry the payload does not ship is left as it is.
-remove_installer_entries() {
-    for _rie_name in "$INSTALLER_SELF_NAME" "$INSTALLER_TEMPLATES_NAME"; do
-        if [ -e "$1/$_rie_name" ]; then
-            rm -rf -- "${INSTALL_DIR:?}/$_rie_name"
+# What the host files written after the payload need, with a margin: units, helpers, sudoers, configuration, dated copy of
+# the production secrets.
+HOST_FILES_KIB=8192
+
+# Stops when a file system the run writes to has not the room for it. The payload of $1 goes next to INSTALL_DIR and is
+# renamed into it, or copied when INSTALL_DIR is a file system of its own. Counts what root can still write; a file system
+# that does not say how much is left is not judged here: the copy then fails by itself.
+require_room() {
+    _rr_payload="$(du -sk --exclude="$1/data" --exclude="$1/plugins" --exclude="$1/teamspeak" "$1" | cut -f1)"
+    _rr_payload="${_rr_payload:-0}"
+    for _rr_place in "$(dirname "$INSTALL_DIR")" "$INSTALL_DIR" "$WORK_DIR" "$PRODUCTION_STATE_DIR" "$AETHEUS_HELPER_DIR" /etc "${TMPDIR:-/tmp}"; do
+        _rr_need="$HOST_FILES_KIB"
+        case "$_rr_place" in "$(dirname "$INSTALL_DIR")"|"$INSTALL_DIR") _rr_need=$((HOST_FILES_KIB + _rr_payload)) ;; esac
+        while [ ! -d "$_rr_place" ]; do _rr_place="$(dirname "$_rr_place")"; done
+        _rr_blocks="$(stat -f -c %f "$_rr_place")" && _rr_size="$(stat -f -c %S "$_rr_place")" || continue
+        _rr_free=$((_rr_blocks * _rr_size / 1024))
+        if [ "$_rr_free" -lt "$_rr_need" ]; then
+            log_error "Not enough disk space for $_rr_place: $_rr_free KiB left, $_rr_need KiB needed. Nothing was changed."
+            exit 1
         fi
     done
+}
+
+# Whether $2 holds, byte for byte, every entry stage_payload copies from the folder $1.
+payload_copied_whole() {
+    for _pcw_entry in "$1"/* "$1"/.[!.]* "$1"/..?*; do
+        [ -e "$_pcw_entry" ] || continue
+        case "${_pcw_entry##*/}" in
+            appsettings.json|data|plugins|teamspeak|"$UPGRADE_STAGING_MARKER") continue ;;
+        esac
+        diff -rq -- "$_pcw_entry" "$2/${_pcw_entry##*/}" || return 1
+    done
+}
+
+# Prepares the new files of the folder $1 (an extracted archive, the private upgrade copy or INSTALL_DIR itself) in a
+# folder only root can enter, next to INSTALL_DIR: everything but appsettings.json, what the agent writes for itself
+# (data/, plugins/, teamspeak/) and the upgrade marker, with the final modes. Nothing on the host changes yet; a payload
+# holding anything but folders and regular files is refused, and so is one that could not be copied whole (a full disk):
+# the run stops here. The EXIT trap removes the folder.
+stage_payload() {
+    mkdir -p "$(dirname "$INSTALL_DIR")"
+    if ! PAYLOAD_STAGE="$(mktemp -d "$(dirname "$INSTALL_DIR")/.aetheus-agent-payload.XXXXXX")"; then
+        PAYLOAD_STAGE=""
+        log_error "Could not create a folder next to $INSTALL_DIR for the new files. Nothing was changed."
+        exit 1
+    fi
+    trap remove_upgrade_staging EXIT
+    trap 'exit 129' HUP
+    trap 'exit 130' INT
+    trap 'exit 143' TERM
+    _sp_copied=1
+    if [ "$(physical_dir "$1")" = "$(physical_dir "$INSTALL_DIR")" ]; then
+        copy_installed_agent "$1" "$PAYLOAD_STAGE" || _sp_copied=0
+        [ "$_sp_copied" -eq 0 ] || refuse_installer_of_the_agent
+    else
+        # "{} +", never "{} \;": find reports the failure of a command only in the first form.
+        find "$1" -maxdepth 1 -mindepth 1 \
+            ! -name 'appsettings.json' ! -name data ! -name plugins ! -name teamspeak \
+            ! -name "$UPGRADE_STAGING_MARKER" \
+            -exec cp -RP -t "$PAYLOAD_STAGE" -- {} + || _sp_copied=0
+    fi
+    if [ "$_sp_copied" -ne 1 ]; then
+        log_error "Could not copy all the agent files next to $INSTALL_DIR (disk full? see above). Nothing was changed."
+        exit 1
+    fi
+    _sp_other="$(find "$PAYLOAD_STAGE" ! -type d ! -type f -print | head -n 5)"
+    if [ -n "$_sp_other" ]; then
+        log_error "The agent files hold something other than folders and regular files; nothing was changed:"
+        printf '%s\n' "$_sp_other"
+        exit 1
+    fi
+    # Not when the source is INSTALL_DIR: the agent account can change it meanwhile, and root opens nothing there.
+    if [ "$(physical_dir "$1")" != "$(physical_dir "$INSTALL_DIR")" ] && ! payload_copied_whole "$1" "$PAYLOAD_STAGE"; then
+        log_error "The copy of the agent files next to $INSTALL_DIR differs from $1 (see above). Nothing was changed."
+        exit 1
+    fi
+    chown -hR root:root "$PAYLOAD_STAGE"
+    chmod -R go-w,ug-s "$PAYLOAD_STAGE"
+    restore_executable_modes "$PAYLOAD_STAGE"
+}
+
+# In stage_payload, for a run started in INSTALL_DIR: the files are about to become root's, and root renders the templates and
+# runs the installer again at the next upgrade. Those two must come from root's own copy, never from the agent account.
+refuse_installer_of_the_agent() {
+    id "$AGENT_USER" >/dev/null 2>&1 || return 0
+    for _ria_name in "$INSTALLER_SELF_NAME" "$INSTALLER_TEMPLATES_NAME"; do
+        [ -e "$PAYLOAD_STAGE/$_ria_name" ] || continue
+        [ -n "$(paths_others_can_change "$PAYLOAD_STAGE/$_ria_name")" ] || continue
+        log_error "Refused: $AGENT_USER can change $INSTALL_DIR/$_ria_name, which root would run or trust. Nothing was changed."
+        log_error "Start again from a fresh archive outside $INSTALL_DIR: the command of the \"add an agent\" page does it."
+        exit 1
+    done
+}
+
+# Stops when the prepared files lack what root runs or trusts later, or the agent itself. place_payload replaces what
+# carries those names in INSTALL_DIR, so own_install_dir never makes root's a file the agent account left there.
+check_payload_stage() {
+    _cps_missing=""
+    for _cps_name in "$INSTALLER_SELF_NAME" "$INSTALLER_TEMPLATES_NAME/manifest"; do
+        [ -s "$PAYLOAD_STAGE/$_cps_name" ] || _cps_missing="$_cps_missing $_cps_name"
+    done
+    [ -s "$PAYLOAD_STAGE/Aetheus.Agent.Linux.dll" ] || [ -s "$PAYLOAD_STAGE/Aetheus.Agent.Linux" ] || _cps_missing="$_cps_missing Aetheus.Agent.Linux"
+    if [ -n "$_cps_missing" ]; then
+        log_error "The agent files are not whole, missing or empty:$_cps_missing. Extract the whole archive again. Nothing was changed."
+        exit 1
+    fi
+}
+
+# Puts the prepared files in INSTALL_DIR, which root takes back first: each entry replaces the one of the same name whole,
+# so nothing the agent left there, a link or an open file, is written through or kept. The other entries stay.
+# own_install_dir gives the folder back.
+place_payload() {
+    mkdir -p "$INSTALL_DIR"
+    if ! take_dir_back "$INSTALL_DIR/."; then
+        log_error "Cannot take $INSTALL_DIR back to replace the agent files."
+        exit 1
+    fi
+    for _pp_entry in "$PAYLOAD_STAGE"/* "$PAYLOAD_STAGE"/.[!.]* "$PAYLOAD_STAGE"/..?*; do
+        [ -e "$_pp_entry" ] || continue
+        rm -rf -- "${INSTALL_DIR:?}/${_pp_entry##*/}"
+        mv -T -- "$_pp_entry" "$INSTALL_DIR/${_pp_entry##*/}"
+    done
+    rm -rf -- "$PAYLOAD_STAGE"
+    PAYLOAD_STAGE=""
 }
 
 # Ownership of INSTALL_DIR after the install or the upgrade. The agent owns what it runs and writes
 # (binaries, appsettings.json, data/, teamspeak/). Root alone owns what root runs on the next upgrade
 # started from INSTALL_DIR: install-agent-linux.sh and agent-host-config/ (templates of the root
 # helpers, sudoers and units), never writable by group or others. The folder itself is root's,
-# writable by the agent's group so the agent can still write appsettings.json and data/, and sticky
+# given back last, writable by the agent's group so the agent can still write appsettings.json and data/, and sticky
 # so it can neither rename nor replace the two root entries. reexec_upgrade_from_staging checks
 # exactly this before running anything from INSTALL_DIR as root.
 own_install_dir() {
-    find "$INSTALL_DIR" -mindepth 1 -maxdepth 1 ! -name "$INSTALLER_SELF_NAME" ! -name "$INSTALLER_TEMPLATES_NAME" \
-        -exec chown -R "$AGENT_USER:$AGENT_GROUP" {} +
-    chown root:"$AGENT_GROUP" "$INSTALL_DIR"
-    chmod 1775 "$INSTALL_DIR"
+    if ! take_dir_back "$INSTALL_DIR/."; then
+        log_error "Cannot take $INSTALL_DIR back to set the owners of the agent files."
+        exit 1
+    fi
+    for _oid_entry in "$INSTALL_DIR"/* "$INSTALL_DIR"/.[!.]* "$INSTALL_DIR"/..?*; do
+        [ -e "$_oid_entry" ] && [ ! -L "$_oid_entry" ] || continue
+        case "${_oid_entry##*/}" in
+            "$INSTALLER_SELF_NAME"|"$INSTALLER_TEMPLATES_NAME"|.aetheus-server-url) ;;
+            *) give_tree_to_agent "$_oid_entry" ;;
+        esac
+    done
     for _oid_entry in "$INSTALL_DIR/$INSTALLER_SELF_NAME" "$INSTALL_DIR/$INSTALLER_TEMPLATES_NAME"; do
         if [ -L "$_oid_entry" ]; then
             log_warn "  $_oid_entry is a symbolic link, left as it is: in-place upgrades will be refused."
@@ -3550,6 +4653,8 @@ own_install_dir() {
     if [ -f "$INSTALL_DIR/$INSTALLER_SELF_NAME" ] && [ ! -L "$INSTALL_DIR/$INSTALLER_SELF_NAME" ]; then
         chmod 755 "$INSTALL_DIR/$INSTALLER_SELF_NAME"
     fi
+    chown root:"$AGENT_GROUP" "$INSTALL_DIR"
+    chmod 1775 "$INSTALL_DIR"
 }
 
 # =============================================================================
@@ -3586,23 +4691,26 @@ if [ "$MODE" = "upgrade" ]; then
     fi
 
     # Capture the server URL from the existing config for the health-check hint.
-    EXISTING_URL="$(grep -oE '"ServerUrl"[[:space:]]*:[[:space:]]*"[^"]+"' "$INSTALL_DIR/appsettings.json" \
-        | sed -E 's/.*"ServerUrl"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/' | head -1)"
+    EXISTING_URL="$(installed_server_url)"
     # The supervisor's download URL never follows that agent-written value (see resolve_update_server_url);
     # resolved before anything is stopped, so a refusal changes nothing.
     resolve_update_server_url "$EXISTING_URL" || exit 1
 
-    log_info "Stopping service before swapping binaries..."
-    stop_and_disable_service
+    log_info "Preparing the new files next to $INSTALL_DIR..."
+    require_room "$SCRIPT_DIR"
+    stage_payload "$SCRIPT_DIR"
+    check_payload_stage
 
-    # Copy everything from the new tree EXCEPT appsettings.json (preserve config).
-    # Using find ... -exec cp -r is portable (no rsync dependency).
-    log_info "Copying new binaries to $INSTALL_DIR (preserving appsettings.json)..."
-    remove_installer_entries "$SCRIPT_DIR"
-    find "$SCRIPT_DIR" -maxdepth 1 -mindepth 1 \
-        ! -name 'appsettings.json' \
-        ! -name "$UPGRADE_STAGING_MARKER" \
-        -exec cp -r {} "$INSTALL_DIR/" \;
+    # An update leaves the service enabled or disabled as it found it.
+    _service_was_enabled=0
+    if systemctl is-enabled --quiet "$SERVICE_NAME" 2>/dev/null; then _service_was_enabled=1; fi
+
+    log_info "Stopping service before swapping binaries..."
+    AGENT_STOPPED=1
+    stop_service
+
+    log_info "Replacing the agent files in $INSTALL_DIR (preserving appsettings.json)..."
+    place_payload
 
     # Re-chown in case new files came in as root (the installer and its templates stay root's).
     if id "$AGENT_USER" >/dev/null 2>&1; then
@@ -3611,9 +4719,6 @@ if [ "$MODE" = "upgrade" ]; then
     else
         log_warn "User $AGENT_USER missing - upgrade continued but service will fail to start. Run default install mode."
     fi
-
-    # The swapped-in native binaries may have lost their +x bit (tarball packed on Windows).
-    restore_executable_modes
 
     # Preserve the operator's existing elevation posture across the upgrade
     # (never silently widen or drop it); explicit --enable-* flags override.
@@ -3642,12 +4747,17 @@ if [ "$MODE" = "upgrade" ]; then
     _service_start_ts="$(date -u +"%Y-%m-%d %H:%M:%S UTC")"
     log_info "Reloading systemd and starting service..."
     systemctl daemon-reload
-    systemctl enable "$SERVICE_NAME"
+    if [ "$_service_was_enabled" -eq 1 ]; then
+        systemctl enable "$SERVICE_NAME"
+    else
+        log_info "  $SERVICE_NAME was disabled before this update and stays so: it runs now, not at the next boot (systemctl enable $SERVICE_NAME changes that)."
+    fi
     systemctl start "$SERVICE_NAME"
 
     if ! run_health_check "$EXISTING_URL" "$_service_start_ts"; then
         exit 1
     fi
+    AGENT_STOPPED=0
 
     log_info ""
     log_info "Upgrade complete."
@@ -3731,6 +4841,15 @@ case "$SERVER_URL" in
         ;;
 esac
 
+# --- Refuse an address the update supervisor would refuse (INST-27c) ---
+# install_agent_update_supervisor asks the same question once the new agent is in place: asked only there, a refused address
+# left the server without a running agent.
+if ! update_server_url_valid "$SERVER_URL"; then
+    log_error "Server URL '$SERVER_URL' is refused: the agent is updated by root from it, so it must be one plain HTTPS URL (HTTP only for this machine itself: localhost, 127.0.0.1, [::1])."
+    log_error "Nothing was changed on this machine: an agent already installed keeps running as it was."
+    exit 1
+fi
+
 # --- Validate that ServerUrl points to the backend API, not the frontend ---
 # The backend exposes GET /health/live (anonymous liveness probe); the frontend
 # (Blazor WASM) does not. This catches the classic mistake of using
@@ -3767,6 +4886,9 @@ if [ ! -f "$SCRIPT_DIR/Aetheus.Agent.Linux.dll" ] && [ ! -f "$SCRIPT_DIR/Aetheus
     exit 1
 fi
 
+# --- Check the token before the previous agent is touched ---
+check_registration_token || exit 1
+
 # --- Preserve the elevation posture of a pre-existing install ---
 # An agent is disposable: re-running the enrolment command from the UI must be
 # idempotent, never a downgrade. apply_sudoers revokes (rm -f) every capability whose
@@ -3775,13 +4897,29 @@ fi
 # BEFORE the cleanup below, because the cleanup deletes the very sudoers files that act
 # as the on-disk witnesses of the posture. Explicit --enable-*/--disable-* flags still win.
 derive_existing_posture
+_first_install=0
+if [ ! -f "$SYSTEMD_UNIT_PATH" ] && [ ! -d "$INSTALL_DIR" ] && [ ! -d "$WORK_DIR" ] && [ ! -f "$INSTALL_RECORD_FILE" ]; then _first_install=1; fi
+
+# --- Prepare the agent files ---
+# Before anything of the installed agent is stopped or removed: a full disk or a copy that is not whole stops the run here,
+# with the previous agent running as it was.
+# Without the payload's default appsettings.json: the installer writes the real one (render_host_config) after
+# own_install_dir, and an agent-owned copy of it in the sticky INSTALL_DIR is what fs.protected_regular=2 refused
+# root a write to (production 2026-12-17). Same steps when the script runs from INSTALL_DIR.
+log_info "Preparing the agent files next to $INSTALL_DIR..."
+require_room "$SCRIPT_DIR"
+stage_payload "$SCRIPT_DIR"
+check_payload_stage
 
 # --- Clean any previous installation ---
-# Stop + remove service, sudoers, stale config, and wipe work dir so the reinstall
-# starts from a known state. We never rm -rf "$INSTALL_DIR" because this script
-# typically lives inside it - removing it would kill the running shell.
+# Stop + remove service, sudoers, stale config and the agent's own states in the work dir, so the
+# reinstall starts from a known state; backups and applications stay (purge_agent_work_dir). We never
+# rm -rf "$INSTALL_DIR" because this script typically lives inside it - removing it would kill the
+# running shell.
+if [ "$_first_install" -eq 1 ]; then record_added complete; fi
 preserve_production_environment
 log_info "Cleaning previous installation (if any)..."
+AGENT_STOPPED=1
 stop_and_disable_service
 remove_systemd_unit
 
@@ -3807,17 +4945,7 @@ if [ -f "$INSTALL_DIR/appsettings.json" ]; then
 fi
 
 purge_agent_work_dir
-
-# --- Move files to INSTALL_DIR if needed ---
-if [ "$SCRIPT_DIR" != "$INSTALL_DIR" ]; then
-    log_info "Copying agent files to $INSTALL_DIR..."
-    mkdir -p "$INSTALL_DIR"
-    remove_installer_entries "$SCRIPT_DIR"
-    # Everything but the payload's default appsettings.json: the installer writes the real one (render_host_config)
-    # after own_install_dir, and an agent-owned copy of it in the sticky INSTALL_DIR is what fs.protected_regular=2
-    # refused root a write to (production 2026-12-17). Same exclusion as the upgrade copy.
-    find "$SCRIPT_DIR" -maxdepth 1 -mindepth 1 ! -name 'appsettings.json' -exec cp -r {} "$INSTALL_DIR/" \;
-fi
+purge_former_agent_keys
 
 # --- Create system user ---
 log_info "Creating system user: $AGENT_USER"
@@ -3828,23 +4956,23 @@ else
     useradd -r -s /bin/false -d "$WORK_DIR" "$AGENT_USER"
 fi
 if [ -d "$PRODUCTION_STATE_DIR" ]; then
-    chown -R "$AGENT_USER:$AGENT_GROUP" "$PRODUCTION_STATE_DIR"
-    chmod 700 "$PRODUCTION_STATE_DIR"
+    own_production_state_dir
 fi
 # --- Add agent user to docker group (required for container/image collection) ---
 ensure_docker_group
-
-# --- Provision TeamSpeak access (opt-in: --enable-teamspeak / --module server-management) ---
-ensure_teamspeak_access
 
 # --- Create directories ---
 log_info "Creating directories..."
 mkdir -p "$WORK_DIR"
 chown "$AGENT_USER:$AGENT_GROUP" "$WORK_DIR"
+
+# --- Place the prepared agent files in INSTALL_DIR ---
+log_info "Placing the agent files in $INSTALL_DIR..."
+place_payload
 own_install_dir
 
-# Native binaries (agent apphost, aetheus-fn per C library) get their modes back here.
-restore_executable_modes
+# --- Provision TeamSpeak access (opt-in: --enable-teamspeak / --module server-management) ---
+ensure_teamspeak_access
 
 # --- Write configuration ---
 # JSON-escape operator-supplied values so a " or \ in the URL/token/name cannot
@@ -3904,6 +5032,7 @@ systemctl start "$SERVICE_NAME"
 if ! run_health_check "$SERVER_URL" "$_service_start_ts"; then
     exit 1
 fi
+AGENT_STOPPED=0
 
 log_info ""
 log_info "Aetheus Agent is running!"

@@ -2,8 +2,8 @@
 using Aetheus.Front.Components.Pipelines;
 using Aetheus.Front.Components.Releases;
 using Bunit;
+using LyraEuropa.Blazor.Components;
 using Microsoft.Extensions.DependencyInjection;
-using OmniEurope.Blazor.Components;
 using ProjectsPage = Aetheus.Front.Components.Projects.Projects;
 
 namespace Aetheus.Front.Tests.Shared;
@@ -18,13 +18,13 @@ public sealed class PipelineRunStatusBadgeTests : BunitContext
 
     private static void AssertBadgeWithIcon(AngleSharp.Dom.IElement badge, PipelineStatus status)
     {
-        Assert.NotEmpty(badge.QuerySelectorAll(".omni-icon"));
+        Assert.NotEmpty(badge.QuerySelectorAll(".lyra-icon"));
         Assert.Contains($"Enum_PipelineStatus_{status}", badge.TextContent, StringComparison.Ordinal);
     }
 
     private static AngleSharp.Dom.IElement BadgeOf<TComponent>(IRenderedComponent<TComponent> cut, PipelineStatus status)
         where TComponent : Microsoft.AspNetCore.Components.IComponent =>
-        Assert.Single(cut.FindAll(".omni-badge"), badge => badge.TextContent.Contains($"Enum_PipelineStatus_{status}", StringComparison.Ordinal));
+        Assert.Single(cut.FindAll(".lyra-badge"), badge => badge.TextContent.Contains($"Enum_PipelineStatus_{status}", StringComparison.Ordinal));
 
     [Fact]
     public void EveryPipelineStatus_HasAnIcon()
@@ -57,11 +57,11 @@ public sealed class PipelineRunStatusBadgeTests : BunitContext
     {
         var cut = Render<PipelineRunStatusBadge>(parameters => parameters
             .Add(badge => badge.Status, status)
-            .Add(badge => badge.Width, OmniBadgeWidth.Medium)
+            .Add(badge => badge.Width, LyraBadgeWidth.Medium)
             .AddUnmatched("data-testid", "run-status"));
 
         var badge = cut.Find("[data-testid='run-status']");
-        Assert.Contains("omni-badge", badge.ClassName, StringComparison.Ordinal);
+        Assert.Contains("lyra-badge", badge.ClassName, StringComparison.Ordinal);
         AssertBadgeWithIcon(badge, status);
         Assert.Contains(PipelineHelper.GetRunBadge(status).ToString().ToLowerInvariant(), badge.ClassName, StringComparison.OrdinalIgnoreCase);
     }
@@ -71,8 +71,8 @@ public sealed class PipelineRunStatusBadgeTests : BunitContext
     {
         var cut = Render<PipelineRunStatusBadge>(parameters => parameters.Add(badge => badge.Status, (PipelineStatus)999));
 
-        Assert.Single(cut.FindAll(".omni-badge .omni-icon"));
-        Assert.Single(cut.FindAll(".omni-badge"));
+        Assert.Single(cut.FindAll(".lyra-badge .lyra-icon"));
+        Assert.Single(cut.FindAll(".lyra-badge"));
     }
 
     [Fact]
@@ -109,7 +109,7 @@ public sealed class PipelineRunStatusBadgeTests : BunitContext
         var cut = Render<ProjectsPage>();
         cut.WaitForState(() => cut.Markup.Contains("Operational"));
 
-        var badges = cut.FindAll(".project-activity-run .omni-badge");
+        var badges = cut.FindAll(".project-activity-run .lyra-badge");
         Assert.NotEmpty(badges);
         Assert.All(badges, badge => AssertBadgeWithIcon(badge, PipelineStatus.Rejected));
     }
@@ -139,7 +139,7 @@ public sealed class PipelineRunStatusBadgeTests : BunitContext
         cut.WaitForState(() => cut.Markup.Contains("Dense"));
         cut.Find("button[title='DenseView']").Click();
 
-        var badge = Assert.Single(cut.FindAll(".project-dense-activity .project-activity-run .omni-badge"));
+        var badge = Assert.Single(cut.FindAll(".project-dense-activity .project-activity-run .lyra-badge"));
         AssertBadgeWithIcon(badge, PipelineStatus.Partial);
     }
 
@@ -252,6 +252,6 @@ public sealed class PipelineRunStatusBadgeTests : BunitContext
         var cut = Render<PipelineRun>(parameters => parameters.Add(component => component.RunId, 77));
 
         cut.WaitForAssertion(() => AssertBadgeWithIcon(
-            Assert.Single(cut.FindAll(".run-status-tile .omni-badge")), PipelineStatus.Failed));
+            Assert.Single(cut.FindAll(".run-status-tile .lyra-badge")), PipelineStatus.Failed));
     }
 }

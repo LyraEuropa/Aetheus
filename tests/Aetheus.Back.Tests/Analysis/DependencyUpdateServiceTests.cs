@@ -893,4 +893,28 @@ public sealed class DependencyUpdateServiceTests : IDisposable
                 : new DependencyUpdateLaunch(pipelineId * 100, null));
         }
     }
+
+    // ---- A29-8: the umbrella of a project never put online is named <prefix>-validation ----------------------------------------
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("application-candidate")]
+    public void Roles_AValidationAloneIsTheUmbrella(string? template) =>
+        Assert.Equal(31, DependencyUpdateRoles.Candidate(
+            [new(30, "kit-ci", "application-ci", null, PipelineTriggerType.Manual, string.Empty),
+             new(31, "kit-validation", template, null, PipelineTriggerType.Manual, string.Empty)])?.Id);
+
+    [Theory]
+    [InlineData(null, null)]
+    [InlineData("application-candidate", "application-candidate")]
+    [InlineData(null, "application-candidate")]
+    [InlineData("application-candidate", null)]
+    public void Roles_WithACandidateAndAValidation_TheCandidateIsChosen_WhateverTheOrder(string? validationTemplate, string? candidateTemplate)
+    {
+        DependencyUpdatePipeline validation = new(41, "le-blazor-package-validation", validationTemplate, null, PipelineTriggerType.Manual, string.Empty);
+        DependencyUpdatePipeline candidate = new(42, "le-blazor-showcase-candidate", candidateTemplate, null, PipelineTriggerType.Manual, string.Empty);
+
+        Assert.Equal(42, DependencyUpdateRoles.Candidate([validation, candidate])?.Id);
+        Assert.Equal(42, DependencyUpdateRoles.Candidate([candidate, validation])?.Id);
+    }
 }

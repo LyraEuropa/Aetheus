@@ -63,7 +63,11 @@ public sealed class AgentRestartRegistry(TimeProvider timeProvider)
 
     private readonly ConcurrentDictionary<int, AgentRestartInfo> _byServer = new();
 
-    public void Record(int serverId, AgentRestartInfo info) => _byServer[serverId] = info;
+    public void Record(int serverId, AgentRestartInfo info)
+    {
+        ArgumentNullException.ThrowIfNull(info);
+        _byServer[serverId] = info;
+    }
 
     /// <summary>The cause the server's agent reported within <see cref="Retention"/>, or null.</summary>
     public AgentRestartInfo? Find(int serverId)

@@ -16,6 +16,11 @@ internal static class ShippedTemplateResolution
     /// <summary>The pipeline <paramref name="pipelineYaml"/>, which extends <paramref name="templateName"/>@1, resolved
     /// against <paramref name="resource"/>.</summary>
     internal static async Task<PipelineYamlDefinition> ResolveAsync(
+        string templateName, string resource, string pipelineYaml, Dictionary<string, string> parameters) =>
+        (await ResolveWithSnapshotAsync(templateName, resource, pipelineYaml, parameters)).Definition;
+
+    /// <summary>The same resolution with the YAML a run keeps of it (<c>PipelineRun.YamlSnapshot</c>).</summary>
+    internal static async Task<(PipelineYamlDefinition Definition, string Yaml)> ResolveWithSnapshotAsync(
         string templateName, string resource, string pipelineYaml, Dictionary<string, string> parameters)
     {
         var repository = Substitute.For<IPipelineTemplateRepository>();
@@ -29,7 +34,7 @@ internal static class ShippedTemplateResolution
         });
         var resolution = await new PipelineTemplateResolver(repository)
             .ResolveAsync(pipelineYaml, OrganizationId, parameters, TestContext.Current.CancellationToken);
-        return resolution.Definition;
+        return (resolution.Definition, resolution.Yaml);
     }
 
     /// <summary>Whether <paramref name="condition"/> is met, evaluated as the dispatcher does after a success.</summary>

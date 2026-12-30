@@ -8,6 +8,17 @@
         "resolved": "0.13.0",
         "contentHash": "Nkve+Yi0+ol3ntSBRHeW0ka9cJQ8vndSUvvkXqF9LVqwpoqWueyxu/HS275r98RDOmF7/mzRnZW5XXUBXob+TA=="
       },
+      "LyraEuropa.Blazor": {
+        "type": "Direct",
+        "requested": "[1.0.0, )",
+        "resolved": "1.0.0",
+        "contentHash": "N9vrEGwfx+q+RBhb44Ve0yG3gaW7Bsqq6ISu/UViJy+1SUzyOYdinyDmHVnDnPWA4AiVIjUK/mjl6ZuSN3S9XA==",
+        "dependencies": {
+          "HtmlSanitizer": "11.0.90",
+          "Microsoft.AspNetCore.Components.Web": "11.0.1",
+          "Microsoft.Extensions.Localization": "11.0.1"
+        }
+      },
       "Markdig": {
         "type": "Direct",
         "requested": "[1.6.0, )",
@@ -112,22 +123,11 @@
         "resolved": "11.0.1",
         "contentHash": "MJlSAho/2ERB0QmNTs/7qhZ/y9z14M7v56UAi2H4Q4ARqGWHSaXa0ROI4HRUXzzsX2o2Vl3S+BFe+1r7ieHadA=="
       },
-      "OmniEurope.Blazor": {
-        "type": "Direct",
-        "requested": "[1.15.5, )",
-        "resolved": "1.15.5",
-        "contentHash": "HJSvk1vIlbfirm9fr5dNIl788HY6dk7yXkHN1q+m5A0ZqEHq4BL+4toEM96t4wNfjgXu4XvfoM3/oc+yzFGMJw==",
-        "dependencies": {
-          "HtmlSanitizer": "11.0.88",
-          "Microsoft.AspNetCore.Components.Web": "11.0.1",
-          "Microsoft.Extensions.Localization": "11.0.1"
-        }
-      },
       "YamlDotNet": {
         "type": "Direct",
-        "requested": "[18.1.1, )",
-        "resolved": "18.1.1",
-        "contentHash": "K/mJp2XLo+4WXQqCIQmY1wBg5rUOq/sNcVUqF5jukMswYKVVzOPMVMDTBfTCOvyLIk9CXSVemJBaIMu2aDHQIg=="
+        "requested": "[18.1.2, )",
+        "resolved": "18.1.2",
+        "contentHash": "tICOyA2dfHxfaz1zYUQuos988sMUk/EMjmZ+BR97Y0I6vdjwSdAsIiZM5ev8abxYc+8Sbej1mYCYT2J3sjJ98w=="
       },
       "AngleSharp.Css": {
         "type": "Transitive",
@@ -498,8 +498,8 @@
       "HtmlSanitizer": {
         "type": "CentralTransitive",
         "requested": "[11.0.90, )",
-        "resolved": "11.0.88",
-        "contentHash": "xmXOPBWcmG73SWKHh6o+94cCAwhocx9omAsImYbnBS6g1zfuoEWWiOEKKf7GeRZNprUVlauZWUDVyBWf3DV3nQ==",
+        "resolved": "11.0.90",
+        "contentHash": "B/fuFnakkOnrlpbfkr9Q3HmSYH5mfu6cjXAVJRj0u22iQT6w+FQkwRlagECha/Jdxe5y0lEG532/XAaYBb9Zkg==",
         "dependencies": {
           "AngleSharp": "1.11.1",
           "AngleSharp.Css": "1.6.0"

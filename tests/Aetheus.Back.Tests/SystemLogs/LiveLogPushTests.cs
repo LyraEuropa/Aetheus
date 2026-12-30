@@ -3,11 +3,11 @@ using Aetheus.Back.Components.Audit;
 using Aetheus.Back.Components.SystemLogs;
 using Aetheus.Back.Data.Entities;
 using Aetheus.Back.Services;
+using LyraEuropa.Diagnostics.Logs;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
-using OmniEurope.Diagnostics.Logs;
 
 namespace Aetheus.Back.Tests;
 
@@ -35,6 +35,7 @@ public sealed class LiveLogPushTests
         var notifier = Substitute.For<IAdminChangeNotifier>();
         notifier.BroadcastAsync(default!, default, default!, TestContext.Current.CancellationToken).ReturnsForAnyArgs(Task.FromException(new InvalidOperationException("hub down")));
         var repo = Substitute.For<IAuditRepository>();
+        repo.RunUnderChainLockAsync(Arg.Any<Func<Task<int>>>(), Arg.Any<CancellationToken>()).Returns(call => call.Arg<Func<Task<int>>>()());
         var http = Substitute.For<IHttpContextAccessor>();
         http.HttpContext.Returns(new DefaultHttpContext());
         var sut = new AuditService(repo, http, Substitute.For<IAuditChainService>(), Substitute.For<IMemoryCache>(), TimeProvider.System, notifier);

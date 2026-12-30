@@ -120,7 +120,7 @@ public sealed class DemoContentSeeder(
             string.Equals(candidate.Slug, "toto", StringComparison.OrdinalIgnoreCase));
         if (repository is null)
         {
-            repository = await git.CreateRepositoryAsync(new CreateGitLightRepoRequest
+            repository = await git.CreateSeedRepositoryAsync(new CreateGitLightRepoRequest
             {
                 ProjectId = projectId,
                 Name = "toto",

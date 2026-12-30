@@ -5,6 +5,7 @@ using Aetheus.Back.Components.Notifications;
 using Aetheus.Back.Data;
 using Aetheus.Back.Data.Entities;
 using Aetheus.Back.Services;
+using Aetheus.Tests.Shared;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
@@ -53,6 +54,7 @@ public sealed class AnalysisFindingClosureTests : IDisposable
             repository,
             new AnalysisIngestGate(Options.Create(new AnalysisPlatformOptions())),
             new AnalysisPolicyEngine(repository),
+            RunQualitySettingsKit.ReaderOf(_db),
             time,
             Substitute.For<IAuditService>(),
             Substitute.For<IDbTransactionScope>(),

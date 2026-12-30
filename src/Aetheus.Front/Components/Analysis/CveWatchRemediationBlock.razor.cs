@@ -43,12 +43,12 @@ public partial class CveWatchRemediationBlock : ComponentBase
         && PreparableKinds.Contains(recommendation.Kind)
         && !IsActive(_remediation?.Status);
 
-    private static OmniTone AttemptTone(VulnerabilityRemediationStatus status) => status switch
+    private static LyraTone AttemptTone(VulnerabilityRemediationStatus status) => status switch
     {
-        VulnerabilityRemediationStatus.Merged => OmniTone.Success,
-        VulnerabilityRemediationStatus.Failed => OmniTone.Danger,
-        VulnerabilityRemediationStatus.Abandoned => OmniTone.Neutral,
-        _ => OmniTone.Info
+        VulnerabilityRemediationStatus.Merged => LyraTone.Success,
+        VulnerabilityRemediationStatus.Failed => LyraTone.Danger,
+        VulnerabilityRemediationStatus.Abandoned => LyraTone.Neutral,
+        _ => LyraTone.Info
     };
 
     /// <summary>R-39: the version the watch matched and the inventory it was read from (origin, then the branch or the shortened commit).</summary>

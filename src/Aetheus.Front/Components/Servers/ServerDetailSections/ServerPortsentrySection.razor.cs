@@ -21,7 +21,7 @@ public partial class ServerPortsentrySection
     [Inject] private ApiClient Api { get; set; } = default!;
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
     [Inject] private NotifyHelper Toast { get; set; } = default!;
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
 
     private bool _actionRunning;
     private ServerFollowerBusyLink? _busyLink;
@@ -253,7 +253,7 @@ public partial class ServerPortsentrySection
                 { "Kind", ServerSetupKind.Portsentry },
                 { "Model", new ServerSetupDialogModel { Mode = _setupMode, TcpPorts = _setupTcpPorts, UdpPorts = _setupUdpPorts } }
             },
-            new OmniDialogOptions { Width = "38rem", AutoFocusFirstElement = false });
+            new LyraDialogOptions { Width = "38rem", AutoFocusFirstElement = false });
         if (result is not ServerSetupDialogModel model) return;
         _setupMode = model.Mode;
         _setupTcpPorts = model.TcpPorts;
@@ -281,7 +281,7 @@ public partial class ServerPortsentrySection
         var confirmed = await Dialog.Confirm(
             L["UnblockConfirm"].Value,
             L["Unblock"].Value,
-            new OmniConfirmOptions { OkButtonText = L["Unblock"].Value, CancelButtonText = L["GoBack"].Value });
+            new LyraConfirmOptions { OkButtonText = L["Unblock"].Value, CancelButtonText = L["GoBack"].Value });
         if (confirmed != true) return;
 
         _follower?.Expect($"{L["Unblock"]} {ip}");
@@ -310,7 +310,7 @@ public partial class ServerPortsentrySection
         {
             _whitelistIp = string.Empty;
             _whitelistDesc = string.Empty;
-            Toast.Success("Saved");
+            Toast.Success("PortsentryWhitelistSavedNotApplied");
             // R-10: the address shows at once from the answer; the quiet read behind it confirms.
             if (_whitelistGrid is not null) await _whitelistGrid.ShowRowAsync(result);
         }
@@ -323,7 +323,7 @@ public partial class ServerPortsentrySection
         var confirmed = await Dialog.Confirm(
             $"{L["DeleteConfirm"].Value} ({entry.IpAddress})",
             L["Delete"].Value,
-            new OmniConfirmOptions { Destructive = true, OkButtonText = L["Delete"].Value, CancelButtonText = L["GoBack"].Value });
+            new LyraConfirmOptions { Destructive = true, OkButtonText = L["Delete"].Value, CancelButtonText = L["GoBack"].Value });
         if (confirmed != true) return;
 
         await Veil.RunAsync(async () =>
@@ -352,10 +352,10 @@ public partial class ServerPortsentrySection
         _ => null
     };
 
-    private static OmniTone GetBlockedCountBadgeStyle(int count) => count switch
+    private static LyraTone GetBlockedCountBadgeStyle(int count) => count switch
     {
-        0 => OmniTone.Success,
-        <= 5 => OmniTone.Warning,
-        _ => OmniTone.Danger
+        0 => LyraTone.Success,
+        <= 5 => LyraTone.Warning,
+        _ => LyraTone.Danger
     };
 }

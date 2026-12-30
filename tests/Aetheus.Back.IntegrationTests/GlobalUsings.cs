@@ -6,6 +6,7 @@ global using Aetheus.Shared.Components.AgentUpdate;
 global using Aetheus.Shared.Components.AiTasks;
 global using Aetheus.Shared.Components.Alerts;
 global using Aetheus.Shared.Components.Analysis;
+global using Aetheus.Shared.Components.Analysis.Quality;
 global using Aetheus.Shared.Components.Apache;
 global using Aetheus.Shared.Components.AppBackups;
 global using Aetheus.Shared.Components.AppMonitoring;

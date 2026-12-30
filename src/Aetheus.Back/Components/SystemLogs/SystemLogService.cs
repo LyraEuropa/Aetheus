@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: EUPL-1.2
-using OmniEurope.Diagnostics.Logs;
+using LyraEuropa.Diagnostics.Logs;
 
 namespace Aetheus.Back.Components.SystemLogs;
 
 /// <summary>
-/// The system logs API over the OmniEurope.Diagnostics journal: the package lists, reads, opens and purges the log
+/// The system logs API over the LyraEuropa.Diagnostics journal: the package lists, reads, opens and purges the log
 /// files; this service only maps the entries to the page's contract, keeps the organization's exclusion rules
 /// (database, per organization) and applies the grid's header filters and sort before paging.
 /// </summary>
@@ -101,7 +101,7 @@ public sealed class SystemLogService(
             || Interlocked.CompareExchange(ref _lastTruncationWarningTicks, now, last) != last)
             return;
         logger.LogWarning(
-            "System log query hit the read cap (OmniLogs:MaxBytesRead); older entries were left out. Narrow the date range or file filter.");
+            "System log query hit the read cap (LyraLogs:MaxBytesRead); older entries were left out. Narrow the date range or file filter.");
     }
 
     private static LogSeverity? ParseLevel(string? level) =>

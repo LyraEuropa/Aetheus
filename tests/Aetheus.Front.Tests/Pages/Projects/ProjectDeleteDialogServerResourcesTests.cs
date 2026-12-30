@@ -23,11 +23,11 @@ public sealed class ProjectDeleteDialogServerResourcesTests : BunitContext
     public ProjectDeleteDialogServerResourcesTests()
     {
         _handler = BunitTestHelper.RegisterServices(this);
-        Services.AddSingleton<OmniDialogService>(sp => new SpyDialogService(
+        Services.AddSingleton<LyraDialogService>(sp => new SpyDialogService(
             sp.GetRequiredService<NavigationManager>(), sp.GetRequiredService<IJSRuntime>()));
     }
 
-    private SpyDialogService Spy() => (SpyDialogService)Services.GetRequiredService<OmniDialogService>();
+    private SpyDialogService Spy() => (SpyDialogService)Services.GetRequiredService<LyraDialogService>();
 
     private static ProjectDeletionPreviewDto Preview(ProjectDeletionServerState state = ProjectDeletionServerState.Ready) => new()
     {
@@ -119,7 +119,7 @@ public sealed class ProjectDeleteDialogServerResourcesTests : BunitContext
     private string DeleteUrl() => _handler.RequestsSnapshot().Single(request => request.Method == "DELETE").Url;
 
     private bool Warned(string messageKey) => Services.Toasts().Any(toast =>
-        toast.Severity == OmniEurope.Blazor.Components.OmniSeverity.Warning && toast.Detail == messageKey);
+        toast.Severity == LyraEuropa.Blazor.Components.LyraSeverity.Warning && toast.Detail == messageKey);
 
     [Fact]
     public void TheImages_AndTheBlueGreenUpstreamFile_HaveTheirOwnSections_WithTheirRemovalResults()

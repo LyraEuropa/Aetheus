@@ -6,7 +6,7 @@ namespace Aetheus.Front.Components.Servers.ServerDetailSections;
 /// <summary>Recette R-80: edits the comment of one container; an emptied comment deletes it.</summary>
 public partial class DockerContainerNoteDialog
 {
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
 
     [Parameter, EditorRequired] public string ContainerName { get; set; } = string.Empty;

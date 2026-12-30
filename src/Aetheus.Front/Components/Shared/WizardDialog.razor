@@ -1,22 +1,22 @@
 @* SPDX-License-Identifier: EUPL-1.2 *@
 @namespace Aetheus.Front.Components.Shared
-@* The assistant is OE's OmniWizard (progress, the steps in a row at the top, one body, Previous /
+@* The assistant is LE's LyraWizard (progress, the steps in a row at the top, one body, Previous /
    Next / Finish / Cancel at the foot). This component only hands it Aetheus' steps and keeps
-   Escape as Cancel on a page, where no OmniDialog owns Escape: the key bubbles up from whatever
+   Escape as Cancel on a page, where no LyraDialog owns Escape: the key bubbles up from whatever
    control of the wizard has the focus (STD-FOCUS: nothing is focused on render). *@
 <div class="wizard-dialog" @onkeydown="OnKeyDown">
-    <OmniWizard Value="@_currentStep" ValueChanged="OnWizardStepChanged"
+    <LyraWizard Value="@_currentStep" ValueChanged="OnWizardStepChanged"
                 FinishText="@(FinishText ?? L["WizardFinish"].Value)"
                 OnFinish="OnFinish" OnCancel="OnCancel">
         @for (var i = 0; i < Steps.Count; i++)
         {
             var index = i;
             var step = Steps[index];
-            <OmniWizardStep @key="index" Title="@step.Title"
+            <LyraWizardStep @key="index" Title="@step.Title"
                             CanContinue="@(index != _currentStep || CanAdvance)"
                             Validate="@ValidatorFor(index)">
                 @step.Content
-            </OmniWizardStep>
+            </LyraWizardStep>
         }
-    </OmniWizard>
+    </LyraWizard>
 </div>

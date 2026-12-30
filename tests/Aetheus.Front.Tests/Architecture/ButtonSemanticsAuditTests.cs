@@ -3,20 +3,20 @@ using System.Text.RegularExpressions;
 
 namespace Aetheus.Front.Tests.Architecture;
 
-/// <summary>This guard forbids ButtonStyle.Secondary and OmniTone.Secondary while allowing OE
+/// <summary>This guard forbids ButtonStyle.Secondary and LyraTone.Secondary while allowing LE
 /// neutral buttons and accent badges. Role-colour policies are enforced by their dedicated guards
 /// and the UI contract.</summary>
 public class ButtonSemanticsAuditTests
 {
     private static readonly Regex BannedButtonStyle = new(@"\bButtonStyle\.Secondary\b", RegexOptions.Compiled);
-    private static readonly Regex BannedBadgeTone = new(@"\bOmniTone\.Secondary\b", RegexOptions.Compiled);
+    private static readonly Regex BannedBadgeTone = new(@"\bLyraTone\.Secondary\b", RegexOptions.Compiled);
 
     [Theory]
-    [InlineData("<OmniBadge Tone=\"OmniTone.Secondary\">x</OmniBadge>", 1)]
-    [InlineData("Tone=\"@(ok ? OmniTone.Secondary : OmniTone.Danger)\" Variant=\"OmniTone.Secondary\"", 2)]
-    [InlineData("<OmniBadge Tone=\"OmniTone.Accent\">x</OmniBadge>", 0)]
-    [InlineData("<CountBadge Variant=\"OmniTone.Neutral\" />", 0)]
-    [InlineData("OmniTone.SecondaryText", 0)]
+    [InlineData("<LyraBadge Tone=\"LyraTone.Secondary\">x</LyraBadge>", 1)]
+    [InlineData("Tone=\"@(ok ? LyraTone.Secondary : LyraTone.Danger)\" Variant=\"LyraTone.Secondary\"", 2)]
+    [InlineData("<LyraBadge Tone=\"LyraTone.Accent\">x</LyraBadge>", 0)]
+    [InlineData("<CountBadge Variant=\"LyraTone.Neutral\" />", 0)]
+    [InlineData("LyraTone.SecondaryText", 0)]
     public void BadgeScan_FlagsTheSecondaryToneOnly(string source, int expected)
     {
         Assert.Equal(expected, BannedBadgeTone.Matches(source).Count);
@@ -24,7 +24,7 @@ public class ButtonSemanticsAuditTests
 
     [Theory]
     [InlineData("ButtonStyle=\"ButtonStyle.Secondary\"", 1)]
-    [InlineData("Variant=\"OmniButtonVariant.Secondary\"", 0)]
+    [InlineData("Variant=\"LyraButtonVariant.Secondary\"", 0)]
     [InlineData("ButtonStyle=\"ButtonStyle.Light\"", 0)]
     public void ButtonScan_FlagsTheRetiredSecondaryStyleOnly(string source, int expected)
     {
@@ -54,7 +54,7 @@ public class ButtonSemanticsAuditTests
             .ToList();
 
         Assert.True(offenders.Count == 0,
-            "OmniTone.Secondary is banned on badges - use OmniTone.Neutral (docs/contracts/ui-patterns.md):"
+            "LyraTone.Secondary is banned on badges - use LyraTone.Neutral (docs/contracts/ui-patterns.md):"
             + Environment.NewLine
             + string.Join(Environment.NewLine, offenders.Select(o => $"  - {o.Rel} ({o.Count})")));
     }

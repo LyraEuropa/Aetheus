@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: EUPL-1.2
 using Aetheus.Front.Tests.TestDoubles;
 using Bunit;
+using LyraEuropa.Blazor.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
-using OmniEurope.Blazor.Components;
 using PipelineStatus = Aetheus.Shared.Components.Pipelines.PipelineStatus;
 
 namespace Aetheus.Front.Tests.Shared;
@@ -28,7 +28,7 @@ public class PipelineDependencyGridTests : BunitContext
         };
         var cut = RenderGrid(item);
 
-        cut.Find("td[data-omni-control='expand'] button[aria-expanded]").Click();
+        cut.Find("td[data-lyra-control='expand'] button[aria-expanded]").Click();
 
         cut.WaitForAssertion(() =>
         {
@@ -59,14 +59,14 @@ public class PipelineDependencyGridTests : BunitContext
             .Add(component => component.RunPipeline, (_, _) => Task.CompletedTask)
             .Add(component => component.SetFavorite, (_, _) => Task.CompletedTask));
 
-        cut.FindAll("td[data-omni-control='expand'] button[aria-expanded]")[0].Click();
+        cut.FindAll("td[data-lyra-control='expand'] button[aria-expanded]")[0].Click();
         cut.WaitForAssertion(() => Assert.Single(cut.FindAll(".pipeline-relation-list-execution")));
 
         cut.Render(parameters => parameters
             .Add(component => component.Items, new List<PipelineDependencyDto> { Read(1, "release"), Read(2, "qa") }));
 
         cut.WaitForAssertion(() => Assert.Single(cut.FindAll(".pipeline-relation-list-execution")));
-        Assert.Equal("true", cut.FindAll("td[data-omni-control='expand'] button[aria-expanded]")[0].GetAttribute("aria-expanded"));
+        Assert.Equal("true", cut.FindAll("td[data-lyra-control='expand'] button[aria-expanded]")[0].GetAttribute("aria-expanded"));
     }
 
     /// <summary>One list, the chevron decided per row. A leaf (even one with parents) has
@@ -86,12 +86,12 @@ public class PipelineDependencyGridTests : BunitContext
             .Add(component => component.RunPipeline, (_, _) => Task.CompletedTask)
             .Add(component => component.SetFavorite, (_, _) => Task.CompletedTask));
 
-        var rows = cut.FindAll("tr[data-omni-row-index]");
+        var rows = cut.FindAll("tr[data-lyra-row-index]");
         Assert.Equal(3, rows.Count);
         Assert.NotNull(rows.Single(row => row.TextContent.Contains("release", StringComparison.Ordinal)
                 && !row.TextContent.Contains("deploy", StringComparison.Ordinal))
-            .QuerySelector("td[data-omni-control='expand'] button[aria-expanded]"));
-        Assert.Single(cut.FindAll("td[data-omni-control='expand'] button[aria-expanded]"));
+            .QuerySelector("td[data-lyra-control='expand'] button[aria-expanded]"));
+        Assert.Single(cut.FindAll("td[data-lyra-control='expand'] button[aria-expanded]"));
         Assert.True(PipelineDependencyGrid.HasChildren(items[0]));
         Assert.False(PipelineDependencyGrid.HasChildren(items[1]));
         Assert.False(PipelineDependencyGrid.HasChildren(items[2]));
@@ -183,7 +183,7 @@ public class PipelineDependencyGridTests : BunitContext
             .Add(component => component.FavoritePipelineIds, new HashSet<int> { 17 }));
 
         var button = cut.Find("button[aria-label='RemovePipelineFromFavorites']");
-        Assert.Contains(cut.FindComponents<OmniIcon>(), icon => icon.Instance.Name == OmniIconName.StarFilled);
+        Assert.Contains(cut.FindComponents<LyraIcon>(), icon => icon.Instance.Name == LyraIconName.StarFilled);
 
         button.Click();
 
@@ -206,7 +206,7 @@ public class PipelineDependencyGridTests : BunitContext
             }));
 
         var button = cut.Find("button[aria-label='AddPipelineToFavorites']");
-        Assert.Contains(cut.FindComponents<OmniIcon>(), icon => icon.Instance.Name == OmniIconName.Star);
+        Assert.Contains(cut.FindComponents<LyraIcon>(), icon => icon.Instance.Name == LyraIconName.Star);
 
         button.Click();
 
@@ -233,9 +233,9 @@ public class PipelineDependencyGridTests : BunitContext
         {
             Assert.Contains("Alpha", cut.Markup, StringComparison.Ordinal);
             Assert.Contains("Beta", cut.Markup, StringComparison.Ordinal);
-            Assert.Empty(cut.FindAll("td[data-omni-control='expand'] button[aria-expanded]"));
-            var dataGrid = cut.FindComponent<OmniDataGrid<PipelineDependencyDto>>().Instance;
-            Assert.Equal(OmniDataGridScrollMode.Virtual, dataGrid.ScrollMode);
+            Assert.Empty(cut.FindAll("td[data-lyra-control='expand'] button[aria-expanded]"));
+            var dataGrid = cut.FindComponent<LyraDataGrid<PipelineDependencyDto>>().Instance;
+            Assert.Equal(LyraDataGridScrollMode.Virtual, dataGrid.ScrollMode);
             Assert.True(dataGrid.AllowGrouping);
         });
     }
@@ -426,8 +426,8 @@ public class PipelineDependencyGridTests : BunitContext
         RecentRuns = [new PipelineRunSummaryDto { Id = id * 10, Status = status, StartedAt = started, CompletedAt = completed, ApprovalWaitSeconds = approvalWaitSeconds }]
     };
 
-    private static OmniDataGridColumn<PipelineDependencyDto> Column(IRenderedComponent<PipelineDependencyGrid> cut, string key) =>
-        cut.FindComponents<OmniDataGridColumn<PipelineDependencyDto>>().Single(column => column.Instance.Key == key).Instance;
+    private static LyraDataGridColumn<PipelineDependencyDto> Column(IRenderedComponent<PipelineDependencyGrid> cut, string key) =>
+        cut.FindComponents<LyraDataGridColumn<PipelineDependencyDto>>().Single(column => column.Instance.Key == key).Instance;
 
     /// <summary>O-24 (a): the duration of the latest run, its approval wait left out, in the site's format; "in
     /// progress" while it runs, nothing for a pipeline that never ran.</summary>
@@ -494,7 +494,7 @@ public class PipelineDependencyGridTests : BunitContext
         Assert.Equal([1, 2, 3, 4, 5], sorted);
     }
 
-    /// <summary>O-24 (c): where the project column shows, the rows are grouped by project with OE's grouping, a
+    /// <summary>O-24 (c): where the project column shows, the rows are grouped by project with LE's grouping, a
     /// pipeline without project under "unassigned"; a project-scoped grid is not grouped.</summary>
     [Fact]
     public void GlobalGrid_GroupsRowsUnderProjectHeaders()
@@ -516,20 +516,20 @@ public class PipelineDependencyGridTests : BunitContext
 
         cut.WaitForAssertion(() =>
         {
-            var headers = cut.FindAll("tr.omni-data-grid__group").Select(row => row.TextContent).ToList();
+            var headers = cut.FindAll("tr.lyra-data-grid__group").Select(row => row.TextContent).ToList();
             Assert.Equal(2, headers.Count);
             Assert.Contains(headers, header => header.Contains("Alpha (2)", StringComparison.Ordinal));
             Assert.Contains(headers, header => header.Contains("Unassigned (1)", StringComparison.Ordinal));
         });
         Assert.Equal([PipelineDependencyGrid.ProjectColumn],
-            cut.FindComponent<OmniDataGrid<PipelineDependencyDto>>().Instance.Groups.Select(group => group.Key));
+            cut.FindComponent<LyraDataGrid<PipelineDependencyDto>>().Instance.Groups.Select(group => group.Key));
 
         var scoped = RenderScoped(global: false);
-        Assert.Empty(scoped.FindComponent<OmniDataGrid<PipelineDependencyDto>>().Instance.Groups);
-        Assert.Empty(scoped.FindAll("tr.omni-data-grid__group"));
+        Assert.Empty(scoped.FindComponent<LyraDataGrid<PipelineDependencyDto>>().Instance.Groups);
+        Assert.Empty(scoped.FindAll("tr.lyra-data-grid__group"));
     }
 
-    /// <summary>O-24 (b): the chevron column is narrowed by OE's control width and by the expand cells' own OE
+    /// <summary>O-24 (b): the chevron column is narrowed by LE's control width and by the expand cells' own LE
     /// marker, and the catalogue no longer hides its group headers.</summary>
     [Fact]
     public void ExpandColumn_HasAFixedNarrowWidth()
@@ -538,11 +538,11 @@ public class PipelineDependencyGridTests : BunitContext
         while (!File.Exists(Path.Combine(root, "Aetheus.slnx"))) root = Path.GetDirectoryName(root)!;
         var css = File.ReadAllText(Path.Combine(root, "src", "Aetheus.Front", "wwwroot", "css", "app.css"));
 
-        Assert.Matches(@"\.pipeline-dependency-grid\s*\{\s*--omni-data-grid-control-width:\s*2\.25rem;", css);
+        Assert.Matches(@"\.pipeline-dependency-grid\s*\{\s*--lyra-data-grid-control-width:\s*2\.25rem;", css);
         var rule = System.Text.RegularExpressions.Regex.Match(css,
-            @"\.pipeline-dependency-grid \.omni-data-grid__col--expand,\s*\.pipeline-dependency-grid th\[data-omni-control='expand'\],\s*\.pipeline-dependency-grid td\[data-omni-control='expand'\]\s*\{(?<body>[^}]*)\}");
+            @"\.pipeline-dependency-grid \.lyra-data-grid__col--expand,\s*\.pipeline-dependency-grid th\[data-lyra-control='expand'\],\s*\.pipeline-dependency-grid td\[data-lyra-control='expand'\]\s*\{(?<body>[^}]*)\}");
         Assert.True(rule.Success);
         Assert.Contains("max-width: 2.25rem !important", rule.Groups["body"].Value, StringComparison.Ordinal);
-        Assert.DoesNotContain(".pipeline-dependency-grid .omni-data-grid__group", css, StringComparison.Ordinal);
+        Assert.DoesNotContain(".pipeline-dependency-grid .lyra-data-grid__group", css, StringComparison.Ordinal);
     }
 }

@@ -55,7 +55,7 @@ public sealed class PipelineSetupDetectionWizardTests : BunitContext
     }
 
     private static bool IsTicked(IRenderedComponent<PipelineSetupWizard> cut, string option) =>
-        cut.Find($"[data-testid='setup-option-{option}']").ClassList.Contains("omni-selectable-card--selected");
+        cut.Find($"[data-testid='setup-option-{option}']").ClassList.Contains("lyra-selectable-card--selected");
 
     private CreatePipelineRequest[] Created() => [.. _handler.RequestDetails
         .Where(request => request.Method == HttpMethod.Post.Method
@@ -67,7 +67,7 @@ public sealed class PipelineSetupDetectionWizardTests : BunitContext
     {
         await cut.InvokeAsync(cut.FindComponent<WizardDialog>().Instance.NextStep);
         cut.WaitForAssertion(() => Assert.Contains("setup-summary", cut.Markup, StringComparison.Ordinal));
-        await cut.Find(".omni-wizard__actions button.omni-wizard__finish").ClickAsync(new MouseEventArgs());
+        await cut.Find(".lyra-wizard__actions button.lyra-wizard__finish").ClickAsync(new MouseEventArgs());
         cut.WaitForAssertion(() => Assert.Equal(expected, Created().Length));
         return Created();
     }
@@ -84,7 +84,7 @@ public sealed class PipelineSetupDetectionWizardTests : BunitContext
         });
 
         Assert.False(IsTicked(cut, "qa"));
-        // The reason sits on the QA option itself, as a badge with its OE tooltip.
+        // The reason sits on the QA option itself, as a badge with its LE tooltip.
         var badge = cut.Find("[data-testid='setup-option-qa'] [data-testid='setup-qa-no-tests']");
         Assert.Contains("PipelineSetupQaNoTestsBadge", badge.TextContent, StringComparison.Ordinal);
         Assert.Contains("PipelineSetupQaNoTestsTip", cut.Find("[data-testid='setup-option-qa']").InnerHtml, StringComparison.Ordinal);
@@ -142,7 +142,7 @@ public sealed class PipelineSetupDetectionWizardTests : BunitContext
 
         await cut.InvokeAsync(cut.FindComponent<WizardDialog>().Instance.NextStep);
         cut.WaitForAssertion(() => Assert.Contains("setup-summary", cut.Markup, StringComparison.Ordinal));
-        Assert.False(cut.Find(".omni-wizard__actions button.omni-wizard__finish").HasAttribute("disabled"));
+        Assert.False(cut.Find(".lyra-wizard__actions button.lyra-wizard__finish").HasAttribute("disabled"));
     }
 
     [Fact]
@@ -213,7 +213,7 @@ public sealed class PipelineSetupDetectionWizardTests : BunitContext
 
         await cut.InvokeAsync(cut.FindComponent<WizardDialog>().Instance.NextStep);
         cut.WaitForAssertion(() => Assert.Contains("setup-summary", cut.Markup, StringComparison.Ordinal));
-        Assert.False(cut.Find(".omni-wizard__actions button.omni-wizard__finish").HasAttribute("disabled"));
+        Assert.False(cut.Find(".lyra-wizard__actions button.lyra-wizard__finish").HasAttribute("disabled"));
     }
 
     [Fact]
@@ -235,7 +235,7 @@ public sealed class PipelineSetupDetectionWizardTests : BunitContext
 
         // A warning informs, it does not lock the wizard.
         await cut.InvokeAsync(cut.FindComponent<WizardDialog>().Instance.NextStep);
-        Assert.False(cut.Find(".omni-wizard__actions button.omni-wizard__finish").HasAttribute("disabled"));
+        Assert.False(cut.Find(".lyra-wizard__actions button.lyra-wizard__finish").HasAttribute("disabled"));
     }
 
     [Fact]
@@ -259,7 +259,7 @@ public sealed class PipelineSetupDetectionWizardTests : BunitContext
 
         var cut = Render<PipelineSetupWizard>();
         cut.WaitForAssertion(() => Assert.Contains("setup-summary", cut.Markup, StringComparison.Ordinal));
-        await cut.Find("button.omni-wizard__previous").ClickAsync(new MouseEventArgs());
+        await cut.Find("button.lyra-wizard__previous").ClickAsync(new MouseEventArgs());
 
         Assert.True(IsTicked(cut, "qa"));
     }

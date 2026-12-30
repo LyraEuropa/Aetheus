@@ -36,7 +36,7 @@ public sealed class PipelineRunMigrationGateTests : BunitContext
 
         Assert.NotNull(cut.Find("[data-testid='run-migration-gate']"));
         var verdict = cut.Find("[data-testid='migration-gate-verdict']");
-        var badge = verdict.QuerySelector(".omni-badge")!;
+        var badge = verdict.QuerySelector(".lyra-badge")!;
         Assert.Equal("Enum_MigrationGateOutcome_Refused", badge.TextContent.Trim());
         Assert.Contains("danger", badge.ClassName, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("MigrationGateSummaryRefused", verdict.TextContent, StringComparison.Ordinal);
@@ -76,11 +76,11 @@ public sealed class PipelineRunMigrationGateTests : BunitContext
     }
 
     [Theory]
-    [InlineData(MigrationGateOutcome.Compatible, OmniTone.Success)]
-    [InlineData(MigrationGateOutcome.Refused, OmniTone.Danger)]
-    [InlineData(MigrationGateOutcome.Unavailable, OmniTone.Danger)]
-    [InlineData(MigrationGateOutcome.NoPending, OmniTone.Neutral)]
-    [InlineData(MigrationGateOutcome.InitialCreation, OmniTone.Accent)]
-    public void ARefusalIsNeverGreen(MigrationGateOutcome outcome, OmniTone tone) =>
+    [InlineData(MigrationGateOutcome.Compatible, LyraTone.Success)]
+    [InlineData(MigrationGateOutcome.Refused, LyraTone.Danger)]
+    [InlineData(MigrationGateOutcome.Unavailable, LyraTone.Danger)]
+    [InlineData(MigrationGateOutcome.NoPending, LyraTone.Neutral)]
+    [InlineData(MigrationGateOutcome.InitialCreation, LyraTone.Accent)]
+    public void ARefusalIsNeverGreen(MigrationGateOutcome outcome, LyraTone tone) =>
         Assert.Equal(tone, PipelineRunMigrationGate.OutcomeTone(outcome));
 }

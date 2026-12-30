@@ -5,86 +5,86 @@
 
 <PageTitle>@L["SystemLogs"]</PageTitle>
 
-<OmniPageHeader Title="@L["SystemLogs"]" Subtitle="@Breadcrumb.Subtitle()">
-    <Icon><OmniIcon Name="@MaterialIconMap.Resolve("description")" /></Icon>
+<LyraPageHeader Title="@L["SystemLogs"]" Subtitle="@Breadcrumb.Subtitle()">
+    <Icon><LyraIcon Name="@MaterialIconMap.Resolve("description")" /></Icon>
     <ActionsContent>
         @* Recette R-109 (rule 1 of R-30): Download, the main action, in the page header; the other actions in its menu. *@
         @if (!string.IsNullOrWhiteSpace(_selectedFile))
         {
-            <OmniButton Variant="OmniButtonVariant.Primary" OnClick="OnDownloadAsync" Class="@(_isDownloading ? "btn-busy" : null)" Busy="@(_isDownloading)" Label="@L["Download"]" title="@L["Download"]"><Icon><OmniIcon Name="OmniIconName.Download" /></Icon><ChildContent><span>@L["Download"]</span></ChildContent></OmniButton>
+            <LyraButton Variant="LyraButtonVariant.Primary" OnClick="OnDownloadAsync" Class="@(_isDownloading ? "btn-busy" : null)" Busy="@(_isDownloading)" Label="@L["Download"]" title="@L["Download"]"><Icon><LyraIcon Name="LyraIconName.Download" /></Icon><ChildContent><span>@L["Download"]</span></ChildContent></LyraButton>
         }
     </ActionsContent>
     <MenuContent>
         @* R-28: the organization's exclusion rules; a rule moves the lines it matches to the second tab. *@
-        <OmniMenuItem OnClick="OnManageRulesAsync" title="@L["SystemLogRules"]"><Icon><OmniIcon Name="OmniIconName.Filter" /></Icon><ChildContent>@L["SystemLogRules"]</ChildContent></OmniMenuItem>
-        <OmniMenuItem Tone="OmniTone.Danger" OnClick="OnPurgeAsync" title="@L["PurgeLogs"]"><Icon><OmniIcon Name="OmniIconName.Broom" /></Icon><ChildContent>@L["Purge"]</ChildContent></OmniMenuItem>
+        <LyraMenuItem OnClick="OnManageRulesAsync" title="@L["SystemLogRules"]"><Icon><LyraIcon Name="LyraIconName.Filter" /></Icon><ChildContent>@L["SystemLogRules"]</ChildContent></LyraMenuItem>
+        <LyraMenuItem Tone="LyraTone.Danger" OnClick="OnPurgeAsync" title="@L["PurgeLogs"]"><Icon><LyraIcon Name="LyraIconName.Broom" /></Icon><ChildContent>@L["Purge"]</ChildContent></LyraMenuItem>
     </MenuContent>
-</OmniPageHeader>
+</LyraPageHeader>
 
-<OmniStack Class="page-fill-body">
-<OmniCard>
-    <OmniRow Gap="OmniSpacing.Large" Align="OmniAlignment.End" Class="system-logs-filters">
-        <OmniStack Orientation="OmniOrientation.Vertical" Gap="OmniSpacing.XSmall">
-                <OmniLabel For="ddFile">@L["LogFile"]</OmniLabel>
-            <OmniDropDown Id="ddFile" TValue="string" @bind-Value="_selectedFile"
+<LyraStack Class="page-fill-body">
+<LyraCard>
+    <LyraRow Gap="LyraSpacing.Large" Align="LyraAlignment.End" Class="system-logs-filters">
+        <LyraStack Orientation="LyraOrientation.Vertical" Gap="LyraSpacing.XSmall">
+                <LyraLabel For="ddFile">@L["LogFile"]</LyraLabel>
+            <LyraDropDown Id="ddFile" TValue="string" @bind-Value="_selectedFile"
                             Options="@(_fileNames.ToOptions(item => (string)item, item => item))" name="ddFile"
                             AllowEmpty="true" Placeholder="@L["AllFiles"]"
                             @bind-Value:after="OnFilterChangedAsync"
                             Class="w-rem-16" />
-        </OmniStack>
+        </LyraStack>
 
-        <OmniStack Orientation="OmniOrientation.Vertical" Gap="OmniSpacing.XSmall">
-                <OmniLabel For="ddLevel">@L["LogLevel"]</OmniLabel>
-            <OmniDropDown Id="ddLevel" TValue="string" @bind-Value="_selectedLevel"
+        <LyraStack Orientation="LyraOrientation.Vertical" Gap="LyraSpacing.XSmall">
+                <LyraLabel For="ddLevel">@L["LogLevel"]</LyraLabel>
+            <LyraDropDown Id="ddLevel" TValue="string" @bind-Value="_selectedLevel"
                             Options="@(_levelOptions.ToOptions(item => item.Value, item => item.Text))" name="ddLevel"
                             AllowEmpty="true" Placeholder="@L["AllLevels"]"
                             @bind-Value:after="OnFilterChangedAsync"
                             Class="w-rem-10" />
-        </OmniStack>
+        </LyraStack>
 
-        <OmniStack Orientation="OmniOrientation.Vertical" Gap="OmniSpacing.XSmall">
-                <OmniLabel For="dtFrom">@L["DateFrom"]</OmniLabel>
-                <OmniDateTimePicker @bind-Value="_dateFrom" Id="dtFrom"
+        <LyraStack Orientation="LyraOrientation.Vertical" Gap="LyraSpacing.XSmall">
+                <LyraLabel For="dtFrom">@L["DateFrom"]</LyraLabel>
+                <LyraDateTimePicker @bind-Value="_dateFrom" Id="dtFrom"
                                     @bind-Value:after="OnFilterChangedAsync"
                                     Class="w-rem-12-5" />
-        </OmniStack>
+        </LyraStack>
 
-        <OmniStack Orientation="OmniOrientation.Vertical" Gap="OmniSpacing.XSmall">
-                <OmniLabel For="dtTo">@L["DateTo"]</OmniLabel>
-                <OmniDateTimePicker @bind-Value="_dateTo" Id="dtTo"
+        <LyraStack Orientation="LyraOrientation.Vertical" Gap="LyraSpacing.XSmall">
+                <LyraLabel For="dtTo">@L["DateTo"]</LyraLabel>
+                <LyraDateTimePicker @bind-Value="_dateTo" Id="dtTo"
                                     @bind-Value:after="OnFilterChangedAsync"
                                     Class="w-rem-12-5" />
-        </OmniStack>
+        </LyraStack>
 
-        <OmniStack Orientation="OmniOrientation.Vertical" Gap="OmniSpacing.XSmall">
-                <OmniLabel For="txtSearch">@L["Search"]</OmniLabel>
-            <OmniTextBox Value="@_searchText" Id="txtSearch"
+        <LyraStack Orientation="LyraOrientation.Vertical" Gap="LyraSpacing.XSmall">
+                <LyraLabel For="txtSearch">@L["Search"]</LyraLabel>
+            <LyraTextBox Value="@_searchText" Id="txtSearch"
                            Placeholder="@L["SearchLogs"]"
                            ValueChanged="OnSearchTextChanged"
                            Class="w-rem-16"  ValueExpression="@(() => _searchText)"/>
-        </OmniStack>
+        </LyraStack>
 
         @* No Refresh and no polling toggle, the page follows the log files live. *@
-    </OmniRow>
-</OmniCard>
+    </LyraRow>
+</LyraCard>
 
 @* R-28: the second tab holds the lines an exclusion rule of the organization matches; nothing is lost. *@
 <UrlSyncedTabs Slugs="@TabSlugs" Class="system-logs-tabs">
     <Tabs>
-        <OmniTabsItem Key="journal" Title="@L["SystemLogsTabJournal"]"><Icon><OmniIcon Name="@MaterialIconMap.Resolve("description")" /></Icon></OmniTabsItem>
-        <OmniTabsItem Key="filtered" Title="@L["SystemLogsTabFiltered"]"><Icon><OmniIcon Name="OmniIconName.Filter" /></Icon></OmniTabsItem>
+        <LyraTabsItem Key="journal" Title="@L["SystemLogsTabJournal"]"><Icon><LyraIcon Name="@MaterialIconMap.Resolve("description")" /></Icon></LyraTabsItem>
+        <LyraTabsItem Key="filtered" Title="@L["SystemLogsTabFiltered"]"><Icon><LyraIcon Name="LyraIconName.Filter" /></Icon></LyraTabsItem>
     </Tabs>
 </UrlSyncedTabs>
 
 @if (_loadFailed)
 {
-    <OmniAlert Severity="OmniSeverity.Danger">@L["LoadFailed"]</OmniAlert>
+    <LyraAlert Severity="LyraSeverity.Danger">@L["LoadFailed"]</LyraAlert>
 }
 @* Fetch virtualized log blocks with bar filters, sort and column filters applied by the API to the
    entire log. *@
 <AetheusDataGrid ShowFooterBar="true" @ref="_grid" TItem="SystemLogEntryDto" Data="@_items" Count="@_total" IsLoading="@_loading"
                  LoadData="@LoadDataAsync" ExportRead="@ReadExportAsync" PageSize="50" Virtualize="@AetheusGrid.RemoteVirtualization"
-                 VirtualData="@(() => new OmniDataGridResult<SystemLogEntryDto>(_items, _total))"
+                 VirtualData="@(() => new LyraDataGridResult<SystemLogEntryDto>(_items, _total))"
                  FullHeight="true" RowClick="@OnRowClick">
     <EmptyTemplate>
         @if (!_loadFailed)
@@ -93,58 +93,58 @@
         }
     </EmptyTemplate>
     <Columns>
-            <OmniDataGridColumn Frozen="true" TItem="SystemLogEntryDto" Property="Timestamp"
+            <LyraDataGridColumn Frozen="true" TItem="SystemLogEntryDto" Property="Timestamp"
                                 Title="@L["Timestamp"]" Width="11.25rem" Filterable="true"
-                                FilterType="OmniDataGridColumnFilterType.DateRange" FilterIncludesTime="true"
+                                FilterType="LyraDataGridColumnFilterType.DateRange" FilterIncludesTime="true"
                                 FormatString="@DateDisplay.PreciseFormatString" />
-            <OmniDataGridColumn TItem="SystemLogEntryDto" Property="Level"
+            <LyraDataGridColumn TItem="SystemLogEntryDto" Property="Level"
                                 Title="@L["LogLevel"]" Width="7.5rem" Filterable="true"
-                                FilterType="OmniDataGridColumnFilterType.MultiSelect" FilterValues="@LevelsArray" FormatFilterValue="@LevelText">
+                                FilterType="LyraDataGridColumnFilterType.MultiSelect" FilterValues="@LevelsArray" FormatFilterValue="@LevelText">
                 <Template Context="entry">
-                    <OmniBadge Icon="@(BadgeIcon.ForState(GetBadgeStyle(entry.Level)))" Fill="OmniFill.Solid"
-                                 Tone="@GetBadgeStyle(entry.Level)">@LevelText(entry.Level)</OmniBadge>
+                    <LyraBadge Icon="@(BadgeIcon.ForState(GetBadgeStyle(entry.Level)))" Fill="LyraFill.Solid"
+                                 Tone="@GetBadgeStyle(entry.Level)">@LevelText(entry.Level)</LyraBadge>
                 </Template>
-            </OmniDataGridColumn>
-            <OmniDataGridColumn TItem="SystemLogEntryDto" Property="Category"
+            </LyraDataGridColumn>
+            <LyraDataGridColumn TItem="SystemLogEntryDto" Property="Category"
                                 Title="@L["Category"]" Width="16.25rem" Filterable="true" />
-            <OmniDataGridColumn TItem="SystemLogEntryDto" Property="Message" Truncate="true"
+            <LyraDataGridColumn TItem="SystemLogEntryDto" Property="Message" Truncate="true"
                                 Title="@L["Message"]" Filterable="true">
                 <Template Context="entry">
                     <span title="@entry.Message" class="log-message-cell">
                         @(entry.Message.Length > 300 ? entry.Message[..300] + "…" : entry.Message)
                     </span>
                 </Template>
-            </OmniDataGridColumn>
-            <OmniDataGridColumn TItem="SystemLogEntryDto" Property="CorrelationId"
+            </LyraDataGridColumn>
+            <LyraDataGridColumn TItem="SystemLogEntryDto" Property="CorrelationId"
                                 Title="@L["CorrelationId"]" Width="10.625rem" Filterable="true">
                 <Template Context="entry">
                     @if (!string.IsNullOrWhiteSpace(entry.CorrelationId))
                     {
-                        <OmniStack Orientation="OmniOrientation.Horizontal" Align="OmniAlignment.Center" Gap="OmniSpacing.XSmall" @onclick:stopPropagation="true" @onkeydown:stopPropagation="true">
+                        <LyraStack Orientation="LyraOrientation.Horizontal" Align="LyraAlignment.Center" Gap="LyraSpacing.XSmall" @onclick:stopPropagation="true" @onkeydown:stopPropagation="true">
                             <span class="correlation-id-text">@entry.CorrelationId</span>
-                            <OmniButton Variant="OmniButtonVariant.Secondary" OnClick="@(() => OnCopyCorrelationIdAsync(entry.CorrelationId!))" Label="@L["CopyCorrelationId"]" title="@L["CopyCorrelationId"]"><Icon><OmniIcon Name="OmniIconName.Copy" /></Icon></OmniButton>
-                        </OmniStack>
+                            <LyraButton Variant="LyraButtonVariant.Secondary" OnClick="@(() => OnCopyCorrelationIdAsync(entry.CorrelationId!))" Label="@L["CopyCorrelationId"]" title="@L["CopyCorrelationId"]"><Icon><LyraIcon Name="LyraIconName.Copy" /></Icon></LyraButton>
+                        </LyraStack>
                     }
                 </Template>
-            </OmniDataGridColumn>
-            <OmniDataGridColumn TItem="SystemLogEntryDto" Title="" Width="6.5rem"
-                                Sortable="false" TextAlign="OmniAlignment.Center">
+            </LyraDataGridColumn>
+            <LyraDataGridColumn TItem="SystemLogEntryDto" Title="" Width="6.5rem"
+                                Sortable="false" TextAlign="LyraAlignment.Center">
                 <Template Context="entry">
                     <span @onclick:stopPropagation="true" @onkeydown:stopPropagation="true">
                         @* R-29 (2026-10-30): "View message" is blue on every row, with or without an exception; the user's explicit exception to STD-BTN. *@
-                        <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@(() => ShowMessageDialogAsync(entry))" Label="@L["ViewMessage"]" title="@L["ViewMessage"]"><Icon><OmniIcon Name="OmniIconName.Eye" /></Icon></OmniButton>
+                        <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@(() => ShowMessageDialogAsync(entry))" Label="@L["ViewMessage"]" title="@L["ViewMessage"]"><Icon><LyraIcon Name="LyraIconName.Eye" /></Icon></LyraButton>
                         @* A row shows at most two actions (STD-BTN): the blue one, then the line's menu. R-28: from the menu, the
                            rule dialog opens pre-filled from the line (a line already filtered out is excluded). *@
-                        <OmniOverflowMenu Label="@L["MoreActions"]">
-                            <OmniMenuItem OnClick="@(() => OnCopyMessageAsync(entry.Message))" title="@L["CopyMessage"]"><Icon><OmniIcon Name="OmniIconName.Copy" /></Icon><ChildContent>@L["CopyMessage"]</ChildContent></OmniMenuItem>
+                        <LyraOverflowMenu Label="@L["MoreActions"]">
+                            <LyraMenuItem OnClick="@(() => OnCopyMessageAsync(entry.Message))" title="@L["CopyMessage"]"><Icon><LyraIcon Name="LyraIconName.Copy" /></Icon><ChildContent>@L["CopyMessage"]</ChildContent></LyraMenuItem>
                             @if (!ShowExcluded)
                             {
-                                <OmniMenuItem OnClick="@(() => OnExcludeLineAsync(entry))" title="@L["SystemLogRuleExclude"]"><Icon><OmniIcon Name="OmniIconName.Prohibit" /></Icon><ChildContent>@L["SystemLogRuleExclude"]</ChildContent></OmniMenuItem>
+                                <LyraMenuItem OnClick="@(() => OnExcludeLineAsync(entry))" title="@L["SystemLogRuleExclude"]"><Icon><LyraIcon Name="LyraIconName.Prohibit" /></Icon><ChildContent>@L["SystemLogRuleExclude"]</ChildContent></LyraMenuItem>
                             }
-                        </OmniOverflowMenu>
+                        </LyraOverflowMenu>
                     </span>
                 </Template>
-            </OmniDataGridColumn>
+            </LyraDataGridColumn>
     </Columns>
 </AetheusDataGrid>
-</OmniStack>
+</LyraStack>

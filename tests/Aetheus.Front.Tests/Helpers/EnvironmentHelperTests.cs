@@ -5,11 +5,11 @@ namespace Aetheus.Front.Tests.Helpers;
 public class EnvironmentHelperTests
 {
     [Theory]
-    [InlineData(EnvironmentType.Production, OmniTone.Danger)]
-    [InlineData(EnvironmentType.Staging, OmniTone.Warning)]
-    [InlineData(EnvironmentType.Testing, OmniTone.Accent)]
-    [InlineData(EnvironmentType.Development, OmniTone.Success)]
-    public void TypeStyle_ReturnsExpected(EnvironmentType type, OmniTone expected)
+    [InlineData(EnvironmentType.Production, LyraTone.Danger)]
+    [InlineData(EnvironmentType.Staging, LyraTone.Warning)]
+    [InlineData(EnvironmentType.Testing, LyraTone.Accent)]
+    [InlineData(EnvironmentType.Development, LyraTone.Success)]
+    public void TypeStyle_ReturnsExpected(EnvironmentType type, LyraTone expected)
     {
         Assert.Equal(expected, EnvironmentHelper.TypeStyle(type));
     }

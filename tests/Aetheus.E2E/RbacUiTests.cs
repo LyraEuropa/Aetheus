@@ -16,13 +16,13 @@ public class RbacUiTests : E2ETestBase
     {
         await LoginAsync();
         await NavigateToAsync("");
-        await Page.WaitForSelectorAsync(".omni-panel-menu__link", new() { Timeout = 10000 });
+        await Page.WaitForSelectorAsync(".lyra-panel-menu__link", new() { Timeout = 10000 });
         var settingsLink = Page.Locator("a[href*='settings']").First;
         await Expect(settingsLink).ToBeVisibleAsync();
 
         await NavigateToAsync("users");
-        await Page.WaitForSelectorAsync(".omni-data-grid", new() { Timeout = 10000 });
-        await Expect(Page.Locator(".omni-data-grid")).ToBeVisibleAsync();
+        await Page.WaitForSelectorAsync(".lyra-data-grid", new() { Timeout = 10000 });
+        await Expect(Page.Locator(".lyra-data-grid")).ToBeVisibleAsync();
     }
 
     [Test]
@@ -63,7 +63,7 @@ public class RbacUiTests : E2ETestBase
         await Page.GotoAsync($"{FrontendUrl}/servers");
         await Page.WaitForSelectorAsync("[data-testid='blazor-ready']");
         await Expect(Page.GetByText("Access denied.", new() { Exact = true })).ToBeVisibleAsync();
-        await Expect(Page.Locator(".omni-data-grid")).ToHaveCountAsync(0);
+        await Expect(Page.Locator(".lyra-data-grid")).ToHaveCountAsync(0);
     }
 
     [Test]
@@ -107,7 +107,7 @@ public class RbacUiTests : E2ETestBase
         await Page.GotoAsync($"{FrontendUrl}/servers");
         await Page.WaitForSelectorAsync("[data-testid='blazor-ready']");
         await Expect(Page.GetByText("Access denied.", new() { Exact = true })).ToHaveCountAsync(0);
-        await Expect(Page.Locator(".omni-data-grid")).ToBeVisibleAsync();
+        await Expect(Page.Locator(".lyra-data-grid")).ToBeVisibleAsync();
 
         foreach (var viewport in new[] { (Width: 390, Height: 812), (Width: 812, Height: 390) })
         {
@@ -121,23 +121,8 @@ public class RbacUiTests : E2ETestBase
                 Is.LessThanOrEqualTo(widths[1]),
                 $"The non-admin server-reader view must fit {viewport.Width}x{viewport.Height}.");
             await Expect(Page.GetByText("Access denied.", new() { Exact = true })).ToHaveCountAsync(0);
-            await Expect(Page.Locator(".omni-data-grid")).ToBeVisibleAsync();
+            await Expect(Page.Locator(".lyra-data-grid")).ToBeVisibleAsync();
         }
-    }
-
-    private async Task<HttpClient> CreateAdminClientAsync()
-    {
-        var http = new HttpClient(new HttpClientHandler
-        {
-            ServerCertificateCustomValidationCallback = (_, _, _, _) => true
-        });
-        var adminLogin = await http.PostAsJsonAsync($"{BackendUrl}/api/auth/login",
-            new { Email = AdminEmail, Password = AdminPassword });
-        adminLogin.EnsureSuccessStatusCode();
-        var adminBody = await adminLogin.Content.ReadFromJsonAsync<JsonElement>();
-        http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
-            "Bearer", adminBody.GetProperty("token").GetString());
-        return http;
     }
 
     private async Task LoginAsAsync(string username, string password)

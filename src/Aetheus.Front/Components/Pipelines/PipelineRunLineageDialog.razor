@@ -1,6 +1,6 @@
 @* SPDX-License-Identifier: EUPL-1.2 *@
 @* Every follow-up run of a run, when the lineage tile shows only the first ones. *@
-<OmniStack Gap="OmniSpacing.Small" Class="run-lineage-dialog-list">
+<LyraStack Gap="LyraSpacing.Small" Class="run-lineage-dialog-list">
     @foreach (var child in Runs)
     {
         <span class="run-tile-subrow">
@@ -8,7 +8,7 @@
             <PipelineRunStatusBadge Status="child.Status" />
         </span>
     }
-</OmniStack>
-<OmniStack Orientation="OmniOrientation.Horizontal" Justify="OmniJustification.End" Class="omni-u-mt-md" Gap="OmniSpacing.Large">
+</LyraStack>
+<LyraStack Orientation="LyraOrientation.Horizontal" Justify="LyraJustification.End" Class="lyra-u-mt-md" Gap="LyraSpacing.Large">
     <Aetheus.Front.Components.Servers.DialogCloseButton />
-</OmniStack>
+</LyraStack>

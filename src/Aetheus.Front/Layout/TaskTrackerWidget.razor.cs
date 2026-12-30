@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: EUPL-1.2
 
-using OmniEurope.Blazor.Components;
+using LyraEuropa.Blazor.Components;
 
 namespace Aetheus.Front.Layout;
 
@@ -38,12 +38,12 @@ public partial class TaskTrackerWidget : IDisposable
         task.ServerStatus == ServerStatus.Offline
         && task.Status is TaskExecutionStatus.Pending or TaskExecutionStatus.Assigned;
 
-    private static OmniIconName StatusIcon(TaskExecutionStatus status) => status switch
+    private static LyraIconName StatusIcon(TaskExecutionStatus status) => status switch
     {
-        TaskExecutionStatus.Running => OmniIconName.Play,
-        TaskExecutionStatus.Assigned => OmniIconName.Timer,
-        TaskExecutionStatus.Pending => OmniIconName.Hourglass,
-        _ => OmniIconName.CheckCircle
+        TaskExecutionStatus.Running => LyraIconName.Play,
+        TaskExecutionStatus.Assigned => LyraIconName.Timer,
+        TaskExecutionStatus.Pending => LyraIconName.Hourglass,
+        _ => LyraIconName.CheckCircle
     };
 
     private static string StatusIconClass(TaskExecutionStatus status) => status switch

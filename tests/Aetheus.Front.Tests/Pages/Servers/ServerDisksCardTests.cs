@@ -11,7 +11,7 @@ namespace Aetheus.Front.Tests.Pages.Servers;
 
 /// <summary>
 /// R-47: the storage section says how much is FREE ("x Go free of y Go"), draws one usage bar per
-/// filesystem with an OE progress bar, and shows the number of files with a help mark, never the word
+/// filesystem with an LE progress bar, and shows the number of files with a help mark, never the word
 /// inode. The texts are read from the real English resources.
 /// </summary>
 public sealed class ServerDisksCardTests : BunitContext

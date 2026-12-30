@@ -22,8 +22,8 @@ public partial class PipelineProductionPanel
     private string? ComposeFileValue => Setup.ComposeFile;
     private string? ServerValue => Setup.Server;
 
-    private IReadOnlyList<OmniOption<string>> ComposeOptions => Analysis.ComposeFiles.ToOptions(item => item, item => item);
-    private IReadOnlyList<OmniOption<string>> ServerOptions => Analysis.Servers.ToOptions(item => item.Name, item => item.Name);
+    private IReadOnlyList<LyraOption<string>> ComposeOptions => Analysis.ComposeFiles.ToOptions(item => item, item => item);
+    private IReadOnlyList<LyraOption<string>> ServerOptions => Analysis.Servers.ToOptions(item => item.Name, item => item.Name);
 
     /// <summary>Recette R-77: servers offered to a project that has none are attached when the pipelines are created.</summary>
     private string ServerHelp => Analysis.Servers.Exists(server => server.Candidate)
@@ -103,11 +103,11 @@ public partial class PipelineProductionPanel
 
     private void ChooseServer(string? server) => Setup.ChooseServer(server);
 
-    private static OmniTone Tone(ProductionVariableDto variable) => variable.Kind switch
+    private static LyraTone Tone(ProductionVariableDto variable) => variable.Kind switch
     {
-        ProductionVariableKind.NeedsValue when !variable.Exists => OmniTone.Warning,
-        ProductionVariableKind.NeedsValue => OmniTone.Success,
-        _ => OmniTone.Neutral
+        ProductionVariableKind.NeedsValue when !variable.Exists => LyraTone.Warning,
+        ProductionVariableKind.NeedsValue => LyraTone.Success,
+        _ => LyraTone.Neutral
     };
 
     private string KindText(ProductionVariableDto variable) => variable.Kind switch

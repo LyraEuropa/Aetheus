@@ -118,7 +118,7 @@ public sealed class NotificationEmailPresentationTests
         var message = NotificationMailKit.Build(FailedRun, origin);
         // The template's inbox link keeps its words and loses its address; no action button is drawn.
         Assert.DoesNotContain("href=", message.HtmlBody);
-        Assert.DoesNotContain("bgcolor=\"" + OmniEurope.Blazor.Components.OmniMailTheme.Default.Accent + "\"", message.HtmlBody);
+        Assert.DoesNotContain("bgcolor=\"" + LyraEuropa.Blazor.Components.LyraMailTheme.Default.Accent + "\"", message.HtmlBody);
         Assert.Contains("A web address is not configured", message.TextBody);
     }
 

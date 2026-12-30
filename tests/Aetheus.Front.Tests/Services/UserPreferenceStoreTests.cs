@@ -10,9 +10,9 @@ using NSubstitute;
 namespace Aetheus.Front.Tests.Services;
 
 /// <summary>
-/// R1-66: the browser side of the per-user preferences. Before sign-in the scope is OE's NoUserScope; the
+/// R1-66: the browser side of the per-user preferences. Before sign-in the scope is LE's NoUserScope; the
 /// store answers only for the signed-in user, never with the cache opened for another account until the
-/// scope is asked again (OmniPreferences.ResetUserAsync); the scope is an opaque hash; the values over the
+/// scope is asked again (LyraPreferences.ResetUserAsync); the scope is an opaque hash; the values over the
 /// server's bounds are refused before any request. The change of user itself is in PreferenceUserChangeTests.
 /// </summary>
 public sealed class UserPreferenceStoreTests
@@ -36,13 +36,13 @@ public sealed class UserPreferenceStoreTests
     [Fact]
     public async Task Store_WithoutASignedInUser_GivesNoUserScope_RefusesEveryOtherCall_AndSendsNothing()
     {
-        var store = new ApiPreferenceStore(Api, new PreferenceScope(_auth));
+        var store = new ApiPreferenceStore(Api, new PreferenceScope(_auth), new RunsGridVisitSorts());
         var ct = TestContext.Current.CancellationToken;
 
-        // OE 1.8.1: an empty scope is no longer refused; it means that nobody is signed in yet.
-        Assert.Equal(OmniPreferences.NoUserScope, await store.GetScopeAsync(ct));
+        // LE 1.8.1: an empty scope is no longer refused; it means that nobody is signed in yet.
+        Assert.Equal(LyraPreferences.NoUserScope, await store.GetScopeAsync(ct));
         await Assert.ThrowsAsync<InvalidOperationException>(() => store.GetAsync("aetheus.language", ct));
-        await Assert.ThrowsAsync<InvalidOperationException>(() => store.SaveAsync(new OmniPreference("aetheus.language", "\"en\"", DateTimeOffset.UtcNow), ct));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => store.SaveAsync(new LyraPreference("aetheus.language", "\"en\"", DateTimeOffset.UtcNow), ct));
         Assert.Empty(_handler.Requests);
     }
 
@@ -50,9 +50,9 @@ public sealed class UserPreferenceStoreTests
     public async Task Store_ForAnIdentityWithoutUserRow_GivesNoUserScope_AndRefusesReads()
     {
         await _auth.LoginAsync(Token(null, "admin"));
-        var store = new ApiPreferenceStore(Api, new PreferenceScope(_auth));
+        var store = new ApiPreferenceStore(Api, new PreferenceScope(_auth), new RunsGridVisitSorts());
 
-        Assert.Equal(OmniPreferences.NoUserScope, await store.GetScopeAsync(TestContext.Current.CancellationToken));
+        Assert.Equal(LyraPreferences.NoUserScope, await store.GetScopeAsync(TestContext.Current.CancellationToken));
         await Assert.ThrowsAsync<InvalidOperationException>(() => store.GetAsync("aetheus.language", TestContext.Current.CancellationToken));
         Assert.Empty(_handler.Requests);
     }
@@ -65,10 +65,10 @@ public sealed class UserPreferenceStoreTests
     {
         var ct = TestContext.Current.CancellationToken;
         var scope = new PreferenceScope(_auth);
-        var store = new ApiPreferenceStore(Api, scope);
+        var store = new ApiPreferenceStore(Api, scope, new RunsGridVisitSorts());
 
         await _auth.LoginAsync(Token(7, "alice", mustChangePassword: true));
-        Assert.Equal(OmniPreferences.NoUserScope, await store.GetScopeAsync(ct));
+        Assert.Equal(LyraPreferences.NoUserScope, await store.GetScopeAsync(ct));
         await Assert.ThrowsAsync<InvalidOperationException>(() => store.GetAsync("omni.appearance", ct));
         Assert.Empty(_handler.Requests);
 
@@ -80,7 +80,7 @@ public sealed class UserPreferenceStoreTests
     public async Task Scope_IsAnOpaqueStableHashOfTheUserId_WithoutColon()
     {
         await _auth.LoginAsync(Token(42, "alice"));
-        var store = new ApiPreferenceStore(Api, new PreferenceScope(_auth));
+        var store = new ApiPreferenceStore(Api, new PreferenceScope(_auth), new RunsGridVisitSorts());
 
         var scope = await store.GetScopeAsync(TestContext.Current.CancellationToken);
 
@@ -95,7 +95,7 @@ public sealed class UserPreferenceStoreTests
     {
         await _auth.LoginAsync(Token(42, "alice"));
         var scope = new PreferenceScope(_auth);
-        var store = new ApiPreferenceStore(Api, scope);
+        var store = new ApiPreferenceStore(Api, scope, new RunsGridVisitSorts());
         var ct = TestContext.Current.CancellationToken;
         await store.GetScopeAsync(ct);
 
@@ -106,7 +106,7 @@ public sealed class UserPreferenceStoreTests
         await Assert.ThrowsAsync<InvalidOperationException>(() => store.GetChangedSinceAsync(null, ct));
         Assert.Empty(_handler.Requests);
 
-        // OmniPreferences.ResetUserAsync asks for the scope again: the store then answers for the new account.
+        // LyraPreferences.ResetUserAsync asks for the scope again: the store then answers for the new account.
         _handler.SetJsonResponse("api/users/me/preferences", new List<UserPreferenceDto>());
         Assert.Equal(PreferenceScope.For(7), await store.GetScopeAsync(ct));
         Assert.False(scope.OpenedForAnotherUser);
@@ -118,7 +118,7 @@ public sealed class UserPreferenceStoreTests
     public async Task Store_MapsServerAnswers_AndSendsTheDateOfTheChange()
     {
         await _auth.LoginAsync(Token(42, "alice"));
-        var store = new ApiPreferenceStore(Api, new PreferenceScope(_auth));
+        var store = new ApiPreferenceStore(Api, new PreferenceScope(_auth), new RunsGridVisitSorts());
         var ct = TestContext.Current.CancellationToken;
         var changedAt = new DateTimeOffset(2026, 10, 13, 9, 0, 0, TimeSpan.Zero);
         _handler.SetResponse(HttpMethod.Get, "api/users/me/preferences/aetheus.language", HttpStatusCode.NoContent);
@@ -132,11 +132,11 @@ public sealed class UserPreferenceStoreTests
 
         Assert.Null(await store.GetAsync("aetheus.language", ct));
         var changed = Assert.Single(await store.GetChangedSinceAsync(changedAt.AddDays(-1), ct));
-        Assert.Equal(new OmniPreference("omni.appearance", null, changedAt), changed);
+        Assert.Equal(new LyraPreference("omni.appearance", null, changedAt), changed);
 
-        var kept = await store.SaveAsync(new OmniPreference("aetheus.language", "\"fr-FR\"", changedAt), ct);
+        var kept = await store.SaveAsync(new LyraPreference("aetheus.language", "\"fr-FR\"", changedAt), ct);
         // The store answers what the server kept, with the date the server corrected.
-        Assert.Equal(new OmniPreference("aetheus.language", "\"fr-FR\"", keptAt), kept);
+        Assert.Equal(new LyraPreference("aetheus.language", "\"fr-FR\"", keptAt), kept);
         var put = Assert.Single(_handler.RequestDetails, request => request.Method == "PUT");
         var sent = JsonSerializer.Deserialize<SaveUserPreferenceRequest>(put.Body!, new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
         Assert.Equal("\"fr-FR\"", sent.Value);
@@ -147,23 +147,23 @@ public sealed class UserPreferenceStoreTests
     public async Task Store_RefusesAValueOverTheServerBound_BeforeSendingIt()
     {
         await _auth.LoginAsync(Token(42, "alice"));
-        var store = new ApiPreferenceStore(Api, new PreferenceScope(_auth));
+        var store = new ApiPreferenceStore(Api, new PreferenceScope(_auth), new RunsGridVisitSorts());
         var tooLong = "\"" + new string('x', UserPreferenceRules.MaxValueLength) + "\"";
 
         await Assert.ThrowsAsync<ArgumentException>(() =>
-            store.SaveAsync(new OmniPreference("aetheus.appearance", tooLong, DateTimeOffset.UtcNow), TestContext.Current.CancellationToken));
+            store.SaveAsync(new LyraPreference("aetheus.appearance", tooLong, DateTimeOffset.UtcNow), TestContext.Current.CancellationToken));
         await Assert.ThrowsAsync<ArgumentException>(() =>
-            store.SaveAsync(new OmniPreference("bad key", "1", DateTimeOffset.UtcNow), TestContext.Current.CancellationToken));
+            store.SaveAsync(new LyraPreference("bad key", "1", DateTimeOffset.UtcNow), TestContext.Current.CancellationToken));
         Assert.Empty(_handler.Requests);
     }
 
-    // O-12: OE derives the key of a grid from the route; the API's alphabet has no slash, star or hash, and its
-    // key travels in a path segment. The store sends it under an accepted key and hands OE its own key back.
+    // O-12: LE derives the key of a grid from the route; the API's alphabet has no slash, star or hash, and its
+    // key travels in a path segment. The store sends it under an accepted key and hands LE its own key back.
     [Fact]
     public async Task Store_SendsARouteDerivedGridKey_UnderAKeyTheApiAccepts_AndAnswersOesKey()
     {
         await _auth.LoginAsync(Token(42, "alice"));
-        var store = new ApiPreferenceStore(Api, new PreferenceScope(_auth));
+        var store = new ApiPreferenceStore(Api, new PreferenceScope(_auth), new RunsGridVisitSorts());
         var ct = TestContext.Current.CancellationToken;
         const string oeKey = "omni.grid.route:/servers/*/apache#id:apache-sites-enabled";
         const string stored = "omni.grid.route:_sservers_s_a_sapache_hid:apache-sites-enabled";
@@ -178,7 +178,7 @@ public sealed class UserPreferenceStoreTests
             new() { Key = stored, Value = "{\"version\":3}", UpdatedAt = at }
         });
 
-        Assert.Equal(oeKey, (await store.SaveAsync(new OmniPreference(oeKey, "{\"version\":3}", at), ct)).Key);
+        Assert.Equal(oeKey, (await store.SaveAsync(new LyraPreference(oeKey, "{\"version\":3}", at), ct)).Key);
         Assert.Equal(oeKey, (await store.GetAsync(oeKey, ct))!.Key);
         Assert.Equal(oeKey, Assert.Single(await store.GetChangedSinceAsync(at.AddDays(-1), ct)).Key);
         Assert.True(UserPreferenceRules.IsValidKey(stored));

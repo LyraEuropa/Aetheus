@@ -19,22 +19,22 @@ internal static class MenuTestExtensions
     internal static IElement? FindMenuItem<TComponent>(this IRenderedComponent<TComponent> cut, string label)
         where TComponent : IComponent
     {
-        IElement? Find() => cut.FindAll(".omni-menu__item")
+        IElement? Find() => cut.FindAll(".lyra-menu__item")
             .FirstOrDefault(entry => entry.Names().Contains(label, StringComparison.Ordinal));
 
         // A menu left open by an earlier call already lists its entries; clicking its trigger again would close it.
         if (Find() is { } open) return open;
-        var count = cut.FindAll(".omni-overflow-menu__trigger").Count;
+        var count = cut.FindAll(".lyra-overflow-menu__trigger").Count;
         for (var index = 0; index < count; index++)
         {
-            var trigger = cut.FindAll(".omni-overflow-menu__trigger")[index];
+            var trigger = cut.FindAll(".lyra-overflow-menu__trigger")[index];
             if (trigger.HasAttribute("disabled")) continue;
             // A menu already open was searched above: clicking its trigger would close it, and the wait for
             // its entries would then run to its full timeout for nothing.
             if (trigger.GetAttribute("aria-expanded") == "true") continue;
-            cut.FindAll(".omni-overflow-menu__trigger")[index].Click();
+            cut.FindAll(".lyra-overflow-menu__trigger")[index].Click();
             if (WaitForEntries(cut) && Find() is { } item) return item;
-            cut.FindAll(".omni-overflow-menu__trigger")[index].Click();
+            cut.FindAll(".lyra-overflow-menu__trigger")[index].Click();
         }
 
         return null;
@@ -50,7 +50,7 @@ internal static class MenuTestExtensions
     {
         try
         {
-            cut.WaitForState(() => cut.FindAll(".omni-menu__item").Count > 0, TimeSpan.FromSeconds(30));
+            cut.WaitForState(() => cut.FindAll(".lyra-menu__item").Count > 0, TimeSpan.FromSeconds(30));
             return true;
         }
         catch (Bunit.Extensions.WaitForHelpers.WaitForFailedException)

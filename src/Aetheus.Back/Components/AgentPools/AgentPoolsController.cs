@@ -37,21 +37,9 @@ public class AgentPoolsController(IAgentPoolService poolService, IResourceAuthor
     {
         if (!await authz.HasPermissionAsync(User, ResourceType.AgentPool, null, Permission.Write, ct))
             return Forbid();
-        // R-12, as for a project (ADR-059): the pool goes to an organization that lets the caller create pools.
-        // Without a named organization, a non-admin's pool goes to the one organization that does; with several
-        // the caller must name it. A site Admin's unnamed pool goes to the default organization.
-        var organizationId = request.OrganizationId;
-        if (organizationId is null)
-        {
-            if (!User.IsInRole(RoleNames.Admin))
-            {
-                var writable = await authz.GetOrganizationIdsWithPermissionAsync(User, ResourceType.AgentPool, Permission.Write, ct);
-                if (writable.Count != 1)
-                    return BadRequest("Choose the organization the agent pool belongs to.");
-                organizationId = writable[0];
-            }
-        }
-        else if (!await authz.CanCreateInOrganizationAsync(User, ResourceType.AgentPool, organizationId.Value, ct))
+        // R-12, as for a project (ADR-059, ORG25-2): the organization named, else the one chosen for the site.
+        var organizationId = await authz.RequireCreationOrganizationAsync(User, ResourceType.AgentPool, request.OrganizationId, ct);
+        if (!await authz.CanCreateInOrganizationAsync(User, ResourceType.AgentPool, organizationId, ct))
             return Forbid();
         if (!await authz.CanAccessAllAsync(User, ResourceType.Server, Permission.Write, request.ServerIds, ct))
             return Forbid();

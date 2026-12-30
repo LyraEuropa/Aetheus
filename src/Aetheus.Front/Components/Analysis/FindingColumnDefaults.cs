@@ -29,5 +29,5 @@ public sealed record FindingColumnDefaults(AnalysisFindingStatus? StatusValue, A
     public IReadOnlyList<GridFilterDescriptor> AsFilters() => [.. AsColumnValues()
         .Where(pair => pair.Value is not null)
         .Select(pair => new GridFilterDescriptor(pair.Key, pair.Value,
-            pair.Key == IsNewColumn ? OmniDataGridFilterOperator.Equals : OmniDataGridFilterOperator.In))];
+            pair.Key == IsNewColumn ? LyraDataGridFilterOperator.Equals : LyraDataGridFilterOperator.In))];
 }

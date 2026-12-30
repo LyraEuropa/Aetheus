@@ -60,7 +60,7 @@ public sealed class PipelineSetupReleaseFastComposeTests : BunitContext
 
     private async Task<CreatePipelineRequest[]> FinishAsync(IRenderedComponent<PipelineSetupWizard> cut, int expected)
     {
-        await cut.Find(".omni-wizard__actions button.omni-wizard__finish").ClickAsync(new MouseEventArgs());
+        await cut.Find(".lyra-wizard__actions button.lyra-wizard__finish").ClickAsync(new MouseEventArgs());
         cut.WaitForAssertion(() => Assert.Equal(expected, Created().Length));
         return Created();
     }
@@ -201,7 +201,7 @@ public sealed class PipelineSetupReleaseFastComposeTests : BunitContext
             ConfigRepository = new ProjectConfigRepositoryDto { Id = 9, Name = "Atlas configuration", Slug = "atlas-config" }
         });
 
-        var servers = cut.FindComponents<OmniDropDown<string>>().Single(item => item.Instance.Id == "setup-production-server");
+        var servers = cut.FindComponents<LyraDropDown<string>>().Single(item => item.Instance.Id == "setup-production-server");
         await cut.InvokeAsync(() => servers.Instance.ValueChanged.InvokeAsync("vps-b"));
         var created = await FinishAsync(cut, 6);
 
@@ -220,10 +220,10 @@ public sealed class PipelineSetupReleaseFastComposeTests : BunitContext
         var cut = await OpenSummaryAsync(Readable(ComposeFile), "production", "qa", "fast-deploy");
         _handler.SetRawResponse(HttpMethod.Post, Apply, $"{{\"message\":\"{reason}\"}}", "application/json", HttpStatusCode.BadRequest);
 
-        await cut.Find(".omni-wizard__actions button.omni-wizard__finish").ClickAsync(new MouseEventArgs());
+        await cut.Find(".lyra-wizard__actions button.lyra-wizard__finish").ClickAsync(new MouseEventArgs());
 
         cut.WaitForAssertion(() => Assert.Contains(Services.Toasts(), toast =>
-            toast.Severity == OmniEurope.Blazor.Components.OmniSeverity.Danger
+            toast.Severity == LyraEuropa.Blazor.Components.LyraSeverity.Danger
             && (toast.Summary + toast.Detail).Contains(reason, StringComparison.Ordinal)));
         Assert.DoesNotContain("OperationFailed", Services.Toasts().Select(toast => toast.Summary));
         Assert.Empty(Created());

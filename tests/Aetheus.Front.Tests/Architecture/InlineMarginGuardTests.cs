@@ -6,9 +6,9 @@ namespace Aetheus.Front.Tests.Architecture;
 /// <summary>
 /// The spacing inside a card never rests on a vertical margin of inline text (recette R-25, R-33,
 /// STD-CARDSPACE): a span, strong, em or small ignores <c>margin-top</c>/<c>margin-bottom</c>, so a
-/// title given <c>omni-u-mb-sm</c> still touches the table below it. The title is block text
-/// (<c>OmniTextElement.Title</c> or <c>Caption</c>, <c>omni-u-block</c>, a paragraph, a heading) or sits in a
-/// gapped <c>OmniStack</c>.
+/// title given <c>lyra-u-mb-sm</c> still touches the table below it. The title is block text
+/// (<c>LyraTextElement.Title</c> or <c>Caption</c>, <c>lyra-u-block</c>, a paragraph, a heading) or sits in a
+/// gapped <c>LyraStack</c>.
 /// </summary>
 public sealed class InlineMarginGuardTests
 {
@@ -31,33 +31,33 @@ public sealed class InlineMarginGuardTests
 
         Assert.True(files.Count >= 300, $"Expected the front to hold many pages, found {files.Count}.");
         Assert.True(violations.Count == 0,
-            "An inline text element (span, strong, em, small, OmniText that is not a paragraph) carries an "
-            + "omni-u-mt-*/mb-*/my-* class that does nothing. Make it OmniTextElement.Title or Caption (block text "
-            + "since OE 1.9.0), a paragraph "
-            + "or an OmniHeading, or put it in an OmniStack with a Gap (STD-CARDSPACE):\n  "
+            "An inline text element (span, strong, em, small, LyraText that is not a paragraph) carries an "
+            + "lyra-u-mt-*/mb-*/my-* class that does nothing. Make it LyraTextElement.Title or Caption (block text "
+            + "since LE 1.9.0), a paragraph "
+            + "or an LyraHeading, or put it in an LyraStack with a Gap (STD-CARDSPACE):\n  "
             + string.Join("\n  ", violations));
     }
 
     [Theory]
-    [InlineData("<OmniCard><OmniText Element=\"OmniTextElement.Strong\" Class=\"omni-u-mb-sm\">t</OmniText><OmniDataGrid/></OmniCard>")]
-    [InlineData("<OmniCard><OmniText Class=\"omni-u-mt-md\">t</OmniText></OmniCard>")]
-    [InlineData("<div><strong class=\"omni-u-mb-sm\">t</strong></div>")]
-    [InlineData("<OmniCard><OmniText Element=\"OmniTextElement.Small\" Class=\"omni-u-text-muted omni-u-mb-xs\">t</OmniText></OmniCard>")]
+    [InlineData("<LyraCard><LyraText Element=\"LyraTextElement.Strong\" Class=\"lyra-u-mb-sm\">t</LyraText><LyraDataGrid/></LyraCard>")]
+    [InlineData("<LyraCard><LyraText Class=\"lyra-u-mt-md\">t</LyraText></LyraCard>")]
+    [InlineData("<div><strong class=\"lyra-u-mb-sm\">t</strong></div>")]
+    [InlineData("<LyraCard><LyraText Element=\"LyraTextElement.Small\" Class=\"lyra-u-text-muted lyra-u-mb-xs\">t</LyraText></LyraCard>")]
     public void Scanner_FlagsInlineTextWithAVerticalMarginInAFlowParent(string markup) =>
         Assert.Single(Scan(markup));
 
     [Theory]
-    [InlineData("<OmniCard><OmniText Element=\"OmniTextElement.Strong\" Class=\"omni-u-mb-sm omni-u-block\">t</OmniText></OmniCard>")]
-    [InlineData("<OmniCard><OmniText Element=\"OmniTextElement.Paragraph\" Class=\"omni-u-mb-sm\">t</OmniText></OmniCard>")]
-    [InlineData("<OmniCard><OmniText Element=\"OmniTextElement.Title\" Class=\"omni-u-mb-sm\">t</OmniText></OmniCard>")]
-    [InlineData("<OmniCard><OmniText Element=\"OmniTextElement.Caption\" Class=\"omni-u-mt-sm\">t</OmniText></OmniCard>")]
-    [InlineData("<OmniCard><OmniText Truncate=\"true\" Class=\"omni-u-mb-sm\">t</OmniText></OmniCard>")]
-    [InlineData("<OmniCard><OmniHeading Class=\"omni-u-mb-sm\">t</OmniHeading></OmniCard>")]
-    [InlineData("<OmniCard><OmniText Element=\"OmniTextElement.Strong\">t</OmniText></OmniCard>")]
-    [InlineData("<OmniCard><OmniText Element=\"OmniTextElement.Strong\" Class=\"omni-u-ms-sm\">t</OmniText></OmniCard>")]
-    [InlineData("<OmniStack><OmniText Element=\"OmniTextElement.Strong\" Class=\"omni-u-mb-sm\">t</OmniText></OmniStack>")]
-    [InlineData("<div class=\"flex-row\"><OmniText Class=\"omni-u-mb-sm\">t</OmniText></div>")]
-    [InlineData("<OmniCard><OmniText Class=\"omni-u-mb-sm blocky\">t</OmniText></OmniCard>")]
+    [InlineData("<LyraCard><LyraText Element=\"LyraTextElement.Strong\" Class=\"lyra-u-mb-sm lyra-u-block\">t</LyraText></LyraCard>")]
+    [InlineData("<LyraCard><LyraText Element=\"LyraTextElement.Paragraph\" Class=\"lyra-u-mb-sm\">t</LyraText></LyraCard>")]
+    [InlineData("<LyraCard><LyraText Element=\"LyraTextElement.Title\" Class=\"lyra-u-mb-sm\">t</LyraText></LyraCard>")]
+    [InlineData("<LyraCard><LyraText Element=\"LyraTextElement.Caption\" Class=\"lyra-u-mt-sm\">t</LyraText></LyraCard>")]
+    [InlineData("<LyraCard><LyraText Truncate=\"true\" Class=\"lyra-u-mb-sm\">t</LyraText></LyraCard>")]
+    [InlineData("<LyraCard><LyraHeading Class=\"lyra-u-mb-sm\">t</LyraHeading></LyraCard>")]
+    [InlineData("<LyraCard><LyraText Element=\"LyraTextElement.Strong\">t</LyraText></LyraCard>")]
+    [InlineData("<LyraCard><LyraText Element=\"LyraTextElement.Strong\" Class=\"lyra-u-ms-sm\">t</LyraText></LyraCard>")]
+    [InlineData("<LyraStack><LyraText Element=\"LyraTextElement.Strong\" Class=\"lyra-u-mb-sm\">t</LyraText></LyraStack>")]
+    [InlineData("<div class=\"flex-row\"><LyraText Class=\"lyra-u-mb-sm\">t</LyraText></div>")]
+    [InlineData("<LyraCard><LyraText Class=\"lyra-u-mb-sm blocky\">t</LyraText></LyraCard>")]
     public void Scanner_AcceptsBlockTextOrAParentThatAlreadyLaysItOut(string markup) =>
         Assert.Empty(Scan(markup, "blocky"));
 

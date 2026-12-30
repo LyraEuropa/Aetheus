@@ -10,7 +10,7 @@ public partial class ServerSystemUpdateCard : ComponentBase
 {
     [Inject] private ApiClient Api { get; set; } = default!;
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private NotifyHelper Toast { get; set; } = default!;
     [Inject] private PermissionService Permissions { get; set; } = default!;
 
@@ -29,11 +29,17 @@ public partial class ServerSystemUpdateCard : ComponentBase
         {
             // R-11: the system upgrade permission, the one the endpoint checks (and the patch section's "Appliquer").
             if (!Permissions.Can(PermissionKeys.ServerSystemUpgrade, Server.Id)) return L["ServerSystemUpdateNoRight"].Value;
-            if (!Server.AgentCapabilities.Contains(AgentCapabilities.HostSystemUpdate, StringComparer.Ordinal))
-                return L["ServerSystemUpdateNotGranted"].Value;
+            if (!IsGranted) return L["ServerSystemUpdateNotGranted"].Value;
             return AgentOfflineGuard.IsOffline(Server) ? L["ServerSystemUpdateAgentOffline"].Value : null;
         }
     }
+
+    private bool IsGranted => Server.AgentCapabilities.Contains(AgentCapabilities.HostSystemUpdate, StringComparer.Ordinal);
+
+    // D23-5: the missing grant is given by reinstalling the agent from the add-agent wizard; the link is offered
+    // only to a user who may open that page (Server Write, RouteAccessPolicy).
+    private bool OffersAgentWizard => !IsGranted && Permissions.Can(PermissionKeys.ServerSystemUpgrade, Server.Id)
+        && Permissions.CanWrite(ResourceType.Server);
 
     private async Task AskAsync()
     {
@@ -41,7 +47,7 @@ public partial class ServerSystemUpdateCard : ComponentBase
         var confirmed = await Dialog.Confirm(
             string.Format(L["ServerSystemUpdateConfirmMessage"], Server.Name),
             L["ServerSystemUpdateTitle"],
-            new OmniConfirmOptions
+            new LyraConfirmOptions
             {
                 OkButtonText = L["ServerSystemUpdateConfirmVerb"].Value,
                 CancelButtonText = L["GoBack"].Value

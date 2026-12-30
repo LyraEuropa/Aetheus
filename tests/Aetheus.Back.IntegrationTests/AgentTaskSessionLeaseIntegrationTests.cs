@@ -1,8 +1,25 @@
 // SPDX-License-Identifier: EUPL-1.2
+using Aetheus.Back.Components.Artifacts;
+using Aetheus.Back.Components.Audit;
+using Aetheus.Back.Components.Logs;
+using Aetheus.Back.Components.Pipelines;
 using Aetheus.Back.Components.Tasks;
+using Aetheus.Back.Components.Tasks.Events;
 using Aetheus.Back.Data;
 using Aetheus.Back.Data.Entities;
+using Aetheus.Back.Hubs;
+using Aetheus.Back.Services;
+using Aetheus.Back.Services.DomainEvents;
+using Aetheus.Back.Tests;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Time.Testing;
+using NSubstitute;
 
 namespace Aetheus.Back.IntegrationTests;
 
@@ -363,6 +380,221 @@ public sealed class AgentTaskSessionLeaseIntegrationTests(PostgresFixture fixtur
         Assert.Equal(
             TaskExecutionStatus.Pending,
             (await verification.Tasks.AsNoTracking().SingleAsync(task => task.Id == hostBuildId, ct)).Status);
+    }
+
+    // A29-4 on PostgreSQL: of two old claims of the same session, the one the agent does not hold is queued and claimed
+    // again by the same poll, under its token; the one it holds and the one it started are left alone.
+    [Fact]
+    public async Task ClaimNamingTheHeldTasks_HandsOutAgainOnlyTheClaimTheAgentNeverReceived()
+    {
+        await ResetAndMigrateAsync();
+        var ct = TestContext.Current.CancellationToken;
+        const string session = "66666666666666666666666666666666";
+        int serverId;
+        await using (var seed = NewContext())
+        {
+            var organization = new Organization { Name = "Lost claim", Slug = $"lost-{Guid.NewGuid():N}" };
+            seed.Organizations.Add(organization);
+            await seed.SaveChangesAsync(ct);
+            var server = new Server
+            {
+                Name = "lost-claim-server",
+                Hostname = "lost-claim-host",
+                OrganizationId = organization.Id,
+                Status = ServerStatus.Online,
+                AgentProtocolVersion = AgentProtocol.CurrentVersion,
+                AgentCapabilitiesJson = "[\"shell.execute\"]"
+            };
+            seed.Servers.Add(server);
+            await seed.SaveChangesAsync(ct);
+            serverId = server.Id;
+            seed.Tasks.AddRange(new[] { "lost", "held", "started" }.Select(name => new ServerTask
+            {
+                ServerId = serverId,
+                Name = name,
+                Command = "echo",
+                Status = TaskExecutionStatus.Pending
+            }));
+            await seed.SaveChangesAsync(ct);
+        }
+
+        await using var db = new AppDbContext(BuildOptions());
+        var repository = new TaskRepository(db, TimeProvider.System);
+        var first = await repository.ClaimPendingTasksAsync(serverId, 3, session, heldTaskIds: [], ct: ct);
+        Assert.Equal(3, first.Count);
+        Assert.True(await repository.TryStartTaskWithLeaseAsync(
+            first.Single(task => task.Name == "started"), session, 1, DateTime.UtcNow, ct));
+        await using (var age = NewContext())
+            await age.Tasks.ExecuteUpdateAsync(
+                setters => setters.SetProperty(task => task.AssignedAt, DateTime.UtcNow.AddSeconds(-31)), ct);
+        var heldId = first.Single(task => task.Name == "held").Id;
+        db.ChangeTracker.Clear();
+
+        var second = await repository.ClaimPendingTasksAsync(serverId, 1, session, heldTaskIds: [heldId], ct: ct);
+
+        var recovered = Assert.Single(second);
+        Assert.Equal("lost", recovered.Name);
+        Assert.Equal(1, recovered.AssignedAgentSessionFencingToken);
+        Assert.True(recovered.AssignedAt > DateTime.UtcNow.AddSeconds(-20));
+        await using var verification = NewContext();
+        Assert.Equal(recovered.Id, Assert.Single(await verification.TaskLogs.AsNoTracking().ToListAsync(ct)).TaskId);
+        var states = await verification.Tasks.AsNoTracking().ToDictionaryAsync(task => task.Name, task => task.Status, ct);
+        Assert.Equal(TaskExecutionStatus.Assigned, states["held"]);
+        Assert.Equal(TaskExecutionStatus.Running, states["started"]);
+    }
+
+    // A29-4 on PostgreSQL, with the real watchdog: a claim whose answer is lost every time must not go back to the queue for
+    // ever. The agent polls every 10 s, never holds the task, and the task still ends by itself.
+    [Fact]
+    public async Task AClaimLostEveryTime_EndsInTimeout_InABoundedTime()
+    {
+        await ResetAndMigrateAsync();
+        var ct = TestContext.Current.CancellationToken;
+        var serverId = await SeedPollingServerAsync("always-lost");
+        await using (var seed = NewContext())
+        {
+            seed.Tasks.Add(new ServerTask { ServerId = serverId, Name = "always lost", Command = "echo" });
+            await seed.SaveChangesAsync(ct);
+        }
+        var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
+        await using var services = new ServiceCollection()
+            .AddScoped(_ => NewContext())
+            .AddScoped<ITaskRepository>(scope => new TaskRepository(scope.GetRequiredService<AppDbContext>(), clock))
+            .BuildServiceProvider();
+        var watchdog = new TaskTimeoutService(
+            services.GetRequiredService<IServiceScopeFactory>(), NullLogger<TaskTimeoutService>.Instance,
+            Options.Create(new BackgroundServicesOptions()), HubDouble<ServerHub>(), clock, LeaderLeaseDouble.Leader());
+
+        var status = TaskExecutionStatus.Pending;
+        var elapsed = TimeSpan.Zero;
+        for (; elapsed < TimeSpan.FromMinutes(20) && status != TaskExecutionStatus.Timeout; elapsed += TimeSpan.FromSeconds(10))
+        {
+            await using (var db = NewContext())
+                await new TaskRepository(db, clock).ClaimPendingTasksAsync(
+                    serverId, 1, "77777777777777777777777777777777", heldTaskIds: [], ct: ct);
+            await watchdog.CheckStaleTasksAsync(ct);
+            clock.Advance(TimeSpan.FromSeconds(10));
+            await using var read = NewContext();
+            status = await read.Tasks.Select(task => task.Status).SingleAsync(ct);
+        }
+
+        Assert.Equal(TaskExecutionStatus.Timeout, status);
+        Assert.InRange(elapsed, TimeSpan.FromMinutes(2), TimeSpan.FromMinutes(5));
+        await using var verification = NewContext();
+        var lines = await verification.TaskLogs.AsNoTracking().OrderBy(log => log.Id).Select(log => log.Message).ToListAsync(ct);
+        Assert.Equal(4, lines.Count);
+        Assert.All(lines.Take(3), line => Assert.StartsWith("[claim] ", line, StringComparison.Ordinal));
+        Assert.StartsWith("[timeout] ", lines[3], StringComparison.Ordinal);
+    }
+
+    // The environment of one task cannot be decrypted: every claim of the server answered 500, so the tasks beside it were
+    // lost with it. A host step is read while the tasks are chosen, a container step only once it is assigned.
+    [Theory]
+    [InlineData(null)]
+    [InlineData("alpine:3.22")]
+    public async Task AnUnreadableEnvironment_FailsItsOwnStep_AndTheOtherTaskIsHandedOut(string? containerImage)
+    {
+        await ResetAndMigrateAsync();
+        var ct = TestContext.Current.CancellationToken;
+        var serverId = await SeedPollingServerAsync("unreadable");
+        int runId;
+        await using (var seed = NewContext())
+        {
+            var organizationId = await seed.Servers.Where(server => server.Id == serverId).Select(server => server.OrganizationId).SingleAsync(ct);
+            var pipeline = new Pipeline
+            {
+                Name = "pipeline",
+                Project = new Project { Name = "Project", OrganizationId = organizationId },
+                YamlDefinition = "name: pipeline\nstages: []"
+            };
+            var run = new PipelineRun { Pipeline = pipeline, Status = PipelineStatus.Running, AdditionalVariablesJson = "{}" };
+            var step = new PipelineStepRun
+            {
+                PipelineRun = run,
+                StageName = "work",
+                StepName = "unreadable",
+                Status = TaskExecutionStatus.Assigned,
+                ServerId = serverId
+            };
+            seed.PipelineStepRuns.Add(step);
+            await seed.SaveChangesAsync(ct);
+            runId = run.Id;
+            seed.Tasks.AddRange(
+                new ServerTask
+                {
+                    ServerId = serverId,
+                    Name = "unreadable",
+                    Command = "echo",
+                    ContainerImage = containerImage,
+                    EnvironmentVariables = Encryption("another-key-than-the-one-in-use!!").EncryptValue("{\"A\":\"1\"}"),
+                    PipelineRunId = runId,
+                    PipelineStepRunId = step.Id
+                },
+                new ServerTask { ServerId = serverId, Name = "readable", Command = "echo" });
+            await seed.SaveChangesAsync(ct);
+        }
+        var encryption = Encryption("the-key-in-use-by-the-control-plane");
+        var events = Substitute.For<IDomainEventDispatcher>();
+        var logs = Substitute.For<ILogService>();
+        logs.GetTaskOutputVariableLinesAsync(Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns([]);
+        await using var db = NewContext();
+        var service = new TaskService(
+            new TaskRepository(db, TimeProvider.System, encryption), logs, HubDouble<PipelineHub>(), HubDouble<ServerHub>(),
+            Substitute.For<IAuditService>(), TimeProvider.System, encryption, Substitute.For<IArtifactService>(),
+            Substitute.For<ITaskQueueNotifier>(), NullLogger<TaskService>.Instance, events);
+
+        var handedOut = await service.GetPendingTasksAsync(
+            serverId, 5, "88888888888888888888888888888888", heldTaskIds: [], ct: ct);
+
+        Assert.Equal("readable", Assert.Single(handedOut).Name);
+        await using var verification = NewContext();
+        var tasks = await verification.Tasks.AsNoTracking().ToDictionaryAsync(task => task.Name, ct);
+        Assert.Equal(TaskExecutionStatus.Assigned, tasks["readable"].Status);
+        Assert.Equal(TaskExecutionStatus.Failed, tasks["unreadable"].Status);
+        Assert.Null(tasks["unreadable"].StartedAt);
+        Assert.Contains("could not be decrypted", tasks["unreadable"].FailureReason, StringComparison.Ordinal);
+        Assert.Equal(TaskExecutionStatus.Failed, (await verification.PipelineStepRuns.AsNoTracking().SingleAsync(ct)).Status);
+        await events.Received(1).DispatchStrictAsync(
+            Arg.Is<PipelineStepTaskCompletedEvent>(e => e.PipelineRunId == runId && e.TaskStatus == TaskExecutionStatus.Failed),
+            Arg.Any<CancellationToken>());
+    }
+
+    private async Task<int> SeedPollingServerAsync(string name)
+    {
+        await using var seed = NewContext();
+        var organization = new Organization { Name = name, Slug = $"{name}-{Guid.NewGuid():N}" };
+        seed.Organizations.Add(organization);
+        await seed.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var server = new Server
+        {
+            Name = name,
+            Hostname = name,
+            OrganizationId = organization.Id,
+            Status = ServerStatus.Online,
+            AgentProtocolVersion = AgentProtocol.CurrentVersion,
+            AgentCapabilitiesJson = "[\"shell.execute\"]"
+        };
+        seed.Servers.Add(server);
+        await seed.SaveChangesAsync(TestContext.Current.CancellationToken);
+        return server.Id;
+    }
+
+    private static IHubContext<THub> HubDouble<THub>() where THub : Hub
+    {
+        var hub = Substitute.For<IHubContext<THub>>();
+        hub.Clients.Returns(Substitute.For<IHubClients>());
+        return hub;
+    }
+
+    private static EncryptionService Encryption(string key)
+    {
+        var environment = Substitute.For<IHostEnvironment>();
+        environment.EnvironmentName = Environments.Development;
+        return new EncryptionService(
+            new ConfigurationBuilder()
+                .AddInMemoryCollection(new Dictionary<string, string?> { ["Auth:EncryptionKey"] = key })
+                .Build(),
+            environment);
     }
 
     // R-57 on PostgreSQL: an agent that does not send excludeBuildWork runs a build-role step; the query that

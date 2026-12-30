@@ -3,8 +3,8 @@ using System.Text;
 using System.Text.Json;
 using Aetheus.Front.Components.Shared;
 using Bunit;
+using LyraEuropa.Blazor.Components;
 using Microsoft.AspNetCore.Components.Forms;
-using OmniEurope.Blazor.Components;
 
 namespace Aetheus.Front.Tests.Shared;
 
@@ -55,12 +55,12 @@ public sealed class QualityGatePolicyEditorImportFlowTests : BunitContext
             .Add(component => component.InitialPolicies, new List<AnalysisPolicyDto>()));
         BunitTestHelper.Interactive(this);
         cut.FindMenuItem("Import")!.Click();
-        cut.WaitForState(() => cut.FindComponents<OmniUpload>().Count == 1);
+        cut.WaitForState(() => cut.FindComponents<LyraUpload>().Count == 1);
         return cut;
     }
 
     private static Task SelectAsync(IRenderedComponent<QualityGatePolicyEditor> cut, IBrowserFile file) =>
-        cut.InvokeAsync(() => cut.FindComponent<OmniUpload>().Instance.OnFilesSelect.InvokeAsync([file]));
+        cut.InvokeAsync(() => cut.FindComponent<LyraUpload>().Instance.OnFilesSelect.InvokeAsync([file]));
 
     public static TheoryData<string, long?> RefusedFiles => new()
     {
@@ -78,9 +78,9 @@ public sealed class QualityGatePolicyEditorImportFlowTests : BunitContext
 
         await SelectAsync(cut, new MemoryBrowserFile(Encoding.UTF8.GetBytes(content), size));
 
-        Assert.Contains(Services.Toasts(), toast => toast.Severity == OmniSeverity.Danger && toast.Detail == "QualityGateImportInvalid");
+        Assert.Contains(Services.Toasts(), toast => toast.Severity == LyraSeverity.Danger && toast.Detail == "QualityGateImportInvalid");
         Assert.DoesNotContain(_handler.Requests, request => request.Url.EndsWith("/policies/batch", StringComparison.Ordinal));
-        Assert.Single(cut.FindComponents<OmniUpload>());
+        Assert.Single(cut.FindComponents<LyraUpload>());
     }
 
     [Fact]
@@ -94,8 +94,8 @@ public sealed class QualityGatePolicyEditorImportFlowTests : BunitContext
         var batch = Assert.Single(_handler.RequestDetails, request =>
             request.Method == "POST" && request.Url.EndsWith("api/analysis/projects/4/policies/batch", StringComparison.Ordinal));
         Assert.Contains("quality.coverage", batch.Body, StringComparison.Ordinal);
-        Assert.Contains(Services.Toasts(), toast => toast.Severity == OmniSeverity.Success);
-        cut.WaitForAssertion(() => Assert.Empty(cut.FindComponents<OmniUpload>()));
+        Assert.Contains(Services.Toasts(), toast => toast.Severity == LyraSeverity.Success);
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindComponents<LyraUpload>()));
     }
 
     [Fact]
@@ -107,7 +107,7 @@ public sealed class QualityGatePolicyEditorImportFlowTests : BunitContext
         await SelectAsync(cut, new MemoryBrowserFile(Encoding.UTF8.GetBytes(ValidGate)));
 
         Assert.Contains(_handler.Requests, request => request.Method == "POST" && request.Url.EndsWith("/policies/batch", StringComparison.Ordinal));
-        Assert.DoesNotContain(Services.Toasts(), toast => toast.Severity == OmniSeverity.Success);
-        Assert.Single(cut.FindComponents<OmniUpload>());
+        Assert.DoesNotContain(Services.Toasts(), toast => toast.Severity == LyraSeverity.Success);
+        Assert.Single(cut.FindComponents<LyraUpload>());
     }
 }

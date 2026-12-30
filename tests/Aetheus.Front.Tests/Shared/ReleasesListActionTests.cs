@@ -29,17 +29,16 @@ public sealed class ReleasesListActionTests : BunitContext
     {
         _handler = BunitTestHelper.RegisterServices(this);
         BunitTestHelper.UseImmediateDialogs(this);
-        _dialog = (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+        _dialog = (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
         _handler.SetJsonResponse("api/projects", new PaginatedResult<ProjectDto>
         {
             Items = [new ProjectDto { Id = 1, Name = "aetheus", Status = ProjectStatus.Active }],
             TotalCount = 1
         });
-        _handler.SetJsonResponse("api/pipelines", new PaginatedResult<PipelineDto>
-        {
-            Items = [new PipelineDto { Id = 3, Name = "deploy", ProjectId = 1 }],
-            TotalCount = 1
-        });
+        _handler.SetProjectPipelines(1,
+            new PipelineDto { Id = 3, Name = "deploy", ProjectId = 1 },
+            new PipelineDto { Id = 8, Name = "deploy", EnvironmentId = 4 },
+            new PipelineDto { Id = 9, Name = "deploy", ProjectServerId = 5 });
     }
 
     private void WireReleases(params ReleaseDto[] releases) =>
@@ -139,13 +138,30 @@ public sealed class ReleasesListActionTests : BunitContext
     [Fact]
     public void TriggeringABuildWithNoPipelineAtAllNeverOpensTheChooser()
     {
-        _handler.SetJsonResponse("api/pipelines", new PaginatedResult<PipelineDto> { Items = [], TotalCount = 0 });
+        _handler.SetProjectPipelines(1);
         var cut = RenderList(Release(status: ReleaseStatus.Detected));
 
         Action(cut, "TriggerBuild").Click();
 
         cut.WaitForAssertion(() => Assert.Equal(0, _dialog.OpenCount));
         Assert.False(Sent("POST", "api/releases/1/build"));
+    }
+
+    /// <summary>DET-30: the server refuses (400) a pipeline of an environment or of a server for all three actions.</summary>
+    [Theory]
+    [InlineData("TriggerBuild", ReleaseStatus.Detected)]
+    [InlineData("RelaunchFromCommit", ReleaseStatus.Archived)]
+    [InlineData("Rollback", ReleaseStatus.Published)]
+    public void TheChooserOffersOnlyThePipelinesOfTheProject(string action, ReleaseStatus status)
+    {
+        _handler.SetJsonResponse("api/releases/1/rollback-preview", new ReleaseRollbackPreviewDto { CanRollback = true, TargetVersion = "0.9.0" });
+        _dialog.OpenResult = null;
+        var cut = RenderList(Release(status: status) with { CommitHash = ArchivedCommit });
+
+        Action(cut, action).Click();
+
+        cut.WaitForAssertion(() => Assert.Equal(1, _dialog.OpenCount));
+        Assert.Equal([3], Assert.IsAssignableFrom<IEnumerable<PipelineDto>>(_dialog.LastParameters!["Pipelines"]).Select(pipeline => pipeline.Id));
     }
 
     // ---------- relaunch an archived release from its commit (decision D2) ----------
@@ -353,8 +369,8 @@ public sealed class ReleasesListActionTests : BunitContext
         Assert.Equal("C", Assert.Single(cut.FindAll(".grade-badge")).TextContent.Trim());
         Assert.Contains("ReleaseNotQualified", cut.Markup, StringComparison.Ordinal);
         // R-59: a text badge with its icon, no longer muted text.
-        var notQualified = cut.Find(".omni-badge[data-testid='release-not-qualified']");
-        Assert.NotNull(notQualified.QuerySelector(".omni-icon"));
+        var notQualified = cut.Find(".lyra-badge[data-testid='release-not-qualified']");
+        Assert.NotNull(notQualified.QuerySelector(".lyra-icon"));
     }
 
     [Fact]

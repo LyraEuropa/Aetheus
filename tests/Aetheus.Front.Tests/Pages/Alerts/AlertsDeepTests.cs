@@ -55,6 +55,6 @@ public class AlertsDeepTests : BunitContext
         var cut = Render<AlertsPage>();
         cut.WaitForState(() => cut.Markup.Contains("CPU High"));
         // Each row exposes a pencil (edit) action that opens AlertEditDialog.
-        Assert.Contains(cut.FindComponents<OmniIcon>(), icon => icon.Instance.Name == OmniIconName.Edit);
+        Assert.Contains(cut.FindComponents<LyraIcon>(), icon => icon.Instance.Name == LyraIconName.Edit);
     }
 }

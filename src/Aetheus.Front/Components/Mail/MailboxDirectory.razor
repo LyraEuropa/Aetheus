@@ -5,32 +5,32 @@
    click opens the integrated mailbox (an administrator then opens it without its password). *@
 <PageTitle>@L["MailboxDirectory"] - Aetheus</PageTitle>
 
-<OmniPageHeader Title="@L["MailboxDirectory"]" Subtitle="@Breadcrumb.Subtitle()">
-    <Icon><OmniIcon Name="@MaterialIconMap.Resolve("inbox")" /></Icon>
-</OmniPageHeader>
+<LyraPageHeader Title="@L["MailboxDirectory"]" Subtitle="@Breadcrumb.Subtitle()">
+    <Icon><LyraIcon Name="@MaterialIconMap.Resolve("inbox")" /></Icon>
+</LyraPageHeader>
 
 <AetheusDataGrid FullHeight="true" @ref="_grid" TItem="MailboxDirectoryEntryDto" Data="@_items" Count="@_total" IsLoading="@_loading"
     LoadData="@LoadAsync" KeyProperty="AccountId" PageSize="25" ExportRead="@ReadExportAsync" ExportName="@L["MailboxDirectory"]"
     AllowSorting="true" EmptyText="@L["MailboxDirectoryEmpty"]" RowClick="@Open" Class="mailbox-directory"
     Virtualize="@AetheusGrid.RemoteVirtualization"
-    VirtualData="@(() => new OmniDataGridResult<MailboxDirectoryEntryDto>(_items, _total))">
+    VirtualData="@(() => new LyraDataGridResult<MailboxDirectoryEntryDto>(_items, _total))">
     <Columns>
-        <OmniDataGridColumn Frozen="true" TItem="MailboxDirectoryEntryDto" Property="Email" Title="@L["Email"]" Filterable="true" />
-        <OmniDataGridColumn TItem="MailboxDirectoryEntryDto" Property="ServerName" Title="@L["Server"]" Filterable="false" >
+        <LyraDataGridColumn Frozen="true" TItem="MailboxDirectoryEntryDto" Property="Email" Title="@L["Email"]" Filterable="true" />
+        <LyraDataGridColumn TItem="MailboxDirectoryEntryDto" Property="ServerName" Title="@L["Server"]" Filterable="false" >
             <Template Context="m"><EntityNameLink Kind="EntityNameKind.Server" Id="m.ServerId" Name="@m.ServerName" /></Template>
-        </OmniDataGridColumn>
-        <OmniDataGridColumn TItem="MailboxDirectoryEntryDto" Property="Domain" Title="@L["MailboxDirectoryDomain"]" Width="200px" Sortable="false" Filterable="false" />
-        <OmniDataGridColumn TItem="MailboxDirectoryEntryDto" Title="@L["Quota"]" Width="160px" Sortable="false" Filterable="false">
+        </LyraDataGridColumn>
+        <LyraDataGridColumn TItem="MailboxDirectoryEntryDto" Property="Domain" Title="@L["MailboxDirectoryDomain"]" Width="200px" Sortable="false" Filterable="false" />
+        <LyraDataGridColumn TItem="MailboxDirectoryEntryDto" Title="@L["Quota"]" Width="160px" Sortable="false" Filterable="false">
             <Template Context="entry">
-                <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="omni-u-m-0">@QuotaText(entry)</OmniText>
+                <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted" Class="lyra-u-m-0">@QuotaText(entry)</LyraText>
             </Template>
-        </OmniDataGridColumn>
-        <OmniDataGridColumn TItem="MailboxDirectoryEntryDto" Title="@L["Actions"]" Width="100px" Sortable="false" Filterable="false">
+        </LyraDataGridColumn>
+        <LyraDataGridColumn TItem="MailboxDirectoryEntryDto" Title="@L["Actions"]" Width="100px" Sortable="false" Filterable="false">
             <Template Context="entry">
-                <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.XSmall" @onclick:stopPropagation="true" @onkeydown:stopPropagation="true">
-                    <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@(() => Open(entry))" title="@L["MailboxOpen"]" Label="@L["MailboxOpen"]"><Icon><OmniIcon Name="@MaterialIconMap.Resolve("inbox")" /></Icon></OmniButton>
-                </OmniStack>
+                <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.XSmall" @onclick:stopPropagation="true" @onkeydown:stopPropagation="true">
+                    <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@(() => Open(entry))" title="@L["MailboxOpen"]" Label="@L["MailboxOpen"]"><Icon><LyraIcon Name="@MaterialIconMap.Resolve("inbox")" /></Icon></LyraButton>
+                </LyraStack>
             </Template>
-        </OmniDataGridColumn>
+        </LyraDataGridColumn>
     </Columns>
 </AetheusDataGrid>

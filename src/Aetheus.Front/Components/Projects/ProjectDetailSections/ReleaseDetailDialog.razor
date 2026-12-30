@@ -1,56 +1,56 @@
 @* SPDX-License-Identifier: EUPL-1.2 *@
 
-<OmniStack Gap="OmniSpacing.Large">
-    <OmniRow Gap="OmniSpacing.Large">
-        <OmniColumn Span="12" MediumSpan="6">
-            <OmniFormField Label="@L["Version"]" For="oe-formfield-pages-projects-projectdetailsections-releasedetaildialog-1">
-                <OmniTextBox Id="oe-formfield-pages-projects-projectdetailsections-releasedetaildialog-1" Value="@Release.Version" ReadOnly="true"  ValueExpression="@(() => Release.Version)"/>
-            </OmniFormField>
-        </OmniColumn>
-        <OmniColumn Span="12" MediumSpan="6">
-            <OmniStack Gap="OmniSpacing.XSmall">
-                <OmniText Element="OmniTextElement.Strong">@L["Status"]</OmniText>
-                <OmniStack Orientation="OmniOrientation.Horizontal" Align="OmniAlignment.Center" Class="omni-u-p-sm" Gap="OmniSpacing.Large">
+<LyraStack Gap="LyraSpacing.Large">
+    <LyraRow Gap="LyraSpacing.Large">
+        <LyraColumn Span="12" MediumSpan="6">
+            <LyraFormField Label="@L["Version"]" For="oe-formfield-pages-projects-projectdetailsections-releasedetaildialog-1">
+                <LyraTextBox Id="oe-formfield-pages-projects-projectdetailsections-releasedetaildialog-1" Value="@Release.Version" ReadOnly="true"  ValueExpression="@(() => Release.Version)"/>
+            </LyraFormField>
+        </LyraColumn>
+        <LyraColumn Span="12" MediumSpan="6">
+            <LyraStack Gap="LyraSpacing.XSmall">
+                <LyraText Element="LyraTextElement.Strong">@L["Status"]</LyraText>
+                <LyraStack Orientation="LyraOrientation.Horizontal" Align="LyraAlignment.Center" Class="lyra-u-p-sm" Gap="LyraSpacing.Large">
                     <ReleaseStatusBadge Status="@Release.Status" />
-                </OmniStack>
-            </OmniStack>
-        </OmniColumn>
-    </OmniRow>
+                </LyraStack>
+            </LyraStack>
+        </LyraColumn>
+    </LyraRow>
 
-    <OmniRow Gap="OmniSpacing.Large">
-        <OmniColumn Span="12" MediumSpan="6">
-            <OmniFormField Label="@L["Branch"]" For="oe-formfield-pages-projects-projectdetailsections-releasedetaildialog-3">
-                <OmniTextBox Id="oe-formfield-pages-projects-projectdetailsections-releasedetaildialog-3" Value="@Release.BranchName" ReadOnly="true"  ValueExpression="@(() => Release.BranchName)"/>
-            </OmniFormField>
-        </OmniColumn>
-        <OmniColumn Span="12" MediumSpan="6">
-            <OmniFormField Label="#" For="oe-formfield-pages-projects-projectdetailsections-releasedetaildialog-4">
-                <OmniTextBox Id="oe-formfield-pages-projects-projectdetailsections-releasedetaildialog-4" Value="@BuildNumberDisplay" ReadOnly="true" ValueExpression="@(() => BuildNumberDisplay)" />
-            </OmniFormField>
-        </OmniColumn>
-    </OmniRow>
+    <LyraRow Gap="LyraSpacing.Large">
+        <LyraColumn Span="12" MediumSpan="6">
+            <LyraFormField Label="@L["Branch"]" For="oe-formfield-pages-projects-projectdetailsections-releasedetaildialog-3">
+                <LyraTextBox Id="oe-formfield-pages-projects-projectdetailsections-releasedetaildialog-3" Value="@Release.BranchName" ReadOnly="true"  ValueExpression="@(() => Release.BranchName)"/>
+            </LyraFormField>
+        </LyraColumn>
+        <LyraColumn Span="12" MediumSpan="6">
+            <LyraFormField Label="#" For="oe-formfield-pages-projects-projectdetailsections-releasedetaildialog-4">
+                <LyraTextBox Id="oe-formfield-pages-projects-projectdetailsections-releasedetaildialog-4" Value="@BuildNumberDisplay" ReadOnly="true" ValueExpression="@(() => BuildNumberDisplay)" />
+            </LyraFormField>
+        </LyraColumn>
+    </LyraRow>
 
-    <OmniRow Gap="OmniSpacing.Large">
-        <OmniColumn Span="12" MediumSpan="6">
-            <OmniFormField Label="@L["Detected"]" For="oe-formfield-pages-projects-projectdetailsections-releasedetaildialog-5">
-                <OmniTextBox Id="oe-formfield-pages-projects-projectdetailsections-releasedetaildialog-5" Value="@DetectedAtDisplay" ReadOnly="true" ValueExpression="@(() => DetectedAtDisplay)" />
-            </OmniFormField>
-        </OmniColumn>
-        <OmniColumn Span="12" MediumSpan="6">
+    <LyraRow Gap="LyraSpacing.Large">
+        <LyraColumn Span="12" MediumSpan="6">
+            <LyraFormField Label="@L["Detected"]" For="oe-formfield-pages-projects-projectdetailsections-releasedetaildialog-5">
+                <LyraTextBox Id="oe-formfield-pages-projects-projectdetailsections-releasedetaildialog-5" Value="@DetectedAtDisplay" ReadOnly="true" ValueExpression="@(() => DetectedAtDisplay)" />
+            </LyraFormField>
+        </LyraColumn>
+        <LyraColumn Span="12" MediumSpan="6">
             @if (Release.PublishedAt.HasValue)
             {
-                <OmniFormField Label="@L["Published"]" For="oe-formfield-pages-projects-projectdetailsections-releasedetaildialog-6">
-                    <OmniTextBox Id="oe-formfield-pages-projects-projectdetailsections-releasedetaildialog-6" Value="@PublishedAtDisplay" ReadOnly="true" ValueExpression="@(() => PublishedAtDisplay)" />
-                </OmniFormField>
+                <LyraFormField Label="@L["Published"]" For="oe-formfield-pages-projects-projectdetailsections-releasedetaildialog-6">
+                    <LyraTextBox Id="oe-formfield-pages-projects-projectdetailsections-releasedetaildialog-6" Value="@PublishedAtDisplay" ReadOnly="true" ValueExpression="@(() => PublishedAtDisplay)" />
+                </LyraFormField>
             }
-        </OmniColumn>
-    </OmniRow>
+        </LyraColumn>
+    </LyraRow>
 
     @if (!string.IsNullOrEmpty(Release.Changelog))
     {
-        <OmniFormField Label="@L["Changelog"]" For="oe-formfield-pages-projects-projectdetailsections-releasedetaildialog-7">
-            <OmniTextArea Id="oe-formfield-pages-projects-projectdetailsections-releasedetaildialog-7" Value="@Release.Changelog" ReadOnly="true" Rows="6" Class="omni-u-w-100"  ValueExpression="@(() => Release.Changelog)"/>
-        </OmniFormField>
+        <LyraFormField Label="@L["Changelog"]" For="oe-formfield-pages-projects-projectdetailsections-releasedetaildialog-7">
+            <LyraTextArea Id="oe-formfield-pages-projects-projectdetailsections-releasedetaildialog-7" Value="@Release.Changelog" ReadOnly="true" Rows="6" Class="lyra-u-w-100"  ValueExpression="@(() => Release.Changelog)"/>
+        </LyraFormField>
     }
 
     <DialogFooter CancelText="@L["Close"]" OnCancel="@(() => Dialog.Close())">
@@ -59,18 +59,18 @@
                action when the release has no run. *@
             @if (Release.PipelineRunId.HasValue)
             {
-                <OmniButton Variant="OmniButtonVariant.Secondary" OnClick="@(() => Nav.NavigateTo($"/pipelines/runs/{Release.PipelineRunId}"))" title="@L["PipelineRun"]"><Icon><OmniIcon Name="OmniIconName.Eye" /></Icon><ChildContent><span>@L["Execution"]</span></ChildContent></OmniButton>
+                <LyraButton Variant="LyraButtonVariant.Secondary" OnClick="@(() => Nav.NavigateTo($"/pipelines/runs/{Release.PipelineRunId}"))" title="@L["PipelineRun"]"><Icon><LyraIcon Name="LyraIconName.Eye" /></Icon><ChildContent><span>@L["Execution"]</span></ChildContent></LyraButton>
                 @if (Release.Artifacts.Count > 0)
                 {
-                    <OmniOverflowMenu Label="@L["MoreActions"]">
-                        <OmniMenuItem OnClick="@(() => Nav.NavigateTo($"/projects/{Release.ProjectId}/artifacts"))"><Icon><OmniIcon Name="OmniIconName.Archive" /></Icon><ChildContent>@L["Artifact"]</ChildContent></OmniMenuItem>
-                    </OmniOverflowMenu>
+                    <LyraOverflowMenu Label="@L["MoreActions"]">
+                        <LyraMenuItem OnClick="@(() => Nav.NavigateTo($"/projects/{Release.ProjectId}/artifacts"))"><Icon><LyraIcon Name="LyraIconName.Archive" /></Icon><ChildContent>@L["Artifact"]</ChildContent></LyraMenuItem>
+                    </LyraOverflowMenu>
                 }
             }
             else if (Release.Artifacts.Count > 0)
             {
-                <OmniButton Variant="OmniButtonVariant.Secondary" OnClick="@(() => Nav.NavigateTo($"/projects/{Release.ProjectId}/artifacts"))"><Icon><OmniIcon Name="OmniIconName.Archive" /></Icon><ChildContent><span>@L["Artifact"]</span></ChildContent></OmniButton>
+                <LyraButton Variant="LyraButtonVariant.Secondary" OnClick="@(() => Nav.NavigateTo($"/projects/{Release.ProjectId}/artifacts"))"><Icon><LyraIcon Name="LyraIconName.Archive" /></Icon><ChildContent><span>@L["Artifact"]</span></ChildContent></LyraButton>
             }
         </SecondaryContent>
     </DialogFooter>
-</OmniStack>
+</LyraStack>

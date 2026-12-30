@@ -90,10 +90,11 @@ public sealed class AuthApi(HttpClient http) : ApiClientBase(http)
         => GetJsonAsync<RegistrationTokenDto>($"api/auth/registration-tokens/{id}", ct);
 
 
-    public Task<RegistrationTokenDto?> CreateRegistrationTokenAsync(int expirationHours = 24, CancellationToken ct = default)
+    public Task<RegistrationTokenDto?> CreateRegistrationTokenAsync(
+        int expirationHours = 24, CancellationToken ct = default, int? organizationId = null)
         => PostJsonAsync<CreateRegistrationTokenRequest, RegistrationTokenDto>(
             "api/auth/registration-tokens",
-            new CreateRegistrationTokenRequest { ExpirationHours = expirationHours },
+            new CreateRegistrationTokenRequest { ExpirationHours = expirationHours, OrganizationId = organizationId },
 
             ct);
 

@@ -15,7 +15,7 @@ public sealed class DockerContainerSecurityInspectorTests
         """{"id":"65bf96207452e8f127f90fece582aa1aabc41fdff37335d99f0d034dabc2af5d","name":"/aetheus-vpssim","image":"aetheus-vpssim-full-vpssim","privileged":true,"pidMode":"","networkMode":"aetheus-vpssim-full_default","capAdd":null,"mounts":[{"Destination":"/sys/fs/cgroup","Mode":"rw","Propagation":"rprivate","RW":true,"Source":"/sys/fs/cgroup","Type":"bind"}],"role":null,"service":"vpssim"}""";
 
     private const string BuildKit =
-        """{"id":"0f0e5a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7","name":"/buildx_buildkit_aetheus-desktop-g3dn2pk0","image":"moby/buildkit:buildx-stable-1","privileged":true,"pidMode":"","networkMode":"bridge","capAdd":null,"mounts":[{"Type":"volume","Name":"buildx_buildkit_aetheus-desktop-g3dn2pk0_state","Source":"/var/lib/docker/volumes/x/_data","Destination":"/var/lib/buildkit","Driver":"local","Mode":"z","RW":true,"Propagation":""}],"role":null,"service":null}""";
+        """{"id":"0f0e5a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7","name":"/buildx_buildkit_aetheus-workstation-010","image":"moby/buildkit:buildx-stable-1","privileged":true,"pidMode":"","networkMode":"bridge","capAdd":null,"mounts":[{"Type":"volume","Name":"buildx_buildkit_aetheus-workstation-010_state","Source":"/var/lib/docker/volumes/x/_data","Destination":"/var/lib/buildkit","Driver":"local","Mode":"z","RW":true,"Propagation":""}],"role":null,"service":null}""";
 
     private const string SocketProbe =
         """{"id":"31949100eb91dfb2591acfebd979681503e238a920dc3f588155fb0074eae223","name":"/aetheus-plan010-sock-probe","image":"alpine:3.20","privileged":false,"pidMode":"","networkMode":"bridge","capAdd":null,"mounts":[{"Type":"bind","Source":"/var/run/docker.sock","Destination":"/var/run/docker.sock","Mode":"","RW":true,"Propagation":"rprivate"}],"role":null,"service":null}""";
@@ -63,9 +63,9 @@ public sealed class DockerContainerSecurityInspectorTests
 
         // build-host-01.example, 2026-12-07: the builder of a former agent name stood beside the current one and was not named.
         Assert.Equal(AetheusContainerRole.BuildKitBuilder,
-            One(BuildKit.Replace("buildx_buildkit_aetheus-desktop-g3dn2pk0", "buildx_buildkit_aetheus-agent0", StringComparison.Ordinal)).Role);
+            One(BuildKit.Replace("buildx_buildkit_aetheus-workstation-010", "buildx_buildkit_aetheus-agent0", StringComparison.Ordinal)).Role);
         Assert.Equal(AetheusContainerRole.BuildKitBuilder,
-            One(BuildKit.Replace("buildx_buildkit_aetheus-desktop-g3dn2pk0", "buildx_buildkit_aetheus-build-host-01.example0", StringComparison.Ordinal)).Role);
+            One(BuildKit.Replace("buildx_buildkit_aetheus-workstation-010", "buildx_buildkit_aetheus-build-host-01.example0", StringComparison.Ordinal)).Role);
     }
 
     [Fact]
@@ -74,9 +74,9 @@ public sealed class DockerContainerSecurityInspectorTests
         Assert.Equal(AetheusContainerRole.None,
             One(BuildKit.Replace("moby/buildkit:buildx-stable-1", "alpine:3.20", StringComparison.Ordinal)).Role);
         Assert.Equal(AetheusContainerRole.None,
-            One(BuildKit.Replace("buildx_buildkit_aetheus-desktop-g3dn2pk0", "buildx_buildkit_", StringComparison.Ordinal)).Role);
+            One(BuildKit.Replace("buildx_buildkit_aetheus-workstation-010", "buildx_buildkit_", StringComparison.Ordinal)).Role);
         Assert.Equal(AetheusContainerRole.None,
-            One(BuildKit.Replace("buildx_buildkit_aetheus-desktop-g3dn2pk0", "my_buildx_buildkit_x0", StringComparison.Ordinal)).Role);
+            One(BuildKit.Replace("buildx_buildkit_aetheus-workstation-010", "my_buildx_buildkit_x0", StringComparison.Ordinal)).Role);
     }
 
     [Fact]

@@ -18,7 +18,7 @@ public sealed class MailboxViewTests : BunitContext
     {
         _handler = BunitTestHelper.RegisterServices(this);
         BunitTestHelper.UseImmediateDialogs(this);
-        _dialog = (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+        _dialog = (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
         _handler.SetJsonResponse(HttpMethod.Get, "api/servers/7/mail/client-settings",
             new MailClientSettingsDto { Host = "mail.example.org", ImapPort = 993, SubmissionPort = 587 });
     }
@@ -116,7 +116,7 @@ public sealed class MailboxViewTests : BunitContext
         host.FindComponent<MailboxView>().WaitForElement(".mailbox-folders");
 
         var header = host.Find(".test-outlet");
-        var primary = Assert.Single(header.QuerySelectorAll("button.omni-button--primary"));
+        var primary = Assert.Single(header.QuerySelectorAll("button.lyra-button--primary"));
         Assert.Contains("MailboxCompose", primary.TextContent, StringComparison.Ordinal);
         Assert.DoesNotContain(header.QuerySelectorAll("button"), button => button.TextContent.Contains("MailboxNewFolder", StringComparison.Ordinal));
         Assert.Empty(host.FindComponent<MailboxView>().FindAll(".mailbox-header button"));
@@ -137,12 +137,12 @@ public sealed class MailboxViewTests : BunitContext
         cut.Render();
 
         // Folders, list and reader are three columns of one row on a wide screen.
-        Assert.Equal([2, 4, 6], cut.FindComponents<OmniColumn>().Select(column => column.Instance.LargeSpan ?? 0).ToArray());
+        Assert.Equal([2, 4, 6], cut.FindComponents<LyraColumn>().Select(column => column.Instance.LargeSpan ?? 0).ToArray());
         var actions = cut.WaitForElement(".mailbox-reader-actions");
-        var visible = Assert.Single(actions.QuerySelectorAll("button.omni-button:not(.omni-overflow-menu__trigger)"));
+        var visible = Assert.Single(actions.QuerySelectorAll("button.lyra-button:not(.lyra-overflow-menu__trigger)"));
         Assert.Contains("MailboxReply", visible.TextContent, StringComparison.Ordinal);
-        Assert.DoesNotContain("omni-button--primary", visible.ClassName, StringComparison.Ordinal);
-        Assert.Empty(cut.FindAll(".mailbox-view button.omni-button--danger"));
+        Assert.DoesNotContain("lyra-button--primary", visible.ClassName, StringComparison.Ordinal);
+        Assert.Empty(cut.FindAll(".mailbox-view button.lyra-button--danger"));
         var delete = cut.FindMenuItem("Delete");
         Assert.NotNull(delete);
         Assert.Contains("danger", delete!.ClassName, StringComparison.Ordinal);

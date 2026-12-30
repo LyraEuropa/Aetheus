@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: EUPL-1.2
 using System.Text.Json;
 using Aetheus.Back.Components.Git;
+using Aetheus.Back.Components.Servers;
 using Aetheus.Back.Components.Tasks;
 using Aetheus.Back.Data.Entities;
 using Aetheus.Back.Services;
@@ -64,7 +65,8 @@ public sealed class PipelineSystemTaskFactory(
     TimeProvider timeProvider,
     ILogger<PipelineSystemTaskFactory> logger,
     AgentRestartRegistry? restartRegistry = null,
-    IPipelineRebootWindowPlacement? rebootPlacement = null) : IPipelineSystemTaskFactory
+    IPipelineRebootWindowPlacement? rebootPlacement = null,
+    IServerRebootProgressReader? rebootProgress = null) : IPipelineSystemTaskFactory
 {
     public async Task<bool> CreateSystemTasksAsync(
         int runId, List<PipelineStepRun> systemSteps, Dictionary<string, string> resolvedVars, HashSet<string> secretKeys,
@@ -105,10 +107,15 @@ public sealed class PipelineSystemTaskFactory(
         var isContainer = runIsolation?.IsContainer == true;
         var useWindows = isWindows && !isContainer;
 
+        var opensDeployment = PipelineDeploymentStages.OpensWithDeployment(definition);
         foreach (var step in systemSteps)
+        {
+            step.IsDeployment = opensDeployment && step.StageName == PipelineRunHelpers.SystemPrepareStage;
+            step.ChangesHost = step.IsDeployment == true ? false : null;
             CreateSystemTask(
                 runId, run, server, step, resolvedVars, secretKeys, runIsolation, hasRepo,
                 isWindows, isContainer, useWindows, deferredCleanup);
+        }
 
         await repo.SaveChangesAsync(ct).ConfigureAwait(false);
         if (deferredCleanup)
@@ -155,7 +162,7 @@ public sealed class PipelineSystemTaskFactory(
         int? organizationId, int? projectId, bool scannersNeedManifest, CancellationToken ct)
     {
         var workspace = dispatchServers.ResolveEffectiveStageTarget(
-            PipelineWorkspaceRunnerStage.For(definition) ?? new PipelineStageDefinition(), resolvedVars);
+            PipelineWorkspaceRunnerStage.For(definition, resolvedVars) ?? new PipelineStageDefinition(), resolvedVars);
         var candidates = await repo.FindCandidateTargetServerIdsAsync(
             workspace.Pool, workspace.Environment, workspace.Agent, OsTypeHelper.Parse(workspace.Os),
             organizationId, false, projectId, ct).ConfigureAwait(false);
@@ -193,7 +200,7 @@ public sealed class PipelineSystemTaskFactory(
         if (deferredCleanup || affinityServerId is not null)
             return null;
         return await dispatchServers.ResolveProjectServerForTargetAsync(
-            PipelineWorkspaceRunnerStage.For(definition) ?? new PipelineStageDefinition(),
+            PipelineWorkspaceRunnerStage.For(definition, resolvedVars) ?? new PipelineStageDefinition(),
             resolvedVars, organizationId, false, importProjectId, ct).ConfigureAwait(false);
     }
 
@@ -223,8 +230,8 @@ public sealed class PipelineSystemTaskFactory(
         if (server is not null)
             return (server, false, affinityRunner);
 
-        // PLAN-003: the first stage widened to what the stages that follow the workspace need.
-        var firstStageDef = PipelineWorkspaceRunnerStage.For(definition);
+        // PLAN-003: the first stage widened to what the stages that follow the workspace and may run need.
+        var firstStageDef = PipelineWorkspaceRunnerStage.For(definition, resolvedVars);
         server = firstStageDef is not null
             ? await dispatchServers.ResolveServerForTargetAsync(firstStageDef, resolvedVars, organizationId, false, projectId, ct).ConfigureAwait(false)
             : await repo.FindAnyOnlineRunnerAsync(organizationId, ct: ct).ConfigureAwait(false);
@@ -240,22 +247,14 @@ public sealed class PipelineSystemTaskFactory(
         PipelineIsolationDefinition? runIsolation, SystemTaskDispatchWait? wait, bool mayWait, OnlineRunner? affinityRunner,
         CancellationToken ct)
     {
-        // O-36: the system steps of a run wait while the runner applies its system updates before a reboot, as its stages do.
-        if (mayWait && wait is not null && await IsUnderMaintenanceAsync(server, affinityRunner, ct).ConfigureAwait(false))
-        {
-            wait.Reason = PipelineReadyStageServerSelector.MaintenanceWait(
-                systemSteps.FirstOrDefault()?.StageName ?? PipelineRunHelpers.SystemPrepareStage, server);
-            return true;
-        }
         var violation = PipelineDeploymentTargetGuard.ValidateServer(resolvedVars, server);
-        // R-61: a runner whose agent just restarted reports Docker late; the system steps wait for it within
-        // RunnerDockerStartupWait.Window instead of failing the run, when the caller can wait.
-        if (violation is null && mayWait && wait is not null
-            && RunnerDockerStartupWait.DescribeForRun(
-                systemSteps.FirstOrDefault()?.StageName ?? PipelineRunHelpers.SystemPrepareStage, runIsolation, server,
-                restartRegistry?.Find(server.Id), timeProvider.GetUtcNow().UtcDateTime) is { } dockerWait)
+        if (mayWait && wait is not null
+            && await FindDispatchWaitAsync(
+                    runId, systemSteps.FirstOrDefault()?.StageName ?? PipelineRunHelpers.SystemPrepareStage, server, runIsolation,
+                    affinityRunner, targetRefused: violation is not null, ct)
+                .ConfigureAwait(false) is { } reason)
         {
-            wait.Reason = dockerWait;
+            wait.Reason = reason;
             return true;
         }
         violation ??= CheckRunIsolationPolicy(server, runIsolation);
@@ -271,6 +270,27 @@ public sealed class PipelineSystemTaskFactory(
         }
         await finalizer.FailRunWithUnmatchedStagesAsync(runId, [violation], systemSteps, ct).ConfigureAwait(false);
         return true;
+    }
+
+    /// <summary>Why the system steps wait for this runner instead of being dispatched to it now; null when they need not.</summary>
+    private async Task<string?> FindDispatchWaitAsync(
+        int runId, string stageName, Server server, PipelineIsolationDefinition? runIsolation, OnlineRunner? affinityRunner,
+        bool targetRefused, CancellationToken ct)
+    {
+        // O-36: the system steps of a run wait while the runner applies its system updates before a reboot, as its stages do.
+        if (await IsUnderMaintenanceAsync(server, affinityRunner, ct).ConfigureAwait(false))
+            return PipelineReadyStageServerSelector.MaintenanceWait(stageName, server);
+        // D21-28: nor while the runner's scheduled reboot is due or under way, bounded; the run of a production deployment
+        // already under way there goes on.
+        if (rebootProgress is not null
+            && await rebootProgress.FindRebootWaitAsync(server.Id, ct, runId).ConfigureAwait(false) is { } rebootWait)
+            return $"Stage '{stageName}' {rebootWait}";
+        // R-61: a runner whose agent just restarted reports Docker late; the system steps wait for it within
+        // RunnerDockerStartupWait.Window instead of failing the run. Not on a runner the deployment target refuses anyway.
+        return targetRefused
+            ? null
+            : RunnerDockerStartupWait.DescribeForRun(
+                stageName, runIsolation, server, restartRegistry?.Find(server.Id), timeProvider.GetUtcNow().UtcDateTime);
     }
 
     /// <summary>O-36: the state read with the affinity runner when the system steps go to that runner, otherwise one read.</summary>

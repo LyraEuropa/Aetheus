@@ -39,11 +39,11 @@ public sealed class PipelineRunFormattingBehaviorTests
         var blocking = FailedStep();
 
         Assert.True(PipelineRunFormatting.IsRolledBack(rolledBack));
-        Assert.Equal(OmniTone.Warning, PipelineRunFormatting.GetStepBadge(rolledBack));
+        Assert.Equal(LyraTone.Warning, PipelineRunFormatting.GetStepBadge(rolledBack));
         // Advisory failure remains red (filled, R-24: see StepStatusBadgeTests).
-        Assert.Equal(OmniTone.Danger, PipelineRunFormatting.GetStepBadge(advisory));
+        Assert.Equal(LyraTone.Danger, PipelineRunFormatting.GetStepBadge(advisory));
         Assert.False(PipelineRunFormatting.IsRolledBack(blocking));
-        Assert.Equal(OmniTone.Danger, PipelineRunFormatting.GetStepBadge(blocking));
+        Assert.Equal(LyraTone.Danger, PipelineRunFormatting.GetStepBadge(blocking));
     }
 
     [Fact]
@@ -74,9 +74,9 @@ public sealed class PipelineRunFormattingBehaviorTests
     }
 
     [Theory]
-    [InlineData(0.9, "var(--omni-u-text-success)", "omni-u-text-success")]
-    [InlineData(0.6, "var(--omni-u-text-warning)", "omni-u-text-warning")]
-    [InlineData(0.2, "var(--omni-u-text-danger)", "omni-u-text-danger")]
+    [InlineData(0.9, "var(--lyra-color-success)", "lyra-u-text-success")]
+    [InlineData(0.6, "var(--lyra-color-warning)", "lyra-u-text-warning")]
+    [InlineData(0.2, "var(--lyra-color-danger)", "lyra-u-text-danger")]
     public void CoverageColors_ReflectRisk(double rate, string color, string colorClass)
     {
         Assert.Equal(color, PipelineRunFormatting.CoverageColor(rate));
@@ -84,16 +84,16 @@ public sealed class PipelineRunFormattingBehaviorTests
     }
 
     [Theory]
-    [InlineData(4, "omni-u-text-success")]
-    [InlineData(8, "omni-u-text-warning")]
-    [InlineData(12, "omni-u-text-danger")]
+    [InlineData(4, "lyra-u-text-success")]
+    [InlineData(8, "lyra-u-text-warning")]
+    [InlineData(12, "lyra-u-text-danger")]
     public void ComplexityColor_ReflectsRisk(double value, string expected)
         => Assert.Equal(expected, PipelineRunFormatting.ComplexityColorClass(value));
 
     [Theory]
-    [InlineData(4, "omni-u-text-success")]
-    [InlineData(20, "omni-u-text-warning")]
-    [InlineData(40, "omni-u-text-danger")]
+    [InlineData(4, "lyra-u-text-success")]
+    [InlineData(20, "lyra-u-text-warning")]
+    [InlineData(40, "lyra-u-text-danger")]
     public void CrapColor_ReflectsRisk(double value, string expected)
         => Assert.Equal(expected, PipelineRunFormatting.CrapColorClass(value));
 

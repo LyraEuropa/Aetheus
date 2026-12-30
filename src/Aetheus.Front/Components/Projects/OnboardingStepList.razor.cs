@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: EUPL-1.2
 
+using LyraEuropa.Blazor.Components;
 using Microsoft.AspNetCore.Components.Web;
-using OmniEurope.Blazor.Components;
 
 namespace Aetheus.Front.Components.Projects;
 
 /// <summary>
-/// Row-per-step onboarding checklist. Purely presentational: it renders the states its caller
-/// computed and never derives one itself. A row whose step carries a link is clickable as a whole
+/// Onboarding checklist, one entry of a timeline per step. Purely presentational: it renders the states its caller
+/// computed and never derives one itself. A step that carries a link is clickable as a whole
 /// (mouse and keyboard), not only through its action link.
 /// </summary>
 public partial class OnboardingStepList
@@ -28,19 +28,24 @@ public partial class OnboardingStepList
     /// <summary>The test id of that button; "onboarding-done" when null.</summary>
     [Parameter] public string? DoneTestId { get; set; }
 
-    private static string RowCss(OnboardingStep step) => step.State switch
+    private static string StepCss(OnboardingStep step) => step.State switch
     {
-        OnboardingStepState.Done => "onboarding-step-row is-done",
-        OnboardingStepState.Blocked => "onboarding-step-row is-blocked",
-        _ => "onboarding-step-row"
+        OnboardingStepState.Done => "onboarding-step is-done",
+        OnboardingStepState.Blocked => "onboarding-step is-blocked",
+        _ => "onboarding-step"
     };
 
-    private static OmniTone StateBadgeVariant(OnboardingStepState state) => state switch
+    private static LyraTone StateBadgeVariant(OnboardingStepState state) => state switch
     {
-        OnboardingStepState.Done => OmniTone.Success,
-        OnboardingStepState.Blocked => OmniTone.Warning,
-        _ => OmniTone.Accent
+        OnboardingStepState.Done => LyraTone.Success,
+        OnboardingStepState.Blocked => LyraTone.Warning,
+        _ => LyraTone.Accent
     };
+
+    /// <summary>A step still to do waits (hourglass): the check mark is kept for what is done.</summary>
+    private static RenderFragment StateIcon(OnboardingStepState state) => state is OnboardingStepState.Done or OnboardingStepState.Blocked
+        ? BadgeIcon.ForState(StateBadgeVariant(state))
+        : BadgeIcon.Of(LyraIconName.Hourglass);
 
     private string StateText(OnboardingStepState state) => state switch
     {
@@ -58,7 +63,7 @@ public partial class OnboardingStepList
             Nav.NavigateTo(step.Href!);
     }
 
-    private void OnRowKeyDown(KeyboardEventArgs args, OnboardingStep step)
+    private void OnStepKeyDown(KeyboardEventArgs args, OnboardingStep step)
     {
         if (args.Key is "Enter" or " ")
             Open(step);

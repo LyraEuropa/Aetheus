@@ -18,7 +18,8 @@ namespace Aetheus.Back.Components.Analysis;
 ///
 /// The finding's identity is the rule, the measure, its scope, language, scanner and module, never the
 /// value: it is the same finding from one run to the next while the rule stays crossed, and it is marked
-/// fixed when the measure is back inside its threshold.
+/// fixed when the measure is back inside its threshold, or, for a degradation, no longer worse than the previous
+/// one of the same system (<see cref="AnalysisThresholdClosureRepository"/>).
 /// </summary>
 internal static class AnalysisThresholdFindings
 {
@@ -46,9 +47,38 @@ internal static class AnalysisThresholdFindings
             || string.Equals(metric.Scope, "project", StringComparison.OrdinalIgnoreCase)
             || string.Equals(metric.Scope, "language", StringComparison.OrdinalIgnoreCase));
 
+    /// <summary>True when the scanner that measured this maximum complexity also reports its method as a finding: the crossing
+    /// is then that method's finding, never a second one (REG-27c). A method no scanner names (under what it reports, or a
+    /// metrics report from elsewhere) leaves the crossing its own finding.</summary>
+    /// <param name="maximum">The maximum in force, over which a method is a finding.</param>
+    internal static bool IsReportedOnEachMethod(AnalysisReport report, AnalysisPolicy policy, AnalysisMetric metric, double maximum) =>
+        policy.Operator is AnalysisPolicyOperator.GreaterThan or AnalysisPolicyOperator.GreaterThanOrEqual
+        && string.Equals(metric.Key, "complexity.cyclomatic.maximum", StringComparison.OrdinalIgnoreCase)
+        && metric.Value > MethodComplexityFindings.ReportedOver(report.ScannerKey, maximum)
+        && MethodComplexityScanners.Contains(report.ScannerKey, StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>The metrics reports published with the findings of their methods: C# (roslyn-complexity), GDScript and
+    /// Python (source-complexity), JavaScript and TypeScript (the same eslint-complexity report).</summary>
+    private static readonly string[] MethodComplexityScanners = ["roslyn-metrics", "source-metrics", "eslint-complexity"];
+
     private static string? ModuleOf(AnalysisReport report) => AnalysisMetricIdentity.ModuleOf(report);
 
     internal static string Fingerprint(AnalysisReport report, AnalysisPolicy policy, AnalysisMetric metric) =>
+        Fingerprint(report, policy, metric, ModuleOf(report));
+
+    /// <summary>The other fingerprints a finding of this crossing can be stored under: those it had while the module
+    /// kept the separators its agent wrote (N24-2), for the all-backslash form, the form of this report and the
+    /// <paramref name="storedModuleForms"/> (a path with mixed separators). Empty when the module has none.</summary>
+    internal static IReadOnlyList<string> FormerFingerprints(
+        AnalysisReport report, AnalysisPolicy policy, AnalysisMetric metric, IReadOnlyCollection<string> storedModuleForms) =>
+        [.. storedModuleForms
+            .Prepend(AnalysisMetricIdentity.PublishedModuleOf(report))
+            .Prepend(AnalysisMetricIdentity.WithBackslashes(ModuleOf(report)))
+            .Select(form => Fingerprint(report, policy, metric, form))
+            .Where(former => former != Fingerprint(report, policy, metric))
+            .Distinct(StringComparer.Ordinal)];
+
+    private static string Fingerprint(AnalysisReport report, AnalysisPolicy policy, AnalysisMetric metric, string? module) =>
         Hash(string.Join('|',
             "v2",
             "threshold",
@@ -57,9 +87,10 @@ internal static class AnalysisThresholdFindings
             (metric.Scope ?? string.Empty).ToLowerInvariant(),
             (metric.Language ?? string.Empty).ToLowerInvariant(),
             report.ScannerKey.ToLowerInvariant(),
-            (ModuleOf(report) ?? string.Empty).ToLowerInvariant()));
+            (module ?? string.Empty).ToLowerInvariant()));
 
-    internal static ParsedAnalysisFinding Build(AnalysisReport report, AnalysisPolicy policy, AnalysisMetric metric)
+    internal static ParsedAnalysisFinding Build(
+        AnalysisReport report, AnalysisPolicy policy, AnalysisMetric metric, IReadOnlyCollection<string> storedModuleForms)
     {
         var policyKey = AnalysisPolicyKey.ForExisting(policy);
         var fingerprint = Fingerprint(report, policy, metric);
@@ -71,6 +102,7 @@ internal static class AnalysisThresholdFindings
         return new ParsedAnalysisFinding
         {
             Fingerprint = fingerprint,
+            FormerFingerprints = FormerFingerprints(report, policy, metric, storedModuleForms),
             LocationHash = Hash($"{fingerprint}|{report.ScannerKey}"),
             ToolName = Truncate(metric.ToolName, 200),
             RuleId = Truncate(RulePrefix + policyKey, 300),

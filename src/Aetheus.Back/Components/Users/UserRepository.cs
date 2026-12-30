@@ -156,10 +156,12 @@ public class UserRepository(AppDbContext db) : IUserRepository
             .ConfigureAwait(false);
     }
 
-    public async Task<List<string>> GetAllRoleNamesAsync(CancellationToken ct = default)
+    public async Task<List<string>> GetAllRoleNamesAsync(CancellationToken ct = default, int? organizationId = null)
     {
         return await db.Roles
             .AsNoTracking()
+            // The roles of every organization, and those of the one given (ORG25-1).
+            .Where(r => organizationId == null || r.OrganizationId == null || r.OrganizationId == organizationId)
             .Select(r => r.Name)
             // Two organizations may name a role alike (R-2): each name once.
             .Distinct()

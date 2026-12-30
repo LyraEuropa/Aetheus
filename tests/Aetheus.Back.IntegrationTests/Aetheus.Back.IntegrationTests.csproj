@@ -36,6 +36,9 @@
   <ItemGroup>
     <!-- A leader or non-leader PostgreSQL lease double, shared with Aetheus.Back.Tests. -->
     <Compile Include="..\Shared\LeaderLeaseDouble.cs" Link="Shared\LeaderLeaseDouble.cs" />
+    <Compile Include="..\Shared\RunQualitySettingsKit.cs" Link="Shared\RunQualitySettingsKit.cs" />
+    <!-- Tests that only exist on one OS: see tests/Shared/PlatformSpecificTests.cs. -->
+    <Compile Include="..\Shared\PlatformSpecificTests.cs" Link="Shared\PlatformSpecificTests.cs" />
   </ItemGroup>
 
   <ItemGroup>

@@ -15,7 +15,7 @@ public sealed class ServerRebootScheduleDialogTests : BunitContext
     {
         BunitTestHelper.RegisterServices(this);
         BunitTestHelper.UseImmediateDialogs(this);
-        _dialogs = (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+        _dialogs = (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
     }
 
     private IRenderedComponent<ServerRebootScheduleDialog> RenderDialog(ServerRebootScheduleDto? schedule = null)
@@ -30,7 +30,7 @@ public sealed class ServerRebootScheduleDialogTests : BunitContext
     {
         var cut = RenderDialog();
 
-        var fields = cut.FindComponents<OmniFormField>();
+        var fields = cut.FindComponents<LyraFormField>();
         Assert.Equal(2, fields.Count);
         Assert.All(fields, field => Assert.True(field.Instance.Required));
         Assert.All(fields, field => Assert.False(string.IsNullOrWhiteSpace(field.Instance.Help)));
@@ -62,7 +62,7 @@ public sealed class ServerRebootScheduleDialogTests : BunitContext
     {
         var cut = RenderDialog(new ServerRebootScheduleDto { Hour = 1, Minute = 0, TimeZoneId = "Pacific/Auckland", Enabled = true });
 
-        var zones = cut.FindComponent<OmniDropDown<string>>().Instance.Options.Select(option => option.Value).ToList();
+        var zones = cut.FindComponent<LyraDropDown<string>>().Instance.Options.Select(option => option.Value).ToList();
         Assert.Contains("Pacific/Auckland", zones);
         Assert.Contains("UTC", zones);
 

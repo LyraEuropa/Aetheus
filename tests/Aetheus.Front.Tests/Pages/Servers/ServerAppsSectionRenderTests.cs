@@ -66,13 +66,13 @@ public class ServerAppsSectionRenderTests : BunitContext
     }
 
     [Theory]
-    [InlineData(ServerAppStatus.Running, OmniTone.Success)]
-    [InlineData(ServerAppStatus.Stopped, OmniTone.Neutral)]
-    [InlineData(ServerAppStatus.Error, OmniTone.Danger)]
-    public void GetAppStatusBadge_ReturnsExpected(ServerAppStatus status, OmniTone expected)
+    [InlineData(ServerAppStatus.Running, LyraTone.Success)]
+    [InlineData(ServerAppStatus.Stopped, LyraTone.Neutral)]
+    [InlineData(ServerAppStatus.Error, LyraTone.Danger)]
+    public void GetAppStatusBadge_ReturnsExpected(ServerAppStatus status, LyraTone expected)
     {
         var method = SectionType.GetMethod("GetAppStatusBadge", PrivStatic)!;
-        var result = (OmniTone)method.Invoke(null, [status])!;
+        var result = (LyraTone)method.Invoke(null, [status])!;
         Assert.Equal(expected, result);
     }
 
@@ -80,8 +80,8 @@ public class ServerAppsSectionRenderTests : BunitContext
     public void GetAppStatusBadge_Unknown_ReturnsWarning()
     {
         var method = SectionType.GetMethod("GetAppStatusBadge", PrivStatic)!;
-        var result = (OmniTone)method.Invoke(null, [(ServerAppStatus)99])!;
-        Assert.Equal(OmniTone.Warning, result);
+        var result = (LyraTone)method.Invoke(null, [(ServerAppStatus)99])!;
+        Assert.Equal(LyraTone.Warning, result);
     }
 
     [Fact]

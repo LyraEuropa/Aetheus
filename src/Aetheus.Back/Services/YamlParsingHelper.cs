@@ -192,6 +192,7 @@ public static class YamlParsingHelper
             ApprovalTimeoutMinutes = stage.ApprovalTimeoutMinutes,
             ResumeWindowHours = stage.ResumeWindowHours,
             DeploymentRole = stage.DeploymentRole,
+            ChangesHost = stage.ChangesHost,
             Pool = job.Pool ?? stage.Pool,
             Condition = job.Condition ?? stage.Condition,
             DependsOn = dependencies,

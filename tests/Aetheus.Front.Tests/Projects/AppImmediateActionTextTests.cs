@@ -32,9 +32,9 @@ public sealed class AppImmediateActionTextTests
             Result = new AppHealthSampleDto { Timestamp = at, IsUp = false, Error = "probe:timeout;host=a.example" }
         });
 
-        Assert.Equal(OmniSeverity.Success, up?.Severity);
+        Assert.Equal(LyraSeverity.Success, up?.Severity);
         Assert.Equal($"Disponible : HTTP 200 en 42 ms, sondée le {AppImmediateActionText.Time(at)}.", up?.Text);
-        Assert.Equal(OmniSeverity.Danger, down?.Severity);
+        Assert.Equal(LyraSeverity.Danger, down?.Severity);
         Assert.Equal($"Indisponible : a.example n'a pas répondu dans le délai imparti, sondée le {AppImmediateActionText.Time(at)}.", down?.Text);
     }
 
@@ -77,9 +77,9 @@ public sealed class AppImmediateActionTextTests
         var waiting = AppImmediateActionText.Probe(ResxLocalizer.French(), new AppProbeNowDto { RequestedAt = Requested, ByAgent = true });
         var late = AppImmediateActionText.Probe(ResxLocalizer.French(), new AppProbeNowDto { RequestedAt = Requested, ByAgent = true, TimedOut = true });
 
-        Assert.Equal(OmniSeverity.Info, waiting?.Severity);
+        Assert.Equal(LyraSeverity.Info, waiting?.Severity);
         Assert.StartsWith($"Sonde demandée le {AppImmediateActionText.Time(Requested)}", waiting?.Text, StringComparison.Ordinal);
-        Assert.Equal(OmniSeverity.Warning, late?.Severity);
+        Assert.Equal(LyraSeverity.Warning, late?.Severity);
         Assert.Contains("Aucun résultat", late?.Text, StringComparison.Ordinal);
     }
 
@@ -96,7 +96,7 @@ public sealed class AppImmediateActionTextTests
             AnalyticsEnabled = true
         });
 
-        Assert.Equal(OmniSeverity.Success, message?.Severity);
+        Assert.Equal(LyraSeverity.Success, message?.Severity);
         Assert.StartsWith(
             $"Métriques reçues le {AppImmediateActionText.Time(received)} (demandées le {AppImmediateActionText.Time(Requested)}, prises par l'application le {AppImmediateActionText.Time(delivered)}).",
             message?.Text, StringComparison.Ordinal);
@@ -113,7 +113,7 @@ public sealed class AppImmediateActionTextTests
             AnalyticsEnabled = false
         });
 
-        Assert.Equal(OmniSeverity.Warning, message?.Severity);
+        Assert.Equal(LyraSeverity.Warning, message?.Severity);
         Assert.Contains("Aetheus.Telemetry est antérieur à 1.2.2", message?.Text, StringComparison.Ordinal);
         Assert.EndsWith("La mesure d'audience n'est pas activée pour cette application.", message?.Text, StringComparison.Ordinal);
     }
@@ -134,9 +134,9 @@ public sealed class AppImmediateActionTextTests
             TimedOut = true
         });
 
-        Assert.Equal(OmniSeverity.Warning, withLast?.Severity);
+        Assert.Equal(LyraSeverity.Warning, withLast?.Severity);
         Assert.Contains($"la dernière donnée reçue de l'application date du {AppImmediateActionText.Time(before)}", withLast?.Text?.Replace('’', '\''), StringComparison.Ordinal);
-        Assert.Equal(OmniSeverity.Warning, never?.Severity);
+        Assert.Equal(LyraSeverity.Warning, never?.Severity);
         Assert.Contains("Aucune donnée n'a jamais été reçue de cette application", never?.Text?.Replace('’', '\''), StringComparison.Ordinal);
     }
 
@@ -152,7 +152,7 @@ public sealed class AppImmediateActionTextTests
             DataReceivedAt = data
         });
 
-        Assert.Equal(OmniSeverity.Success, message?.Severity);
+        Assert.Equal(LyraSeverity.Success, message?.Severity);
         Assert.StartsWith($"Télémétrie reçue le {AppImmediateActionText.Time(data)} (envoi périodique).", message?.Text, StringComparison.Ordinal);
         Assert.Contains("antérieur à 1.2.2", message?.Text, StringComparison.Ordinal);
     }
@@ -164,7 +164,7 @@ public sealed class AppImmediateActionTextTests
         var state = new AppTelemetryExportRequestDto { RequestedAt = Requested, LastIngestAt = data, DataReceivedAt = data };
         var message = AppImmediateActionText.Telemetry(ResxLocalizer.French(), state);
 
-        Assert.Equal(OmniSeverity.Info, message?.Severity);
+        Assert.Equal(LyraSeverity.Info, message?.Severity);
         Assert.Contains($"Des données de l'application sont arrivées le {AppImmediateActionText.Time(data)}, après la demande.", message?.Text?.Replace('’', '\''), StringComparison.Ordinal);
         Assert.True(AppImmediateActions.IsWaiting(state));
     }

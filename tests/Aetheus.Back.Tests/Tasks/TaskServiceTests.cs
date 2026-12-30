@@ -179,6 +179,7 @@ public class TaskServiceTests
             Arg.Any<int?>(),
             Arg.Any<string?>(),
             Arg.Any<bool>(),
+            Arg.Any<IReadOnlyCollection<int>?>(),
             Arg.Any<CancellationToken>()).Returns(tasks);
         _repo.SaveChangesAsync(Arg.Any<CancellationToken>()).Returns(Task.CompletedTask);
 
@@ -190,6 +191,7 @@ public class TaskServiceTests
             Arg.Any<int?>(),
             Arg.Any<string?>(),
             Arg.Any<bool>(),
+            Arg.Any<IReadOnlyCollection<int>?>(),
             Arg.Any<CancellationToken>());
     }
 
@@ -207,6 +209,7 @@ public class TaskServiceTests
                 Arg.Any<int?>(),
                 Arg.Any<string?>(),
                 Arg.Any<bool>(),
+                Arg.Any<IReadOnlyCollection<int>?>(),
                 Arg.Any<CancellationToken>())
             .Returns([
                 new ServerTask

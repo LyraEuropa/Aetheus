@@ -133,6 +133,14 @@ public sealed class ServersApi(HttpClient http) : ApiClientBase(http)
             new UpdateDevelopmentWorkstationRequest { DevelopmentWorkstation = developmentWorkstation },
             ct);
 
+    /// <summary>Sets how many pipeline runs may execute steps on the server at the same time (D21-27). Returns the
+    /// updated DTO or null on failure (400 out of range / 404 / forbidden).</summary>
+    public Task<ServerDto?> SetPipelineConcurrencyAsync(int id, int maxConcurrentPipelineRuns, CancellationToken ct = default)
+        => PostJsonAsync<UpdatePipelineConcurrencyRequest, ServerDto>(
+            $"api/servers/{id}/pipeline-concurrency",
+            new UpdatePipelineConcurrencyRequest { MaxConcurrentPipelineRuns = maxConcurrentPipelineRuns },
+            ct);
+
 
     /// <summary>Retires the server while preserving its row and links so re-enrollment of the same
     /// machine can revive it.</summary>
@@ -150,6 +158,13 @@ public sealed class ServersApi(HttpClient http) : ApiClientBase(http)
     /// <summary>Permanently deletes a retired server, its links and its backup policies.</summary>
     public Task<ApiStatus> PurgeServerAsync(int id, CancellationToken ct = default)
         => DeleteAsync($"api/servers/{id}/permanent", ct);
+
+    /// <summary>ORG25-3: what a move of the server to the organization would meet.</summary>
+    public Task<ApiOutcome<ServerMovePreviewDto, ApiError>> PreviewServerMoveAsync(int id, int organizationId, CancellationToken ct = default)
+        => SendForRefusalAsync<ServerMovePreviewDto>(HttpMethod.Get, $"api/servers/{id}/organization/move-preview?organizationId={organizationId}", null, ct);
+
+    public Task<ApiOutcome<ApiDone, ApiError>> MoveServerAsync(int id, int organizationId, CancellationToken ct = default)
+        => SendForRefusalAsync<ApiDone>(HttpMethod.Put, $"api/servers/{id}/organization", new MoveServerRequest { OrganizationId = organizationId }, ct);
 
 
     /// <summary>
@@ -561,6 +576,15 @@ public sealed class ServersApi(HttpClient http) : ApiClientBase(http)
     /// <summary>Returns the organizations the current user is a member of (header picker).</summary>
     public async Task<List<MyOrganizationDto>?> GetMyOrganizationsAsync(CancellationToken ct = default)
         => await Http.GetFromJsonAsync<List<MyOrganizationDto>>("api/organizations/me", JsonOptions.Web, ct);
+
+    /// <summary>The organization owning an object opened by its address, null when it belongs to none or may not be read.</summary>
+    public async Task<OrganizationOwnerDto?> GetOrganizationOwnerAsync(OrganizationOwnedKind kind, long id, CancellationToken ct = default)
+    {
+        using var response = await Http.GetAsync(new Uri($"api/organizations/owner?kind={kind}&id={id}", UriKind.Relative), ct);
+        return response.StatusCode == System.Net.HttpStatusCode.OK
+            ? await response.Content.ReadFromJsonAsync<OrganizationOwnerDto>(JsonOptions.Web, ct)
+            : null;
+    }
 
     /// <summary>The organizations the caller administers (every one for a site Admin), for the Administration
     /// section's organization switcher.</summary>

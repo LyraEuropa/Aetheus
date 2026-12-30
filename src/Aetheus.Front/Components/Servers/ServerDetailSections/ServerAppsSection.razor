@@ -6,68 +6,68 @@
 }
 else
 {
-<OmniStack>
+<LyraStack>
     @* Recette R-29: the page's main action sits in the page header, on the title line. *@
     <SectionContent SectionName="@PageHeaderActions.SectionName">
-        <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@(() => _addVisible = true)" Label="@L["Add"]" title="@L["Add"]"><Icon><OmniIcon Name="OmniIconName.Add" /></Icon><ChildContent><span>@L["Add"]</span></ChildContent></OmniButton>
+        <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@(() => _addVisible = true)" Label="@L["Add"]" title="@L["Add"]"><Icon><LyraIcon Name="LyraIconName.Add" /></Icon><ChildContent><span>@L["Add"]</span></ChildContent></LyraButton>
     </SectionContent>
 
-    <OmniTextBox aria-label="@L["Search"]" Placeholder="@L["Search"]" @bind-Value="_search" @bind-Value:after="OnSearchChangedAsync"
+    <LyraTextBox aria-label="@L["Search"]" Placeholder="@L["Search"]" @bind-Value="_search" @bind-Value:after="OnSearchChangedAsync"
         Class="pipeline-list-search" />
     <AetheusDataGrid FullHeight="true" @ref="_grid" Data="@_apps" TItem="ServerAppDto"
         Count="@_totalCount" IsLoading="@_loading" LoadData="@OnLoadDataAsync" ExportRead="@ReadExportAsync"
         PageSize="25" EmptyText="@L["NoRecords"]"
         Virtualize="@AetheusGrid.RemoteVirtualization"
-        VirtualData="@(() => new OmniDataGridResult<ServerAppDto>(_apps ?? [], _totalCount))">
+        VirtualData="@(() => new LyraDataGridResult<ServerAppDto>(_apps ?? [], _totalCount))">
         <Columns>
-            <OmniDataGridColumn Frozen="true" TItem="ServerAppDto" Property="Name" Title="@L["Name"]" Filterable="true" />
-            <OmniDataGridColumn TItem="ServerAppDto" Property="Status" Title="@L["Status"]" Width="120px" Filterable="true" FilterType="OmniDataGridColumnFilterType.MultiSelect" FormatFilterValue="@StatusText" >
+            <LyraDataGridColumn Frozen="true" TItem="ServerAppDto" Property="Name" Title="@L["Name"]" Filterable="true" />
+            <LyraDataGridColumn TItem="ServerAppDto" Property="Status" Title="@L["Status"]" Width="120px" Filterable="true" FilterType="LyraDataGridColumnFilterType.MultiSelect" FormatFilterValue="@StatusText" >
                 <Template Context="a">
-                    <OmniBadge Icon="@(BadgeIcon.ForState(GetAppStatusBadge(a.Status)))" Fill="OmniFill.Solid" Tone="@GetAppStatusBadge(a.Status)">@L[a.Status.ToString()]</OmniBadge>
+                    <LyraBadge Icon="@(BadgeIcon.ForState(GetAppStatusBadge(a.Status)))" Fill="LyraFill.Solid" Tone="@GetAppStatusBadge(a.Status)">@L[a.Status.ToString()]</LyraBadge>
                 </Template>
-            </OmniDataGridColumn>
-            <OmniDataGridColumn TItem="ServerAppDto" Property="Version" Title="@L["Version"]" Width="100px" Filterable="true" />
-            <OmniDataGridColumn TItem="ServerAppDto" Property="Port" Title="@L["Port"]" Width="80px" Filterable="true" FilterType="OmniDataGridColumnFilterType.Number" FilterOperators="@GridFilterText.NumberOperators" FilterOperator="OmniDataGridFilterOperator.Equals" />
-            <OmniDataGridColumn TItem="ServerAppDto" Property="Source" Title="@L["Source"]" Width="100px" Filterable="true" FilterType="OmniDataGridColumnFilterType.MultiSelect" FilterValues="@_sourceValues" FilterSearchable="true" />
-            <OmniDataGridColumn TItem="ServerAppDto" Title="@L["Actions"]" Width="80px" TextAlign="OmniAlignment.Center" Sortable="false" Filterable="false" >
+            </LyraDataGridColumn>
+            <LyraDataGridColumn TItem="ServerAppDto" Property="Version" Title="@L["Version"]" Width="100px" Filterable="true" />
+            <LyraDataGridColumn TItem="ServerAppDto" Property="Port" Title="@L["Port"]" Width="80px" Filterable="true" FilterType="LyraDataGridColumnFilterType.Number" FilterOperators="@GridFilterText.NumberOperators" FilterOperator="LyraDataGridFilterOperator.Equals" />
+            <LyraDataGridColumn TItem="ServerAppDto" Property="Source" Title="@L["Source"]" Width="100px" Filterable="true" FilterType="LyraDataGridColumnFilterType.MultiSelect" FilterValues="@_sourceValues" FilterSearchable="true" />
+            <LyraDataGridColumn TItem="ServerAppDto" Title="@L["Actions"]" Width="80px" TextAlign="LyraAlignment.Center" Sortable="false" Filterable="false" >
                 <Template Context="a">
-                    <OmniButton Variant="OmniButtonVariant.Danger" OnClick="@(() => DeleteAppAsync(a))" Label="@L["Delete"]" title="@L["Delete"]"><Icon><OmniIcon Name="OmniIconName.Delete" /></Icon></OmniButton>
+                    <LyraButton Variant="LyraButtonVariant.Danger" OnClick="@(() => DeleteAppAsync(a))" Label="@L["Delete"]" title="@L["Delete"]"><Icon><LyraIcon Name="LyraIconName.Delete" /></Icon></LyraButton>
                 </Template>
-            </OmniDataGridColumn>
+            </LyraDataGridColumn>
         </Columns>
     </AetheusDataGrid>
 
     @if (_addVisible)
     {
-        <OmniCard>
-            <OmniHeading Level="OmniHeadingLevel.H5" Class="omni-u-mb-sm">@L["AddApplication"]</OmniHeading>
-            <OmniRow Gap="OmniSpacing.Large">
-                <OmniColumn Span="12" MediumSpan="3">
-                    <OmniFormField For="oe-pages-servers-serverdetailsections-serverappssection-1"><LabelContent>@L["Name"]</LabelContent><ChildContent>
-                        <OmniTextBox @bind-Value="_addName" maxlength="100" Id="oe-pages-servers-serverdetailsections-serverappssection-1" />
-                    </ChildContent></OmniFormField>
-                </OmniColumn>
-                <OmniColumn Span="6" MediumSpan="2">
-                    <OmniFormField For="oe-pages-servers-serverdetailsections-serverappssection-2"><LabelContent>@L["Version"]</LabelContent><ChildContent>
-                        <OmniTextBox @bind-Value="_addVersion" maxlength="50" Id="oe-pages-servers-serverdetailsections-serverappssection-2" />
-                    </ChildContent></OmniFormField>
-                </OmniColumn>
-                <OmniColumn Span="6" MediumSpan="2">
-                    <OmniFormField For="oe-pages-servers-serverdetailsections-serverappssection-numeric-1"><LabelContent>@L["Port"]</LabelContent><ChildContent><OmniNumeric TValue="int?" @bind-Value="_addPort" Id="oe-pages-servers-serverdetailsections-serverappssection-numeric-1" /></ChildContent></OmniFormField>
-                </OmniColumn>
-                <OmniColumn Span="6" MediumSpan="3">
-                    <OmniFormField Label="@L["Source"]" For="oe-formfield-pages-servers-serverdetailsections-serverappssection-1">
-                        <OmniDropDown Id="oe-formfield-pages-servers-serverdetailsections-serverappssection-1" TValue="string" Options="@(_sources.ToOptions(item => (string)item, item => item))" @bind-Value="_addSource" />
-                    </OmniFormField>
-                </OmniColumn>
-                <OmniColumn Span="12" MediumSpan="2">
-                    <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Small" Class="omni-u-mt-xl">
-                        <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@AddAppAsync" Class="@(_addSaving ? "btn-busy" : null)" Busy="@(_addSaving)"><Icon><OmniIcon Name="OmniIconName.Add" /></Icon><ChildContent><span>@L["Add"]</span></ChildContent></OmniButton>
-                        <OmniButton Variant="OmniButtonVariant.Secondary" OnClick="@(() => _addVisible = false)"><Icon><OmniIcon Name="OmniIconName.Close" /></Icon><ChildContent><span>@L["GoBack"]</span></ChildContent></OmniButton>
-                    </OmniStack>
-                </OmniColumn>
-            </OmniRow>
-        </OmniCard>
+        <LyraCard>
+            <LyraHeading Level="LyraHeadingLevel.H5" Class="lyra-u-mb-sm">@L["AddApplication"]</LyraHeading>
+            <LyraRow Gap="LyraSpacing.Large">
+                <LyraColumn Span="12" MediumSpan="3">
+                    <LyraFormField For="oe-pages-servers-serverdetailsections-serverappssection-1"><LabelContent>@L["Name"]</LabelContent><ChildContent>
+                        <LyraTextBox @bind-Value="_addName" maxlength="100" Id="oe-pages-servers-serverdetailsections-serverappssection-1" />
+                    </ChildContent></LyraFormField>
+                </LyraColumn>
+                <LyraColumn Span="6" MediumSpan="2">
+                    <LyraFormField For="oe-pages-servers-serverdetailsections-serverappssection-2"><LabelContent>@L["Version"]</LabelContent><ChildContent>
+                        <LyraTextBox @bind-Value="_addVersion" maxlength="50" Id="oe-pages-servers-serverdetailsections-serverappssection-2" />
+                    </ChildContent></LyraFormField>
+                </LyraColumn>
+                <LyraColumn Span="6" MediumSpan="2">
+                    <LyraFormField For="oe-pages-servers-serverdetailsections-serverappssection-numeric-1"><LabelContent>@L["Port"]</LabelContent><ChildContent><LyraNumeric TValue="int?" @bind-Value="_addPort" Id="oe-pages-servers-serverdetailsections-serverappssection-numeric-1" /></ChildContent></LyraFormField>
+                </LyraColumn>
+                <LyraColumn Span="6" MediumSpan="3">
+                    <LyraFormField Label="@L["Source"]" For="oe-formfield-pages-servers-serverdetailsections-serverappssection-1">
+                        <LyraDropDown Id="oe-formfield-pages-servers-serverdetailsections-serverappssection-1" TValue="string" Options="@(_sources.ToOptions(item => (string)item, item => item))" @bind-Value="_addSource" />
+                    </LyraFormField>
+                </LyraColumn>
+                <LyraColumn Span="12" MediumSpan="2">
+                    <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.Small" Class="lyra-u-mt-xl">
+                        <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@AddAppAsync" Class="@(_addSaving ? "btn-busy" : null)" Busy="@(_addSaving)"><Icon><LyraIcon Name="LyraIconName.Add" /></Icon><ChildContent><span>@L["Add"]</span></ChildContent></LyraButton>
+                        <LyraButton Variant="LyraButtonVariant.Secondary" OnClick="@(() => _addVisible = false)"><Icon><LyraIcon Name="LyraIconName.Close" /></Icon><ChildContent><span>@L["GoBack"]</span></ChildContent></LyraButton>
+                    </LyraStack>
+                </LyraColumn>
+            </LyraRow>
+        </LyraCard>
     }
-</OmniStack>
+</LyraStack>
 }

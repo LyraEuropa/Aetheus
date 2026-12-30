@@ -9,7 +9,7 @@ public static class DashboardRunGroupLimits
 {
     /// <summary>The run groups the dashboard tile shows (<c>MaxGroups</c> on the Home
     /// page).</summary>
-    public const int Default = 10;
+    public const int Default = 20;
 
     /// <summary>The most run groups a caller may ask for (the pagination ceiling of every list, R-46: the
     /// enlarged runs page asks for 120).</summary>

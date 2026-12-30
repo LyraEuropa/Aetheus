@@ -62,7 +62,7 @@ public class ServerRebootSchedule
     public string? UpdateDetail { get; set; }
 
     /// <summary>O-36: the agent found <c>/var/run/reboot-required</c> right after the update of
-    /// <see cref="UpdateOccurrenceUtc"/>: the reboot of that occurrence is required even before the next heartbeat says so.</summary>
+    /// <see cref="UpdateOccurrenceUtc"/>. Kept as reported; since 2026-12-21 the reboot happens at every occurrence.</summary>
     public bool UpdateRebootRequired { get; set; }
 
     public Server Server { get; set; } = null!;

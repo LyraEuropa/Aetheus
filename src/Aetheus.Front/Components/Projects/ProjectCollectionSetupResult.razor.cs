@@ -25,11 +25,11 @@ public partial class ProjectCollectionSetupResult
         _result = null;
     }
 
-    private static OmniTone Tone(PipelineSetupCollectionOutcome outcome) => outcome switch
+    private static LyraTone Tone(PipelineSetupCollectionOutcome outcome) => outcome switch
     {
-        PipelineSetupCollectionOutcome.Done => OmniTone.Success,
-        PipelineSetupCollectionOutcome.AlreadyPresent => OmniTone.Neutral,
-        _ => OmniTone.Danger
+        PipelineSetupCollectionOutcome.Done => LyraTone.Success,
+        PipelineSetupCollectionOutcome.AlreadyPresent => LyraTone.Neutral,
+        _ => LyraTone.Danger
     };
 
     private string OutcomeText(PipelineSetupCollectionOutcome outcome) => outcome switch

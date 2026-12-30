@@ -6,6 +6,7 @@ namespace Aetheus.Back.Components.Audit;
 [ApiController]
 [Route("api/audit")]
 [Authorize(Roles = "Admin")]
+[NotOrganizationScoped("The journal of the whole platform: one hash chain, whose entries name no organization.")]
 public class AuditController(IAuditService auditService, IAuditChainService chainService) : ControllerBase
 {
     [HttpGet]

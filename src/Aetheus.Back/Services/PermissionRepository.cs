@@ -92,6 +92,18 @@ public class PermissionRepository(AppDbContext db) : IPermissionRepository
             .ConfigureAwait(false);
     }
 
+    public async Task<List<int>> GetAllOrganizationIdsAsync(CancellationToken ct = default) =>
+        await db.Organizations.AsNoTracking().Select(organization => organization.Id).ToListAsync(ct).ConfigureAwait(false);
+
+    public async Task<List<int>> GetOrganizationResourceIdsAsync(ResourceType resourceType, int organizationId, CancellationToken ct = default) =>
+        resourceType == ResourceType.Server
+            ? await db.Servers.AsNoTracking()
+                .IgnoreQueryFilters([ServerQueryFilters.ExcludeRetired])
+                .Where(server => server.OrganizationId == organizationId)
+                .Select(server => server.Id)
+                .ToListAsync(ct).ConfigureAwait(false)
+            : await GetResourceIdsByOrganizationsAsync(resourceType, [organizationId], ct).ConfigureAwait(false);
+
     public async Task<List<int>> GetResourceIdsByOrganizationsAsync(ResourceType resourceType, List<int> orgIds, CancellationToken ct = default)
     {
         if (orgIds.Count == 0) return [];
@@ -198,6 +210,21 @@ public class PermissionRepository(AppDbContext db) : IPermissionRepository
         };
         return query is null ? null : await query.FirstOrDefaultAsync(ct).ConfigureAwait(false);
     }
+
+    private IQueryable<Data.Entities.Server> MovedAwayServers =>
+        db.Servers.AsNoTracking().IgnoreQueryFilters([ServerQueryFilters.ExcludeRetired]).Where(server => server.MovedAway);
+
+    public Task<int?> GetMovedAwayServerOrganizationIdAsync(int serverId, CancellationToken ct = default) =>
+        MovedAwayServers.Where(server => server.Id == serverId)
+            .Select(server => (int?)server.OrganizationId)
+            .FirstOrDefaultAsync(ct);
+
+    public async Task<int[]> GetMovedAwayServerIdsAsync(List<int> organizationIds, CancellationToken ct = default) =>
+        organizationIds.Count == 0
+            ? []
+            : await MovedAwayServers.Where(server => organizationIds.Contains(server.OrganizationId))
+                .Select(server => server.Id)
+                .ToArrayAsync(ct).ConfigureAwait(false);
 
     public async Task<int?> GetProjectOrganizationIdAsync(int projectId, CancellationToken ct = default)
     {

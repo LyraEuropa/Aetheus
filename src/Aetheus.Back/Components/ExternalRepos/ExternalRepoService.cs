@@ -18,7 +18,10 @@ public sealed class ExternalRepoService(
     IGitLightRepository lightRepo,
     IServiceConnectionRepository serviceConnectionRepo,
     IExternalRepoMirrorService mirror,
+    IExternalMirrorGate gate,
+    IExternalMirrorRefresher refresher,
     IEncryptionService encryption,
+    IDbTransactionScope transaction,
     IAuditService audit,
     IEntityChangeNotifier notifier,
     IHttpContextAccessor httpContextAccessor,
@@ -65,6 +68,8 @@ public sealed class ExternalRepoService(
 
         var credential = BuildCredential(request);
         ValidateCredential(credential);
+        var credentialName = await ExternalCredentialName.ReserveAsync(
+            serviceConnectionRepo, request.OwnerOrGroup, request.RepositoryName, current: null, ct).ConfigureAwait(false);
 
         // Fail fast on an unreachable remote / bad credential before persisting anything.
         var (ok, error) = await mirror.TestConnectivityAsync(
@@ -79,7 +84,7 @@ public sealed class ExternalRepoService(
 
         var serviceConnection = new ServiceConnection
         {
-            Name = $"git-{request.OwnerOrGroup}-{request.RepositoryName}",
+            Name = credentialName,
             Description = "External Git credential (managed by External-Git).",
             Type = request.AuthType == GitAuthType.Ssh ? ServiceConnectionType.SSH : ServiceConnectionType.Generic,
             ProjectId = request.ProjectId,
@@ -125,9 +130,13 @@ public sealed class ExternalRepoService(
 
         // Initial mirror clone. On failure the connection is left in Error state but still attached so
         // the user can fix credentials and re-sync - no silent success.
-        await mirror.SyncAsync(connection, mirrorRepo, ct).ConfigureAwait(false);
-        await gitRepo.SaveChangesAsync(ct).ConfigureAwait(false);
-        await lightRepo.SaveChangesAsync(ct).ConfigureAwait(false);
+        await gate.RunAsync(request.ProjectId, async token =>
+        {
+            var status = await mirror.SyncAsync(connection, mirrorRepo, token).ConfigureAwait(false);
+            await gitRepo.SaveChangesAsync(token).ConfigureAwait(false);
+            await lightRepo.SaveChangesAsync(token).ConfigureAwait(false);
+            return status;
+        }, ct).ConfigureAwait(false);
 
         if (!besideInternalRepository)
         {
@@ -180,28 +189,67 @@ public sealed class ExternalRepoService(
 
     public async Task<ExternalRepoDto?> SyncNowAsync(int projectId, CancellationToken ct = default)
     {
-        if (await FindAttachedAsync(projectId, ct).ConfigureAwait(false) is not ({ } project, { } connection, { } mirrorRepo))
+        if (await FindAttachedAsync(projectId, ct).ConfigureAwait(false) is not { Mirror.Id: var mirrorId })
         {
             return null;
         }
 
-        await mirror.SyncAsync(connection, mirrorRepo, ct).ConfigureAwait(false);
-        await gitRepo.SaveChangesAsync(ct).ConfigureAwait(false);
-        await lightRepo.SaveChangesAsync(ct).ConfigureAwait(false);
+        await refresher.RefreshRepositoryAsync(mirrorId, ct).ConfigureAwait(false);
+        // Read again: what is answered is what was stored, and the wait for the mirror may have seen it repointed or detached.
+        if (await FindAttachedAsync(projectId, ct).ConfigureAwait(false) is not ({ } project, { } connection, { } mirrorRepo))
+        {
+            return null;
+        }
         await notifier.BroadcastAsync(ResourceType.Project, projectId, EntityChangeOps.Updated, ct, project.OrganizationId).ConfigureAwait(false);
 
         return Map(project, connection, mirrorRepo, await ResolveAuthTypeAsync(connection, ct).ConfigureAwait(false));
     }
 
-    public async Task<bool> DetachAsync(int projectId, CancellationToken ct = default)
+    public Task<RepositoryRemovalDto?> DetachAsync(int projectId, int? sourceRepositoryId = null, CancellationToken ct = default) =>
+        gate.RunAsync(projectId, token => DetachUnderGateAsync(projectId, sourceRepositoryId, token), ct);
+
+    private async Task<RepositoryRemovalDto?> DetachUnderGateAsync(int projectId, int? sourceRepositoryId, CancellationToken ct)
     {
         if (await FindAttachedAsync(projectId, ct).ConfigureAwait(false) is not ({ } project, { } connection, var mirrorRepo))
         {
-            return false;
+            return null;
         }
 
-        var connectionId = connection.Id;
-        if (project.GitConnectionId == connectionId)
+        var kept = sourceRepositoryId is { } keptId ? await FindKeptAsync(projectId, keptId, ct).ConfigureAwait(false) : null;
+        await transaction.ExecuteInTransactionAsync(
+            () => RemoveRowsAsync(project, connection, mirrorRepo, kept, ct), ct).ConfigureAwait(false);
+
+        // The copy goes last: a refusal of the database leaves the project and its mirror whole.
+        var left = mirrorRepo is null
+            ? null
+            : RepositoryFolder.DeleteOrName(mirror.ResolveMirrorPath(projectId, mirrorRepo.Slug), logger);
+        // Stored already: a caller who went away does not keep the line from being written.
+        if (left is not null)
+            await audit.LogAsync("FolderLeftOnDisk", "ExternalRepo", connection.Id, left, CancellationToken.None).ConfigureAwait(false);
+        await notifier.BroadcastAsync(ResourceType.Project, projectId, EntityChangeOps.Updated, ct, project.OrganizationId).ConfigureAwait(false);
+        return new RepositoryRemovalDto { Warning = left is null ? null : RepositoryFolder.Warning(left) };
+    }
+
+    /// <summary>The hosted repository a project keeps as its source. One of another project is refused with the words of one that
+    /// does not exist.</summary>
+    private async Task<GitInternalRepo> FindKeptAsync(int projectId, int repositoryId, CancellationToken ct) =>
+        (await lightRepo.GetByProjectAsync(projectId, ct).ConfigureAwait(false)).Find(repository =>
+            repository.Id == repositoryId && !repository.IsConfiguration
+            && repository.GitConnection is null or { ProviderType: GitProviderType.AetheusGit })
+        ?? throw new BadRequestException(
+            $"Repository {repositoryId} is not a hosted source repository of project {projectId}. Nothing changed.");
+
+    /// <summary>The project's link, the mirror, the connection, its credential and the audit line, together or not at all.</summary>
+    private async Task RemoveRowsAsync(
+        Project project, GitConnection connection, GitInternalRepo? mirrorRepo, GitInternalRepo? kept, CancellationToken ct)
+    {
+        if (kept is not null)
+        {
+            project.SourceRepositoryId = kept.Id;
+            project.UpdatedAt = timeProvider.GetUtcNow().UtcDateTime;
+            await projectRepo.SaveChangesAsync(ct).ConfigureAwait(false);
+        }
+        if (project.GitConnectionId == connection.Id)
         {
             // The project's own source: null the back-reference first (NoAction FK) so the connection
             // can be removed. An additional source never touched these fields.
@@ -211,30 +259,23 @@ public sealed class ExternalRepoService(
             await projectRepo.SaveChangesAsync(ct).ConfigureAwait(false);
         }
 
-        if (mirrorRepo is not null)
-        {
-            DeleteMirrorOnDisk(projectId, mirrorRepo.Slug);
-            await lightRepo.RemoveAsync(mirrorRepo, ct).ConfigureAwait(false);
-            await lightRepo.SaveChangesAsync(ct).ConfigureAwait(false);
-        }
+        // The mirror was listed without tracking, with its own copy of the connection this scope already tracks: removing that
+        // one would track the connection twice, which Entity Framework refuses. The row is read again by its id.
+        if (mirrorRepo is not null && await lightRepo.FindByIdAsync(mirrorRepo.Id, ct).ConfigureAwait(false) is { } trackedMirror)
+            await lightRepo.RemoveAsync(trackedMirror, ct).ConfigureAwait(false);
 
         var serviceConnectionId = connection.ServiceConnectionId;
         await gitRepo.RemoveConnectionAsync(connection, ct).ConfigureAwait(false);
-        await gitRepo.SaveChangesAsync(ct).ConfigureAwait(false);
+        if (serviceConnectionId is { } credentialId
+            && await serviceConnectionRepo.FindAsync(credentialId, ct).ConfigureAwait(false) is { } credential)
+            await serviceConnectionRepo.RemoveAsync(credential, ct).ConfigureAwait(false);
 
-        if (serviceConnectionId is not null)
-        {
-            var sc = await serviceConnectionRepo.FindAsync(serviceConnectionId.Value, ct).ConfigureAwait(false);
-            if (sc is not null)
-            {
-                await serviceConnectionRepo.RemoveAsync(sc, ct).ConfigureAwait(false);
-                await serviceConnectionRepo.SaveChangesAsync(ct).ConfigureAwait(false);
-            }
-        }
-
-        await audit.LogAsync("Detached", "ExternalRepo", connectionId, null, ct).ConfigureAwait(false);
-        await notifier.BroadcastAsync(ResourceType.Project, projectId, EntityChangeOps.Updated, ct, project.OrganizationId).ConfigureAwait(false);
-        return true;
+        // The address is built from its parts: a credential is never one of them.
+        var address = ExternalRepoUrlBuilder.Build(
+            connection.ProviderType, connection.BaseUrl, connection.OwnerOrGroup, connection.RepositoryName, GitAuthType.HttpsToken);
+        await audit.LogAsync("Detached", "ExternalRepo", connection.Id,
+            (mirrorRepo is null ? address : $"{address} ({mirrorRepo.Slug})")
+            + (kept is null ? string.Empty : $", source kept: {kept.Slug}"), ct).ConfigureAwait(false);
     }
 
     // The project's external connection and its mirror (null when the mirror row is missing), or null
@@ -325,18 +366,7 @@ public sealed class ExternalRepoService(
     private string BuildMirrorCloneUrl(int projectId, string slug) =>
         MirrorCloneUrl.Build(configuration, httpContextAccessor.HttpContext, projectId, slug);
 
-    private void DeleteMirrorOnDisk(int projectId, string slug)
-    {
-        var path = mirror.ResolveMirrorPath(projectId, slug);
-        if (Directory.Exists(path))
-        {
-            GitProcessRunner.ClearReadOnlyAttributes(path);
-            Directory.Delete(path, recursive: true);
-            logger.LogInformation("[ExternalRepos] removed mirror on disk for project {ProjectId}", projectId);
-        }
-    }
-
-    private static string Slugify(string name)
+    internal static string Slugify(string name)
     {
         var sb = new StringBuilder(name.Length);
         foreach (var ch in name.Trim().ToLowerInvariant())

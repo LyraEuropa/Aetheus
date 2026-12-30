@@ -61,7 +61,7 @@ public sealed class ExternalSourceRepositoriesIntegrationTests(PostgresFixture f
             ProjectId = projectId,
             ProviderType = GitProviderType.GitHub,
             OwnerOrGroup = "omnieurope",
-            RepositoryName = "OmniEurope.Blazor",
+            RepositoryName = "LyraEuropa.Blazor",
             MirrorStatus = GitMirrorStatus.Ready
         };
         db.GitConnections.Add(connection);
@@ -69,7 +69,7 @@ public sealed class ExternalSourceRepositoriesIntegrationTests(PostgresFixture f
         db.GitInternalRepos.Add(new GitInternalRepo
         {
             ProjectId = projectId,
-            Name = "OmniEurope.Blazor",
+            Name = "LyraEuropa.Blazor",
             Slug = "omnieurope-blazor",
             GitConnectionId = connection.Id,
             IsEmpty = false,

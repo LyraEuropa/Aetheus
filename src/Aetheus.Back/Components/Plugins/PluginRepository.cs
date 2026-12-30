@@ -14,8 +14,9 @@ public class PluginRepository(AppDbContext db) : IPluginRepository
             .ConfigureAwait(false);
     }
 
-    public Task<List<string>> GetAuthorsAsync(CancellationToken ct = default) =>
+    public Task<List<string>> GetAuthorsAsync(CancellationToken ct = default, int? organizationId = null) =>
         db.PluginRegistrations.AsNoTracking()
+            .Where(plugin => organizationId == null || plugin.OrganizationId == organizationId)
             .Where(plugin => plugin.Author != null && plugin.Author != "")
             .Select(plugin => plugin.Author!)
             .Distinct()

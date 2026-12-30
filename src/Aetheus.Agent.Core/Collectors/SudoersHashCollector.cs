@@ -38,6 +38,9 @@ public sealed class SudoersHashCollector(
         // Recette R-8 - argv-exact systemctl reboot grant (host-reboot capability): its presence publishes
         // host.reboot, without which the backend never hands this agent a scheduled reboot order.
         "/etc/sudoers.d/aetheus-reboot",
+        // ADR-066 - path-only grant for the root-owned reboot-timer helper (hour of the host's own nightly reboot timer),
+        // written with the host-reboot grant by an installer that knows it.
+        "/etc/sudoers.d/aetheus-reboot-timer",
         // O-36 - argv-exact grant to start the root oneshot unit (systemctl --no-block start aetheus-system-update.service),
         // written only by its own installer flag --enable-host-system-update, never with the host-reboot grant: its presence
         // publishes host.system-update, without which no update order is ever sent.

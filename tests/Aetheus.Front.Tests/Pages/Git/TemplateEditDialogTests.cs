@@ -127,7 +127,7 @@ public class TemplateEditDialogTests : BunitContext
         await cut.InvokeAsync(() => (Task)submit.Invoke(cut.Instance, [])!);
 
         // A new template POSTs to the templates endpoint. (The dialog-close-with-true on success is a
-        // OmniDialogService.Close a standalone bUnit render cannot observe.)
+        // LyraDialogService.Close a standalone bUnit render cannot observe.)
         Assert.Contains(_handler.Requests, r => r.Method == "POST" && r.Url.Contains("api/pipelines/templates"));
     }
 }

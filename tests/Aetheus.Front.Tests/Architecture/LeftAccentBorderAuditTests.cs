@@ -15,9 +15,9 @@ public class LeftAccentBorderAuditTests
         "0",
         // The run timeline's structural rule, softened to the tile separator token.
         "1px solid var(--aetheus-tile-separator)",
-        "2px dashed var(--omni-color-text-muted)",
-        "1px solid var(--omni-color-text-muted, #444)",
-        "0.125rem solid var(--omni-color-text-muted, #333)"
+        "2px dashed var(--lyra-color-text-muted)",
+        "1px solid var(--lyra-color-text-muted, #444)",
+        "0.125rem solid var(--lyra-color-text-muted, #333)"
     ];
 
     [Fact]

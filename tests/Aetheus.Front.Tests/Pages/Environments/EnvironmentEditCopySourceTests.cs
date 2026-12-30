@@ -47,7 +47,7 @@ public class EnvironmentEditCopySourceTests : BunitContext
         Assert.Null(card.QuerySelector("h1, h2, h3"));
         // The icon and the title are the two children of one centred line, so they share a baseline.
         var line = title.ParentElement!;
-        Assert.NotNull(line.QuerySelector(":scope > .omni-icon, :scope > svg"));
+        Assert.NotNull(line.QuerySelector(":scope > .lyra-icon, :scope > svg"));
     }
 
     [Fact]
@@ -68,16 +68,16 @@ public class EnvironmentEditCopySourceTests : BunitContext
             Environment(3, "prod", 2, "W6"),
             Environment(4, "orphan", null, null));
 
-        var source = cut.FindComponents<OmniDropDown<int?>>()
+        var source = cut.FindComponents<LyraDropDown<int?>>()
             .Single(dropdown => dropdown.Instance.Placeholder == "CreateEnvironmentFromScratch");
 
         Assert.Equal(["NoProject", "Aetheus", "Aetheus", "W6"], source.Instance.Options.Select(option => option.Group));
-        // OE 1.9.2 renders the groups in the searchable list, so the selector keeps its search (R-70).
+        // LE 1.9.2 renders the groups in the searchable list, so the selector keeps its search (R-70).
         Assert.True(source.Instance.Filterable);
         source.Find("input").Click();
         cut.WaitForAssertion(() =>
             Assert.Equal(["NoProject", "Aetheus", "W6"],
-                source.FindAll(".omni-autocomplete__group-heading").Select(heading => heading.TextContent.Trim())));
+                source.FindAll(".lyra-autocomplete__group-heading").Select(heading => heading.TextContent.Trim())));
     }
 
 }

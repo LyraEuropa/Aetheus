@@ -2,9 +2,9 @@
 using System.Reflection;
 using Aetheus.Front.Components.Settings;
 using Bunit;
+using LyraEuropa.Blazor.Components;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
-using OmniEurope.Blazor.Components;
 
 namespace Aetheus.Front.Tests.Pages.Settings;
 
@@ -92,7 +92,7 @@ public class AdminSettingsDeepTests : BunitContext
         var savingKeys = (HashSet<string>)typeof(AdminSettings).GetField("_savingKeys", Priv)!.GetValue(cut.Instance)!;
         savingKeys.Add("MaxWorkers");
 
-        var notif = Services.GetRequiredService<OmniOverlayService>();
+        var notif = Services.GetRequiredService<LyraOverlayService>();
         var method = typeof(AdminSettings).GetMethod("SaveSetting", Priv)!;
         await cut.InvokeAsync(async () => await (Task)method.Invoke(cut.Instance, ["MaxWorkers"])!);
 
@@ -109,7 +109,7 @@ public class AdminSettingsDeepTests : BunitContext
         var cut = Render<AdminSettings>();
         cut.WaitForState(() => !cut.Markup.Contains("rz-progressbar-circular"));
 
-        var notif = Services.GetRequiredService<OmniOverlayService>();
+        var notif = Services.GetRequiredService<LyraOverlayService>();
         var method = typeof(AdminSettings).GetMethod("SaveSetting", Priv)!;
         await cut.InvokeAsync(async () => await (Task)method.Invoke(cut.Instance, ["NonExistentKey"])!);
 
@@ -130,13 +130,13 @@ public class AdminSettingsDeepTests : BunitContext
         var buffer = (Dictionary<string, string>)typeof(AdminSettings).GetField("_editBuffer", Priv)!.GetValue(cut.Instance)!;
         buffer["MaxWorkers"] = "8";
 
-        var notif = Services.GetRequiredService<OmniOverlayService>();
+        var notif = Services.GetRequiredService<LyraOverlayService>();
         var method = typeof(AdminSettings).GetMethod("SaveSetting", Priv)!;
         await cut.InvokeAsync(async () => await (Task)method.Invoke(cut.Instance, ["MaxWorkers"])!);
 
         // API returns true → success toast, and the key is released from _savingKeys.
         Assert.Single(notif.Toasts());
-        Assert.Equal(OmniSeverity.Success, notif.Toasts()[0].Severity);
+        Assert.Equal(LyraSeverity.Success, notif.Toasts()[0].Severity);
         var savingKeys = (HashSet<string>)typeof(AdminSettings).GetField("_savingKeys", Priv)!.GetValue(cut.Instance)!;
         Assert.DoesNotContain("MaxWorkers", savingKeys);
     }
@@ -153,13 +153,13 @@ public class AdminSettingsDeepTests : BunitContext
         typeof(AdminSettings).GetField("_newSecretKey", Priv)!.SetValue(cut.Instance, "");
         typeof(AdminSettings).GetField("_newSecretValue", Priv)!.SetValue(cut.Instance, "");
 
-        var notif = Services.GetRequiredService<OmniOverlayService>();
+        var notif = Services.GetRequiredService<LyraOverlayService>();
         var method = typeof(AdminSettings).GetMethod("AddSecret", Priv)!;
         await cut.InvokeAsync(async () => await (Task)method.Invoke(cut.Instance, [])!);
 
         // Empty key/value → a Warning toast and no secret refresh.
         Assert.Single(notif.Toasts());
-        Assert.Equal(OmniSeverity.Warning, notif.Toasts()[0].Severity);
+        Assert.Equal(LyraSeverity.Warning, notif.Toasts()[0].Severity);
         Assert.Equal("SecretFieldsRequired", notif.Toasts()[0].Detail);
     }
 
@@ -187,13 +187,13 @@ public class AdminSettingsDeepTests : BunitContext
         typeof(AdminSettings).GetField("_newSecretKey", Priv)!.SetValue(cut.Instance, "MY_KEY");
         typeof(AdminSettings).GetField("_newSecretValue", Priv)!.SetValue(cut.Instance, "my_value");
 
-        var notif = Services.GetRequiredService<OmniOverlayService>();
+        var notif = Services.GetRequiredService<LyraOverlayService>();
         var method = typeof(AdminSettings).GetMethod("AddSecret", Priv)!;
         await cut.InvokeAsync(async () => await (Task)method.Invoke(cut.Instance, [])!);
 
         // API returns BadRequest → CreateSecretAsync null → Error toast, inputs stay filled.
         Assert.Single(notif.Toasts());
-        Assert.Equal(OmniSeverity.Danger, notif.Toasts()[0].Severity);
+        Assert.Equal(LyraSeverity.Danger, notif.Toasts()[0].Severity);
         var key = (string)typeof(AdminSettings).GetField("_newSecretKey", Priv)!.GetValue(cut.Instance)!;
         Assert.Equal("MY_KEY", key);
     }
@@ -223,12 +223,12 @@ public class AdminSettingsDeepTests : BunitContext
         // POST returns NotFound → CreateRegistrationTokenAsync null → "SaveFailed" Error toast.
         _handler.SetResponse("api/auth/registration-tokens", System.Net.HttpStatusCode.NotFound);
 
-        var notif = Services.GetRequiredService<OmniOverlayService>();
+        var notif = Services.GetRequiredService<LyraOverlayService>();
         var method = typeof(AdminSettings).GetMethod("GenerateToken", Priv)!;
         await cut.InvokeAsync(async () => await (Task)method.Invoke(cut.Instance, [])!);
 
         Assert.Single(notif.Toasts());
-        Assert.Equal(OmniSeverity.Danger, notif.Toasts()[0].Severity);
+        Assert.Equal(LyraSeverity.Danger, notif.Toasts()[0].Severity);
     }
 
     // ── ToggleTokenReveal ─────────────────────────────────────────────────────

@@ -64,14 +64,14 @@ public class EnvironmentEditExtendedTests : BunitContext
     // ── TypeStyle static method ────────────────────────────────────────────
 
     [Theory]
-    [InlineData(EnvironmentType.Production, OmniTone.Danger)]
-    [InlineData(EnvironmentType.Staging, OmniTone.Warning)]
-    [InlineData(EnvironmentType.Testing, OmniTone.Accent)]
-    [InlineData(EnvironmentType.Development, OmniTone.Success)]
-    public void TypeStyle_ReturnsCorrectBadge(EnvironmentType type, OmniTone expected)
+    [InlineData(EnvironmentType.Production, LyraTone.Danger)]
+    [InlineData(EnvironmentType.Staging, LyraTone.Warning)]
+    [InlineData(EnvironmentType.Testing, LyraTone.Accent)]
+    [InlineData(EnvironmentType.Development, LyraTone.Success)]
+    public void TypeStyle_ReturnsCorrectBadge(EnvironmentType type, LyraTone expected)
     {
         var method = typeof(EnvironmentEdit).GetMethod("TypeStyle", PrivStatic)!;
-        var result = (OmniTone)method.Invoke(null, [type])!;
+        var result = (LyraTone)method.Invoke(null, [type])!;
         Assert.Equal(expected, result);
     }
 
@@ -186,6 +186,7 @@ public class EnvironmentEditExtendedTests : BunitContext
         var modelField = typeof(EnvironmentEdit).GetField("_model", Priv)!;
         var model = modelField.GetValue(cut.Instance)!;
         model.GetType().GetProperty("Name")!.SetValue(model, "New Environment");
+        await cut.ChooseOwningProjectAsync("oe-formfield-pages-environments-environmentedit-5");
 
         var onSubmit = typeof(EnvironmentEdit).GetMethod("OnSubmit", Priv)!;
         await cut.InvokeAsync(async () => await (Task)onSubmit.Invoke(cut.Instance, [])!);

@@ -75,11 +75,11 @@ public class ServerMailSectionRenderTests : BunitContext
         var row = cut.FindAll("tbody tr").Single(r => r.TextContent.Contains("example.com", StringComparison.Ordinal)
             && r.QuerySelector(".mail-domain-row-actions") is not null);
 
-        Assert.Equal(["DnsRecords"], row.QuerySelectorAll(".mail-domain-row-actions .omni-button:not(.omni-overflow-menu__trigger)")
+        Assert.Equal(["DnsRecords"], row.QuerySelectorAll(".mail-domain-row-actions .lyra-button:not(.lyra-overflow-menu__trigger)")
             .Select(b => b.GetAttribute("title")).ToArray());
 
-        row.QuerySelector(".omni-overflow-menu__trigger")!.Click();
-        var entries = cut.FindAll(".omni-overflow-menu__popup .omni-menu__item");
+        row.QuerySelector(".lyra-overflow-menu__trigger")!.Click();
+        var entries = cut.FindAll(".lyra-overflow-menu__popup .lyra-menu__item");
         Assert.Equal(["MailVerifyDns", "RotateDkimKey", "Delete"], entries.Select(e => e.TextContent.Trim()).ToArray());
         Assert.Contains("danger", entries[^1].ClassName, StringComparison.OrdinalIgnoreCase);
     }
@@ -139,7 +139,7 @@ public class ServerMailSectionRenderTests : BunitContext
         var row = cut.FindAll(RowEventIsolation.ClickableRows).Single(r => r.TextContent.Contains("admin@example.com", StringComparison.Ordinal));
 
         var button = row.QuerySelectorAll("button").First(b => b.GetAttribute("title") == "MailboxOpen");
-        Assert.Contains("omni-button--primary", button.ClassName, StringComparison.Ordinal);
+        Assert.Contains("lyra-button--primary", button.ClassName, StringComparison.Ordinal);
         Assert.True(RowEventIsolation.AssertNoRowControlReachesTheRow([row]) >= 2);
 
         row.QuerySelector("td")!.Click();
@@ -159,7 +159,7 @@ public class ServerMailSectionRenderTests : BunitContext
             && r.QuerySelector(".mail-domain-row-actions") is not null);
         Assert.True(RowEventIsolation.AssertNoRowControlReachesTheRow([row]) >= 2);
 
-        var dialog = (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+        var dialog = (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
         Assert.Null(dialog.LastComponent);
 
         row.QuerySelector("td")!.Click();
@@ -249,7 +249,7 @@ public class ServerMailSectionRenderTests : BunitContext
         var method = typeof(ServerMailSection).GetMethod("ShowConfirm", Priv)!;
 
         await cut.InvokeAsync(() => (Task)method.Invoke(cut.Instance, ["Delete Domain", "Are you sure?", (Func<Task>)(() => Task.CompletedTask)])!);
-        var dialog = (Aetheus.Front.Tests.TestDoubles.ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+        var dialog = (Aetheus.Front.Tests.TestDoubles.ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
 
         Assert.Equal("Delete Domain", dialog.LastTitle);
         Assert.Equal("Are you sure?", dialog.LastConfirmMessage);
@@ -301,7 +301,7 @@ public class ServerMailSectionRenderTests : BunitContext
         await cut.InvokeAsync(() => (Task)method.Invoke(cut.Instance, [domain])!);
 
         var dom = (string)typeof(ServerMailSection).GetField("_dkimRotationDomain", Priv)!.GetValue(cut.Instance)!;
-        var dialog = (Aetheus.Front.Tests.TestDoubles.ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+        var dialog = (Aetheus.Front.Tests.TestDoubles.ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
 
         Assert.Equal("example.com", dom);
         Assert.Equal(typeof(MailOperationDialog), dialog.LastComponent);

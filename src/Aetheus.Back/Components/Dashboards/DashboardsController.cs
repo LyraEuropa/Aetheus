@@ -8,6 +8,7 @@ namespace Aetheus.Back.Components.Dashboards;
 [ApiController]
 [Route("api/dashboards")]
 [Authorize]
+[NotOrganizationScoped("The caller's own dashboard layouts; the figures they show follow the choice.")]
 [NotResourceScoped("A dashboard belongs to the calling user: the service filters every id on their own user id, not on a tenant permission.")]
 public class DashboardsController(IDashboardService dashboardService) : ControllerBase
 {

@@ -17,7 +17,7 @@ public partial class ServerOverviewSection : IDisposable
 
     /// <summary>A diagnostic matches the Status filter when its state is one of the ticked ones.</summary>
     private static readonly Func<string, string, bool> MatchesScannerState =
-        (diagnostic, filter) => OmniDataGridFilterValues.Split(filter).Contains(ScannerStateOf(diagnostic));
+        (diagnostic, filter) => LyraDataGridFilterValues.Split(filter).Contains(ScannerStateOf(diagnostic));
 
     private Func<string, string>? _scannerStateText;
     private Func<string, string> ScannerStateText => _scannerStateText ??= state => state switch
@@ -34,11 +34,11 @@ public partial class ServerOverviewSection : IDisposable
     private Func<string, object?> ScannerStateExport => _scannerStateExport ??= ScannerDiagnosticState;
     private static readonly Func<string, object?> ScannerDetailsExport = diagnostic => diagnostic;
 
-    private static OmniTone ScannerDiagnosticStyle(string value) => ScannerStateOf(value) switch
+    private static LyraTone ScannerDiagnosticStyle(string value) => ScannerStateOf(value) switch
     {
-        ScannerUnavailable => OmniTone.Danger,
-        ScannerOnDemand => OmniTone.Warning,
-        _ => OmniTone.Success
+        ScannerUnavailable => LyraTone.Danger,
+        ScannerOnDemand => LyraTone.Warning,
+        _ => LyraTone.Success
     };
 
     // R1-32: the tabs of the page, the essentials first; the slug is the ?tab= value.
@@ -50,7 +50,7 @@ public partial class ServerOverviewSection : IDisposable
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
     [Inject] private TimeProvider Clock { get; set; } = default!;
     [Inject] private ApiClient Api { get; set; } = default!;
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private NotifyHelper Toast { get; set; } = default!;
     [Inject] private PermissionService Permissions { get; set; } = default!;
     [Parameter, EditorRequired] public ServerDetailDto Server { get; set; } = default!;
@@ -83,6 +83,10 @@ public partial class ServerOverviewSection : IDisposable
     private bool _runnerBusy;
     private bool _isolationBusy;
     private bool _workstationBusy;
+    private bool _concurrencyBusy;
+    // D21-27: the value typed in the concurrent-runs field, reset whenever the server's own value changes.
+    private int _concurrencyDraft = ServerPipelineConcurrency.Default;
+    private int? _concurrencyShown;
 
     private bool CanAdmin => Permissions.CanAdmin(ResourceType.Server, Server.Id);
 
@@ -106,6 +110,42 @@ public partial class ServerOverviewSection : IDisposable
     // runner/isolation toggles reactivate. (Canonical pattern: Projects.razor.cs.)
     protected override void OnInitialized() => Permissions.OnPermissionsChanged += OnPermissionsChanged;
 
+    protected override void OnParametersSet()
+    {
+        if (_concurrencyShown == Server.MaxConcurrentPipelineRuns) return;
+        _concurrencyShown = Server.MaxConcurrentPipelineRuns;
+        _concurrencyDraft = Server.MaxConcurrentPipelineRuns;
+    }
+
+    /// <summary>Saves how many pipeline runs execute steps on this server at once (D21-27). No confirmation: the value
+    /// only changes how much work the machine takes at a time, and the field is bounded like the API.</summary>
+    private async Task SavePipelineConcurrencyAsync()
+    {
+        if (_concurrencyBusy || _concurrencyDraft == Server.MaxConcurrentPipelineRuns) return;
+        _concurrencyBusy = true;
+        try
+        {
+            var updated = await Api.Servers.SetPipelineConcurrencyAsync(Server.Id, _concurrencyDraft);
+            if (updated is null)
+            {
+                Toast.Error(L["ActionFailed"]);
+                return;
+            }
+
+            Server = Server with { MaxConcurrentPipelineRuns = updated.MaxConcurrentPipelineRuns };
+            _concurrencyShown = updated.MaxConcurrentPipelineRuns;
+            _concurrencyDraft = updated.MaxConcurrentPipelineRuns;
+            if (ServerChanged.HasDelegate)
+                await ServerChanged.InvokeAsync(Server);
+
+            Toast.Success(string.Format(L["PipelineConcurrencySavedToast"], updated.MaxConcurrentPipelineRuns));
+        }
+        finally
+        {
+            _concurrencyBusy = false;
+        }
+    }
+
     private void OnPermissionsChanged() => InvokeAsync(StateHasChanged);
 
     public void Dispose() => Permissions.OnPermissionsChanged -= OnPermissionsChanged;
@@ -125,7 +165,7 @@ public partial class ServerOverviewSection : IDisposable
             var confirmed = await Dialog.Confirm(
                 string.Format(L["PipelineRunnerEnableConfirmBody"], Server.Name),
                 L["PipelineRunnerEnableConfirmTitle"],
-                new OmniConfirmOptions { OkButtonText = L["Enable"], CancelButtonText = L["GoBack"] });
+                new LyraConfirmOptions { OkButtonText = L["Enable"], CancelButtonText = L["GoBack"] });
             if (confirmed != true) return;
         }
 
@@ -169,7 +209,7 @@ public partial class ServerOverviewSection : IDisposable
             var confirmed = await Dialog.Confirm(
                 string.Format(L["ContainerIsolationEnforceConfirmBody"], Server.Name),
                 L["ContainerIsolationEnforceConfirmTitle"],
-                new OmniConfirmOptions { OkButtonText = L["Enforce"], CancelButtonText = L["GoBack"] });
+                new LyraConfirmOptions { OkButtonText = L["Enforce"], CancelButtonText = L["GoBack"] });
             if (confirmed != true) return;
         }
 
@@ -211,7 +251,7 @@ public partial class ServerOverviewSection : IDisposable
             var confirmed = await Dialog.Confirm(
                 string.Format(L["DevelopmentWorkstationConfirmBody"], Server.Name),
                 L["DevelopmentWorkstationConfirmTitle"],
-                new OmniConfirmOptions { OkButtonText = L["DevelopmentWorkstationDeclare"], CancelButtonText = L["GoBack"] });
+                new LyraConfirmOptions { OkButtonText = L["DevelopmentWorkstationDeclare"], CancelButtonText = L["GoBack"] });
             if (confirmed != true) return;
         }
 

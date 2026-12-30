@@ -18,7 +18,7 @@ public sealed class PipelineProjectVariablesExternalAddressTests
     {
         var vars = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
-        PipelineProjectVariables.Inject(vars, new Project { Name = "OE", RepositoryUrl = "https://github.com/team/app.git" }, Config);
+        PipelineProjectVariables.Inject(vars, new Project { Name = "LE", RepositoryUrl = "https://github.com/team/app.git" }, Config);
 
         Assert.Equal(string.Empty, vars["REPOSITORY_URL"]);
         Assert.Equal(string.Empty, vars["BUILD_REPOSITORY_URI"]);
@@ -29,7 +29,7 @@ public sealed class PipelineProjectVariablesExternalAddressTests
     {
         var vars = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
-        PipelineProjectVariables.Inject(vars, new Project { Name = "OE", RepositoryUrl = "http://localhost:5300/git/7/app.git" }, Config);
+        PipelineProjectVariables.Inject(vars, new Project { Name = "LE", RepositoryUrl = "http://localhost:5300/git/7/app.git" }, Config);
 
         Assert.Equal("http://aetheus-back:8080/git/7/app.git", vars["REPOSITORY_URL"]);
         Assert.Equal("http://aetheus-back:8080/git/7/app.git", vars["BUILD_REPOSITORY_URI"]);

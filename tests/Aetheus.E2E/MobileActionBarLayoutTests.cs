@@ -31,7 +31,7 @@ public sealed class MobileActionBarLayoutTests : E2ETestBase
                 .map(element => `${element.tagName.toLowerCase()}.${[...element.classList].join('.')} right=${Math.round(element.getBoundingClientRect().right)}`);
             const overflow = content.scrollWidth > content.clientWidth + 1
                 ? [`content ${content.scrollWidth}>${content.clientWidth} scrollLeft=${content.scrollLeft} (${culprits().join(', ')})`] : [];
-            const outside = [...content.querySelectorAll('.omni-button, .omni-input')]
+            const outside = [...content.querySelectorAll('.lyra-button, .lyra-input')]
                 .filter(element => {
                     const rect = element.getBoundingClientRect();
                     const style = getComputedStyle(element);
@@ -44,8 +44,8 @@ public sealed class MobileActionBarLayoutTests : E2ETestBase
                 })
                 .map(element => `${element.tagName.toLowerCase()}[${element.getAttribute('aria-label') ?? element.textContent?.trim()}] outside`);
             // SITE-MOB-001/007: a button's content running past the button, or two buttons of one row overlapping.
-            const overlaps = [...content.querySelectorAll('.omni-stack--horizontal')].flatMap(stack => {
-                const buttons = [...stack.children].filter(child => child.classList.contains('omni-button'));
+            const overlaps = [...content.querySelectorAll('.lyra-stack--horizontal')].flatMap(stack => {
+                const buttons = [...stack.children].filter(child => child.classList.contains('lyra-button'));
                 const found = buttons.filter(button => button.scrollWidth > button.clientWidth + 1)
                     .map(button => `content of [${button.textContent?.trim()}] wider than its button`);
                 for (let i = 0; i < buttons.length; i++)
@@ -67,11 +67,15 @@ public sealed class MobileActionBarLayoutTests : E2ETestBase
         await LoginAsync();
     }
 
-    private async Task<string[]> MeasureAsync(string path)
+    // "No spinner" holds before a page has drawn its record too: a page whose content sets its width names what
+    // shows that the record is there, so that the measure is never taken on the empty page.
+    private async Task<string[]> MeasureAsync(string path, string? loaded = null)
     {
         await Page.SetViewportSizeAsync(PhoneWidth, PhoneHeight);
         await NavigateToAsync(path);
         await WaitForNoSpinnerAsync();
+        if (loaded is not null)
+            await Expect(Page.Locator(loaded).First).ToBeVisibleAsync();
         return await Page.EvaluateAsync<string[]>(MeasureContent);
     }
 
@@ -123,13 +127,42 @@ public sealed class MobileActionBarLayoutTests : E2ETestBase
         await Page.WaitForURLAsync(new System.Text.RegularExpressions.Regex("/dashboards/\\d+"));
         var href = new Uri(Page.Url).AbsolutePath;
 
-        var problems = await MeasureAsync(href);
+        // The widgets are drawn with the title, which carries the dashboard's name and is what can widen the page.
+        var problems = await MeasureAsync(href, "[role=listitem]");
         Assert.That(problems, Is.Empty, string.Join("; ", problems));
         // STD-BTN detection 11: a widget shows Settings, its other actions (Move Up/Down, Delete) are in its menu.
         var widget = Page.Locator("[role=listitem]").First;
         await Expect(widget.GetByRole(AriaRole.Button, new() { Name = "Settings" })).ToBeVisibleAsync();
         await widget.GetByRole(AriaRole.Button, new() { Name = "More actions" }).ClickAsync();
         await Expect(Page.GetByRole(AriaRole.Menuitem, new() { Name = "Move Down" }).First).ToBeVisibleAsync();
+    }
+
+    // A dashboard name is the user's own text, up to 100 characters and not always spaced: the page title wraps it,
+    // so that it is read whole and never widens the page.
+    [Test]
+    [Category("Dashboard")]
+    public async Task SiteMob001_LongDashboardName_WrapsInThePageTitle()
+    {
+        using var api = await CreateAdminClientAsync();
+        var created = await System.Net.Http.Json.HttpClientJsonExtensions.PostAsJsonAsync(api, $"{BackendUrl}/api/dashboards",
+            new { Name = "Surveillance des environnements de production-EnvironnementsDeRecetteEtDeQualification" });
+        created.EnsureSuccessStatusCode();
+        var id = (await System.Net.Http.Json.HttpContentJsonExtensions.ReadFromJsonAsync<System.Text.Json.JsonElement>(created.Content))
+            .GetProperty("id").GetInt32();
+        try
+        {
+            var problems = await MeasureAsync($"/dashboards/{id}", ".lyra-page-header__title:has-text('Surveillance')");
+            var hidden = await Page.Locator(".lyra-page-header__title").First.EvaluateAsync<int>("title => title.scrollWidth - title.clientWidth");
+            Assert.Multiple(() =>
+            {
+                Assert.That(problems, Is.Empty, string.Join("; ", problems));
+                Assert.That(hidden, Is.LessThanOrEqualTo(1), "The whole title is in view, not scrolled off its line.");
+            });
+        }
+        finally
+        {
+            (await api.DeleteAsync($"{BackendUrl}/api/dashboards/{id}")).EnsureSuccessStatusCode();
+        }
     }
 
     [Test]
@@ -150,7 +183,7 @@ public sealed class MobileActionBarLayoutTests : E2ETestBase
         await Page.GetByTitle("Fit to screen").ClickAsync();
 
         await Page.SetViewportSizeAsync(PhoneWidth, PhoneHeight);
-        await Page.Locator(".vp-toolbar .omni-button[title='Add Stage']").ClickAsync();
+        await Page.Locator(".vp-toolbar .lyra-button[title='Add Stage']").ClickAsync();
         var nodes = Page.Locator(".vp-node");
         await Expect(nodes).Not.ToHaveCountAsync(0);
         var last = nodes.Last;
@@ -171,7 +204,7 @@ public sealed class MobileActionBarLayoutTests : E2ETestBase
                 if (details.querySelector('.vp-settings-panel, .vp-var-grid')) details.open = true;
             })
             """);
-        var valueBox = Page.Locator(".vp-settings-panel .omni-text-box[placeholder='Value']").First;
+        var valueBox = Page.Locator(".vp-settings-panel .lyra-text-box[placeholder='Value']").First;
         await valueBox.FocusAsync();
         await Page.Keyboard.PressAsync("Tab");
         var content = await Page.EvaluateAsync<double[]>("""

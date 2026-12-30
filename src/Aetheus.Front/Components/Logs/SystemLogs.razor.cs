@@ -15,7 +15,7 @@ public partial class SystemLogs : ComponentBase, IAsyncDisposable
     [Inject] private IJSRuntime JS { get; set; } = default!;
     [Inject] private NotifyHelper Toast { get; set; } = default!;
     [Inject] private ClipboardService Clipboard { get; set; } = default!;
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private ActiveOrganizationService Organizations { get; set; } = default!;
 
     /// <summary>R-28: the page's two tabs, the lines no exclusion rule matches and the lines one does.</summary>
@@ -229,7 +229,7 @@ public partial class SystemLogs : ComponentBase, IAsyncDisposable
         var confirmed = await Dialog.Confirm(
             L["PurgeConfirmMessage"],
             L["PurgeLogs"],
-            new OmniConfirmOptions { Destructive = true, ConfirmIcon = OmniIconName.Broom, OkButtonText = L["Purge"], CancelButtonText = L["GoBack"] });
+            new LyraConfirmOptions { Destructive = true, ConfirmIcon = LyraIconName.Broom, OkButtonText = L["Purge"], CancelButtonText = L["GoBack"] });
         if (confirmed != true) return;
 
         await Veil.RunAsync(async () =>
@@ -259,7 +259,7 @@ public partial class SystemLogs : ComponentBase, IAsyncDisposable
                 ["InitialPattern"] = pattern,
                 ["InitialCategory"] = category
             },
-            new OmniDialogOptions { Width = "700px", CloseDialogOnOverlayClick = true, AutoFocusFirstElement = false });
+            new LyraDialogOptions { Width = "700px", CloseDialogOnOverlayClick = true, AutoFocusFirstElement = false });
         if (!_disposed) await ReloadEntriesAsync();
     }
 
@@ -291,16 +291,16 @@ public partial class SystemLogs : ComponentBase, IAsyncDisposable
                 ["Message"] = entry.Message,
                 ["Exception"] = entry.Exception ?? string.Empty
             },
-            new OmniDialogOptions { Width = "700px", CloseDialogOnOverlayClick = true, AutoFocusFirstElement = false });
+            new LyraDialogOptions { Width = "700px", CloseDialogOnOverlayClick = true, AutoFocusFirstElement = false });
     }
 
-    private static OmniTone GetBadgeStyle(string level) => level switch
+    private static LyraTone GetBadgeStyle(string level) => level switch
     {
-        "Error" or "Fatal" => OmniTone.Danger,
-        "Warning" => OmniTone.Warning,
-        "Information" => OmniTone.Accent,
-        "Debug" => OmniTone.Neutral,
-        _ => OmniTone.Neutral
+        "Error" or "Fatal" => LyraTone.Danger,
+        "Warning" => LyraTone.Warning,
+        "Information" => LyraTone.Accent,
+        "Debug" => LyraTone.Neutral,
+        _ => LyraTone.Neutral
     };
 
     public async ValueTask DisposeAsync()

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: EUPL-1.2
 
-using OmniEurope.Blazor.Components;
+using LyraEuropa.Blazor.Components;
 
 namespace Aetheus.Front.Components.Shared;
 
@@ -13,9 +13,9 @@ public partial class DialogFooter
     [Parameter] public string? CancelText { get; set; }
 
     /// <summary>Cancel button variant.</summary>
-    [Parameter] public OmniButtonVariant CancelVariant { get; set; } = OmniButtonVariant.Secondary;
+    [Parameter] public LyraButtonVariant CancelVariant { get; set; } = LyraButtonVariant.Secondary;
 
-    private OmniButtonVariant OmniCancelVariant => CancelVariant;
+    private LyraButtonVariant LyraCancelVariant => CancelVariant;
 
     /// <summary>Invoked when the user clicks Cancel - typically closes the dialog.</summary>
     [Parameter] public EventCallback OnCancel { get; set; }

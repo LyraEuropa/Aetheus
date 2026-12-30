@@ -5,7 +5,7 @@ namespace Aetheus.Agent.Core.Collectors;
 
 /// <summary>
 /// Reads the host-escape settings of the listed containers (privileged, Docker socket mount, host PID or
-/// network namespace, dangerous added capabilities) with one <c>docker inspect</c> through the Docker
+/// network namespace, dangerous added capabilities, and those of <see cref="DockerContainerHostExposure"/>) with one <c>docker inspect</c> through the Docker
 /// access the agent already has. The format projects only those fields: environment variables and other
 /// configuration never reach the agent's memory. A container absent from the answer stays uninspected,
 /// which the interface shows as unknown, never as clean.
@@ -32,10 +32,11 @@ internal static class DockerContainerSecurityInspector
 
     /// <summary>One JSON object per container. Missing labels come back as <c>null</c>.</summary>
     internal const string InspectFormat =
-        "{\"id\":{{json .Id}},\"name\":{{json .Name}},\"image\":{{json .Config.Image}},"
+        "{\"id\":{{json .Id}},\"name\":{{json .Name}},\"image\":{{json .Config.Image}},\"imageId\":{{json .Image}},"
         + "\"privileged\":{{json .HostConfig.Privileged}},\"pidMode\":{{json .HostConfig.PidMode}},"
         + "\"networkMode\":{{json .HostConfig.NetworkMode}},\"capAdd\":{{json .HostConfig.CapAdd}},"
         + "\"mounts\":{{json .Mounts}},"
+        + DockerContainerHostExposure.InspectFields
         + "\"created\":{{json .Created}},\"path\":{{json .Path}},\"args\":{{json .Args}},"
         + "\"testcontainers\":{{json (index .Config.Labels \"" + TestcontainersLabel + "\")}},"
         + "\"role\":{{json (index .Config.Labels \"" + RoleLabel + "\")}},"
@@ -43,10 +44,8 @@ internal static class DockerContainerSecurityInspector
         + "\"service\":{{json (index .Config.Labels \"com.docker.compose.service\")}},"
         + "\"memoryLimit\":{{json .HostConfig.Memory}},\"oomKilled\":{{json .State.OOMKilled}}}";
 
-    private static readonly HashSet<string> SocketSources = new(StringComparer.Ordinal)
-    {
-        "/var/run/docker.sock", "/run/docker.sock", "/var/run", "/run"
-    };
+    /// <summary>As <see cref="DockerHostPath.Normalize"/> writes them: <c>/var/run</c> is <c>/run</c>.</summary>
+    private static readonly HashSet<string> SocketSources = new(StringComparer.Ordinal) { "/run/docker.sock", "/run" };
 
     private static readonly HashSet<string> VpsSimulatorServices = new(StringComparer.Ordinal)
     {
@@ -78,7 +77,10 @@ internal static class DockerContainerSecurityInspector
                 : container with
                 {
                     SecurityInspected = true,
-                    Risks = match.Risks,
+                    Risks = match.Risks & DockerContainerSecurity.FirstContractRisks,
+                    ExtendedRisks = match.Risks & ~DockerContainerSecurity.FirstContractRisks,
+                    ImageId = match.ImageId,
+                    CommandHash = match.CommandHash,
                     DangerousCapabilities = match.DangerousCapabilities,
                     AetheusRole = match.Role,
                     TestcontainersReaperIdentity = match.TestcontainersReaperIdentity,
@@ -90,7 +92,8 @@ internal static class DockerContainerSecurityInspector
 
     internal sealed record Finding(
         string Id, DockerContainerRisks Risks, string DangerousCapabilities, AetheusContainerRole Role,
-        long MemoryLimitBytes = 0, bool OomKilled = false, bool TestcontainersReaperIdentity = false);
+        long MemoryLimitBytes = 0, bool OomKilled = false, bool TestcontainersReaperIdentity = false,
+        string ImageId = "", string CommandHash = "");
 
     internal static List<Finding> Parse(
         string inspectOutput, Func<DateTimeOffset, bool>? createdDuringPipelineTask = null, DateTimeOffset? now = null)
@@ -121,34 +124,40 @@ internal static class DockerContainerSecurityInspector
     private static Finding? Read(
         JsonElement root, Func<DateTimeOffset, bool>? createdDuringPipelineTask, DateTimeOffset? now)
     {
-        var id = String(root, "id");
+        var id = DockerInspectJson.String(root, "id");
         if (id.Length == 0) return null;
         var risks = DockerContainerRisks.None;
-        if (root.TryGetProperty("privileged", out var privileged) && privileged.ValueKind == JsonValueKind.True)
+        var privileged = root.TryGetProperty("privileged", out var flag) && flag.ValueKind == JsonValueKind.True;
+        if (privileged)
             risks |= DockerContainerRisks.Privileged;
-        if (string.Equals(String(root, "pidMode"), "host", StringComparison.Ordinal))
+        if (string.Equals(DockerInspectJson.String(root, "pidMode"), "host", StringComparison.Ordinal))
             risks |= DockerContainerRisks.HostPid;
-        if (string.Equals(String(root, "networkMode"), "host", StringComparison.Ordinal))
+        if (string.Equals(DockerInspectJson.String(root, "networkMode"), "host", StringComparison.Ordinal))
             risks |= DockerContainerRisks.HostNetwork;
         if (MountsDockerSocket(root))
             risks |= DockerContainerRisks.DockerSocket;
         var capabilities = DangerousCapabilities(root);
         if (capabilities.Length > 0)
             risks |= DockerContainerRisks.DangerousCapabilities;
-        var name = String(root, "name").TrimStart('/');
-        var image = String(root, "image");
-        var role = ResolveRole(name, image, String(root, "role"), String(root, "service"));
+        risks |= DockerContainerHostExposure.Read(root, privileged);
+        var name = DockerInspectJson.String(root, "name").TrimStart('/');
+        var image = DockerInspectJson.String(root, "image");
+        var role = ResolveRole(
+            name, image, DockerInspectJson.String(root, "role"), DockerInspectJson.String(root, "service"));
         var reaperIdentity = IsTestcontainersReaperIdentity(
-                name, image, String(root, "testcontainers"), RunsOnlyTheRyukProcess(root))
-            && CreatedRecently(String(root, "created"), now);
+                name, image, DockerInspectJson.String(root, "testcontainers"), RunsOnlyTheRyukProcess(root))
+            && CreatedRecently(DockerInspectJson.String(root, "created"), now);
         if (role == AetheusContainerRole.None
-            && IsPipelineTestcontainersReaper(name, image, String(root, "testcontainers"), String(root, "created"),
+            && IsPipelineTestcontainersReaper(name, image, DockerInspectJson.String(root, "testcontainers"),
+                DockerInspectJson.String(root, "created"),
                 RunsOnlyTheRyukProcess(root), createdDuringPipelineTask))
             role = AetheusContainerRole.TestcontainersReaper;
         if (role == AetheusContainerRole.None
-            && IsPipelineQaBrowserTests(String(root, "pipelineRole"), String(root, "created"), createdDuringPipelineTask))
+            && IsPipelineQaBrowserTests(DockerInspectJson.String(root, "pipelineRole"),
+                DockerInspectJson.String(root, "created"), createdDuringPipelineTask))
             role = AetheusContainerRole.QaBrowserTests;
-        return new Finding(id, risks, capabilities, role, MemoryLimitBytes(root), OomKilled(root), reaperIdentity);
+        return new Finding(id, risks, capabilities, role, MemoryLimitBytes(root), OomKilled(root), reaperIdentity,
+            DockerInspectJson.String(root, "imageId"), DockerContainerCommandHash.Read(root));
     }
 
     /// <summary>The memory limit the container runs under, in bytes; 0 when it has none or Docker did not say.</summary>
@@ -243,7 +252,7 @@ internal static class DockerContainerSecurityInspector
     /// <summary>True only when Docker reports the container's process as exactly <see cref="RyukProcessPath"/>
     /// with an empty argument list; a missing or malformed path or argument list counts as another process.</summary>
     private static bool RunsOnlyTheRyukProcess(JsonElement root) =>
-        string.Equals(String(root, "path"), RyukProcessPath, StringComparison.Ordinal)
+        string.Equals(DockerInspectJson.String(root, "path"), RyukProcessPath, StringComparison.Ordinal)
         && root.TryGetProperty("args", out var args)
         && args.ValueKind == JsonValueKind.Array
         && args.GetArrayLength() == 0;
@@ -266,9 +275,8 @@ internal static class DockerContainerSecurityInspector
         foreach (var mount in mounts.EnumerateArray())
         {
             if (mount.ValueKind != JsonValueKind.Object) continue;
-            if (!string.Equals(String(mount, "Type"), "bind", StringComparison.Ordinal)) continue;
-            var source = String(mount, "Source").TrimEnd('/');
-            if (SocketSources.Contains(source)) return true;
+            if (!string.Equals(DockerInspectJson.String(mount, "Type"), "bind", StringComparison.Ordinal)) continue;
+            if (SocketSources.Contains(DockerHostPath.Normalize(DockerInspectJson.String(mount, "Source")))) return true;
         }
         return false;
     }
@@ -310,9 +318,4 @@ internal static class DockerContainerSecurityInspector
             return AetheusContainerRole.VpsSimulator;
         return AetheusContainerRole.None;
     }
-
-    private static string String(JsonElement element, string property) =>
-        element.TryGetProperty(property, out var value) && value.ValueKind == JsonValueKind.String
-            ? value.GetString() ?? string.Empty
-            : string.Empty;
 }

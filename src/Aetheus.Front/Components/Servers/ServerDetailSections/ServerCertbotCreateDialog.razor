@@ -1,26 +1,26 @@
 @* SPDX-License-Identifier: EUPL-1.2 *@
-<OmniTemplateForm TModel="CertbotForm" Model="@_model" OnValidSubmit="@Create">
-    <OmniDataAnnotationsValidator Localizer="@L" />
-    <OmniStack Gap="OmniSpacing.Small">
-        <OmniFormField For="oe-pages-servers-serverdetailsections-servercertbotcreatedialog-1"><LabelContent>@L["Domains"]</LabelContent><ChildContent>
-            <OmniTextBox @bind-Value="_model.Domains" Placeholder="@L["PlaceholderDomains"]" Id="oe-pages-servers-serverdetailsections-servercertbotcreatedialog-1" />
+<LyraTemplateForm TModel="CertbotForm" Model="@_model" OnValidSubmit="@Create">
+    <LyraDataAnnotationsValidator Localizer="@L" />
+    <LyraStack Gap="LyraSpacing.Small">
+        <LyraFormField For="oe-pages-servers-serverdetailsections-servercertbotcreatedialog-1"><LabelContent>@L["Domains"]</LabelContent><ChildContent>
+            <LyraTextBox @bind-Value="_model.Domains" Placeholder="@L["PlaceholderDomains"]" Id="oe-pages-servers-serverdetailsections-servercertbotcreatedialog-1" />
             <ValidationMessage For="@(() => _model.Domains)" />
-        </ChildContent></OmniFormField>
-        <OmniFormField For="oe-pages-servers-serverdetailsections-servercertbotcreatedialog-2"><LabelContent>@L["Email"]</LabelContent><ChildContent>
-            <OmniTextBox @bind-Value="_model.Email" Placeholder="admin@example.com" Id="oe-pages-servers-serverdetailsections-servercertbotcreatedialog-2" />
+        </ChildContent></LyraFormField>
+        <LyraFormField For="oe-pages-servers-serverdetailsections-servercertbotcreatedialog-2"><LabelContent>@L["Email"]</LabelContent><ChildContent>
+            <LyraTextBox @bind-Value="_model.Email" Placeholder="admin@example.com" Id="oe-pages-servers-serverdetailsections-servercertbotcreatedialog-2" />
             <ValidationMessage For="@(() => _model.Email)" />
-        </ChildContent></OmniFormField>
-        <OmniCheckBox @bind-Value="_webroot">@L["UseWebroot"]</OmniCheckBox>
+        </ChildContent></LyraFormField>
+        <LyraCheckBox @bind-Value="_webroot">@L["UseWebroot"]</LyraCheckBox>
 
         @if (_webroot)
         {
-            <OmniFormField For="oe-pages-servers-serverdetailsections-servercertbotcreatedialog-3"><LabelContent>@L["WebrootPath"]</LabelContent><ChildContent>
-                <OmniTextBox @bind-Value="_model.WebrootPath" Placeholder="/var/www/html" Id="oe-pages-servers-serverdetailsections-servercertbotcreatedialog-3" />
+            <LyraFormField For="oe-pages-servers-serverdetailsections-servercertbotcreatedialog-3"><LabelContent>@L["WebrootPath"]</LabelContent><ChildContent>
+                <LyraTextBox @bind-Value="_model.WebrootPath" Placeholder="/var/www/html" Id="oe-pages-servers-serverdetailsections-servercertbotcreatedialog-3" />
                 <ValidationMessage For="@(() => _model.WebrootPath)" />
-            </ChildContent></OmniFormField>
+            </ChildContent></LyraFormField>
         }
         <Aetheus.Front.Components.Shared.DialogFooter OnCancel="@Cancel">
-            <OmniButton Variant="OmniButtonVariant.Primary" ButtonType="OmniButtonType.Submit" Class="@(_saving ? "btn-busy" : null)" Busy="@(_saving)"><Icon><OmniIcon Name="OmniIconName.Add" /></Icon><ChildContent><span>@L["Create"]</span></ChildContent></OmniButton>
+            <LyraButton Variant="LyraButtonVariant.Primary" ButtonType="LyraButtonType.Submit" Class="@(_saving ? "btn-busy" : null)" Busy="@(_saving)"><Icon><LyraIcon Name="LyraIconName.Add" /></Icon><ChildContent><span>@L["Create"]</span></ChildContent></LyraButton>
         </Aetheus.Front.Components.Shared.DialogFooter>
-    </OmniStack>
-</OmniTemplateForm>
+    </LyraStack>
+</LyraTemplateForm>

@@ -10,7 +10,8 @@ namespace Aetheus.Back.Tests.Architecture;
 /// PowerShell through <c>tests/fixtures/aetheus-prod-servers-harness.ps1</c>: the production API is an in-memory
 /// double there that records every call, so nothing reaches a server and no PAT is involved. Covers the name
 /// resolution of -Server, agent-update -WhatIf sending nothing, the refusal of an ambiguous, unknown or offline
-/// server before any POST, and the single-server POST (never update-all).
+/// server before any POST, the single-server POST (never update-all), and pipeline-runner: its refusal to turn off a
+/// server an active run uses, and the state read back after the change.
 /// </summary>
 public sealed class AetheusProdServersScriptTests
 {
@@ -103,6 +104,62 @@ public sealed class AetheusProdServersScriptTests
         Assert.Contains("OUT:   agent: 1.7.21 (protocol 2)  latest release: 1.7.22  compatibility: UpdateRecommended", output, StringComparison.Ordinal);
         Assert.Contains("OUT:   last heartbeat: 2026-12-13T10:00:00Z", output, StringComparison.Ordinal);
         Assert.Contains("POSTS: 0", output, StringComparison.Ordinal);
+    }
+
+    [PlatformFact("windows")]
+    [SupportedOSPlatform("windows")]
+    public async Task SshConfig_PrintsSettingsKeyCountsAndChangesFromOneGet()
+    {
+        var output = await RunAsync("ssh:5");
+
+        Assert.Contains("OUT: Server 5 vps-alpha", output, StringComparison.Ordinal);
+        Assert.Contains("OUT:   PasswordAuthentication: no (source /etc/ssh/sshd_config.d/50-zz.conf:3), overridden in a Match block", output, StringComparison.Ordinal);
+        Assert.Contains("OUT:   PermitRootLogin: unknown (source unknown)", output, StringComparison.Ordinal);
+        Assert.Contains("OUT:   UnreadableFiles: /etc/ssh/sshd_config.d/90-zz-closed.conf", output, StringComparison.Ordinal);
+        Assert.Contains("OUT:     root: Unreadable, keys unknown", output, StringComparison.Ordinal);
+        Assert.Contains("OUT:     zz-login: Read, 1 key(s)", output, StringComparison.Ordinal);
+        Assert.Contains("OUT:     2026-12-06T00:00:00Z Warning: zz change 6", output, StringComparison.Ordinal);
+        Assert.DoesNotContain("zz change 1", output, StringComparison.Ordinal);
+        Assert.DoesNotContain("zz-never-printed", output, StringComparison.Ordinal);
+        Assert.Contains("APICALLS: GET /api/servers/5\n", output, StringComparison.Ordinal);
+    }
+
+    [PlatformFact("windows")]
+    [SupportedOSPlatform("windows")]
+    public async Task SshConfig_SaysWhenNoReportIsStored()
+    {
+        var output = await RunAsync("ssh:11");
+
+        Assert.Contains("OUT:   SSH: no report stored", output, StringComparison.Ordinal);
+        Assert.DoesNotContain("PasswordAuthentication", output, StringComparison.Ordinal);
+        Assert.Contains("POSTS: 0", output, StringComparison.Ordinal);
+    }
+
+    [PlatformTheory("windows")]
+    [InlineData("runner-show:vps-alpha", "OUT: Pipeline runner of server 5 (vps-alpha): enabled")]
+    [InlineData("runner-disable:vps-alpha:whatif", "OUT: WhatIf: would send POST /api/servers/5/pipeline-runner {\"enabled\":false} for server 5 (vps-alpha); nothing sent.")]
+    [InlineData("runner-enable:vps-alpha", "OUT: Already enabled. Nothing sent.")]
+    [InlineData("runner-disable:busy", "OUTCOME: AetheusApiException: server 10 (busy) is used by active run(s) 640 demo-ci #12 (Running)")]
+    [SupportedOSPlatform("windows")]
+    public async Task PipelineRunner_SendsNothing(string scenario, string expected)
+    {
+        var output = await RunAsync(scenario);
+
+        Assert.Contains(expected, output, StringComparison.Ordinal);
+        Assert.Contains("POSTS: 0", output, StringComparison.Ordinal);
+    }
+
+    [PlatformTheory("windows")]
+    [InlineData("runner-disable:vps-alpha", "OUT: Pipeline runner of server 5 (vps-alpha): disabled (read back).", 5)]
+    [InlineData("runner-enable:current", "OUT: Pipeline runner of server 11 (current): enabled (read back).", 11)]
+    [InlineData("runner-disable:sleepy", "OUTCOME: AetheusApiException: server 9 (sleepy) reads 'enabled' after the change, expected 'disabled'.", 9)]
+    [SupportedOSPlatform("windows")]
+    public async Task PipelineRunner_ReadsTheStateBackAfterTheChange(string scenario, string expected, int serverId)
+    {
+        var output = await RunAsync(scenario);
+
+        Assert.Contains(expected, output, StringComparison.Ordinal);
+        Assert.Contains($"POSTS: 1 POST /api/servers/{serverId}/pipeline-runner", output, StringComparison.Ordinal);
     }
 
     [Fact]

@@ -119,8 +119,8 @@ public sealed class ServerTaskFollowerWiringTests : BunitContext
             .AddCascadingValue("ServerLoader", loader));
 
         // Restart sits in the stack row's "More actions" menu (STD-BTN detection 11).
-        await cut.InvokeAsync(() => cut.Find(".omni-overflow-menu__trigger").Click());
-        await cut.InvokeAsync(() => cut.Find(".omni-menu__item[title='Restart']").Click());
+        await cut.InvokeAsync(() => cut.Find(".lyra-overflow-menu__trigger").Click());
+        await cut.InvokeAsync(() => cut.Find(".lyra-menu__item[title='Restart']").Click());
         cut.WaitForAssertion(() => Assert.Contains("ServerTaskRequested", cut.Find(".server-task-follower").TextContent));
 
         await QueueAsync(cut, 61004, "Compose Restart - monitoring");

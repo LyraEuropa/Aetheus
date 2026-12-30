@@ -3,7 +3,7 @@
 internal static class MonacoFramePolicy
 {
     internal const string Path = "/monaco-frame.html";
-    internal const string OmniPath = "/omni-monaco-frame.html";
+    internal const string LyraPath = "/lyra-monaco-frame.html";
 
     internal static string Build(string? reportUri) =>
         "default-src 'self'; " +

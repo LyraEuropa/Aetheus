@@ -2,8 +2,8 @@
 using Aetheus.Front.Components.Analysis;
 using Aetheus.Shared.Components.VulnerabilityWatch;
 using Bunit;
+using LyraEuropa.Blazor.Components;
 using Microsoft.AspNetCore.Components;
-using OmniEurope.Blazor.Components;
 
 namespace Aetheus.Front.Tests.Pages.Analysis;
 
@@ -112,9 +112,9 @@ public sealed class CveWatchTabRenderCostTests : BunitContext
         int Elements(string selector) => cut.FindAll(selector).Count;
         _output.WriteLine($"elements: total={Elements("*")}, options={Elements("[role='option']")}, grid={Elements(".cve-watch-grid *")}, sources={Elements("[data-testid='cve-sources'] *")}, uncovered={Elements("[data-testid='cve-uncovered'] *")}, filters={Elements(".cve-watch-filters *")}");
 
-        // A collapsed CVE mounts nothing of its detail: no project card group, no timeline (OE draws a detail row only when open).
-        Assert.Empty(cut.FindComponents<OmniSelectableCardGroup<long, long?>>());
-        Assert.Empty(cut.FindComponents<OmniTimeline>());
+        // A collapsed CVE mounts nothing of its detail: no project card group, no timeline (LE draws a detail row only when open).
+        Assert.Empty(cut.FindComponents<LyraSelectableCardGroup<long, long?>>());
+        Assert.Empty(cut.FindComponents<LyraTimeline>());
     }
 
     /// <summary>The organization and project dropdowns are handed the same option lists at every render of the tab (it renders
@@ -125,12 +125,12 @@ public sealed class CveWatchTabRenderCostTests : BunitContext
     {
         var projects = Projects();
         var cut = RenderFullTab(projects);
-        var first = cut.FindComponents<OmniDropDown<int?>>().Select(dropDown => dropDown.Instance.Options).ToList();
+        var first = cut.FindComponents<LyraDropDown<int?>>().Select(dropDown => dropDown.Instance.Options).ToList();
         Assert.Equal(2, first.Count);
         Assert.All(first, options => Assert.NotEmpty(options));
 
         cut.Render(parameters => parameters.Add(tab => tab.Projects, projects));
-        var second = cut.FindComponents<OmniDropDown<int?>>().Select(dropDown => dropDown.Instance.Options).ToList();
+        var second = cut.FindComponents<LyraDropDown<int?>>().Select(dropDown => dropDown.Instance.Options).ToList();
 
         Assert.Same(first[0], second[0]);
         Assert.Same(first[1], second[1]);
@@ -142,13 +142,13 @@ public sealed class CveWatchTabRenderCostTests : BunitContext
     {
         var projects = Projects();
         var cut = RenderFullTab(projects);
-        var organizationDropDown = cut.FindComponents<OmniDropDown<int?>>()[0];
+        var organizationDropDown = cut.FindComponents<LyraDropDown<int?>>()[0];
 
         cut.InvokeAsync(() => organizationDropDown.Instance.ValueChanged.InvokeAsync(10));
 
         cut.WaitForAssertion(() =>
         {
-            var offered = cut.FindComponents<OmniDropDown<int?>>()[1].Instance.Options;
+            var offered = cut.FindComponents<LyraDropDown<int?>>()[1].Instance.Options;
             Assert.NotEmpty(offered);
             Assert.Equal(offered.Count, projects.Count(project => project.OrganizationId == 10));
         });

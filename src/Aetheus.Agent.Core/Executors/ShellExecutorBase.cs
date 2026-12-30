@@ -42,6 +42,7 @@ public abstract class ShellExecutorBase(
         var startInfo = BuildProcessStartInfo(command);
         try
         {
+            DotnetToolOutput.UseEnglishUtf8(startInfo);
             ConfigureEnvironment(startInfo, Options, environmentVariables);
             LogExecution(timeoutSeconds);
 

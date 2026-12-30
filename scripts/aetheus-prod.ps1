@@ -9,27 +9,48 @@
     agent deploys without hand-written requests and never lets the 7-minute Confirm of aetheus-deploy-prod expire.
 
       pipelines [-Filter text]                                id, name and project of every readable pipeline
-      run -Pipeline <id|name> [-Branch develop] [-Param k=v,k2=v2] [-GateOverride]
-                                                              advisory preflight, then launch with a fresh idempotency key
+      run -Pipeline <id|name> [-Branch develop] [-Param k=v,k2=v2] [-GateOverride] [-WhatIf]
+                                                              advisory preflight, then launch with a fresh idempotency key;
+                                                              -GateOverride asks to deploy the release despite the Gate;
+                                                              -WhatIf launches nothing and sends no POST: it prints the
+                                                              pipeline, the branch, the parameters and what the server's
+                                                              readiness check finds (runners, libraries, vaults, files, on
+                                                              the branch that check reads). The server chosen for each stage
+                                                              is only known by the preflight, a POST: it is not shown
       status -Run <id> [-LogLines 40]                         status, stages, steps, log tail of each failed step
                                                               (-LogLines: lines of that tail, 1 to 20000, default 40)
       approvals [-Run <id>]                                   pending approvals (of one run, or every readable one)
       approve -Approval <id> [-Comment text]                  approves one pending approval
-      watch -Run <id> [-AutoApprove] [-TimeoutMinutes 180]    follows the run and every run it starts or chains,
+      watch -Run <id> [-AutoApprove] [-TimeoutMinutes 180] [-PollSeconds 20]
+                                                              follows the run and every run it starts or chains,
                                                               until they all end; -AutoApprove approves their
-                                                              approvals as soon as they appear
+                                                              approvals as soon as they appear, except those of a
+                                                              release rejected, graded F or without a known verdict
+                                                              (only the stage Confirm is approved then, once someone
+                                                              approved that release in the run); exit 5 when every run
+                                                              succeeded but one is graded F (its result is refused)
       health [-Url <base>]                                    anonymous /health/live and /health/ready probes
       reboot-schedule -Server <id|name>                       the daily reboot Aetheus schedules for that server (O-31)
       set-reboot-schedule -Server <id|name> [-Hour 2] [-Minute 5] [-TimeZone Europe/Paris] [-Disable]
                                                               saves it (enabled unless -Disable); the reboot happens
-                                                              only when the Linux host asks for one
+                                                              every day, as soon as nothing runs on the server
       agent-version [-Server <id|name>]                       per server: id, name, OS, reported agent version, latest
                                                               published release, compatibility, last heartbeat and the
                                                               agent update request (every server without -Server)
+      ssh-config -Server <id|name>                            read only: the SSH report the server's agent stored
+                                                              (PasswordAuthentication, PermitRootLogin,
+                                                              AuthorizedKeysFile, unreadable files, key count per
+                                                              login user, dates, 5 most recent changes)
       agent-update -Server <id|name> [-WhatIf]                queues the agent self-update of that ONE server (never
                                                               update-all); refuses an offline or disabled server and an
                                                               unknown or ambiguous name; -WhatIf prints the request and
                                                               sends nothing (functions in scripts/aetheus-prod-servers.ps1)
+      pipeline-runner -Server <id|name> [-Enable|-Disable] [-WhatIf]
+                                                              the "pipeline runner" switch of that server: shows its state
+                                                              and the active runs that use the server; -Disable keeps every
+                                                              new pipeline step away from it and is refused while such a run
+                                                              is active (it is named); the state is read again after the
+                                                              change; -WhatIf prints the request and sends nothing
 
     Routes of a server (functions in scripts/aetheus-prod-routes.ps1, runbook in docs/self-deploy-guide.md):
       route-list -Server <id|name> [-RouteHost h1,h2]         Apache virtual hosts (name, port, state, file) and
@@ -47,6 +68,18 @@
                                                               empty or generated server-side, never printed), then re-reads
                                                               what remains; without -Apply a read-only dry run
                                                               (functions in scripts/aetheus-prod-provision.ps1)
+      library-get -Library <id|name> [-Project <id|name>] [-Key k]
+                                                              read only: the entries of one variable library (a name that
+                                                              several libraries share needs -Project or the id); the value of
+                                                              a key whose name looks like a secret is shown masked
+      library-set -Library <id|name> [-Project <id|name>] -Key k -Value v [-WhatIf]
+                                                              creates or updates ONE entry of a variable library with a
+                                                              NON-SECRET value (an empty string is a value), then re-reads
+                                                              it; refuses a name that is only a vault and a key whose name
+                                                              looks like a secret (password, secret, token, credential,
+                                                              passphrase, private/api/access/signing key): secrets live in
+                                                              a vault; -WhatIf prints the plan, sends nothing; an unchanged
+                                                              value sends nothing (functions in scripts/aetheus-prod-libraries.ps1)
       template-versions -Name <template> [-Version N] [-Contains text]
                                                               read only: the published versions of a pipeline template
                                                               (latest, date, changelog); -Contains lists the lines of that
@@ -60,31 +93,73 @@
                                                               refuses a repo-backed or read-only imported definition and
                                                               a pipeline without exactly one such pin; -PlanOnly stops
                                                               after the diff
-      logs -Run <id> [-Step text] [-LogLines N]                read only: the last -LogLines lines of the log of every step
-                                                              of the run whose "stage / step" holds -Step, successful
-                                                              steps included (status shows the failed ones only)
+      logs -Run <id> [-Step text] [-LogLines N]                read only: the last -LogLines lines (1 to 20000, default 40)
+                                                              of the log of every step of the run whose "stage / step"
+                                                              holds -Step (every step without it), successful steps included
+                                                              (status shows the failed ones only); each line is
+                                                              "  | <date> <time> UTC | <message>", always in UTC
                                                               (functions in scripts/aetheus-prod-logs.ps1)
       project-discovery -Project <id|name>                    read-only discovery of what the project deployed on its
                                                               servers (containers, volumes, networks, virtual hosts,
                                                               certificates...), nothing is removed
+
+    Renaming (functions in scripts/aetheus-prod-rename.ps1, runbook in docs/runbooks/renommer-projet-pipeline.md):
+      project-rename -Project <id> -Name <new> [-WhatIf]      one PUT with every other field as read, then a re-read that
+                                                              lists what differs; prints the libraries and vaults named
+                                                              after the project's slug, to rename right after it
+      pipeline-rename -Pipeline <id> -Name <new> [-Rename old=new,old2=new2] [-WhatIf]
+                                                              same, history kept; -Rename also replaces whole pipeline
+                                                              names in its definition (its own name:, the pipelines it
+                                                              starts); a repository-backed definition is committed there
+      apps [-Project <id|name>]                               read only: the supervised applications (id, project, name)
+      app-rename -App <id> -Name <new> [-WhatIf]              same, its ingest key and history kept
+      library-rename -Library <id> -Name <new> [-WhatIf]      same, entries untouched
+      vault-rename -Vault <id> -Name <new> [-WhatIf]          same, secrets never read nor written; refuses an analytics
+                                                              vault, whose name is stored on the monitored application
+      repo-repoint -Project <id> -Repository <https url> [-Branch main] [-Only id,id] [-WhatIf]
+                                                              the external repository of a project moved: its mirror reads
+                                                              the new address in place, history kept; -Branch moves the
+                                                              pipelines whose branch the new repository lacks (and -Only)
+      pipeline-source -Pipeline <id> -Repo <id> [-Branch develop] [-WhatIf]
+                                                              the pipeline reads that repository of its project; its id, file
+                                                              path, triggers and every other setting stay, its branch too
+                                                              without -Branch; refuses
+                                                              while one of its runs is not over. Aetheus commits its
+                                                              definition in a hosted repository: pull it afterwards
+      repo-detach -Project <id> -Repo <id> [-WhatIf] [-AcceptMissingTags] [-ConfirmName <project name>]
+                                                              NO WAY BACK: deletes the project's mirror for the hosted
+                                                              repository -Repo, which becomes the project's source even
+                                                              beside an older one. Synchronizes the mirror first, then
+                                                              refuses when that fails, while a pipeline does not name
+                                                              another repository, when a branch or a tag of the mirror is
+                                                              not whole in -Repo (-AcceptMissingTags accepts the tags) or
+                                                              a run is not over; prints what is lost, the references it
+                                                              does not compare, and the folder the server could not
+                                                              delete. Sends nothing without -ConfirmName
 
     Onboarding a project (functions in scripts/aetheus-prod-onboarding.ps1, runbook in docs/self-deploy-guide.md):
       projects [-Filter text]                                 id, name, pipelines count and repository of every project
       grades [-Filter text]                                   grade, open, critical and high findings, last analysis
                                                               (the tiles of the /analysis page)
       repos [-Project <id|name>]                              Aetheus repositories (of one project) with clone URL
-      repo-create -Project <id|name> -Name <repo> [-Branch develop] [-Description text]
+      repo-create -Project <id|name> -Name <repo> [-Branch develop] [-Description text] [-WhatIf]
                                                               creates an Aetheus-hosted repository, prints its clone URL
-      repo-push -Repo <id> -Source <url|path> [-Branch develop]
+      repo-push -Repo <id> -Source <url|path> [-Branch develop] [-WhatIf]
                                                               pushes every branch (-Branch first) and tag of the source
-                                                              into the repository, then compares both sides ref by ref
+                                                              into the repository, then compares both sides ref by ref;
+                                                              -WhatIf lists them and pushes nothing
       repo-sync -Repo <id> [-Branch develop]                  fetches now the mirror of an external repository (the
                                                               "Synchroniser" endpoint) instead of waiting for the
                                                               scheduled fetch, then prints the head of -Branch it serves
-      project-create -Name <name> [-Repository aetheus|<https url>] [-Branch develop] [-Organization <id>]
+      project-create -Name <name> [-Repository aetheus|<https url>] [-Branch develop] [-Organization <id>] [-Description text]
                                                               creates the project, with its Aetheus repository or the
-                                                              mirror of a public external repository
+                                                              mirror of a public external repository; -Organization is
+                                                              required when the platform has several organizations
       project-delete -Project <id|name>                       deletes a dummy project (name starting with zz-) only
+      project-nuget -Project <id|name> [-Name <package id>|-Disable] [-WhatIf]
+                                                              the package a library project publishes on nuget.org, whose
+                                                              latest stable version the project shows; without -Name nor
+                                                              -Disable it only shows it
       pipelines-register -Project <id|name> [-Branch develop] creates the pipelines of the .pipeline/*.yaml files of
                                                               the project's repository (imports them from a mirror)
       pipelines-copy -From <id|name> -Project <id|name> [-Prefix p] [-SourcePrefix p] [-Only a,b] [-Branch develop] [-PlanOnly]
@@ -92,13 +167,36 @@
       findings -Project <id|name> [-Severity High] [-Status Open]
                                                               a project's findings (Open by default): id, severity,
                                                               category, scanner, rule, location, first seen, status
+      finding-accept -Project <id|name> -Finding <id[,id...]> -Text "<reason>" [-WhatIf]
+                                                              records an accepted risk on open findings of that project,
+                                                              only what the user decided (the reason, 10 to 2000
+                                                              characters, gives the date of the decision); one id that
+                                                              is not open there, is Critical or High or belongs to the
+                                                              CVE watch refuses the whole call before any write
+
+    Releases (functions in scripts/aetheus-prod-releases.ps1, runbook in docs/self-deploy-guide.md):
+      releases -Project <id|name> [-Status <status>] [-Limit n]
+                                                              read only: id, version, status, commit, creation date and
+                                                              environment of the project's releases, newest publication
+                                                              first; -Status keeps one release status, -Limit the first n
+      release-status -Release <id> -Status <status> -Reason "<text>" [-WhatIf]
+                                                              corrects the recorded status of one release (Deployed,
+                                                              Superseded, Published or Failed; nothing is deployed):
+                                                              shows version, current and asked status, sends the change
+                                                              with its audited reason, reads the release again; -WhatIf
+                                                              shows the same and sends nothing
+
+    -WhatIf shows what a command would do and sends no writing request. Only the commands whose line above names it take it;
+    every other one, those that only read included, refuses it before any request (exit 2). pipeline-pin and pipelines-copy
+    have -PlanOnly instead, and provision changes nothing without -Apply.
 
     The PAT is read from -PatFile (default %USERPROFILE%\.aetheus\prod-pat.txt, or AETHEUS_PAT_FILE) and sent only to
     -BaseUrl (default AETHEUS_API_URL, else the production API) as a bearer token. It is never printed; health never
     sends it.
 
     Exit codes: 0 the command did what it says (watch: every followed run ended Success); 1 API refusal, run not
-    successful or unexpected error; 2 wrong arguments; 3 watch timeout; 4 PAT missing, malformed or rejected (401).
+    successful or unexpected error; 2 wrong arguments; 3 watch timeout; 4 PAT missing, malformed or rejected (401);
+    5 watch: every run ended Success but one result is refused (failed tests, graded F): nothing to deploy as it stands.
 .EXAMPLE
     pwsh -NoProfile -File scripts/aetheus-prod.ps1 run -Pipeline aetheus-candidate -Branch develop
 .EXAMPLE
@@ -107,10 +205,11 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory, Position = 0)]
-    [ValidateSet('pipelines', 'run', 'status', 'logs', 'approvals', 'approve', 'watch', 'health',
+    [ValidateSet('pipelines', 'run', 'status', 'logs', 'approvals', 'approve', 'watch', 'health', 'releases', 'release-status', 'finding-accept',
         'projects', 'grades', 'repos', 'repo-create', 'repo-push', 'repo-sync', 'project-create', 'project-delete',
         'pipelines-register', 'pipelines-copy', 'findings', 'reboot-schedule', 'set-reboot-schedule',
-        'agent-version', 'agent-update', 'template-versions', 'pipeline-pin', 'route-list', 'route-retire', 'project-discovery', 'provision')]
+        'project-rename', 'pipeline-rename', 'library-rename', 'vault-rename', 'repo-repoint', 'pipeline-source', 'repo-detach', 'apps', 'app-rename', 'project-nuget',
+        'library-get', 'library-set', 'agent-version', 'agent-update', 'pipeline-runner', 'ssh-config', 'template-versions', 'pipeline-pin', 'route-list', 'route-retire', 'project-discovery', 'provision')]
     [string]$Command,
 
     [string]$Filter,
@@ -127,7 +226,7 @@ param(
     [int]$TimeoutMinutes = 180,
     [ValidateRange(5, 300)]
     [int]$PollSeconds = 20,
-    # Log lines shown per failed step by status; the API clamps maxLines to 20000.
+    # Log lines shown per failed step by status and per step by logs; the API clamps maxLines to 20000.
     [ValidateRange(1, 20000)]
     [int]$LogLines = 40,
     [string]$Url,
@@ -155,12 +254,35 @@ param(
     [string]$Contains,
     # logs: the steps of -Run whose "stage / step" holds this text (every step without it).
     [string]$Step,
+    # library-get, library-set: a variable library by id or name (-Project narrows a name), one -Key and, for library-set,
+    # its non-secret -Value (an empty string is a value).
+    [string]$Library,
+    # vault-rename: the vault by id (its secrets are never read nor written). pipeline-rename: names replaced in the definition.
+    [string]$Vault,
+    [string[]]$Rename = @(),
+    # app-rename: the supervised application by id (see apps).
+    [int]$App,
+    [ValidateLength(1, 100)]
+    [string]$Key,
+    [string]$Value,
     # provision: create what is missing (without it, a read-only dry run).
     [switch]$Apply,
     [ValidateSet('Critical', 'High', 'Medium', 'Low', 'Info', 'None')]
     [string]$Severity,
-    [ValidateSet('Open', 'Fixed', 'Accepted', 'FalsePositive', 'Mitigated')]
+    # findings takes a finding status (Open by default); releases and release-status take a release status. One
+    # parameter, so the set holds both and each command refuses the statuses that are not its own.
+    [ValidateSet('Open', 'Fixed', 'Accepted', 'FalsePositive', 'Mitigated',
+        'Detected', 'Building', 'Published', 'Failed', 'RolledBack', 'Promoted', 'Deployed', 'Superseded', 'Archived')]
     [string]$Status = 'Open',
+    # finding-accept: the ids of the open findings (comma separated) and why their risk is accepted.
+    [string[]]$Finding = @(),
+    [string]$Text,
+    # releases: the most releases listed (all without it).
+    [ValidateRange(1, 100000)]
+    [int]$Limit,
+    # release-status: the release whose record is corrected and why.
+    [int]$Release,
+    [string]$Reason,
     # reboot-schedule, set-reboot-schedule (O-31): the server by id, name or hostname; the daily time in an IANA zone.
     [string]$Server,
     [ValidateRange(0, 23)]
@@ -169,8 +291,14 @@ param(
     [int]$Minute = 5,
     [string]$TimeZone = 'Europe/Paris',
     [switch]$Disable,
-    # agent-update, route-retire: print the request or the plan it would send, send nothing.
+    # pipeline-runner: turn the runner switch on (-Disable turns it off; neither only shows it).
+    [switch]$Enable,
+    # The commands of $WhatIfCommands print the plan and send nothing; the others refuse it.
     [switch]$WhatIf,
+    # repo-detach: the exact name of the project, which confirms a deletion with no way back.
+    [string]$ConfirmName,
+    # repo-detach: the tags of the mirror that the kept repository lacks, or has elsewhere, may be lost.
+    [switch]$AcceptMissingTags,
     # route-list, route-retire: the public host names of the route (a comma separated list is accepted), and what
     # else route-retire removes after disabling the site files.
     [string[]]$RouteHost = @(),
@@ -190,7 +318,18 @@ $KnownPatExpiry = [datetime]::new(2026, 12, 26)
 $TerminalStatuses = @('Success', 'Failed', 'Cancelled', 'Partial', 'RolledBack', 'Rejected')
 $FailedStepStatuses = @('Failed', 'Timeout')
 $ApiBase = $BaseUrl.TrimEnd('/')
+# library-set: -Value may be the empty string, which a [string] parameter cannot tell from absent.
+$ValueGiven = $PSBoundParameters.ContainsKey('Value')
+# repo-repoint, pipeline-source: -Branch has a default, and moving pipelines to a branch is only done when it was asked.
+$BranchGiven = $PSBoundParameters.ContainsKey('Branch')
+# releases and release-status: -Status counts only when given (its default is the one of findings).
+$StatusGiven = $PSBoundParameters.ContainsKey('Status')
 $script:PatToken = $null
+# The commands that show what they would do with -WhatIf; Assert-WhatIfKnown refuses it for every other one, and
+# Invoke-AetheusApi and Invoke-Git send nothing under it, so a command listed here by mistake still changes nothing.
+$WhatIfCommands = @('run', 'agent-update', 'pipeline-runner', 'route-retire', 'library-set', 'project-rename', 'pipeline-rename',
+    'app-rename', 'library-rename', 'vault-rename', 'repo-repoint', 'pipeline-source', 'repo-detach', 'repo-create', 'repo-push',
+    'project-nuget', 'finding-accept', 'release-status')
 
 class AetheusApiException : System.Exception {
     [int]$StatusCode
@@ -255,15 +394,19 @@ function Invoke-AetheusApi {
     param(
         [Parameter(Mandatory)][string]$Path,
         [string]$Method = 'GET',
-        [object]$Body = $null
+        [object]$Body = $null,
+        [int]$TimeoutSec = 100
     )
+    if ($WhatIf -and $Method -ne 'GET') {
+        throw [AetheusApiException]::new("$Method $Path not sent: $Command was called with -WhatIf and tried to write. This is a defect of the script.", 0, $false)
+    }
     $token = Get-PatToken
     $request = @{
         Uri                = "$ApiBase$Path"
         Method             = $Method
         Headers            = @{ Authorization = "Bearer $token"; Accept = 'application/json' }
         SkipHttpErrorCheck = $true
-        TimeoutSec         = 100
+        TimeoutSec         = $TimeoutSec
     }
     if ($null -ne $Body) {
         $request.Body = ConvertTo-Json -InputObject $Body -Depth 10 -Compress
@@ -292,6 +435,15 @@ function Invoke-AetheusApi {
 
 function Assert-Argument([bool]$Condition, [string]$Message) {
     if (-not $Condition) { throw [System.ArgumentException]::new($Message) }
+}
+
+function Assert-WhatIfKnown {
+    if (-not $WhatIf -or $Command -in $WhatIfCommands) { return }
+    $instead = switch ($Command) {
+        { $_ -in 'pipeline-pin', 'pipelines-copy' } { ' Use -PlanOnly to see its plan.' }
+        'provision' { ' Without -Apply it only shows what is missing.' }
+    }
+    throw [System.ArgumentException]::new("$Command does not take -WhatIf: nothing was sent.$instead")
 }
 
 function Get-PipelineList {
@@ -350,10 +502,32 @@ function Show-PipelineList {
     Write-Output "$($pipelines.Count) pipeline(s)"
 }
 
+# run -WhatIf: the launch as it would be asked, and what the server's readiness check finds, read with GET only. The preflight
+# that names the server of each stage is a POST, so it is left out and said so.
+function Show-LaunchPlan([int]$PipelineId, $Parameters) {
+    $stored = Invoke-AetheusApi -Path "/api/Pipelines/$PipelineId"
+    Write-Output "Pipeline $($stored.id) '$($stored.name)' of project '$(if ($stored.projectName) { $stored.projectName } else { '-' })'"
+    Write-Output "  branch: $Branch"
+    if ($Parameters.Count -eq 0) { Write-Output '  parameters: none given' }
+    foreach ($key in $Parameters.Keys) { Write-Output "  parameter $key = $($Parameters[$key])" }
+    if ($GateOverride) { Write-Output '  gate override: asked' }
+    $readiness = Invoke-AetheusApi -Path "/api/pipelines/setup/pipeline-readiness?pipelineId=$PipelineId"
+    $inspected = if ($readiness.repositoryInspected) { "files read on branch $($readiness.inspectedBranch)" } else { 'files not read' }
+    Write-Output "Runner and setup checks ($inspected):"
+    if (@($readiness.checks).Count -eq 0) { Write-Output '  nothing found that would stop it' }
+    foreach ($check in $readiness.checks) { Write-Output "  $($check.severity) $($check.kind): $(@($check.items) -join ', ')" }
+    Write-Output '  not shown: the server of each stage (only the preflight names it, and it is a POST)'
+    Write-Output "WhatIf: POST /api/Pipelines/$PipelineId/run not sent, nothing launched."
+}
+
 function Invoke-PipelineLaunch {
     Assert-Argument (-not [string]::IsNullOrWhiteSpace($Pipeline)) 'run needs -Pipeline <id|name>.'
     $pipelineId = Resolve-PipelineId $Pipeline
     $parameters = ConvertTo-ParameterTable $Param
+    if ($WhatIf) {
+        Show-LaunchPlan $pipelineId $parameters
+        return
+    }
     $branchQuery = [Uri]::EscapeDataString($Branch)
 
     $preflight = Invoke-AetheusApi -Method POST -Path "/api/Pipelines/$pipelineId/preflight?sourceBranch=$branchQuery" -Body @{ parameters = $parameters }
@@ -443,13 +617,57 @@ function Get-ChildRunList($RunDto) {
     return , $children.ToArray()
 }
 
+# PIPE-28: a run whose tests failed ends Success, graded F, and its result is refused. A server older than that has no such field.
+function Test-ResultRefused($RunDto) {
+    $null -ne $RunDto.PSObject.Properties['resultRefused'] -and [bool]$RunDto.resultRefused
+}
+
+# One value of a JSON object the API may leave out; null when it is absent.
+function Get-Field($Object, [string]$Name) {
+    if ($null -eq $Object) { return $null }
+    $property = $Object.PSObject.Properties[$Name]
+    if ($null -eq $property) { return $null }
+    return $property.Value
+}
+
+# PIPE-28: the failed tests a run published (<SUITE>_FAILED_TESTS beside a <SUITE>_GATE_STATUS that is not 0), each once, 20
+# at most. A suite's own list may already end with "+N more": those are added to the rest.
+function Get-FailedTestText($RunDto) {
+    $outputs = @($RunDto.steps | ForEach-Object { Get-Field $_ 'outputVariables' } | Where-Object { $_ } | ForEach-Object { $_.PSObject.Properties })
+    $suites = @($outputs | Where-Object { $_.Name -like '*_GATE_STATUS' -and [string]$_.Value -notin '', '0' } | ForEach-Object { $_.Name -replace '_GATE_STATUS$', '_FAILED_TESTS' })
+    $names = [System.Collections.Generic.List[string]]::new()
+    $more = 0
+    foreach ($list in @($outputs | Where-Object { $_.Name -in $suites } | ForEach-Object { [string]$_.Value } | Select-Object -Unique)) {
+        foreach ($name in ($list -split ', ')) {
+            if ($name -match '^\+(\d+) more$') { $more += [int]$Matches[1] }
+            elseif ($name.Trim() -and -not $names.Contains($name)) { $names.Add($name) }
+        }
+    }
+    if ($names.Count -eq 0) { return $null }
+    $more += [Math]::Max(0, $names.Count - 20)
+    $tail = if ($more -gt 0) { ", +$more more" } else { '' }
+    return (@($names | Select-Object -First 20) -join ', ') + $tail
+}
+
 function Show-RunStatus {
     Assert-Argument ($Run -gt 0) 'status needs -Run <id>.'
     $runDto = Invoke-AetheusApi -Path "/api/Pipelines/runs/$Run"
     $commit = if ($runDto.commitHash) { ([string]$runDto.commitHash).Substring(0, [Math]::Min(10, ([string]$runDto.commitHash).Length)) } else { '-' }
     Write-Output "Run $($runDto.id)  $($runDto.pipelineName) #$($runDto.buildNumber)  $($runDto.status)"
     Write-Output "  branch $($runDto.branchName) @ $commit  started $(Format-Time $runDto.startedAt)  ended $(Format-Time $runDto.completedAt)"
+    if (Test-ResultRefused $runDto) { Write-Output "  result refused (failed tests or a refused candidate): grade $($runDto.gateGrade), nothing deploys it on its own" }
+    $failedTests = Get-FailedTestText $runDto
+    if ($failedTests) { Write-Output "  failed tests: $failedTests" }
     if ($runDto.waitingReason) { Write-Output "  waiting: $($runDto.waitingReason)" }
+    # A launch refused before its first stage has no step to read: its reason is only here (run 6168).
+    if ($runDto.PSObject.Properties['warnings']) {
+        foreach ($warning in $runDto.warnings) {
+            # A stored problem carries its sentence in English beside its code.
+            $text = [string]$warning
+            if ($text.StartsWith('problem:')) { $text = ($text.Substring(8) | ConvertFrom-Json).english }
+            Write-Output "  warning: $text"
+        }
+    }
     if ($runDto.cancellationReason) { Write-Output "  cancelled by $($runDto.cancelledBy): $($runDto.cancellationReason)" }
 
     $stages = Get-StageList $runDto
@@ -464,7 +682,7 @@ function Show-RunStatus {
         }
     }
 
-    $pending = @($runDto.approvals | Where-Object { $_.status -eq 'Pending' })
+    $pending = @(Invoke-AetheusApi -Path "/api/pipelines/runs/$Run/approvals" | ForEach-Object { $_ } | Where-Object { $_.status -eq 'Pending' })
     if ($pending.Count -eq 0) { Write-Output 'Pending approvals: none' }
     foreach ($item in $pending) {
         Write-Output "Pending approval $($item.id): stage $($item.stageName), requested $(Format-Time $item.requestedAt)"
@@ -519,6 +737,57 @@ function Invoke-ApproveCommand {
     }
 }
 
+# How the comments of an agent's own decisions start (watch -AutoApprove, and approve without -Comment): what tells them from a
+# person's.
+$AutoApprovalMark = 'Auto-approved by scripts/aetheus-prod.ps1 watch -AutoApprove'
+$AgentApprovalMark = 'Approved by the orchestrator agent'
+
+# PIPE-28: why the release a run deploys must not be approved by itself, null when nothing says so. The server writes the Gate's
+# verdict on every run that declares candidateVersion, as RELEASE_GATE_STATUS (accepted, rejected, unqualified, unknown) and
+# RELEASE_GATE_GRADE (A to F, none, unknown), from the release itself: the same values whatever the project and the name of its
+# approval stage. deployedRelease carries the release as it is recorded now (deployable, assuranceGrade). Only an accepted
+# release graded A to E goes on; a missing or unreadable verdict is a refusal. A run that restores no release and whose
+# version is not recorded yet (aetheus-release-fast builds its own) has no verdict to read.
+function Get-ReleaseRefusal($RunDto) {
+    foreach ($step in $RunDto.steps) {
+        if (Get-Field $step 'isRejected') { return "the run's own step $($step.stageName) / $($step.stepName) refuses what it built" }
+    }
+    $variables = Get-Field $RunDto 'resolvedVariables'
+    $status = [string](Get-Field $variables 'RELEASE_GATE_STATUS')
+    $grade = [string](Get-Field $variables 'RELEASE_GATE_GRADE')
+    $release = Get-Field $RunDto 'deployedRelease'
+    $goodGrades = 'A', 'B', 'C', 'D', 'E'
+    if ($null -ne $release -and ($null -ne (Get-Field $release 'deployable') -or -not $status)) {
+        $recordedGrade = [string](Get-Field $release 'assuranceGrade')
+        if ((Get-Field $release 'deployable') -ne $true -or $recordedGrade -notin $goodGrades) {
+            return "its release $(Get-Field $release 'version') is not accepted by the Gate (deployable '$(Get-Field $release 'deployable')', grade '$recordedGrade')"
+        }
+        if (-not $status) { return $null }
+    }
+    if ($status -eq 'accepted' -and $grade -in $goodGrades) { return $null }
+    if (-not $status -and -not $grade) {
+        # The variables are written before the first step starts: with none of them at all, nothing is known yet.
+        if ($null -eq $variables -or @($variables.PSObject.Properties).Count -eq 0) { return 'the Gate verdict on its release is unknown' }
+        $yaml = [string](Get-Field $RunDto 'yamlSnapshot')
+        if ($yaml -and $yaml -notmatch '(?m)^\s*-\s*name:\s*["'']?candidateVersion\b' -and
+            $null -eq (Get-Field (Get-Field $RunDto 'parameters') 'candidateVersion')) { return $null }
+    }
+    return "the Gate verdict on its release is $(if ($status) { $status } else { 'unknown' }), grade $(if ($grade) { $grade } else { 'unknown' })"
+}
+
+# True when a person approved this release in this run: an approval of another stage than Confirm, decided by an account and
+# carrying neither the comment of watch nor the default one of approve, which say an agent decided. The run itself does not
+# carry its approvals: they have their own route.
+function Test-ReleaseApprovedByPerson([int]$RunId) {
+    foreach ($item in (Invoke-AetheusApi -Path "/api/pipelines/runs/$RunId/approvals")) {
+        $comment = [string](Get-Field $item 'comments')
+        if ($item.status -eq 'Approved' -and $item.stageName -ne 'Confirm' -and $null -ne (Get-Field $item 'resolvedByUserId') -and
+            -not $comment.StartsWith($AutoApprovalMark, [StringComparison]::Ordinal) -and
+            -not $comment.StartsWith($AgentApprovalMark, [StringComparison]::Ordinal)) { return $true }
+    }
+    return $false
+}
+
 function Sync-WatchedRun($State, $RunDto) {
     $label = "run $($RunDto.id) $($RunDto.pipelineName) #$($RunDto.buildNumber)"
     $State.Label = $label
@@ -540,10 +809,12 @@ function Sync-WatchedRun($State, $RunDto) {
     }
     $State.Terminal = $status -in $TerminalStatuses
     $State.Reason = Get-FailureReason $RunDto
+    $State.Refused = Test-ResultRefused $RunDto
+    $State.ReleaseRefusal = Get-ReleaseRefusal $RunDto
 }
 
 function Initialize-WatchState {
-    [pscustomobject]@{ Status = $null; Label = $null; Stages = @{}; Terminal = $false; Reason = $null; ChecksAfterEnd = 0 }
+    [pscustomobject]@{ Status = $null; Label = $null; Stages = @{}; Terminal = $false; Reason = $null; ChecksAfterEnd = 0; Refused = $false; ReleaseRefusal = $null }
 }
 
 function Invoke-Watch {
@@ -554,7 +825,7 @@ function Invoke-Watch {
     $decided = [System.Collections.Generic.HashSet[int]]::new()
     $announced = [System.Collections.Generic.HashSet[int]]::new()
     $outageSince = $null
-    $mode = if ($AutoApprove) { 'approving every approval of these runs' } else { 'approvals are reported, not decided' }
+    $mode = if ($AutoApprove) { 'approving the approvals of these runs, except for a release the Gate did not accept with a grade A to E' } else { 'approvals are reported, not decided' }
     Write-Output "$(Get-Stamp) watching run $Run every $PollSeconds s for at most $TimeoutMinutes min; $mode."
 
     while ($true) {
@@ -586,8 +857,19 @@ function Invoke-Watch {
                     continue
                 }
                 if ($decided.Contains($approvalId)) { continue }
+                $itemRun = $runs[[string]$item.pipelineRunId]
+                # A run found in this very pass has not been read yet: the next one decides, on its release.
+                if ($null -eq $itemRun.Status) { continue }
+                # PIPE-28: a version the Gate did not accept with a grade A to E goes online only when someone decides it for that
+                # version. Once a person has, the stage Confirm of the same run follows (it expires in 7 minutes and rolls back).
+                if ($itemRun.ReleaseRefusal -and -not ($item.stageName -eq 'Confirm' -and (Test-ReleaseApprovedByPerson $item.pipelineRunId))) {
+                    if ($announced.Add($approvalId)) {
+                        Write-Output "$(Get-Stamp) $what is NOT approved automatically: $($itemRun.ReleaseRefusal); once a person has decided it: approve -Approval $approvalId -Comment '<who decided it, and why>'"
+                    }
+                    continue
+                }
                 try {
-                    $result = Approve-PipelineApproval $approvalId 'Auto-approved by scripts/aetheus-prod.ps1 watch -AutoApprove (orchestrator agent).'
+                    $result = Approve-PipelineApproval $approvalId "$AutoApprovalMark (orchestrator agent)."
                     Write-Output "$(Get-Stamp) $what decided: $($result.status)"
                     [void]$decided.Add($approvalId)
                 }
@@ -626,6 +908,11 @@ function Invoke-Watch {
     $summary = ($runs.Values | ForEach-Object { "$($_.Label): $($_.Status)" }) -join '; '
     $unsuccessful = @($runs.Values | Where-Object { $_.Status -ne 'Success' })
     if ($unsuccessful.Count -eq 0) {
+        $refused = @($runs.Values | Where-Object { $_.Refused })
+        if ($refused.Count -gt 0) {
+            Write-Output "FINAL Success with a refused result (grade F: failed tests or a refused candidate, not deployable): $(($refused | ForEach-Object { $_.Label }) -join '; ') | all: $summary"
+            exit 5
+        }
         Write-Output "FINAL Success: $summary"
         return
     }
@@ -660,16 +947,24 @@ function Invoke-Health {
 }
 
 . (Join-Path $PSScriptRoot 'aetheus-prod-onboarding.ps1')
-# Resolve-ServerId (used by the reboot commands below too), agent-version and agent-update.
+# Resolve-ServerId (used by the reboot commands below too), agent-version, agent-update, pipeline-runner and ssh-config.
 . (Join-Path $PSScriptRoot 'aetheus-prod-servers.ps1')
 # route-list, route-retire and project-discovery (they use Resolve-ServerId and Resolve-Project).
 . (Join-Path $PSScriptRoot 'aetheus-prod-routes.ps1')
 # provision (uses Resolve-Project).
 . (Join-Path $PSScriptRoot 'aetheus-prod-provision.ps1')
+# library-get and library-set (use Resolve-Project, Get-AllPage and Invoke-AetheusApi).
+. (Join-Path $PSScriptRoot 'aetheus-prod-libraries.ps1')
 # template-versions and pipeline-pin (use Resolve-PipelineId, Get-AllPage and Get-RepositoryList).
 . (Join-Path $PSScriptRoot 'aetheus-prod-templates.ps1')
+# project-rename, pipeline-rename, library-rename and vault-rename.
+. (Join-Path $PSScriptRoot 'aetheus-prod-rename.ps1')
+# repo-repoint, pipeline-source and repo-detach (use the rename helpers).
+. (Join-Path $PSScriptRoot 'aetheus-prod-repoint.ps1')
 # logs (uses Invoke-AetheusApi).
 . (Join-Path $PSScriptRoot 'aetheus-prod-logs.ps1')
+# releases and release-status (use Resolve-Project, Get-AllPage and Invoke-AetheusApi).
+. (Join-Path $PSScriptRoot 'aetheus-prod-releases.ps1')
 
 # --- O-31: the daily reboot Aetheus schedules for a server (read, set). Kept apart from the pipeline commands. ---------
 
@@ -699,6 +994,7 @@ function Set-RebootSchedule {
 }
 
 try {
+    Assert-WhatIfKnown
     switch ($Command) {
         'projects' { Show-ProjectList }
         'grades' { Show-GradeList }
@@ -711,6 +1007,9 @@ try {
         'pipelines-register' { Invoke-PipelineRegister }
         'pipelines-copy' { Invoke-PipelineCopy }
         'findings' { Show-FindingList }
+        'finding-accept' { Invoke-FindingAccept }
+        'releases' { Show-ReleaseList }
+        'release-status' { Invoke-ReleaseStatusRestore }
         'pipelines' { Show-PipelineList }
         'run' { Invoke-PipelineLaunch }
         'status' { Show-RunStatus }
@@ -722,13 +1021,27 @@ try {
         'set-reboot-schedule' { Set-RebootSchedule }
         'agent-version' { Show-AgentVersion }
         'agent-update' { Invoke-AgentUpdate }
+        'ssh-config' { Show-SshConfig }
+        'pipeline-runner' { Invoke-PipelineRunner }
         'route-list' { Show-RouteList }
         'route-retire' { Invoke-RouteRetire }
         'project-discovery' { Show-ProjectDiscovery }
         'provision' { Invoke-Provision }
+        'library-get' { Show-LibraryEntry }
+        'library-set' { Set-LibraryEntry }
         'template-versions' { Show-TemplateVersion }
         'pipeline-pin' { Invoke-PipelinePin }
         'logs' { Show-StepLog }
+        'project-rename' { Invoke-ProjectRename }
+        'pipeline-rename' { Invoke-PipelineRename }
+        'library-rename' { Invoke-ResourceRename 'library' $Library }
+        'vault-rename' { Invoke-ResourceRename 'vault' $Vault }
+        'repo-repoint' { Invoke-RepositoryRepoint }
+        'pipeline-source' { Invoke-PipelineSource }
+        'repo-detach' { Invoke-RepositoryDetach }
+        'apps' { Show-SupervisedApplicationList }
+        'app-rename' { Invoke-ApplicationRename }
+        'project-nuget' { Invoke-ProjectNuGetPackage }
     }
 }
 catch [AetheusAuthException] {

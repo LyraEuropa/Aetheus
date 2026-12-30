@@ -2,33 +2,33 @@
 using System.Net;
 using System.Text.Json;
 using Bunit;
+using LyraEuropa.Blazor.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
-using OmniEurope.Blazor.Components;
 
 namespace Aetheus.Front.Tests;
 
-/// <summary>Exercise notifications through the real OmniOverlayService with controlled clock
+/// <summary>Exercise notifications through the real LyraOverlayService with controlled clock
 /// advancement for severity durations, mapped text, correlation ids and administrator log
 /// links.</summary>
 public sealed class NotifyHelperOverlayTests : BunitContext
 {
     private readonly FakeTimeProvider _clock = new();
-    private readonly OmniOverlayService _overlay;
+    private readonly LyraOverlayService _overlay;
     private readonly NotifyHelper _sut;
 
     public NotifyHelperOverlayTests()
     {
-        _overlay = new OmniOverlayService(_clock);
+        _overlay = new LyraOverlayService(_clock);
         _sut = new NotifyHelper(_overlay, new BunitTestHelper.StubLocalizer());
     }
 
     [Theory]
-    [InlineData(OmniSeverity.Info, 5)]
-    [InlineData(OmniSeverity.Success, 5)]
-    [InlineData(OmniSeverity.Warning, 7)]
-    [InlineData(OmniSeverity.Danger, 10)]
-    public async Task EachSeverity_StaysItsDuration_ThenGoes(OmniSeverity severity, int seconds)
+    [InlineData(LyraSeverity.Info, 5)]
+    [InlineData(LyraSeverity.Success, 5)]
+    [InlineData(LyraSeverity.Warning, 7)]
+    [InlineData(LyraSeverity.Danger, 10)]
+    public async Task EachSeverity_StaysItsDuration_ThenGoes(LyraSeverity severity, int seconds)
     {
         // Raised off any synchronization context, so the expiry that the clock completes runs to its end
         // inside Advance instead of being posted to the test runner's context and awaited by polling.
@@ -58,8 +58,8 @@ public sealed class NotifyHelperOverlayTests : BunitContext
     [InlineData("   ")]
     public void NoDetail_TheSummaryIsTheMessage_WithNoTitle(string detail)
     {
-        // OE refuses an empty message: a summary on its own becomes the message.
-        _sut.Notify(OmniSeverity.Success, "Copied", detail);
+        // LE refuses an empty message: a summary on its own becomes the message.
+        _sut.Notify(LyraSeverity.Success, "Copied", detail);
 
         var notification = Assert.Single(_overlay.Notifications);
         Assert.Null(notification.Title);
@@ -85,8 +85,8 @@ public sealed class NotifyHelperOverlayTests : BunitContext
 
         helper.ErrorRaw("Failure", "Details", "request 42", reportClientError: false);
 
-        var notification = Assert.Single(Services.GetRequiredService<OmniOverlayService>().Notifications);
-        Assert.Equal(OmniSeverity.Danger, notification.Severity);
+        var notification = Assert.Single(Services.GetRequiredService<LyraOverlayService>().Notifications);
+        Assert.Equal(LyraSeverity.Danger, notification.Severity);
         Assert.Equal("admin/system-logs?search=request%2042", notification.DetailsHref);
     }
 
@@ -97,7 +97,7 @@ public sealed class NotifyHelperOverlayTests : BunitContext
 
         helper.ErrorRaw("Failure", "Details", "request-42", reportClientError: false);
 
-        Assert.Null(Assert.Single(Services.GetRequiredService<OmniOverlayService>().Notifications).DetailsHref);
+        Assert.Null(Assert.Single(Services.GetRequiredService<LyraOverlayService>().Notifications).DetailsHref);
     }
 
     [Fact]
@@ -107,7 +107,7 @@ public sealed class NotifyHelperOverlayTests : BunitContext
 
         helper.Warning("Careful", "Details");
 
-        Assert.Null(Assert.Single(Services.GetRequiredService<OmniOverlayService>().Notifications).DetailsHref);
+        Assert.Null(Assert.Single(Services.GetRequiredService<LyraOverlayService>().Notifications).DetailsHref);
     }
 
     [Fact]
@@ -126,7 +126,7 @@ public sealed class NotifyHelperOverlayTests : BunitContext
         Assert.Matches("^[0-9a-f]{32}$", correlationId);
         Assert.Equal("SaveFailedTitle", body.RootElement.GetProperty("summary").GetString());
         Assert.Equal("SaveFailed", body.RootElement.GetProperty("message").GetString());
-        var notification = Assert.Single(Services.GetRequiredService<OmniOverlayService>().Notifications);
+        var notification = Assert.Single(Services.GetRequiredService<LyraOverlayService>().Notifications);
         Assert.Equal($"admin/system-logs?search={correlationId}", notification.DetailsHref);
     }
 
@@ -137,7 +137,7 @@ public sealed class NotifyHelperOverlayTests : BunitContext
 
         helper.ErrorRaw("Failure", "Details", reportClientError: false);
 
-        Assert.Single(Services.GetRequiredService<OmniOverlayService>().Notifications);
+        Assert.Single(Services.GetRequiredService<LyraOverlayService>().Notifications);
         Assert.DoesNotContain(handler.Requests.ToList(), request => request.Url.Contains("api/client-errors"));
     }
 

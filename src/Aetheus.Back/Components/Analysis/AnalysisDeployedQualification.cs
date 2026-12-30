@@ -83,15 +83,18 @@ internal static class AnalysisDeployedQualification
     /// line counts like every other line); a grade with no letter stays without one, since a findings letter alone does
     /// not grade a run. Null when there is neither an analysis nor a deployed letter to show. Both grades carry their
     /// reasons below A (R-24).</summary>
+    /// <param name="scale">The settings of the findings in force for the project now: the line is computed when it is shown, so
+    /// it follows them at once, unlike the grade of a run (PLAN-004).</param>
     internal static AnalysisGradeSummaryDto? Compose(
-        AnalysisGradeSummaryDto? analysis, AnalysisQualificationDto deployed, AnalysisGradeFindingCountsDto openFindings)
+        AnalysisGradeSummaryDto? analysis, AnalysisQualificationDto deployed, AnalysisGradeFindingCountsDto openFindings,
+        AnalysisFindingsScale scale)
     {
         ArgumentNullException.ThrowIfNull(deployed);
         ArgumentNullException.ThrowIfNull(openFindings);
         if (analysis is null && deployed.Grade is null) return null;
 
         var basis = analysis ?? new AnalysisGradeSummaryDto();
-        var findings = AnalysisFindingsGrade.For(openFindings);
+        var findings = AnalysisFindingsGrade.For(openFindings, scale);
         var lowered = basis.OverallGrade is { } overall && findings.Grade > overall;
         var grade = lowered ? findings.Grade : basis.OverallGrade;
         var limitingDomain = lowered ? null : basis.LimitingDomain;

@@ -16,11 +16,20 @@ internal static class PipelineRunRetryWarnings
     public static string? WithoutConfirmationOf(string? warningsJson, IReadOnlyCollection<string> resetStages)
     {
         ArgumentNullException.ThrowIfNull(resetStages);
-        if (string.IsNullOrEmpty(warningsJson) || resetStages.Count == 0) return warningsJson;
+        return resetStages.Count == 0 ? warningsJson : Without(warningsJson, warning => IsConfirmationOf(warning, resetStages));
+    }
+
+    /// <summary>The warnings JSON without the trigger steps skipped for lack of agent: a retry decides every one of them
+    /// again, and writes the warning again when it still skips.</summary>
+    public static string? WithoutAgentSkips(string? warningsJson) => Without(warningsJson, PipelineAgentSkipConsumers.IsAgentSkip);
+
+    private static string? Without(string? warningsJson, Func<string, bool> dropped)
+    {
+        if (string.IsNullOrEmpty(warningsJson)) return warningsJson;
         var warnings = JsonSerializer.Deserialize<List<string>>(warningsJson);
         if (warnings is null) return warningsJson;
 
-        var kept = warnings.Where(warning => !IsConfirmationOf(warning, resetStages)).ToList();
+        var kept = warnings.Where(warning => !dropped(warning)).ToList();
         if (kept.Count == warnings.Count) return warningsJson;
         return kept.Count == 0 ? null : JsonSerializer.Serialize(kept);
     }

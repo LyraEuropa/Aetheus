@@ -6,16 +6,16 @@
 @if (_readiness is not null && Checks.Count > 0)
 {
     <section class="project-pipelines-readiness" data-testid="project-pipelines-readiness">
-        <OmniStack Gap="OmniSpacing.Small">
-            <OmniStack Orientation="OmniOrientation.Horizontal" Align="OmniAlignment.Center" Gap="OmniSpacing.Small">
-                <OmniHeading Level="OmniHeadingLevel.H5">@L[TitleKey]</OmniHeading>
+        <LyraStack Gap="LyraSpacing.Small">
+            <LyraStack Orientation="LyraOrientation.Horizontal" Align="LyraAlignment.Center" Gap="LyraSpacing.Small">
+                <LyraHeading Level="LyraHeadingLevel.H5">@L[TitleKey]</LyraHeading>
                 @if (!EmptyValuesOnly && PipelineId is null && _readiness.RepositoryInspected && !string.IsNullOrWhiteSpace(_readiness.InspectedBranch))
                 {
                     <PipelineInfoTip Text="@string.Format(L["PipelineSetupReadinessCheckedOn"], _readiness.InspectedBranch)" />
                 }
-            </OmniStack>
+            </LyraStack>
             <PipelineReadinessChecks Checks="@Checks" ProjectId="@ProjectId"
                                      ReturnUrl="@ReturnUrl" OnChanged="@LoadAsync" />
-        </OmniStack>
+        </LyraStack>
     </section>
 }

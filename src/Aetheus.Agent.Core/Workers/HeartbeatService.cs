@@ -384,7 +384,8 @@ public sealed class HeartbeatService(
         {
             // Published by this agent rather than by the shared software list: only an agent that
             // carries the function executor may receive type: aetheus tasks.
-            AgentCapabilities.PipelineFunctions
+            AgentCapabilities.PipelineFunctions,
+            AgentCapabilities.BuildWarningsFunction
         };
 
         // Build functions work on a checked-out workspace, exactly like pipeline.build.
@@ -392,6 +393,7 @@ public sealed class HeartbeatService(
         {
             capabilities.Remove(AgentCapabilities.PipelineBuild);
             capabilities.Remove(AgentCapabilities.PipelineFunctions);
+            capabilities.Remove(AgentCapabilities.BuildWarningsFunction);
         }
         if (dockerAvailable)
             capabilities.Add(AgentCapabilities.DockerExecution);

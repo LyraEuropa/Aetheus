@@ -60,7 +60,7 @@ public sealed class PreflightDialogChainLabelTests : BunitContext
         Assert.DoesNotContain("${{", cut.Markup, StringComparison.Ordinal);
         // The stages are not listed, folded or not, and no "no agent matches" summary is shown.
         Assert.Empty(cut.FindAll("[data-testid='preflight-stages']"));
-        Assert.Empty(cut.FindAll(".omni-badge"));
+        Assert.Empty(cut.FindAll(".lyra-badge"));
         Assert.DoesNotContain("PreflightBlockedSummary", cut.Markup, StringComparison.Ordinal);
         Assert.DoesNotContain("PreflightFix", cut.Markup, StringComparison.Ordinal);
         // The one action chooses the server.
@@ -106,7 +106,7 @@ public sealed class PreflightDialogChainLabelTests : BunitContext
     {
         var cut = Render(Blocked("Deploy", pipelineName: null, depth: 0));
 
-        Assert.Contains(cut.FindComponents<OmniBadge>(), badge => badge.Find("span").TextContent.Trim() == "Deploy");
+        Assert.Contains(cut.FindComponents<LyraBadge>(), badge => badge.Find("span").TextContent.Trim() == "Deploy");
         Assert.DoesNotContain(" / Deploy", cut.Markup, StringComparison.Ordinal);
     }
 

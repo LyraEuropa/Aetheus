@@ -167,8 +167,8 @@ public class ProjectTasksSectionTests : BunitContext
         {
             Filters =
             [
-                new GridFilterDescriptor(nameof(ServerTaskDto.ServerName), "build-01", OmniDataGridFilterOperator.In),
-                new GridFilterDescriptor(nameof(ServerTaskDto.Status), $"Failed{separator}Success", OmniDataGridFilterOperator.In)
+                new GridFilterDescriptor(nameof(ServerTaskDto.ServerName), "build-01", LyraDataGridFilterOperator.In),
+                new GridFilterDescriptor(nameof(ServerTaskDto.Status), $"Failed{separator}Success", LyraDataGridFilterOperator.In)
             ]
         }));
 

@@ -11,7 +11,7 @@ public partial class CronJobDialog
     [Parameter] public string Schedule { get; set; } = string.Empty;
     [Parameter] public string Command { get; set; } = string.Empty;
 
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private TimeProvider Clock { get; set; } = default!;
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
 

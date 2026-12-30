@@ -12,8 +12,9 @@ public partial class ServerTeamspeakSection : IAsyncDisposable
     /// <summary>Recette R-12: what a task adopted on arrival is called, as the page names the task it launches itself.</summary>
     internal string? AdoptedTitle(string taskName) => TeamspeakAdoptedTitles.For(L, taskName);
     [Inject] private IJSRuntime Js { get; set; } = default!;
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private HubConnectionFactory HubFactory { get; set; } = default!;
+    [Inject] private PermissionService Permissions { get; set; } = default!;
 
     [Parameter, EditorRequired] public ServerDetailDto Server { get; set; } = default!;
     [Parameter, EditorRequired] public int ServerId { get; set; }
@@ -32,6 +33,7 @@ public partial class ServerTeamspeakSection : IAsyncDisposable
     private TeamspeakDataCoordinator _data = default!;
     private TeamspeakOperationRunner _operations = default!;
     private ServerTaskFollower? _follower;
+    private TeamspeakTokenResult? _tokenResult;
     private AetheusDataGrid<TeamspeakClientDto>? _clientsGrid;
     private AetheusDataGrid<TeamspeakChannelDto>? _channelsGrid;
     private AetheusDataGrid<TeamspeakBanDto>? _bansGrid;
@@ -92,8 +94,11 @@ public partial class ServerTeamspeakSection : IAsyncDisposable
 
     private TeamspeakDataDto Ts => _data?.State ?? Server.Teamspeak;
 
+    private void OnPermissionsChanged() => InvokeAsync(StateHasChanged);
+
     protected override void OnInitialized()
     {
+        Permissions.OnPermissionsChanged += OnPermissionsChanged;
         _data = new TeamspeakDataCoordinator(Api);
         _operations = new TeamspeakOperationRunner(Toast, () => AgentOfflineGuard.Blocks(Server, Toast), () => _follower);
         _gracefulRestartMessage = L["TeamspeakGracefulRestartMessage"];
@@ -124,7 +129,11 @@ public partial class ServerTeamspeakSection : IAsyncDisposable
             !notification.TaskName.StartsWith("TeamSpeak", StringComparison.OrdinalIgnoreCase))
             return;
         // The notification may arrive off the renderer's thread; the grids refresh on it.
-        await InvokeAsync(RefreshLiveAsync);
+        await InvokeAsync(async () =>
+        {
+            if (_tokenResult is not null) await _tokenResult.HandleTaskCompletedAsync(notification);
+            await RefreshLiveAsync();
+        });
     }
 
     // A heartbeat or a TeamSpeak task is live data. The state is fetched again and each grid on
@@ -156,6 +165,7 @@ public partial class ServerTeamspeakSection : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
+        Permissions.OnPermissionsChanged -= OnPermissionsChanged;
         if (_liveFeed is not null)
             await _liveFeed.DisposeAsync();
         await _data.DisposeAsync();
@@ -217,7 +227,7 @@ public partial class ServerTeamspeakSection : IAsyncDisposable
             {
                 { "Mode", mode }, { "Model", model }, { "Channels", channels }, { "ServerName", Ts.ServerName }
             },
-            new OmniDialogOptions { Width = width, AutoFocusFirstElement = false });
+            new LyraDialogOptions { Width = width, AutoFocusFirstElement = false });
         return result as TeamspeakDialogModel;
     }
 
@@ -435,9 +445,11 @@ public partial class ServerTeamspeakSection : IAsyncDisposable
 
     private async Task ListTokensAsync()
     {
-        await _operations.RunOperationAsync(
+        _tokenResult?.Expect();
+        var queued = await _operations.RunOperationAsync(
             () => Api.Teamspeak.ListTeamspeakTokensAsync(ServerId),
-            L["TeamspeakTokens"]);
+            L["TeamspeakTokens"], settle: false);
+        if (!queued) _tokenResult?.Forget();
     }
 
     private async Task ListComplaintsAsync()
@@ -529,7 +541,7 @@ public partial class ServerTeamspeakSection : IAsyncDisposable
     private async Task ShowDeleteChannelConfirm(TeamspeakChannelDto ch)
     {
         var confirmed = await Dialog.Confirm(string.Format(L["ConfirmDeleteChannel"], ch.Name), L["DeleteChannel"],
-            new OmniConfirmOptions { Destructive = true, OkButtonText = L["Delete"].Value, CancelButtonText = L["GoBack"].Value });
+            new LyraConfirmOptions { Destructive = true, OkButtonText = L["Delete"].Value, CancelButtonText = L["GoBack"].Value });
         if (confirmed == true)
         {
             await Veil.RunAsync(() => _operations.RunOperationAsync(
@@ -573,7 +585,7 @@ public partial class ServerTeamspeakSection : IAsyncDisposable
         var confirmed = await Dialog.Confirm(
             string.Format(L["ConfirmUnban"], banId),
             L["Unban"],
-            new OmniConfirmOptions { Destructive = true, OkButtonText = L["Unban"].Value, CancelButtonText = L["GoBack"].Value });
+            new LyraConfirmOptions { Destructive = true, OkButtonText = L["Unban"].Value, CancelButtonText = L["GoBack"].Value });
         if (confirmed != true) return;
         await Veil.RunAsync(() => _operations.RunOperationAsync(
             () => Api.Teamspeak.UnbanTeamspeakClientAsync(ServerId, banId),

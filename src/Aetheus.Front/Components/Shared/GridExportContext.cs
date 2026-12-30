@@ -24,7 +24,7 @@ public sealed class GridExportContext(
     }
 
     /// <summary>Derive a slug from the breadcrumb below the module and the table name so exported
-    /// files remain identifiable; leave date and extension to OE and return null when no specific
+    /// files remain identifiable; leave date and extension to LE and return null when no specific
     /// name exists.</summary>
     public string? FileName(string? tableName = null)
     {
@@ -39,7 +39,7 @@ public sealed class GridExportContext(
     }
 
     /// <summary>The application and the address of the page, path and query (the open tab, say).</summary>
-    public IReadOnlyList<OmniTableExportField> Fields() =>
+    public IReadOnlyList<LyraTableExportField> Fields() =>
     [
         new(Text("GridExportSource"), Source),
         new(Text("GridExportAddress"), "/" + navigation.ToBaseRelativePath(navigation.Uri))

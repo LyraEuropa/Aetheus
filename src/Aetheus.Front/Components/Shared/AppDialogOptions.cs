@@ -26,7 +26,7 @@ public sealed record AppDialogOptions
     /// <summary>Supply the dialog's intent independently of its neutral header and footer so
     /// purpose is visible without styling the whole frame; component dialogs default to Accent and
     /// confirmations derive intent from their action.</summary>
-    public OmniTone Intent { get; init; } = OmniTone.Accent;
+    public LyraTone Intent { get; init; } = LyraTone.Accent;
 
     internal string? HeightClass { get; init; }
 }

@@ -274,7 +274,7 @@ public class PipelineEditCoverageTests : BunitContext
         Assert.DoesNotContain("stages:\n- name:", yaml);
     }
 
-    /// <summary>R3-13: a described template parameter carries its description behind the "?" of its OE
+    /// <summary>R3-13: a described template parameter carries its description behind the "?" of its LE
     /// field (Help), named by the control's aria-describedby, and nowhere else as text.</summary>
     [Fact]
     public void TemplateParameters_CarryTheirDescriptionBehindTheFieldQuestionMark_NotACaption()
@@ -294,7 +294,7 @@ public class PipelineEditCoverageTests : BunitContext
             && element.TextContent.Contains(description, StringComparison.Ordinal));
     }
 
-    /// <summary>R3-6: a required template parameter carries OE's required mark on its label, never a
+    /// <summary>R3-6: a required template parameter carries LE's required mark on its label, never a
     /// star written into the label text; an optional one carries none.</summary>
     [Fact]
     public void ARequiredTemplateParameter_CarriesTheOeRequiredMark()
@@ -304,10 +304,10 @@ public class PipelineEditCoverageTests : BunitContext
             "  - name: plain\n    type: string\n");
 
         var target = cut.WaitForElement($"label[for='{PipelineTemplateParameterIds.Control("target")}']");
-        Assert.Contains("omni-label--required", target.ClassList);
-        Assert.Equal("*", target.QuerySelector(".omni-label__required")!.TextContent);
+        Assert.Contains("lyra-label--required", target.ClassList);
+        Assert.Equal("*", target.QuerySelector(".lyra-label__required")!.TextContent);
         Assert.Equal(1, target.TextContent.Count(character => character == '*'));
-        Assert.DoesNotContain("omni-label--required",
+        Assert.DoesNotContain("lyra-label--required",
             cut.Find($"label[for='{PipelineTemplateParameterIds.Control("plain")}']").ClassList);
     }
 
@@ -422,6 +422,7 @@ public class PipelineEditCoverageTests : BunitContext
 
         var model = typeof(PipelineEdit).GetField("_model", Priv)!.GetValue(cut.Instance)!;
         model.GetType().GetProperty("Name")!.SetValue(model, "new-pipeline");
+        await cut.ChooseOwningProjectAsync();
 
         var method = typeof(PipelineEdit).GetMethod("OnSubmit", Priv)!;
         await cut.InvokeAsync(async () => await (Task)method.Invoke(cut.Instance, [])!);
@@ -470,11 +471,11 @@ public class PipelineEditCoverageTests : BunitContext
 
         cut.WaitForAssertion(() =>
         {
-            var badges = cut.FindAll(".pipeline-runs-grid .omni-badge")
+            var badges = cut.FindAll(".pipeline-runs-grid .lyra-badge")
                 .Where(badge => badge.TextContent.Contains("Enum_PipelineStatus_", StringComparison.Ordinal))
                 .ToList();
             Assert.NotEmpty(badges);
-            Assert.All(badges, badge => Assert.NotNull(badge.QuerySelector(".omni-icon")));
+            Assert.All(badges, badge => Assert.NotNull(badge.QuerySelector(".lyra-icon")));
         });
     }
 

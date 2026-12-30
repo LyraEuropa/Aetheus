@@ -44,7 +44,7 @@ internal sealed class DependencyUpdateCandidateRun(
         var pipelines = await repository.GetPipelinesAsync(projectId, repositoryId, ct).ConfigureAwait(false);
         if (DependencyUpdateRoles.Candidate(pipelines) is not { } candidate)
             return DependencyUpdateCandidateReadiness.Refused(
-                "The project has no candidate pipeline (template application-candidate): an update is merged only to be followed by a candidate.");
+                "The project has no candidate pipeline (template application-candidate, named <prefix>-candidate or <prefix>-validation): an update is merged only to be followed by a candidate.");
         var owner = (await repository.FindOwnedPipelineAsync(candidate.Id, ct).ConfigureAwait(false))?.Owner;
         if (await OwnerRefusalAsync(projectId, candidate, owner, ct).ConfigureAwait(false) is { } refusal)
             return DependencyUpdateCandidateReadiness.Refused(refusal);

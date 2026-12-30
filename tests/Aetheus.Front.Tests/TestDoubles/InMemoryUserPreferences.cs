@@ -4,7 +4,7 @@ using System.Text.Json;
 namespace Aetheus.Front.Tests.TestDoubles;
 
 /// <summary>
-/// The user preferences of a test (R1-66): JSON values in memory, serialized the way OmniPreferences
+/// The user preferences of a test (R1-66): JSON values in memory, serialized the way LyraPreferences
 /// serializes them, so a component test reads back what the component wrote and can seed what the
 /// server would hold.
 /// </summary>

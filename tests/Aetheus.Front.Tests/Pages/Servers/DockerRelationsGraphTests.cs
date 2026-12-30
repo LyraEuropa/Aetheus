@@ -117,7 +117,7 @@ public class DockerRelationsGraphTests : BunitContext
     {
         var cut = Render<DockerRelationsGraph>(p => p.Add(x => x.Docker, MakeDockerData()));
 
-        cut.FindAll("input.omni-checkbox")[2].Change(false);
+        cut.FindAll("input.lyra-checkbox")[2].Change(false);
 
         Assert.False(cut.Instance.KindFilter["network"]);
         var json = cut.Instance.BuildData();

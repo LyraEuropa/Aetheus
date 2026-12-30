@@ -43,10 +43,10 @@ public sealed class MailDnsSummaryTests : BunitContext
         var cut = RenderSummary(items);
 
         Assert.Empty(cut.FindAll(".mail-dns-summary--ok"));
-        var block = Assert.Single(cut.FindComponents<OmniCodeBlock>());
+        var block = Assert.Single(cut.FindComponents<LyraCodeBlock>());
         Assert.Equal("TXT default._domainkey.example.com", block.Instance.Title);
         Assert.Equal("v=DKIM1; k=rsa; p=NEW", block.Instance.Code);
-        Assert.Equal("MailDnsRecordsToPublish", cut.FindComponent<OmniAlert>().Instance.Title);
+        Assert.Equal("MailDnsRecordsToPublish", cut.FindComponent<LyraAlert>().Instance.Title);
     }
 
     [Fact]
@@ -58,7 +58,7 @@ public sealed class MailDnsSummaryTests : BunitContext
         var cut = RenderSummary(items);
 
         Assert.NotEmpty(cut.FindAll(".mail-dns-summary--ok"));
-        Assert.Empty(cut.FindComponents<OmniCodeBlock>());
+        Assert.Empty(cut.FindComponents<LyraCodeBlock>());
     }
 
     [Fact]

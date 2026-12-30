@@ -9,13 +9,13 @@ namespace Aetheus.Front.Components.Releases;
 /// commit, then open the new run. The backend pins the run to the commit and refuses any other release.
 /// </summary>
 internal sealed class ArchivedReleaseRelauncher(
-    ApiClient api, OmniDialogService dialog, NotifyHelper toast, NavigationManager navigation, IStringLocalizer<AppStrings> localizer)
+    ApiClient api, LyraDialogService dialog, NotifyHelper toast, NavigationManager navigation, IStringLocalizer<AppStrings> localizer)
 {
     public async Task<bool> RelaunchAsync(ReleaseDto release)
     {
         if (!ReleaseRelaunch.CanRelaunch(release.Status, release.CommitHash)) return false;
-        var pipelines = await api.Pipelines.GetPipelinesAsync(pageSize: 100, projectId: release.ProjectId);
-        if (pipelines.Items.Count == 0)
+        var pipelines = await api.Pipelines.GetProjectOwnedPipelinesAsync(release.ProjectId);
+        if (pipelines.Count == 0)
         {
             toast.Warning("NoPipelinesFound", "NoPipelinesFound");
             return false;
@@ -23,8 +23,8 @@ internal sealed class ArchivedReleaseRelauncher(
 
         var selected = await dialog.OpenAsync<PipelineSelectDialog>(
             localizer["RelaunchFromCommit"].Value,
-            new Dictionary<string, object?> { { "Pipelines", pipelines.Items } },
-            new OmniDialogOptions { Width = "400px", AutoFocusFirstElement = false });
+            new Dictionary<string, object?> { { "Pipelines", pipelines } },
+            new LyraDialogOptions { Width = "400px", AutoFocusFirstElement = false });
         if (selected is not int pipelineId) return false;
 
         var run = await api.Projects.RelaunchReleaseFromCommitAsync(

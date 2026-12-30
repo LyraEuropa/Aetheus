@@ -2,7 +2,7 @@
 
 namespace Aetheus.Front.Components.Shared;
 
-/// <summary>Use the shared OE confirmation with a red destructive action and neutral dismissal
+/// <summary>Use the shared LE confirmation with a red destructive action and neutral dismissal
 /// under STD-BTN; only explicit confirmation returns true so dismissal cannot authorize
 /// deletion.</summary>
 public sealed class ConfirmHelper(AppDialogs dialogs, IStringLocalizer<AppStrings> localizer)

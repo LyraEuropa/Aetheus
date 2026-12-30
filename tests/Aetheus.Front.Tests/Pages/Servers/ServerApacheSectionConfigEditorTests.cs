@@ -2,8 +2,8 @@
 using Aetheus.Front.Components.Servers.ServerDetailSections;
 using Aetheus.Front.Tests.TestDoubles;
 using Bunit;
+using LyraEuropa.Blazor.Components;
 using Microsoft.Extensions.DependencyInjection;
-using OmniEurope.Blazor.Components;
 
 namespace Aetheus.Front.Tests.Pages.Servers;
 
@@ -21,7 +21,7 @@ public sealed class ServerApacheSectionConfigEditorTests : BunitContext
     {
         _handler = BunitTestHelper.RegisterServices(this);
         BunitTestHelper.UseImmediateDialogs(this);
-        _dialog = (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+        _dialog = (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
     }
 
     private static ServerDetailDto Server() => new()
@@ -67,7 +67,7 @@ public sealed class ServerApacheSectionConfigEditorTests : BunitContext
 
         Assert.Equal("example.conf", model.SiteName);
         Assert.True(model.Loading);
-        Assert.DoesNotContain(Services.Toasts(), toast => toast.Severity == OmniSeverity.Danger);
+        Assert.DoesNotContain(Services.Toasts(), toast => toast.Severity == LyraSeverity.Danger);
     }
 
     [Fact]
@@ -78,6 +78,6 @@ public sealed class ServerApacheSectionConfigEditorTests : BunitContext
         var model = await OpenEditorAsync();
 
         Assert.False(model.Loading);
-        Assert.Contains(Services.Toasts(), toast => toast.Severity == OmniSeverity.Danger);
+        Assert.Contains(Services.Toasts(), toast => toast.Severity == LyraSeverity.Danger);
     }
 }

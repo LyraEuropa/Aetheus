@@ -9,7 +9,7 @@ public partial class ServerModulesSection
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
     [Inject] private ApiClient Api { get; set; } = default!;
     [Inject] private NotifyHelper Toast { get; set; } = default!;
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
 
     [Parameter, EditorRequired] public int ServerId { get; set; }
 
@@ -109,7 +109,7 @@ public partial class ServerModulesSection
     private async Task DeleteModuleAsync(ServerModuleDto module)
     {
         var confirmed = await Dialog.Confirm(L["DeleteConfirm"].Value, L["Delete"].Value,
-            new OmniConfirmOptions { Destructive = true, OkButtonText = L["Delete"].Value, CancelButtonText = L["GoBack"].Value });
+            new LyraConfirmOptions { Destructive = true, OkButtonText = L["Delete"].Value, CancelButtonText = L["GoBack"].Value });
         if (confirmed != true) return;
 
         await Veil.RunAsync(async () =>
@@ -127,11 +127,11 @@ public partial class ServerModulesSection
         });
     }
 
-    private static OmniTone GetModuleStatusBadge(ServerModuleStatus status) => status switch
+    private static LyraTone GetModuleStatusBadge(ServerModuleStatus status) => status switch
     {
-        ServerModuleStatus.Active => OmniTone.Success,
-        ServerModuleStatus.Inactive => OmniTone.Neutral,
-        ServerModuleStatus.Error => OmniTone.Danger,
-        _ => OmniTone.Warning
+        ServerModuleStatus.Active => LyraTone.Success,
+        ServerModuleStatus.Inactive => LyraTone.Neutral,
+        ServerModuleStatus.Error => LyraTone.Danger,
+        _ => LyraTone.Warning
     };
 }

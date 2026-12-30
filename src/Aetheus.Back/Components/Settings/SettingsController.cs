@@ -6,6 +6,7 @@ namespace Aetheus.Back.Components.Settings;
 [ApiController]
 [Route("api/[controller]")]
 [Authorize(Roles = "Admin")]
+[NotOrganizationScoped("The platform's own settings, one set for every organization.")]
 public class SettingsController(ISettingsService settingsService, IEmailSenderSettingsService emailSender) : ControllerBase
 {
     [HttpGet]

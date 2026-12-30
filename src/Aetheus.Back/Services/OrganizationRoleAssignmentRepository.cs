@@ -30,10 +30,15 @@ public interface IOrganizationRoleAssignmentRepository
     /// <summary>How many Owners the organization has, read from the database (not the tracked rows).</summary>
     Task<int> CountOwnersAsync(int organizationId, CancellationToken ct);
 
-    /// <summary>O-21 review: the named permissions the roles hold on their whole organization, as one set: their
-    /// role-wide levels expanded to the level keys up to them, and their action grants (as
-    /// <c>IRoleRepository.GetPermissionKeysForRoleAsync</c> reads one role).</summary>
-    Task<HashSet<string>> GetPermissionKeysOfRolesAsync(IReadOnlyCollection<int> roleIds, CancellationToken ct);
+    /// <summary>O-21 review, AET-1: every right the roles grant within their organization, as one set: their levels and
+    /// their action permissions, those limited to one resource included.</summary>
+    Task<RoleRights> GetRightsOfRolesAsync(IReadOnlyCollection<int> roleIds, CancellationToken ct);
+
+    /// <summary>The same rights, role by role: one entry for each id given.</summary>
+    Task<Dictionary<int, RoleRights>> GetRightsByRoleAsync(IReadOnlyCollection<int> roleIds, CancellationToken ct);
+
+    /// <summary>The organization's own roles, and the site roles named in <paramref name="siteRoleNames"/>.</summary>
+    Task<List<RoleInOrganization>> GetRolesOfOrganizationAsync(int organizationId, IReadOnlyList<string> siteRoleNames, CancellationToken ct);
 }
 
 public sealed class OrganizationRoleAssignmentRepository(AppDbContext db) : IOrganizationRoleAssignmentRepository
@@ -123,26 +128,37 @@ public sealed class OrganizationRoleAssignmentRepository(AppDbContext db) : IOrg
         }
     }
 
-    public async Task<HashSet<string>> GetPermissionKeysOfRolesAsync(IReadOnlyCollection<int> roleIds, CancellationToken ct)
+    public async Task<List<RoleInOrganization>> GetRolesOfOrganizationAsync(
+        int organizationId, IReadOnlyList<string> siteRoleNames, CancellationToken ct) =>
+        await db.Roles.AsNoTracking()
+            .Where(role => role.OrganizationId == organizationId || (role.OrganizationId == null && siteRoleNames.Contains(role.Name)))
+            .Select(role => new RoleInOrganization(role.Id, role.Name, role.OrganizationId))
+            .ToListAsync(ct)
+            .ConfigureAwait(false);
+
+    public async Task<RoleRights> GetRightsOfRolesAsync(IReadOnlyCollection<int> roleIds, CancellationToken ct) =>
+        RoleRights.Union((await GetRightsByRoleAsync(roleIds, ct).ConfigureAwait(false)).Values);
+
+    public async Task<Dictionary<int, RoleRights>> GetRightsByRoleAsync(IReadOnlyCollection<int> roleIds, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(roleIds);
-        if (roleIds.Count == 0) return new HashSet<string>(StringComparer.Ordinal);
+        if (roleIds.Count == 0) return [];
         var levels = await db.ResourcePermissions
             .AsNoTracking()
-            .Where(permission => roleIds.Contains(permission.RoleId) && permission.ResourceId == null)
-            .Select(permission => new { permission.ResourceType, permission.Permission })
+            .Where(permission => roleIds.Contains(permission.RoleId))
+            .Select(permission => new { permission.RoleId, Right = new RoleRights.LevelRight(permission.ResourceType, permission.ResourceId, permission.Permission) })
             .ToListAsync(ct)
             .ConfigureAwait(false);
         var actions = await db.RolePermissionGrants
             .AsNoTracking()
-            .Where(grant => roleIds.Contains(grant.RoleId) && grant.ResourceId == null)
-            .Select(grant => grant.PermissionKey)
+            .Where(grant => roleIds.Contains(grant.RoleId))
+            .Select(grant => new { grant.RoleId, Right = new RoleRights.ActionRight(grant.PermissionKey, grant.ResourceId) })
             .ToListAsync(ct)
             .ConfigureAwait(false);
-        return levels
-            .SelectMany(level => PermissionCatalog.LevelKeysUpTo(level.ResourceType, level.Permission))
-            .Concat(actions)
-            .ToHashSet(StringComparer.Ordinal);
+        // A stored key the catalogue no longer has grants nothing: it blocks nobody.
+        var levelsOf = levels.ToLookup(level => level.RoleId, level => level.Right);
+        var actionsOf = actions.Where(action => PermissionCatalog.Find(action.Right.Key) is not null).ToLookup(action => action.RoleId, action => action.Right);
+        return roleIds.Distinct().ToDictionary(id => id, id => new RoleRights([.. levelsOf[id]], [.. actionsOf[id]]));
     }
 
     internal static bool IsUniqueViolation(DbUpdateException exception) =>

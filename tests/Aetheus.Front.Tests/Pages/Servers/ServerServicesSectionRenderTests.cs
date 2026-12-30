@@ -108,16 +108,16 @@ public class ServerServicesSectionRenderTests : BunitContext
 
     [Theory]
     // Running services use blue, stopped services red and scheduled services Info.
-    [InlineData("active", true, OmniTone.Accent)]
-    [InlineData("scheduled", false, OmniTone.Info)]
-    [InlineData("idle", false, OmniTone.Neutral)]
-    [InlineData("dead", false, OmniTone.Danger)]
-    [InlineData("installed", false, OmniTone.Danger)]
-    [InlineData("generated", false, OmniTone.Danger)]
-    [InlineData("masked", false, OmniTone.Neutral)]
-    [InlineData("activating", false, OmniTone.Warning)]
-    [InlineData("failed", false, OmniTone.Danger)]
-    public void GetStatusBadgeStyle_AllVariants(string status, bool isRunning, OmniTone expected)
+    [InlineData("active", true, LyraTone.Accent)]
+    [InlineData("scheduled", false, LyraTone.Info)]
+    [InlineData("idle", false, LyraTone.Neutral)]
+    [InlineData("dead", false, LyraTone.Danger)]
+    [InlineData("installed", false, LyraTone.Danger)]
+    [InlineData("generated", false, LyraTone.Danger)]
+    [InlineData("masked", false, LyraTone.Neutral)]
+    [InlineData("activating", false, LyraTone.Warning)]
+    [InlineData("failed", false, LyraTone.Danger)]
+    public void GetStatusBadgeStyle_AllVariants(string status, bool isRunning, LyraTone expected)
     {
         var result = ManageableServiceGrid.GetStatusBadgeStyle(status, isRunning);
         Assert.Equal(expected, result);
@@ -143,7 +143,7 @@ public class ServerServicesSectionRenderTests : BunitContext
     public void GetStatusBadgeStyle_Running_AlwaysBlue()
     {
         // A running service reads blue, whatever its unit state says.
-        Assert.Equal(OmniTone.Accent, ManageableServiceGrid.GetStatusBadgeStyle("scheduled", true));
+        Assert.Equal(LyraTone.Accent, ManageableServiceGrid.GetStatusBadgeStyle("scheduled", true));
     }
 
     // ── Render with full service data ────────────────────────────────────────
@@ -243,7 +243,7 @@ public class ServerServicesSectionRenderTests : BunitContext
             Status = TaskExecutionStatus.Success
         }));
 
-        var dialog = (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+        var dialog = (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
         cut.WaitForState(() => dialog.OpenCount == 1);
         Assert.Equal("ServiceInstalledTitle", dialog.LastTitle);
         Assert.NotNull(dialog.LastConfirmMessage);
@@ -567,7 +567,7 @@ public class ServerServicesSectionRenderTests : BunitContext
     {
         var cut = Render<ManageableServiceGrid>(parameters => parameters
             .Add(component => component.Services, [new ServiceInfoDto { Name = "nginx", IsInstalled = false }]));
-        Assert.Contains("omni-u-text-muted", cut.Find("tr[data-omni-row-index='0']").ClassList);
+        Assert.Contains("lyra-u-text-muted", cut.Find("tr[data-lyra-row-index='0']").ClassList);
     }
 
     [Fact]
@@ -575,7 +575,7 @@ public class ServerServicesSectionRenderTests : BunitContext
     {
         var cut = Render<ManageableServiceGrid>(parameters => parameters
             .Add(component => component.Services, [new ServiceInfoDto { Name = "nginx", IsInstalled = true }]));
-        Assert.DoesNotContain("omni-u-text-muted", cut.Find("tr[data-omni-row-index='0']").ClassList);
+        Assert.DoesNotContain("lyra-u-text-muted", cut.Find("tr[data-lyra-row-index='0']").ClassList);
     }
 
     // ── DisposeAsync ─────────────────────────────────────────────────────────
@@ -639,7 +639,7 @@ public class ServerServicesSectionRenderTests : BunitContext
         _handler.Requests.Clear();
 
         var exception = Record.Exception(
-            () => cut.Find("button.omni-switch.omni-switch--text-first").Click());
+            () => cut.Find("button.lyra-switch.lyra-switch--text-first").Click());
 
         Assert.Null(exception);
         // Click() dispatches the handler without awaiting it, unlike the sibling test that invokes
@@ -726,7 +726,7 @@ public class ServerServicesSectionRenderTests : BunitContext
         // The whole log card is behind @if (_logsVisible), so its line-count selector is present
         // exactly when the pane is open.
         var paneOpen = cut.FindAll(".log-lines-select").Count > 0;
-        var toggle = cut.FindAll("button.omni-switch.omni-switch--text-first").FirstOrDefault();
+        var toggle = cut.FindAll("button.lyra-switch.lyra-switch--text-first").FirstOrDefault();
         var toggleChecked = toggle is null ? "absent" : toggle.GetAttribute("aria-checked") ?? "absent";
         var requests = _handler.Requests.Count == 0
             ? "(none)"

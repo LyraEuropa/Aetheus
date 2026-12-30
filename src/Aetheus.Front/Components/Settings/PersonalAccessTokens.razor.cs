@@ -9,7 +9,7 @@ public partial class PersonalAccessTokens
     [Inject] private TimeProvider Clock { get; set; } = default!;
     [Inject] private ApiClient Api { get; set; } = default!;
     [Inject] private NotifyHelper Toast { get; set; } = default!;
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private ClipboardService Clipboard { get; set; } = default!;
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
 
@@ -150,7 +150,7 @@ public partial class PersonalAccessTokens
     {
         var confirmed = await Dialog.Confirm(
             string.Format(L["PatRevokeConfirm"].Value, token.Name), L["PatRevoke"].Value,
-            new OmniConfirmOptions { Destructive = true, OkButtonText = L["PatRevoke"].Value, CancelButtonText = L["GoBack"].Value });
+            new LyraConfirmOptions { Destructive = true, OkButtonText = L["PatRevoke"].Value, CancelButtonText = L["GoBack"].Value });
         if (confirmed != true) return;
 
         await Veil.RunAsync(async () =>
@@ -173,10 +173,10 @@ public partial class PersonalAccessTokens
     private string ScopeLabel(PatScope scope) =>
         scope == PatScope.ReadOnly ? L["PatScopeReadOnly"] : L["PatScopeReadWrite"];
 
-    private OmniTone StatusStyle(PersonalAccessTokenDto t) =>
-        t.RevokedAt is not null ? OmniTone.Neutral
-        : t.ExpiresAt <= Clock.LocalNow() ? OmniTone.Warning
-        : OmniTone.Success;
+    private LyraTone StatusStyle(PersonalAccessTokenDto t) =>
+        t.RevokedAt is not null ? LyraTone.Neutral
+        : t.ExpiresAt <= Clock.LocalNow() ? LyraTone.Warning
+        : LyraTone.Success;
 
     private string StatusLabel(PersonalAccessTokenDto t) =>
         t.RevokedAt is not null ? L["PatStatusRevoked"]

@@ -699,7 +699,7 @@ public sealed class AnalysisGradeBreakdownTests : BunitContext
             .Add(component => component.GateGrade, AnalysisGrade.B));
 
         var block = cut.Find("[data-testid='analysis-grade-block']");
-        Assert.Empty(cut.FindAll(".omni-accordion, .omni-accordion__toggle, .omni-accordion__chevron"));
+        Assert.Empty(cut.FindAll(".lyra-accordion, .lyra-accordion__toggle, .lyra-accordion__chevron"));
         Assert.Empty(block.QuerySelectorAll("button, [aria-expanded]"));
         Assert.Empty(cut.FindAll(".analysis-grade-row-detail"));
         Assert.Equal(3, cut.FindAll(".analysis-grade-row").Count);
@@ -721,11 +721,11 @@ public sealed class AnalysisGradeBreakdownTests : BunitContext
             .Add(component => component.Grade, grade)
             .Add(component => component.GateGrade, AnalysisGrade.B));
 
-        // One OE help mark (an OmniTooltip on the question mark) per row, reached by Tab.
-        Assert.Equal(3, cut.FindAll(".analysis-grade-row .analysis-grade-row-help.omni-tooltip").Count);
-        Assert.All(cut.FindAll(".analysis-grade-row-help .omni-tooltip__trigger"), trigger => Assert.Equal("0", trigger.GetAttribute("tabindex")));
+        // One LE help mark (an LyraTooltip on the question mark) per row, reached by Tab.
+        Assert.Equal(3, cut.FindAll(".analysis-grade-row .analysis-grade-row-help.lyra-tooltip").Count);
+        Assert.All(cut.FindAll(".analysis-grade-row-help .lyra-tooltip__trigger"), trigger => Assert.Equal("0", trigger.GetAttribute("tabindex")));
         // Never shortened to a preview with "Show more": the whole detail is the tooltip.
-        Assert.Empty(cut.FindAll(".omni-tooltip--expandable"));
+        Assert.Empty(cut.FindAll(".lyra-tooltip--expandable"));
 
         // The Gate grade: criterion, what sets the grade, evaluation date.
         Assert.Equal(
@@ -742,7 +742,7 @@ public sealed class AnalysisGradeBreakdownTests : BunitContext
     }
 
     private static string HelpOf(IRenderedComponent<AnalysisGradeBreakdown> cut, string testId) =>
-        cut.Find($"[data-testid='{testId}'] .omni-tooltip__content").TextContent;
+        cut.Find($"[data-testid='{testId}'] .lyra-tooltip__content").TextContent;
 
     [Fact]
     public void R17_TheLettersOfTheBlock_AreTheLargeBadge()
@@ -753,7 +753,7 @@ public sealed class AnalysisGradeBreakdownTests : BunitContext
 
         var badges = cut.FindAll(".analysis-grade-row .grade-badge");
         Assert.Equal(3, badges.Count);
-        Assert.All(badges, badge => Assert.Contains("omni-badge--large", badge.ClassList));
+        Assert.All(badges, badge => Assert.Contains("lyra-badge--large", badge.ClassList));
     }
     [Fact]
     public void R1_38_ThresholdText_ListsTheLettersInTheDirectionThatIsBetter_WithThePercentUnit()

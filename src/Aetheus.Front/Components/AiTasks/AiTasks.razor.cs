@@ -143,7 +143,7 @@ public partial class AiTasks : PagedDataGridPageBase<AiTaskDefinitionDto>, IDisp
                 ["DefinitionId"] = definition?.Id,
                 ["FixedProjectId"] = ProjectId
             },
-            new OmniDialogOptions { Width = "780px", CloseDialogOnOverlayClick = true, AutoFocusFirstElement = false });
+            new LyraDialogOptions { Width = "780px", CloseDialogOnOverlayClick = true, AutoFocusFirstElement = false });
         // The dialog answers no row: the list is read again behind the rows, quietly (R-10, no bar).
         if (result is true) await ReadBehindRowsAsync();
     }
@@ -210,7 +210,7 @@ public partial class AiTasks : PagedDataGridPageBase<AiTaskDefinitionDto>, IDisp
     {
         var confirmed = await Dialog.Confirm(
             string.Format(L["DeleteAiTaskConfirm"], definition.Name), L["Delete"].Value,
-            new OmniConfirmOptions { Destructive = true, OkButtonText = L["Delete"].Value, CancelButtonText = L["GoBack"].Value });
+            new LyraConfirmOptions { Destructive = true, OkButtonText = L["Delete"].Value, CancelButtonText = L["GoBack"].Value });
         if (confirmed != true) return;
         await Veil.RunAsync(() => Ui.RunAsync(
             () => Api.Ai.DeleteAiTaskAsync(definition.Id),

@@ -4,7 +4,7 @@ namespace Aetheus.Front.Components.Projects.ProjectDetailSections;
 
 public partial class ProjectServerDialog
 {
-    [Inject] private OmniDialogService OmniDialogService { get; set; } = default!;
+    [Inject] private LyraDialogService LyraDialogService { get; set; } = default!;
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
 
     [Parameter] public ProjectServerType Type { get; set; } = ProjectServerType.ExternalHost;
@@ -46,7 +46,7 @@ public partial class ProjectServerDialog
 
     private void OnSubmit()
     {
-        OmniDialogService.Close(new ProjectServerDialogResult
+        LyraDialogService.Close(new ProjectServerDialogResult
         {
             Type = Type,
             ServerId = ServerId,
@@ -57,7 +57,7 @@ public partial class ProjectServerDialog
         });
     }
 
-    private void OnCancel() => OmniDialogService.Close(null);
+    private void OnCancel() => LyraDialogService.Close(null);
 }
 
 public sealed class ProjectServerDialogResult

@@ -14,7 +14,7 @@ public static class ExportFileNames
     internal const int MaximumSlugLength = 40;
 
     /// <summary>
-    /// The name without extension and without date, for the export bar of a grid: OmniEurope.Blazor
+    /// The name without extension and without date, for the export bar of a grid: LyraEuropa.Blazor
     /// (1.4.0) appends its own generation time (UTC, <c>-yyyy-MM-dd-HHmm</c>) and the extension, so
     /// <c>aetheus-logs</c> gives <c>aetheus-logs-2026-10-01-0840.md</c>; a date here would appear twice.
     /// </summary>

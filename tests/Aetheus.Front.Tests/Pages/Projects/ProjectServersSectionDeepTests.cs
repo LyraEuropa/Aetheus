@@ -87,8 +87,8 @@ public class ProjectServersSectionDeepTests : BunitContext
     {
         var method = typeof(ProjectServersSection).GetMethod("GetTypeBadge",
             BindingFlags.NonPublic | BindingFlags.Static)!;
-        var result = (OmniTone)method.Invoke(null, [ProjectServerType.AgentServer])!;
-        Assert.Equal(OmniTone.Accent, result);
+        var result = (LyraTone)method.Invoke(null, [ProjectServerType.AgentServer])!;
+        Assert.Equal(LyraTone.Accent, result);
     }
 
     // ── Test 3: GetTypeBadge - ExternalHost ─────────────────────────────────
@@ -98,8 +98,8 @@ public class ProjectServersSectionDeepTests : BunitContext
     {
         var method = typeof(ProjectServersSection).GetMethod("GetTypeBadge",
             BindingFlags.NonPublic | BindingFlags.Static)!;
-        var result = (OmniTone)method.Invoke(null, [ProjectServerType.ExternalHost])!;
-        Assert.Equal(OmniTone.Warning, result);
+        var result = (LyraTone)method.Invoke(null, [ProjectServerType.ExternalHost])!;
+        Assert.Equal(LyraTone.Warning, result);
     }
 
     // ── Test 4: GetTypeBadge - default value ────────────────────────────────
@@ -109,8 +109,8 @@ public class ProjectServersSectionDeepTests : BunitContext
     {
         var method = typeof(ProjectServersSection).GetMethod("GetTypeBadge",
             BindingFlags.NonPublic | BindingFlags.Static)!;
-        var result = (OmniTone)method.Invoke(null, [(ProjectServerType)99])!;
-        Assert.Equal(OmniTone.Neutral, result);
+        var result = (LyraTone)method.Invoke(null, [(ProjectServerType)99])!;
+        Assert.Equal(LyraTone.Neutral, result);
     }
 
     // ── Test 5: GetStatusBadge - Online ─────────────────────────────────────
@@ -120,8 +120,8 @@ public class ProjectServersSectionDeepTests : BunitContext
     {
         var method = typeof(ProjectServersSection).GetMethod("GetStatusBadge",
             BindingFlags.NonPublic | BindingFlags.Static)!;
-        var result = (OmniTone)method.Invoke(null, [(ServerStatus?)ServerStatus.Online])!;
-        Assert.Equal(OmniTone.Success, result);
+        var result = (LyraTone)method.Invoke(null, [(ServerStatus?)ServerStatus.Online])!;
+        Assert.Equal(LyraTone.Success, result);
     }
 
     // ── Test 6: GetStatusBadge - Offline ────────────────────────────────────
@@ -131,8 +131,8 @@ public class ProjectServersSectionDeepTests : BunitContext
     {
         var method = typeof(ProjectServersSection).GetMethod("GetStatusBadge",
             BindingFlags.NonPublic | BindingFlags.Static)!;
-        var result = (OmniTone)method.Invoke(null, [(ServerStatus?)ServerStatus.Offline])!;
-        Assert.Equal(OmniTone.Danger, result);
+        var result = (LyraTone)method.Invoke(null, [(ServerStatus?)ServerStatus.Offline])!;
+        Assert.Equal(LyraTone.Danger, result);
     }
 
     // ── Test 7: GetStatusBadge - null ────────────────────────────────────────
@@ -142,8 +142,8 @@ public class ProjectServersSectionDeepTests : BunitContext
     {
         var method = typeof(ProjectServersSection).GetMethod("GetStatusBadge",
             BindingFlags.NonPublic | BindingFlags.Static)!;
-        var result = (OmniTone)method.Invoke(null, [(ServerStatus?)null])!;
-        Assert.Equal(OmniTone.Neutral, result);
+        var result = (LyraTone)method.Invoke(null, [(ServerStatus?)null])!;
+        Assert.Equal(LyraTone.Neutral, result);
     }
 
     // ── Test 8: Empty server list shows empty state icon ─────────────────────

@@ -9,6 +9,7 @@ namespace Aetheus.Back.Tests;
 
 public class LogHubTests
 {
+    private readonly ITaskLogGuard _guardMock = Substitute.For<ITaskLogGuard>();
     private readonly LogHub _sut;
     private readonly ITaskService _taskServiceMock = Substitute.For<ITaskService>();
     private readonly IResourceAuthorizationService _authzMock = Substitute.For<IResourceAuthorizationService>();
@@ -20,7 +21,8 @@ public class LogHubTests
         _contextMock.ConnectionId.Returns("conn-1");
         _taskServiceMock.GetTaskServerIdAsync(Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(1);
         _authzMock.HasPermissionAsync(Arg.Any<System.Security.Claims.ClaimsPrincipal>(), Arg.Any<ResourceType>(), Arg.Any<int?>(), Arg.Any<Permission>(), Arg.Any<CancellationToken>()).Returns(true);
-        _sut = new LogHub(_taskServiceMock, _authzMock);
+        _guardMock.CanReadAsync(Arg.Any<System.Security.Claims.ClaimsPrincipal>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(true);
+        _sut = new LogHub(_taskServiceMock, _authzMock, _guardMock);
         // Use reflection to set Hub properties
         typeof(Hub).GetProperty("Context")!.SetValue(_sut, _contextMock);
         typeof(Hub).GetProperty("Groups")!.SetValue(_sut, _groupsMock);
@@ -32,6 +34,17 @@ public class LogHubTests
         await _sut.JoinTaskGroup(42);
 
         await _groupsMock.Received(1).AddToGroupAsync("conn-1", "task-42", Arg.Any<CancellationToken>());
+    }
+
+    // A1206-2: the live stream of a task that prints secrets is refused like its stored log.
+    [Fact]
+    public async Task JoinTaskGroup_ALogTheGuardRefuses_ThrowsAndDoesNotJoin()
+    {
+        _guardMock.CanReadAsync(Arg.Any<System.Security.Claims.ClaimsPrincipal>(), 42, Arg.Any<CancellationToken>()).Returns(false);
+
+        await Assert.ThrowsAsync<HubException>(() => _sut.JoinTaskGroup(42));
+
+        await _groupsMock.DidNotReceive().AddToGroupAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]

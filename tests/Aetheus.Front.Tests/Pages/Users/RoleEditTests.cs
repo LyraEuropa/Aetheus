@@ -391,8 +391,8 @@ public class RoleEditTests : BunitContext
             Filters =
             [
                 new GridFilterDescriptor(nameof(AuditLogDto.Timestamp), "2026-09-01T08:00:00Z",
-                    OmniDataGridFilterOperator.GreaterThanOrEquals, OmniDataGridFilterOperator.LessThan, "2026-09-01T09:00:00Z"),
-                new GridFilterDescriptor(nameof(AuditLogDto.Action), "Updated", OmniDataGridFilterOperator.In)
+                    LyraDataGridFilterOperator.GreaterThanOrEquals, LyraDataGridFilterOperator.LessThan, "2026-09-01T09:00:00Z"),
+                new GridFilterDescriptor(nameof(AuditLogDto.Action), "Updated", LyraDataGridFilterOperator.In)
             ]
         }));
 

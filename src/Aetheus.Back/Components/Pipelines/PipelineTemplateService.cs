@@ -56,8 +56,8 @@ public sealed class PipelineTemplateService(
     public async Task<PipelineTemplateDto> CreateTemplateAsync(
         CreatePipelineTemplateRequest request, CancellationToken ct = default)
     {
-        var organizationId = request.OrganizationId
-            ?? await GetDefaultOrganizationIdAsync(ct).ConfigureAwait(false);
+        // The controller resolved it (ORG25-2); no organization is ever picked here.
+        var organizationId = request.OrganizationId ?? throw ResourceAuthorizationServiceExtensions.OrganizationRequired();
         await Resolver.ResolveAsync(request.YamlContent, organizationId, null, ct).ConfigureAwait(false);
         var now = timeProvider.GetUtcNow().UtcDateTime;
         var template = new PipelineTemplate

@@ -7,7 +7,7 @@ public partial class AddModuleLinkDialog
     [Parameter] public ModuleLinkType[] TargetTypes { get; set; } = [];
     [Parameter] public List<string> Resources { get; set; } = [];
 
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
 
     private ModuleLinkType _targetType;

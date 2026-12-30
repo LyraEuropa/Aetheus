@@ -20,7 +20,7 @@ public sealed class ServersUpdateAllAndExportTests : BunitContext
     {
         _handler = BunitTestHelper.RegisterServices(this, isAdmin: true);
         BunitTestHelper.UseImmediateDialogs(this);
-        _dialog = (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+        _dialog = (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
         _handler.SetJsonResponse("api/servers", new PaginatedResult<ServerDto>
         {
             Items = [new ServerDto { Id = 1, Name = "web-01", Hostname = "10.0.0.1", Status = ServerStatus.Online }],

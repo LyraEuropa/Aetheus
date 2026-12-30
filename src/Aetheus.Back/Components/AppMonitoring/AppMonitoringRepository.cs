@@ -5,8 +5,12 @@ namespace Aetheus.Back.Components.AppMonitoring;
 
 public sealed class AppMonitoringRepository(AppDbContext db) : IAppMonitoringRepository
 {
-    public async Task<long> GetTelemetryStorageBytesAsync(CancellationToken ct = default)
+    public async Task<long?> GetTelemetryStorageBytesAsync(CancellationToken ct = default)
     {
+        // Sizing a table being rewritten waits for the end of the rewrite: the figure is left out meanwhile.
+        if (await db.AppSettings.AnyAsync(setting => setting.Key == SpaceRewriteMarker.SettingKey
+                && setting.Value.Contains(SpaceRewriteMarker.RunningState), ct).ConfigureAwait(false))
+            return null;
         if (!db.Database.IsRelational()) return 0;
 
         await db.Database.OpenConnectionAsync(ct).ConfigureAwait(false);
@@ -167,32 +171,8 @@ public sealed class AppMonitoringRepository(AppDbContext db) : IAppMonitoringRep
             .ConfigureAwait(false);
     }
 
-    public async Task<List<AppAudiencePeriodTotal>> GetAudienceTotalsAsync(
-        IReadOnlyCollection<int> appIds,
-        DateOnly todayUtc,
-        DateOnly weekStartUtc,
-        DateOnly monthStartUtc,
-        CancellationToken ct = default)
-    {
-        if (appIds.Count == 0)
-            return [];
-
-        return await db.AppAnalyticsAggregates
-            .AsNoTracking()
-            .Where(item => appIds.Contains(item.MonitoredAppId)
-                && ((item.PeriodKind == AnalyticsPeriodKind.Day && item.PeriodStartUtc == todayUtc)
-                    || (item.PeriodKind == AnalyticsPeriodKind.Week && item.PeriodStartUtc == weekStartUtc)
-                    || (item.PeriodKind == AnalyticsPeriodKind.Month && item.PeriodStartUtc == monthStartUtc)))
-            .GroupBy(item => item.PeriodKind)
-            .Select(group => new AppAudiencePeriodTotal(
-                group.Key,
-                group.Sum(item => item.UniqueVisitors),
-                group.Sum(item => item.AuthenticatedUniqueVisitors),
-                group.Sum(item => item.Sessions),
-                group.Sum(item => item.PageViews)))
-            .ToListAsync(ct)
-            .ConfigureAwait(false);
-    }
+    public Task<List<MonitoredApp>> GetAppsNamedForUpdateAsync(int projectId, string name, CancellationToken ct = default) =>
+        db.MonitoredApps.Where(app => app.ProjectId == projectId && app.Name == name).ToListAsync(ct);
 
     public async Task AddAppAsync(MonitoredApp app, CancellationToken ct = default)
     {

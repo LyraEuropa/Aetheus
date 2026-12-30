@@ -79,7 +79,7 @@ public sealed class PipelineSetupDeployServerRequiredTests : BunitContext
     ];
 
     private static AngleSharp.Dom.IElement FinishButton(IRenderedComponent<PipelineSetupWizard> cut) =>
-        cut.Find(".omni-wizard__actions button.omni-wizard__finish");
+        cut.Find(".lyra-wizard__actions button.lyra-wizard__finish");
 
     private CreatePipelineRequest[] Created() => _handler.RequestDetails
         .Where(request => request.Method == HttpMethod.Post.Method
@@ -95,7 +95,7 @@ public sealed class PipelineSetupDeployServerRequiredTests : BunitContext
 
         cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll(Required)));
         // The standard required mark, and the reason shown on the field.
-        Assert.Equal("*", cut.Find($"{Required} .omni-label__required").TextContent);
+        Assert.Equal("*", cut.Find($"{Required} .lyra-label__required").TextContent);
         Assert.Contains("PipelineSetupProdServerRequiredError", cut.Find(Required).TextContent, StringComparison.Ordinal);
         Assert.True(FinishButton(cut).HasAttribute("disabled"));
         Assert.Empty(Created());
@@ -106,7 +106,7 @@ public sealed class PipelineSetupDeployServerRequiredTests : BunitContext
     {
         var cut = await OpenSummaryAsync(TwoServers());
         cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll(Required)));
-        var servers = cut.FindComponents<OmniDropDown<string>>().Single(item => item.Instance.Id == "setup-production-server");
+        var servers = cut.FindComponents<LyraDropDown<string>>().Single(item => item.Instance.Id == "setup-production-server");
 
         await cut.InvokeAsync(() => servers.Instance.ValueChanged.InvokeAsync("vps-b"));
         cut.WaitForAssertion(() => Assert.False(FinishButton(cut).HasAttribute("disabled")));

@@ -35,6 +35,7 @@ public class EnvironmentsController(IEnvironmentService environmentService, IRes
         // ADR-059: the new environment goes to a project of an organization that lets the caller write.
         if (!await authz.CanCreateInProjectAsync(User, ResourceType.Environment, request.ProjectId, ct))
             return Forbid();
+        await authz.RequireOwnerInChosenOrganizationAsync(request.ProjectId, null, null, ct);
         if (request.SourceEnvironmentId is { } sourceEnvironmentId
             && !await authz.HasPermissionAsync(
                 User, ResourceType.Environment, sourceEnvironmentId, Permission.Read, ct))
@@ -65,6 +66,7 @@ public class EnvironmentsController(IEnvironmentService environmentService, IRes
         // The project the environment ends up in must also let the caller write (no move out of reach).
         if (!await authz.CanCreateInProjectAsync(User, ResourceType.Environment, request.ProjectId, ct))
             return Forbid();
+        await authz.RequireOwnerKeptAsync(ResourceType.Environment, id, request.ProjectId, null, null, ct);
         // M4: never a server of another organization than the environment's project.
         if (!await authz.BelongsToProjectOrganizationAsync(request.ProjectId, ResourceType.Server, request.ServerIds, ct))
             return Forbid();
@@ -91,6 +93,7 @@ public class EnvironmentsController(IEnvironmentService environmentService, IRes
             return Forbid();
         var references = await environmentService.GetCopyReferencesAsync(id, ct);
         if (references is null) return NotFound();
+        await authz.RequireOwnerInChosenOrganizationAsync(request.TargetProjectId ?? references.ProjectId, null, null, ct);
         // RBAC audit, finding 2: the copy keeps the source's servers and project-server links, so each must
         // belong to the copy's organization and the servers be ones the caller may write.
         if (!await CopyStaysInOrganizationAsync(references, request.TargetProjectId ?? references.ProjectId, copyServers: true, ct))

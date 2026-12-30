@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: EUPL-1.2
 using Aetheus.Back.Components.Pipelines;
+using Aetheus.Back.Components.Shared;
 using Aetheus.Back.Data.Entities;
 
 namespace Aetheus.Back.Components.Releases;
@@ -140,7 +141,8 @@ public class ReleaseRepository(AppDbContext db) : IReleaseRepository
         // production ran just before the live one: the same order the retention window uses.
         // One row per project, picked by the database: a project keeps every release it ever superseded, and
         // reading them all to keep the newest one grew with the retention, not with the page.
-        var previous = await db.Releases.AsNoTracking()
+        var previous = await (await db.Releases.WithoutPackagesAsync(db, projectIds, ct).ConfigureAwait(false))
+            .AsNoTracking()
             .Where(release => projectIds.Contains(release.ProjectId) && release.Status == ReleaseStatus.Superseded)
             .GroupBy(release => release.ProjectId)
             .Select(group => new
@@ -235,7 +237,7 @@ public class ReleaseRepository(AppDbContext db) : IReleaseRepository
 
         var cohort = cohorts[0];
         var publishedAt = release.PublishedAt ?? release.DetectedAt;
-        return await db.Releases
+        return await (await db.Releases.WithoutPackagesAsync(db, [release.ProjectId], ct).ConfigureAwait(false))
             .Where(candidate => candidate.ProjectId == release.ProjectId
                 && candidate.Id != release.Id
                 && candidate.PublishedAt != null

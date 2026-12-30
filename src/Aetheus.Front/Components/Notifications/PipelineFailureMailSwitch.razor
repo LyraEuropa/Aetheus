@@ -3,17 +3,17 @@
    switches of /settings; the in-app notification of a failure does not depend on it. *@
 @if (_preference is not null)
 {
-    <OmniStack Gap="OmniSpacing.XSmall" Class="pipeline-failure-mail">
-        <OmniFormField For="@SwitchId" Help="@L["PipelineFailureMailHelp"]" Class="omni-u-w-100">
+    <LyraStack Gap="LyraSpacing.XSmall" Class="pipeline-failure-mail">
+        <LyraFormField For="@SwitchId" Help="@L["PipelineFailureMailHelp"]" Class="lyra-u-w-100">
             <LabelContent>@L["PipelineFailureMailLabel"]</LabelContent>
             <ChildContent>
-                <OmniSwitch Id="@SwitchId" Value="@_preference.IsEnabled" ValueExpression="@(() => _preference.IsEnabled)"
-                            Disabled="@_saving" ValueChanged="@((bool value) => SaveAsync(value))">@L["PipelineFailureMailSwitch"]</OmniSwitch>
+                <LyraSwitch Id="@SwitchId" Value="@_preference.IsEnabled" ValueExpression="@(() => _preference.IsEnabled)"
+                            Disabled="@_saving" ValueChanged="@((bool value) => SaveAsync(value))">@L["PipelineFailureMailSwitch"]</LyraSwitch>
             </ChildContent>
-        </OmniFormField>
+        </LyraFormField>
         @if (_preference.IsScheduled)
         {
-            <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="omni-u-m-0 pipeline-failure-mail-scheduled">@L["PipelineFailureMailScheduledHint"]</OmniText>
+            <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted" Class="lyra-u-m-0 pipeline-failure-mail-scheduled">@L["PipelineFailureMailScheduledHint"]</LyraText>
         }
-    </OmniStack>
+    </LyraStack>
 }

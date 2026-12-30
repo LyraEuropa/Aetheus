@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: EUPL-1.2
 using System.Linq.Expressions;
+using Aetheus.Back.Components.Shared;
 using Aetheus.Back.Data.Entities;
 
 namespace Aetheus.Back.Components.Artifacts;
@@ -263,7 +264,7 @@ public sealed class ArtifactRepository(AppDbContext db, TimeProvider? timeProvid
             .Where(a => a.ProjectId == projectId
                         && a.Name == name
                         && a.Pipeline.Name == pipelineName
-                        && a.PipelineRun.Status == PipelineStatus.Success
+                        && a.PipelineRun.Status == PipelineStatus.Success && !a.PipelineRun.ResultRefused
                         && a.PipelineRun.CommitHash == commitHash)
             .Include(a => a.Project)
             .OrderByDescending(a => a.CreatedAt)
@@ -275,7 +276,7 @@ public sealed class ArtifactRepository(AppDbContext db, TimeProvider? timeProvid
             .Where(a => a.ProjectId == projectId
                         && a.Name == name
                         && a.Pipeline.Name == pipelineName
-                        && a.PipelineRun.Status == PipelineStatus.Success)
+                        && a.PipelineRun.Status == PipelineStatus.Success && !a.PipelineRun.ResultRefused)
             .Include(a => a.Project)
             .OrderByDescending(a => a.CreatedAt)
             .FirstOrDefaultAsync(ct).ConfigureAwait(false);
@@ -298,7 +299,7 @@ public sealed class ArtifactRepository(AppDbContext db, TimeProvider? timeProvid
                 .Where(r => r.Artifacts.Any(a => artifactName == null || a.Name == artifactName))
                 .SingleOrDefaultAsync(ct).ConfigureAwait(false);
         else if (string.Equals(releaseSelector, "latest-published", StringComparison.OrdinalIgnoreCase))
-            release = await releases
+            release = await (await releases.WithoutPackagesAsync(db, [projectId], ct).ConfigureAwait(false))
                 .Where(r => r.Status == ReleaseStatus.Published
                             || r.Status == ReleaseStatus.Deployed
                             || r.Status == ReleaseStatus.Superseded)
@@ -308,7 +309,8 @@ public sealed class ArtifactRepository(AppDbContext db, TimeProvider? timeProvid
                 .OrderByDescending(r => r.PublishedAt ?? r.DetectedAt)
                 .FirstOrDefaultAsync(ct).ConfigureAwait(false);
         else if (string.Equals(releaseSelector, "latest", StringComparison.OrdinalIgnoreCase))
-            release = await releases.OrderByDescending(r => r.DetectedAt).FirstOrDefaultAsync(ct).ConfigureAwait(false);
+            release = await (await releases.WithoutPackagesAsync(db, [projectId], ct).ConfigureAwait(false))
+                .OrderByDescending(r => r.DetectedAt).FirstOrDefaultAsync(ct).ConfigureAwait(false);
         else if (int.TryParse(releaseSelector, out var releaseId))
             release = await releases.FirstOrDefaultAsync(r => r.Id == releaseId, ct).ConfigureAwait(false);
         else
@@ -337,7 +339,7 @@ public sealed class ArtifactRepository(AppDbContext db, TimeProvider? timeProvid
             .ConfigureAwait(false);
 
     public async Task<bool> HasPublishedRollbackContractReleaseAsync(int projectId, CancellationToken ct = default) =>
-        await db.Releases
+        await (await db.Releases.WithoutPackagesAsync(db, [projectId], ct).ConfigureAwait(false))
             .AsNoTracking()
             .Where(release => release.ProjectId == projectId
                                && (release.Status == ReleaseStatus.Published
@@ -377,7 +379,7 @@ public sealed class ArtifactRepository(AppDbContext db, TimeProvider? timeProvid
         ReleaseStatus[] statuses,
         CancellationToken ct)
     {
-        var release = await db.Releases
+        var release = await (await db.Releases.WithoutPackagesAsync(db, [projectId], ct).ConfigureAwait(false))
             .Where(candidate => candidate.ProjectId == projectId
                                 && statuses.Contains(candidate.Status)
                                 && candidate.Artifacts.Any(artifact =>
@@ -405,7 +407,7 @@ public sealed class ArtifactRepository(AppDbContext db, TimeProvider? timeProvid
         ReleaseStatus[] statuses,
         CancellationToken ct)
     {
-        var producer = await db.Releases
+        var producer = await (await db.Releases.WithoutPackagesAsync(db, [projectId], ct).ConfigureAwait(false))
             .AsNoTracking()
             .Where(release => release.ProjectId == projectId
                               && statuses.Contains(release.Status)

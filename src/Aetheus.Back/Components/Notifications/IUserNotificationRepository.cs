@@ -5,22 +5,24 @@ namespace Aetheus.Back.Components.Notifications;
 
 /// <summary>
 /// Persistence of what the notification module produces for users: deliveries, project subscriptions
-/// and per-user event preferences. Project names and subscribers are read over the shared entities
+/// and per-user event preferences. An <c>organizationId</c> narrows a user's deliveries to one organization
+/// (<see cref="NotificationOrganizationFilter"/>). Project names and subscribers are read over the shared entities
 /// directly, so this module (layer 1) never injects the Projects module above it.
 /// </summary>
 public interface IUserNotificationRepository
 {
     Task<(List<NotificationDelivery> Items, int Total)> GetDeliveriesPagedAsync(
-        int recipientUserId, int page, int pageSize, UserNotificationPageRequest request, CancellationToken ct = default);
-    Task<int> CountUnreadAsync(int recipientUserId, CancellationToken ct = default);
+        int recipientUserId, int page, int pageSize, UserNotificationPageRequest request, CancellationToken ct = default,
+        int? organizationId = null);
+    Task<int> CountUnreadAsync(int recipientUserId, CancellationToken ct = default, int? organizationId = null);
 
     /// <summary>The distinct event types of the user's deliveries.</summary>
-    Task<List<string>> GetEventTypesAsync(int recipientUserId, CancellationToken ct = default);
+    Task<List<string>> GetEventTypesAsync(int recipientUserId, CancellationToken ct = default, int? organizationId = null);
 
     /// <summary>The delivery when it belongs to <paramref name="recipientUserId"/>; null otherwise (tracked).</summary>
     Task<NotificationDelivery?> FindDeliveryForRecipientAsync(int id, int recipientUserId, CancellationToken ct = default);
 
-    Task<int> MarkAllReadAsync(int recipientUserId, DateTime readAt, CancellationToken ct = default);
+    Task<int> MarkAllReadAsync(int recipientUserId, DateTime readAt, CancellationToken ct = default, int? organizationId = null);
     Task AddDeliveriesAsync(IReadOnlyCollection<NotificationDelivery> deliveries, CancellationToken ct = default);
 
     /// <summary>

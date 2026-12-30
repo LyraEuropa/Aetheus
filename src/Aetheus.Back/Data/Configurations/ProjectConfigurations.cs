@@ -11,6 +11,8 @@ internal sealed class ProjectConfiguration : IEntityTypeConfiguration<Project>
         builder.HasIndex(e => e.Name).IsUnique();
         builder.HasIndex(e => e.OrganizationId);
         builder.Property(e => e.DeletionFailure).HasMaxLength(ProjectDeletionLimits.FailureMaxLength);
+        builder.Property(e => e.NuGetPackageId).HasMaxLength(ProjectNuGetPackageLimits.PackageIdMaxLength);
+        builder.Property(e => e.NuGetVersion).HasMaxLength(ProjectNuGetPackageLimits.VersionMaxLength);
         builder.HasOne(e => e.Organization)
                .WithMany(o => o.Projects)
                .HasForeignKey(e => e.OrganizationId)
@@ -24,6 +26,13 @@ internal sealed class ProjectConfiguration : IEntityTypeConfiguration<Project>
                .WithMany()
                .HasForeignKey(e => e.GitConnectionId)
                .OnDelete(DeleteBehavior.NoAction);
+
+        // Distinct from the GitInternalRepo -> Project (cascade) FK, like the connection above; a repository that goes leaves
+        // the project on its default rule.
+        builder.HasOne(e => e.SourceRepository)
+               .WithMany()
+               .HasForeignKey(e => e.SourceRepositoryId)
+               .OnDelete(DeleteBehavior.SetNull);
     }
 }
 

@@ -10,7 +10,7 @@ public partial class Users : IAsyncDisposable
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
     [Inject] private BreadcrumbService Breadcrumb { get; set; } = default!;
     [Inject] private NotifyHelper Toast { get; set; } = default!;
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private HubConnectionFactory HubFactory { get; set; } = default!;
     [Inject] private ListCacheService Cache { get; set; } = default!;
     [Inject] private PermissionService Permissions { get; set; } = default!;
@@ -224,7 +224,7 @@ public partial class Users : IAsyncDisposable
             [nameof(UserPipelineHandoverDialog.Message)] = string.Format(L["DeactivateUserConfirm"].Value, username),
             [nameof(UserPipelineHandoverDialog.Delete)] = false,
             [nameof(UserPipelineHandoverDialog.DefaultTarget)] = Auth.Username,
-        }, new OmniDialogOptions { Width = "560px", AutoFocusFirstElement = false }) as UserPipelineHandover;
+        }, new LyraDialogOptions { Width = "560px", AutoFocusFirstElement = false }) as UserPipelineHandover;
 
     private async Task OnRolesChanged(UserDto user, object value)
     {
@@ -252,11 +252,11 @@ public partial class Users : IAsyncDisposable
         }
     }
 
-    private static OmniTone GetRoleBadgeStyle(string roleName) =>
-        roleName.Equals("Admin", StringComparison.OrdinalIgnoreCase) ? OmniTone.Danger
-        : roleName.Equals("Contributor", StringComparison.OrdinalIgnoreCase) ? OmniTone.Accent
-        : roleName.Equals("Reader", StringComparison.OrdinalIgnoreCase) ? OmniTone.Accent
-        : OmniTone.Neutral;
+    private static LyraTone GetRoleBadgeStyle(string roleName) =>
+        roleName.Equals("Admin", StringComparison.OrdinalIgnoreCase) ? LyraTone.Danger
+        : roleName.Equals("Contributor", StringComparison.OrdinalIgnoreCase) ? LyraTone.Accent
+        : roleName.Equals("Reader", StringComparison.OrdinalIgnoreCase) ? LyraTone.Accent
+        : LyraTone.Neutral;
 
     public async ValueTask DisposeAsync()
     {

@@ -13,12 +13,12 @@ public sealed class BadgeIconRuleGuardTests
 {
     private static readonly Regex RazorComment = new(@"@\*.*?\*@", RegexOptions.Compiled | RegexOptions.Singleline);
 
-    /// <summary>An icon on the badge: the <c>Icon</c> parameter, its <c>&lt;Icon&gt;</c> fragment, or an OmniIcon
+    /// <summary>An icon on the badge: the <c>Icon</c> parameter, its <c>&lt;Icon&gt;</c> fragment, or an LyraIcon
     /// drawn inside it.</summary>
-    private static readonly Regex IconMarker = new(@"\bIcon=""|<Icon>|<OmniIcon\b", RegexOptions.Compiled);
+    private static readonly Regex IconMarker = new(@"\bIcon=""|<Icon>|<LyraIcon\b", RegexOptions.Compiled);
 
     /// <summary>What a number badge shows has to look like a number: a count, a formatted value, a version,
-    /// a port, a date. A text that merely names something belongs in an OmniBadge with an icon.</summary>
+    /// a port, a date. A text that merely names something belongs in an LyraBadge with an icon.</summary>
     private static readonly Regex NumberEvidence = new(
         @"Count|Unread|ToString\(|Format\(|\$""|FormatSize|Percent|Version|BuildNumber|Port|Queue|Total|DisplayText|CountText|ExpiresAt|Passed|Failed|Skipped",
         RegexOptions.Compiled);
@@ -43,10 +43,10 @@ public sealed class BadgeIconRuleGuardTests
     [Fact]
     public void EveryTextBadge_CarriesAnIcon()
     {
-        var badges = BadgeSegments("OmniBadge").ToList();
-        Assert.True(badges.Count >= 150, $"Only {badges.Count} OmniBadge found; the guard is not seeing the app.");
+        var badges = BadgeSegments("LyraBadge").ToList();
+        Assert.True(badges.Count >= 150, $"Only {badges.Count} LyraBadge found; the guard is not seeing the app.");
 
-        // NumberBadge and GradeBadge are the two places that draw an icon-less OmniBadge: the badge of a text that
+        // NumberBadge and GradeBadge are the two places that draw an icon-less LyraBadge: the badge of a text that
         // carries a number, and the one-letter grade (R-107). EveryNumberBadge_HasNoIcon_AndShowsANumber and
         // TheGradeLetter_IsABadgeWithoutIcon keep them honest.
         var offenders = badges
@@ -58,7 +58,7 @@ public sealed class BadgeIconRuleGuardTests
 
         Assert.True(offenders.Count == 0,
             "A badge whose text has no number carries an icon (recette R-44 and R-59): add Icon=\"@BadgeIcon.For(tone)\" "
-            + "(or BadgeIcon.ForState / BadgeIcon.Of(OmniIconName...)), or use <NumberBadge> when the text carries a number:\n  "
+            + "(or BadgeIcon.ForState / BadgeIcon.Of(LyraIconName...)), or use <NumberBadge> when the text carries a number:\n  "
             + string.Join("\n  ", offenders));
     }
 
@@ -77,17 +77,17 @@ public sealed class BadgeIconRuleGuardTests
         var notNumbers = badges.Where(badge => !NumberEvidence.IsMatch(badge.Segment))
             .Select(badge => $"{badge.File}:{badge.Line}").ToList();
         Assert.True(notNumbers.Count == 0,
-            "A NumberBadge shows a count, a value or a version. A text without number is an OmniBadge with an icon:\n  "
+            "A NumberBadge shows a count, a value or a version. A text without number is an LyraBadge with an icon:\n  "
             + string.Join("\n  ", notNumbers));
     }
 
     /// <summary>Recette R-43 (2026-10-25): a badge takes the size of its content, everywhere; no width floor
-    /// (<c>OmniBadgeWidth.Small</c>, <c>Medium</c>, <c>Large</c>) is left on any badge.</summary>
+    /// (<c>LyraBadgeWidth.Small</c>, <c>Medium</c>, <c>Large</c>) is left on any badge.</summary>
     [Fact]
     public void NoBadge_HasAWidthFloor()
     {
         var frontRoot = Path.Combine(RepositoryScan.Root, "src", "Aetheus.Front");
-        var floor = new Regex(@"OmniBadgeWidth\.(?!Auto\b)\w+", RegexOptions.Compiled);
+        var floor = new Regex(@"LyraBadgeWidth\.(?!Auto\b)\w+", RegexOptions.Compiled);
         var offenders = RepositoryScan.Enumerate(frontRoot, "*.razor")
             .Concat(RepositoryScan.Enumerate(frontRoot, "*.cs"))
             .SelectMany(file => floor.Matches(RazorComment.Replace(File.ReadAllText(file), string.Empty))
@@ -113,7 +113,7 @@ public sealed class BadgeIconRuleGuardTests
         var component = Path.Combine(RepositoryScan.Root, "src", "Aetheus.Front", "Components", "Shared", "GradeBadge.razor");
         var text = RazorComment.Replace(File.ReadAllText(component), string.Empty);
 
-        Assert.Contains("OmniBadge", text, StringComparison.Ordinal);
+        Assert.Contains("LyraBadge", text, StringComparison.Ordinal);
         Assert.DoesNotMatch(IconMarker, text);
         Assert.DoesNotContain("NumberBadge", text, StringComparison.Ordinal);
         Assert.Contains("grade-badge--", text, StringComparison.Ordinal);

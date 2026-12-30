@@ -7,6 +7,7 @@ using Aetheus.Back.Data;
 using Aetheus.Back.Data.Entities;
 using Aetheus.Back.Services;
 using Aetheus.Shared.Components.Analysis;
+using Aetheus.Tests.Shared;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using NSubstitute;
@@ -160,7 +161,7 @@ public sealed class CveWatchRunIsolationIntegrationTests(PostgresFixture fixture
         var repository = new AnalysisRepository(context);
         var runtime = Options.Create(new AnalysisPlatformOptions());
         var service = new AnalysisService(
-            repository, new AnalysisIngestGate(runtime), new AnalysisPolicyEngine(repository), TimeProvider.System,
+            repository, new AnalysisIngestGate(runtime), new AnalysisPolicyEngine(repository), RunQualitySettingsKit.ReaderOf(context), TimeProvider.System,
             Substitute.For<IAuditService>(), new DbTransactionScope(context), Substitute.For<IEntityChangeNotifier>(),
             Substitute.For<Aetheus.Back.Components.Notifications.INotificationService>(), Substitute.For<IDependencyTrackOutbox>(),
             runtime, Options.Create(new DependencyTrackOptions()));
@@ -191,7 +192,7 @@ public sealed class CveWatchRunIsolationIntegrationTests(PostgresFixture fixture
         var repository = new AnalysisRepository(db);
         var runtime = Options.Create(new AnalysisPlatformOptions());
         var service = new AnalysisService(
-            repository, new AnalysisIngestGate(runtime), new AnalysisPolicyEngine(repository), TimeProvider.System,
+            repository, new AnalysisIngestGate(runtime), new AnalysisPolicyEngine(repository), RunQualitySettingsKit.ReaderOf(db), TimeProvider.System,
             Substitute.For<IAuditService>(), new DbTransactionScope(db), Substitute.For<IEntityChangeNotifier>(),
             Substitute.For<Aetheus.Back.Components.Notifications.INotificationService>(), Substitute.For<IDependencyTrackOutbox>(),
             runtime, Options.Create(new DependencyTrackOptions()));

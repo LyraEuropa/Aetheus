@@ -47,6 +47,22 @@ public class ServersRenderTests : BunitContext
 
     // ── Render ────────────────────────────────────────────────────────────────
 
+    // ORG25-11: the long « Système d'exploitation » header took two lines; it reads « OS » in both languages.
+    [Fact]
+    public void OperatingSystemColumn_IsHeadedOS()
+    {
+        _handler.SetJsonResponse("api/servers", TwoServers());
+        var cut = Render<ServersPage>();
+
+        var header = cut.WaitForElement("th[data-lyra-col='OsDescription']");
+
+        Assert.Contains("OS", header.TextContent, StringComparison.Ordinal);
+        Assert.DoesNotContain("OperatingSystem", header.TextContent, StringComparison.Ordinal);
+        var french = System.Xml.Linq.XDocument.Load(System.IO.Path.Combine(
+            Aetheus.Front.Tests.Architecture.RepositoryScan.Root, "src", "Aetheus.Front", "Resources", "AppStrings.fr-FR.resx"));
+        Assert.Equal("OS", french.Root!.Elements("data").Single(data => (string?)data.Attribute("name") == "OS").Element("value")!.Value);
+    }
+
     [Fact]
     public void Renders_EmptyList_ProducesMarkup()
     {

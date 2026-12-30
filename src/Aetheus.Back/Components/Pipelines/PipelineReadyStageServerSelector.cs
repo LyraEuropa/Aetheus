@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: EUPL-1.2
+using Aetheus.Back.Components.Servers;
 using Aetheus.Back.Data.Entities;
 
 namespace Aetheus.Back.Components.Pipelines;
@@ -29,7 +30,8 @@ internal sealed class PipelineReadyStageServerSelector(
     IPipelineRunnerTargetReader repo,
     IPipelineDispatchServerResolver dispatchServers,
     ILogger logger,
-    IPipelineRebootWindowPlacement? rebootPlacement = null)
+    IPipelineRebootWindowPlacement? rebootPlacement = null,
+    IServerRebootProgressReader? rebootProgress = null)
 {
     /// <summary>
     /// What one dispatch pass has already asked the database about runners, so the ready stages of the same pass
@@ -59,6 +61,10 @@ internal sealed class PipelineReadyStageServerSelector(
         /// <summary>O-31b: the run's expected duration (its pipeline included), read at most once per pass and only when a
         /// fresh choice falls on a runner that may be rebooted; without one, the planner's default duration.</summary>
         internal RunExpectedDuration Duration { get; set; } = RunExpectedDuration.Of(null);
+
+        /// <summary>D21-28: why a runner takes no new stage of the pass's run while its scheduled reboot is due or under
+        /// way (null: it may), read once per runner for this pass only.</summary>
+        internal Dictionary<int, string?> RebootWaits { get; } = [];
     }
 
     /// <summary>The runner for the stage; O-36: a runner under maintenance (system updates before its reboot) is never
@@ -79,11 +85,28 @@ internal sealed class PipelineReadyStageServerSelector(
         var resolution = await SelectAsync(
             runId, stageName, stageDef, resolvedVars, organizationId, stageHasDeploy, affinityServerId, projectId, ct, pass)
             .ConfigureAwait(false);
-        if (resolution.Server is not { } server || !await IsUnderMaintenanceAsync(server.Id, pass, ct).ConfigureAwait(false))
-            return resolution;
-        logger.LogInformation("Run {RunId} stage {StageName} waits: system updates run on {Server} before its reboot",
-            runId, stageName, server.Name);
-        return new(null, true, null, MaintenanceWait(stageName, server));
+        if (resolution.Server is not { } server) return resolution;
+        if (await IsUnderMaintenanceAsync(server.Id, pass, ct).ConfigureAwait(false))
+        {
+            logger.LogInformation("Run {RunId} stage {StageName} waits: system updates run on {Server} before its reboot",
+                runId, stageName, server.Name);
+            return new(null, true, null, MaintenanceWait(stageName, server));
+        }
+
+        if (await FindRebootWaitAsync(server.Id, runId, pass, ct).ConfigureAwait(false) is not { } rebootWait) return resolution;
+        logger.LogInformation("Run {RunId} stage {StageName} waits for the nightly reboot of {Server}: {Reason}",
+            runId, stageName, server.Name, rebootWait);
+        return new(null, true, null, $"Stage '{stageName}' {rebootWait}");
+    }
+
+    /// <summary>D21-28: the runner's reboot wait as this pass knows it, read once otherwise; null without a reader.</summary>
+    private async Task<string?> FindRebootWaitAsync(int serverId, int runId, Pass pass, CancellationToken ct)
+    {
+        if (rebootProgress is null) return null;
+        if (pass.RebootWaits.TryGetValue(serverId, out var known)) return known;
+        var wait = await rebootProgress.FindRebootWaitAsync(serverId, ct, runId).ConfigureAwait(false);
+        pass.RebootWaits[serverId] = wait;
+        return wait;
     }
 
     /// <summary>O-36: the runner's maintenance state as this pass knows it, read once otherwise.</summary>
@@ -167,8 +190,25 @@ internal sealed class PipelineReadyStageServerSelector(
         }
         var reason = stageHasDeploy
             ? dispatchServers.BuildNoDeployTargetReason(stageName, stageDef)
-            : dispatchServers.BuildNoServerReason(stageName, stageDef);
+            : PipelineDisabledRunnerReason.Append(
+                dispatchServers.BuildNoServerReason(stageName, stageDef),
+                await DisabledRunnersAsync(effectiveStage, organizationId, projectId, ct).ConfigureAwait(false));
         return new(null, false, reason);
+    }
+
+    /// <summary>The servers the stage's selector would allow were their pipeline-runner gate on, to name them in the
+    /// reason (same OS and POSIX shell needs as <see cref="CandidatesAsync"/>).</summary>
+    private async Task<IReadOnlyCollection<DisabledRunnerCandidate>> DisabledRunnersAsync(
+        PipelineStageDefinition effectiveStage, int? organizationId, int? projectId, CancellationToken ct)
+    {
+        var disabled = await repo.FindDisabledRunnerCandidatesAsync(
+            effectiveStage.Pool, effectiveStage.Environment, effectiveStage.Agent,
+            OsTypeHelper.Parse(effectiveStage.Os), organizationId, projectId, ct).ConfigureAwait(false);
+        if (disabled.Length == 0 || !PipelineStagePosixShellNeeds.RequiresHostPosixShell(effectiveStage))
+            return disabled;
+        var posix = await repo.FilterPosixShellServerIdsAsync(
+            [.. disabled.Select(server => server.ServerId)], ct).ConfigureAwait(false);
+        return [.. disabled.Where(server => posix.Contains(server.ServerId))];
     }
 
     /// <summary>

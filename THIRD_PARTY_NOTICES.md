@@ -2,23 +2,23 @@
 
 This repository uses third-party packages under their respective licenses. Package versions are centrally declared in `Directory.Packages.props`. CI enforces vulnerability scans and project SPDX headers; the redistributed-dependency license inventory is reviewed manually and is not currently protected by a fail-closed CI guard.
 
-## OmniEurope.Blazor
+## LyraEuropa.Blazor
 
-- Component: `OmniEurope.Blazor`
+- Component: `LyraEuropa.Blazor`
 - Purpose: component library for the maintained Blazor WebAssembly interface
 - License: EUPL-1.2
-- Source: nuget.org package `OmniEurope.Blazor` (version pinned in `Directory.Packages.props`)
+- Source: nuget.org package `LyraEuropa.Blazor` (version pinned in `Directory.Packages.props`)
 
-The OmniEurope.Blazor source and redistributed assets remain under EUPL-1.2.
+The LyraEuropa.Blazor source and redistributed assets remain under EUPL-1.2.
 
-## OmniEurope.Diagnostics
+## LyraEuropa.Diagnostics
 
-- Component: `OmniEurope.Diagnostics`
+- Component: `LyraEuropa.Diagnostics`
 - Purpose: in-process request duration measurement: the administration Performance page of Aetheus, and the per-route figures the `Aetheus.Telemetry` package exports
 - License: EUPL-1.2
-- Source: nuget.org package `OmniEurope.Diagnostics` (version pinned in `Directory.Packages.props`)
+- Source: nuget.org package `LyraEuropa.Diagnostics` (version pinned in `Directory.Packages.props`)
 
-The OmniEurope.Diagnostics source and redistributed assets remain under EUPL-1.2.
+The LyraEuropa.Diagnostics source and redistributed assets remain under EUPL-1.2.
 
 ## NetArchTest.Rules
 

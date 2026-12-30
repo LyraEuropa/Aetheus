@@ -27,7 +27,9 @@ public class AlertsController(
     [HttpGet]
     public async Task<ActionResult<List<AlertRuleDto>>> GetAlertRules(CancellationToken ct)
     {
-        return Ok(await alertService.GetAlertRulesAsync(ct));
+        // ORG25-1: the rules of the readable servers, and those about no server.
+        var serverIds = await authz.GetAccessibleResourceIdsAsync(User, ResourceType.Server, Permission.Read, ct);
+        return Ok(await alertService.GetAlertRulesAsync(ct, serverIds));
     }
 
     [HttpGet("{id:int}")]

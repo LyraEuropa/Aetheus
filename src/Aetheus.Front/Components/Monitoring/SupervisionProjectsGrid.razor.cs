@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: EUPL-1.2
 using System.Globalization;
-using OmniEurope.Blazor.Components;
+using LyraEuropa.Blazor.Components;
 
 namespace Aetheus.Front.Components.Monitoring;
 
@@ -20,12 +20,11 @@ public partial class SupervisionProjectsGrid
     [Parameter] public ProjectStorageReportDto? Storage { get; set; }
     [Parameter] public bool StorageFailed { get; set; }
     [Parameter] public bool IsLoading { get; set; }
-    [Parameter] public bool ShowReclaimLink { get; set; }
 
     /// <summary>The last-event column shows local time, so its range filter and sort read the same local instant.</summary>
     private static readonly Func<SupervisionRow, object?> LocalLastEventAt = row => row.LastEventAt?.ToLocalTime();
 
-    private IReadOnlyList<OmniDataGridGroup> _groups = [new(nameof(SupervisionRow.ProjectName), false)];
+    private IReadOnlyList<LyraDataGridGroup> _groups = [new(nameof(SupervisionRow.ProjectName), false)];
     // The grid reads its open rows back from the host on every render: without this, every reload of the
     // page closed the storage detail the reader had opened.
     private IReadOnlyList<object> _expandedKeys = [];
@@ -55,10 +54,10 @@ public partial class SupervisionProjectsGrid
 
     internal static string Percent(int percent) => string.Create(CultureInfo.CurrentCulture, $"{percent} %");
 
-    internal static OmniTone ShareTone(int percent) =>
-        percent >= 100 ? OmniTone.Danger : percent >= ProjectStorageDefaults.AlertPercent ? OmniTone.Warning : OmniTone.Neutral;
+    internal static LyraTone ShareTone(int percent) =>
+        percent >= 100 ? LyraTone.Danger : percent >= ProjectStorageDefaults.AlertPercent ? LyraTone.Warning : LyraTone.Neutral;
 
-    private static OmniTone StatusTone(SupervisionRow row) => row.App is null
-        ? OmniTone.Neutral
+    private static LyraTone StatusTone(SupervisionRow row) => row.App is null
+        ? LyraTone.Neutral
         : MonitoredAppsStatusGrid.HealthBadge(row.App.CurrentStatus);
 }

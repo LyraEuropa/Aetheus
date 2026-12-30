@@ -73,6 +73,17 @@ public sealed class PipelineSetupDesktopCiTests
         Assert.DoesNotContain("APPLICATION_DESKTOP_CONTROL_PROJECT", ci.Variables.Keys);
     }
 
+    /// <summary>User decision 2026-12-21: the quality re-measures the coverage from the same filter when the Linux CI sealed none,
+    /// never from the whole solution, which holds the Windows-only projects.</summary>
+    [Fact]
+    public void TheQuality_ReadsTheSolutionFilterToo()
+    {
+        var quality = Build("app-quality", DeliveryTemplateNames.Quality, Desktop);
+
+        Assert.Equal("App.Linux.slnf", quality.Variables["APPLICATION_SOLUTION_FILE"]);
+        Assert.DoesNotContain("APPLICATION_DESKTOP_PROJECT", quality.Variables.Keys);
+    }
+
     [Fact]
     public void TheWindowsCi_PublishesTheHeadAndBuildsTheSetup_AndDefaultsItsRunsToWindows()
     {

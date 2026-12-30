@@ -3,9 +3,9 @@
 
 <PageTitle>@L["Environments"] - Aetheus</PageTitle>
 
-<OmniPageHeader Title="@L["Environments"]" Subtitle="@Breadcrumb.Subtitle()">
-    <Icon><OmniIcon Name="@MaterialIconMap.Resolve("layers")" /></Icon><ActionsContent><Microsoft.AspNetCore.Components.Sections.SectionOutlet SectionName="@PageHeaderActions.SectionName" /></ActionsContent>
-</OmniPageHeader>
+<LyraPageHeader Title="@L["Environments"]" Subtitle="@Breadcrumb.Subtitle()">
+    <Icon><LyraIcon Name="@MaterialIconMap.Resolve("layers")" /></Icon><ActionsContent><Microsoft.AspNetCore.Components.Sections.SectionOutlet SectionName="@PageHeaderActions.SectionName" /></ActionsContent>
+</LyraPageHeader>
 
 @* 0-a: the global environments list is the shared EnvironmentsList with no scope filter. *@
 <EnvironmentsList />

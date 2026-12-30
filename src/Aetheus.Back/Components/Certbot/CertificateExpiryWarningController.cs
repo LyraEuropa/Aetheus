@@ -9,6 +9,7 @@ namespace Aetheus.Back.Components.Certbot;
 [ApiController]
 [Route("api/certbot/expiry-warning")]
 [Authorize]
+[NotOrganizationScoped("The number of days of the platform setting, not a certificate.")]
 public class CertificateExpiryWarningController(ICertificateExpiryAlertService service) : ControllerBase
 {
     [HttpGet]

@@ -328,7 +328,9 @@ function Invoke-RehearsalWizard([hashtable]$State, [hashtable]$Limits) {
     [xml]$trx = Get-Content -LiteralPath (Join-Path $wizardDir "e2e.trx") -Raw
     if ([int]$trx.TestRun.ResultSummary.Counters.passed -ne 1) { throw "The setup wizard test was not executed (evidence: $wizardDir)." }
 
-    $pipelines = @((Invoke-RehearsalApi $State Get "/api/pipelines?projectId=$($State.ProjectId)&page=1&pageSize=100").items)
+    # The list of a project also holds the pipelines of its environments and servers, which may carry the same name.
+    $pipelines = @((Invoke-RehearsalApi $State Get "/api/pipelines?projectId=$($State.ProjectId)&page=1&pageSize=100").items |
+            Where-Object { $_.projectId -eq $State.ProjectId })
     $State.Pipelines = @{}
     foreach ($suffix in @("candidate", "nightly", "deploy-prod", "release-fast")) {
         $pipeline = $pipelines | Where-Object { $_.name -eq "$($State.Prefix)-$suffix" } | Select-Object -First 1

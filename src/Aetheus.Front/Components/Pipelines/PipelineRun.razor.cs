@@ -16,7 +16,7 @@ public partial class PipelineRun : IAsyncDisposable
     [Inject] private ILogger<PipelineRun> Logger { get; set; } = default!;
     [Inject] private NotifyHelper Toast { get; set; } = default!;
     [Inject] private PendingApprovalsService PendingApprovals { get; set; } = default!;
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private ProjectNavContextService ProjectNav { get; set; } = default!;
     [Inject] private BreadcrumbService Breadcrumb { get; set; } = default!;
     [Inject] private IJSRuntime Js { get; set; } = default!;
@@ -24,8 +24,8 @@ public partial class PipelineRun : IAsyncDisposable
     [SupplyParameterFromQuery] public int? ProjectId { get; set; }
     [SupplyParameterFromQuery] public int? ServerId { get; set; }
     /// <summary>Narrowest an overview tile may be (recette R-15): the grid shows four tiles per row while each stays at
-    /// least this wide, and three, two or one when the area, sidebar included, leaves less. A CSS length, OE's
-    /// <c>OmniTileGrid.MinColumnWidth</c>.</summary>
+    /// least this wide, and three, two or one when the area, sidebar included, leaves less. A CSS length, LE's
+    /// <c>LyraTileGrid.MinColumnWidth</c>.</summary>
     internal const string RunTileMinColumnWidth = "14rem";
 
     private int? EffectiveProjectId => _run?.ProjectId ?? ProjectId;
@@ -549,7 +549,7 @@ public partial class PipelineRun : IAsyncDisposable
     }
 
     /// <summary>The address that opens the tab <paramref name="slug"/> of this run, for the overview tiles
-    /// that are links (<c>OmniCard.Href</c>); null when the run has no such tab, so the tile stays plain.</summary>
+    /// that are links (<c>LyraCard.Href</c>); null when the run has no such tab, so the tile stays plain.</summary>
     private string? TabHref(string slug)
     {
         var idx = TabSlugs().IndexOf(slug);

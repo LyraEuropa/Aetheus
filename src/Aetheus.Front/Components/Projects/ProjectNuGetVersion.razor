@@ -1,0 +1,16 @@
+@* SPDX-License-Identifier: EUPL-1.2 *@
+@* VER-27: the version of a library project, the latest stable one read on nuget.org, never the number of a release built on
+   the platform. It says where it comes from (the tag, and the tooltip with the package and the day it was read), and says
+   "Version unknown" with the reason when none is known. Compact (the dashboard table): the version alone, nothing when none. *@
+@if (Package.Version is { } version)
+{
+    <span class="lyra-u-text-muted project-version-value" data-testid="project-nuget-version" title="@(Compact ? null : Hint)">@(Labeled ? ProjectDeployedVersionText.For(L, version) : version)</span>
+    @if (!Compact)
+    {
+        <LyraBadge Icon="@(BadgeIcon.Of(LyraIconName.Package))" Fill="LyraFill.Tonal" Tone="LyraTone.Neutral" Class="project-version-tag" data-testid="project-nuget-tag" title="@Hint">NuGet</LyraBadge>
+    }
+}
+else if (!Compact)
+{
+    <span class="lyra-u-text-muted project-version-value" data-testid="project-nuget-version" title="@Hint">@ProjectDeployedVersionText.For(L, null)</span>
+}

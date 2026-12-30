@@ -64,7 +64,7 @@ public class UsersDeepTests : BunitContext
         cut.WaitForState(() => !cut.Markup.Contains("rz-progressbar-circular"));
 
         // R-9: creating a user goes to its own page, no dialog opens.
-        var dialog = Services.GetRequiredService<OmniDialogService>();
+        var dialog = Services.GetRequiredService<LyraDialogService>();
         Type? openedDialog = null;
         dialog.OnOpen += (_, type, _, _) => openedDialog = type;
 
@@ -76,14 +76,14 @@ public class UsersDeepTests : BunitContext
     }
 
     [Theory]
-    [InlineData("Admin", OmniTone.Danger)]
-    [InlineData("Contributor", OmniTone.Accent)]
-    [InlineData("Reader", OmniTone.Accent)]
-    [InlineData("Custom", OmniTone.Neutral)]
-    public void GetRoleBadgeStyle_ReturnsExpected(string role, OmniTone expected)
+    [InlineData("Admin", LyraTone.Danger)]
+    [InlineData("Contributor", LyraTone.Accent)]
+    [InlineData("Reader", LyraTone.Accent)]
+    [InlineData("Custom", LyraTone.Neutral)]
+    public void GetRoleBadgeStyle_ReturnsExpected(string role, LyraTone expected)
     {
         var method = typeof(UsersPage).GetMethod("GetRoleBadgeStyle", BindingFlags.NonPublic | BindingFlags.Static)!;
-        var result = (OmniTone)method.Invoke(null, [role])!;
+        var result = (LyraTone)method.Invoke(null, [role])!;
         Assert.Equal(expected, result);
     }
 

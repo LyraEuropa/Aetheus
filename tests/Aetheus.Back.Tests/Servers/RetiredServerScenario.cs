@@ -167,7 +167,7 @@ internal sealed class RetiredServerScenario
     public async Task<ServerRegistrationResponse?> EnrollAsync(ServerRegistrationRequest request)
     {
         await using var db = NewContext();
-        return await Enrollment(db).RegisterServerAsync(request, Ct);
+        return (await Enrollment(db).RegisterServerAsync(request, Ct)).Response;
     }
 
     public async Task<Server> LoadIncludingRetiredAsync(int id)

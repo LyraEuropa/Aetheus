@@ -11,10 +11,11 @@ public partial class PipelineTemplates : IAsyncDisposable
     [Inject] private BusyVeil Veil { get; set; } = default!;
     [Inject] private TimeProvider Clock { get; set; } = default!;
     [Inject] private ApiClient Api { get; set; } = default!;
+    [Inject] private ActiveOrganizationService Organizations { get; set; } = default!;
     [Inject] private NavigationManager Nav { get; set; } = default!;
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
     [Inject] private BreadcrumbService Breadcrumb { get; set; } = default!;
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private NotifyHelper Toast { get; set; } = default!;
     [Inject] private IJSRuntime Js { get; set; } = default!;
     [Inject] private PermissionService Permissions { get; set; } = default!;
@@ -31,6 +32,9 @@ public partial class PipelineTemplates : IAsyncDisposable
     private static readonly IReadOnlyList<string> YamlContentTypes =
         ["application/x-yaml", "application/yaml", "text/yaml", "text/x-yaml", "text/plain"];
     private bool _showImporter;
+    // ORG25-2: the organization the imported template goes to.
+    private int? _importOrganizationId;
+    private bool _importOrganizationMissing;
     private bool _canWrite;
     private HubConnection? _hubConnection;
 
@@ -124,7 +128,7 @@ public partial class PipelineTemplates : IAsyncDisposable
     private async Task DeleteTemplateAsync(PipelineTemplateSummaryDto template)
     {
         var confirmed = await Dialog.Confirm(string.Format(L["DeleteConfirm"], template.Name), L["Delete"],
-            new OmniConfirmOptions { Destructive = true, OkButtonText = L["Delete"], CancelButtonText = L["GoBack"] });
+            new LyraConfirmOptions { Destructive = true, OkButtonText = L["Delete"], CancelButtonText = L["GoBack"] });
         if (confirmed != true) return;
         await Veil.RunAsync(async () =>
         {
@@ -153,11 +157,14 @@ public partial class PipelineTemplates : IAsyncDisposable
 
     private async Task OnFileSelectedAsync(IReadOnlyList<IBrowserFile> files)
     {
+        _importOrganizationMissing = Organizations.MustBeNamed(_importOrganizationId);
+        if (_importOrganizationMissing) return;
         var file = files.Single();
         if (file.Size == 0 || file.Size > 1_048_576) return;
         using var stream = new MemoryStream();
         await file.OpenReadStream(1_048_576).CopyToAsync(stream);
-        var result = await Api.PipelineTemplates.ImportPipelineTemplateAsync(stream.ToArray(), file.Name);
+        var result = await Api.PipelineTemplates.ImportPipelineTemplateAsync(
+            stream.ToArray(), file.Name, organizationId: _importOrganizationId);
         if (result is null) return;
         _showImporter = false;
         Toast.Success("Imported");

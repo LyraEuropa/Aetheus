@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: EUPL-1.2
 using System.Reflection;
 using Bunit;
-using OmniEurope.Blazor.Components;
+using LyraEuropa.Blazor.Components;
 
 namespace Aetheus.Front.Tests.Pages;
 
@@ -149,14 +149,14 @@ public class VaultEditTests : BunitContext
     }
 
     [Theory]
-    [InlineData(-1, OmniTone.Danger)]
-    [InlineData(7, OmniTone.Warning)]
-    [InlineData(30, OmniTone.Neutral)]
-    public void GetExpiryBadge_ReturnsExpected(int daysFromNow, OmniTone expected)
+    [InlineData(-1, LyraTone.Danger)]
+    [InlineData(7, LyraTone.Warning)]
+    [InlineData(30, LyraTone.Neutral)]
+    public void GetExpiryBadge_ReturnsExpected(int daysFromNow, LyraTone expected)
     {
         var method = typeof(VaultEdit).GetMethod("GetExpiryBadge", BindingFlags.NonPublic | BindingFlags.Static);
         Assert.NotNull(method);
-        var result = (OmniTone)method.Invoke(null, [DateTime.UtcNow.AddDays(daysFromNow), TimeProvider.System])!;
+        var result = (LyraTone)method.Invoke(null, [DateTime.UtcNow.AddDays(daysFromNow), TimeProvider.System])!;
         Assert.Equal(expected, result);
     }
 
@@ -202,8 +202,8 @@ public class VaultEditTests : BunitContext
 
         // Only existing vaults expose Delete in the tools menu. Open the menu before locating the
         // localized action and delete icon.
-        cut.Find(".omni-overflow-menu__trigger").Click();
-        Assert.Contains(cut.FindAll(".omni-menu__item"), item => item.TextContent.Contains("Delete"));
+        cut.Find(".lyra-overflow-menu__trigger").Click();
+        Assert.Contains(cut.FindAll(".lyra-menu__item"), item => item.TextContent.Contains("Delete"));
     }
 
     private void SetupExistingVault(int id = 1)
@@ -230,6 +230,7 @@ public class VaultEditTests : BunitContext
         var model = typeof(VaultEdit).GetNestedType("VaultModel", BindingFlags.NonPublic)!;
         var inst = typeof(VaultEdit).GetField("_model", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(cut.Instance)!;
         model.GetProperty("Name")!.SetValue(inst, "New Vault");
+        await cut.ChooseOwningProjectAsync();
         var method = typeof(VaultEdit).GetMethod("OnSubmit", BindingFlags.NonPublic | BindingFlags.Instance)!;
         await cut.InvokeAsync(async () => await (Task)method.Invoke(cut.Instance, [])!);
 

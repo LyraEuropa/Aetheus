@@ -125,7 +125,7 @@ public class GitRepositoriesCoverageTests : BunitContext
         typeof(GitRepositories).GetField("_projectFilter", Priv)!.SetValue(cut.Instance, (int?)null);
 
         // With no filter, ShowCreateDialog must return BEFORE the dialog + post-dialog reload, so the
-        // api/git/repos GET count stays unchanged. (Reaching the real OmniDialogService.OpenAsync would leave
+        // api/git/repos GET count stays unchanged. (Reaching the real LyraDialogService.OpenAsync would leave
         // the awaited Task unresolved and hang this test - so completing without a reload proves the early
         // return, not a tautology.)
         var reposLoadsBefore = _handler.Requests.Count(r => r.Method == "GET" && r.Url.Contains("api/git/repos"));

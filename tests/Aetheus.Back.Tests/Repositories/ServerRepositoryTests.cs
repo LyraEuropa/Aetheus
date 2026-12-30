@@ -3,6 +3,7 @@ using Aetheus.Back.Components.Servers;
 using Aetheus.Back.Data;
 using Aetheus.Back.Data.Entities;
 using Aetheus.Back.Exceptions;
+using Aetheus.Back.Services;
 using Microsoft.EntityFrameworkCore;
 using TaskExecutionStatus = Aetheus.Shared.Components.Tasks.TaskExecutionStatus;
 
@@ -418,6 +419,8 @@ public class ServerRepositoryTests : IDisposable
         Assert.Equal(3, items.Count);
     }
 
+    private static readonly TaskLogReader s_plainReader = new(SeesContainerEnvironment: false, CanWrite: false, CanAdmin: false);
+
     [Fact]
     public async Task GetLogsPagedAsync_ReturnsPaged()
     {
@@ -431,7 +434,7 @@ public class ServerRepositoryTests : IDisposable
             _db.TaskLogs.Add(new TaskLog { TaskId = task.Id, Message = $"log{i}", Timestamp = DateTime.UtcNow.AddMinutes(-i) });
         await _db.SaveChangesAsync(cancellationToken: TestContext.Current.CancellationToken);
 
-        var (items, total) = await _repo.GetLogsPagedAsync(s.Id, 1, 3, ct: TestContext.Current.CancellationToken);
+        var (items, total) = await _repo.GetLogsPagedAsync(s.Id, s_plainReader, 1, 3, ct: TestContext.Current.CancellationToken);
         Assert.Equal(5, total);
         Assert.Equal(3, items.Count);
     }
@@ -451,7 +454,7 @@ public class ServerRepositoryTests : IDisposable
             new TaskLog { TaskId = task.Id, Message = "build succeeded", Timestamp = DateTime.UtcNow });
         await _db.SaveChangesAsync(cancellationToken: TestContext.Current.CancellationToken);
 
-        var (items, total) = await _repo.GetLogsPagedAsync(s.Id, 1, 10, ct: TestContext.Current.CancellationToken);
+        var (items, total) = await _repo.GetLogsPagedAsync(s.Id, s_plainReader, 1, 10, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(2, total);
         Assert.DoesNotContain(items, log => log.Message.StartsWith("##aetheus[", StringComparison.Ordinal));
@@ -488,7 +491,7 @@ public class ServerRepositoryTests : IDisposable
         ];
 
         var (items, total) = await _repo.GetLogsPagedAsync(
-            s.Id, 1, 10, filters, [new GridSort { Field = "Message", Descending = false }], TestContext.Current.CancellationToken);
+            s.Id, s_plainReader, 1, 10, filters, [new GridSort { Field = "Message", Descending = false }], TestContext.Current.CancellationToken);
 
         Assert.Equal(2, total);
         Assert.Equal(["error a", "warning"], items.Select(log => log.Message));
@@ -501,7 +504,7 @@ public class ServerRepositoryTests : IDisposable
         await _db.SaveChangesAsync(cancellationToken: TestContext.Current.CancellationToken);
 
         await Assert.ThrowsAsync<BadRequestException>(() => _repo.GetLogsPagedAsync(
-            s.Id, 1, 10, [new GridFilter { Field = "OriginalMessage", Operator = GridFilterOperator.Contains, Value = "x" }],
+            s.Id, s_plainReader, 1, 10, [new GridFilter { Field = "OriginalMessage", Operator = GridFilterOperator.Contains, Value = "x" }],
             ct: TestContext.Current.CancellationToken));
     }
 

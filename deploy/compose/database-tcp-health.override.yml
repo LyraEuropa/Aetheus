@@ -1,0 +1,7 @@
+# Layered by aetheus-demo.yaml over the Compose files of the PUBLIC tree, whose healthcheck may still be older.
+# PostgreSQL's first initialisation runs a temporary server that listens on the socket only: pg_isready must go through
+# TCP, or the database is declared healthy before it exists (DB-27, run 6244). Same check as remote-bluegreen.compose.yml.
+services:
+  database:
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U ${DB_USER} -d ${DB_NAME:-aetheus}"]

@@ -2,8 +2,8 @@
 using Aetheus.Front.Components.Releases;
 using Aetheus.Front.Tests.TestDoubles;
 using Bunit;
+using LyraEuropa.Blazor.Components;
 using Microsoft.Extensions.DependencyInjection;
-using OmniEurope.Blazor.Components;
 
 namespace Aetheus.Front.Tests.Pages.Releases;
 
@@ -28,10 +28,13 @@ public sealed class ReleaseDetailRollbackTests : BunitContext
             DetectedAt = new DateTime(2026, 6, 1, 0, 0, 0, DateTimeKind.Utc),
         });
         _handler.SetJsonResponse("api/releases/7/rollback-preview", new ReleaseRollbackPreviewDto { CanRollback = true, TargetVersion = "v2.2.0" });
-        _handler.SetPaginatedJsonResponse("api/pipelines", new[] { new PipelineDto { Id = 3, Name = "deploy" } });
+        _handler.SetProjectPipelines(1,
+            new PipelineDto { Id = 3, Name = "deploy", ProjectId = 1 },
+            new PipelineDto { Id = 8, Name = "deploy", EnvironmentId = 4 },
+            new PipelineDto { Id = 9, Name = "deploy", ProjectServerId = 5 });
     }
 
-    private ImmediateDialogService Dialog => (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+    private ImmediateDialogService Dialog => (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
 
     private async Task<IRenderedComponent<ReleaseDetail>> ClickRollbackAsync()
     {
@@ -54,7 +57,18 @@ public sealed class ReleaseDetailRollbackTests : BunitContext
         Assert.Contains(_handler.RequestDetails, request => request.Method == "POST"
             && request.Url.Contains("api/releases/7/rollback", StringComparison.Ordinal)
             && request.Body!.Contains("\"pipelineId\":3", StringComparison.Ordinal));
-        Assert.Contains(Services.GetRequiredService<OmniOverlayService>().Toasts(), toast => toast.Severity == OmniSeverity.Success);
+        Assert.Contains(Services.GetRequiredService<LyraOverlayService>().Toasts(), toast => toast.Severity == LyraSeverity.Success);
+    }
+
+    /// <summary>DET-30: the server refuses (400) a pipeline of an environment or of a server.</summary>
+    [Fact]
+    public async Task TheDialog_OffersOnlyThePipelinesOfTheProject()
+    {
+        Dialog.OpenResult = null;
+
+        await ClickRollbackAsync();
+
+        Assert.Equal([3], Assert.IsAssignableFrom<IEnumerable<PipelineDto>>(Dialog.LastParameters!["Pipelines"]).Select(pipeline => pipeline.Id));
     }
 
     [Fact]

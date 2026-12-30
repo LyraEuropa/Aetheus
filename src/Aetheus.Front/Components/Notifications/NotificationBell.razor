@@ -1,18 +1,18 @@
 @* SPDX-License-Identifier: EUPL-1.2 *@
-@* The bell shares UserNotificationsFeed.UnreadCount with the menu and inbox. OmniPopover closes on
+@* The bell shares UserNotificationsFeed.UnreadCount with the menu and inbox. LyraPopover closes on
    outside clicks or Escape without intercepting the page pointer. *@
 
-<div class="task-tracker-container omni-task-tracker notification-bell">
+<div class="task-tracker-container lyra-task-tracker notification-bell">
     @* The bell uses the user-approved success colour to distinguish it from tasks.
        ButtonRoleColourGuardTests records this STD-BTN exception. *@
-    <OmniPopover Id="notification-bell" Class="header-popover"
+    <LyraPopover Id="notification-bell" Class="header-popover"
                  Open="@_popoverOpen" OpenChanged="OnOpenChangedAsync"
-                 TriggerVariant="OmniButtonVariant.Success"
+                 TriggerVariant="LyraButtonVariant.Success"
                  TriggerClass="@(Feed.UnreadCount > 0 ? "header-action-btn task-tracker-btn task-tracker-btn-wide notification-bell-btn" : "header-action-btn task-tracker-btn notification-bell-btn")"
                  TriggerTitle="@string.Format(L["NotificationBellTooltip"], Feed.UnreadCount)"
                  Label="@string.Format(L["NotificationBellTooltip"], Feed.UnreadCount)"
                  PopupLabel="@L["MyNotifications"]">
-        <TriggerIcon><OmniIcon Name="OmniIconName.Bell" Class="header-icon" /></TriggerIcon>
+        <TriggerIcon><LyraIcon Name="LyraIconName.Bell" Class="header-icon" /></TriggerIcon>
         <TriggerContent>
             @if (Feed.UnreadCount > 0)
             {
@@ -22,37 +22,37 @@
         <ChildContent>
             <div class="task-tracker-popover">
                 <div class="task-tracker-header">
-                    <OmniHeading Level="OmniHeadingLevel.H5">@L["MyNotifications"]</OmniHeading>
+                    <LyraHeading Level="LyraHeadingLevel.H5">@L["MyNotifications"]</LyraHeading>
                     @if (Feed.UnreadCount > 0)
                     {
-                        <NumberBadge Fill="OmniFill.Solid" Tone="OmniTone.Success">@string.Format(L["NotificationUnreadCount"], Feed.UnreadCount)</NumberBadge>
+                        <NumberBadge Fill="LyraFill.Solid" Tone="LyraTone.Success">@string.Format(L["NotificationUnreadCount"], Feed.UnreadCount)</NumberBadge>
                     }
                 </div>
                 @* The recipients of a project event are the project's followers; a user who
                    follows nothing receives nothing, and is told so with the way out. *@
                 @if (_followsNothing)
                 {
-                    <OmniEmptyState Class="notification-bell-no-subscription" Title="@L["NotificationSubscriptionsEmpty"]"
+                    <LyraEmptyState Class="notification-bell-no-subscription" Title="@L["NotificationSubscriptionsEmpty"]"
                                     Description="@L["NotificationNoSubscriptionHint"]">
-                        <Icon><OmniIcon Name="OmniIconName.BellSlash" /></Icon>
+                        <Icon><LyraIcon Name="LyraIconName.BellSlash" /></Icon>
                         <ActionsContent>
-                            <OmniButton Variant="OmniButtonVariant.Primary" OnClick="FollowAllAsync" Busy="@_followingAll"
+                            <LyraButton Variant="LyraButtonVariant.Primary" OnClick="FollowAllAsync" Busy="@_followingAll"
                                         Class="notification-bell-follow-all" title="@L["NotificationFollowAllProjects"]">
-                                <Icon><OmniIcon Name="OmniIconName.Bell" /></Icon><ChildContent><span>@L["NotificationFollowAll"]</span></ChildContent>
-                            </OmniButton>
+                                <Icon><LyraIcon Name="LyraIconName.Bell" /></Icon><ChildContent><span>@L["NotificationFollowAll"]</span></ChildContent>
+                            </LyraButton>
                             @* Settings is a link beside the one action (user decision, 2026-10-17). *@
-                            <OmniLink Href="/settings?tab=notifications" OnClick="@ClosePopover"
-                                      Class="notification-bell-preferences">@L["Settings"]</OmniLink>
+                            <LyraLink Href="/settings?tab=notifications" OnClick="@ClosePopover"
+                                      Class="notification-bell-preferences">@L["Settings"]</LyraLink>
                         </ActionsContent>
-                    </OmniEmptyState>
+                    </LyraEmptyState>
                 }
                 <div class="task-tracker-list">
                     @* The hint above already says why the list is empty. *@
                     @if (Feed.Latest.Count == 0 && !_followsNothing)
                     {
                         <div class="task-tracker-empty">
-                            <OmniIcon Name="OmniIconName.Tray" Class="task-tracker-empty-icon" />
-                            <OmniText Tone="OmniTextTone.Muted">@L["NotificationsEmpty"]</OmniText>
+                            <LyraIcon Name="LyraIconName.Tray" Class="task-tracker-empty-icon" />
+                            <LyraText Tone="LyraTextTone.Muted">@L["NotificationsEmpty"]</LyraText>
                         </div>
                     }
                     else
@@ -63,15 +63,15 @@
                                bold instead of carrying a read or status icon. *@
                             <a href="/notifications" class="@(delivery.ReadAt is null ? "task-tracker-row notification-bell-row notification-bell-row--unread" : "task-tracker-row notification-bell-row")"
                                @onclick="@(() => _popoverOpen = false)">
-                                <OmniIcon Name="@NotificationLabels.EventIcon(delivery.EventType)" Class="notification-event-icon" />
+                                <LyraIcon Name="@NotificationLabels.EventIcon(delivery.EventType)" Class="notification-event-icon" />
                                 <div class="task-tracker-row-body">
                                     <div class="notification-bell-row-head">
                                         <div class="task-tracker-row-name">@NotificationLabels.EventLabel(L, delivery.EventType)</div>
                                         @* The severity, from the backend; an event without one shows no badge. *@
                                         @if (delivery.Severity is { } severity)
                                         {
-                                            <OmniBadge Size="OmniControlSize.Small" Icon="@(BadgeIcon.ForState(NotificationLabels.SeverityTone(severity)))" Fill="OmniFill.Solid" Tone="@NotificationLabels.SeverityTone(severity)"
-                                                       Class="notification-severity-badge">@NotificationLabels.SeverityLabel(L, severity)</OmniBadge>
+                                            <LyraBadge Size="LyraControlSize.Small" Icon="@(BadgeIcon.ForState(NotificationLabels.SeverityTone(severity)))" Fill="LyraFill.Solid" Tone="@NotificationLabels.SeverityTone(severity)"
+                                                       Class="notification-severity-badge">@NotificationLabels.SeverityLabel(L, severity)</LyraBadge>
                                         }
                                     </div>
                                     <div class="task-tracker-row-meta">
@@ -86,14 +86,14 @@
                 <div class="task-tracker-footer notification-bell-footer">
                     @if (Feed.UnreadCount > 0)
                     {
-                        <OmniButton Variant="OmniButtonVariant.Secondary" OnClick="MarkAllReadAsync" Busy="@_busy" Class="@(_busy ? "notification-bell-mark-all btn-busy" : "notification-bell-mark-all")">
-                            <Icon><OmniIcon Name="OmniIconName.CheckCircle" /></Icon><ChildContent><span>@L["NotificationsMarkAllRead"]</span></ChildContent>
-                        </OmniButton>
+                        <LyraButton Variant="LyraButtonVariant.Secondary" OnClick="MarkAllReadAsync" Busy="@_busy" Class="@(_busy ? "notification-bell-mark-all btn-busy" : "notification-bell-mark-all")">
+                            <Icon><LyraIcon Name="LyraIconName.CheckCircle" /></Icon><ChildContent><span>@L["NotificationsMarkAllRead"]</span></ChildContent>
+                        </LyraButton>
                     }
                     @* "Mark all read" is the footer's action, "See all" a link (user decision, 2026-10-17). *@
-                    <OmniLink Href="/notifications" OnClick="@ClosePopover" Class="task-tracker-see-all">@L["SeeAll"]</OmniLink>
+                    <LyraLink Href="/notifications" OnClick="@ClosePopover" Class="task-tracker-see-all">@L["SeeAll"]</LyraLink>
                 </div>
             </div>
         </ChildContent>
-    </OmniPopover>
+    </LyraPopover>
 </div>

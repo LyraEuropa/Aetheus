@@ -6,14 +6,14 @@
 @if (Checks.Count > 0)
 {
     @* R1-33: folded by default, one click opens the whole record. *@
-    <OmniFieldset Collapsible="true" Expanded="false" data-testid="preflight-record">
-        <Legend><OmniIcon Name="OmniIconName.ListChecks" Class="run-tile-icon" /> @L["PreflightRecordTitle"]</Legend>
+    <LyraFieldset Collapsible="true" Expanded="false" data-testid="preflight-record">
+        <Legend><LyraIcon Name="LyraIconName.ListChecks" Class="run-tile-icon" /> @L["PreflightRecordTitle"]</Legend>
         <ChildContent>
             @foreach (var check in Checks)
             {
                 <div class="run-preflight-check">
-                    <OmniIcon Name="@MaterialIconMap.Resolve(check.Satisfied ? "check_circle" : "cancel")" Class="@(check.Satisfied ? "run-preflight-ok" : "run-preflight-ko")" />
-                    <OmniBadge Icon="@(BadgeIcon.For(OmniTone.Neutral))" Fill="OmniFill.Solid" Tone="OmniTone.Neutral">@KindText(check.Kind)</OmniBadge>
+                    <LyraIcon Name="@MaterialIconMap.Resolve(check.Satisfied ? "check_circle" : "cancel")" Class="@(check.Satisfied ? "run-preflight-ok" : "run-preflight-ko")" />
+                    <LyraBadge Icon="@(BadgeIcon.For(LyraTone.Neutral))" Fill="LyraFill.Solid" Tone="LyraTone.Neutral">@KindText(check.Kind)</LyraBadge>
                     <span class="run-preflight-subject">@LaunchProblemText.DescribeStored(check.Subject, L)</span>
                     @if (check.Detail is { Length: > 0 } detail)
                     {
@@ -22,5 +22,5 @@
                 </div>
             }
         </ChildContent>
-    </OmniFieldset>
+    </LyraFieldset>
 }

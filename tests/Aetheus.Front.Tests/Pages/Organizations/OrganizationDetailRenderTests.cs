@@ -29,7 +29,8 @@ public class OrganizationDetailRenderTests : BunitContext
                     Role: OrganizationRole.Owner, CreatedAt: DateTime.UtcNow)
             ],
             Projects: [new OrganizationProjectDto(Id: 1, Name: "ProjectA", Status: ProjectStatus.Active)]
-        ));
+        )
+        { ChangeableLevels = Enum.GetValues<OrganizationRole>() });
         _handler.SetJsonResponse("api/users", new PaginatedResult<UserDto>
         {
             Items = [new UserDto { Id = 2, Username = "alice" }],

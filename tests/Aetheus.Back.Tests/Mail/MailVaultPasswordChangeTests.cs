@@ -19,7 +19,7 @@ namespace Aetheus.Back.Tests;
 /// (never deleted), an absent key is created; a refused change leaves the vault untouched.</summary>
 public sealed class MailVaultPasswordChangeServiceTests
 {
-    private const string Address = "wordmorrow@sonytumen.com";
+    private const string Address = "wordmorrow@example.org";
 
     private readonly IMailService _mail = Substitute.For<IMailService>();
     private readonly IVaultService _vaults = Substitute.For<IVaultService>();

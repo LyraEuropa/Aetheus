@@ -18,7 +18,11 @@ Immutable action logging with hash-chain integrity: every mutating operation acr
 - `AuditController` -- thin controller, Admin-only
 - `IAuditService` / `AuditService` -- log recording, paginated queries, filtering
 - `IAuditChainService` / `AuditChainService` -- SHA-256 hash-chain verification
-- `IAuditRepository` / `AuditRepository` -- EF data access
+- `IAuditRepository` / `AuditRepository` -- EF data access, and the lock of the chain (ADR-029)
+
+## Writing an entry
+
+One writer at a time, across instances: the `aetheus:audit-chain` PostgreSQL lock is taken before the last hash is read and released by the end of the transaction. Inside a `DbTransactionScope` transaction, `LogAsync` keeps the entry and writes it just before the commit; a rollback drops it. Without a transaction, the entry gets its own at once.
 
 ## Cross-Module Dependencies
 

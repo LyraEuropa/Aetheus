@@ -2,13 +2,13 @@
   "version": 2,
   "dependencies": {
     "net11.0": {
-      "OmniEurope.Diagnostics": {
+      "LyraEuropa.Diagnostics": {
         "type": "Direct",
-        "requested": "[1.2.1, )",
-        "resolved": "1.2.1",
-        "contentHash": "Vj5W8X14ekTipiGe7t7AQkGIjVdl+9T1uEIC39WIuxTeaaBmnGpAlhNew0CKuD1m0N3v7AkNTkeJXkIyrvvP0Q==",
+        "requested": "[1.0.0, )",
+        "resolved": "1.0.0",
+        "contentHash": "LdEiaCC1QUBmxKVyCESdsdBYEe7CryUhoxvaULkIEoR7oTipbbUGxW8BiLHqS3Zt1tT/gvb5JjSzQDkVu5prZw==",
         "dependencies": {
-          "OmniEurope.Diagnostics.Core": "1.2.1"
+          "LyraEuropa.Diagnostics.Core": "1.0.0"
         }
       },
       "OpenTelemetry": {
@@ -65,10 +65,10 @@
           "OpenTelemetry.Api": "[1.21.0, 2.0.0)"
         }
       },
-      "OmniEurope.Diagnostics.Core": {
+      "LyraEuropa.Diagnostics.Core": {
         "type": "Transitive",
-        "resolved": "1.2.1",
-        "contentHash": "gtKe7BOIrsEQeA/vXNRseipfMZVq4JcRCTehCnPmD8VE27cfNn8Le0ba/ya6jFkbP1Sl5o6+RZhLLGfO5+qwWQ=="
+        "resolved": "1.0.0",
+        "contentHash": "vPN6oOi0hXwxChV5tO0FBwP+SJqoq4ePh8gvU5iSWzKD5lazCSP3hZ3EzezKSaRmHwxnQYJOMKwjOO2cCo+zcA=="
       },
       "OpenTelemetry.Api": {
         "type": "Transitive",

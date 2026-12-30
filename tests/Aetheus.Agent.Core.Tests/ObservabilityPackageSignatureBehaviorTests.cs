@@ -2,6 +2,7 @@
 using System.Diagnostics;
 using System.IO.Compression;
 using System.Security.Cryptography;
+using System.Xml.Linq;
 
 namespace Aetheus.Agent.Core.Tests;
 
@@ -191,6 +192,27 @@ public sealed class ObservabilityPackageSignatureBehaviorTests
         Assert.Contains("<PackageReference Include=\"Aetheus.Telemetry\" Version=\"1.2.0\" />", consumer, StringComparison.Ordinal);
     }
 
+    // D23-7c: without a mapping NuGet asks every source for every id, so the registry received a request for each
+    // public dependency and answered 429.
+    [Fact]
+    public async Task PublicationHarness_AsksTheRegistryForAetheusPackagesOnly()
+    {
+        await using var fixture = await SignatureFixture.CreateAsync();
+        var result = await fixture.RunPublicationAsync("accepted-self-signed-author");
+
+        Assert.True(result.ExitCode == 0, $"stdout={result.StandardOutput}{Environment.NewLine}stderr={result.StandardError}");
+        var configuration = XDocument.Parse(
+            await File.ReadAllTextAsync(fixture.RestoredConfiguration, TestContext.Current.CancellationToken));
+        var mapping = configuration.Descendants("packageSourceMapping").Elements("packageSource").ToDictionary(
+            source => source.Attribute("key")!.Value,
+            source => source.Elements("package").Select(package => package.Attribute("pattern")!.Value).ToArray());
+        Assert.Equal(["Aetheus.*"], mapping["aetheus"]);
+        Assert.Equal(["*"], mapping["nuget.org"]);
+        Assert.Equal(
+            configuration.Descendants("packageSources").Elements("add").Select(source => source.Attribute("key")!.Value).Order(),
+            mapping.Keys.Order());
+    }
+
     [Fact]
     public async Task PublicationHarness_RefusesAnSdkThatCannotTargetNet11_BeforeAnyRegistryCall()
     {
@@ -307,12 +329,16 @@ public sealed class ObservabilityPackageSignatureBehaviorTests
             _shellWrapper = shellWrapper;
             PublishInvocations = Path.Combine(root, "publish-invocations");
             RestoredProject = Path.Combine(root, "restored-consumer.csproj");
+            RestoredConfiguration = Path.Combine(root, "restored-nuget.config");
         }
 
         public string PublishInvocations { get; }
 
         /// <summary>The consumer project the fake SDK was asked to restore; absent when no restore ran.</summary>
         public string RestoredProject { get; }
+
+        /// <summary>The NuGet configuration that restore was given.</summary>
+        public string RestoredConfiguration { get; }
 
         public string TelemetryVersion { get; private init; } = "";
 
@@ -374,7 +400,7 @@ public sealed class ObservabilityPackageSignatureBehaviorTests
                 if [ "$1" = --version ]; then printf '%s\n' "${FAKE_SDK_VERSION:-11.0.100}"; exit 0; fi
                 if [ "$1" = nuget ] && [ "$2" = sign ]; then exit 0; fi
                 if [ "$1" = nuget ] && [ "$2" = push ]; then exit 92; fi
-                if [ "$1" = restore ]; then cp "$2" "$FAKE_RESTORE_PROJECT"; exit 0; fi
+                if [ "$1" = restore ]; then cp "$2" "$FAKE_RESTORE_PROJECT"; cp "$4" "$FAKE_RESTORE_CONFIG"; exit 0; fi
                 if [ "$1" != nuget ] || [ "$2" != verify ]; then exit 93; fi
 
                 FINGERPRINT="$EXPECTED_TEST_FINGERPRINT"
@@ -527,6 +553,7 @@ public sealed class ObservabilityPackageSignatureBehaviorTests
             startInfo.Environment.Remove("PACKAGE_VERSION");
             startInfo.Environment["FAKE_SDK_VERSION"] = sdkVersion;
             startInfo.Environment["FAKE_RESTORE_PROJECT"] = ToShellPath(RestoredProject);
+            startInfo.Environment["FAKE_RESTORE_CONFIG"] = ToShellPath(RestoredConfiguration);
             startInfo.Environment["AETHEUS_NUGET_SIGNING_CERTIFICATE_FINGERPRINT"] = ExpectedFingerprint;
             startInfo.Environment["EXPECTED_TEST_FINGERPRINT"] = ExpectedFingerprint;
             startInfo.Environment["FAKE_VERIFY_SCENARIO"] = scenario;

@@ -33,8 +33,8 @@ public partial class DashboardGradeTile : IDisposable
 
     private int GradedProjectCount => _grades.Sum(grade => grade.Count);
 
-    private IReadOnlyList<OmniChartSlice> Slices =>
-        [.. _grades.Select(grade => new OmniChartSlice(grade.Grade.ToString(), grade.Count))];
+    private IReadOnlyList<LyraChartSlice> Slices =>
+        [.. _grades.Select(grade => new LyraChartSlice(grade.Grade.ToString(), grade.Count))];
 
     private string[] LegendItems => [.. _grades.Select(grade => $"{grade.Grade} ({grade.Count.ToString(CultureInfo.CurrentCulture)})")];
 

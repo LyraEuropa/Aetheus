@@ -123,11 +123,13 @@ public sealed class PipelineTemplatesApi(HttpClient http, TimeProvider? time = n
     }
 
 
-    public async Task<PipelineTemplateDto?> ImportPipelineTemplateAsync(byte[] fileContent, string fileName, CancellationToken ct = default)
+    public async Task<PipelineTemplateDto?> ImportPipelineTemplateAsync(
+        byte[] fileContent, string fileName, CancellationToken ct = default, int? organizationId = null)
     {
         using var content = new MultipartFormDataContent();
         content.Add(new ByteArrayContent(fileContent), "file", fileName);
-        var response = await Http.PostAsync("api/pipelines/templates/import", content, ct);
+        var response = await Http.PostAsync(
+            organizationId is { } target ? $"api/pipelines/templates/import?organizationId={target}" : "api/pipelines/templates/import", content, ct);
         if (!response.IsSuccessStatusCode) return null;
         InvalidateTemplateCache();
         return await response.Content.ReadFromJsonAsync<PipelineTemplateDto>(JsonOptions.Web);

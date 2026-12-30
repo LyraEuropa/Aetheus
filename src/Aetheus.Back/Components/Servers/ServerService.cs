@@ -210,6 +210,7 @@ public class ServerService(
             TeamspeakSetupAvailable = server.TeamspeakSetupAvailable,
             RequireContainerIsolation = server.RequireContainerIsolation,
             DevelopmentWorkstation = server.DevelopmentWorkstation,
+            MaxConcurrentPipelineRuns = server.MaxConcurrentPipelineRuns,
             InsecureTls = server.InsecureTls,
             OomKillsSinceBoot = server.OomKillCount,
             ZombieProcesses = ZombieProcessRecorder.Read(server.ZombieProcessesJson),
@@ -383,11 +384,11 @@ public class ServerService(
         };
     }
 
-    public async Task<PaginatedResult<TaskLogDto>> GetServerLogsAsync(int serverId, PaginationRequest request, CancellationToken ct = default)
+    public async Task<PaginatedResult<TaskLogDto>> GetServerLogsAsync(int serverId, PaginationRequest request, TaskLogReader reader, CancellationToken ct = default)
     {
         var (page, pageSize) = request.Normalize();
         var (items, totalCount) = await repo.GetLogsPagedAsync(
-            serverId, page, pageSize, request.Filters, ServerLogQuery.SortsOf(request), ct).ConfigureAwait(false);
+            serverId, reader, page, pageSize, request.Filters, ServerLogQuery.SortsOf(request), ct).ConfigureAwait(false);
         return TaskLogMapper.ToPaginatedResult(items, totalCount, page, pageSize);
     }
 
@@ -401,9 +402,19 @@ public class ServerService(
         // Idempotent - no audit, no broadcast when the value already matches. Keeps the
         // audit log focused on actual posture changes (a clicker burst doesn't pollute it).
         if (server.PipelineRunnerEnabled == enabled)
+        {
+            // An admin "disable" over an automatic disable takes ownership of it: from now on no eligible
+            // heartbeat may turn the runner back on. The visible state does not move, so no audit or broadcast.
+            if (!enabled && server.PipelineRunnerAutoDisabled)
+            {
+                server.PipelineRunnerAutoDisabled = false;
+                await repo.SaveChangesAsync(ct).ConfigureAwait(false);
+            }
             return WithCompatibility(ServerDataMapper.MapToDto(server));
+        }
 
         server.PipelineRunnerEnabled = enabled;
+        server.PipelineRunnerAutoDisabled = false;
         server.UpdatedAt = timeProvider.GetUtcNow().UtcDateTime;
         await repo.SaveChangesAsync(ct).ConfigureAwait(false);
 
@@ -452,6 +463,29 @@ public class ServerService(
         var action = developmentWorkstation ? "DevelopmentWorkstationDeclared" : "DevelopmentWorkstationWithdrawn";
         var detail = $"{server.Name} {(developmentWorkstation ? "declared" : "no longer declared")} a development workstation by {actorUsername}";
         await audit.LogAsync(action, "Server", server.Id, detail, ct).ConfigureAwait(false);
+        await serverHub.Clients.Groups([HubGroups.AllServers, HubGroups.Server(server.Id), HubGroups.ServerOrg(server.OrganizationId)])
+            .SendAsync("ServerUpdated", WithCompatibility(ServerDataMapper.MapToDto(server)), ct).ConfigureAwait(false);
+        return WithCompatibility(ServerDataMapper.MapToDto(server));
+    }
+
+    public async Task<ServerDto?> SetMaxConcurrentPipelineRunsAsync(int id, int maxConcurrentPipelineRuns, string actorUsername, CancellationToken ct = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(maxConcurrentPipelineRuns, ServerPipelineConcurrency.Minimum);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(maxConcurrentPipelineRuns, ServerPipelineConcurrency.Maximum);
+        var server = await repo.FindServerAsync(id, ct).ConfigureAwait(false);
+        if (server is null) return null;
+
+        if (server.MaxConcurrentPipelineRuns == maxConcurrentPipelineRuns)
+            return WithCompatibility(ServerDataMapper.MapToDto(server));
+
+        var previous = server.MaxConcurrentPipelineRuns;
+        server.MaxConcurrentPipelineRuns = maxConcurrentPipelineRuns;
+        server.UpdatedAt = timeProvider.GetUtcNow().UtcDateTime;
+        await repo.SaveChangesAsync(ct).ConfigureAwait(false);
+
+        // It changes how much pipeline work this machine takes at once: same audit weight as the runner toggle.
+        var detail = $"{server.Name} concurrent pipeline runs {previous} -> {maxConcurrentPipelineRuns} by {actorUsername}";
+        await audit.LogAsync("PipelineConcurrencyChanged", "Server", server.Id, detail, ct).ConfigureAwait(false);
         await serverHub.Clients.Groups([HubGroups.AllServers, HubGroups.Server(server.Id), HubGroups.ServerOrg(server.OrganizationId)])
             .SendAsync("ServerUpdated", WithCompatibility(ServerDataMapper.MapToDto(server)), ct).ConfigureAwait(false);
         return WithCompatibility(ServerDataMapper.MapToDto(server));

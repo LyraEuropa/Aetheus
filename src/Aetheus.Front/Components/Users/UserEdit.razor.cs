@@ -15,7 +15,7 @@ public partial class UserEdit : IAsyncDisposable
     [Inject] private ApiClient Api { get; set; } = default!;
     [Inject] private NavigationManager Nav { get; set; } = default!;
     [Inject] private NotifyHelper Toast { get; set; } = default!;
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private AuthStateProvider Auth { get; set; } = default!;
     [Inject] private PermissionService Permissions { get; set; } = default!;
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
@@ -30,34 +30,27 @@ public partial class UserEdit : IAsyncDisposable
     private bool _savingRoles;
     // O-21: set while the roles shown may no longer be the account's (a membership changed on the Organizations tab).
     private bool _accountRolesStale;
+
+    /// <summary>Set from the moment the displayed account's deletion is sent: its effective permissions are no longer read.</summary>
+    private bool _deleting;
     private bool _savingFlags;
     private bool _loading;
     private PasswordChangeModel _passwordChange = new();
     private bool _changingPassword;
     private const int PasswordMinLength = PasswordPolicy.MinimumLength;
     private bool PasswordMeetsRules => _passwordChange.NewPassword.Length >= PasswordMinLength;
+    private const int GeneratedPasswordLength = 20;
+    private string? _generatedPassword;
+    // The generated password is the account's since the last change, and still in the field: it can be copied.
+    private string? _appliedPassword;
+    private bool GeneratedPasswordInForce => _appliedPassword is not null && _appliedPassword == _passwordChange.NewPassword;
     private int? _previousId = int.MinValue;
     // FRONT-024: bumped on every change of account so an answer requested for a previous one is dropped.
     private int _loadGeneration;
 
     private List<EffectivePermissionDto>? _effectivePermissions;
 
-    // Organizations tab (lazy-loaded on activation / deep-link).
-    // R-10: the user's whole list is held here; the grid draws its window (sort, filters, page cut as it asks).
-    // The list is read again only when stale (after a change), by the grid's own background read.
-    private List<UserOrganizationDto> _userOrgs = [];
-    private List<UserOrganizationDto> _orgRows = [];
-    private int _orgRowCount;
-    private bool _orgsStale;
-    private AetheusDataGrid<UserOrganizationDto>? _orgsGrid;
-    private List<OrganizationDto> _availableOrgs = [];
-    private bool _orgsLoaded;
-    private bool _loadingOrgs;
-    private bool _addingOrg;
-    private int? _selectedOrgId;
-    private OrganizationRole _newOrgRole = OrganizationRole.Member;
-
-    private OmniDataGrid<EffectivePermissionDto>? _permissionsGrid;
+    private LyraDataGrid<EffectivePermissionDto>? _permissionsGrid;
 
     /// <summary>A grant has no id of its own: it is the permission on a resource through one role.</summary>
     private static readonly Func<EffectivePermissionDto, object> PermissionKey =
@@ -66,20 +59,10 @@ public partial class UserEdit : IAsyncDisposable
     // The header filters show the same words as the cells, built once for stable delegates.
     private Func<string, string>? _plainText;
     private Func<string, string> PlainText => _plainText ??= value => L[value];
-    private Func<string, string>? _orgRoleText;
-    private Func<string, string> OrgRoleText => _orgRoleText ??= value =>
-        Enum.TryParse<OrganizationRole>(value, ignoreCase: true, out var role)
-            ? _orgRoleOptions.First(option => option.Value == role).Text
-            : value;
 
-    private List<OrgRoleOption> _orgRoleOptions => new()
-    {
-        new(OrganizationRole.Member, L["RoleMember"]),
-        new(OrganizationRole.Maintainer, L["RoleMaintainer"]),
-        new(OrganizationRole.Owner, L["RoleOwner"])
-    };
-
-    private record OrgRoleOption(OrganizationRole Value, string Text);
+    private UserOrganizationMemberships? _orgs;
+    internal UserOrganizationMemberships Orgs => _orgs ??= new(Api, Toast, Dialog, Veil, L,
+        () => Id, () => _loadGeneration, RefreshAccountRolesAsync, () => InvokeAsync(StateHasChanged));
 
     protected override async Task OnParametersSetAsync()
     {
@@ -152,7 +135,7 @@ public partial class UserEdit : IAsyncDisposable
 
         // Deep-link straight to the organizations tab: load it up front.
         if (string.Equals(CurrentTab(), "organizations", StringComparison.OrdinalIgnoreCase))
-            await LoadUserOrgsAsync();
+            await Orgs.LoadAsync();
     }
 
     /// <summary>
@@ -164,13 +147,12 @@ public partial class UserEdit : IAsyncDisposable
         _user = null;
         _model = new UserModel();
         _passwordChange = new PasswordChangeModel();
+        (_generatedPassword, _appliedPassword) = (null, null);
         _effectivePermissions = null;
-        _userOrgs = [];
-        _availableOrgs = [];
-        _orgsLoaded = false;
-        _selectedOrgId = null;
+        Orgs.Reset();
         // O-21 review: a re-read still owed belongs to the account left; the next one starts clean.
         _accountRolesStale = false;
+        _deleting = false;
         return ++_loadGeneration;
     }
 
@@ -189,122 +171,8 @@ public partial class UserEdit : IAsyncDisposable
     // Slugs order: 0 general, 1 roles, 2 organizations, 3 security, 4 pipelines, 5 audit.
     private async Task OnTabChanged(int index)
     {
-        if (index == 2 && !_orgsLoaded)
-            await LoadUserOrgsAsync();
-    }
-
-    private async Task LoadUserOrgsAsync()
-    {
-        if (Id is null or 0) return;
-        var generation = _loadGeneration;
-        _loadingOrgs = true;
-        await InvokeAsync(StateHasChanged);
-        try
-        {
-            var userOrgs = await Api.Servers.GetUserOrganizationsAsync(Id.Value);
-            if (generation != _loadGeneration) return;
-            _userOrgs = userOrgs;
-            _orgsStale = false;
-            var memberOf = _userOrgs.Select(o => o.OrganizationId).ToHashSet();
-            var available = new List<OrganizationDto>();
-            const int pageSize = 200;
-            for (var page = 1; ; page++)
-            {
-                var result = await Api.Servers.GetOrganizationsAsync(null, page, pageSize);
-                if (result is null) break;
-                available.AddRange(result.Items.Where(o => !memberOf.Contains(o.Id)));
-                if (page * pageSize >= result.TotalCount || result.Items.Count == 0) break;
-            }
-            if (generation != _loadGeneration) return;
-            _availableOrgs = available;
-            _orgsLoaded = true;
-        }
-        finally
-        {
-            _loadingOrgs = false;
-            await InvokeAsync(StateHasChanged);
-        }
-    }
-
-    private async Task LoadOrgRowsAsync(GridLoadArgs args)
-    {
-        if (_orgsStale && Id is { } userId)
-        {
-            var generation = _loadGeneration;
-            var fresh = await Api.Servers.GetUserOrganizationsAsync(userId);
-            if (generation != _loadGeneration) return;
-            _userOrgs = fresh;
-            _orgsStale = false;
-        }
-        _orgRows = args.ToClientPage(_userOrgs);
-        _orgRowCount = args.ClientFilteredCount(_userOrgs);
-    }
-
-    /// <summary>One page of the export, cut from a read of the list with the grid's sort and column filters.</summary>
-    private async Task<PaginatedResult<UserOrganizationDto>> ReadOrgsExportAsync(GridLoadArgs args)
-    {
-        var all = Id is { } userId ? await Api.Servers.GetUserOrganizationsAsync(userId) : [];
-        return new PaginatedResult<UserOrganizationDto> { Items = args.ToClientPage(all), TotalCount = args.ClientFilteredCount(all) };
-    }
-
-    private async Task ShowOrgAsync(UserOrganizationDto org)
-    {
-        _orgsStale = true;
-        if (_orgsGrid is not null) await _orgsGrid.ShowRowAsync(org);
-        else await LoadUserOrgsAsync();
-    }
-
-    private async Task OnAddOrg()
-    {
-        if (_selectedOrgId is null || Id is null) return;
-        _addingOrg = true;
-        try
-        {
-            var organization = _availableOrgs.FirstOrDefault(o => o.Id == _selectedOrgId.Value);
-            var outcome = await Api.Servers.AddOrganizationMemberAsync(_selectedOrgId.Value,
-                new AddOrganizationMemberRequest { UserId = Id.Value, Role = _newOrgRole });
-            if (outcome.Value is { } member)
-            {
-                Toast.Success("Saved", "Saved");
-                _selectedOrgId = null;
-                _newOrgRole = OrganizationRole.Member;
-                await RefreshAccountRolesAsync();
-                if (organization is null)
-                {
-                    await LoadUserOrgsAsync();
-                    return;
-                }
-                _availableOrgs.Remove(organization);
-                // R-10: the membership shows at once as the server answered it; the read behind it confirms.
-                await ShowOrgAsync(new UserOrganizationDto(organization.Id, member.Id, organization.Name, organization.Slug, member.Role));
-            }
-            else
-            {
-                // O-21: a refusal says the server's reason, and is not reported as a client error.
-                Toast.Refused(outcome);
-            }
-        }
-        finally
-        {
-            _addingOrg = false;
-        }
-    }
-
-    private async Task OnChangeOrgRole(UserOrganizationDto org, OrganizationRole role)
-    {
-        var outcome = await Api.Servers.UpdateOrganizationMemberAsync(org.OrganizationId, org.MemberId,
-            new UpdateOrganizationMemberRequest { Role = role });
-        if (outcome.Value is { } updated)
-        {
-            Toast.Success("Saved", "Saved");
-            await RefreshAccountRolesAsync();
-            await ShowOrgAsync(org with { Role = updated.Role });
-        }
-        else
-        {
-            // O-21: the row keeps the level the server kept, and the reader gets its reason.
-            Toast.Refused(outcome);
-        }
+        if (index == 2 && !Orgs.Loaded)
+            await Orgs.LoadAsync();
     }
 
     /// <summary>
@@ -338,35 +206,6 @@ public partial class UserEdit : IAsyncDisposable
         _model.OrganizationRoles = [.. fresh.OrganizationRoles];
         await LoadEffectivePermissions();
         return true;
-    }
-
-    private async Task OnRemoveOrg(UserOrganizationDto org)
-    {
-        var confirmed = await Dialog.Confirm(
-            string.Format(L["ConfirmRemoveFromOrganization"].Value, org.Name),
-            L["Remove"].Value,
-            new OmniConfirmOptions { Destructive = true, OkButtonText = L["Remove"].Value, CancelButtonText = L["GoBack"].Value });
-        if (confirmed != true) return;
-
-        await Veil.RunAsync(async () =>
-        {
-            var outcome = await Api.Servers.RemoveOrganizationMemberAsync(org.OrganizationId, org.MemberId);
-            if (outcome.IsSuccess)
-            {
-                await RefreshAccountRolesAsync();
-                // R-10: the membership leaves the grid at once; the organization is offered again; the read behind confirms.
-                _orgsStale = true;
-                _availableOrgs = [.. _availableOrgs.Append(new OrganizationDto(org.OrganizationId, org.Name, org.Slug, string.Empty, 0, 0, default, default))
-                    .OrderBy(o => o.Name, StringComparer.OrdinalIgnoreCase)];
-                if (_orgsGrid is not null) await _orgsGrid.HideRowAsync(org);
-                else await LoadUserOrgsAsync();
-                Toast.Success("Deleted", "Saved");
-            }
-            else
-            {
-                Toast.Refused(outcome, "DeleteFailed");
-            }
-        });
     }
 
     internal async Task OnSubmit()
@@ -430,7 +269,7 @@ public partial class UserEdit : IAsyncDisposable
             [nameof(UserPipelineHandoverDialog.Message)] = message,
             [nameof(UserPipelineHandoverDialog.Delete)] = delete,
             [nameof(UserPipelineHandoverDialog.DefaultTarget)] = Auth.Username,
-        }, new OmniDialogOptions { Width = "560px", AutoFocusFirstElement = false }) as UserPipelineHandover;
+        }, new LyraDialogOptions { Width = "560px", AutoFocusFirstElement = false }) as UserPipelineHandover;
 
     private async Task UpdateFlagsAsync(bool isActive, bool mustChangePassword, UserPipelineHandover? handover = null)
     {
@@ -501,8 +340,21 @@ public partial class UserEdit : IAsyncDisposable
         // FRONT-024: the confirmed account, still the one on screen, and nobody else.
         if (handover is not null && DisplayedTarget()?.Id == target.Id)
         {
-            var outcome = await Api.Auth.DeleteUserAsync(target.Id, handover.TransferTo, handover.Force);
-            if (outcome.IsSuccess)
+            // The hub announces the deletion to this very page before the answer comes back: from here on the
+            // account is going, so its effective permissions are no longer read (they would answer 404).
+            var deleted = false;
+            _deleting = true;
+            ApiOutcome<ApiDone, ApiError> outcome;
+            try
+            {
+                outcome = await Api.Auth.DeleteUserAsync(target.Id, handover.TransferTo, handover.Force);
+                deleted = outcome.IsSuccess;
+            }
+            finally
+            {
+                _deleting = deleted;
+            }
+            if (deleted)
             {
                 Toast.Success("Deleted", "Deleted");
                 Nav.NavigateTo("/users");
@@ -544,6 +396,22 @@ public partial class UserEdit : IAsyncDisposable
         }
     }
 
+    // ORG25-9: drawn in the browser (cryptographic random) and held in the field only: nothing is sent before the
+    // administrator confirms with the button. A new model, so an earlier refusal does not stay on the new value.
+    private void GeneratePassword()
+    {
+        _generatedPassword = VaultSecretGenerator.Generate(new VaultSecretGenerationOptions(
+            VaultSecretFormat.Characters, GeneratedPasswordLength, VaultSecretCharacterSets.All));
+        _passwordChange = new PasswordChangeModel { NewPassword = _generatedPassword };
+    }
+
+    // The icon alone hides its answer in a tooltip: a clipboard the browser refuses is said on the page.
+    private void OnPasswordCopied(bool copied)
+    {
+        if (!copied)
+            Toast.Warning("CopyFailed", "ClipboardUnavailable");
+    }
+
     private async Task OnChangePassword(PasswordChangeModel model)
     {
         // The button is always clickable; validate here and tell the user exactly why it failed
@@ -562,7 +430,10 @@ public partial class UserEdit : IAsyncDisposable
             if (status.Success)
             {
                 Toast.Success("Saved", "PasswordChanged");
-                _passwordChange = new PasswordChangeModel();
+                // Nobody has read a generated password yet: it stays in the field until it is cleared, replaced or the page
+                // is left. A typed one is known to who typed it, and leaves the field.
+                _appliedPassword = model.NewPassword == _generatedPassword ? model.NewPassword : null;
+                if (_appliedPassword is null) _passwordChange = new PasswordChangeModel();
             }
             else
             {
@@ -630,8 +501,7 @@ public partial class UserEdit : IAsyncDisposable
             _model.Roles = updated.Roles.ToList();
             _model.OrganizationRoles = updated.OrganizationRoles.ToList();
             // O-21: a role held for an organization gives or ends a membership; the Organizations tab reads them again.
-            _orgsLoaded = false;
-            _orgsStale = true;
+            Orgs.MarkMembershipsChanged();
             Toast.Success("Saved", "UserSaved");
 
             try
@@ -666,7 +536,7 @@ public partial class UserEdit : IAsyncDisposable
 
     private async Task LoadEffectivePermissions()
     {
-        if (Id is null or 0) return;
+        if (Id is null or 0 || _deleting) return;
 
         var generation = _loadGeneration;
         var summary = await Api.Auth.GetUserEffectivePermissionsAsync(Id!.Value);
@@ -674,11 +544,11 @@ public partial class UserEdit : IAsyncDisposable
         _effectivePermissions = summary?.EffectivePermissions ?? [];
     }
 
-    private static OmniTone GetPermissionBadgeStyle(Permission permission) => permission switch
+    private static LyraTone GetPermissionBadgeStyle(Permission permission) => permission switch
     {
-        Permission.Admin => OmniTone.Danger,
-        Permission.Write => OmniTone.Warning,
-        _ => OmniTone.Accent
+        Permission.Admin => LyraTone.Danger,
+        Permission.Write => LyraTone.Warning,
+        _ => LyraTone.Accent
     };
 
     public async ValueTask DisposeAsync()

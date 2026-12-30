@@ -59,7 +59,7 @@ public sealed class PipelineSetupImagesTests : BunitContext
         cut.Find($"[data-testid='{testId}']").ClickAsync(new MouseEventArgs());
 
     private static bool NextIsDisabled(IRenderedComponent<PipelineSetupWizard> cut) =>
-        cut.Find(".omni-wizard__actions button.omni-wizard__next").HasAttribute("disabled");
+        cut.Find(".lyra-wizard__actions button.lyra-wizard__next").HasAttribute("disabled");
 
     private async Task<CreatePipelineRequest[]> FinishFromCapabilitiesAsync(IRenderedComponent<PipelineSetupWizard> cut)
     {
@@ -70,7 +70,7 @@ public sealed class PipelineSetupImagesTests : BunitContext
 
     private async Task<CreatePipelineRequest[]> FinishAsync(IRenderedComponent<PipelineSetupWizard> cut)
     {
-        await cut.Find(".omni-wizard__actions button.omni-wizard__finish").ClickAsync(new MouseEventArgs());
+        await cut.Find(".lyra-wizard__actions button.lyra-wizard__finish").ClickAsync(new MouseEventArgs());
         cut.WaitForAssertion(() => Assert.NotEmpty(Created()));
         return Created();
     }

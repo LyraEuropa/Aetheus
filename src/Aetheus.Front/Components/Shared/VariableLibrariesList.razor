@@ -10,50 +10,50 @@
         {
             <HelpLink PageKey="variable-libraries" />
         }
-        <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@NewLibrary" Disabled="@(!_canWrite)" title="@(!_canWrite ? L["InsufficientPermissions"] : "")" Label="@L["Create"]"><Icon><OmniIcon Name="OmniIconName.Add" /></Icon><ChildContent><span>@L["Create"]</span></ChildContent></OmniButton>
+        <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@NewLibrary" Disabled="@(!_canWrite)" title="@(!_canWrite ? L["InsufficientPermissions"] : "")" Label="@L["Create"]"><Icon><LyraIcon Name="LyraIconName.Add" /></Icon><ChildContent><span>@L["Create"]</span></ChildContent></LyraButton>
     </SectionContent>
 }
 
 <AetheusDataGrid @ref="_grid" TItem="VariableLibraryDto" Data="@_libraries"
     Count="@_totalCount" PageSize="20" IsLoading="@_loading" LoadData="@OnLoadData" ExportRead="@ReadExportAsync"
     Virtualize="@AetheusGrid.RemoteVirtualization"
-    VirtualData="@(() => new OmniDataGridResult<VariableLibraryDto>(_libraries, _totalCount))"
+    VirtualData="@(() => new LyraDataGridResult<VariableLibraryDto>(_libraries, _totalCount))"
     RowClick="@(lib => Nav.NavigateTo(LibraryHref(lib.Id)))"
     EmptyText="@L["NoVariableLibrariesFound"]" FullHeight="true"
     GroupBy="@(IsGlobal ? ProjectGroups.Key : null)" GroupLabel="@ProjectGroups.Label(L)">
     <EmptyTemplate>
-        <EmptyState Icon="data_object" Title="@L["NoVariableLibrariesFound"]" Description="@L["EmptyLibrariesHint"]">
+        <EmptyState MayBelongToWholePlatform="@IsGlobal" Icon="data_object" Title="@L["NoVariableLibrariesFound"]" Description="@L["EmptyLibrariesHint"]">
             <ActionContent>
                 @if (_canWrite && (IsGlobal || IsProjectScope))
                 {
-                    <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@NewLibrary" title="@L["NewVariableLibrary"]"><Icon><OmniIcon Name="OmniIconName.Add" /></Icon><ChildContent><span>@L["Create"]</span></ChildContent></OmniButton>
+                    <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@NewLibrary" title="@L["NewVariableLibrary"]"><Icon><LyraIcon Name="LyraIconName.Add" /></Icon><ChildContent><span>@L["Create"]</span></ChildContent></LyraButton>
                 }
             </ActionContent>
         </EmptyState>
     </EmptyTemplate>
     <Columns>
-        <OmniDataGridColumn Class="omni-data-grid__cell--text" Frozen="true" TItem="VariableLibraryDto" Property="Name" Groupable="false" Title="@L["Name"]" Filterable="true" >
+        <LyraDataGridColumn Class="lyra-data-grid__cell--text" Frozen="true" TItem="VariableLibraryDto" Property="Name" Groupable="false" Title="@L["Name"]" Filterable="true" >
             <Template Context="lib">
-                <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Small" Align="OmniAlignment.Center">
+                <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.Small" Align="LyraAlignment.Center">
                     <a href="@LibraryHref(lib.Id)" class="pipeline-name-link" @onclick:stopPropagation="true" @onkeydown:stopPropagation="true">@lib.Name</a>
-                </OmniStack>
+                </LyraStack>
             </Template>
-        </OmniDataGridColumn>
+        </LyraDataGridColumn>
         @* Give the owning project a dedicated column so its name remains readable and sortable. *@
         @if (!IsProjectScope)
         {
-            <OmniDataGridColumn TItem="VariableLibraryDto" Property="ProjectName" Title="@L["Project"]" Filterable="true" FilterType="OmniDataGridColumnFilterType.MultiSelect" FilterValues="@_filterValues.ProjectNames" FilterSearchable="true" >
+            <LyraDataGridColumn TItem="VariableLibraryDto" Property="ProjectName" Title="@L["Project"]" Filterable="true" FilterType="LyraDataGridColumnFilterType.MultiSelect" FilterValues="@_filterValues.ProjectNames" FilterSearchable="true" >
                 <Template Context="lib"><EntityNameLink Kind="EntityNameKind.Project" Id="lib.ProjectId" Name="@lib.ProjectName" /></Template>
-            </OmniDataGridColumn>
+            </LyraDataGridColumn>
         }
-        <OmniDataGridColumn TItem="VariableLibraryDto" Property="Description" Groupable="false" Truncate="true" Title="@L["Description"]" MinWidth="10rem" Filterable="true" />
-        <OmniDataGridColumn TItem="VariableLibraryDto" Title="@L["UsedBy"]" Groupable="false" Sortable="false" Filterable="false" ExportValue="@(lib => string.Join(", ", UsersOf(lib.Id)?.Select(user => user.Name) ?? []))">
+        <LyraDataGridColumn TItem="VariableLibraryDto" Property="Description" Groupable="false" Truncate="true" Title="@L["Description"]" MinWidth="10rem" Filterable="true" />
+        <LyraDataGridColumn TItem="VariableLibraryDto" Title="@L["UsedBy"]" Groupable="false" Sortable="false" Filterable="false" ExportValue="@(lib => string.Join(", ", UsersOf(lib.Id)?.Select(user => user.Name) ?? []))">
             <Template Context="lib">
                 <ResourceUsageSummary Users="@UsersOf(lib.Id)" Loaded="@_usageLoaded" />
             </Template>
-        </OmniDataGridColumn>
-        <OmniDataGridColumn TItem="VariableLibraryDto" Property="EntryCount" Groupable="false" Title="@L["Entries"]" Width="100px" TextAlign="OmniAlignment.Center" Filterable="true" FilterType="OmniDataGridColumnFilterType.Number" FilterOperators="@GridFilterText.NumberOperators" />
-        <OmniDataGridColumn TItem="VariableLibraryDto" Property="CreatedAt" Groupable="false" Title="@L["Created"]" FormatString="{0:g}" Width="160px" Filterable="true" />
-        <OmniDataGridColumn TItem="VariableLibraryDto" Property="UpdatedAt" Groupable="false" Title="@L["Updated"]" FormatString="{0:g}" Width="160px" Filterable="true" />
+        </LyraDataGridColumn>
+        <LyraDataGridColumn TItem="VariableLibraryDto" Property="EntryCount" Groupable="false" Title="@L["Entries"]" Width="100px" TextAlign="LyraAlignment.Center" Filterable="true" FilterType="LyraDataGridColumnFilterType.Number" FilterOperators="@GridFilterText.NumberOperators" />
+        <LyraDataGridColumn TItem="VariableLibraryDto" Property="CreatedAt" Groupable="false" Title="@L["Created"]" FormatString="{0:g}" Width="160px" Filterable="true" />
+        <LyraDataGridColumn TItem="VariableLibraryDto" Property="UpdatedAt" Groupable="false" Title="@L["Updated"]" FormatString="{0:g}" Width="160px" Filterable="true" />
     </Columns>
 </AetheusDataGrid>

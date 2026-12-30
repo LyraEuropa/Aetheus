@@ -10,7 +10,7 @@ public partial class Roles : IAsyncDisposable
     [Inject] private AuthStateProvider Auth { get; set; } = default!;
     [Inject] private NavigationManager Nav { get; set; } = default!;
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private BreadcrumbService Breadcrumb { get; set; } = default!;
     [Inject] private HubConnectionFactory HubFactory { get; set; } = default!;
     [Inject] private NotifyHelper Toast { get; set; } = default!;
@@ -147,7 +147,7 @@ public partial class Roles : IAsyncDisposable
         var organizationId = Auth.IsAdmin ? Scope.SelectedFor(PermissionKeys.OrganizationRolesManage) : Scope.SelectedOrFirstFor(PermissionKeys.OrganizationRolesManage);
         var created = await Dialog.OpenAsync<RoleCreateDialog>(L["NewRole"],
             new Dictionary<string, object?> { [nameof(RoleCreateDialog.OrganizationId)] = organizationId },
-            new OmniDialogOptions { Width = "520px", CloseDialogOnOverlayClick = false, AutoFocusFirstElement = false });
+            new LyraDialogOptions { Width = "520px", CloseDialogOnOverlayClick = false, AutoFocusFirstElement = false });
 
         // Land straight on the new role's page so the admin can set its permission matrix.
         if (created is RoleDto role)
@@ -159,7 +159,7 @@ public partial class Roles : IAsyncDisposable
         var confirmed = await Dialog.Confirm(
             string.Format(L["ConfirmDeleteRole"], role.Name),
             L["Delete"],
-            new OmniConfirmOptions { Destructive = true, OkButtonText = L["Delete"], CancelButtonText = L["GoBack"] });
+            new LyraConfirmOptions { Destructive = true, OkButtonText = L["Delete"], CancelButtonText = L["GoBack"] });
 
         if (confirmed != true) return;
 

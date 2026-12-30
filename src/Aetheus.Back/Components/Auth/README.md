@@ -9,7 +9,8 @@ Authentication and authorization: JWT login, refresh-token rotation, agent regis
 |----------|--------|------|-------------|
 | `/api/auth/public-demo` | GET | Anonymous | Report whether public-demo mode is enabled |
 | `/api/auth/login` | POST | Anonymous | User login by e-mail address and password only (rate-limited); a username is never a sign-in, whether in the e-mail field or as a `username` field (owner decision 2026-10-28) |
-| `/api/auth/register` | POST | Anonymous | Agent server registration |
+| `/api/auth/register` | POST | Anonymous | Agent server registration; a refusal carries its reason and code (`EnrollmentRefusalCodes`) |
+| `/api/auth/registration-token-check` | POST | Anonymous (rate-limited `enrollment`) | Whether the token would enroll this machine: 204 or the refusal; changes nothing, the token stays unused (INST-27) |
 | `/api/auth/renew` | POST | User | Renew JWT before expiry |
 | `/api/auth/token/refresh` | POST | Anonymous | Refresh-token rotation |
 | `/api/auth/logout` | POST | User (rate-limited `auth-token`) | The client logs out: the server forgets what it holds in memory for the user (the typed mailbox passwords, R1-37); revokes no token |
@@ -43,7 +44,7 @@ Authentication and authorization: JWT login, refresh-token rotation, agent regis
 ## Key Classes
 
 - `AuthController` -- login, registration, token, TOTP, lockout
-- `RolesController` -- RBAC role + permission management
+- `RolesController` -- RBAC role + permission management. Besides `org.roles.manage`, a caller other than the site Admin creates, renames, edits, copies, deletes, gives or takes only a role whose every right, before and after the change, it holds itself on the same scope or a wider one (`IRoleGrantAuthority`, `RoleRights`; 403 `RoleRightsNotHeld` otherwise). A right limited to one server, project or pipeline counts like any other. An organization level follows the same rule through the rights of its role, given or taken away; only a level that adds nothing to what belonging to the organization gives (`RoleRights.Belonging`) stays open to a members manager
 - `IAuthService` / `AuthService` -- auth logic, token issuance, agent renewal (token-building helpers extracted to the static `AuthTokenHelper`)
 - `IServerEnrollmentService` / `ServerEnrollmentService` -- agent server enrollment (`POST /api/auth/register`), extracted from `AuthService`
 - `IAuthRepository` / `AuthRepository` -- user/token EF access

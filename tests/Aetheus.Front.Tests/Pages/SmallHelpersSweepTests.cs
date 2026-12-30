@@ -3,10 +3,10 @@ using System.Reflection;
 using Aetheus.Front.Components.Projects.ProjectDetailSections;
 using Aetheus.Front.Components.Servers.ServerDetailSections;
 using Bunit;
+using LyraEuropa.Blazor.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
 using NSubstitute;
-using OmniEurope.Blazor.Components;
 
 namespace Aetheus.Front.Tests.Pages;
 
@@ -135,7 +135,7 @@ public class SmallHelpersSweepTests : BunitContext
     {
         // Year < 2000 means "never reported"
         var result = ServerHeartbeatHelper.Severity(new DateTime(1990, 1, 1), TimeProvider.System);
-        Assert.Equal(OmniTone.Danger, result);
+        Assert.Equal(LyraTone.Danger, result);
     }
 
     [Fact]
@@ -145,7 +145,7 @@ public class SmallHelpersSweepTests : BunitContext
         // a very recent heartbeat (within the danger window) is Warning, not Success.
         var recent = DateTime.Now.AddSeconds(-10);
         var result = ServerHeartbeatHelper.Severity(recent, TimeProvider.System);
-        Assert.Equal(OmniTone.Warning, result);
+        Assert.Equal(LyraTone.Warning, result);
     }
 
     [Fact]
@@ -154,7 +154,7 @@ public class SmallHelpersSweepTests : BunitContext
         // Anything below StaleDangerSeconds (recently lost) → Warning
         var stale = DateTime.Now.AddSeconds(-(ServerHeartbeatHelper.StaleDangerSeconds - 60));
         var result = ServerHeartbeatHelper.Severity(stale, TimeProvider.System);
-        Assert.Equal(OmniTone.Warning, result);
+        Assert.Equal(LyraTone.Warning, result);
     }
 
     [Fact]
@@ -163,18 +163,18 @@ public class SmallHelpersSweepTests : BunitContext
         // Beyond StaleDangerSeconds (300s)
         var dead = DateTime.Now.AddSeconds(-(ServerHeartbeatHelper.StaleDangerSeconds + 60));
         var result = ServerHeartbeatHelper.Severity(dead, TimeProvider.System);
-        Assert.Equal(OmniTone.Danger, result);
+        Assert.Equal(LyraTone.Danger, result);
     }
 
     [Fact]
-    public void ServerHeartbeatHelper_SeverityOmni_GradesOfflineWithoutShowingGreen()
+    public void ServerHeartbeatHelper_SeverityLyra_GradesOfflineWithoutShowingGreen()
     {
-        Assert.Equal(OmniTone.Danger,
-            ServerHeartbeatHelper.SeverityOmni(new DateTime(1990, 1, 1), TimeProvider.System));
-        Assert.Equal(OmniTone.Warning,
-            ServerHeartbeatHelper.SeverityOmni(DateTime.Now.AddSeconds(-10), TimeProvider.System));
-        Assert.Equal(OmniTone.Danger,
-            ServerHeartbeatHelper.SeverityOmni(DateTime.Now.AddSeconds(-(ServerHeartbeatHelper.StaleDangerSeconds + 60)), TimeProvider.System));
+        Assert.Equal(LyraTone.Danger,
+            ServerHeartbeatHelper.SeverityLyra(new DateTime(1990, 1, 1), TimeProvider.System));
+        Assert.Equal(LyraTone.Warning,
+            ServerHeartbeatHelper.SeverityLyra(DateTime.Now.AddSeconds(-10), TimeProvider.System));
+        Assert.Equal(LyraTone.Danger,
+            ServerHeartbeatHelper.SeverityLyra(DateTime.Now.AddSeconds(-(ServerHeartbeatHelper.StaleDangerSeconds + 60)), TimeProvider.System));
     }
 
     // ── ServerHeartbeatHelper.OfflineReason ──────────────────────────────────
@@ -223,12 +223,12 @@ public class SmallHelpersSweepTests : BunitContext
     private static readonly BindingFlags PrivStatic = BindingFlags.NonPublic | BindingFlags.Static;
 
     [Theory]
-    [InlineData(ServerStatus.Online, OmniTone.Success)]
-    [InlineData(ServerStatus.Offline, OmniTone.Danger)]
-    public void ProjectServersSection_GetStatusBadge_ReturnsExpected(ServerStatus status, OmniTone expected)
+    [InlineData(ServerStatus.Online, LyraTone.Success)]
+    [InlineData(ServerStatus.Offline, LyraTone.Danger)]
+    public void ProjectServersSection_GetStatusBadge_ReturnsExpected(ServerStatus status, LyraTone expected)
     {
         var method = typeof(ProjectServersSection).GetMethod("GetStatusBadge", PrivStatic)!;
-        var result = (OmniTone)method.Invoke(null, [(object?)status])!;
+        var result = (LyraTone)method.Invoke(null, [(object?)status])!;
         Assert.Equal(expected, result);
     }
 
@@ -236,8 +236,8 @@ public class SmallHelpersSweepTests : BunitContext
     public void ProjectServersSection_GetStatusBadge_Disabled_ReturnsLight()
     {
         var method = typeof(ProjectServersSection).GetMethod("GetStatusBadge", PrivStatic)!;
-        var result = (OmniTone)method.Invoke(null, [(object?)ServerStatus.Disabled])!;
-        Assert.Equal(OmniTone.Neutral, result);
+        var result = (LyraTone)method.Invoke(null, [(object?)ServerStatus.Disabled])!;
+        Assert.Equal(LyraTone.Neutral, result);
     }
 
     // ProjectLibrariesSection.NewLibrary moved to VariableLibrariesList (project scope) - its

@@ -134,17 +134,17 @@ public class ServerConfigSectionTemplateTests : BunitContext
     }
 
     [Theory]
-    [InlineData("pull", OmniTone.Success)]
-    [InlineData("create", OmniTone.Success)]
-    [InlineData("deploy", OmniTone.Success)]
-    [InlineData("enable", OmniTone.Success)]
-    [InlineData("update", OmniTone.Accent)]
-    [InlineData("unchanged", OmniTone.Neutral)]
-    [InlineData("remove", OmniTone.Neutral)]
-    public void GetChangeBadgeStyle_ReturnsExpected(string action, OmniTone expected)
+    [InlineData("pull", LyraTone.Success)]
+    [InlineData("create", LyraTone.Success)]
+    [InlineData("deploy", LyraTone.Success)]
+    [InlineData("enable", LyraTone.Success)]
+    [InlineData("update", LyraTone.Accent)]
+    [InlineData("unchanged", LyraTone.Neutral)]
+    [InlineData("remove", LyraTone.Neutral)]
+    public void GetChangeBadgeStyle_ReturnsExpected(string action, LyraTone expected)
     {
         var method = typeof(ServerConfigSection).GetMethod("GetChangeBadgeStyle", BindingFlags.NonPublic | BindingFlags.Static)!;
-        var result = (OmniTone)method.Invoke(null, [action])!;
+        var result = (LyraTone)method.Invoke(null, [action])!;
         Assert.Equal(expected, result);
     }
 }

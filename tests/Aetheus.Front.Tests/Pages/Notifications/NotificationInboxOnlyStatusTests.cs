@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: EUPL-1.2
 using Aetheus.Front.Components.Notifications;
-using OmniEurope.Blazor.Components;
+using LyraEuropa.Blazor.Components;
 
 namespace Aetheus.Front.Tests.Pages.Notifications;
 
@@ -20,7 +20,7 @@ public sealed class NotificationInboxOnlyStatusTests
         };
 
         Assert.True(NotificationLabels.IsInboxOnly(delivery.EventType));
-        Assert.Equal(OmniTone.Neutral, NotificationLabels.StatusVariant(delivery));
+        Assert.Equal(LyraTone.Neutral, NotificationLabels.StatusVariant(delivery));
     }
 
     [Fact]
@@ -33,6 +33,6 @@ public sealed class NotificationInboxOnlyStatusTests
         };
 
         Assert.False(NotificationLabels.IsInboxOnly(delivery.EventType));
-        Assert.Equal(OmniTone.Warning, NotificationLabels.StatusVariant(delivery));
+        Assert.Equal(LyraTone.Warning, NotificationLabels.StatusVariant(delivery));
     }
 }

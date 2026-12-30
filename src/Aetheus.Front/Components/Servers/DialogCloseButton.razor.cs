@@ -4,7 +4,7 @@ namespace Aetheus.Front.Components.Servers;
 
 public partial class DialogCloseButton
 {
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
 
     /// <summary>Optional label; defaults to the localized "Close".</summary>

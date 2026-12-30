@@ -12,7 +12,7 @@
     <PackageTags>analytics;privacy;razor;aspnetcore;aetheus</PackageTags>
     <PackageLicenseExpression>EUPL-1.2</PackageLicenseExpression>
     <PackageReadmeFile>README.md</PackageReadmeFile>
-    <RepositoryUrl>https://github.com/aetheus/aetheus</RepositoryUrl>
+    <RepositoryUrl>https://github.com/LyraEuropa/Aetheus</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
     <ContinuousIntegrationBuild Condition="'$(CI)' == 'true'">true</ContinuousIntegrationBuild>
     <Deterministic>true</Deterministic>

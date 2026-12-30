@@ -43,7 +43,7 @@ public sealed class MailOperationDialogVaultPasswordTests : BunitContext
         base.Dispose(disposing);
     }
 
-    private ImmediateDialogService DialogService => (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+    private ImmediateDialogService DialogService => (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
 
     private IRenderedComponent<MailOperationDialog> RenderDialog(params VaultDto[] vaults)
     {
@@ -72,7 +72,7 @@ public sealed class MailOperationDialogVaultPasswordTests : BunitContext
         Assert.Contains("wordmorrow.prod (Wordmorrow)", options);
         Assert.Contains("wordmorrow.staging", options);
         Assert.Equal("SMTP_PASSWORD", cut.Find(KeyInput).GetAttribute("value"));
-        var required = cut.FindAll("label.omni-label--required").Select(label => label.TextContent).ToList();
+        var required = cut.FindAll("label.lyra-label--required").Select(label => label.TextContent).ToList();
         Assert.Contains(required, text => text.Contains("Coffre", StringComparison.Ordinal));
         Assert.Contains(required, text => text.Contains("Clé du secret", StringComparison.Ordinal));
     }
@@ -165,7 +165,7 @@ public sealed class MailOperationDialogVaultPasswordTests : BunitContext
         Assert.Contains("\"vaultId\":4", post.Body, StringComparison.Ordinal);
         Assert.DoesNotContain(_handler.RequestDetails, request => request.Method == "POST" && request.Url.EndsWith("mail/accounts", StringComparison.Ordinal));
         var toast = Assert.Single(Services.Toasts());
-        Assert.Equal(OmniSeverity.Success, toast.Severity);
+        Assert.Equal(LyraSeverity.Success, toast.Severity);
         var text = $"{toast.Summary} {toast.Detail}";
         Assert.Contains("wordmorrow.prod", text, StringComparison.Ordinal);
         Assert.Contains("SMTP_PASSWORD", text, StringComparison.Ordinal);
@@ -188,7 +188,7 @@ public sealed class MailOperationDialogVaultPasswordTests : BunitContext
 
         await OpenAddAccount(cut);
 
-        Assert.Contains(Services.Toasts(), toast => toast.Severity == OmniSeverity.Danger
+        Assert.Contains(Services.Toasts(), toast => toast.Severity == LyraSeverity.Danger
             && $"{toast.Summary} {toast.Detail}".Contains("Le coffre contient déjà la clé SMTP_PASSWORD", StringComparison.Ordinal));
     }
 }

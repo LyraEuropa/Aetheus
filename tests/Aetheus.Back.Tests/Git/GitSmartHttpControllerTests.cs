@@ -2,9 +2,13 @@
 using System.Text;
 using Aetheus.Back.Components.Git;
 using Aetheus.Back.Components.Git.Events;
+using Aetheus.Back.Configuration;
 using Aetheus.Back.Services;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 
 namespace Aetheus.Back.Tests;
@@ -18,17 +22,39 @@ namespace Aetheus.Back.Tests;
 public class GitSmartHttpControllerTests
 {
     [Fact]
-    public void ReceivePack_AllowsRepositorySizedRequestBodies()
+    public void ReceivePack_LetsKestrelCarryMoreThanThePushLimitSoThatARefusalCanBeAnswered()
     {
         var method = typeof(GitSmartHttpController).GetMethod(nameof(GitSmartHttpController.ReceivePack));
         var limit = method!.CustomAttributes
             .Single(attribute => attribute.AttributeType == typeof(Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute));
 
-        Assert.Equal(512L * 1024 * 1024, (long)limit.ConstructorArguments.Single().Value!);
+        var kestrelBound = (long)limit.ConstructorArguments.Single().Value!;
+        Assert.Equal(1000L * 1024 * 1024, new GitLightOptions().MaximumPushBytes);
+        Assert.True(kestrelBound > new GitLightOptions().MaximumPushBytes);
+    }
+
+    [Theory]
+    [InlineData(long.MinValue, 1024L * 1024)]
+    [InlineData(0, 1024L * 1024)]
+    [InlineData(1024L * 1024, 1024L * 1024)]
+    [InlineData(2000L * 1024 * 1024, 2000L * 1024 * 1024)]
+    [InlineData(long.MaxValue, 4L * 1024 * 1024 * 1024)]
+    public void MaximumPushBytes_IsBroughtBackBetweenItsBounds(long configured, long applied)
+    {
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["GitLight:MaximumPushBytes"] = configured.ToString(System.Globalization.CultureInfo.InvariantCulture)
+            })
+            .Build();
+
+        Assert.Equal(applied, configuration.GetSection("GitLight").Get<GitLightOptions>()!.MaximumPushBytes);
+        Assert.True(applied < GitSmartHttpRequestBody.MaximumRefusedPushBytes);
     }
 
     private readonly IGitSmartHttpService _serviceMock = Substitute.For<IGitSmartHttpService>();
     private readonly IResourceAuthorizationService _authzMock = Substitute.For<IResourceAuthorizationService>();
+    private readonly FakeTimeProvider _clock = new();
     private readonly GitSmartHttpController _sut;
 
     public GitSmartHttpControllerTests()
@@ -41,7 +67,7 @@ public class GitSmartHttpControllerTests
                 Arg.Any<CancellationToken>())
             .Returns(true);
 
-        _sut = new GitSmartHttpController(_serviceMock, _authzMock)
+        _sut = new GitSmartHttpController(_serviceMock, _authzMock, Options.Create(new GitLightOptions()), _clock)
         {
             ControllerContext = new ControllerContext
             {
@@ -128,6 +154,26 @@ public class GitSmartHttpControllerTests
         await _serviceMock.Received(1).MarkPushedAsync(1, "repo", Arg.Any<IReadOnlyList<GitRefUpdate>>(), Arg.Any<CancellationToken>(), "carol");
     }
 
+    [Fact]
+    public async Task ReceivePack_ARefusedPushThatNeverEnds_IsGivenUpAtItsTimeLimit()
+    {
+        _serviceMock.ExecuteServiceAsync(1, "repo", "git-receive-pack", Arg.Any<Stream>(), Arg.Any<CancellationToken>())
+            .Returns(new GitSmartHttpResponse(
+                "application/x-git-receive-pack-result", new MemoryStream(), [], NothingPushed: true));
+        // A client that keeps the request open and sends nothing more.
+        var body = new System.IO.Pipelines.Pipe();
+        _sut.ControllerContext.HttpContext.Request.Body = body.Reader.AsStream();
+
+        var answer = _sut.ReceivePack(1, "repo", TestContext.Current.CancellationToken);
+        _clock.Advance(BackendRuntimeDefaults.GitRefusedPushDiscardTimeout - TimeSpan.FromSeconds(1));
+        Assert.False(answer.IsCompleted);
+        _clock.Advance(TimeSpan.FromSeconds(1));
+
+        var failure = await Assert.ThrowsAsync<BadHttpRequestException>(
+            () => answer.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken));
+        Assert.Equal(StatusCodes.Status408RequestTimeout, failure.StatusCode);
+    }
+
     // --- Run-token scope (GitRunCloneToken) honoured for READ only ---
 
     // A run-scoped principal with NO real user permission (authz denies everything) must still be
@@ -144,7 +190,7 @@ public class GitSmartHttpControllerTests
             [new System.Security.Claims.Claim(GitBasicAuthenticationHandler.RunScopeClaim, scopedProjectId.ToString())],
             GitBasicAuthenticationHandler.SchemeName);
 
-        return new GitSmartHttpController(_serviceMock, denyAuthz)
+        return new GitSmartHttpController(_serviceMock, denyAuthz, Options.Create(new GitLightOptions()), _clock)
         {
             ControllerContext = new ControllerContext
             {

@@ -110,6 +110,36 @@ public sealed class PipelineSystemTaskFactoryTests
         await _repo.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
+    // D21-27: preparing the workspace of a run that starts by deploying is not held behind the runs in progress.
+    [Theory]
+    [InlineData("deploy", PipelineRunHelpers.SystemPrepareStage, true)]
+    [InlineData("deploy", PipelineRunHelpers.SystemCleanupStage, false)]
+    [InlineData("build", PipelineRunHelpers.SystemPrepareStage, false)]
+    public async Task ThePreparationOfARunThatOpensWithADeployment_IsRecordedAsOne(string role, string systemStage, bool deploys)
+    {
+        _servers.ResolveServerForTargetAsync(
+                Arg.Any<PipelineStageDefinition>(), Arg.Any<IReadOnlyDictionary<string, string>>(), Arg.Any<int?>(),
+                Arg.Any<bool>(), Arg.Any<int?>(), Arg.Any<CancellationToken>())
+            .Returns(new Server { Id = 3, Name = "vps", Hostname = "vps" });
+        var steps = Step(systemStage);
+        var definition = new PipelineYamlDefinition
+        {
+            Stages =
+            [
+                new PipelineStageDefinition { Name = "Verify", ExecutionRole = role },
+                new PipelineStageDefinition { Name = "Mail", Condition = "failed()" }
+            ]
+        };
+
+        await _sut.CreateSystemTasksAsync(
+            RunId, steps, [], [], definition, organizationId: null, projectId: null, completedStages: [],
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(deploys, Assert.Single(steps).IsDeployment);
+        // Preparing the workspace is not the change of the host that keeps the server for the deployment.
+        Assert.NotEqual(true, steps[0].ChangesHost);
+    }
+
     [Fact]
     public async Task ImportedExternalPipeline_CheckoutOnARunnerNotLinkedToTheProject_DispatchesNothing()
     {

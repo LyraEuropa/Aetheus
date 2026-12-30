@@ -4,7 +4,7 @@ namespace Aetheus.Front.Components.Servers.ServerDetailSections;
 
 public partial class ServerSetupDialog
 {
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
     [Parameter] public ServerSetupKind Kind { get; set; }
     [Parameter, EditorRequired] public ServerSetupDialogModel Model { get; set; } = new();

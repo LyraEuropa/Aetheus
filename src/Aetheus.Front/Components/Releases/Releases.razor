@@ -4,12 +4,12 @@
 <PageTitle>@L["Releases"] - Aetheus</PageTitle>
 
 @* Omit empty global-list header actions to avoid an empty mobile toggle. Place help in the header. *@
-<OmniPageHeader Title="@L["Releases"]" Subtitle="@Breadcrumb.Subtitle()">
-    <Icon><OmniIcon Name="@MaterialIconMap.Resolve("new_releases")" /></Icon>
+<LyraPageHeader Title="@L["Releases"]" Subtitle="@Breadcrumb.Subtitle()">
+    <Icon><LyraIcon Name="@MaterialIconMap.Resolve("new_releases")" /></Icon>
     <Badges>
         <HelpLink PageKey="releases" />
     </Badges>
-</OmniPageHeader>
+</LyraPageHeader>
 
 @* 0-a: the global Releases list is the shared ReleasesList with no scope filter. *@
 <ReleasesList />

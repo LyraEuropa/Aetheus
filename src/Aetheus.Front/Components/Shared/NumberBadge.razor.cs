@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: EUPL-1.2
+using LyraEuropa.Blazor.Components;
 using Microsoft.AspNetCore.Components.Web;
-using OmniEurope.Blazor.Components;
 
 namespace Aetheus.Front.Components.Shared;
 
@@ -8,12 +8,12 @@ public partial class NumberBadge
 {
     [Parameter] public RenderFragment? ChildContent { get; set; }
 
-    [Parameter] public OmniTone Tone { get; set; } = OmniTone.Neutral;
+    [Parameter] public LyraTone Tone { get; set; } = LyraTone.Neutral;
 
-    [Parameter] public OmniFill Fill { get; set; } = OmniFill.Solid;
+    [Parameter] public LyraFill Fill { get; set; } = LyraFill.Solid;
 
     /// <summary>Common minimum width so the badges of one column line up; Auto keeps the width of the content.</summary>
-    [Parameter] public OmniBadgeWidth Width { get; set; } = OmniBadgeWidth.Auto;
+    [Parameter] public LyraBadgeWidth Width { get; set; } = LyraBadgeWidth.Auto;
 
     /// <summary>Makes the badge one real button (a count that opens the list it counts). Not with <see cref="Href"/>.</summary>
     [Parameter] public EventCallback<MouseEventArgs> OnClick { get; set; }

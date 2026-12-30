@@ -61,10 +61,12 @@ public sealed class PipelineRunCancelledByTests : BunitContext
     }
 
     [Theory]
-    [InlineData("en", "alice", "Cancelled by alice.")]
-    [InlineData("fr-FR", "alice", "Annulée par alice.")]
-    [InlineData("fr-FR", "system", "Annulée par Aetheus (annulation automatique).")]
-    public void TheAuthorLine_ReadsInBothLanguages(string culture, string cancelledBy, string expected)
+    [InlineData("en", "alice", null, "Cancelled by alice.")]
+    [InlineData("fr-FR", "alice", null, "Annulée par alice.")]
+    [InlineData("fr-FR", "system", null, "Annulée par Aetheus (annulation automatique).")]
+    [InlineData("en", "system", "Cut by the scheduled reboot of server 'vps-01'", "Cut by the scheduled reboot of server vps-01.")]
+    [InlineData("fr-FR", "system", "Parent run #12 was cancelled: Cut by the scheduled reboot of server 'vps-01'", "Coupée par le redémarrage planifié du serveur vps-01.")]
+    public void TheAuthorLine_ReadsInBothLanguages(string culture, string cancelledBy, string? reason, string expected)
     {
         var previous = System.Globalization.CultureInfo.CurrentUICulture;
         var previousFormat = System.Globalization.CultureInfo.CurrentCulture;
@@ -75,7 +77,7 @@ public sealed class PipelineRunCancelledByTests : BunitContext
             var resources = new System.Resources.ResourceManager("Aetheus.Front.Resources.AppStrings", typeof(Aetheus.Front.Resources.AppStrings).Assembly);
 
             var text = PipelineRunPresentation.CancelledByText(
-                new PipelineRunDto { Status = PipelineStatus.Cancelled, CancelledBy = cancelledBy },
+                new PipelineRunDto { Status = PipelineStatus.Cancelled, CancelledBy = cancelledBy, CancellationReason = reason },
                 new ResourceLocalizer(resources));
 
             Assert.Equal(expected, text);

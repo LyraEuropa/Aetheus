@@ -35,17 +35,17 @@ public class DialogConventionGuardTests
                                     || path.EndsWith(".razor", StringComparison.OrdinalIgnoreCase)))
         {
             var source = File.ReadAllText(file);
-            var declared = System.Text.RegularExpressions.Regex.Matches(source, @"new OmniDialogOptions\b").Count;
+            var declared = System.Text.RegularExpressions.Regex.Matches(source, @"new LyraDialogOptions\b").Count;
             if (declared == 0) continue;
 
             var optedOut = System.Text.RegularExpressions.Regex
                 .Matches(source, @"AutoFocusFirstElement\s*=\s*false").Count;
             if (optedOut < declared)
-                violations.Add($"{Path.GetRelativePath(frontDir, file)} ({declared} OmniDialogOptions, {optedOut} opted out)");
+                violations.Add($"{Path.GetRelativePath(frontDir, file)} ({declared} LyraDialogOptions, {optedOut} opted out)");
         }
 
         Assert.True(violations.Count == 0,
-            "Every OmniDialogOptions must set AutoFocusFirstElement = false so the dialog title is "
+            "Every LyraDialogOptions must set AutoFocusFirstElement = false so the dialog title is "
             + "announced before its first field (docs/contracts/ui-patterns.md):\n  "
             + string.Join("\n  ", violations.Order(StringComparer.Ordinal)));
     }
@@ -101,16 +101,16 @@ public class DialogConventionGuardTests
                                   || source.Contains("<DialogFooter", StringComparison.Ordinal)
                                   || source.Contains("<Aetheus.Front.Components.Servers.DialogCloseButton", StringComparison.Ordinal)
                                   || source.Contains("<DialogCloseButton", StringComparison.Ordinal);
-            var hasExplicitAction = source.Contains("<OmniButton", StringComparison.Ordinal)
+            var hasExplicitAction = source.Contains("<LyraButton", StringComparison.Ordinal)
                                     && (combined.Contains("Dialog.Close", StringComparison.Ordinal)
-                                        || combined.Contains("OmniDialogService.Close", StringComparison.Ordinal));
+                                        || combined.Contains("LyraDialogService.Close", StringComparison.Ordinal));
 
             if (!hasSharedAction && !hasExplicitAction) violations.Add(relative);
         }
 
         Assert.True(violations.Count == 0,
-            "Every OmniDialogService component must expose DialogFooter, DialogCloseButton, or an explicit "
-            + "OmniButton wired to Dialog.Close:\n  " + string.Join("\n  ", violations));
+            "Every LyraDialogService component must expose DialogFooter, DialogCloseButton, or an explicit "
+            + "LyraButton wired to Dialog.Close:\n  " + string.Join("\n  ", violations));
     }
 
     private static string FrontDirectory() => Path.Combine(FindRepoRoot(), "src", "Aetheus.Front");

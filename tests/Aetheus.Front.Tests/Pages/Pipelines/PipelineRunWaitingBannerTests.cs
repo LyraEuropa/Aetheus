@@ -48,6 +48,23 @@ public class PipelineRunWaitingBannerTests : BunitContext
         Assert.Contains("come back online", cut.Markup);
     }
 
+    // D21-27: a step held by the limit of its server says so in the reader's language, the agent being healthy.
+    [Theory]
+    [InlineData(false, "RunWaitingServerPlace")]
+    [InlineData(true, "RunWaitingServerDeployment")]
+    public void ARunHeldByTheLimitOfItsServer_SaysWhyInTheReadersLanguage(bool deployment, string key)
+    {
+        var reason = deployment
+            ? PipelineRunPlaceWait.ForDeployment("vps-01", "aetheus-deploy-prod", 41)
+            : PipelineRunPlaceWait.ForLimit("vps-01", 1);
+        ServeRun(85, PipelineStatus.Running, reason);
+
+        var cut = Render<PipelineRun>(parameters => parameters.Add(component => component.RunId, 85));
+
+        cut.WaitForAssertion(() => Assert.Contains(key, cut.Markup));
+        Assert.DoesNotContain(reason, cut.Markup);
+    }
+
     [Fact]
     public void AFinishedRun_ShowsNoWait()
     {
@@ -82,7 +99,7 @@ public class PipelineRunWaitingBannerTests : BunitContext
         cut.WaitForAssertion(() => Assert.Contains("run-preflight-check", cut.Markup));
         Assert.Contains("aetheus-ci", cut.Markup);
         Assert.Contains("qa", cut.Markup);
-        // R1-33: an OE collapsible, folded by default (a native details without the open attribute).
+        // R1-33: an LE collapsible, folded by default (a native details without the open attribute).
         var record = cut.Find("[data-testid='preflight-record']");
         var details = record.TagName.Equals("DETAILS", StringComparison.OrdinalIgnoreCase) ? record : record.QuerySelector("details")!;
         Assert.False(details.HasAttribute("open"));
@@ -175,10 +192,10 @@ public class PipelineRunWaitingBannerTests : BunitContext
         var cut = Render<PipelineRun>(parameters => parameters.Add(component => component.RunId, 88));
 
         cut.WaitForAssertion(() => cut.Find(".run-overview-tiles .run-candidate-verdict-badge"));
-        // R-28: the status tile is an OmniFactTile; each fact is one of its rows, so the verdict is the
+        // R-28: the status tile is an LyraFactTile; each fact is one of its rows, so the verdict is the
         // row under the one of the run status (it was the second badge of a vertical stack).
-        var rows = cut.FindAll(".run-overview-tiles .run-status-tile .omni-fact-tile__row").ToList();
-        var statusRow = rows.FindIndex(row => row.QuerySelector(".omni-badge") is not null);
+        var rows = cut.FindAll(".run-overview-tiles .run-status-tile .lyra-fact-tile__row").ToList();
+        var statusRow = rows.FindIndex(row => row.QuerySelector(".lyra-badge") is not null);
         var verdictRow = rows.FindIndex(row => row.QuerySelector(".run-candidate-verdict-badge") is not null);
         Assert.Equal(0, statusRow);
         Assert.Equal(statusRow + 1, verdictRow);

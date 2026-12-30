@@ -7,7 +7,7 @@ namespace Aetheus.Front.Tests.Architecture;
 /// Recette R-30 rule 1 (R-109): on every page the main action sits top right in the page header and the
 /// other actions in the "⋮" menu beside it, never a row of visible buttons in the content. For every
 /// routable page (a file with <c>@page</c>), every project or server section body, and the few components
-/// that are a page's whole body: (1) an action button lives in the header (<c>OmniPageHeader</c>, or the
+/// that are a page's whole body: (1) an action button lives in the header (<c>LyraPageHeader</c>, or the
 /// <c>SectionContent</c> a detail layout renders there) or in a smaller zone that owns its action (a grid
 /// cell, a form, a tab, an empty state, an alert); (2) the header shows one visible action, the rest in
 /// its menu. A dismiss button, a menu trigger and a toggle are not actions. The grid rows and the dialog
@@ -33,18 +33,18 @@ public sealed partial class PageHeaderMainActionGuardTests
     /// </summary>
     private static readonly string[] OwnActionZones =
     [
-        "Template", "EditTemplate", "OmniTemplateForm", "EditForm", "OmniTabsItem", "EmptyTemplate", "EmptyState",
-        "OmniAlert", "OmniDialog", "OmniSettingsDangerZone",
+        "Template", "EditTemplate", "LyraTemplateForm", "EditForm", "LyraTabsItem", "EmptyTemplate", "EmptyState",
+        "LyraAlert", "LyraDialog", "LyraSettingsDangerZone",
     ];
 
     /// <summary>
     /// A card that holds a form (a labelled field, a text area or a form element) owns the submit of that form.
     /// A card of tiles, filters or values does not: its action belongs in the page header.
     /// </summary>
-    private static readonly Regex FormInCard = new(@"<(OmniFormField|OmniTemplateForm|OmniTextArea)\b", RegexOptions.CultureInvariant);
+    private static readonly Regex FormInCard = new(@"<(LyraFormField|LyraTemplateForm|LyraTextArea)\b", RegexOptions.CultureInvariant);
 
     /// <summary>Tags that make the header of a page.</summary>
-    private static readonly string[] HeaderZones = ["OmniPageHeader", "SectionContent"];
+    private static readonly string[] HeaderZones = ["LyraPageHeader", "SectionContent"];
 
     /// <summary>The header regions that show visible actions (the menu items live in <c>MenuContent</c>).</summary>
     private static readonly string[] HeaderActionRegions = ["ActionsContent", "PinnedActionsContent", "SectionContent"];
@@ -107,7 +107,7 @@ public sealed partial class PageHeaderMainActionGuardTests
         Assert.True(offenders.Count == 0,
             "Recette R-30 rule 1: the main action of a page sits top right in the page header (ActionsContent, or "
             + "<SectionContent SectionName=\"@PageHeaderActions.SectionName\"> in a detail layout) and the others in the "
-            + "header's menu (MenuContent, OmniOverflowMenu or the menu of an OmniSplitButton), never visible buttons "
+            + "header's menu (MenuContent, LyraOverflowMenu or the menu of an LyraSplitButton), never visible buttons "
             + "in the content:\n  " + string.Join("\n  ", offenders));
     }
 
@@ -121,7 +121,7 @@ public sealed partial class PageHeaderMainActionGuardTests
         {
             var source = Masked(File.ReadAllText(file));
             var regions = HeaderActionRegions.SelectMany(tag => Zones(source, tag)).ToList();
-            var popups = Zones(source, "OmniCard");
+            var popups = Zones(source, "LyraCard");
             var inHeader = Located(source)
                 .Where(b => regions.Any(r => r.Start < b.Index && b.Index < r.End))
                 .Where(b => !popups.Any(c => c.Start < b.Index && b.Index < c.End))
@@ -146,30 +146,30 @@ public sealed partial class PageHeaderMainActionGuardTests
     public void TheScanner_FlagsABodyBarAndASecondHeaderButton_AndSparesTheHeaderAndZonesOfTheirOwn()
     {
         const string bodyBar = """
-            <OmniPageHeader Title="Tasks"><ActionsContent></ActionsContent></OmniPageHeader>
-            <OmniStack Justify="OmniJustification.Between">
-                <OmniTextBox aria-label="Search" />
-                <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@Create"><OmniIcon Name="add" /><span>@L["Create"]</span></OmniButton>
-            </OmniStack>
+            <LyraPageHeader Title="Tasks"><ActionsContent></ActionsContent></LyraPageHeader>
+            <LyraStack Justify="LyraJustification.Between">
+                <LyraTextBox aria-label="Search" />
+                <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@Create"><LyraIcon Name="add" /><span>@L["Create"]</span></LyraButton>
+            </LyraStack>
             """;
         const string compliant = """
-            <OmniPageHeader Title="Tasks">
+            <LyraPageHeader Title="Tasks">
                 <ActionsContent>
-                    <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@Create"><OmniIcon Name="add" /><span>@L["Create"]</span></OmniButton>
-                    <OmniOverflowMenu Label="@L["MoreActions"]"></OmniOverflowMenu>
+                    <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@Create"><LyraIcon Name="add" /><span>@L["Create"]</span></LyraButton>
+                    <LyraOverflowMenu Label="@L["MoreActions"]"></LyraOverflowMenu>
                 </ActionsContent>
-            </OmniPageHeader>
-            <OmniAlert><OmniButton OnClick="@Retry"><span>@L["Retry"]</span></OmniButton></OmniAlert>
-            <OmniDataGridColumn><Template><OmniButton Variant="OmniButtonVariant.Secondary" OnClick="@Open"><span>@L["Open"]</span></OmniButton></Template></OmniDataGridColumn>
-            <OmniTemplateForm><OmniButton OnClick="@Save"><span>@L["Save"]</span></OmniButton></OmniTemplateForm>
+            </LyraPageHeader>
+            <LyraAlert><LyraButton OnClick="@Retry"><span>@L["Retry"]</span></LyraButton></LyraAlert>
+            <LyraDataGridColumn><Template><LyraButton Variant="LyraButtonVariant.Secondary" OnClick="@Open"><span>@L["Open"]</span></LyraButton></Template></LyraDataGridColumn>
+            <LyraTemplateForm><LyraButton OnClick="@Save"><span>@L["Save"]</span></LyraButton></LyraTemplateForm>
             """;
         const string crowdedHeader = """
-            <OmniPageHeader Title="Tasks">
+            <LyraPageHeader Title="Tasks">
                 <ActionsContent>
-                    <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@Run"><span>@L["Run"]</span></OmniButton>
-                    <OmniButton Variant="OmniButtonVariant.Secondary" OnClick="@Back"><span>@L["GoBack"]</span></OmniButton>
+                    <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@Run"><span>@L["Run"]</span></LyraButton>
+                    <LyraButton Variant="LyraButtonVariant.Secondary" OnClick="@Back"><span>@L["GoBack"]</span></LyraButton>
                 </ActionsContent>
-            </OmniPageHeader>
+            </LyraPageHeader>
             """;
 
         var bar = Masked(bodyBar);
@@ -202,7 +202,7 @@ public sealed partial class PageHeaderMainActionGuardTests
     private static IEnumerable<LocatedButton> ContentActions(string source, List<LocatedButton> buttons)
     {
         var allowed = HeaderZones.Concat(OwnActionZones).SelectMany(tag => Zones(source, tag))
-            .Concat(Zones(source, "OmniCard").Where(card => FormInCard.IsMatch(source[card.Start..card.End])))
+            .Concat(Zones(source, "LyraCard").Where(card => FormInCard.IsMatch(source[card.Start..card.End])))
             .ToList();
         return buttons
             .Where(b => !IsMenuTrigger(b.Button.Markup) && !IsToggle(b.Button.Markup) && !IsDismiss(b.Button.Markup))
@@ -306,7 +306,7 @@ public sealed partial class PageHeaderMainActionGuardTests
     [GeneratedRegex(@"\bL\[""(?<key>\w+)""\]", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
     private static partial Regex LabelKey();
 
-    [GeneratedRegex(@"L\[""(MoreActions|OtherActions)""\]|<OmniIcon\b[^>]*\bName\s*=\s*""(more_vert|more_horiz)""", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
+    [GeneratedRegex(@"L\[""(MoreActions|OtherActions)""\]|<LyraIcon\b[^>]*\bName\s*=\s*""(more_vert|more_horiz)""", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
     private static partial Regex MenuTrigger();
 
     [GeneratedRegex(@"\bVariant\s*=\s*""\s*@", RegexOptions.None, matchTimeoutMilliseconds: 1000)]

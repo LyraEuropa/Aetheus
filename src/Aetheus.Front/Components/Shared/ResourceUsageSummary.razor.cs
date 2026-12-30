@@ -4,7 +4,7 @@ namespace Aetheus.Front.Components.Shared;
 public partial class ResourceUsageSummary
 {
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
 
     /// <summary>The readers of the resource; null or empty is "unused" once <see cref="Loaded"/>.</summary>
     [Parameter] public IReadOnlyList<ResourceUsageUserDto>? Users { get; set; }

@@ -21,7 +21,7 @@ public partial class PipelineAiProfileField
 
     private List<AiRunnerProfileDto> _profiles = [];
 
-    internal IReadOnlyList<OmniOption<int?>> Options => _profiles
+    internal IReadOnlyList<LyraOption<int?>> Options => _profiles
         .Where(profile => OrganizationId is null || profile.OrganizationId == OrganizationId)
         .OrderBy(profile => profile.Priority)
         .ThenBy(profile => profile.Id)

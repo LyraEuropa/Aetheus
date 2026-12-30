@@ -40,12 +40,12 @@ public class ModuleLinksSectionTests : BunitContext
     // ── GetTypeBadge - all enum values ────────────────────────────────────────
 
     [Theory]
-    [InlineData(ModuleLinkType.Docker, OmniTone.Accent)]
-    [InlineData(ModuleLinkType.Apache, OmniTone.Warning)]
-    [InlineData(ModuleLinkType.Certbot, OmniTone.Success)]
-    [InlineData(ModuleLinkType.Mail, OmniTone.Neutral)]
-    [InlineData(ModuleLinkType.Teamspeak, OmniTone.Neutral)]
-    public void GetTypeBadge_ReturnsExpectedStyle(ModuleLinkType type, OmniTone expected)
+    [InlineData(ModuleLinkType.Docker, LyraTone.Accent)]
+    [InlineData(ModuleLinkType.Apache, LyraTone.Warning)]
+    [InlineData(ModuleLinkType.Certbot, LyraTone.Success)]
+    [InlineData(ModuleLinkType.Mail, LyraTone.Neutral)]
+    [InlineData(ModuleLinkType.Teamspeak, LyraTone.Neutral)]
+    public void GetTypeBadge_ReturnsExpectedStyle(ModuleLinkType type, LyraTone expected)
     {
         var result = ModuleLinksTab.GetTypeBadge(type);
         Assert.Equal(expected, result);

@@ -19,7 +19,7 @@ public sealed class ProjectDeleteDialogStableSizeTests : BunitContext
     public ProjectDeleteDialogStableSizeTests()
     {
         _handler = BunitTestHelper.RegisterServices(this);
-        Services.AddSingleton<OmniDialogService>(sp => new SpyDialogService(
+        Services.AddSingleton<LyraDialogService>(sp => new SpyDialogService(
             sp.GetRequiredService<NavigationManager>(), sp.GetRequiredService<IJSRuntime>()));
     }
 
@@ -47,8 +47,8 @@ public sealed class ProjectDeleteDialogStableSizeTests : BunitContext
     [Fact]
     public async Task TheDialog_OpensWithOneFixedHeight()
     {
-        OmniDialogOptions? seen = null;
-        var spy = (SpyDialogService)Services.GetRequiredService<OmniDialogService>();
+        LyraDialogOptions? seen = null;
+        var spy = (SpyDialogService)Services.GetRequiredService<LyraDialogService>();
         spy.OnOpen += (_, _, _, options) => seen = options;
         var localizer = Services.GetRequiredService<Microsoft.Extensions.Localization.IStringLocalizer<Aetheus.Front.Resources.AppStrings>>();
 

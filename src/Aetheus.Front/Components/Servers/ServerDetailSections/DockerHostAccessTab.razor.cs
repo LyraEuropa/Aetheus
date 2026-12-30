@@ -16,7 +16,7 @@ public partial class DockerHostAccessTab
 
     [Inject] private ApiClient Api { get; set; } = default!;
     [Inject] private NotifyHelper Toast { get; set; } = default!;
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
 
     [Parameter, EditorRequired] public int ServerId { get; set; }
@@ -65,17 +65,11 @@ public partial class DockerHostAccessTab
         .Select(c => new HostAccessRow(c.Name, c.Project, c.Image,
             _comments.GetValueOrDefault(c.Name, string.Empty), RiskText(c), c))];
 
-    private string RiskText(DockerContainerDto container)
-    {
-        var labels = new List<string>();
-        if (container.Risks.HasFlag(DockerContainerRisks.Privileged)) labels.Add(L["DockerRiskPrivileged"]);
-        if (container.Risks.HasFlag(DockerContainerRisks.DockerSocket)) labels.Add(L["DockerRiskDockerSocket"]);
-        if (container.Risks.HasFlag(DockerContainerRisks.HostPid)) labels.Add(L["DockerRiskHostPid"]);
-        if (container.Risks.HasFlag(DockerContainerRisks.HostNetwork)) labels.Add(L["DockerRiskHostNetwork"]);
-        if (container.Risks.HasFlag(DockerContainerRisks.DangerousCapabilities))
-            labels.Add(L["DockerRiskCapabilities", container.DangerousCapabilities]);
-        return string.Join(", ", labels);
-    }
+    private string RiskText(DockerContainerDto container) => string.Join(", ", Enum.GetValues<DockerContainerRisks>()
+        .Where(risk => risk != DockerContainerRisks.None && container.Risks.HasFlag(risk))
+        .Select(risk => risk == DockerContainerRisks.DangerousCapabilities
+            ? L["DockerRiskCapabilities", container.DangerousCapabilities].Value
+            : L[$"DockerRisk{risk}"].Value));
 
     private async Task EditNoteAsync(HostAccessRow row)
     {
@@ -86,7 +80,7 @@ public partial class DockerHostAccessTab
                 { nameof(DockerContainerNoteDialog.ContainerName), row.Name },
                 { nameof(DockerContainerNoteDialog.Comment), row.Comment }
             },
-            new OmniDialogOptions { Width = "36rem", AutoFocusFirstElement = false });
+            new LyraDialogOptions { Width = "36rem", AutoFocusFirstElement = false });
         if (result is not DockerContainerNoteDialogResult edited) return;
 
         var comment = edited.Comment.Trim();

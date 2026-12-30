@@ -608,6 +608,7 @@
   <data name="ChangePassword" xml:space="preserve"><value>Change password</value></data>
   <data name="NewPassword" xml:space="preserve"><value>New Password</value></data>
   <data name="PasswordChanged" xml:space="preserve"><value>Password changed.</value></data>
+  <data name="PasswordChangedStillCopiable" xml:space="preserve"><value>Password changed. It stays in the field, ready to be copied, until you clear it or leave this page.</value></data>
   <data name="CurrentPassword" xml:space="preserve"><value>Current Password</value></data>
   <data name="ConfirmPassword" xml:space="preserve"><value>Confirm Password</value></data>
   <data name="PasswordChangeFailed" xml:space="preserve"><value>Password change failed. Check your current password.</value></data>
@@ -939,13 +940,18 @@
   <data name="DevelopmentWorkstation" xml:space="preserve"><value>Development workstation</value></data>
   <data name="DevelopmentWorkstationDeclared" xml:space="preserve"><value>Declared</value></data>
   <data name="DevelopmentWorkstationNotDeclared" xml:space="preserve"><value>Not declared</value></data>
-  <data name="DevelopmentWorkstationHint" xml:space="preserve"><value>A machine where people run test suites by hand. The Testcontainers clean-up container (Ryuk) those runs start is then recognised even outside a pipeline task; any other container with host access is still reported.</value></data>
+  <data name="DevelopmentWorkstationHint" xml:space="preserve"><value>A machine where people run test suites by hand. The Testcontainers clean-up container (Ryuk) those runs start is then recognised even outside a pipeline task. Any other container with host access is still shown on this page, in the alerts and in Aetheus's notifications, but no e-mail and no channel message is sent.</value></data>
   <data name="DevelopmentWorkstationDeclare" xml:space="preserve"><value>Declare</value></data>
   <data name="DevelopmentWorkstationWithdraw" xml:space="preserve"><value>Withdraw</value></data>
   <data name="DevelopmentWorkstationConfirmTitle" xml:space="preserve"><value>Declare a development workstation?</value></data>
-  <data name="DevelopmentWorkstationConfirmBody" xml:space="preserve"><value>On '{0}', the Testcontainers clean-up container (Ryuk) started by a test suite run by hand will no longer raise an alert. A look-alike container, one with more host access or one created more than six hours ago is still reported. Continue?</value></data>
+  <data name="DevelopmentWorkstationConfirmBody" xml:space="preserve"><value>On '{0}', the Testcontainers clean-up container (Ryuk) started by a test suite run by hand will no longer raise an alert. Any other container with host access (a look-alike, more host access, or created more than six hours ago) is still shown on the server page, in the alerts and in Aetheus's notifications, but no e-mail and no channel message is sent. Continue?</value></data>
   <data name="DevelopmentWorkstationDeclaredToast" xml:space="preserve"><value>Server declared a development workstation.</value></data>
   <data name="DevelopmentWorkstationWithdrawnToast" xml:space="preserve"><value>Server no longer declared a development workstation.</value></data>
+  <data name="PipelineConcurrency" xml:space="preserve"><value>Concurrent pipeline runs</value></data>
+  <data name="PipelineConcurrencyBadge" xml:space="preserve"><value>{0} at a time</value></data>
+  <data name="PipelineConcurrencyHint" xml:space="preserve"><value>How many pipeline runs may have steps in progress on this server at the same moment. With 1, the steps of independent runs (CI, quality, security, QA) never overlap here; several agents can still share them. The place is taken step by step: between two stages of a run, another waiting run may take it, the oldest first. A deployment never waits for a place, and once it has started the server is kept for it until it ends. Server actions are never held.</value></data>
+  <data name="PipelineConcurrencyLabel" xml:space="preserve"><value>Runs at a time</value></data>
+  <data name="PipelineConcurrencySavedToast" xml:space="preserve"><value>This server now runs {0} pipeline run(s) at a time.</value></data>
   <data name="PipelineRunnerDisabledHint" xml:space="preserve"><value>Disabled - pipelines cannot dispatch steps to this server, even if its tags/pool match. Enable to allow execution.</value></data>
   <data name="PipelineRunnerEnableConfirmTitle" xml:space="preserve"><value>Enable pipeline runner?</value></data>
   <data name="PipelineRunnerEnableConfirmBody" xml:space="preserve"><value>Enabling the pipeline runner on '{0}' exposes this server to arbitrary shell execution defined by any pipeline whose tags/pool resolve here. Continue?</value></data>
@@ -986,13 +992,13 @@
   <data name="AgentUpdatePhase_Failed" xml:space="preserve"><value>Failed</value></data>
   <data name="TaskTrackerTitle" xml:space="preserve"><value>In-flight tasks</value></data>
   <data name="TaskTrackerEmpty" xml:space="preserve"><value>No tasks running.</value></data>
-  <data name="Omni_ConnectionReconnectNow" xml:space="preserve"><value>Reconnect</value></data>
-  <data name="Omni_GoBack" xml:space="preserve"><value>Go back</value></data>
+  <data name="Lyra_ConnectionReconnectNow" xml:space="preserve"><value>Reconnect</value></data>
+  <data name="Lyra_GoBack" xml:space="preserve"><value>Go back</value></data>
   <data name="NotificationRead" xml:space="preserve"><value>Read</value></data>
   <data name="NotificationReadYes" xml:space="preserve"><value>Read</value></data>
   <data name="NotificationReadNo" xml:space="preserve"><value>Unread</value></data>
   <data name="PipelineChangedElsewhere" xml:space="preserve"><value>This pipeline was changed elsewhere while you were editing it. Reloading replaces your unsaved changes.</value></data>
-  <data name="PlaceholderEventTypes" xml:space="preserve"><value>e.g. pipeline.completed, release.created</value></data>
+  <data name="PlaceholderEventTypes" xml:space="preserve"><value>e.g. pipeline.completed</value></data>
   <data name="PlaceholderAllowedHosts" xml:space="preserve"><value>e.g. qa.example.test</value></data>
   <data name="PlaceholderBranchPattern" xml:space="preserve"><value>e.g. main, release/*</value></data>
   <data name="PlaceholderEventType" xml:space="preserve"><value>e.g. alert.triggered</value></data>
@@ -1105,12 +1111,16 @@
   <data name="SaveFailed" xml:space="preserve"><value>Save failed. Please try again.</value></data>
   <data name="SaveRefused" xml:space="preserve"><value>Save refused</value></data>
   <data name="DeleteFailed" xml:space="preserve"><value>Delete failed. Please try again.</value></data>
+  <data name="RepositoryFolderLeftOnDisk" xml:space="preserve"><value>{0} is removed, but its folder could not be deleted from the server's disk. Nothing reads it any more; no repository of that name can be created while it is there.</value></data>
   <data name="OrganizationLastOwner" xml:space="preserve"><value>An organization keeps at least one Owner (Organization Admin): promote another member first.</value></data>
+  <data name="PipelinePackagesStillKept" xml:space="preserve"><value>This validation pipeline published packages whose artifacts are still kept. Without it, nothing tells them from the site's releases and one could be put online. Keep it without a trigger until those releases are archived.</value></data>
   <data name="UserOwnAccount" xml:space="preserve"><value>You cannot take the Admin role from, deactivate or delete your own account: ask another administrator.</value></data>
   <data name="UserLastAdministrator" xml:space="preserve"><value>The site keeps at least one active administrator: promote another account first.</value></data>
   <data name="OrganizationOwnerLevelNeedsFullAdministration" xml:space="preserve"><value>Only a full administrator of the organization gives or takes the Owner level (Organization Admin).</value></data>
   <data name="OrganizationStillOwnsResources" xml:space="preserve"><value>This organization still owns projects, servers or other resources: move them to another organization or delete them first.</value></data>
-  <data name="OrganizationRoleRightsNotHeld" xml:space="preserve"><value>You can only give, take, change or delete a role whose permissions you hold yourself in this organization.</value></data>
+  <data name="OrganizationRoleRightsNotHeld" xml:space="preserve"><value>You can only give, take, change or delete a role or a level whose permissions you hold yourself in this organization.</value></data>
+  <data name="OrganizationLevelsWithinYourRights" xml:space="preserve"><value>Only the levels whose rights you hold yourself in this organization are offered.</value></data>
+  <data name="OrganizationMemberLevelNotHeld" xml:space="preserve"><value>This level gives rights you do not hold yourself in this organization: only an administrator holding them changes or removes this member.</value></data>
   <data name="OrganizationMemberHoldsRightsNotHeld" xml:space="preserve"><value>This member holds a role with permissions you do not hold yourself in this organization: only an administrator holding them removes it.</value></data>
   <data name="AccountRolesReloaded" xml:space="preserve"><value>The account's memberships changed in the meantime and were read again: make your change again.</value></data>
   <data name="AccountRolesStale" xml:space="preserve"><value>The account's memberships changed and could not be read again: reload the page before changing its roles.</value></data>
@@ -1405,11 +1415,14 @@
   <data name="CancellationAcceptedDetail" xml:space="preserve"><value>No new work will start. Running work is stopping and mandatory teardown will finish before the run becomes Cancelled.</value></data>
   <data name="RunCancelledBy" xml:space="preserve"><value>Cancelled by {0}.</value></data>
   <data name="RunCancelledBySystem" xml:space="preserve"><value>Cancelled by Aetheus (automatic cancellation).</value></data>
+  <data name="RunCancelledByServerReboot" xml:space="preserve"><value>Cut by the scheduled reboot of server {0}.</value></data>
   <data name="ChildCurrentStage" xml:space="preserve"><value>What the triggered run is doing now</value></data>
   <data name="Digest" xml:space="preserve"><value>Digest</value></data>
   <data name="DigestUnavailable" xml:space="preserve"><value>not recorded</value></data>
   <data name="CandidateNotDeployableTitle" xml:space="preserve"><value>This candidate cannot be deployed</value></data>
   <data name="CandidateNotDeployableDetail" xml:space="preserve"><value>The assurance seal refused the package. The run itself may be green: what it built is not cleared for production.</value></data>
+  <data name="RunTestsFailedTitle" xml:space="preserve"><value>The run finished, but tests failed</value></data>
+  <data name="RunTestsFailedDetail" xml:space="preserve"><value>The run went to its end and is graded F. What it built is never deployed automatically.</value></data>
   <data name="CandidateBlockingTests" xml:space="preserve"><value>Blocking tests</value></data>
   <data name="CandidateBlockingTestSource" xml:space="preserve"><value>{0}: failed, step &quot;{1}&quot; of run #{2} ({3})</value></data>
   <data name="CandidateBlockingTestOpenLogs" xml:space="preserve"><value>Open logs</value></data>
@@ -1447,6 +1460,8 @@
   <data name="RunWaitingTitle" xml:space="preserve"><value>This run is waiting</value></data>
   <data name="RunWaitingSince" xml:space="preserve"><value>waiting for</value></data>
   <data name="RunWaitingAgentMemory" xml:space="preserve"><value>Waiting for free memory on agent {0}: the next step starts once {1} MiB are available.</value></data>
+  <data name="RunWaitingServerPlace" xml:space="preserve"><value>Waiting for a place on server {0}: it runs the steps of at most {1} pipeline run(s) at a time.</value></data>
+  <data name="RunWaitingServerDeployment" xml:space="preserve"><value>Waiting on server {0}: it is kept for deployment {1} #{2} until that deployment ends.</value></data>
   <data name="TaskQueuePositionLive" xml:space="preserve"><value>Waiting on {0} · position {1} of {2} in the queue (live).</value></data>
   <data name="TaskQueuePositionPending" xml:space="preserve"><value>Assigned to {0} · calculating the live queue position…</value></data>
   <data name="TaskHeldForAgentUpdate" xml:space="preserve"><value>Assigned to {0} · the agent is updating: this step waits for its update to finish, then starts.</value></data>
@@ -1670,7 +1685,6 @@
   <data name="NoPermissionsAssigned" xml:space="preserve"><value>No permissions assigned</value></data>
   <data name="SearchRoles" xml:space="preserve"><value>Search roles...</value></data>
   <data name="AssignedRolesOnly" xml:space="preserve"><value>Assigned only</value></data>
-  <data name="SelectedRoles" xml:space="preserve"><value>Selected roles</value></data>
   <data name="SelectedRolesCount" xml:space="preserve"><value>{0} selected</value></data>
   <data name="GrantedByRole" xml:space="preserve"><value>Granted by</value></data>
   <data name="AgentPool" xml:space="preserve"><value>Agent Pool</value></data>
@@ -2528,6 +2542,8 @@
   <data name="Configure" xml:space="preserve"><value>Configure</value></data>
   <data name="InstanceGettingStartedTitle" xml:space="preserve"><value>Set up this Aetheus instance</value></data>
   <data name="InstanceGettingStartedDescription" xml:space="preserve"><value>Follow these steps once to turn an empty instance into a working one.</value></data>
+  <data name="OrganizationGettingStartedTitle" xml:space="preserve"><value>Set up the organization {0}</value></data>
+  <data name="OrganizationGettingStartedDescription" xml:space="preserve"><value>Follow these steps once to turn this empty organization into a working one.</value></data>
   <data name="CreateFirstProject" xml:space="preserve"><value>Create the first project</value></data>
   <data name="CreateFirstProjectHint" xml:space="preserve"><value>A project owns its repository, environments and libraries.</value></data>
   <data name="AttachFirstServer" xml:space="preserve"><value>Attach a server</value></data>
@@ -2610,6 +2626,7 @@
   <data name="QualityGateCategoryDuplication" xml:space="preserve"><value>Duplication</value></data>
   <data name="QualityGateCategoryArchitecture" xml:space="preserve"><value>Architecture</value></data>
   <data name="QualityGateCategoryAccessibility" xml:space="preserve"><value>Accessibility</value></data>
+  <data name="QualityGateCategoryBuildWarnings" xml:space="preserve"><value>Build warnings</value></data>
   <data name="QualityGateSeverityNone" xml:space="preserve"><value>None</value></data>
   <data name="QualityGateSeverityInfo" xml:space="preserve"><value>Information</value></data>
   <data name="QualityGateSeverityLow" xml:space="preserve"><value>Low</value></data>
@@ -2648,6 +2665,11 @@
   <data name="GradeReasonLimitingDomain" xml:space="preserve"><value>Limiting domain: {0}, graded {1}.</value></data>
   <data name="GradeReasonOpenFindings" xml:space="preserve"><value>{0} open finding(s) lower the grade to {1}.</value></data>
   <data name="GradeReasonRunGrade" xml:space="preserve"><value>Grade of the run: {0}; no domain details it.</value></data>
+  <data name="GradeReasonCapped" xml:space="preserve"><value>Grade {0} at best: {1}</value></data>
+  <data name="GradeCapReason_windows-ci-skipped-without-agent" xml:space="preserve"><value>the Windows CI was skipped, no Windows agent was online; this release carries no Windows setup.</value></data>
+  <data name="GradeCapReason_windows-ci-declared-skipped" xml:space="preserve"><value>the run was launched declaring the Windows CI skipped (APPLICATION_WINDOWS_CI_SKIPPED), so its Windows part is not vouched for.</value></data>
+  <data name="GradeCapReason_windows-ci-emptied-at-launch" xml:space="preserve"><value>the run was launched without the Windows CI the project declares (APPLICATION_WINDOWS_CI_PIPELINE emptied); this release carries no Windows setup.</value></data>
+  <data name="GradeCapReason_desktop-runtime-check-not-done" xml:space="preserve"><value>the .NET runtime check of the desktop application was not done, as the Windows CI did not run.</value></data>
   <data name="GradeSuiteUnit" xml:space="preserve"><value>unit tests</value></data>
   <data name="GradeSuiteCurrentIntegration" xml:space="preserve"><value>integration tests</value></data>
   <data name="GradeSuiteCurrentE2E" xml:space="preserve"><value>end-to-end tests</value></data>
@@ -2840,6 +2862,7 @@
   <data name="AnalysisGradingBlock" xml:space="preserve"><value>Grading block (analysis_grading)</value></data>
   <data name="GradeMeasureMissingStep" xml:space="preserve"><value>Evidence expected from the step:</value></data>
   <data name="GradeMeasureDuplicationNoProducer" xml:space="preserve"><value>Not measured: add a duplication detection step (jscpd) to the quality pipeline</value></data>
+  <data name="GradeMeasureMissingAgentTooOld" xml:space="preserve"><value>Not measured: the agent that ran the build is too old, update it</value></data>
   <data name="GradeMeasureMissingDetail" xml:space="preserve"><value>The grade requires this measure and no evidence was published for it in this run. The grade is the one of the measures available; it takes this one into account as soon as its evidence is published.</value></data>
   <data name="GateFindingsByDomain" xml:space="preserve"><value>of which</value></data>
   <data name="GateFindingsInDomain" xml:space="preserve"><value>in</value></data>
@@ -2914,6 +2937,7 @@
   <data name="AuditAction_AnalysisPolicyCreated" xml:space="preserve"><value>Analysis policy created</value></data>
   <data name="AuditAction_AnalysisPolicyRolledBack" xml:space="preserve"><value>Analysis policy rolled back</value></data>
   <data name="AuditAction_AnalysisPolicyUpdated" xml:space="preserve"><value>Analysis policy updated</value></data>
+  <data name="AuditAction_QualitySettingsSaved" xml:space="preserve"><value>Quality settings saved</value></data>
   <data name="AuditAction_ApacheDeleteSite" xml:space="preserve"><value>Apache site deleted</value></data>
   <data name="AuditAction_ApacheDisableModule" xml:space="preserve"><value>Apache module disabled</value></data>
   <data name="AuditAction_ApacheDisableSite" xml:space="preserve"><value>Apache site disabled</value></data>
@@ -2933,15 +2957,17 @@
   <data name="AuditAction_BackupTriggered" xml:space="preserve"><value>Backup started</value></data>
   <data name="AuditAction_BlockedByPreflight" xml:space="preserve"><value>Run blocked by the preflight check</value></data>
   <data name="AuditAction_PipelineRunHeldForRebootWindow" xml:space="preserve"><value>Run held until the end of a reboot window</value></data>
+  <data name="AuditAction_PipelineAfterSkippedOutsideWindow" xml:space="preserve"><value>Chained pipeline skipped for the night (outside its night window)</value></data>
   <data name="AuditAction_PipelineStepReplayedAfterAgentRestart" xml:space="preserve"><value>Step replayed once after an agent restart</value></data>
   <data name="AuditAction_LaunchRefused" xml:space="preserve"><value>Launch refused, recorded as a failed run</value></data>
   <data name="AuditAction_ServerRebootScheduleSaved" xml:space="preserve"><value>Server reboot schedule saved</value></data>
   <data name="AuditAction_ServerRebootScheduleDeleted" xml:space="preserve"><value>Server reboot schedule deleted</value></data>
   <data name="AuditAction_ServerRebootOrdered" xml:space="preserve"><value>Scheduled reboot ordered to the agent</value></data>
-  <data name="AuditAction_ServerRebootPostponed" xml:space="preserve"><value>Scheduled reboot postponed (a task is running on the server)</value></data>
+  <data name="AuditAction_ServerRebootPostponed" xml:space="preserve"><value>Scheduled reboot postponed</value></data>
   <data name="AuditAction_ServerRebootSkipped" xml:space="preserve"><value>Scheduled reboot skipped</value></data>
   <data name="AuditAction_ServerRebootConfirmed" xml:space="preserve"><value>Scheduled reboot confirmed to the agent</value></data>
   <data name="AuditAction_ServerRebootRefused" xml:space="preserve"><value>Scheduled reboot refused to the agent</value></data>
+  <data name="AuditAction_ServerRebootTaskCut" xml:space="preserve"><value>Pipeline step cut by the scheduled reboot of the server</value></data>
   <data name="AuditAction_ServerSystemUpdateOrdered" xml:space="preserve"><value>System updates before the scheduled reboot ordered to the agent</value></data>
   <data name="AuditAction_ServerSystemUpdateSkipped" xml:space="preserve"><value>System updates before the scheduled reboot skipped (the server stayed busy)</value></data>
   <data name="AuditAction_ServerSystemUpdateReported" xml:space="preserve"><value>System update result reported by the agent</value></data>
@@ -2977,6 +3003,8 @@ $en
   <data name="AuditAction_DeletedSecret" xml:space="preserve"><value>Secret deleted</value></data>
   <data name="AuditAction_DeletedTag" xml:space="preserve"><value>Tag deleted</value></data>
   <data name="AuditAction_Detached" xml:space="preserve"><value>Detached</value></data>
+  <data name="AuditAction_FolderLeftOnDisk" xml:space="preserve"><value>Folder left on the disk</value></data>
+  <data name="AuditAction_Repointed" xml:space="preserve"><value>Repointed</value></data>
   <data name="AuditAction_DkimKeyRotated" xml:space="preserve"><value>DKIM key rotated</value></data>
   <data name="AuditAction_DockerExec" xml:space="preserve"><value>Command run in a container</value></data>
   <data name="AuditAction_DockerContainerNoteSaved" xml:space="preserve"><value>Container comment saved</value></data>
@@ -3052,6 +3080,7 @@ $en
   <data name="AuditAction_SiteAdminMailNotSent" xml:space="preserve"><value>Site administrator mail not sent</value></data>
   <data name="AuditAction_SiteAdminBootstrapLocked" xml:space="preserve"><value>Administrator bootstrap locked (an administrator already exists)</value></data>
   <data name="AuditAction_PipelineCheckpointReused" xml:space="preserve"><value>Pipeline checkpoint reused</value></data>
+  <data name="AuditAction_PipelineConcurrencyChanged" xml:space="preserve"><value>Concurrent pipeline runs changed</value></data>
   <data name="AuditAction_PipelineRunnerDisabled" xml:space="preserve"><value>Pipeline runner disabled</value></data>
   <data name="AuditAction_PipelineRunnerEnabled" xml:space="preserve"><value>Pipeline runner enabled</value></data>
   <data name="AuditAction_PortsentryRestart" xml:space="preserve"><value>PortSentry restarted</value></data>
@@ -3129,6 +3158,7 @@ $en
   <data name="AuditAction_TeamspeakStop" xml:space="preserve"><value>TeamSpeak stopped</value></data>
   <data name="AuditAction_TeamspeakTokenAdd" xml:space="preserve"><value>TeamSpeak token added</value></data>
   <data name="AuditAction_TeamspeakTokenDelete" xml:space="preserve"><value>TeamSpeak token deleted</value></data>
+  <data name="AuditAction_TeamspeakTokenRead" xml:space="preserve"><value>TeamSpeak token viewed</value></data>
   <data name="AuditAction_TeamspeakUnban" xml:space="preserve"><value>TeamSpeak ban lifted</value></data>
   <data name="AuditAction_TemplatePublicationCompensated" xml:space="preserve"><value>Template publication compensated</value></data>
   <data name="AuditAction_TemplateVersionAdopted" xml:space="preserve"><value>Template version adopted</value></data>
@@ -3711,8 +3741,6 @@ $en
   <data name="Supervision" xml:space="preserve"><value>Supervision</value></data>
   <data name="ProjectUnmanaged" xml:space="preserve"><value>Not monitored</value></data>
   <data name="SupervisionNoStorageDetail" xml:space="preserve"><value>No storage detail for this project.</value></data>
-  <data name="SupervisionAudienceNote" xml:space="preserve"><value>Visitors are counted per application: a person who visits two applications counts once in each.</value></data>
-  <data name="SupervisionAppsDetail" xml:space="preserve"><value>{0} up, {1} in alert</value></data>
   <data name="LastEventReceived" xml:space="preserve"><value>Last event</value></data>
   <data name="NeverReceived" xml:space="preserve"><value>Never</value></data>
   <data name="Method" xml:space="preserve"><value>Method</value></data>
@@ -4047,6 +4075,7 @@ $en
   <data name="Enum_AnalysisCategory_Duplication" xml:space="preserve"><value>Duplication</value></data>
   <data name="Enum_AnalysisCategory_Architecture" xml:space="preserve"><value>Architecture</value></data>
   <data name="Enum_AnalysisCategory_Accessibility" xml:space="preserve"><value>Accessibility</value></data>
+  <data name="Enum_AnalysisCategory_BuildWarnings" xml:space="preserve"><value>Build warnings</value></data>
   <data name="AppearanceLook" xml:space="preserve"><value>Look of the site</value></data>
   <data name="AppearanceLookHint" xml:space="preserve"><value>Applied to every page of this browser.</value></data>
   <data name="Enum_ExecutorType_Shell" xml:space="preserve"><value>Shell</value></data>
@@ -4398,9 +4427,10 @@ $en
   <data name="ServerOverviewQualityOpen" xml:space="preserve"><value>Quality page</value></data>
   <data name="ServerSystemUpdateTitle" xml:space="preserve"><value>Update the server</value></data>
   <data name="ServerSystemUpdateButton" xml:space="preserve"><value>Update</value></data>
-  <data name="ServerSystemUpdateHint" xml:space="preserve"><value>Applies the available package updates (apt) now, like the nightly update. Refused while a task or a run holds the server or packages are being installed. This action never reboots the server: a required reboot follows the reboot schedule.</value></data>
+  <data name="ServerSystemUpdateHint" xml:space="preserve"><value>Applies the available package updates (apt) now, like the nightly update. Refused while a task or a run holds the server or packages are being installed. This action never reboots the server: the reboot follows the reboot schedule.</value></data>
   <data name="ServerSystemUpdateNoRight" xml:space="preserve"><value>The permission to update the system of this server is required (an organization administrator's by default).</value></data>
-  <data name="ServerSystemUpdateNotGranted" xml:space="preserve"><value>The agent may not update the system: reinstall it with the --enable-host-system-update option.</value></data>
+  <data name="ServerSystemUpdateNotGranted" xml:space="preserve"><value>The agent may not update the system: reinstall it from the add-agent wizard (Servers &gt; Add) with the "System updates" card ticked (--enable-host-system-update option).</value></data>
+  <data name="ServerSystemUpdateOpenAgentWizard" xml:space="preserve"><value>Open the add-agent wizard</value></data>
   <data name="ServerSystemUpdateAgentOffline" xml:space="preserve"><value>The agent is offline.</value></data>
   <data name="ServerSystemUpdateConfirmMessage" xml:space="preserve"><value>Apply the available package updates on {0} now? This action starts no reboot.</value></data>
   <data name="ServerSystemUpdateConfirmVerb" xml:space="preserve"><value>Update</value></data>
@@ -4473,7 +4503,7 @@ $en
   <data name="Enum_DataRetentionProfile_Standard" xml:space="preserve"><value>Standard</value></data>
   <data name="Enum_DataRetentionProfile_Complete" xml:space="preserve"><value>Complete</value></data>
   <data name="DataRetentionExportInterval" xml:space="preserve"><value>Telemetry send interval (minutes)</value></data>
-  <data name="DataRetentionExportIntervalCurrent" xml:space="preserve"><value>{0} - current: {1}</value></data>
+  <data name="DataRetentionExportIntervalCurrent" xml:space="preserve"><value>Current: {0}</value></data>
   <data name="DataRetentionTelemetryDetail" xml:space="preserve"><value>Telemetry detail (days)</value></data>
   <data name="DataRetentionAggregates" xml:space="preserve"><value>Hourly aggregates (months)</value></data>
   <data name="DataRetentionAnalysisDetail" xml:space="preserve"><value>Analysis detail (days)</value></data>
@@ -4490,21 +4520,62 @@ $en
   <data name="ProjectStorageBudget" xml:space="preserve"><value>Budget</value></data>
   <data name="ProjectStorageShare" xml:space="preserve"><value>Share</value></data>
   <data name="ProjectStorageLargestTable" xml:space="preserve"><value>Largest table</value></data>
-  <data name="ReclaimSpace" xml:space="preserve"><value>Reclaim space</value></data>
-  <data name="ReclaimSpaceAction" xml:space="preserve"><value>Reclaim</value></data>
-  <data name="ReclaimSpaceConfirm" xml:space="preserve"><value>Rewrite the table {0} to give its free space back? It stays locked until the end.</value></data>
-  <data name="ReclaimSpacePipelinesRunning" xml:space="preserve"><value>{0} pipeline runs are in progress: reclaiming waits until they have ended.</value></data>
-  <data name="ReclaimSpaceRunning" xml:space="preserve"><value>Reclaiming the space of {0}...</value></data>
-  <data name="ReclaimSpaceStarted" xml:space="preserve"><value>Reclaiming the space of {0} started.</value></data>
-  <data name="ReclaimSpaceRefused" xml:space="preserve"><value>Refused: a pipeline is running or another table is being processed.</value></data>
+  <data name="ReclaimSpaceAction" xml:space="preserve"><value>Free the space</value></data>
+  <data name="ReclaimSpaceConfirm" xml:space="preserve"><value>Free the space of "{0}"? While it runs, reading and recording this data wait.</value></data>
+  <data name="ReclaimSpacePipelinesRunning" xml:space="preserve"><value>{0} pipeline run(s) in progress: a request will start once they have ended.</value></data>
+  <data name="ReclaimSpaceStarted" xml:space="preserve"><value>{0}: task started.</value></data>
+  <data name="ReclaimSpaceRefused" xml:space="preserve"><value>The request could not be recorded.</value></data>
   <data name="ReclaimSpaceBefore" xml:space="preserve"><value>Before</value></data>
   <data name="ReclaimSpaceAfter" xml:space="preserve"><value>After</value></data>
   <data name="ReclaimSpaceRequestedBy" xml:space="preserve"><value>Requested by</value></data>
-  <data name="ReclaimSpaceInProgress" xml:space="preserve"><value>In progress</value></data>
   <data name="ReclaimSpaceDone" xml:space="preserve"><value>Done</value></data>
   <data name="ReclaimSpaceFailedShort" xml:space="preserve"><value>Failed</value></data>
   <data name="ReclaimSpaceGoTo" xml:space="preserve"><value>Free the space of purged tables</value></data>
-  <data name="ReclaimSpaceHelp" xml:space="preserve"><value>Run it when the space used stays high after a data purge: a purge deletes rows but does not give the space back to the disk. Reclaiming rewrites the table and locks it until the end, so wait until no pipeline is running. Nothing starts by itself.</value></data>
+  <data name="Applications" xml:space="preserve"><value>Applications</value></data>
+  <data name="ReclaimSpaceTab" xml:space="preserve"><value>Free space</value></data>
+  <data name="ReclaimSpaceWhatTitle" xml:space="preserve"><value>What it does.</value></data>
+  <data name="ReclaimSpaceWhat" xml:space="preserve"><value>When Aetheus deletes old data, the database keeps the empty room for itself: the disk does not get it back. This action copies a table without the holes and gives the room back to the disk. The data that is kept does not change.</value></data>
+  <data name="ReclaimSpaceWhenTitle" xml:space="preserve"><value>When to use it.</value></data>
+  <data name="ReclaimSpaceWhen" xml:space="preserve"><value>When the disk runs short, or when data stays large after a purge. Otherwise there is nothing to do; nothing starts by itself.</value></data>
+  <data name="ReclaimSpaceDurationTitle" xml:space="preserve"><value>How long it takes.</value></data>
+  <data name="ReclaimSpaceDuration" xml:space="preserve"><value>From a few seconds to several minutes depending on the size; after 3 hours the task is stopped and marked as failed.</value></data>
+  <data name="ReclaimSpaceUsableTitle" xml:space="preserve"><value>Meanwhile.</value></data>
+  <data name="ReclaimSpaceUsable" xml:space="preserve"><value>The application stays usable, except whatever reads or records the data being processed: it waits for the end, and fails after waiting 30 seconds. The disk needs free room for the copy.</value></data>
+  <data name="ReclaimSpaceQueueTitle" xml:space="preserve"><value>Several requests.</value></data>
+  <data name="ReclaimSpaceQueueHelp" xml:space="preserve"><value>They run one by one, in order, and wait for the pipeline runs in progress to end. The queue is kept if the server restarts: a task cut short starts again from the beginning, and is given up at the second cut. Asking again for data already queued adds nothing. A waiting request can be removed from the queue.</value></data>
+  <data name="ReclaimSpaceData" xml:space="preserve"><value>Data</value></data>
+  <data name="ReclaimSpaceFreed" xml:space="preserve"><value>Space freed</value></data>
+  <data name="ReclaimSpaceReason" xml:space="preserve"><value>Why it failed</value></data>
+  <data name="ReclaimSpaceEndedAt" xml:space="preserve"><value>Ended</value></data>
+  <data name="ReclaimSpaceAlreadyInQueue" xml:space="preserve"><value>Already queued</value></data>
+  <data name="ReclaimSpaceAlreadyQueued" xml:space="preserve"><value>{0}: already queued, nothing was added.</value></data>
+  <data name="ReclaimSpaceQueued" xml:space="preserve"><value>{0}: waiting, the task will start in its turn.</value></data>
+  <data name="ReclaimSpaceNotice" xml:space="preserve"><value>{0}</value></data>
+  <data name="ReclaimSpaceRunningSince" xml:space="preserve"><value>Running: {0}, since {1}.</value></data>
+  <data name="ReclaimSpaceWaitsForTask" xml:space="preserve"><value>Waiting: {0}, starts after "{1}".</value></data>
+  <data name="ReclaimSpaceWaitsForPipelines" xml:space="preserve"><value>Waiting: {0}, starts once {1} pipeline run(s) have ended.</value></data>
+  <data name="ReclaimSpaceAboutToStart" xml:space="preserve"><value>Waiting: {0}, starting in a few seconds.</value></data>
+  <data name="ReclaimSpaceDoneDetail" xml:space="preserve"><value>Done: {0}. {1} freed ({2} before, {3} after).</value></data>
+  <data name="ReclaimSpaceDoneNoSize" xml:space="preserve"><value>Done: {0}.</value></data>
+  <data name="ReclaimSpaceFailedDetail" xml:space="preserve"><value>Failed: {0}. {1} The data is intact.</value></data>
+  <data name="ReclaimSpaceFailureDiskFull" xml:space="preserve"><value>The database disk does not have enough free room for the copy.</value></data>
+  <data name="ReclaimSpaceFailureTimedOut" xml:space="preserve"><value>The database did not answer in time.</value></data>
+  <data name="ReclaimSpaceFailureInterrupted" xml:space="preserve"><value>The task was cut short twice before its result was recorded (server stopped or replaced, or database unreachable).</value></data>
+  <data name="ReclaimSpaceFailureDatabase" xml:space="preserve"><value>The database refused: {0}</value></data>
+  <data name="ReclaimTable_AppMetricSamples" xml:space="preserve"><value>Application measurements (detail)</value></data>
+  <data name="ReclaimTable_AppMetricHourly" xml:space="preserve"><value>Application measurements (hourly)</value></data>
+  <data name="ReclaimTable_AppLogEntries" xml:space="preserve"><value>Application logs</value></data>
+  <data name="ReclaimTable_AnalysisMetrics" xml:space="preserve"><value>Code analysis measurements</value></data>
+  <data name="ReclaimTable_AnalysisComponents" xml:space="preserve"><value>Dependencies listed by the analyses</value></data>
+  <data name="ReclaimSpaceRemove" xml:space="preserve"><value>Remove from queue</value></data>
+  <data name="ReclaimSpaceRemoved" xml:space="preserve"><value>{0}: removed from the queue.</value></data>
+  <data name="ReclaimSpaceRemoveRefused" xml:space="preserve"><value>{0}: the request could not be removed, it may already have started.</value></data>
+  <data name="ReclaimSpaceFailureUnknownTable" xml:space="preserve"><value>This table is not one of the purged data: nothing was done.</value></data>
+  <data name="ProjectStorageKept" xml:space="preserve"><value>Storage computed on {0}, before the table rewrite in progress. It is computed again when it ends.</value></data>
+  <data name="ProjectStorageUnavailable" xml:space="preserve"><value>Project storage is unavailable for now: a table is being rewritten. It comes back when that ends.</value></data>
+  <data name="AuditAction_ReclaimSpaceRemoved" xml:space="preserve"><value>Space reclaim request removed</value></data>
+  <data name="AuditAction_ReclaimSpaceQueueReset" xml:space="preserve"><value>Space reclaim queue unreadable, emptied</value></data>
+  <data name="AuditAction_ReclaimSpaceQueued" xml:space="preserve"><value>Space reclaim requested</value></data>
   <data name="AuditAction_ReclaimSpaceStarted" xml:space="preserve"><value>Space reclaim started</value></data>
   <data name="AuditAction_ReclaimSpaceCompleted" xml:space="preserve"><value>Space reclaimed</value></data>
   <data name="AuditAction_ReclaimSpaceFailed" xml:space="preserve"><value>Space reclaim failed</value></data>
@@ -4519,7 +4590,6 @@ $en
   <data name="AuditAction_RemediationFailed" xml:space="preserve"><value>Vulnerability fix failed</value></data>
   <data name="AuditAction_vulnerability.dump.import" xml:space="preserve"><value>Vulnerability feed imported from a file</value></data>
   <data name="AuditAction_vulnerability.sync.request" xml:space="preserve"><value>Vulnerability feed pass requested</value></data>
-  <data name="ReclaimSpaceStartedAt" xml:space="preserve"><value>Started</value></data>
   <data name="TelemetrySendIntervalSetting" xml:space="preserve"><value>Sent {0} ({1}): one point {2}</value></data>
   <data name="TelemetrySendIntervalProfile" xml:space="preserve"><value>{0} profile</value></data>
   <data name="TelemetrySendIntervalOverride" xml:space="preserve"><value>project setting</value></data>
@@ -4782,7 +4852,7 @@ $en
   <data name="PipelineAiProfile" xml:space="preserve"><value>AI runner profile</value></data>
   <data name="PipelineAiProfileHint" xml:space="preserve"><value>Used by the AI steps of this pipeline when the profile they name does not exist or cannot run. Empty means automatic: the usable profile with the lowest priority.</value></data>
   <data name="PipelineAiProfileAutomatic" xml:space="preserve"><value>Automatic</value></data>
-  <data name="AiProfileNameGenerated" xml:space="preserve"><value>Leave empty to name it {0}.</value></data>
+  <data name="AiProfileNameGenerated" xml:space="preserve"><value>If empty: {0}</value></data>
   <data name="AiTaskRuns" xml:space="preserve"><value>Runs</value></data>
   <data name="AiTaskOnThisPage" xml:space="preserve"><value>On this page</value></data>
   <data name="AiVerdictNone" xml:space="preserve"><value>No verdict</value></data>
@@ -4930,8 +5000,6 @@ $en
   <data name="MailTemplateRestoreDefaultConfirm" xml:space="preserve"><value>Your changes to this template are deleted and the mail is sent again with the default template.</value></data>
   <data name="MailTemplateRestore" xml:space="preserve"><value>Restore</value></data>
   <data name="MailTemplateRestored" xml:space="preserve"><value>Default template restored</value></data>
-  <data name="MailTemplateDiscardConfirm" xml:space="preserve"><value>The changes you have not saved will be lost.</value></data>
-  <data name="MailTemplateDiscard" xml:space="preserve"><value>Discard</value></data>
   <data name="MailTemplateTestSent" xml:space="preserve"><value>Test mail sent</value></data>
   <data name="MailTemplateTestSentTo" xml:space="preserve"><value>Sent to {0}, with the sample values.</value></data>
   <data name="MailTemplateTestFailed" xml:space="preserve"><value>Test mail not sent</value></data>
@@ -5092,6 +5160,24 @@ $en
   <data name="DockerRiskHostNetworkHint" xml:space="preserve"><value>Uses the network stack of the host, local services included.</value></data>
   <data name="DockerRiskCapabilities" xml:space="preserve"><value>Capabilities: {0}</value></data>
   <data name="DockerRiskCapabilitiesHint" xml:space="preserve"><value>Added capabilities that let the container act on the host.</value></data>
+  <data name="DockerRiskHostRootMount" xml:space="preserve"><value>Host root</value></data>
+  <data name="DockerRiskHostRootMountHint" xml:space="preserve"><value>The whole host disk is mounted: the container reads every file, keys included, and can change them unless the mount is read-only.</value></data>
+  <data name="DockerRiskHostSystemMount" xml:space="preserve"><value>/proc or /sys writable</value></data>
+  <data name="DockerRiskHostSystemMountHint" xml:space="preserve"><value>The host's /proc or /sys, or part of it, is mounted writable: changing a kernel setting can start a program on the host.</value></data>
+  <data name="DockerRiskHostSystemMountReadOnly" xml:space="preserve"><value>/proc or /sys readable</value></data>
+  <data name="DockerRiskHostSystemMountReadOnlyHint" xml:space="preserve"><value>The host's /proc or /sys, or part of it, is mounted read-only: the container sees the host's processes, kernel and hardware.</value></data>
+  <data name="DockerRiskHostDevice" xml:space="preserve"><value>Host device</value></data>
+  <data name="DockerRiskHostDeviceHint" xml:space="preserve"><value>A host device is open to the container. If it is a disk, every file of the host is within reach.</value></data>
+  <data name="DockerRiskUnmaskedSystemPaths" xml:space="preserve"><value>System paths open</value></data>
+  <data name="DockerRiskUnmaskedSystemPathsHint" xml:space="preserve"><value>The kernel files Docker hides or protects (/proc/sys, for example) are open: root in the container can act on the host.</value></data>
+  <data name="DockerRiskSeccompUnconfined" xml:space="preserve"><value>No seccomp</value></data>
+  <data name="DockerRiskSeccompUnconfinedHint" xml:space="preserve"><value>No system call is filtered: a kernel flaw is easier to exploit from this container.</value></data>
+  <data name="DockerRiskAppArmorUnconfined" xml:space="preserve"><value>No AppArmor</value></data>
+  <data name="DockerRiskAppArmorUnconfinedHint" xml:space="preserve"><value>No AppArmor profile limits this container.</value></data>
+  <data name="DockerRiskHostGpu" xml:space="preserve"><value>Host graphics card</value></data>
+  <data name="DockerRiskHostGpuHint" xml:space="preserve"><value>The graphics cards of the host are open to the container. They do not give its files, but a flaw in their driver would reach the host.</value></data>
+  <data name="DockerRiskSelinuxDisabled" xml:space="preserve"><value>No SELinux</value></data>
+  <data name="DockerRiskSelinuxDisabledHint" xml:space="preserve"><value>SELinux no longer separates this container from the host. No effect on a host that does not use SELinux.</value></data>
   <data name="DockerRiskExpected" xml:space="preserve"><value>Expected for this Aetheus container.</value></data>
   <data name="DockerRoleBuildKitBuilder" xml:space="preserve"><value>Aetheus: BuildKit builder</value></data>
   <data name="DockerRoleBrowserSmoke" xml:space="preserve"><value>Aetheus: browser smoke test</value></data>
@@ -5342,6 +5428,8 @@ $en
   <data name="LaunchProblemInChain" xml:space="preserve"><value>{chain}: {problem}</value></data>
   <data name="LaunchProblem_EmptyTargetParameter" xml:space="preserve"><value>Stage &apos;{stage}&apos;: parameter &apos;{parameter}&apos; is empty, so no server is chosen for it. Choose a value for &apos;{parameter}&apos; before launching.</value></data>
   <data name="LaunchProblem_NoRunnerForStage" xml:space="preserve"><value>Stage &apos;{stage}&apos;: no online pipeline runner is available in the organization (requested {selector}).</value></data>
+  <data name="LaunchProblem_TriggerSkippedWithoutAgent" xml:space="preserve"><value>Step &apos;{step}&apos; skipped: no {os} agent able to run pipelines was online for {seconds} s. Pipeline &apos;{pipeline}&apos; was not launched.</value></data>
+  <data name="LaunchProblem_TriggerSkippedChildCancelled" xml:space="preserve"><value>Step &apos;{step}&apos; skipped: no {os} agent able to run pipelines was online for {seconds} s. Run #{run} of pipeline &apos;{pipeline}&apos;, which no agent had started, was cancelled.</value></data>
   <data name="LaunchProblem_RebootWindow" xml:space="preserve"><value>Immediate start refused: the expected duration ({minutes} min) would overlap the reboot of server &apos;{server}&apos; at {reboot} UTC. Without an immediate start, the run would wait until {until} UTC.</value></data>
   <data name="LaunchProblem_NoDeployTargetForStage" xml:space="preserve"><value>Deploy stage &apos;{stage}&apos;: no online deployment-capable agent is available (requested {selector}). Install an agent with --module deployment, or target a host that has the deployment capability.</value></data>
   <data name="LaunchProblem_RunnerCannotTakeStage" xml:space="preserve"><value>Stage &apos;{stage}&apos;: no configured runner can take it ({runners}). It needs an agent on protocol {minimum} to {maximum} that advertises {capability}, otherwise the stage waits forever. Update or reinstall the agent from its server page.</value></data>
@@ -5419,6 +5507,7 @@ $en
   <data name="LaunchProblem_TemplateYamlInvalid" xml:space="preserve"><value>The template &apos;{template}&apos; YAML is invalid: {detail}</value></data>
   <data name="LaunchProblem_ProblemsTogether" xml:space="preserve"><value>{detail}</value></data>
   <data name="LaunchProblem_ChildRunWarning" xml:space="preserve"><value>Stage &apos;{stage}&apos; (run #{run}): {detail}</value></data>
+  <data name="LaunchProblem_RunWarning_DesktopRuntimeCheckNotDone" xml:space="preserve"><value>The .NET runtime check of the desktop application was not done: the Windows CI, which publishes what it reads, did not run. The grade this run shows is that of the checks it did; the one it hands to the candidate is capped.</value></data>
   <data name="LaunchProblem_RunWarning_QaE2eCommandMissing" xml:space="preserve"><value>No browser end-to-end command is declared (APPLICATION_QA_E2E_COMMANDS): the browser tests were not run against the deployed version. Set it in this pipeline&apos;s variables, or to none when the project has no browser test.</value></data>
   <data name="LaunchProblem_RunWarning_QaExtendedCommandMissing" xml:space="preserve"><value>No extended QA command is declared (APPLICATION_QA_EXTENDED_COMMANDS): nothing was run. Set it in this pipeline&apos;s variables, or to none when the project has none.</value></data>
   <data name="LaunchProblem_RunWarning_QaComposeFileEmpty" xml:space="preserve"><value>No QA environment was deployed (COMPOSE_FILE is empty in this pipeline): nothing was validated against a running application. Only the project&apos;s QA commands ran.</value></data>
@@ -5749,6 +5838,8 @@ $en
   <data name="ScheduleFixedTimeInfo" xml:space="preserve"><value>This pipeline starts after {0} today. Saving gives it a fixed time and removes that link.</value></data>
   <data name="ScheduleAfterAny" xml:space="preserve"><value>After {0}</value></data>
   <data name="ScheduleAfterSuccess" xml:space="preserve"><value>After a success of {0}</value></data>
+  <data name="ScheduleAfterNotAfter" xml:space="preserve"><value>{0}, at the latest at {1} ({2})</value></data>
+  <data name="ScheduleAfterExcluded" xml:space="preserve"><value>Will not start on {0}: {1} is expected to end then, outside the start window (at the latest at {2}, {3})</value></data>
   <data name="ScheduleAfterUpstream" xml:space="preserve"><value>Start after</value></data>
   <data name="ScheduleAfterUpstreamHelp" xml:space="preserve"><value>The pipelines of this organization you can see.</value></data>
   <data name="ScheduleAfterNoCandidates" xml:space="preserve"><value>No other pipeline of this organization is visible to you.</value></data>
@@ -5845,16 +5936,16 @@ $en
   <data name="ServerRebootDaily" xml:space="preserve"><value>Every day at {0} ({1})</value></data>
   <data name="ServerRebootPlanned" xml:space="preserve"><value>Planned: next reboot on {0}</value></data>
   <data name="ServerRebootDisabled" xml:space="preserve"><value>Disabled: no reboot planned</value></data>
-  <data name="ServerRebootPostponed" xml:space="preserve"><value>Postponed since {0}: {1} is running</value></data>
-  <data name="ServerRebootSkippedBusy" xml:space="preserve"><value>Skipped on {0}: {1} was still running after 60 minutes of waiting</value></data>
+  <data name="ServerRebootPostponed" xml:space="preserve"><value>Postponed since {0}, waiting for: {1}</value></data>
+  <data name="ServerRebootSkippedBusy" xml:space="preserve"><value>Skipped on {0}: after 4 hours of waiting, this was still running: {1}</value></data>
   <data name="ServerRebootSkippedMissed" xml:space="preserve"><value>Skipped on {0}: Aetheus was not running at the planned time</value></data>
   <data name="ServerRebootSkippedNotRequired" xml:space="preserve"><value>No reboot on {0}: the host did not ask for one</value></data>
   <data name="ServerRebootSkippedNeedUnknown" xml:space="preserve"><value>No reboot on {0}: the agent did not say whether the host needs one (agent to update, or a Windows host, which Aetheus does not reboot)</value></data>
   <data name="ServerRebootSkippedPackagesInterrupted" xml:space="preserve"><value>No reboot on {0}: dpkg was left half-done on the host ({1}); run 'dpkg --configure -a' on it</value></data>
   <data name="ServerRebootSkippedPackagesUnchecked" xml:space="preserve"><value>No reboot on {0}: the system updates did not end cleanly and no package check taken after them said dpkg was clean</value></data>
   <data name="ServerRebootSkippedPackageStateUnknown" xml:space="preserve"><value>No reboot on {0}: the agent could not read the host's package state ({1}); a reboot never follows an unknown state, see why on the host</value></data>
-  <data name="ServerRebootSkippedPackageCheckMissing" xml:space="preserve"><value>No reboot on {0}: the host asked for one, but its agent is too old to check the packages before a reboot (older than O-36); a reboot is never blind, update the agent</value></data>
-  <data name="ServerRebootPostponedPackageCheckMissing" xml:space="preserve"><value>Postponed since {0}: the host asks for a reboot, but its agent is too old to check the packages first (older than O-36); update the agent</value></data>
+  <data name="ServerRebootSkippedPackageCheckMissing" xml:space="preserve"><value>No reboot on {0}: the agent of this host sends no package check (older than O-36); a reboot is never blind, update the agent</value></data>
+  <data name="ServerRebootPostponedPackageCheckMissing" xml:space="preserve"><value>Postponed since {0}: the agent of this host sends no package check (older than O-36); update the agent</value></data>
   <data name="ServerRebootDone" xml:space="preserve"><value>Done on {0}</value></data>
   <data name="ServerRebootRefused" xml:space="preserve"><value>Refused by the agent on {0}: {1}</value></data>
   <data name="ServerRebootFailed" xml:space="preserve"><value>Failed on {0}: the reboot command did not succeed</value></data>
@@ -5879,6 +5970,28 @@ $en
   <data name="ServerRebootRefusalPackagesInstalling" xml:space="preserve"><value>packages were being installed on the host</value></data>
   <data name="ServerRebootRefusalPackagesInterrupted" xml:space="preserve"><value>dpkg was left half-done on the host</value></data>
   <data name="ServerRebootRefusalPackageStateUnknown" xml:space="preserve"><value>the agent could not read the host's package state</value></data>
+  <data name="ServerRebootRefusalAlreadyRebooted" xml:space="preserve"><value>the host had already rebooted for this occurrence</value></data>
+  <data name="ServerRebootRefusalRebootAlreadyRun" xml:space="preserve"><value>the reboot command had already been run for this occurrence</value></data>
+  <data name="ServerRebootRefusalRebootRecordUnavailable" xml:space="preserve"><value>the agent could not read or write its record of the last planned reboot</value></data>
+  <data name="ServerRebootSkippedNotRebooted" xml:space="preserve"><value>No reboot on {0}: {1}</value></data>
+  <data name="ServerRebootOrderRefused" xml:space="preserve"><value>the agent refused the order: {0}</value></data>
+  <data name="ServerRebootOrderFailed" xml:space="preserve"><value>the reboot command did not succeed</value></data>
+  <data name="ServerRebootOrderLost" xml:space="preserve"><value>no agent took the order</value></data>
+  <data name="ServerRebootSkippedAgentCannotReboot" xml:space="preserve"><value>No reboot on {0}: the agent of this server may not reboot its host; install it again with the "Scheduled host reboots" option</value></data>
+  <data name="ServerRebootSkippedRebootUnknown" xml:space="preserve"><value>Result unknown on {0}: the agent took the order and nothing said within 4 hours whether the host rebooted; the order is not given again that night</value></data>
+  <data name="ServerRebootOrderWithoutReboot" xml:space="preserve"><value>the agent took the order, but the host did not reboot</value></data>
+  <data name="ServerRebootCommandSent" xml:space="preserve"><value>Reboot command sent on {0}: the host has not said yet that it rebooted</value></data>
+  <data name="ServerRebootDetailPackageCheck" xml:space="preserve"><value>a package check taken after the system updates (they did not end cleanly)</value></data>
+  <data name="ServerRebootDetailPackageStateUnknown" xml:space="preserve"><value>a package state the agent can read; its last reading failed: {0}</value></data>
+  <data name="ServerRebootDetailOrderLost" xml:space="preserve"><value>a sign of the agent: its last reboot order was lost</value></data>
+  <data name="ServerRebootDetailOrderRefused" xml:space="preserve"><value>another try: the agent refused its last reboot order ({0})</value></data>
+  <data name="ServerRebootDetailSystemUpdate" xml:space="preserve"><value>the system updates before the reboot</value></data>
+  <data name="ServerRebootDetailUpdateUnitRunning" xml:space="preserve"><value>the system updates, still running on the host</value></data>
+  <data name="ServerRebootDetailDpkgLockHeld" xml:space="preserve"><value>the dpkg lock is held (apt, dpkg or unattended-upgrades is installing packages)</value></data>
+  <data name="ServerRebootDetailDpkgInterrupted" xml:space="preserve"><value>an installation was interrupted (/var/lib/dpkg/updates is not empty)</value></data>
+  <data name="ServerRebootDetailDpkgAudit" xml:space="preserve"><value>dpkg --audit reports packages left half-done: {0}</value></data>
+  <data name="ServerRebootDetailRefusedInterrupted" xml:space="preserve"><value>the agent refused the reboot</value></data>
+  <data name="ServerRebootDetailDeployment" xml:space="preserve"><value>the production deployment {0} (run {1})</value></data>
   <data name="ScheduleFilteredEmptyTitle" xml:space="preserve"><value>Nothing matches these filters</value></data>
   <data name="ScheduleFilteredEmptyDescription" xml:space="preserve"><value>Choose another kind or another server. A pipeline belongs to no server: choosing a server hides the pipelines.</value></data>
   <data name="ScheduleMoveRefusedTitle" xml:space="preserve"><value>Move refused</value></data>
@@ -6171,9 +6284,12 @@ $en
   <data name="CveWatchServersNoneDescription" xml:space="preserve"><value>No advisory concerns the packages of the servers you can read, among those whose agent reports them.</value></data>
   <data name="WizardModuleHostReboot" xml:space="preserve"><value>Scheduled host reboots</value></data>
   <data name="WizardModuleHostRebootHint" xml:space="preserve"><value>Let Aetheus reboot this host on a schedule you set on the server page. Grants the agent one fixed command, systemctl reboot, nothing more.</value></data>
+  <data name="WizardModuleHostSystemUpdate" xml:space="preserve"><value>System updates</value></data>
+  <data name="WizardModuleHostSystemUpdateHint" xml:space="preserve"><value>Let Aetheus install the system package updates (apt): on demand from the server page, and a little before a scheduled reboot (the reboot itself needs the "Scheduled host reboots" card). Every available update is applied, critical packages included, unlike "OS patch management"; no package is removed, your changed configuration files are kept, and the update never reboots the host. For this the installer adds a sudo authorization, limited to one fixed command that starts the update with administrator (root) rights.</value></data>
   <data name="ServerRebootCardTitle" xml:space="preserve"><value>Scheduled reboot</value></data>
-  <data name="ServerRebootCardDescription" xml:space="preserve"><value>Aetheus reboots this host every day at the time you choose, and its agent runs the reboot. A task running on the server delays it by up to 60 minutes, then the reboot is skipped.</value></data>
+  <data name="ServerRebootCardDescription" xml:space="preserve"><value>Aetheus reboots this host every day at the time you choose, even when the host does not ask for a reboot. No new pipeline step starts on it from 5 minutes before. At that time, the pipeline steps still running are cut and their runs end cancelled; a deployment outside production gets 10 more minutes. A production deployment, an update and a server action end first. If the reboot still cannot start after 4 hours, the reboot of that day is skipped and an alert says so.</value></data>
   <data name="ServerRebootNone" xml:space="preserve"><value>No reboot is scheduled for this server.</value></data>
+  <data name="ServerIdentityTitle" xml:space="preserve"><value>Name, type and tags</value></data>
   <data name="ServerRebootScheduleAction" xml:space="preserve"><value>Schedule</value></data>
   <data name="ServerRebootEditAction" xml:space="preserve"><value>Edit</value></data>
   <data name="ServerRebootEnableAction" xml:space="preserve"><value>Enable the schedule</value></data>
@@ -6534,4 +6650,78 @@ $en
   <data name="BugReportKeyRevokeFailed" xml:space="preserve"><value>The key could not be revoked</value></data>
   <data name="BugReportKeyRevealTitle" xml:space="preserve"><value>Copy this key now</value></data>
   <data name="BugReportKeyRevealWarning" xml:space="preserve"><value>It will not be shown again. Store it in the secrets of the application that sends the reports.</value></data>
+  <data name="TaskLogRestricted" xml:space="preserve"><value>The log of this task can hold secrets. Reading it takes the permission of the action that wrote it.</value></data>
+  <data name="TaskLogUnavailable" xml:space="preserve"><value>The log of this task cannot be read: the task does not exist, or its log can hold secrets and you do not have the permission.</value></data>
+  <data name="TeamspeakTokensNone" xml:space="preserve"><value>TeamSpeak has no unused privilege key.</value></data>
+  <data name="TeamspeakTokensShownHere" xml:space="preserve"><value>Shown only here: the task log masks these keys.</value></data>
+  <data name="PortsentryWhitelistNotApplied" xml:space="preserve"><value>This list is saved in Aetheus only. It is not applied on the server: PortSentry can still block these addresses.</value></data>
+  <data name="PortsentryWhitelistSavedNotApplied" xml:space="preserve"><value>Saved in Aetheus, not applied on the server</value></data>
+  <data name="ChooseOrganization" xml:space="preserve"><value>Choose an organization</value></data>
+  <data name="CreationOrganizationRequired" xml:space="preserve"><value>Choose the organization this will belong to.</value></data>
+  <data name="OrganizationObjectElsewhere" xml:space="preserve"><value>This page belongs to the organization {0}</value></data>
+  <data name="OrganizationObjectElsewhereHint" xml:space="preserve"><value>You are viewing the organization {0}: only what belongs to it is shown.</value></data>
+  <data name="OrganizationObjectSwitch" xml:space="preserve"><value>View {0}</value></data>
+  <data name="UnsavedChangesDiscardConfirm" xml:space="preserve"><value>The changes you have not saved on this page will be lost.</value></data>
+  <data name="UnsavedChangesDiscard" xml:space="preserve"><value>Discard the changes</value></data>
+  <data name="CreationOrganizationNoRight" xml:space="preserve"><value>You are not allowed to create this in the chosen organization.</value></data>
+  <data name="WholePlatform" xml:space="preserve"><value>Whole platform</value></data>
+  <data name="WholePlatformHelp" xml:space="preserve"><value>Without a project, this belongs to no organization: it is for the whole platform and only shown with all organizations chosen.</value></data>
+  <data name="NoProjectWholePlatform" xml:space="preserve"><value>No project (whole platform)</value></data>
+  <data name="OwnerProjectRequired" xml:space="preserve"><value>Choose the project this belongs to.</value></data>
+  <data name="OwnerEnvironmentRequired" xml:space="preserve"><value>Choose the environment this belongs to.</value></data>
+  <data name="OwnerServerRequired" xml:space="preserve"><value>Choose the server this belongs to.</value></data>
+  <data name="WholePlatformElsewhere" xml:space="preserve"><value>What belongs to the whole platform, and to no organization, is only shown with all organizations chosen.</value></data>
+  <data name="WholePlatformShow" xml:space="preserve"><value>Show all</value></data>
+  <data name="UserCreateAttachedTo" xml:space="preserve"><value>The account will belong to the organization {0}. Without a role chosen there, it can only read.</value></data>
+  <data name="UserCreateWithoutOrganization" xml:space="preserve"><value>Without a role in an organization, the account belongs to none: it is only shown with all organizations chosen.</value></data>
+  <data name="MoveServer" xml:space="preserve"><value>Move to another organization</value></data>
+  <data name="MoveServerIntro" xml:space="preserve"><value>{0} is in the organization {1}. Choose the one it goes to: its agent keeps running, nothing is reinstalled.</value></data>
+  <data name="MoveServerTarget" xml:space="preserve"><value>Target organization</value></data>
+  <data name="MoveServerBlocked" xml:space="preserve"><value>Still used in {0}</value></data>
+  <data name="MoveServerBlockedAdvice" xml:space="preserve"><value>Remove these links or wait for the tasks to end, then try again. Nothing was changed.</value></data>
+  <data name="MoveServerReady" xml:space="preserve"><value>Ready to move to {0}</value></data>
+  <data name="MoveServerFollows" xml:space="preserve"><value>Follow the server: its name, settings, alert rules, reboot schedule, port range and measurements.</value></data>
+  <data name="MoveServerStays" xml:space="preserve"><value>Stay in {0}: its history (tasks: {1}). Its members can still read it in the retired servers and the tasks.</value></data>
+  <data name="MoveServerAccess" xml:space="preserve"><value>The members of {0} lose access to it at once.</value></data>
+  <data name="MoveServerTags" xml:space="preserve"><value>Pipelines choose it by its tags ({0}): those of {1} lose this agent, those of {2} can now run on it.</value></data>
+  <data name="MoveServerDone" xml:space="preserve"><value>{0} is now in {1}.</value></data>
+  <data name="MoveServerFailed" xml:space="preserve"><value>The server could not be moved. Try again.</value></data>
+  <data name="ServerMoveInUse" xml:space="preserve"><value>Something still uses this server in its organization.</value></data>
+  <data name="ServerMoveAlreadyMoved" xml:space="preserve"><value>This server has just been moved by someone else. Reload the page.</value></data>
+  <data name="ServerMoveSameOrganization" xml:space="preserve"><value>This server is already in this organization.</value></data>
+  <data name="ServerMovedAway" xml:space="preserve"><value>Moved</value></data>
+  <data name="ServerMovedAwayHint" xml:space="preserve"><value>The server went to another organization. Only its history is left here.</value></data>
+  <data name="ServerMoveBlocker_Project" xml:space="preserve"><value>Projects: {0}</value></data>
+  <data name="ServerMoveBlocker_Environment" xml:space="preserve"><value>Environments: {0}</value></data>
+  <data name="ServerMoveBlocker_AgentPool" xml:space="preserve"><value>Agent pools: {0}</value></data>
+  <data name="ServerMoveBlocker_Pipeline" xml:space="preserve"><value>Pipelines: {0}</value></data>
+  <data name="ServerMoveBlocker_Vault" xml:space="preserve"><value>Vaults: {0}</value></data>
+  <data name="ServerMoveBlocker_VariableLibrary" xml:space="preserve"><value>Variable libraries: {0}</value></data>
+  <data name="ServerMoveBlocker_BackupPolicy" xml:space="preserve"><value>Backup policies: {0}</value></data>
+  <data name="ServerMoveBlocker_MonitoredApp" xml:space="preserve"><value>Monitored applications: {0}</value></data>
+  <data name="ServerMoveBlocker_AiTask" xml:space="preserve"><value>AI tasks: {0}</value></data>
+  <data name="ServerMoveBlocker_PortReservation" xml:space="preserve"><value>Reserved ports: {0}</value></data>
+  <data name="ServerMoveBlocker_Role" xml:space="preserve"><value>Roles naming this server: {0}</value></data>
+  <data name="ServerMoveBlocker_RunningTask" xml:space="preserve"><value>Tasks not finished: {0}</value></data>
+  <data name="ServerMoveBlocker_AgentUpdate" xml:space="preserve"><value>Agent update in progress: {0}</value></data>
+  <data name="ServerMoveBlocker_SameMachine" xml:space="preserve"><value>The other organization already has an active server for this machine: {0}. Retire one of the two.</value></data>
+  <data name="ServerMoveBlocker_SameMachineRetired" xml:space="preserve"><value>The other organization has a retired server for this machine: {0}. To keep its history, retire the server here, then install the agent with a token of the other organization: the retired server comes back there. Deleting the retired server permanently also allows the move, but its tasks and logs are lost.</value></data>
+  <data name="AuditAction_Organization.ServerMovedOut" xml:space="preserve"><value>Server moved out</value></data>
+  <data name="AuditAction_Organization.ServerMovedIn" xml:space="preserve"><value>Server moved in</value></data>
+  <data name="AuditAction_SetNuGetPackage" xml:space="preserve"><value>Set the published NuGet package</value></data>
+  <data name="AuditAction_Renamed" xml:space="preserve"><value>Renamed</value></data>
+  <data name="ProjectNuGetPackage" xml:space="preserve"><value>NuGet package</value></data>
+  <data name="ProjectNuGetPackageSetting" xml:space="preserve"><value>Published package</value></data>
+  <data name="ProjectNuGetPackageSettingHint" xml:space="preserve"><value>For a library: its package id on nuget.org. The project then shows the latest stable version published there. Empty otherwise.</value></data>
+  <data name="ProjectNuGetPackagePlaceholder" xml:space="preserve"><value>Contoso.Library</value></data>
+  <data name="ProjectNuGetPackageInvalid" xml:space="preserve"><value>This is not a NuGet package id.</value></data>
+  <data name="ProjectNuGetReadHint" xml:space="preserve"><value>{0} on nuget.org, read on {1}.</value></data>
+  <data name="ProjectNuGetStaleHint" xml:space="preserve"><value>{0} on nuget.org, read on {1}. nuget.org has not answered since.</value></data>
+  <data name="ProjectNuGetUnreachableHint" xml:space="preserve"><value>nuget.org did not answer: the version of {0} is unknown.</value></data>
+  <data name="ProjectNuGetNotPublishedHint" xml:space="preserve"><value>{0} has no stable version on nuget.org (read on {1}).</value></data>
+  <data name="ProjectNuGetNotCheckedHint" xml:space="preserve"><value>{0} has not been read on nuget.org yet.</value></data>
+  <data name="ProjectVersionNoPipelineHint" xml:space="preserve"><value>This project has no pipeline, so it publishes no release.</value></data>
+  <data name="ProjectVersionNoReleaseHint" xml:space="preserve"><value>This project has no published release.</value></data>
+  <data name="ProjectVersionPackageLabel" xml:space="preserve"><value>Package</value></data>
+  <data name="ProjectVersionSiteLabel" xml:space="preserve"><value>Site</value></data>
 </root>

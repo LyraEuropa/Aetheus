@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: EUPL-1.2
 using Aetheus.Front.Tests.TestDoubles;
 using Bunit;
+using LyraEuropa.Blazor.Components;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.JSInterop;
-using OmniEurope.Blazor.Components;
 using ProjectsPage = Aetheus.Front.Components.Projects.Projects;
 
 namespace Aetheus.Front.Tests.Pages.Projects;
@@ -22,7 +22,7 @@ public sealed class ProjectDeletionRunningTileTests : BunitContext
     public ProjectDeletionRunningTileTests()
     {
         _handler = BunitTestHelper.RegisterServices(this);
-        Services.AddSingleton<OmniDialogService>(sp => new SpyDialogService(
+        Services.AddSingleton<LyraDialogService>(sp => new SpyDialogService(
             sp.GetRequiredService<NavigationManager>(), sp.GetRequiredService<IJSRuntime>()));
     }
 
@@ -50,7 +50,7 @@ public sealed class ProjectDeletionRunningTileTests : BunitContext
         var tile = cut.Find(".project-card-item-deleting");
         Assert.Contains("Subject", tile.TextContent);
         Assert.Contains("ProjectDeletionRunning", tile.QuerySelector(Running)!.TextContent);
-        Assert.True(Assert.Single(cut.FindComponents<OmniProgressBar>()).Instance.Indeterminate);
+        Assert.True(Assert.Single(cut.FindComponents<LyraProgressBar>()).Instance.Indeterminate);
         Assert.Equal("true", tile.GetAttribute("aria-busy"));
         // Nothing to follow: no link role, no keyboard stop, no link inside, no click handler.
         Assert.False(tile.HasAttribute("role"));
@@ -71,7 +71,7 @@ public sealed class ProjectDeletionRunningTileTests : BunitContext
         var row = cut.Find(".project-dense-row-deleting");
         Assert.Contains("Subject", row.TextContent);
         Assert.Contains("ProjectDeletionRunning", row.QuerySelector(Running)!.TextContent);
-        Assert.True(Assert.Single(cut.FindComponents<OmniProgressBar>()).Instance.Indeterminate);
+        Assert.True(Assert.Single(cut.FindComponents<LyraProgressBar>()).Instance.Indeterminate);
         Assert.False(row.HasAttribute("role"));
         Assert.Empty(row.QuerySelectorAll("a, button"));
         Assert.Throws<MissingEventHandlerException>(() => row.Click());
@@ -89,7 +89,7 @@ public sealed class ProjectDeletionRunningTileTests : BunitContext
 
         cut.WaitForAssertion(() => Assert.Empty(cut.FindAll(Running)));
         Assert.Equal(2, cut.FindAll(".project-card-item[role='link']").Count);
-        var toast = Assert.Single(Services.Toasts(), toast => toast.Severity == OmniSeverity.Danger);
+        var toast = Assert.Single(Services.Toasts(), toast => toast.Severity == LyraSeverity.Danger);
         Assert.Equal("ProjectDeletionFailedTitle", toast.Summary);
         Assert.Equal("The deletion failed unexpectedly.", toast.Detail);
     }
@@ -103,8 +103,8 @@ public sealed class ProjectDeletionRunningTileTests : BunitContext
         await cut.InvokeAsync(() => cut.Instance.OnEntityChangedAsync(ResourceType.Project));
 
         cut.WaitForAssertion(() => Assert.DoesNotContain("Subject", cut.Markup, StringComparison.Ordinal));
-        Assert.Contains(Services.Toasts(), toast => toast.Severity == OmniSeverity.Success && toast.Summary == "ProjectDeletionEndedTitle");
-        Assert.DoesNotContain(Services.Toasts(), toast => toast.Severity == OmniSeverity.Danger);
+        Assert.Contains(Services.Toasts(), toast => toast.Severity == LyraSeverity.Success && toast.Summary == "ProjectDeletionEndedTitle");
+        Assert.DoesNotContain(Services.Toasts(), toast => toast.Severity == LyraSeverity.Danger);
     }
 
     [Fact]
@@ -116,7 +116,7 @@ public sealed class ProjectDeletionRunningTileTests : BunitContext
         await cut.InvokeAsync(() => cut.Instance.OnEntityChangedAsync(ResourceType.Project));
 
         cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("[data-testid='project-deletion-pending']")));
-        Assert.Contains(Services.Toasts(), toast => toast.Severity == OmniSeverity.Warning && toast.Summary == "ProjectDeletionPending");
+        Assert.Contains(Services.Toasts(), toast => toast.Severity == LyraSeverity.Warning && toast.Summary == "ProjectDeletionPending");
     }
 
     [Fact]

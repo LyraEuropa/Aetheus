@@ -26,7 +26,7 @@ public sealed class BackupsPageActionTests : BunitContext
     {
         _handler = BunitTestHelper.RegisterServices(this);
         BunitTestHelper.UseImmediateDialogs(this);
-        _dialog = (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+        _dialog = (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
         _handler.SetJsonResponse(HttpMethod.Get, "api/projects", new PaginatedResult<ProjectDto>
         {
             Items = [new ProjectDto { Id = 1, Name = "aetheus" }],
@@ -111,7 +111,7 @@ public sealed class BackupsPageActionTests : BunitContext
     private static async Task PickOwnersAsync(
         IRenderedComponent<BackupsPage> cut, int? projectId, int serverId)
     {
-        var dropdowns = cut.FindComponents<OmniDropDown<int>>();
+        var dropdowns = cut.FindComponents<LyraDropDown<int>>();
         if (projectId is { } project)
         {
             await cut.InvokeAsync(() => dropdowns[0].Instance.ValueChanged.InvokeAsync(project));
@@ -353,8 +353,8 @@ public sealed class BackupsPageActionTests : BunitContext
         var cut = Render<BackupsPage>();
 
         // R1-4: Runs is an entry of each row's menu; open the second row's.
-        cut.FindAll(".omni-overflow-menu__trigger")[1].Click();
-        cut.FindAll(".omni-menu__item")
+        cut.FindAll(".lyra-overflow-menu__trigger")[1].Click();
+        cut.FindAll(".lyra-menu__item")
             .Single(entry => entry.Names().Contains("BackupRuns", StringComparison.Ordinal))
             .Click();
 

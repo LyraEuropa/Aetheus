@@ -50,6 +50,7 @@ public class GitLightIntegrationTests
             new Microsoft.Extensions.Caching.Memory.MemoryCache(
                 new Microsoft.Extensions.Caching.Memory.MemoryCacheOptions()),
             new GitBranchProtectionService(_lightRepoMock, _cliMock, _auditMock, options),
+            GitLightServiceTests.Creator(_lightRepoMock, _gitRepoMock, _cliMock, _auditMock, options),
             Substitute.For<IGitBranchMovedAnnouncer>(),
             Substitute.For<ILogger<GitLightService>>(),
             TimeProvider.System);

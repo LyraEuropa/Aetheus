@@ -56,6 +56,29 @@ public class TaskDetailTests : BunitContext
         Assert.DoesNotContain("TaskInProgress", cut.Markup);
     }
 
+    // A1206-2: the log of a task that prints secrets is refused to somebody who may still see the task.
+    [Fact]
+    public void ALogTheUserMayNotRead_LeavesTheTaskShown_AndSaysWhy()
+    {
+        _handler.SetJsonResponse("api/tasks/7086", new ServerTaskDto
+        {
+            Id = 7086,
+            ServerId = 9,
+            ServerName = "zz-host",
+            Name = "Docker inspect - abcdef123456",
+            Command = "docker inspect abcdef123456",
+            Status = TaskExecutionStatus.Success,
+            CreatedAt = new DateTime(2026, 8, 5, 7, 40, 7, DateTimeKind.Utc),
+            CompletedAt = new DateTime(2026, 8, 5, 7, 40, 8, DateTimeKind.Utc)
+        });
+        _handler.SetResponse("api/logs/task/7086", System.Net.HttpStatusCode.Forbidden);
+
+        var cut = Render<TaskDetail>(parameters => parameters.Add(p => p.TaskId, 7086));
+
+        cut.WaitForAssertion(() => Assert.Contains("TaskLogRestricted", cut.Markup, StringComparison.Ordinal));
+        Assert.Contains("Docker inspect - abcdef123456", cut.Markup, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void AgentIncompatibleTask_ShowsTheBackendReasonAndItsOwnBadgeAndIcon()
     {
@@ -92,8 +115,8 @@ public class TaskDetailTests : BunitContext
         Assert.Contains("AgentIncompatible", cut.Markup);
         Assert.Contains("mettez-le à jour en 1.3.16", cut.Markup);
         Assert.Contains("[incident:AgentIncompatible]", cut.Markup);
-        Assert.Equal(OmniIconName.Download, TaskListView.GetFailureIcon(TaskFailureCodes.AgentIncompatible));
-        Assert.Equal(OmniTone.Danger, TaskListView.GetFailureBadge(TaskFailureCodes.AgentIncompatible));
+        Assert.Equal(LyraIconName.Download, TaskListView.GetFailureIcon(TaskFailureCodes.AgentIncompatible));
+        Assert.Equal(LyraTone.Danger, TaskListView.GetFailureBadge(TaskFailureCodes.AgentIncompatible));
     }
 
     [Fact]

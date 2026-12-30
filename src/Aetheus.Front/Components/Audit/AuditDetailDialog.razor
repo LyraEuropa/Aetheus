@@ -1,70 +1,70 @@
 @* SPDX-License-Identifier: EUPL-1.2 *@
 
-<OmniStack>
+<LyraStack>
     @* Server-verified hash-chain integrity for this entry (never an optimistic default).
        Recette R-116, R-1: while it is verified, the page veil is held, no loader beside the wording. *@
     <VeilHold Busy="@_verifying" />
-    <OmniCard>
-        <OmniStack Orientation="OmniOrientation.Horizontal" Align="OmniAlignment.Center" Gap="OmniSpacing.Small">
+    <LyraCard>
+        <LyraStack Orientation="LyraOrientation.Horizontal" Align="LyraAlignment.Center" Gap="LyraSpacing.Small">
             @if (_verifying)
             {
-                <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-text-muted">@L["AuditVerifying"]</OmniText>
+                <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-text-muted">@L["AuditVerifying"]</LyraText>
             }
             else if (_verification is null)
             {
-                <OmniIcon Name="OmniIconName.Question" Class="omni-u-text-muted" />
-                <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-text-muted">@L["AuditIntegrityUnavailable"]</OmniText>
+                <LyraIcon Name="LyraIconName.Question" Class="lyra-u-text-muted" />
+                <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-text-muted">@L["AuditIntegrityUnavailable"]</LyraText>
             }
             else if (_verification.IsValid)
             {
-                <OmniIcon Name="OmniIconName.ShieldCheck" Class="omni-u-text-success" />
-                <OmniBadge Icon="@(BadgeIcon.For(OmniTone.Success))" Fill="OmniFill.Solid" Tone="OmniTone.Success">@L["AuditChainIntact"]</OmniBadge>
-                <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-text-muted">
+                <LyraIcon Name="LyraIconName.ShieldCheck" Class="lyra-u-text-success" />
+                <LyraBadge Icon="@(BadgeIcon.For(LyraTone.Success))" Fill="LyraFill.Solid" Tone="LyraTone.Success">@L["AuditChainIntact"]</LyraBadge>
+                <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-text-muted">
                     @string.Format(L["AuditVerifiedThrough"], _verification.TotalEntries)
-                </OmniText>
+                </LyraText>
             }
             else
             {
-                <OmniIcon Name="OmniIconName.ShieldSlash" Class="omni-u-text-danger" />
-                <OmniBadge Icon="@(BadgeIcon.For(OmniTone.Danger))" Fill="OmniFill.Solid" Tone="OmniTone.Danger">@L["AuditChainBroken"]</OmniBadge>
-                <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-text-muted">
+                <LyraIcon Name="LyraIconName.ShieldSlash" Class="lyra-u-text-danger" />
+                <LyraBadge Icon="@(BadgeIcon.For(LyraTone.Danger))" Fill="LyraFill.Solid" Tone="LyraTone.Danger">@L["AuditChainBroken"]</LyraBadge>
+                <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-text-muted">
                     @string.Format(L["AuditBreakAt"], _verification.FirstInvalidId)
-                </OmniText>
+                </LyraText>
             }
-        </OmniStack>
-    </OmniCard>
+        </LyraStack>
+    </LyraCard>
 
     @* Structured facts: actor, action, target, time. *@
-    <OmniStack Gap="OmniSpacing.Small">
-        <OmniStack Orientation="OmniOrientation.Horizontal" Align="OmniAlignment.Center" Justify="OmniJustification.Between" Class="detail-row" Gap="OmniSpacing.Large">
-            <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-text-muted"><OmniIcon Name="OmniIconName.User" Class="run-tile-icon" /> @L["Actor"]</OmniText>
-            <OmniText Element="OmniTextElement.Paragraph">@Log.Username</OmniText>
-        </OmniStack>
-        <OmniStack Orientation="OmniOrientation.Horizontal" Align="OmniAlignment.Center" Justify="OmniJustification.Between" Class="detail-row" Gap="OmniSpacing.Large">
-            <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-text-muted"><OmniIcon Name="OmniIconName.Lightning" Class="run-tile-icon" /> @L["Action"]</OmniText>
-            <OmniBadge Icon="@(BadgeIcon.For(ActionBadge))" Fill="OmniFill.Solid" Tone="@ActionBadge">@ActionLabel</OmniBadge>
-        </OmniStack>
-        <OmniStack Orientation="OmniOrientation.Horizontal" Align="OmniAlignment.Center" Justify="OmniJustification.Between" Class="detail-row" Gap="OmniSpacing.Large">
-            <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-text-muted"><OmniIcon Name="OmniIconName.Target" Class="run-tile-icon" /> @L["Target"]</OmniText>
-            <OmniText Element="OmniTextElement.Paragraph" Class="text-mono">@Log.EntityType@(Log.EntityId.HasValue ? $" #{Log.EntityId}" : string.Empty)</OmniText>
-        </OmniStack>
-        <OmniStack Orientation="OmniOrientation.Horizontal" Align="OmniAlignment.Center" Justify="OmniJustification.Between" Class="detail-row" Gap="OmniSpacing.Large">
-            <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-text-muted"><OmniIcon Name="OmniIconName.Timer" Class="run-tile-icon" /> @L["Timestamp"]</OmniText>
-            <OmniText Element="OmniTextElement.Paragraph">@Log.Timestamp.ToString("G")</OmniText>
-        </OmniStack>
-    </OmniStack>
+    <LyraStack Gap="LyraSpacing.Small">
+        <LyraStack Orientation="LyraOrientation.Horizontal" Align="LyraAlignment.Center" Justify="LyraJustification.Between" Class="detail-row" Gap="LyraSpacing.Large">
+            <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-text-muted"><LyraIcon Name="LyraIconName.User" Class="run-tile-icon" /> @L["Actor"]</LyraText>
+            <LyraText Element="LyraTextElement.Paragraph">@Log.Username</LyraText>
+        </LyraStack>
+        <LyraStack Orientation="LyraOrientation.Horizontal" Align="LyraAlignment.Center" Justify="LyraJustification.Between" Class="detail-row" Gap="LyraSpacing.Large">
+            <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-text-muted"><LyraIcon Name="LyraIconName.Lightning" Class="run-tile-icon" /> @L["Action"]</LyraText>
+            <LyraBadge Icon="@(BadgeIcon.For(ActionBadge))" Fill="LyraFill.Solid" Tone="@ActionBadge">@ActionLabel</LyraBadge>
+        </LyraStack>
+        <LyraStack Orientation="LyraOrientation.Horizontal" Align="LyraAlignment.Center" Justify="LyraJustification.Between" Class="detail-row" Gap="LyraSpacing.Large">
+            <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-text-muted"><LyraIcon Name="LyraIconName.Target" Class="run-tile-icon" /> @L["Target"]</LyraText>
+            <LyraText Element="LyraTextElement.Paragraph" Class="text-mono">@Log.EntityType@(Log.EntityId.HasValue ? $" #{Log.EntityId}" : string.Empty)</LyraText>
+        </LyraStack>
+        <LyraStack Orientation="LyraOrientation.Horizontal" Align="LyraAlignment.Center" Justify="LyraJustification.Between" Class="detail-row" Gap="LyraSpacing.Large">
+            <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-text-muted"><LyraIcon Name="LyraIconName.Timer" Class="run-tile-icon" /> @L["Timestamp"]</LyraText>
+            <LyraText Element="LyraTextElement.Paragraph">@Log.Timestamp.ToString("G")</LyraText>
+        </LyraStack>
+    </LyraStack>
 
     @if (!string.IsNullOrWhiteSpace(Log.Details))
     {
-        <OmniCodeBlock Code="@FormattedDetails" Title="@L["Details"]" Wrap="true" Class="code-block-bounded code-block-tall" />
+        <LyraCodeBlock Code="@FormattedDetails" Title="@L["Details"]" Wrap="true" Class="code-block-bounded code-block-tall" />
     }
 
     <DialogFooter CancelText="@L["Close"]" OnCancel="Close">
         <SecondaryContent>
             @if (!string.IsNullOrWhiteSpace(Log.Details))
             {
-                <OmniButton Variant="OmniButtonVariant.Primary" OnClick="CopyAsync" title="@L["Copy"]" Label="@L["Copy"]"><Icon><OmniIcon Name="OmniIconName.Copy" /></Icon></OmniButton>
+                <LyraButton Variant="LyraButtonVariant.Primary" OnClick="CopyAsync" title="@L["Copy"]" Label="@L["Copy"]"><Icon><LyraIcon Name="LyraIconName.Copy" /></Icon></LyraButton>
             }
         </SecondaryContent>
     </DialogFooter>
-</OmniStack>
+</LyraStack>

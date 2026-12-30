@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: EUPL-1.2
 using Aetheus.Front.Tests.TestDoubles;
 using Bunit;
+using LyraEuropa.Blazor.Components;
 using Microsoft.Extensions.DependencyInjection;
-using OmniEurope.Blazor.Components;
 
 namespace Aetheus.Front.Tests.Pages;
 
@@ -89,7 +89,7 @@ public class HomeTests : BunitContext
         cut.WaitForAssertion(() =>
         {
             var tile = cut.FindAll(".dashboard-tile").Single(t => t.TextContent.Contains("RecentRuns", StringComparison.Ordinal));
-            Assert.NotEmpty(tile.QuerySelectorAll(".omni-data-grid"));
+            Assert.NotEmpty(tile.QuerySelectorAll(".lyra-data-grid"));
             Assert.Empty(tile.QuerySelectorAll(".status-count-badge"));
         });
     }
@@ -102,10 +102,10 @@ public class HomeTests : BunitContext
         var cut = Render<Home>();
 
         cut.WaitForAssertion(() => Assert.Equal(5, cut.FindAll(".dashboard-tile").Count));
-        // Same width and same height, phone included (the tiles stack and share the tallest height): the OE
+        // Same width and same height, phone included (the tiles stack and share the tallest height): the LE
         // tile grid with its default equal heights, the five panels as its direct children.
-        var grid = Assert.Single(cut.FindAll(".dashboard-tile-row.omni-tile-grid"));
-        Assert.DoesNotContain("omni-tile-grid--natural-heights", grid.ClassName, StringComparison.Ordinal);
+        var grid = Assert.Single(cut.FindAll(".dashboard-tile-row.lyra-tile-grid"));
+        Assert.DoesNotContain("lyra-tile-grid--natural-heights", grid.ClassName, StringComparison.Ordinal);
         Assert.Equal(5, grid.Children.Count(child => child.ClassList.Contains("dashboard-tile")));
     }
     [Fact]
@@ -125,9 +125,9 @@ public class HomeTests : BunitContext
 
         cut.WaitForAssertion(() =>
         {
-            var badges = cut.FindAll(".dashboard-tile .omni-badge");
+            var badges = cut.FindAll(".dashboard-tile .lyra-badge");
             Assert.True(badges.Count >= 4, cut.Markup);
-            Assert.All(badges, badge => Assert.DoesNotContain("omni-badge--width-", badge.ClassName, StringComparison.Ordinal));
+            Assert.All(badges, badge => Assert.DoesNotContain("lyra-badge--width-", badge.ClassName, StringComparison.Ordinal));
         });
     }
     [Fact]
@@ -212,14 +212,14 @@ public class HomeTests : BunitContext
         Assert.Contains("deploy", cut.Markup);
         Assert.DoesNotContain("verify", cut.Markup);
 
-        cut.Find("button.omni-data-grid__expand").Click();
+        cut.Find("button.lyra-data-grid__expand").Click();
         cut.WaitForState(() => cut.Markup.Contains("verify"));
 
         Assert.Contains("verify", cut.Markup);
         var runsGrid = cut.FindComponent<PipelineRunsGrid>().Instance;
         Assert.True(runsGrid.Compact);
         Assert.True(runsGrid.ShowDurationInCompact);
-        Assert.Equal(10, runsGrid.MaxGroups);
+        Assert.Equal(20, runsGrid.MaxGroups);
     }
 
     [Fact]
@@ -240,13 +240,13 @@ public class HomeTests : BunitContext
         RenderWithServer(new ServerDto { Id = 1, Name = "srv", Status = ServerStatus.Online });
 
         var cut = Render<Home>();
-        var statusIcon = cut.WaitForElement("svg.omni-icon.omni-u-text-success[role='img'][aria-label]");
+        var statusIcon = cut.WaitForElement("svg.lyra-icon.lyra-u-text-success[role='img'][aria-label]");
         var classes = statusIcon.GetAttribute("class") ?? string.Empty;
 
         // Check the row status icon, not the dashboard tiles which legitimately use both colours.
-        Assert.Contains(cut.FindComponents<OmniIcon>(), icon => icon.Instance.Name == OmniIconName.WifiHigh);
-        Assert.Contains("omni-u-text-success", classes);
-        Assert.DoesNotContain("omni-u-text-danger", classes);
+        Assert.Contains(cut.FindComponents<LyraIcon>(), icon => icon.Instance.Name == LyraIconName.WifiHigh);
+        Assert.Contains("lyra-u-text-success", classes);
+        Assert.DoesNotContain("lyra-u-text-danger", classes);
         // Icon-only status carries an accessible name (a11y), not just a title.
         Assert.False(string.IsNullOrWhiteSpace(statusIcon.GetAttribute("aria-label")));
     }
@@ -257,12 +257,12 @@ public class HomeTests : BunitContext
         RenderWithServer(new ServerDto { Id = 1, Name = "srv", Status = ServerStatus.Offline });
 
         var cut = Render<Home>();
-        var statusIcon = cut.WaitForElement("svg.omni-icon.omni-u-text-danger[role='img'][aria-label]");
+        var statusIcon = cut.WaitForElement("svg.lyra-icon.lyra-u-text-danger[role='img'][aria-label]");
         var classes = statusIcon.GetAttribute("class") ?? string.Empty;
 
-        Assert.Contains(cut.FindComponents<OmniIcon>(), icon => icon.Instance.Name == OmniIconName.WifiSlash);
-        Assert.Contains("omni-u-text-danger", classes);
-        Assert.DoesNotContain("omni-u-text-success", classes);
+        Assert.Contains(cut.FindComponents<LyraIcon>(), icon => icon.Instance.Name == LyraIconName.WifiSlash);
+        Assert.Contains("lyra-u-text-danger", classes);
+        Assert.DoesNotContain("lyra-u-text-success", classes);
     }
 
     [Fact]
@@ -279,11 +279,11 @@ public class HomeTests : BunitContext
         });
 
         var cut = Render<Home>();
-        cut.WaitForState(() => cut.Markup.Contains("omni-u-text-success"));
+        cut.WaitForState(() => cut.Markup.Contains("lyra-u-text-success"));
 
-        Assert.Contains(cut.FindComponents<OmniIcon>(), icon => icon.Instance.Name == OmniIconName.Wrench);
-        Assert.Contains(cut.FindComponents<OmniIcon>(), icon => icon.Instance.Name == OmniIconName.RocketLaunch);
-        Assert.Contains(cut.FindComponents<OmniIcon>(), icon => icon.Instance.Name == OmniIconName.Settings);
+        Assert.Contains(cut.FindComponents<LyraIcon>(), icon => icon.Instance.Name == LyraIconName.Wrench);
+        Assert.Contains(cut.FindComponents<LyraIcon>(), icon => icon.Instance.Name == LyraIconName.RocketLaunch);
+        Assert.Contains(cut.FindComponents<LyraIcon>(), icon => icon.Instance.Name == LyraIconName.Settings);
     }
 
     [Theory]
@@ -368,13 +368,13 @@ public class HomeTests : BunitContext
         });
 
         var cut = Render<Home>();
-        cut.WaitForState(() => cut.Markup.Contains("omni-u-text-success"));
+        cut.WaitForState(() => cut.Markup.Contains("lyra-u-text-success"));
 
         // Only the online/offline icon is shown when no capability is known. rocket_launch is unique to
         // the deploy capability inside the servers grid, so its absence there proves the conditional
         // icons are gated on the flags. Scoped to that grid: the first-run onboarding card renders its
         // own rocket_launch heading icon elsewhere on the page.
-        var serversGrid = cut.FindComponent<OmniDataGrid<ServerDto>>();
+        var serversGrid = cut.FindComponent<LyraDataGrid<ServerDto>>();
         Assert.DoesNotContain("rocket_launch", serversGrid.Markup, StringComparison.Ordinal);
         Assert.DoesNotContain("build", serversGrid.Markup, StringComparison.Ordinal);
         Assert.DoesNotContain("settings", serversGrid.Markup, StringComparison.Ordinal);

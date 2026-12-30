@@ -179,7 +179,7 @@ public sealed class RunnerDemandsModelTests
                 steps:
                   - name: deploy
                     shell: echo deploy
-            """));
+            """), NoVariable);
 
         Assert.Equal("Checkout", workspace?.Name);
         Assert.Equal("linux", workspace?.Os);
@@ -203,10 +203,93 @@ public sealed class RunnerDemandsModelTests
                     scanner: gitleaks
             """);
 
-        var workspace = PipelineWorkspaceRunnerStage.For(definition);
+        var workspace = PipelineWorkspaceRunnerStage.For(definition, NoVariable);
 
         Assert.Null(workspace?.Os);
         Assert.Contains(RunnerDemands.Docker, workspace!.Demands);
+    }
+
+    private static readonly Dictionary<string, string> NoVariable = [];
+
+    private const string ConditionalNeeds = """
+        name: p
+        parameters:
+          - name: stackKind
+            type: string
+            default: none
+        stages:
+          - name: Checkout
+            steps:
+              - name: checkout
+                checkout: true
+              - name: find
+                shell: |
+                  echo "##aetheus[setvariable name=FOUND]yes"
+          - name: Stack
+            demands: [docker, shell.posix]
+            condition: "CONDITION"
+            depends_on: [Checkout]
+            steps:
+              - name: up
+                shell: docker compose up -d
+        """;
+
+    // A condition decided on the run's variables: the stage that never runs asks nothing of the workspace's runner.
+    [Theory]
+    [InlineData("ne(variables['COMPOSE_FILE'], '')", "COMPOSE_FILE", "", false)]
+    [InlineData("ne(variables['COMPOSE_FILE'], '')", "COMPOSE_FILE", "compose.yml", true)]
+    [InlineData("eq(variables['stackKind'], 'compose')", "stackKind", "none", false)]
+    [InlineData("eq(variables['stackKind'], 'compose')", "stackKind", "compose", true)]
+    public void AStageWhoseConditionIsDecided_AsksDockerAndTheShell_OnlyWhenItRuns(
+        string condition, string name, string value, bool demanded) =>
+        AssertStackNeeds(condition, new() { [name] = value }, demanded);
+
+    // Not decided yet: absent, still a reference, published by a step (FOUND), set by the control plane, or a status.
+    [Theory]
+    [InlineData("eq(variables['COMPOSE_FILE'], 'x')", "OTHER", "y")]
+    [InlineData("eq(variables['COMPOSE_FILE'], 'x')", "COMPOSE_FILE", "$(LATER)")]
+    [InlineData("eq(variables['FOUND'], 'yes')", "FOUND", "no")]
+    [InlineData("eq(variables['BUILD_SOURCEVERSION'], 'x')", "BUILD_SOURCEVERSION", "y")]
+    [InlineData("failed()", "OTHER", "y")]
+    public void AStageWhoseConditionCannotBeDecidedYet_KeepsItsNeeds(string condition, string name, string value) =>
+        AssertStackNeeds(condition, new() { [name] = value }, demanded: true);
+
+    private static void AssertStackNeeds(string condition, Dictionary<string, string> variables, bool demanded)
+    {
+        var workspace = PipelineWorkspaceRunnerStage.For(
+            Parse(ConditionalNeeds.Replace("CONDITION", condition, StringComparison.Ordinal)), variables);
+
+        Assert.Equal(demanded, workspace!.Demands.Contains(RunnerDemands.Docker));
+        Assert.Equal(demanded, workspace.Demands.Contains(RunnerDemands.PosixShell));
+    }
+
+    [Theory]
+    [InlineData("", false)]
+    [InlineData("compose.yml", true)]
+    public void AFirstStageThatNeverRuns_LeavesItsDockerDemandOut_AndTheSystemUnchanged(string composeFile, bool demanded)
+    {
+        var definition = Parse("""
+            name: p
+            stages:
+              - name: Stack
+                os: linux
+                demands: [docker]
+                condition: "ne(variables['COMPOSE_FILE'], '')"
+                steps:
+                  - name: up
+                    shell: docker compose up -d
+              - name: Tests
+                depends_on: [Stack]
+                steps:
+                  - name: test
+                    shell: make test
+            """);
+
+        var workspace = PipelineWorkspaceRunnerStage.For(definition, new Dictionary<string, string> { ["COMPOSE_FILE"] = composeFile })!;
+
+        Assert.Equal(demanded, workspace.Demands.Contains(RunnerDemands.Docker));
+        Assert.Equal("linux", workspace.Os);
+        Assert.Equal("linux", PipelineWorkspaceRunnerStage.WorkspaceOs(YamlParsingHelper.FlattenJobs(definition)));
     }
 
     [Fact]
@@ -230,7 +313,7 @@ public sealed class RunnerDemandsModelTests
         var stages = YamlParsingHelper.FlattenJobs(definition);
         var first = stages[0];
 
-        Assert.Equal(first, PipelineWorkspaceRunnerStage.For(definition));
+        Assert.Equal(first, PipelineWorkspaceRunnerStage.For(definition, NoVariable));
         Assert.Null(PipelineWorkspaceRunnerStage.WorkspaceOs(stages));
         var follower = first with { Name = "Report", Os = null };
         Assert.Same(follower, PipelineWorkspaceRunnerStage.Placed([.. stages, follower], follower));
@@ -261,7 +344,7 @@ public sealed class RunnerDemandsModelTests
                   - name: scan
                     type: scanner
                     scanner: gitleaks
-            """));
+            """), NoVariable);
 
         Assert.Null(workspace?.Os);
         Assert.Contains(RunnerDemands.PosixShell, workspace!.Demands);

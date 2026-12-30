@@ -24,6 +24,10 @@ public interface IGitLightRepository
     Task<List<string>> GetDefaultBranchesAsync(List<int>? projectIds, int? projectId, CancellationToken ct = default);
     Task<GitInternalRepo?> FindByIdAsync(int id, CancellationToken ct = default);
     Task<GitInternalRepo?> FindByIdWithProjectAsync(int id, CancellationToken ct = default);
+
+    /// <summary>The repository and its connection as the database holds them now, tracked: what this scope read of them
+    /// before is replaced. Null when the repository is gone.</summary>
+    Task<GitInternalRepo?> ReloadWithConnectionAsync(int id, CancellationToken ct = default);
     Task<GitInternalRepo?> FindBySlugAsync(int projectId, string slug, CancellationToken ct = default);
     Task<string?> GetProjectDefaultBranchAsync(int projectId, CancellationToken ct = default);
 

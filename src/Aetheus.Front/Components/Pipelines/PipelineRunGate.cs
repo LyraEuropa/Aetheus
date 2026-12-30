@@ -7,7 +7,7 @@ namespace Aetheus.Front.Components.Pipelines;
 /// agents require confirmation.</summary>
 public sealed class PipelineRunGate(
     ApiClient api,
-    OmniDialogService dialog,
+    LyraDialogService dialog,
     NotifyHelper toast,
     IStringLocalizer<AppStrings> localizer)
 {
@@ -47,7 +47,7 @@ public sealed class PipelineRunGate(
         var confirmed = await dialog.OpenAsync<DeploymentGateOverrideDialog>(
             localizer["GateOverrideTitle"].Value,
             new Dictionary<string, object?> { [nameof(DeploymentGateOverrideDialog.Warnings)] = warnings },
-            new OmniDialogOptions
+            new LyraDialogOptions
             {
                 Width = "min(36rem, 92vw)",
                 // docs/contracts/ui-patterns.md: the title must be announced before the first control.
@@ -62,7 +62,7 @@ public sealed class PipelineRunGate(
         if (warnings.Count > 0)
         {
             toast.Notify(
-                OmniSeverity.Warning,
+                LyraSeverity.Warning,
                 "Warnings",
                 string.Join("\n", warnings.Select(warning => $"• {LaunchProblemText.DescribeStored(warning, localizer)}")));
         }
@@ -76,7 +76,7 @@ public sealed class PipelineRunGate(
             .ToList();
         if (updating.Count > 0)
             toast.Notify(
-                OmniSeverity.Info,
+                LyraSeverity.Info,
                 "PreflightAgentUpdatingTitle",
                 string.Join("\n", updating.Select(server =>
                     string.Format(CultureInfo.CurrentCulture, localizer["PreflightAgentUpdating"].Value, server))));
@@ -92,7 +92,7 @@ public sealed class PipelineRunGate(
         var confirmed = await dialog.OpenAsync<PipelineRunPreflightDialog>(
             localizer[title].Value,
             new Dictionary<string, object?> { [nameof(PipelineRunPreflightDialog.Unresolved)] = unresolved },
-            new OmniDialogOptions
+            new LyraDialogOptions
             {
                 Width = "min(42rem, 92vw)",
                 // docs/contracts/ui-patterns.md: the title must be announced before the first control.
@@ -108,7 +108,7 @@ public sealed class PipelineRunGate(
         // populate the typed Errors collection.
         if (pre.Error is not null || pre.ErrorMessage is not null)
         {
-            toast.Notify(OmniSeverity.Danger, "PipelineRunFailed", pre.LocalizedErrorMessage(localizer) ?? string.Empty);
+            toast.Notify(LyraSeverity.Danger, "PipelineRunFailed", pre.LocalizedErrorMessage(localizer) ?? string.Empty);
             return true;
         }
 
@@ -121,7 +121,7 @@ public sealed class PipelineRunGate(
             HttpStatusCode.Forbidden => "PreflightForbidden",
             _ => "PreflightServerError"
         };
-        toast.Notify(OmniSeverity.Danger, "PipelineRunFailed", localizer[reasonKey].Value);
+        toast.Notify(LyraSeverity.Danger, "PipelineRunFailed", localizer[reasonKey].Value);
         return true;
     }
 
@@ -152,7 +152,7 @@ public sealed class PipelineRunGate(
         var confirmed = await dialog.Confirm(
             string.Format(localizer["PipelineRunNotReadyConfirm"].Value, string.Join(" ; ", missing)),
             localizer["PipelineRunNotReadyTitle"].Value,
-            new OmniConfirmOptions { OkButtonText = localizer["RunAnyway"].Value, CancelButtonText = localizer["GoBack"].Value });
+            new LyraConfirmOptions { OkButtonText = localizer["RunAnyway"].Value, CancelButtonText = localizer["GoBack"].Value });
         return confirmed == true;
     }
 

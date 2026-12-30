@@ -9,7 +9,7 @@
 {
     @if (Readers.Count == 0)
     {
-        <OmniBadge Icon="@(BadgeIcon.ForState(OmniTone.Warning))" Fill="OmniFill.Solid" Tone="OmniTone.Warning" title="@L["ResourceUnusedHint"]">@L["ResourceUnused"]</OmniBadge>
+        <LyraBadge Icon="@(BadgeIcon.ForState(LyraTone.Warning))" Fill="LyraFill.Solid" Tone="LyraTone.Warning" title="@L["ResourceUnusedHint"]">@L["ResourceUnused"]</LyraBadge>
     }
     else if (Readers.Count == 1)
     {
@@ -17,7 +17,7 @@
         <span class="resource-usage" title="@AllNames" @onclick:stopPropagation="true" @onkeydown:stopPropagation="true">
             @if (HrefOf(user) is { } href)
             {
-                <OmniLink Href="@href">@NameOf(user)</OmniLink>
+                <LyraLink Href="@href">@NameOf(user)</LyraLink>
             }
             else
             {
@@ -28,7 +28,7 @@
     else
     {
         <span class="resource-usage" @onclick:stopPropagation="true" @onkeydown:stopPropagation="true">
-            <NumberBadge Tone="OmniTone.Info" OnClick="@(_ => OpenListAsync())" Label="@CountLabel" title="@CountLabel" data-testid="resource-usage-count">@TotalCount</NumberBadge>
+            <NumberBadge Tone="LyraTone.Info" OnClick="@(_ => OpenListAsync())" Label="@CountLabel" title="@CountLabel" data-testid="resource-usage-count">@TotalCount</NumberBadge>
         </span>
     }
 }

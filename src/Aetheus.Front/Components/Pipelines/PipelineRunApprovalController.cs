@@ -120,7 +120,7 @@ public sealed class PipelineRunApprovalController(
                      && await DecidedMeanwhileAsync(approvalId, runId) is { } decided)
                 InformAlreadyDecided(decided);
             else if (outcome.Error?.Message is { Length: > 0 } reason)
-                toast.Notify(OmniSeverity.Danger, "ApprovalDecisionFailed", reason);
+                toast.Notify(LyraSeverity.Danger, "ApprovalDecisionFailed", reason);
             else
                 toast.Error("ApprovalDecisionFailed", "ApprovalDecisionFailedStatus", (int?)outcome.StatusCode ?? 0);
             await reloadRunAsync();

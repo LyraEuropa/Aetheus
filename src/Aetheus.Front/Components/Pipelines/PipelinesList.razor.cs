@@ -92,7 +92,7 @@ public partial class PipelinesList : IAsyncDisposable
     private IReadOnlyList<int> _templateFilterIds = [];
     private int? _templateParameterSeen;
     private bool _fleetAvailable;
-    private List<OmniOption<PipelineTriggerType>> _triggerOptions = [];
+    private List<LyraOption<PipelineTriggerType>> _triggerOptions = [];
     private static readonly IReadOnlyList<string> YamlContentTypes =
         ["application/x-yaml", "application/yaml", "text/yaml", "text/x-yaml", "text/plain"];
     private bool _showPipelineImporter;
@@ -122,7 +122,7 @@ public partial class PipelinesList : IAsyncDisposable
         _withChildrenOnly = WithChildrenOnlyByDefault;
         RefreshCanWrite();
 
-        _triggerOptions = [.. Enum.GetValues<PipelineTriggerType>().Select(trigger => new OmniOption<PipelineTriggerType>(trigger, L.Localize(trigger)))];
+        _triggerOptions = [.. Enum.GetValues<PipelineTriggerType>().Select(trigger => new LyraOption<PipelineTriggerType>(trigger, L.Localize(trigger)))];
 
         // Restore the remembered view and filters before rendering the tabs, then refresh so
         // returning users retain their context.
@@ -140,7 +140,7 @@ public partial class PipelinesList : IAsyncDisposable
         await StartHubAsync();
     }
 
-    private IReadOnlyList<OmniOption<string>> ViewOptions =>
+    private IReadOnlyList<LyraOption<string>> ViewOptions =>
     [
         new(PipelineListViews.CatalogSlug, $"{L["PipelineCatalogTab"]} ({FilteredCatalog.Count})"),
         new(PipelineListViews.RunsSlug, $"{L["Runs"]} ({PipelineRunTableItem.GroupRuns(_recentRuns).Count})"),
@@ -184,15 +184,15 @@ public partial class PipelinesList : IAsyncDisposable
     /// a first pipeline.</summary>
     private bool IsNarrowed => HasActiveFilters || _withChildrenOnly;
 
-    private List<OmniOption<int>> TemplateFilterOptions =>
-        [.. _templateOptions.Select(template => new OmniOption<int>(template.Id, template.Name))];
+    private List<LyraOption<int>> TemplateFilterOptions =>
+        [.. _templateOptions.Select(template => new LyraOption<int>(template.Id, template.Name))];
 
     private int StatusCount(PipelineCatalogStatus status) =>
         PipelineCatalogView.Count(FilteredBeforeStatus, status, _fleetItems);
 
-    // The summary scrolls on a phone, and OE's scrolling OmniStack leaves its viewport out of the tab
+    // The summary scrolls on a phone, and LE's scrolling LyraStack leaves its viewport out of the tab
     // order: with every chip disabled the region holds nothing a keyboard can reach (axe
-    // scrollable-region-focusable) and nothing to act on, so it is not rendered. Workaround until OE
+    // scrollable-region-focusable) and nothing to act on, so it is not rendered. Workaround until LE
     // makes that viewport focusable.
     private bool HasActionableStatusChip => _statusFilters.Count > 0
         || PipelineCatalogView.Statuses(_fleetAvailable).Any(status => StatusCount(status) > 0);
@@ -230,8 +230,9 @@ public partial class PipelinesList : IAsyncDisposable
             _selection.Refresh(_pipelines);
             _favoritePipelineIds = (await favoritesTask).PipelineIds.ToHashSet();
             _totalCount = ScopeFilter(_pipelines).Count();
+            // Twenty runs, but never one not finished left out (D23-1): the server lists those first.
             _recentRuns = (await recentTask)
-                .Take(20)
+                .Where((run, index) => index < 20 || !run.Status.IsTerminal())
                 .ToList();
             _activeRuns = await activeTask;
             await SyncRunGroupsAsync();

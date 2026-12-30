@@ -14,7 +14,7 @@ public partial class ServerMailSection
     /// <summary>Recette R-12: what a task adopted on arrival is called, as the page names the task it launches itself.</summary>
     internal string? AdoptedTitle(string taskName) => MailAdoptedTitles.For(L, taskName);
     [Inject] private IJSRuntime Js { get; set; } = default!;
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private ILogger<ServerMailSection> Logger { get; set; } = default!;
     [Inject] private NavigationManager Nav { get; set; } = default!;
 
@@ -305,7 +305,7 @@ public partial class ServerMailSection
         Toast.Success("MailVerifyDns");
         await Dialog.OpenAsync<MailDnsCheckDialog>($"{L["MailVerifyDns"]}: {domain.Name}",
             new Dictionary<string, object?> { { "Check", check } },
-            new OmniDialogOptions { Width = "44rem", AutoFocusFirstElement = false });
+            new LyraDialogOptions { Width = "44rem", AutoFocusFirstElement = false });
         await RestoreDataAsync();
     }
 
@@ -317,11 +317,11 @@ public partial class ServerMailSection
     internal static double UsagePercent(MailAccountDto account) =>
         account.QuotaMb > 0 ? Math.Round(account.UsedMb * 100.0 / account.QuotaMb, 1) : 0;
 
-    internal static OmniTone QuotaStyle(MailAccountDto account) => UsagePercent(account) switch
+    internal static LyraTone QuotaStyle(MailAccountDto account) => UsagePercent(account) switch
     {
-        > 90 => OmniTone.Danger,
-        >= 70 => OmniTone.Warning,
-        _ => OmniTone.Success
+        > 90 => LyraTone.Danger,
+        >= 70 => LyraTone.Warning,
+        _ => LyraTone.Success
     };
 
     private async Task CreateDomainAsync()
@@ -462,7 +462,7 @@ public partial class ServerMailSection
                 { nameof(MailVaultPasswordTestDialog.Account), account },
                 { nameof(MailVaultPasswordTestDialog.WritableVaults), vaults }
             },
-            new OmniDialogOptions { Width = "32rem", AutoFocusFirstElement = false });
+            new LyraDialogOptions { Width = "32rem", AutoFocusFirstElement = false });
     }
 
     /// <summary>The back generates the password and keeps it in the vault: the browser never holds it. The
@@ -539,7 +539,7 @@ public partial class ServerMailSection
             await Dialog.OpenAsync<MailOperationDialog>(
                 $"{L["DnsRecords"]}: {_dnsRecords?.Domain}",
                 new Dictionary<string, object?> { { "Mode", MailDialogMode.DnsRecords }, { "DnsRecords", _dnsRecords } },
-                new OmniDialogOptions { Width = "42rem", AutoFocusFirstElement = false });
+                new LyraDialogOptions { Width = "42rem", AutoFocusFirstElement = false });
         }
         catch (HttpRequestException ex)
         {
@@ -562,7 +562,7 @@ public partial class ServerMailSection
                 { "Domains", _dialogDomains.Count > 0 ? _dialogDomains : _firstDomains },
                 { "WritableVaults", writableVaults ?? [] }
             },
-            new OmniDialogOptions { Width = width, AutoFocusFirstElement = false });
+            new LyraDialogOptions { Width = width, AutoFocusFirstElement = false });
         return result as MailDialogModel;
     }
 
@@ -586,7 +586,7 @@ public partial class ServerMailSection
     private async Task ShowConfirm(string title, string message, Func<Task> action)
     {
         var confirmed = await Dialog.Confirm(message, title,
-            new OmniConfirmOptions { Destructive = true, OkButtonText = L["Delete"].Value, CancelButtonText = L["GoBack"].Value });
+            new LyraConfirmOptions { Destructive = true, OkButtonText = L["Delete"].Value, CancelButtonText = L["GoBack"].Value });
         if (confirmed == true)
             await Veil.RunAsync(action);
     }

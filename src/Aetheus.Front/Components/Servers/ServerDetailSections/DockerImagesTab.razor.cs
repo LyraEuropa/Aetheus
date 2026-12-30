@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: EUPL-1.2
-using OmniEurope.Blazor.Components;
+using LyraEuropa.Blazor.Components;
 
 namespace Aetheus.Front.Components.Servers.ServerDetailSections;
 
@@ -17,7 +17,7 @@ public partial class DockerImagesTab
     [Inject] private BusyVeil Veil { get; set; } = default!;
     [Inject] private ApiClient Api { get; set; } = default!;
     [Inject] private NotifyHelper Toast { get; set; } = default!;
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
 
     [Parameter, EditorRequired] public int ServerId { get; set; }
@@ -39,7 +39,7 @@ public partial class DockerImagesTab
     private string _imageSearch = string.Empty;
 
     // Each heartbeat brings a new image list; images that were not there read bold.
-    private OmniDataGrid<DockerImageDto>? _grid;
+    private LyraDataGrid<DockerImageDto>? _grid;
     private readonly LiveGridRows _liveRows = new();
 
     protected override Task OnParametersSetAsync() => _liveRows.ObserveAsync(_grid, Images);
@@ -51,7 +51,7 @@ public partial class DockerImagesTab
     private string _buildDockerfileContent = string.Empty;
     private bool _buildingImage;
 
-    private IReadOnlyList<OmniDataGridGroup> _imageGroups =
+    private IReadOnlyList<LyraDataGridGroup> _imageGroups =
     [
         new(nameof(DockerImageDto.Project), false)
     ];
@@ -96,7 +96,7 @@ public partial class DockerImagesTab
         var confirmed = await Dialog.Confirm(
             string.Format(L["DockerRemoveImageConfirm"].Value, label),
             L["Delete"].Value,
-            new OmniConfirmOptions { Destructive = true, OkButtonText = L["Delete"].Value, CancelButtonText = L["GoBack"].Value });
+            new LyraConfirmOptions { Destructive = true, OkButtonText = L["Delete"].Value, CancelButtonText = L["GoBack"].Value });
         if (confirmed == true)
             await Veil.RunAsync(() => RemoveImageAsync(image.ImageId));
     }

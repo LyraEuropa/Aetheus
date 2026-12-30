@@ -185,6 +185,9 @@ builder.Services.AddScoped<ISecretMaskingService, SecretMaskingService>();
 builder.Services.AddScoped<IPermissionRepository, PermissionRepository>();
 builder.Services.AddSingleton<AuthzCacheEvictor>();
 builder.Services.AddScoped<IResourceAuthorizationService, ResourceAuthorizationService>();
+// ORG25-1: the organization the site is limited to, one per request or realtime call.
+builder.Services.AddScoped<OrganizationSelection>();
+builder.Services.AddScoped<IOrganizationSelection>(services => services.GetRequiredService<OrganizationSelection>());
 builder.Services.AddSingleton<IEntityChangeNotifier, EntityChangeNotifier>();
 builder.Services.AddSingleton<IAdminChangeNotifier, AdminChangeNotifier>();
 builder.Services.AddSingleton<IUserChangeNotifier, UserChangeNotifier>();
@@ -213,6 +216,8 @@ builder.Services.AddSignalR(options =>
     Microsoft.AspNetCore.SignalR.HubOptionsExtensions.AddFilter<Aetheus.Back.Hubs.HubConnectionRegistryFilter>(options);
     // A deliberate HubException refusal is logged at Information, not as the dispatcher's Error.
     Microsoft.AspNetCore.SignalR.HubOptionsExtensions.AddFilter<Aetheus.Back.Hubs.HubRefusalLogFilter>(options);
+    // After the refusal log, so a refused organization is logged like any other refusal.
+    Microsoft.AspNetCore.SignalR.HubOptionsExtensions.AddFilter<Aetheus.Back.Hubs.OrganizationSelectionHubFilter>(options);
 });
 
 // --- Controllers ---
@@ -265,7 +270,8 @@ builder.Services.AddCors(options =>
     options.AddDefaultPolicy(policy =>
     {
         policy.WithOrigins(corsOrigins.Distinct().ToArray())
-            .WithHeaders("Authorization", "Content-Type", "X-Api-Version", "X-Requested-With", "x-signalr-user-agent", "x-requested-with", "X-Aetheus-Renewal")
+            .WithHeaders("Authorization", "Content-Type", "X-Api-Version", "X-Requested-With", "x-signalr-user-agent", "x-requested-with", "X-Aetheus-Renewal",
+                Aetheus.Shared.Components.Organizations.OrganizationSelectionContract.HeaderName)
             .WithMethods("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
             .WithExposedHeaders(RequestErrorLoggingMiddleware.CorrelationHeader,
                 Aetheus.Back.Components.Auth.ForcedPasswordChangeMiddleware.RequiredHeader)
@@ -361,6 +367,8 @@ app.UseWhen(
 // (F-24): its per-user partition key reads User.Identity.IsAuthenticated, which is still false before
 // authentication runs, collapsing every authenticated caller onto a shared per-IP bucket.
 app.UseAuthentication();
+// The package registry's own scheme is not the default one: its validated credential is read here, for the same reason.
+app.UseMiddleware<Aetheus.Back.Components.PackageRegistry.PackageRegistryRateLimitPartitionMiddleware>();
 app.UseRateLimiter();
 app.UseAuthorization();
 app.UseOutputCache();
@@ -369,6 +377,8 @@ app.UseOutputCache();
 app.UseMiddleware<PatScopeEnforcementMiddleware>();
 // SITE-SEC-001: a token minted for an account that must change its password reaches only the change.
 app.UseMiddleware<Aetheus.Back.Components.Auth.ForcedPasswordChangeMiddleware>();
+// ORG25-1: the organization the site is limited to, checked before any controller reads it.
+app.UseMiddleware<OrganizationSelectionMiddleware>();
 
 // --- Agent server URL (used by AddAgent wizard) ---
 app.MapGet("/api/servers/agent-server-url", (IConfiguration config, HttpContext httpContext) =>

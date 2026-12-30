@@ -2,13 +2,13 @@
 @* Failed steps are red and filled, a non-blocking one included; condition-skipped steps use the
    skipped status. Advisory AI work carries a separate neutral badge so its outcome remains visible
    without implying a blocking failure. *@
-<OmniBadge Tone="@BadgeVariant" Fill="@BadgeFill" Icon="@StatusIcon"
+<LyraBadge Tone="@BadgeVariant" Fill="@BadgeFill" Icon="@StatusIcon"
            title="@PipelineRunFormatting.StepStatusTitle(Step, L)" Class="@Class">
     @PipelineRunFormatting.StepStatusText(Step, L)
-</OmniBadge>
+</LyraBadge>
 @if (Step.IsAdvisory)
 {
-    <OmniBadge Tone="OmniTone.Neutral" Fill="OmniFill.Outline" Icon="@BadgeIcon.Of(OmniIconName.Info)" title="@L["StepAdvisoryHint"].Value" Class="@Class">
+    <LyraBadge Tone="LyraTone.Neutral" Fill="LyraFill.Outline" Icon="@BadgeIcon.Of(LyraIconName.Info)" title="@L["StepAdvisoryHint"].Value" Class="@Class">
         @L["StepAdvisory"]
-    </OmniBadge>
+    </LyraBadge>
 }

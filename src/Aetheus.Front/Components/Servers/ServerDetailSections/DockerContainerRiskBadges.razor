@@ -4,16 +4,16 @@
    inspect: the tab says once that those settings are unknown. *@
 @if (Container.SecurityInspected && (Container.Risks != DockerContainerRisks.None || Container.AetheusRole != AetheusContainerRole.None))
 {
-    <OmniRow Gap="OmniSpacing.XSmall" Class="docker-risk-badges">
+    <LyraRow Gap="LyraSpacing.XSmall" Class="docker-risk-badges">
         @if (RoleLabel is { } role)
         {
-            <OmniBadge Icon="@(BadgeIcon.For(OmniTone.Info))" Fill="OmniFill.Tonal" Tone="OmniTone.Info" title="@L["DockerRoleHint"]" data-docker-role="@Container.AetheusRole">@role</OmniBadge>
+            <LyraBadge Icon="@(BadgeIcon.For(LyraTone.Info))" Fill="LyraFill.Tonal" Tone="LyraTone.Info" title="@L["DockerRoleHint"]" data-docker-role="@Container.AetheusRole">@role</LyraBadge>
         }
         @foreach (var flag in Flags)
         {
-            <OmniBadge Icon="@(BadgeIcon.Of(flag.Expected ? OmniIconName.Info : OmniIconName.ShieldWarning))" Fill="OmniFill.Tonal" Tone="@(flag.Expected ? OmniTone.Neutral : OmniTone.Danger)"
+            <LyraBadge Icon="@(BadgeIcon.Of(flag.Expected ? LyraIconName.Info : LyraIconName.ShieldWarning))" Fill="LyraFill.Tonal" Tone="@(flag.Expected ? LyraTone.Neutral : LyraTone.Danger)"
                 title="@(flag.Expected ? $"{flag.Hint} {L["DockerRiskExpected"]}" : flag.Hint)"
-                data-docker-risk="@flag.Risk" data-expected="@(flag.Expected ? "true" : "false")">@flag.Label</OmniBadge>
+                data-docker-risk="@flag.Risk" data-expected="@(flag.Expected ? "true" : "false")">@flag.Label</LyraBadge>
         }
-    </OmniRow>
+    </LyraRow>
 }

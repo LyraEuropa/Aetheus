@@ -35,6 +35,16 @@ public class PipelineStepRun
     /// never replayed twice, a second loss fails it.</summary>
     public DateTime? AgentRestartReplayedAt { get; set; }
 
+    /// <summary>D21-27: the step's stage deploys (role <c>deploy</c>, or a <c>deploy</c> or <c>bluegreen-*</c> step in it), as
+    /// recorded when the step is dispatched, whatever its type. The claim never holds such a step. Null for a step not
+    /// dispatched yet, or dispatched before this was recorded.</summary>
+    public bool? IsDeployment { get; set; }
+
+    /// <summary>D21-27: on a deployment step, whether its stage may change the host, as recorded when it is dispatched: the
+    /// deployment has begun, and keeps the server, once the agent has been handed such a step. Null for a step that does not
+    /// deploy, and for a deployment step dispatched before this was recorded, which then counts as a change.</summary>
+    public bool? ChangesHost { get; set; }
+
     public string? MatrixLeg { get; set; }
     public bool IsSystem { get; set; }
     public string? GroupName { get; set; }

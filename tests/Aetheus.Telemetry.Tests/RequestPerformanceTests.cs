@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: EUPL-1.2
 using System.Diagnostics.Metrics;
+using LyraEuropa.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
-using OmniEurope.Diagnostics;
 
 namespace Aetheus.Telemetry.Tests;
 
 /// <summary>Verifies per-route request gauges with a controlled clock and the
-/// OmniEurope.Diagnostics collector. AddAetheusTelemetry registration is covered separately because
+/// LyraEuropa.Diagnostics collector. AddAetheusTelemetry registration is covered separately because
 /// those tests share AETHEUS_TELEMETRY_ENABLED.</summary>
 public sealed class RequestPerformanceTests
 {

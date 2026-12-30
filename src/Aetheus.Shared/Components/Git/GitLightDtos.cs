@@ -11,6 +11,13 @@ public static class GitReference
 
 // --- Repository ---
 
+/// <summary>What the removal of a repository left behind, hosted or mirror.</summary>
+public sealed record RepositoryRemovalDto
+{
+    /// <summary>The removal is done and its folder is still on the server's disk; null when nothing is left.</summary>
+    public string? Warning { get; init; }
+}
+
 public sealed record GitLightRepoDto
 {
     public int Id { get; init; }
@@ -37,6 +44,10 @@ public sealed record GitLightRepoDto
     /// <summary>True for the repository of the project's system configuration files (ADR-057): not its
     /// source, so a pipeline definition, a workspace or a push trigger never takes it for one.</summary>
     public bool IsConfiguration { get; init; }
+
+    /// <summary>True for the hosted repository the project kept as its source when it left its external one: read before its
+    /// oldest repository by everything that names none.</summary>
+    public bool IsChosenSource { get; init; }
 }
 
 public sealed record CreateGitLightRepoRequest

@@ -57,7 +57,7 @@ public sealed class ServerOverviewOomKillTests : BunitContext
         var line = RenderSection(3).FindAll("small").Single(element => element.TextContent.StartsWith("Out-of-memory kills", StringComparison.Ordinal));
 
         Assert.Equal("Out-of-memory kills since boot: 3", line.TextContent.Trim());
-        Assert.Contains("omni-text--danger", line.ClassList);
+        Assert.Contains("lyra-text--danger", line.ClassList);
     }
 
     private sealed class EnglishResourceLocalizer : IStringLocalizer<AppStrings>

@@ -5,8 +5,8 @@ namespace Aetheus.Front.Tests.Architecture;
 
 /// <summary>
 /// Recette R-119, R-19: an action of a server page that queues an agent task keeps the task follower on screen (one
-/// progress block per zone). Only a global operation of the page (restarting Apache) holds the one page veil (OE's
-/// OmniPageVeil, content kept mounted) until the task ends, success or failure; a one-off action veils nothing. The veil is
+/// progress block per zone). Only a global operation of the page (restarting Apache) holds the one page veil (LE's
+/// LyraPageVeil, content kept mounted) until the task ends, success or failure; a one-off action veils nothing. The veil is
 /// held by <c>ServerTaskFollower</c> itself (it asks the server layout to hold the veil while its task
 /// runs), so a section is covered when its source places the follower: <c>&lt;ServerTaskFollower</c> in the markup, or a
 /// <c>ServerTaskFollower</c> handed to it by its page (the Certbot dialog), or a zone of its own that holds the
@@ -181,7 +181,7 @@ public sealed partial class ServerTaskVeilGuardTests
     {
         const string codeBehind = "private async Task GoAsync() => await Api.ServerTools.ExecuteApacheActionAsync(ServerId, request);";
         Assert.Equal(["ExecuteApacheActionAsync"], QueuedCalls(codeBehind, []));
-        Assert.DoesNotMatch(Veil(), "<OmniStack><OmniButton OnClick=\"@GoAsync\" /></OmniStack>");
+        Assert.DoesNotMatch(Veil(), "<LyraStack><LyraButton OnClick=\"@GoAsync\" /></LyraStack>");
         Assert.Matches(Veil(), "<ServerTaskFollower @ref=\"_follower\" ServerId=\"@ServerId\" />");
         Assert.Matches(Veil(), "<VeilHold Busy=\"@Busy\" />");
     }

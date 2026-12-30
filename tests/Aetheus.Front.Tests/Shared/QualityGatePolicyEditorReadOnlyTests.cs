@@ -145,7 +145,7 @@ public sealed class QualityGatePolicyEditorReadOnlyTests : BunitContext
         var cut = RenderEditor(canEdit: false, Inherited());
 
         Assert.Contains("analysis_preset: recommended", cut.Markup, StringComparison.Ordinal);
-        // OE's code block, with its copy button in the header.
-        Assert.NotNull(cut.Find(".omni-code-block.quality-gate-yaml-panel figcaption button"));
+        // LE's code block, with its copy button in the header.
+        Assert.NotNull(cut.Find(".lyra-code-block.quality-gate-yaml-panel figcaption button"));
     }
 }

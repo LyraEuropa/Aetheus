@@ -4,10 +4,10 @@ using System.Reflection;
 using Aetheus.Front.Components.Alerts;
 using Aetheus.Front.Tests.TestDoubles;
 using Bunit;
+using LyraEuropa.Blazor.Components;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.JSInterop;
-using OmniEurope.Blazor.Components;
 
 namespace Aetheus.Front.Tests.Pages.AlertsDeep;
 
@@ -30,16 +30,16 @@ public class AlertEditDialogTests : BunitContext
     }
 
     /// <summary>
-    /// Registers a spy OmniDialogService (lazy factory so the provider isn't built early) that records the
-    /// Close payload. SubmitAsync routes its success close through the injected OmniDialogService, so we can
+    /// Registers a spy LyraDialogService (lazy factory so the provider isn't built early) that records the
+    /// Close payload. SubmitAsync routes its success close through the injected LyraDialogService, so we can
     /// assert the dialog closed with <c>true</c> (signalling the caller to reload the list).
     /// </summary>
     private void RegisterSpyDialog() =>
-        Services.AddSingleton<OmniDialogService>(sp => new SpyDialogService(
+        Services.AddSingleton<LyraDialogService>(sp => new SpyDialogService(
             sp.GetRequiredService<NavigationManager>(),
             sp.GetRequiredService<IJSRuntime>()));
 
-    private SpyDialogService Spy() => (SpyDialogService)Services.GetRequiredService<OmniDialogService>();
+    private SpyDialogService Spy() => (SpyDialogService)Services.GetRequiredService<LyraDialogService>();
 
     [Fact]
     public void Renders_CreateForm_WhenNoAlert()
@@ -108,7 +108,7 @@ public class AlertEditDialogTests : BunitContext
 
         Assert.Contains(_handler.Requests, r => r.Method == "POST" && r.Url.Contains("api/alerts"));
         Assert.DoesNotContain(_handler.Requests, r => r.Method == "PUT");
-        Assert.Contains(Notifications.Toasts(), m => m.Severity == OmniSeverity.Success);
+        Assert.Contains(Notifications.Toasts(), m => m.Severity == LyraSeverity.Success);
     }
 
     [Fact]
@@ -133,7 +133,7 @@ public class AlertEditDialogTests : BunitContext
 
         Assert.Contains(_handler.Requests, r => r.Method == "PUT" && r.Url.Contains("api/alerts/7"));
         Assert.DoesNotContain(_handler.Requests, r => r.Method == "POST");
-        Assert.Contains(Notifications.Toasts(), m => m.Severity == OmniSeverity.Success);
+        Assert.Contains(Notifications.Toasts(), m => m.Severity == LyraSeverity.Success);
     }
 
     // The API returning no rule (null) must surface as the error branch, not a silent success.
@@ -147,8 +147,8 @@ public class AlertEditDialogTests : BunitContext
         await InvokeSubmit(cut);
 
         Assert.Contains(_handler.Requests, r => r.Method == "POST" && r.Url.Contains("api/alerts"));
-        Assert.Contains(Notifications.Toasts(), m => m.Severity == OmniSeverity.Danger);
-        Assert.DoesNotContain(Notifications.Toasts(), m => m.Severity == OmniSeverity.Success);
+        Assert.Contains(Notifications.Toasts(), m => m.Severity == LyraSeverity.Danger);
+        Assert.DoesNotContain(Notifications.Toasts(), m => m.Severity == LyraSeverity.Success);
     }
 
     // F-FRONT-017: a rule without a server is never evaluated, so the server is mandatory at creation.
@@ -161,7 +161,7 @@ public class AlertEditDialogTests : BunitContext
         cut.Find("form").Submit();
 
         Assert.DoesNotContain(_handler.Requests, r => r.Method == "POST");
-        Assert.Contains(Notifications.Toasts(), m => m.Severity == OmniSeverity.Warning);
+        Assert.Contains(Notifications.Toasts(), m => m.Severity == LyraSeverity.Warning);
     }
 
     [Fact]
@@ -196,7 +196,7 @@ public class AlertEditDialogTests : BunitContext
             .First(option => option.TextContent.Contains(serverName, StringComparison.Ordinal)).GetAttribute("value"));
     }
 
-    private OmniOverlayService Notifications => Services.GetRequiredService<OmniOverlayService>();
+    private LyraOverlayService Notifications => Services.GetRequiredService<LyraOverlayService>();
 
     private static void SetModelName(AlertEditDialog instance, string name)
     {

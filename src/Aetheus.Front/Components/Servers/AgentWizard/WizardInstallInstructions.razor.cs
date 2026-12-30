@@ -27,19 +27,11 @@ public partial class WizardInstallInstructions : AgentInstallOptionsComponentBas
         // otherwise the generated commands keep full TLS validation.
         var insecure = DevModeInsecureTls;
 
-        _linuxStep1 =
-        [
-            $"cd /tmp && curl -fsSL {(insecure ? "-k " : string.Empty)}-o agent.tar.gz {ServerBaseUrl}/downloads/aetheus-agent-linux-x64.tar.gz"
-        ];
-        _linuxStep2 =
-        [
-            "mkdir -p /tmp/aetheus-agent-install && tar xzf /tmp/agent.tar.gz -C /tmp/aetheus-agent-install"
-        ];
-        _linuxStep3 =
-        [
-            $"cd /tmp/aetheus-agent-install && sudo sh install-agent-linux.sh -y --server-url {ServerBaseUrl}{(insecure ? " --allow-insecure-certs" : string.Empty)}{BuildLinuxModuleFlags()}"
-        ];
-        _linuxCombined = string.Join(" && ", _linuxStep1.Concat(_linuxStep2).Concat(_linuxStep3));
+        var linux = AgentInstallCommands.BuildLinux(ServerBaseUrl, insecure, BuildLinuxModuleFlags());
+        _linuxStep1 = [linux[0]];
+        _linuxStep2 = [linux[1]];
+        _linuxStep3 = [linux[2]];
+        _linuxCombined = string.Join(" && ", linux);
 
         // Dev-only convenience: a copy of the combined one-liner whose host is rewritten to
         // host.docker.internal so it runs verbatim from inside the local VPS-sim container
@@ -88,7 +80,8 @@ public partial class WizardInstallInstructions : AgentInstallOptionsComponentBas
     // Shared with AddAgent's "copy all commands" summary via AgentInstallFlags (S-TECH-WZFL).
     private string BuildLinuxModuleFlags() => AgentInstallFlags.BuildLinux(
         IncludePipelineRunner, IncludeServerManagement, IncludeDeploymentAgent,
-        IncludePatchManagement, IncludeFirewallManagement, IncludeDocker, IncludeHostReboot);
+        IncludePatchManagement, IncludeFirewallManagement, IncludeDocker, IncludeHostReboot,
+        IncludeHostSystemUpdate);
 
     private string BuildWindowsModuleFlags() => AgentInstallFlags.BuildWindows(IncludePipelineRunner);
 }

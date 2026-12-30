@@ -446,10 +446,10 @@ public sealed class PipelineArtifactTaskFactory(
             return (null, PipelineArtifactProblems.SourceRunOtherProject());
         if (!string.Equals(sourceRun?.CommitHash, context.Run.CommitHash, StringComparison.OrdinalIgnoreCase))
             return (null, PipelineArtifactProblems.SourceRunOtherCommit());
-        // A Rejected source ran every control to the end and sealed what it found (recette R1-80): its
-        // artifacts are complete, and what it found travels in its outputs. Only this lineage lookup
-        // (the run this very pipeline triggered) accepts it; the same-commit and latest-successful
-        // lookups above and below stay Success-only.
+        // A source whose result is refused (failing tests) ran every control to the end and sealed what it
+        // found: its artifacts are complete, and what it found travels in its outputs. Only this lineage lookup
+        // (the run this very pipeline triggered) accepts it, as it accepts a Rejected run ended before PIPE-28;
+        // the same-commit and latest-successful lookups above and below take a clean run only.
         if (sourceRun?.Status is not (PipelineStatus.Success or PipelineStatus.Rejected))
             return (null, PipelineArtifactProblems.SourceRunNotSucceeded());
         var artifact = await artifactRepo.FindRunArtifactByNameAsync(

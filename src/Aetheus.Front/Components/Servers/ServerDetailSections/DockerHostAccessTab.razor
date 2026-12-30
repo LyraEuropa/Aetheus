@@ -3,39 +3,39 @@
 @* Recette R-80: the containers the containers tab warns about (they can reach the host), each with the comment
    that says why it is wanted. The comment is kept by container name on the server, so it outlives heartbeats
    and the container being recreated. *@
-<OmniStack>
-    <OmniText Element="OmniTextElement.Paragraph" Tone="OmniTextTone.Muted" Class="omni-u-m-0">@L["DockerHostAccessIntro"]</OmniText>
+<LyraStack>
+    <LyraText Element="LyraTextElement.Paragraph" Tone="LyraTextTone.Muted" Class="lyra-u-m-0">@L["DockerHostAccessIntro"]</LyraText>
     @if (_loadFailed)
     {
-        <OmniAlert Severity="OmniSeverity.Danger" Class="docker-host-access-load-failed">
-            <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Small" Align="OmniAlignment.Center">
-                <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-m-0">@L["LoadFailed"]</OmniText>
-                <OmniButton Variant="OmniButtonVariant.Secondary" OnClick="@LoadNotesAsync"><Icon><OmniIcon Name="OmniIconName.Refresh" /></Icon><ChildContent><span>@L["Retry"]</span></ChildContent></OmniButton>
-            </OmniStack>
-        </OmniAlert>
+        <LyraAlert Severity="LyraSeverity.Danger" Class="docker-host-access-load-failed">
+            <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.Small" Align="LyraAlignment.Center">
+                <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-m-0">@L["LoadFailed"]</LyraText>
+                <LyraButton Variant="LyraButtonVariant.Secondary" OnClick="@LoadNotesAsync"><Icon><LyraIcon Name="LyraIconName.Refresh" /></Icon><ChildContent><span>@L["Retry"]</span></ChildContent></LyraButton>
+            </LyraStack>
+        </LyraAlert>
     }
-    <OmniDataGrid Items="@Rows" TItem="HostAccessRow" KeyOf="@(row => row.Name)" Class="docker-host-access-grid"
+    <LyraDataGrid Items="@Rows" TItem="HostAccessRow" KeyOf="@(row => row.Name)" Class="docker-host-access-grid"
         ExportTitle="@ExportContext.Title(L["DockerHostAccess"])" ExportFields="@ExportContext.Fields()"
-        EmptyText="@L["DockerHostAccessEmpty"]" ScrollMode="OmniDataGridScrollMode.Virtual" VirtualizationOverscanCount="3" FillAvailableHeight="true">
+        EmptyText="@L["DockerHostAccessEmpty"]" ScrollMode="LyraDataGridScrollMode.Virtual" VirtualizationOverscanCount="3" FillAvailableHeight="true">
         <Columns>
-            <OmniDataGridColumn Frozen="true" Class="omni-data-grid__cell--text" TItem="HostAccessRow" Property="Name" Title="@L["Name"]" Filterable="true" />
-            <OmniDataGridColumn TItem="HostAccessRow" Property="Project" Title="@L["Project"]" Filterable="true" FilterType="OmniDataGridColumnFilterType.MultiSelect" FilterSearchable="true" />
-            <OmniDataGridColumn TItem="HostAccessRow" Property="Image" Title="@L["Image"]" Filterable="true" />
-            <OmniDataGridColumn TItem="HostAccessRow" Title="@L["DockerHostAccessRisks"]" Value="@(row => row.RiskText)" Sortable="false" Filterable="false">
+            <LyraDataGridColumn Frozen="true" Class="lyra-data-grid__cell--text" TItem="HostAccessRow" Property="Name" Title="@L["Name"]" Filterable="true" />
+            <LyraDataGridColumn TItem="HostAccessRow" Property="Project" Title="@L["Project"]" Filterable="true" FilterType="LyraDataGridColumnFilterType.MultiSelect" FilterSearchable="true" />
+            <LyraDataGridColumn TItem="HostAccessRow" Property="Image" Title="@L["Image"]" Filterable="true" />
+            <LyraDataGridColumn TItem="HostAccessRow" Title="@L["DockerHostAccessRisks"]" Value="@(row => row.RiskText)" Sortable="false" Filterable="false">
                 <Template Context="row">
                     <DockerContainerRiskBadges Container="@row.Container" />
                 </Template>
-            </OmniDataGridColumn>
-            <OmniDataGridColumn Class="omni-data-grid__cell--text docker-host-access-comment" TItem="HostAccessRow" Property="Comment" Title="@L["DockerContainerNote"]" Filterable="true" />
+            </LyraDataGridColumn>
+            <LyraDataGridColumn Class="lyra-data-grid__cell--text docker-host-access-comment" TItem="HostAccessRow" Property="Comment" Title="@L["DockerContainerNote"]" Filterable="true" />
             @if (CanAdmin)
             {
-                <OmniDataGridColumn TItem="HostAccessRow" Title="@L["Actions"]" Width="5rem" Sortable="false" Filterable="false">
+                <LyraDataGridColumn TItem="HostAccessRow" Title="@L["Actions"]" Width="5rem" Sortable="false" Filterable="false">
                     <Template Context="row">
-                        <OmniButton Variant="OmniButtonVariant.Secondary" OnClick="@(() => EditNoteAsync(row))" title="@L["DockerContainerNoteEdit"]"
-                            Label="@L["DockerContainerNoteEdit"]" Class="docker-host-access-edit"><Icon><OmniIcon Name="OmniIconName.Edit" /></Icon></OmniButton>
+                        <LyraButton Variant="LyraButtonVariant.Secondary" OnClick="@(() => EditNoteAsync(row))" title="@L["DockerContainerNoteEdit"]"
+                            Label="@L["DockerContainerNoteEdit"]" Class="docker-host-access-edit"><Icon><LyraIcon Name="LyraIconName.Edit" /></Icon></LyraButton>
                     </Template>
-                </OmniDataGridColumn>
+                </LyraDataGridColumn>
             }
         </Columns>
-    </OmniDataGrid>
-</OmniStack>
+    </LyraDataGrid>
+</LyraStack>

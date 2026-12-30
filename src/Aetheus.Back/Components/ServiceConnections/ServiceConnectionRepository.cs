@@ -65,6 +65,9 @@ public class ServiceConnectionRepository(AppDbContext db) : IServiceConnectionRe
             .ToListAsync(ct).ConfigureAwait(false);
     }
 
+    public Task<bool> NameExistsAsync(string name, CancellationToken ct = default) =>
+        db.ServiceConnections.AsNoTracking().AnyAsync(sc => sc.Name == name, ct);
+
     public async Task AddAsync(ServiceConnection connection, CancellationToken ct = default)
     {
         db.ServiceConnections.Add(connection);

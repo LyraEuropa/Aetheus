@@ -4,7 +4,7 @@ namespace Aetheus.Front.Components.Shared;
 
 public static class PaginatedGridLoader
 {
-    /// <summary>Retries a page load through the shared OE grid wrapper.</summary>
+    /// <summary>Retries a page load through the shared LE grid wrapper.</summary>
     public static Task RetryAsync<T>(AetheusDataGrid<T>? grid)
         where T : notnull => grid?.Reload() ?? Task.CompletedTask;
 

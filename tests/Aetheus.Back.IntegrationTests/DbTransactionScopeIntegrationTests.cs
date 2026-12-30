@@ -47,6 +47,54 @@ public sealed class DbTransactionScopeIntegrationTests(PostgresFixture fixture)
     }
 
     [Fact]
+    public async Task WorkBeforeCommit_RunsOnceAtTheOutermostCommit_AndIsDroppedByARollback()
+    {
+        await ResetAndMigrateAsync();
+        var ct = TestContext.Current.CancellationToken;
+        await using var db = NewContext();
+        await using var scope = new DbTransactionScope(db);
+        List<string> ran = [];
+        Task Note(string name) { ran.Add($"{name}:{db.Database.CurrentTransaction is not null}"); return Task.CompletedTask; }
+
+        Assert.False(scope.TryRunBeforeCommit(_ => Note("outside")));
+
+        await scope.BeginTransactionAsync(ct);
+        await scope.BeginTransactionAsync(ct);
+        Assert.True(scope.TryRunBeforeCommit(_ => Note("inner")));
+        await scope.CommitAsync(ct);
+        Assert.Empty(ran);
+        Assert.True(scope.TryRunBeforeCommit(_ => Note("outer")));
+        await scope.CommitAsync(ct);
+        Assert.Equal(["inner:True", "outer:True"], ran);
+
+        await scope.BeginTransactionAsync(ct);
+        Assert.True(scope.TryRunBeforeCommit(_ => Note("rolled back")));
+        await scope.RollbackAsync(ct);
+        await scope.ExecuteInTransactionAsync(() => Task.CompletedTask, ct);
+        Assert.Equal(2, ran.Count);
+    }
+
+    [Fact]
+    public async Task FailedWorkBeforeCommit_UndoesTheWholeTransaction()
+    {
+        await ResetAndMigrateAsync();
+        var ct = TestContext.Current.CancellationToken;
+        await using var db = NewContext();
+        await using var scope = new DbTransactionScope(db);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => scope.ExecuteInTransactionAsync(async () =>
+        {
+            db.Roles.Add(new Role { Name = "Undone", Description = "its last work failed" });
+            await db.SaveChangesAsync(ct);
+            scope.TryRunBeforeCommit(_ => throw new InvalidOperationException("on purpose"));
+        }, ct));
+
+        Assert.False(scope.InTransaction);
+        await using var verify = NewContext();
+        Assert.False(await verify.Roles.AnyAsync(role => role.Name == "Undone", ct));
+    }
+
+    [Fact]
     public async Task Rollback_WithACancelledToken_StillRollsBackAndFreesTheContext()
     {
         // Arrange

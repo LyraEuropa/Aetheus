@@ -37,7 +37,7 @@ internal static class MainLayoutBootstrapLoader
     }
 
     /// <summary>
-    /// Loads what the routed page needs (permissions, organizations), then starts the task tracker's hub
+    /// Loads what the routed page needs (organizations, then permissions), then starts the task tracker's hub
     /// without waiting for it. The hub reports its state itself (header icon, connection-lost overlay), so
     /// a realtime server slow to answer no longer holds the splash: on a loaded machine the page waited for
     /// the hub's 10 s deadline, then for a liveness probe (PLAN-010 lot 4, sub-lot C, 2026-10-17).
@@ -50,10 +50,9 @@ internal static class MainLayoutBootstrapLoader
         TaskTrackerService taskTracker,
         ILogger logger)
     {
-        var bootstrap = new List<Task>(2);
-        if (!permissions.IsLoaded) bootstrap.Add(LoadPermissionsAsync(api, permissions, auth, logger));
-        if (!organizations.IsLoaded) bootstrap.Add(LoadOrganizationsAsync(organizations, logger));
-        if (bootstrap.Count > 0) await Task.WhenAll(bootstrap);
+        // The organizations first: the permissions, like everything after them, are those of the one chosen (ORG25-1).
+        if (!organizations.IsLoaded) await LoadOrganizationsAsync(organizations, logger);
+        if (!permissions.IsLoaded) await LoadPermissionsAsync(api, permissions, auth, logger);
 
         _ = StartRealtimeAsync(taskTracker, logger);
     }

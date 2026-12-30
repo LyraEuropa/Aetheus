@@ -80,14 +80,14 @@ public class ServerApacheSectionTests : BunitContext
             new ApacheVirtualHostDto { ServerName = "off.example.com", DocumentRoot = "/var/www/off", Port = 80, IsEnabled = false }
         ]));
 
-        var grids = cut.FindComponents<OmniDataGrid<ServerApacheSection.ApacheVirtualHostGroup>>();
+        var grids = cut.FindComponents<LyraDataGrid<ServerApacheSection.ApacheVirtualHostGroup>>();
 
         Assert.Equal(2, grids.Count);
         Assert.All(grids, grid =>
         {
             Assert.Equal(Aetheus.Front.Components.Shared.AetheusGrid.TenRowsMaxHeight, grid.Instance.MaxHeight);
             Assert.False(grid.Instance.FillAvailableHeight, "neither sites grid takes the whole remaining height");
-            Assert.Equal(OmniDataGridFilterPlacement.Row, grid.Instance.FilterPlacement); // the filter row sits under the header
+            Assert.Equal(LyraDataGridFilterPlacement.Row, grid.Instance.FilterPlacement); // the filter row sits under the header
         });
     }
 
@@ -95,10 +95,10 @@ public class ServerApacheSectionTests : BunitContext
     public void R120_AStoppedApache_ShowsTheStoppedBadge_ARunningOneDoesNot()
     {
         var stopped = RenderSection(MakeServer(running: false));
-        Assert.Single(stopped.FindAll(".omni-badge"), badge => badge.TextContent.Contains("Stopped", StringComparison.Ordinal));
+        Assert.Single(stopped.FindAll(".lyra-badge"), badge => badge.TextContent.Contains("Stopped", StringComparison.Ordinal));
 
         var running = RenderSection(MakeServer(running: true));
-        Assert.DoesNotContain(running.FindAll(".omni-badge"), badge => badge.TextContent.Contains("Stopped", StringComparison.Ordinal));
+        Assert.DoesNotContain(running.FindAll(".lyra-badge"), badge => badge.TextContent.Contains("Stopped", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -126,9 +126,9 @@ public class ServerApacheSectionTests : BunitContext
     }
 
     [Theory]
-    [InlineData(true, OmniTone.Success)]
-    [InlineData(false, OmniTone.Danger)]
-    public void GetStatusBadge_ReturnsExpected(bool isRunning, OmniTone expected)
+    [InlineData(true, LyraTone.Success)]
+    [InlineData(false, LyraTone.Danger)]
+    public void GetStatusBadge_ReturnsExpected(bool isRunning, LyraTone expected)
     {
         var result = ServerApacheSection.GetStatusBadge(isRunning);
         Assert.Equal(expected, result);
@@ -174,8 +174,8 @@ public class ServerApacheSectionTests : BunitContext
     }
 
     // Hardened rule #2/#3: OpenConfigEditorAsync now opens an ApacheConfigEditorDialog via
-    // OmniDialogService. The dialog content lives in a separate host (never in cut.Markup) - assert
-    // ONLY that OmniDialogService.OnOpen fires, then close immediately. Never await OpenAsync first.
+    // LyraDialogService. The dialog content lives in a separate host (never in cut.Markup) - assert
+    // ONLY that LyraDialogService.OnOpen fires, then close immediately. Never await OpenAsync first.
     [Fact]
     public async Task OpenConfigEditorAsync_OpensDialog()
     {
@@ -184,7 +184,7 @@ public class ServerApacheSectionTests : BunitContext
             new ApacheVirtualHostDto { ServerName = "example.com", DocumentRoot = "/var/www", Port = 80, IsEnabled = true }
         ]);
         var cut = RenderSection(server);
-        var dialog = Services.GetRequiredService<OmniDialogService>();
+        var dialog = Services.GetRequiredService<LyraDialogService>();
         var opened = false;
         dialog.OnOpen += (_, _, _, _) => opened = true;
 

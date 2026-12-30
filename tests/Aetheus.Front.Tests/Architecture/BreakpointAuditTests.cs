@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 
 namespace Aetheus.Front.Tests.Architecture;
 
-/// <summary>Width queries use OE breakpoints at 40, 64 and 80rem, with upper bounds offset by
+/// <summary>Width queries use LE breakpoints at 40, 64 and 80rem, with upper bounds offset by
 /// 0.01rem.</summary>
 public class BreakpointAuditTests
 {
@@ -17,7 +17,7 @@ public class BreakpointAuditTests
     [Theory]
     [InlineData("src/Aetheus.Front/wwwroot/css/app.css")]
     [InlineData("src/Aetheus.Front/wwwroot/js/layout.js")]
-    public void WidthQueries_UseOnlyTheOmniEuropeBreakpoints(string relativePath)
+    public void WidthQueries_UseOnlyTheLyraEuropaBreakpoints(string relativePath)
     {
         var path = Path.Combine(RepositoryScan.Root, relativePath.Replace('/', Path.DirectorySeparatorChar));
         var lines = File.ReadAllLines(path);
@@ -37,7 +37,7 @@ public class BreakpointAuditTests
         }
 
         Assert.True(violations.Count == 0,
-            "Width queries outside the OmniEurope breakpoints (40, 64, 80rem):" + Environment.NewLine
+            "Width queries outside the LyraEuropa breakpoints (40, 64, 80rem):" + Environment.NewLine
             + string.Join(Environment.NewLine, violations));
     }
 }

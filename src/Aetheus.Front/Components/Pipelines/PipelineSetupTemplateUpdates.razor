@@ -3,15 +3,15 @@
    which ones a newer version exists for and opens the fleet's update preview of each (the same page as the fleet). *@
 @if (_outdated.Count > 0)
 {
-    <OmniAlert Severity="OmniSeverity.Info" Title="@L["PipelineSetupTemplateUpdatesTitle"]" data-testid="setup-template-updates">
-        <OmniStack Gap="OmniSpacing.Small">
+    <LyraAlert Severity="LyraSeverity.Info" Title="@L["PipelineSetupTemplateUpdatesTitle"]" data-testid="setup-template-updates">
+        <LyraStack Gap="LyraSpacing.Small">
             <span>@L["PipelineSetupTemplateUpdatesDetail"]</span>
             @foreach (var item in _outdated)
             {
-                <OmniLink Href="@UpdateUrl(item)" data-testid="setup-template-update-link">
+                <LyraLink Href="@UpdateUrl(item)" data-testid="setup-template-update-link">
                     @string.Format(L["PipelineSetupTemplateUpdateLink"], item.PipelineName, item.TemplateName, item.PinnedVersion, item.LatestVersion)
-                </OmniLink>
+                </LyraLink>
             }
-        </OmniStack>
-    </OmniAlert>
+        </LyraStack>
+    </LyraAlert>
 }

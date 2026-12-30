@@ -68,7 +68,7 @@ public class ServerTabSwitchTests : BunitContext
 
         var cut = Render<TabHost>(p => p.Add(x => x.Page, typeof(Mail)));
         await _handler.WhenGetAsync("api/servers/5");
-        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll(".omni-detail-shell__loading")), BunitTestHelper.AsyncRenderWait);
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll(".lyra-detail-shell__loading")), BunitTestHelper.AsyncRenderWait);
         Assert.Equal(1, ServerFetches());
 
         var seenWithoutServer = false;
@@ -78,7 +78,7 @@ public class ServerTabSwitchTests : BunitContext
         nav.NavigateTo("/servers/5/services");
         cut.Render(p => p.Add(x => x.Page, typeof(Aetheus.Front.Components.Servers.Sections.Services)));
 
-        Assert.Empty(cut.FindAll(".omni-detail-shell__loading"));
+        Assert.Empty(cut.FindAll(".lyra-detail-shell__loading"));
         Assert.False(seenWithoutServer, "the loader dropped the server while switching tabs");
         Assert.Equal(1, ServerFetches());
     }

@@ -8,7 +8,7 @@ public partial class ServiceConnections : IAsyncDisposable
     [Inject] private BusyVeil Veil { get; set; } = default!;
     [Inject] private ApiClient Api { get; set; } = default!;
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private PermissionService Permissions { get; set; } = default!;
     [Inject] private BreadcrumbService Breadcrumb { get; set; } = default!;
     [Inject] private UiActions Ui { get; set; } = default!;
@@ -150,8 +150,8 @@ public partial class ServiceConnections : IAsyncDisposable
             var testResult = _testResults[id];
             Notify.Notify(
                 testResult.Status == ServiceConnectionTestStatus.Valid
-                    ? OmniSeverity.Success
-                    : OmniSeverity.Danger,
+                    ? LyraSeverity.Success
+                    : LyraSeverity.Danger,
                 "TestConnection",
                 testResult.Message ?? L["ServiceConnectionTestFailed"]);
         }
@@ -178,7 +178,7 @@ public partial class ServiceConnections : IAsyncDisposable
         var result = await Dialog.OpenAsync<ServiceConnectionEditDialog>(
             connection is null ? L["Create"] : L["Edit"],
             new Dictionary<string, object?> { ["ConnectionId"] = connection?.Id },
-            new OmniDialogOptions { Width = "640px", CloseDialogOnOverlayClick = true, AutoFocusFirstElement = false });
+            new LyraDialogOptions { Width = "640px", CloseDialogOnOverlayClick = true, AutoFocusFirstElement = false });
 
         // R-10: the dialog hands back what the save answered; the row shows it at once, the read behind it confirms.
         if (result is ServiceConnectionDto saved)
@@ -193,7 +193,7 @@ public partial class ServiceConnections : IAsyncDisposable
     {
         var confirmed = await Dialog.Confirm(
             string.Format(L["DeleteServiceConnectionConfirm"], connection.Name), L["Delete"].Value,
-            new OmniConfirmOptions { Destructive = true, OkButtonText = L["Delete"].Value, CancelButtonText = L["GoBack"].Value });
+            new LyraConfirmOptions { Destructive = true, OkButtonText = L["Delete"].Value, CancelButtonText = L["GoBack"].Value });
         if (confirmed != true) return;
 
         await Veil.RunAsync(() => Ui.RunAsync(
@@ -208,12 +208,12 @@ public partial class ServiceConnections : IAsyncDisposable
             successTitleKey: "Deleted"));
     }
 
-    private static OmniTone StatusBadge(ServiceConnectionTestStatus status) => status switch
+    private static LyraTone StatusBadge(ServiceConnectionTestStatus status) => status switch
     {
-        ServiceConnectionTestStatus.Valid => OmniTone.Success,
-        ServiceConnectionTestStatus.Invalid => OmniTone.Danger,
-        ServiceConnectionTestStatus.Unsupported => OmniTone.Neutral,
-        _ => OmniTone.Warning
+        ServiceConnectionTestStatus.Valid => LyraTone.Success,
+        ServiceConnectionTestStatus.Invalid => LyraTone.Danger,
+        ServiceConnectionTestStatus.Unsupported => LyraTone.Neutral,
+        _ => LyraTone.Warning
     };
 
     public async ValueTask DisposeAsync()

@@ -16,7 +16,7 @@ public partial class ServerCertbotSection : ServerActionSectionBase
     private Func<string, string> ConventionFilterText => _conventionFilterText ??= GridFilterText.ForEnum<CertbotRenewalConvention>(L);
 
     // Each heartbeat brings a new certificate list; certificates that were not there read bold.
-    private OmniDataGrid<CertbotCertificateDto>? _grid;
+    private LyraDataGrid<CertbotCertificateDto>? _grid;
     private readonly LiveGridRows _liveRows = new();
 
     protected override Task OnParametersSetAsync() => _liveRows.ObserveAsync(_grid, Server.Certbot, ServerId);
@@ -49,11 +49,11 @@ public partial class ServerCertbotSection : ServerActionSectionBase
     private bool IsExpiringSoon(CertbotCertificateDto cert) => cert.ExpiryDate <= Clock.LocalNow().AddDays(_warningDays);
 
     // The agent's last renewal rehearsal and per-certificate convention verdict.
-    private OmniTone RenewalCheckStyle => Certbot.RenewalCheckSucceeded switch
+    private LyraTone RenewalCheckStyle => Certbot.RenewalCheckSucceeded switch
     {
-        true => OmniTone.Success,
-        false => OmniTone.Danger,
-        null => OmniTone.Neutral
+        true => LyraTone.Success,
+        false => LyraTone.Danger,
+        null => LyraTone.Neutral
     };
 
     private string RenewalCheckText => Certbot is { RenewalCheckedAt: { } checkedAt, RenewalCheckSucceeded: { } succeeded }
@@ -111,12 +111,12 @@ public partial class ServerCertbotSection : ServerActionSectionBase
         ? L["CertbotAcmeProxyRulesNoteOutdated"]
         : L["CertbotAcmeProxyRulesNote"];
 
-    private static OmniTone ConventionStyle(CertbotCertificateDto cert) => cert.RenewalConvention switch
+    private static LyraTone ConventionStyle(CertbotCertificateDto cert) => cert.RenewalConvention switch
     {
-        CertbotRenewalConvention.Conforming => OmniTone.Success,
-        CertbotRenewalConvention.NotWebroot => OmniTone.Danger,
-        CertbotRenewalConvention.WrongWebroot => OmniTone.Warning,
-        _ => OmniTone.Neutral
+        CertbotRenewalConvention.Conforming => LyraTone.Success,
+        CertbotRenewalConvention.NotWebroot => LyraTone.Danger,
+        CertbotRenewalConvention.WrongWebroot => LyraTone.Warning,
+        _ => LyraTone.Neutral
     };
 
     private string ConventionText(CertbotCertificateDto cert) => cert.RenewalConvention switch
@@ -183,7 +183,7 @@ public partial class ServerCertbotSection : ServerActionSectionBase
     private Task ConfirmRemoveDomain(CertbotCertificateDto cert, string domain) => ShowDestructiveConfirm(
         L["CertbotRemoveDomainTitle"], string.Format(L["CertbotRemoveDomainConfirm"], domain, cert.Name),
         () => ExecuteActionAsync(CertbotAction.RemoveDomain, cert.Name, domain), L["CertbotRemoveDomainVerb"].Value,
-        OmniIconName.Delete);
+        LyraIconName.Delete);
 
     private async Task OpenCreateDialog()
     {
@@ -192,7 +192,7 @@ public partial class ServerCertbotSection : ServerActionSectionBase
         await Dialog.OpenAsync<ServerCertbotCreateDialog>(
             L["NewCertificate"],
             new Dictionary<string, object?> { { "ServerId", ServerId }, { "Follower", _follower } },
-            new OmniDialogOptions { Width = "32rem", CloseDialogOnOverlayClick = true, AutoFocusFirstElement = false });
+            new LyraDialogOptions { Width = "32rem", CloseDialogOnOverlayClick = true, AutoFocusFirstElement = false });
     }
 
 

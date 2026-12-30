@@ -97,6 +97,11 @@ public static class AgentCapabilities
     /// does not publish it never receives such a task.</summary>
     public const string PipelineFunctions = "pipeline.functions";
 
+    /// <summary>ADR-067: the agent has the <c>collect-build-warnings</c> function, which older agents publishing
+    /// <see cref="PipelineFunctions"/> refuse. Published with it. The control plane reads it to skip that measure on an
+    /// older agent, never to hold the task.</summary>
+    public const string BuildWarningsFunction = "pipeline.functions.build-warnings";
+
     /// <summary>The agent runs deployment-level functions of <c>PipelineFunctionCatalog</c>. Like
     /// <see cref="Deployment"/> it acts on a live environment, so it is published only where the
     /// deployment grant is.</summary>

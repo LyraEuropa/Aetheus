@@ -4,20 +4,20 @@
 
 <PageTitle>@L["Settings"] - Aetheus</PageTitle>
 
-<OmniPageHeader Title="@L["Settings"]" Subtitle="@Breadcrumb.Subtitle()">
-    <Icon><OmniIcon Name="@MaterialIconMap.Resolve("settings")" /></Icon>
-</OmniPageHeader>
+<LyraPageHeader Title="@L["Settings"]" Subtitle="@Breadcrumb.Subtitle()">
+    <Icon><LyraIcon Name="@MaterialIconMap.Resolve("settings")" /></Icon>
+</LyraPageHeader>
 
-<OmniTabs Value="@TabNames[_selectedTabIndex]" ValueChanged="@OnTabChange">
+<LyraTabs Value="@TabNames[_selectedTabIndex]" ValueChanged="@OnTabChange">
         @* Each settings tab has an icon; display name is not editable here. *@
-        <OmniTabsItem Key="appearance" Title="@L["Appearance"]"><Icon><OmniIcon Name="OmniIconName.Palette" /></Icon><ChildContent>
+        <LyraTabsItem Key="appearance" Title="@L["Appearance"]"><Icon><LyraIcon Name="LyraIconName.Palette" /></Icon><ChildContent>
             @* Share stored appearance values with the user-menu Theme window through
-               OE's OmniAppearanceState (bound, content width included: R1-25). OE lays out full-width appearance settings, while language has
+               LE's LyraAppearanceState (bound, content width included: R1-25). LE lays out full-width appearance settings, while language has
                a separate section. *@
             @* R-14: the two sections are separated by this stack's gap, not by a margin of their own. *@
-            <OmniStack>
-                <OmniSettingsSection Title="@L["AppearanceLook"]" Description="@L["AppearanceLookHint"]">
-                    <OmniAppearanceSettings Appearance="Appearance.Appearance" AppearanceChanged="Appearance.SetAppearanceAsync"
+            <LyraStack>
+                <LyraSettingsSection Title="@L["AppearanceLook"]" Description="@L["AppearanceLookHint"]">
+                    <LyraAppearanceSettings Appearance="Appearance.Appearance" AppearanceChanged="Appearance.SetAppearanceAsync"
                                             Preset="Appearance.Preset" PresetChanged="Appearance.SetPresetAsync"
                                             Palette="Appearance.Palette" PaletteChanged="Appearance.SetPaletteAsync"
                                             Backdrop="Appearance.Backdrop" BackdropChanged="Appearance.SetBackdropAsync"
@@ -27,131 +27,132 @@
                                             ControlSizeLevel="Appearance.ControlSizeLevel" ControlSizeLevelChanged="Appearance.SetControlSizeLevelAsync"
                                             BackdropMotion="Appearance.BackdropMotion" BackdropMotionChanged="Appearance.SetBackdropMotionAsync"
                                             FullWidth="Appearance.FullWidth" FullWidthChanged="Appearance.SetFullWidthAsync" />
-                </OmniSettingsSection>
-                <OmniSettingsSection Title="@L["Language"]">
-                    <OmniSettingsTile Title="@L["Language"]">
-                        <Icon><OmniIcon Name="OmniIconName.Globe" /></Icon>
+                </LyraSettingsSection>
+                <LyraSettingsSection Title="@L["Language"]">
+                    <LyraSettingsTile Title="@L["Language"]">
+                        <Icon><LyraIcon Name="LyraIconName.Globe" /></Icon>
                         <ChildContent>
-                            <OmniDropDown Id="oe-formfield-pages-settings-settings-3" TValue="string" Value="@_language" ValueExpression="@(() => _language)" ValueChanged="@(value => OnLanguageChangedAsync(value))" Options="@(_languages.ToOptions(item => (string)item.Value, item => item.Label))" Label="@L["Language"]" Class="settings-appearance-select" />
+                            <LyraDropDown Id="oe-formfield-pages-settings-settings-3" TValue="string" Value="@_language" ValueExpression="@(() => _language)" ValueChanged="@(value => OnLanguageChangedAsync(value))" Options="@(_languages.ToOptions(item => (string)item.Value, item => item.Label))" Label="@L["Language"]" Class="settings-appearance-select" />
                         </ChildContent>
-                    </OmniSettingsTile>
-                </OmniSettingsSection>
-            </OmniStack>
-        </ChildContent></OmniTabsItem>
+                    </LyraSettingsTile>
+                </LyraSettingsSection>
+            </LyraStack>
+        </ChildContent></LyraTabsItem>
 
-        <OmniTabsItem Key="notifications" Title="@L["NotificationPreferences"]"><Icon><OmniIcon Name="OmniIconName.Bell" /></Icon><ChildContent>
+        <LyraTabsItem Key="notifications" Title="@L["NotificationPreferences"]"><Icon><LyraIcon Name="LyraIconName.Bell" /></Icon><ChildContent>
             @* The notification panel supplies its own sections for event preferences and followed
                projects. *@
             <Aetheus.Front.Components.Notifications.NotificationPreferencesPanel />
-        </ChildContent></OmniTabsItem>
+        </ChildContent></LyraTabsItem>
 
-        <OmniTabsItem Key="security" Title="@L["Security"]"><Icon><OmniIcon Name="OmniIconName.ShieldCheck" /></Icon><ChildContent>
+        <LyraTabsItem Key="security" Title="@L["Security"]"><Icon><LyraIcon Name="LyraIconName.ShieldCheck" /></Icon><ChildContent>
             @* R-14: the two cards are separated by this stack's gap, not by a margin of their own. *@
-            <OmniStack>
-            <OmniCard>
-                <OmniStack Orientation="OmniOrientation.Vertical" Gap="OmniSpacing.Large" Class="settings-form">
-                    <OmniHeading Level="OmniHeadingLevel.H5" Class="omni-u-m-0">@L["TwoFactorAuth"]</OmniHeading>
+            <LyraStack>
+            <LyraCard>
+                <LyraStack Orientation="LyraOrientation.Vertical" Gap="LyraSpacing.Large" Class="settings-form">
+                    <LyraHeading Level="LyraHeadingLevel.H5" Class="lyra-u-m-0">@L["TwoFactorAuth"]</LyraHeading>
 
                     @if (_totpEnabled)
                     {
-                        <OmniAlert Severity="OmniSeverity.Success">
-                            <OmniIcon Name="OmniIconName.ShieldCheck" /> @L["TotpEnabled"]
-                        </OmniAlert>
-                        <OmniStack Orientation="OmniOrientation.Vertical" Gap="OmniSpacing.Small">
-                            <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-text-muted">@L["TotpDisableHint"]</OmniText>
-                            <OmniFormField Label="@L["Password"]" For="oe-formfield-pages-settings-settings-4">
-                                <OmniPassword Id="oe-formfield-pages-settings-settings-4" @bind-Value="_disablePassword" Class="omni-u-w-100" />
-                            </OmniFormField>
-                            <OmniFormField Label="@(_disableUseRecoveryCode ? L["TotpRecoveryCode"] : L["TotpCode"])" For="oe-formfield-pages-settings-settings-7">
-                                <OmniTextBox Id="oe-formfield-pages-settings-settings-7" @bind-Value="_disableCode" maxlength="20"
+                        <LyraAlert Severity="LyraSeverity.Success">
+                            <LyraIcon Name="LyraIconName.ShieldCheck" /> @L["TotpEnabled"]
+                        </LyraAlert>
+                        <LyraStack Orientation="LyraOrientation.Vertical" Gap="LyraSpacing.Small">
+                            <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-text-muted">@L["TotpDisableHint"]</LyraText>
+                            <LyraFormField Label="@L["Password"]" For="oe-formfield-pages-settings-settings-4">
+                                <LyraPassword Id="oe-formfield-pages-settings-settings-4" @bind-Value="_disablePassword" Class="lyra-u-w-100" />
+                            </LyraFormField>
+                            <LyraFormField Label="@(_disableUseRecoveryCode ? L["TotpRecoveryCode"] : L["TotpCode"])" For="oe-formfield-pages-settings-settings-7">
+                                <LyraTextBox Id="oe-formfield-pages-settings-settings-7" @bind-Value="_disableCode" maxlength="20"
                                              Placeholder="@(_disableUseRecoveryCode ? L["TotpRecoveryCodePlaceholder"] : L["TotpCodePlaceholder"])"
-                                             Autocomplete="one-time-code" Class="omni-u-w-100" />
-                            </OmniFormField>
-                            <OmniCheckBox @bind-Value="_disableUseRecoveryCode">@L["TotpUseRecoveryCode"]</OmniCheckBox>
-                            <OmniButton Variant="OmniButtonVariant.Danger" OnClick="@DisableTotp" Class="@("btn-fit" + (_totpBusy ? " btn-busy" : null))" Busy="@(_totpBusy)" title="@L["Disable2FA"]"><Icon><OmniIcon Name="OmniIconName.LockOpen" /></Icon><ChildContent><span>@L["Disable"]</span></ChildContent></OmniButton>
-                        </OmniStack>
+                                             Autocomplete="one-time-code" Class="lyra-u-w-100" />
+                            </LyraFormField>
+                            <LyraCheckBox @bind-Value="_disableUseRecoveryCode">@L["TotpUseRecoveryCode"]</LyraCheckBox>
+                            <LyraButton Variant="LyraButtonVariant.Danger" OnClick="@DisableTotp" Class="@("btn-fit" + (_totpBusy ? " btn-busy" : null))" Busy="@(_totpBusy)" title="@L["Disable2FA"]"><Icon><LyraIcon Name="LyraIconName.LockOpen" /></Icon><ChildContent><span>@L["Disable"]</span></ChildContent></LyraButton>
+                        </LyraStack>
                     }
                     else if (_totpSetup is not null)
                     {
-                        <OmniAlert Severity="OmniSeverity.Info">
+                        <LyraAlert Severity="LyraSeverity.Info">
                             @L["TotpScanQR"]
-                        </OmniAlert>
-                        <OmniStack Orientation="OmniOrientation.Vertical" Gap="OmniSpacing.Small" Align="OmniAlignment.Start">
-                            <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-text-muted">@L["TotpManualKey"]: <span class="omni-u-mono">@_totpSetup.SharedKey</span></OmniText>
-                            <OmniFormField Label="@L["TotpVerifyCode"]" For="oe-formfield-pages-settings-settings-5">
-                                <OmniTextBox Id="oe-formfield-pages-settings-settings-5" @bind-Value="_verifyCode" maxlength="6" Class="omni-u-w-100" />
-                            </OmniFormField>
-                            <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@VerifyTotp" Class="@("btn-fit" + (_totpBusy ? " btn-busy" : null))" Busy="@(_totpBusy)"><Icon><OmniIcon Name="OmniIconName.Check" /></Icon><ChildContent><span>@L["Verify"]</span></ChildContent></OmniButton>
-                        </OmniStack>
+                        </LyraAlert>
+                        <LyraStack Orientation="LyraOrientation.Vertical" Gap="LyraSpacing.Small" Align="LyraAlignment.Start">
+                            <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-text-muted">@L["TotpManualKey"]: <span class="lyra-u-mono">@_totpSetup.SharedKey</span></LyraText>
+                            <LyraFormField Label="@L["TotpVerifyCode"]" For="oe-formfield-pages-settings-settings-5">
+                                <LyraTextBox Id="oe-formfield-pages-settings-settings-5" @bind-Value="_verifyCode" maxlength="6" Class="lyra-u-w-100" />
+                            </LyraFormField>
+                            <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@VerifyTotp" Class="@("btn-fit" + (_totpBusy ? " btn-busy" : null))" Busy="@(_totpBusy)"><Icon><LyraIcon Name="LyraIconName.Check" /></Icon><ChildContent><span>@L["Verify"]</span></ChildContent></LyraButton>
+                        </LyraStack>
                         @if (_totpSetup.RecoveryCodes.Count > 0)
                         {
-                            <OmniAlert Severity="OmniSeverity.Warning">
+                            <LyraAlert Severity="LyraSeverity.Warning">
                                 @L["TotpSaveRecoveryCodes"]
-                            </OmniAlert>
-                            <OmniStack Orientation="OmniOrientation.Vertical" Gap="OmniSpacing.XSmall" Class="recovery-codes">
+                            </LyraAlert>
+                            <LyraStack Orientation="LyraOrientation.Vertical" Gap="LyraSpacing.XSmall" Class="recovery-codes">
                                 @foreach (var rc in _totpSetup.RecoveryCodes)
                                 {
-                                    <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-mono">@rc</OmniText>
+                                    <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-mono">@rc</LyraText>
                                 }
-                            </OmniStack>
+                            </LyraStack>
                         }
                     }
                     else
                     {
-                        <OmniAlert Severity="OmniSeverity.Warning">
+                        <LyraAlert Severity="LyraSeverity.Warning">
                             @L["TotpNotEnabled"]
-                        </OmniAlert>
-                        <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@SetupTotp" Class="@("btn-fit" + (_totpBusy ? " btn-busy" : null))" Busy="@(_totpBusy)" title="@L["Enable2FA"]"><Icon><OmniIcon Name="OmniIconName.ShieldCheck" /></Icon><ChildContent><span>@L["Enable"]</span></ChildContent></OmniButton>
+                        </LyraAlert>
+                        <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@SetupTotp" Class="@("btn-fit" + (_totpBusy ? " btn-busy" : null))" Busy="@(_totpBusy)" title="@L["Enable2FA"]"><Icon><LyraIcon Name="LyraIconName.ShieldCheck" /></Icon><ChildContent><span>@L["Enable"]</span></ChildContent></LyraButton>
                     }
-                </OmniStack>
-            </OmniCard>
+                </LyraStack>
+            </LyraCard>
 
-            <OmniCard>
-                <OmniTemplateForm TModel="PasswordChangeModel" Model="@_pwModel" OnValidSubmit="@ChangePassword">
-                    <OmniDataAnnotationsValidator Localizer="@L" />
-                    <OmniStack Orientation="OmniOrientation.Vertical" Gap="OmniSpacing.Large" Class="settings-form">
-                        <OmniHeading Level="OmniHeadingLevel.H5" Class="omni-u-m-0">@L["ChangePassword"]</OmniHeading>
-                        <OmniStack Gap="OmniSpacing.Small">
-                            <OmniFormField Label="@L["CurrentPassword"]" For="CurrentPassword">
-                                <OmniPassword @bind-Value="_pwModel.CurrentPassword" Id="CurrentPassword" Class="omni-u-w-100" />
+            <LyraCard>
+                <LyraTemplateForm TModel="PasswordChangeModel" Model="@_pwModel" OnValidSubmit="@ChangePassword">
+                    <UnsavedFormSignal />
+                    <LyraDataAnnotationsValidator Localizer="@L" />
+                    <LyraStack Orientation="LyraOrientation.Vertical" Gap="LyraSpacing.Large" Class="settings-form">
+                        <LyraHeading Level="LyraHeadingLevel.H5" Class="lyra-u-m-0">@L["ChangePassword"]</LyraHeading>
+                        <LyraStack Gap="LyraSpacing.Small">
+                            <LyraFormField Label="@L["CurrentPassword"]" For="CurrentPassword">
+                                <LyraPassword @bind-Value="_pwModel.CurrentPassword" Id="CurrentPassword" Class="lyra-u-w-100" />
                                 <ValidationMessage For="@(() => _pwModel.CurrentPassword)" />
-                            </OmniFormField>
-                            <OmniFormField Label="@L["NewPassword"]" For="NewPassword">
-                                <OmniPassword @bind-Value="_pwModel.NewPassword" Id="NewPassword" Class="omni-u-w-100" />
+                            </LyraFormField>
+                            <LyraFormField Label="@L["NewPassword"]" For="NewPassword">
+                                <LyraPassword @bind-Value="_pwModel.NewPassword" Id="NewPassword" Class="lyra-u-w-100" />
                                 <ValidationMessage For="@(() => _pwModel.NewPassword)" />
-                            </OmniFormField>
-                            <OmniFormField Label="@L["ConfirmPassword"]" For="ConfirmPassword">
-                                <OmniPassword @bind-Value="_pwModel.ConfirmPassword" Id="ConfirmPassword" Class="omni-u-w-100" />
+                            </LyraFormField>
+                            <LyraFormField Label="@L["ConfirmPassword"]" For="ConfirmPassword">
+                                <LyraPassword @bind-Value="_pwModel.ConfirmPassword" Id="ConfirmPassword" Class="lyra-u-w-100" />
                                 <ValidationMessage For="@(() => _pwModel.ConfirmPassword)" />
-                            </OmniFormField>
-                        </OmniStack>
-                        <OmniButton Variant="OmniButtonVariant.Primary" ButtonType="OmniButtonType.Submit" Class="@("btn-fit" + (_pwBusy ? " btn-busy" : null))" Busy="@(_pwBusy)"><Icon><OmniIcon Name="OmniIconName.LockKey" /></Icon><ChildContent><span>@L["ChangePassword"]</span></ChildContent></OmniButton>
-                    </OmniStack>
-                </OmniTemplateForm>
-            </OmniCard>
-            </OmniStack>
-        </ChildContent></OmniTabsItem>
+                            </LyraFormField>
+                        </LyraStack>
+                        <LyraButton Variant="LyraButtonVariant.Primary" ButtonType="LyraButtonType.Submit" Class="@("btn-fit" + (_pwBusy ? " btn-busy" : null))" Busy="@(_pwBusy)"><Icon><LyraIcon Name="LyraIconName.LockKey" /></Icon><ChildContent><span>@L["ChangePassword"]</span></ChildContent></LyraButton>
+                    </LyraStack>
+                </LyraTemplateForm>
+            </LyraCard>
+            </LyraStack>
+        </ChildContent></LyraTabsItem>
 
-        <OmniTabsItem Key="tokens" Title="@L["PersonalAccessTokens"]"><Icon><OmniIcon Name="OmniIconName.Key" /></Icon><ChildContent>
+        <LyraTabsItem Key="tokens" Title="@L["PersonalAccessTokens"]"><Icon><LyraIcon Name="LyraIconName.Key" /></Icon><ChildContent>
             @if (_selectedTabIndex == 3)
             {
-                <OmniCard>
+                <LyraCard>
                     <PersonalAccessTokens />
-                </OmniCard>
+                </LyraCard>
             }
-        </ChildContent></OmniTabsItem>
+        </ChildContent></LyraTabsItem>
 
-        <OmniTabsItem Key="about" Title="@L["About"]"><Icon><OmniIcon Name="OmniIconName.Info" /></Icon><ChildContent>
-            @* OE labelled lines, each with its icon (OmniDescriptionItem.Icon), as in a project
+        <LyraTabsItem Key="about" Title="@L["About"]"><Icon><LyraIcon Name="LyraIconName.Info" /></Icon><ChildContent>
+            @* LE labelled lines, each with its icon (LyraDescriptionItem.Icon), as in a project
                overview's Information and Repository cards. *@
-            <OmniCard>
-                <OmniHeading Level="OmniHeadingLevel.H5" Class="omni-u-m-0 omni-u-mb-md">@L["AboutAetheus"]</OmniHeading>
-                <OmniDescriptionList>
-                    <OmniDescriptionItem Term="@L["Version"]"><Icon><OmniIcon Name="OmniIconName.Tag" /></Icon><ChildContent>v@_version</ChildContent></OmniDescriptionItem>
-                    <OmniDescriptionItem Term="@L["Username"]"><Icon><OmniIcon Name="OmniIconName.User" /></Icon><ChildContent>@_displayName</ChildContent></OmniDescriptionItem>
-                    <OmniDescriptionItem Term="@L["Role"]"><Icon><OmniIcon Name="OmniIconName.ShieldCheck" /></Icon><ChildContent>@_userRole</ChildContent></OmniDescriptionItem>
-                </OmniDescriptionList>
-            </OmniCard>
-        </ChildContent></OmniTabsItem>
-</OmniTabs>
+            <LyraCard>
+                <LyraHeading Level="LyraHeadingLevel.H5" Class="lyra-u-m-0 lyra-u-mb-md">@L["AboutAetheus"]</LyraHeading>
+                <LyraDescriptionList>
+                    <LyraDescriptionItem Term="@L["Version"]"><Icon><LyraIcon Name="LyraIconName.Tag" /></Icon><ChildContent>v@_version</ChildContent></LyraDescriptionItem>
+                    <LyraDescriptionItem Term="@L["Username"]"><Icon><LyraIcon Name="LyraIconName.User" /></Icon><ChildContent>@_displayName</ChildContent></LyraDescriptionItem>
+                    <LyraDescriptionItem Term="@L["Role"]"><Icon><LyraIcon Name="LyraIconName.ShieldCheck" /></Icon><ChildContent>@_userRole</ChildContent></LyraDescriptionItem>
+                </LyraDescriptionList>
+            </LyraCard>
+        </ChildContent></LyraTabsItem>
+</LyraTabs>
 

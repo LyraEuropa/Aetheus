@@ -2,7 +2,9 @@
 using System.Threading.RateLimiting;
 using Aetheus.Back.Components.Audit;
 using Aetheus.Back.Components.Auth;
+using Aetheus.Back.Components.PackageRegistry;
 using Aetheus.Back.Configuration;
+using Aetheus.Back.Middleware;
 using Microsoft.AspNetCore.RateLimiting;
 
 namespace Aetheus.Back.Extensions;
@@ -10,6 +12,12 @@ namespace Aetheus.Back.Extensions;
 internal static class RateLimitingExtensions
 {
     internal const string DisabledKey = "RateLimiting:Disabled";
+
+    /// <summary>The policies that guard signing in, enrolling and renewing a credential.</summary>
+    private static readonly HashSet<string> AuthenticationPolicies = new(StringComparer.Ordinal)
+    {
+        "login", "external-login", "enrollment", "auth-token", "password-reset", "password-link"
+    };
 
     /// <summary>
     /// Registers the named ingress policies and the authenticated global ceiling.
@@ -53,15 +61,35 @@ internal static class RateLimitingExtensions
         options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(ResolveGlobalPartition);
     }
 
-    /// <summary>Audits a throttled login attempt, then answers the refusal as a JSON <see cref="ApiError"/>.</summary>
+    /// <summary>Audits a throttled login attempt, then answers the refusal as a JSON <see cref="ApiError"/>. The line
+    /// <see cref="RequestErrorLoggingMiddleware"/> writes for it names the partition, so a refusal can be traced to its
+    /// caller.</summary>
     internal static async ValueTask WriteRejectionAsync(OnRejectedContext context, CancellationToken ct)
     {
-        if (context.HttpContext.Request.Path.Equals("/api/auth/login", StringComparison.OrdinalIgnoreCase))
+        var isLogin = context.HttpContext.Request.Path.Equals("/api/auth/login", StringComparison.OrdinalIgnoreCase);
+        if (isLogin)
             await AuditRateLimitedLoginAsync(context.HttpContext, ct);
 
+        var policy = context.HttpContext.GetEndpoint()?.Metadata.GetMetadata<EnableRateLimitingAttribute>()?.PolicyName;
+        context.HttpContext.Items[ErrorHandlingMiddleware.ErrorReasonItem] = DescribeRejection(context.HttpContext, policy);
+        var isAuthentication = isLogin || (policy is not null && AuthenticationPolicies.Contains(policy));
         context.HttpContext.Response.ContentType = "application/json";
         await context.HttpContext.Response.WriteAsJsonAsync(
-            new ApiError { Message = "Too many authentication attempts. Try again shortly." }, ct);
+            new ApiError
+            {
+                Message = isAuthentication
+                    ? "Too many authentication attempts. Try again shortly."
+                    : "Too many requests. Try again shortly."
+            }, ct);
+    }
+
+    /// <summary>The limits the request was under. The middleware does not say which of the two refused, so both are named.
+    /// A partition is an id, a user name or an address, never a credential; control characters are blanked because a user
+    /// name could otherwise forge a log line.</summary>
+    private static string DescribeRejection(HttpContext context, string? policy)
+    {
+        var text = $"rate limited: endpoint policy {policy ?? "none"}, global partition {ResolveGlobalPartition(context).PartitionKey}, address {RemoteAddress(context)}";
+        return new string([.. text.Select(character => char.IsControl(character) ? ' ' : character)]);
     }
 
     private static async Task AuditRateLimitedLoginAsync(HttpContext httpContext, CancellationToken ct)
@@ -114,7 +142,7 @@ internal static class RateLimitingExtensions
     }
 
     /// <summary>The global ceiling: one shared fixed window for external sign-in, otherwise a sliding
-    /// window per agent, user or address.</summary>
+    /// window per agent, registry credential, user or address.</summary>
     internal static RateLimitPartition<string> ResolveGlobalPartition(HttpContext context)
     {
         var path = context.Request.Path.Value ?? string.Empty;
@@ -143,6 +171,9 @@ internal static class RateLimitingExtensions
             var serverId = context.User.FindFirst("ServerId")?.Value ?? "unknown";
             return ($"agent:{serverId}", BackendRuntimeDefaults.AuthenticatedAgentRateLimit);
         }
+
+        if (context.Items.TryGetValue(PackageRegistryRateLimitPartitionMiddleware.CredentialPartitionItem, out var credential) && credential is string partition)
+            return (partition, BackendRuntimeDefaults.AuthenticatedUserRateLimit);
 
         return context.User.Identity?.IsAuthenticated == true
             ? ($"u:{context.User.Identity.Name}", BackendRuntimeDefaults.AuthenticatedUserRateLimit)

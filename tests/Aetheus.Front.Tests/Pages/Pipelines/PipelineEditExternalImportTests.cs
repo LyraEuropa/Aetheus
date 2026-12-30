@@ -61,7 +61,7 @@ public class PipelineEditExternalImportTests : BunitContext
 
         cut.WaitForAssertion(() =>
         {
-            Assert.Contains(cut.FindAll(".omni-badge"), badge => badge.TextContent.Contains("ReadOnly", StringComparison.Ordinal));
+            Assert.Contains(cut.FindAll(".lyra-badge"), badge => badge.TextContent.Contains("ReadOnly", StringComparison.Ordinal));
             Assert.Contains("ExternalPipelineImportedTooltip", cut.Markup, StringComparison.Ordinal);
         });
         Assert.Null(cut.FindMenuItem("Edit"));
@@ -93,7 +93,7 @@ public class PipelineEditExternalImportTests : BunitContext
         var cut = RenderPage("edit");
 
         cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll(".pipeline-edit-form")));
-        Assert.DoesNotContain(cut.FindAll(".omni-badge"), badge => badge.TextContent.Contains("ReadOnly", StringComparison.Ordinal));
+        Assert.DoesNotContain(cut.FindAll(".lyra-badge"), badge => badge.TextContent.Contains("ReadOnly", StringComparison.Ordinal));
         Assert.NotNull(cut.FindMenuItem("Edit"));
         Assert.Null(cut.FindMenuItem("ExternalPipelineSynchronize"));
     }

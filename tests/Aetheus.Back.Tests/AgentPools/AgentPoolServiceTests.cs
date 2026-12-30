@@ -158,23 +158,20 @@ public class AgentPoolServiceTests
     }
 
     [Fact]
-    public async Task CreatePoolAsync_WithoutOrganization_GoesToTheDefaultOrganization()
+    public async Task CreatePoolAsync_GoesToTheOrganizationNamed()
     {
-        _repoMock.GetDefaultOrganizationIdAsync(Arg.Any<CancellationToken>()).Returns(3);
         _repoMock.GetPoolWithServersAsync(Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(new AgentPool { Id = 1, Name = "P", OrganizationId = 3 });
 
-        var result = await _sut.CreatePoolAsync(new CreateAgentPoolRequest { Name = "P" }, TestContext.Current.CancellationToken);
+        var result = await _sut.CreatePoolAsync(new CreateAgentPoolRequest { Name = "P", OrganizationId = 3 }, TestContext.Current.CancellationToken);
 
         Assert.Equal(3, result.OrganizationId);
         await _repoMock.Received(1).AddPoolAsync(Arg.Is<AgentPool>(p => p.OrganizationId == 3), Arg.Any<CancellationToken>());
     }
 
     [Fact]
-    public async Task CreatePoolAsync_NoOrganizationAtAll_IsRefused()
+    public async Task CreatePoolAsync_WithoutOrganization_IsRefused_NeverSentToADefaultOne()
     {
-        _repoMock.GetDefaultOrganizationIdAsync(Arg.Any<CancellationToken>()).Returns((int?)null);
-
         await Assert.ThrowsAsync<BadRequestException>(() =>
             _sut.CreatePoolAsync(new CreateAgentPoolRequest { Name = "P" }, TestContext.Current.CancellationToken));
         await _repoMock.DidNotReceive().AddPoolAsync(Arg.Any<AgentPool>(), Arg.Any<CancellationToken>());

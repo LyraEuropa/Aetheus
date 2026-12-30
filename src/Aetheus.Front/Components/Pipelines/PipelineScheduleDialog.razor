@@ -4,110 +4,110 @@
    overlap verdict from the preview endpoint without writing anything. The verdict warns and never blocks. *@
 @if (_loading)
 {
-    <OmniText Tone="OmniTextTone.Muted">@L["Loading"]</OmniText>
+    <LyraText Tone="LyraTextTone.Muted">@L["Loading"]</LyraText>
 }
 else
 {
-    <OmniTemplateForm TModel="EditModel" Model="@_model" OnValidSubmit="@SaveAsync">
-        <OmniDataAnnotationsValidator Localizer="@L" />
-        <OmniStack Gap="OmniSpacing.Large">
+    <LyraTemplateForm TModel="EditModel" Model="@_model" OnValidSubmit="@SaveAsync">
+        <LyraDataAnnotationsValidator Localizer="@L" />
+        <LyraStack Gap="LyraSpacing.Large">
             @if (_refusal is { } refusal)
             {
                 <PipelineScheduleRefusal Status="@refusal.Status" Message="@refusal.Message" OnReload="@CloseForReload" />
             }
             @if (_loadFailed)
             {
-                <OmniAlert Severity="OmniSeverity.Danger">@L["ScheduleLoadFailed"]</OmniAlert>
+                <LyraAlert Severity="LyraSeverity.Danger">@L["ScheduleLoadFailed"]</LyraAlert>
             }
             @if (_isCustom)
             {
-                <OmniAlert Severity="OmniSeverity.Warning" data-testid="schedule-custom-warning">@L["ScheduleCustomReplaceWarning"]</OmniAlert>
+                <LyraAlert Severity="LyraSeverity.Warning" data-testid="schedule-custom-warning">@L["ScheduleCustomReplaceWarning"]</LyraAlert>
             }
             @if (_isChained)
             {
-                <OmniAlert Severity="OmniSeverity.Info" data-testid="schedule-chained-info">@string.Format(L["ScheduleFixedTimeInfo"].Value, Item!.AfterPipelineName)</OmniAlert>
+                <LyraAlert Severity="LyraSeverity.Info" data-testid="schedule-chained-info">@string.Format(L["ScheduleFixedTimeInfo"].Value, Item!.AfterPipelineName)</LyraAlert>
             }
-            <OmniFormField Label="@L["Pipeline"]" For="schedule-pipeline" Required="true" Help="@L[Creating ? "SchedulePipelineHelpCreate" : "SchedulePipelineHelpEdit"]" Class="omni-u-w-100">
-                <OmniDropDown Id="schedule-pipeline" TValue="int?" @bind-Value="_model.PipelineId" @bind-Value:after="RefreshPreviewAsync"
-                              Options="@_pipelineOptions" Filterable="true" Disabled="@(!Creating)" Class="omni-u-w-100" />
-            </OmniFormField>
+            <LyraFormField Label="@L["Pipeline"]" For="schedule-pipeline" Required="true" Help="@L[Creating ? "SchedulePipelineHelpCreate" : "SchedulePipelineHelpEdit"]" Class="lyra-u-w-100">
+                <LyraDropDown Id="schedule-pipeline" TValue="int?" @bind-Value="_model.PipelineId" @bind-Value:after="RefreshPreviewAsync"
+                              Options="@_pipelineOptions" Filterable="true" Disabled="@(!Creating)" Class="lyra-u-w-100" />
+            </LyraFormField>
             @if (Creating && _pipelineOptions.Count == 0)
             {
-                <OmniAlert Severity="OmniSeverity.Info" data-testid="schedule-no-candidates">@L["ScheduleNoCandidates"]</OmniAlert>
+                <LyraAlert Severity="LyraSeverity.Info" data-testid="schedule-no-candidates">@L["ScheduleNoCandidates"]</LyraAlert>
             }
-            <OmniFormField Label="@L["ScheduleFrequency"]" For="schedule-frequency" Required="true" Help="@L["ScheduleFrequencyHelp"]" Class="omni-u-w-100">
-                <OmniDropDown Id="schedule-frequency" TValue="ScheduleFrequency" @bind-Value="_model.Frequency" @bind-Value:after="RefreshPreviewAsync"
-                              Options="@_frequencyOptions" Class="omni-u-w-100" />
-            </OmniFormField>
+            <LyraFormField Label="@L["ScheduleFrequency"]" For="schedule-frequency" Required="true" Help="@L["ScheduleFrequencyHelp"]" Class="lyra-u-w-100">
+                <LyraDropDown Id="schedule-frequency" TValue="ScheduleFrequency" @bind-Value="_model.Frequency" @bind-Value:after="RefreshPreviewAsync"
+                              Options="@_frequencyOptions" Class="lyra-u-w-100" />
+            </LyraFormField>
             @if (_model.Frequency == ScheduleFrequency.Weekly)
             {
-                <OmniFormField Label="@L["ScheduleWeekday"]" For="schedule-weekday" Required="true" Class="omni-u-w-100">
-                    <OmniDropDown Id="schedule-weekday" TValue="int" @bind-Value="_model.Weekday" @bind-Value:after="RefreshPreviewAsync"
-                                  Options="@_weekdayOptions" Class="omni-u-w-100" />
-                </OmniFormField>
+                <LyraFormField Label="@L["ScheduleWeekday"]" For="schedule-weekday" Required="true" Class="lyra-u-w-100">
+                    <LyraDropDown Id="schedule-weekday" TValue="int" @bind-Value="_model.Weekday" @bind-Value:after="RefreshPreviewAsync"
+                                  Options="@_weekdayOptions" Class="lyra-u-w-100" />
+                </LyraFormField>
             }
             @if (_model.Frequency == ScheduleFrequency.ChosenWeekdays)
             {
-                <OmniFormField Label="@L["ScheduleChosenWeekdaysLabel"]" For="schedule-weekdays" Required="true" Help="@L["ScheduleChosenWeekdaysHelp"]" Class="omni-u-w-100">
-                    <OmniCheckBoxList Id="schedule-weekdays" TValue="int" @bind-Value="_model.ChosenWeekdays" @bind-Value:after="RefreshPreviewAsync"
+                <LyraFormField Label="@L["ScheduleChosenWeekdaysLabel"]" For="schedule-weekdays" Required="true" Help="@L["ScheduleChosenWeekdaysHelp"]" Class="lyra-u-w-100">
+                    <LyraCheckBoxList Id="schedule-weekdays" TValue="int" @bind-Value="_model.ChosenWeekdays" @bind-Value:after="RefreshPreviewAsync"
                                       Options="@_weekdayOptions" Columns="4" />
-                </OmniFormField>
+                </LyraFormField>
             }
             @if (_model.Frequency == ScheduleFrequency.EveryNDays)
             {
-                <OmniFormField Label="@L["ScheduleIntervalDays"]" For="schedule-interval" Required="true" Help="@L["ScheduleIntervalDaysHelp"]" Class="omni-u-w-100">
-                    <OmniDropDown Id="schedule-interval" TValue="int" @bind-Value="_model.IntervalDays" @bind-Value:after="RefreshPreviewAsync"
-                                  Options="@_intervalOptions" Class="omni-u-w-100" />
-                </OmniFormField>
+                <LyraFormField Label="@L["ScheduleIntervalDays"]" For="schedule-interval" Required="true" Help="@L["ScheduleIntervalDaysHelp"]" Class="lyra-u-w-100">
+                    <LyraDropDown Id="schedule-interval" TValue="int" @bind-Value="_model.IntervalDays" @bind-Value:after="RefreshPreviewAsync"
+                                  Options="@_intervalOptions" Class="lyra-u-w-100" />
+                </LyraFormField>
             }
             @if (_model.Frequency == ScheduleFrequency.Monthly)
             {
-                <OmniFormField Label="@L["ScheduleMonthDay"]" For="schedule-monthday" Required="true" Help="@L["ScheduleMonthDayHelp"]" Class="omni-u-w-100">
-                    <OmniDropDown Id="schedule-monthday" TValue="int" @bind-Value="_model.MonthDay" @bind-Value:after="RefreshPreviewAsync"
-                                  Options="@_monthDayOptions" Class="omni-u-w-100" />
-                </OmniFormField>
+                <LyraFormField Label="@L["ScheduleMonthDay"]" For="schedule-monthday" Required="true" Help="@L["ScheduleMonthDayHelp"]" Class="lyra-u-w-100">
+                    <LyraDropDown Id="schedule-monthday" TValue="int" @bind-Value="_model.MonthDay" @bind-Value:after="RefreshPreviewAsync"
+                                  Options="@_monthDayOptions" Class="lyra-u-w-100" />
+                </LyraFormField>
             }
-            <OmniFormField Label="@L["ScheduleStartTime"]" For="schedule-time" Required="true" Help="@TimeHelp" Class="omni-u-w-100">
-                <OmniTimePicker Id="schedule-time" @bind-Value="_model.Time" @bind-Value:after="RefreshPreviewAsync"
-                                Step="TimeSpan.FromMinutes(5)" Class="omni-u-w-100" />
+            <LyraFormField Label="@L["ScheduleStartTime"]" For="schedule-time" Required="true" Help="@TimeHelp" Class="lyra-u-w-100">
+                <LyraTimePicker Id="schedule-time" @bind-Value="_model.Time" @bind-Value:after="RefreshPreviewAsync"
+                                Step="TimeSpan.FromMinutes(5)" Class="lyra-u-w-100" />
                 <ValidationMessage For="@(() => _model.Time)" />
-            </OmniFormField>
+            </LyraFormField>
             @if (_dayImpossible)
             {
-                <OmniAlert Severity="OmniSeverity.Warning" data-testid="schedule-day-impossible">@L[DayImpossibleKey]</OmniAlert>
+                <LyraAlert Severity="LyraSeverity.Warning" data-testid="schedule-day-impossible">@L[DayImpossibleKey]</LyraAlert>
             }
             @if (_previewError is not null)
             {
-                <OmniAlert Severity="OmniSeverity.Danger" data-testid="schedule-preview-error">@_previewError</OmniAlert>
+                <LyraAlert Severity="LyraSeverity.Danger" data-testid="schedule-preview-error">@_previewError</LyraAlert>
             }
             @if (_preview is { } preview)
             {
                 @if (preview.YamlError is { } yamlError)
                 {
-                    <OmniAlert Severity="OmniSeverity.Danger" data-testid="schedule-yaml-error">@string.Format(L["ScheduleYamlError"].Value, yamlError)</OmniAlert>
+                    <LyraAlert Severity="LyraSeverity.Danger" data-testid="schedule-yaml-error">@string.Format(L["ScheduleYamlError"].Value, yamlError)</LyraAlert>
                 }
-                <OmniStack Gap="OmniSpacing.Small" data-testid="schedule-next-runs">
-                    <OmniText Element="OmniTextElement.Strong">@L["ScheduleNextRuns"]</OmniText>
+                <LyraStack Gap="LyraSpacing.Small" data-testid="schedule-next-runs">
+                    <LyraText Element="LyraTextElement.Strong">@L["ScheduleNextRuns"]</LyraText>
                     @foreach (var run in NextRuns(preview))
                     {
-                        <OmniStack Orientation="OmniOrientation.Horizontal" Align="OmniAlignment.Center" Gap="OmniSpacing.Small">
-                            <OmniIcon Name="OmniIconName.CalendarBlank" />
+                        <LyraStack Orientation="LyraOrientation.Horizontal" Align="LyraAlignment.Center" Gap="LyraSpacing.Small">
+                            <LyraIcon Name="LyraIconName.CalendarBlank" />
                             <span>@run</span>
-                        </OmniStack>
+                        </LyraStack>
                     }
-                </OmniStack>
+                </LyraStack>
                 @if (preview.Overlaps.Count > 0)
                 {
-                    <OmniAlert Severity="OmniSeverity.Warning" data-testid="schedule-verdict-overlap"><Icon><OmniIcon Name="OmniIconName.Warning" /></Icon><ChildContent>@OverlapVerdict(preview)</ChildContent></OmniAlert>
+                    <LyraAlert Severity="LyraSeverity.Warning" data-testid="schedule-verdict-overlap"><Icon><LyraIcon Name="LyraIconName.Warning" /></Icon><ChildContent>@OverlapVerdict(preview)</ChildContent></LyraAlert>
                 }
                 else
                 {
-                    <OmniAlert Severity="OmniSeverity.Success" data-testid="schedule-verdict-none">@string.Format(L["ScheduleVerdictNone"].Value, WindowDays)</OmniAlert>
+                    <LyraAlert Severity="LyraSeverity.Success" data-testid="schedule-verdict-none">@string.Format(L["ScheduleVerdictNone"].Value, WindowDays)</LyraAlert>
                 }
             }
-        </OmniStack>
+        </LyraStack>
         <DialogFooter OnCancel="@Cancel">
-            <OmniButton Busy="@_busy" Disabled="@(!CanSave)" ButtonType="OmniButtonType.Submit" Variant="OmniButtonVariant.Primary" data-testid="schedule-save"><Icon><OmniIcon Name="OmniIconName.Save" /></Icon><ChildContent><span>@L["Save"]</span></ChildContent></OmniButton>
+            <LyraButton Busy="@_busy" Disabled="@(!CanSave)" ButtonType="LyraButtonType.Submit" Variant="LyraButtonVariant.Primary" data-testid="schedule-save"><Icon><LyraIcon Name="LyraIconName.Save" /></Icon><ChildContent><span>@L["Save"]</span></ChildContent></LyraButton>
         </DialogFooter>
-    </OmniTemplateForm>
+    </LyraTemplateForm>
 }

@@ -9,45 +9,45 @@
 }
 else if (_detail is null)
 {
-    <OmniPageHeader Title="@L["Commit"]" ShowBack="true" Subtitle="@Breadcrumb.Subtitle()">
-        <Icon><OmniIcon Name="@MaterialIconMap.Resolve("commit")" /></Icon>
-    </OmniPageHeader>
+    <LyraPageHeader Title="@L["Commit"]" ShowBack="true" Subtitle="@Breadcrumb.Subtitle()">
+        <Icon><LyraIcon Name="@MaterialIconMap.Resolve("commit")" /></Icon>
+    </LyraPageHeader>
     @* The repository answered, it just does not hold this commit; say which one. *@
-    <OmniAlert Severity="OmniSeverity.Warning" Class="commit-not-in-repository">
+    <LyraAlert Severity="LyraSeverity.Warning" Class="commit-not-in-repository">
         @string.Format(System.Globalization.CultureInfo.CurrentCulture, L["CommitNotInRepository"], Short(Sha))
-    </OmniAlert>
+    </LyraAlert>
 }
 else
 {
-    <OmniPageHeader Title="@Short(_detail.Commit.Sha)" ShowBack="true" Subtitle="@Breadcrumb.Subtitle()">
-        <Icon><OmniIcon Name="@MaterialIconMap.Resolve("commit")" /></Icon>
+    <LyraPageHeader Title="@Short(_detail.Commit.Sha)" ShowBack="true" Subtitle="@Breadcrumb.Subtitle()">
+        <Icon><LyraIcon Name="@MaterialIconMap.Resolve("commit")" /></Icon>
         <Badges>
-            <OmniBadge Icon="@(BadgeIcon.Of(OmniIconName.User))" Fill="OmniFill.Solid" Tone="OmniTone.Neutral">@_detail.Commit.AuthorName</OmniBadge>
+            <LyraBadge Icon="@(BadgeIcon.Of(LyraIconName.User))" Fill="LyraFill.Solid" Tone="LyraTone.Neutral">@_detail.Commit.AuthorName</LyraBadge>
         </Badges>
-    </OmniPageHeader>
+    </LyraPageHeader>
 
-    <OmniStack>
-    <OmniCard Class="git-commit-summary">
+    <LyraStack>
+    <LyraCard Class="git-commit-summary">
         <div class="git-commit-summary-content">
             <div class="git-commit-overview">
-                <OmniText Element="OmniTextElement.Strong" Class="git-commit-message">@_detail.Commit.Message</OmniText>
+                <LyraText Element="LyraTextElement.Strong" Class="git-commit-message">@_detail.Commit.Message</LyraText>
                 <div class="git-commit-metadata">
                     <div class="essential-item">
-                        <OmniIcon Name="OmniIconName.Tag" Class="essential-icon" />
+                        <LyraIcon Name="LyraIconName.Tag" Class="essential-icon" />
                         <div class="essential-text">
                             <span class="essential-label">@L["Commit"]</span>
                             <span class="essential-value overview-break-anywhere"><code>@_detail.Commit.Sha</code></span>
                         </div>
                     </div>
                     <div class="essential-item">
-                        <OmniIcon Name="OmniIconName.User" Class="essential-icon" />
+                        <LyraIcon Name="LyraIconName.User" Class="essential-icon" />
                         <div class="essential-text">
                             <span class="essential-label">@L["Author"]</span>
                             <span class="essential-value overview-break-anywhere">@_detail.Commit.AuthorName &lt;@_detail.Commit.AuthorEmail&gt;</span>
                         </div>
                     </div>
                     <div class="essential-item">
-                        <OmniIcon Name="OmniIconName.CalendarBlank" Class="essential-icon" />
+                        <LyraIcon Name="LyraIconName.CalendarBlank" Class="essential-icon" />
                         <div class="essential-text">
                             <span class="essential-label">@L["Date"]</span>
                             <span class="essential-value" title="@_detail.Commit.AuthorDate.ToString("F")">@_detail.Commit.AuthorDate.ToString("g")</span>
@@ -56,13 +56,13 @@ else
                     @if (_detail.Commit.ParentShas.Count > 0)
                     {
                         <div class="essential-item">
-                            <OmniIcon Name="OmniIconName.Graph" Class="essential-icon" />
+                            <LyraIcon Name="LyraIconName.Graph" Class="essential-icon" />
                             <div class="essential-text">
                                 <span class="essential-label">@L["Parents"]</span>
                                 <span class="essential-value">
                                     @foreach (var parent in _detail.Commit.ParentShas)
                                     {
-                                        <a href="@($"/git-repositories/{RepoId}/commits/{parent}")" class="omni-link omni-u-me-sm"><code>@Short(parent)</code></a>
+                                        <a href="@($"/git-repositories/{RepoId}/commits/{parent}")" class="lyra-link lyra-u-me-sm"><code>@Short(parent)</code></a>
                                     }
                                 </span>
                             </div>
@@ -70,32 +70,32 @@ else
                     }
                 </div>
             </div>
-            @* R-3: the three figures are OE stat tiles of one OmniTileGrid (same width, same height). *@
-            <OmniTileGrid Columns="3" Gap="OmniSpacing.Small" Class="git-commit-stats" role="group" aria-label="@L["FilesChanged"]">
-                <OmniStatTile Value="@_detail.Diff.Stats.FilesChanged.ToString()" Title="@L["FilesChanged"]" />
-                <OmniStatTile Class="git-commit-stat-add" Value="@($"+{_detail.Diff.Stats.Additions}")" Title="@L["Additions"]" />
-                <OmniStatTile Class="git-commit-stat-del" Value="@($"-{_detail.Diff.Stats.Deletions}")" Title="@L["Deletions"]" />
-            </OmniTileGrid>
+            @* R-3: the three figures are LE stat tiles of one LyraTileGrid (same width, same height). *@
+            <LyraTileGrid Columns="3" Gap="LyraSpacing.Small" Class="git-commit-stats" role="group" aria-label="@L["FilesChanged"]">
+                <LyraStatTile Value="@_detail.Diff.Stats.FilesChanged.ToString()" Title="@L["FilesChanged"]" />
+                <LyraStatTile Class="git-commit-stat-add" Value="@($"+{_detail.Diff.Stats.Additions}")" Title="@L["Additions"]" />
+                <LyraStatTile Class="git-commit-stat-del" Value="@($"-{_detail.Diff.Stats.Deletions}")" Title="@L["Deletions"]" />
+            </LyraTileGrid>
         </div>
-    </OmniCard>
+    </LyraCard>
 
     @if (_detail.Commit.ParentShas.Count > 1)
     {
-        <OmniAlert Severity="OmniSeverity.Info">
+        <LyraAlert Severity="LyraSeverity.Info">
             @L["GitMergeDiffFirstParent"]
-        </OmniAlert>
+        </LyraAlert>
     }
 
     @if (_detail.Diff.IsTruncated)
     {
-        <OmniAlert Severity="OmniSeverity.Warning">
+        <LyraAlert Severity="LyraSeverity.Warning">
             @L["GitPatchTruncated"]
-        </OmniAlert>
+        </LyraAlert>
     }
 
     @if (_detail.Diff.FileDiffs.Count == 0)
     {
-        <OmniAlert Severity="OmniSeverity.Info">@L["NoFileChanges"]</OmniAlert>
+        <LyraAlert Severity="LyraSeverity.Info">@L["NoFileChanges"]</LyraAlert>
     }
     else
     {
@@ -103,21 +103,21 @@ else
             <aside class="git-file-browser" aria-label="@L["FilesChanged"]">
                 <div class="git-file-browser-header">
                     <div class="git-file-browser-title">
-                        <OmniText Element="OmniTextElement.Strong" Class="omni-u-m-0">@L["FilesChanged"]</OmniText>
+                        <LyraText Element="LyraTextElement.Strong" Class="lyra-u-m-0">@L["FilesChanged"]</LyraText>
                         <span>@_visibleFiles.Count / @_detail.Diff.FileDiffs.Count</span>
                     </div>
-                    <OmniTextBox @bind-Value="_fileSearch" @bind-Value:after="OnFileSearchChanged"
+                    <LyraTextBox @bind-Value="_fileSearch" @bind-Value:after="OnFileSearchChanged"
                                    Placeholder="@L["Search"]" aria-label="@L["Search"]"
                                    Class="git-file-search" />
                     <div class="git-file-status-filters" aria-label="@L["FilterByStatus"]">
-                        <OmniButton Variant="OmniButtonVariant.Ghost" OnClick="@(() => SetStatusFilter(null))" Class="@StatusFilterClass(null)" Label="@L["AllFiles"]" aria-pressed="@(_statusFilter is null ? "true" : "false")"><Icon><OmniIcon Name="OmniIconName.Document" /></Icon><ChildContent><span>@($"{L["AllFiles"]} · {_detail.Diff.FileDiffs.Count}")</span></ChildContent></OmniButton>
+                        <LyraButton Variant="LyraButtonVariant.Ghost" OnClick="@(() => SetStatusFilter(null))" Class="@StatusFilterClass(null)" Label="@L["AllFiles"]" aria-pressed="@(_statusFilter is null ? "true" : "false")"><Icon><LyraIcon Name="LyraIconName.Document" /></Icon><ChildContent><span>@($"{L["AllFiles"]} · {_detail.Diff.FileDiffs.Count}")</span></ChildContent></LyraButton>
                         @foreach (var status in _availableStatuses)
                         {
-                            <OmniButton Variant="OmniButtonVariant.Ghost" OnClick="@(() => SetStatusFilter(status))" Class="@StatusFilterClass(status)" Label="@LocalizeStatus(status)" aria-pressed="@(StatusFilterIsActive(status) ? "true" : "false")"><Icon><OmniIcon Name="@MaterialIconMap.Resolve(StatusIcon(status))" /></Icon><ChildContent><span>@($"{LocalizeStatus(status)} · {StatusCount(status)}")</span></ChildContent></OmniButton>
+                            <LyraButton Variant="LyraButtonVariant.Ghost" OnClick="@(() => SetStatusFilter(status))" Class="@StatusFilterClass(status)" Label="@LocalizeStatus(status)" aria-pressed="@(StatusFilterIsActive(status) ? "true" : "false")"><Icon><LyraIcon Name="@MaterialIconMap.Resolve(StatusIcon(status))" /></Icon><ChildContent><span>@($"{LocalizeStatus(status)} · {StatusCount(status)}")</span></ChildContent></LyraButton>
                         }
                     </div>
                 </div>
-                <OmniListBox TValue="string" TSelection="string" Options="@FileOptions" Value="@(_selectedFile?.Path ?? string.Empty)"
+                <LyraListBox TValue="string" TSelection="string" Options="@FileOptions" Value="@(_selectedFile?.Path ?? string.Empty)"
                              ValueChanged="@OnFilePathSelected" ValueExpression="@(() => SelectedFilePath)"
                              Class="git-file-listbox" aria-label="@L["FilesChanged"]" />
                 @if (_visibleFiles.Count == 0)
@@ -137,13 +137,13 @@ else
                         <div class="git-focused-diff-title">
                             <code title="@_selectedFile.Path">@_selectedFile.Path</code>
                             <div>
-                                <OmniBadge Icon="@(BadgeIcon.ForState(StatusBadge(_selectedFile.Status)))" Fill="OmniFill.Solid" Tone="@StatusBadge(_selectedFile.Status)">@LocalizeStatus(_selectedFile.Status)</OmniBadge>
+                                <LyraBadge Icon="@(BadgeIcon.ForState(StatusBadge(_selectedFile.Status)))" Fill="LyraFill.Solid" Tone="@StatusBadge(_selectedFile.Status)">@LocalizeStatus(_selectedFile.Status)</LyraBadge>
                                 <span class="diff-file-stat-add">+@_selectedFile.Additions</span>
                                 <span class="diff-file-stat-del">-@_selectedFile.Deletions</span>
                             </div>
                         </div>
                         @* A show/hide toggle of the diff, not an action of the page: grey, not the main blue (R-109). *@
-                        <OmniButton Variant="OmniButtonVariant.Secondary" OnClick="@ToggleDiff" Class="git-diff-toggle" Label="@(_diffCollapsed ? L["ShowDiff"] : L["HideDiff"])" aria-expanded="@(!_diffCollapsed ? "true" : "false")"><Icon><OmniIcon Name="@MaterialIconMap.Resolve((_diffCollapsed ? "expand_more" : "expand_less"))" /></Icon><ChildContent><span>@(_diffCollapsed ? L["ShowDiff"] : L["HideDiff"])</span></ChildContent></OmniButton>
+                        <LyraButton Variant="LyraButtonVariant.Secondary" OnClick="@ToggleDiff" Class="git-diff-toggle" Label="@(_diffCollapsed ? L["ShowDiff"] : L["HideDiff"])" aria-expanded="@(!_diffCollapsed ? "true" : "false")"><Icon><LyraIcon Name="@MaterialIconMap.Resolve((_diffCollapsed ? "expand_more" : "expand_less"))" /></Icon><ChildContent><span>@(_diffCollapsed ? L["ShowDiff"] : L["HideDiff"])</span></ChildContent></LyraButton>
                     </div>
                     @if (!_diffCollapsed)
                     {
@@ -162,12 +162,12 @@ else
                         }
                         else
                         {
-                            <OmniAlert Severity="OmniSeverity.Info" Class="omni-u-m-md">@L["BinaryFile"]</OmniAlert>
+                            <LyraAlert Severity="LyraSeverity.Info" Class="lyra-u-m-md">@L["BinaryFile"]</LyraAlert>
                         }
                     }
                 }
             </section>
         </div>
     }
-    </OmniStack>
+    </LyraStack>
 }

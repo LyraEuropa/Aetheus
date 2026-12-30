@@ -50,7 +50,7 @@ public sealed class AppWebAnalyticsChartLabelsTests : BunitContext
     {
         var cut = RenderWithDays((12, 40), (7, 19), (31, 88));
 
-        var labels = cut.FindAll(".omni-chart__labels text").Select(text => text.TextContent.Trim()).ToList();
+        var labels = cut.FindAll(".lyra-chart__labels text").Select(text => text.TextContent.Trim()).ToList();
 
         Assert.Equal(["12", "7", "31"], labels);
     }
@@ -60,9 +60,9 @@ public sealed class AppWebAnalyticsChartLabelsTests : BunitContext
     {
         var cut = RenderWithDays((12, 40), (7, 19));
 
-        Assert.Equal(4, cut.FindAll(".omni-chart__columns rect").Count);
-        Assert.Empty(cut.FindAll(".omni-chart__line"));
-        Assert.Empty(cut.FindAll(".omni-chart__marker"));
+        Assert.Equal(4, cut.FindAll(".lyra-chart__columns rect").Count);
+        Assert.Empty(cut.FindAll(".lyra-chart__line"));
+        Assert.Empty(cut.FindAll(".lyra-chart__markers"));
     }
 
     [Fact]
@@ -71,7 +71,7 @@ public sealed class AppWebAnalyticsChartLabelsTests : BunitContext
         var cut = RenderWithDays((12, 40), (7, 19));
 
         // The hover band of a day (SharedTooltip) is the multi-line text; the columns keep a one-line text of their own.
-        var tips = cut.FindAll("[data-omni-tip]").Select(item => item.GetAttribute("data-omni-tip")!).Where(tip => tip.Contains('\n')).ToList();
+        var tips = cut.FindAll("[data-lyra-tip]").Select(item => item.GetAttribute("data-lyra-tip")!).Where(tip => tip.Contains('\n')).ToList();
 
         var firstDay = Assert.Single(tips, tip => tip.Contains("20/09", StringComparison.Ordinal));
         Assert.Contains("UniqueVisitorsPerDay", firstDay, StringComparison.Ordinal);
@@ -89,7 +89,7 @@ public sealed class AppWebAnalyticsChartLabelsTests : BunitContext
 
         // A point Label would replace the count in the data label and in the hover text.
         Assert.All(
-            cut.FindAll(".omni-chart__labels text"),
+            cut.FindAll(".lyra-chart__labels text"),
             text => Assert.True(long.TryParse(text.TextContent.Trim(), out _), text.TextContent));
     }
 

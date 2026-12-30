@@ -19,6 +19,10 @@ public partial class Home : IAsyncDisposable
 
     private DashboardOverviewDto? _dashboard;
 
+    /// <summary>How many run groups the "Exécutions récentes" tile shows; the dashboard endpoint reads the same number by default
+    /// (<c>DashboardRunGroupLimits.Default</c>).</summary>
+    internal const int RecentRunGroups = 20;
+
     /// <summary>Every project the user can read, with its version and latest grade, for the projects table. It is read
     /// from the project list, not from the dashboard overview (which only carries the ten most recent projects and no grade).</summary>
     private List<ProjectDto>? _projects;
@@ -282,7 +286,7 @@ public partial class Home : IAsyncDisposable
         });
     }
 
-    private static OmniTone GetRunBadge(PipelineStatus status) => PipelineHelper.GetRunBadge(status);
+    private static LyraTone GetRunBadge(PipelineStatus status) => PipelineHelper.GetRunBadge(status);
 
     public async ValueTask DisposeAsync()
     {

@@ -48,7 +48,7 @@ public sealed class PipelineSetupExistingPipelinesTests : BunitContext
     }
 
     private static Task FinishAsync(IRenderedComponent<PipelineSetupWizard> cut) =>
-        cut.Find(".omni-wizard__actions button.omni-wizard__finish").ClickAsync(new MouseEventArgs());
+        cut.Find(".lyra-wizard__actions button.lyra-wizard__finish").ClickAsync(new MouseEventArgs());
 
     private CreatePipelineRequest[] Created() => _handler.RequestDetails
         .Where(request => request.Method == HttpMethod.Post.Method
@@ -115,6 +115,27 @@ public sealed class PipelineSetupExistingPipelinesTests : BunitContext
         Assert.DoesNotContain("APPLICATION_SECURITY_HISTORY_PIPELINE", candidate, StringComparison.Ordinal);
     }
 
+    /// <summary>DET-30: an environment or a server of the project may hold a pipeline of the same name. It is not the project's:
+    /// a <c>pipeline:</c> reference never finds it, so the wizard still creates the project's own.</summary>
+    [Fact]
+    public async Task APipelineOfAnEnvironmentOrAServerWithTheSameName_IsNotTakenForTheProjects()
+    {
+        Arrange();
+        _handler.SetPaginatedJsonResponse(HttpMethod.Get, ProjectPipelines, new[]
+        {
+            new PipelineDto { Id = 300, Name = "atlas-security", EnvironmentId = 4 },
+            new PipelineDto { Id = 301, Name = "atlas-quality", ProjectServerId = 5 }
+        });
+        var cut = await OpenSummaryAsync();
+
+        Assert.Empty(cut.FindAll("[data-testid='setup-existing-pipelines']"));
+        await FinishAsync(cut);
+        cut.WaitForAssertion(() => Assert.Equal(7, Created().Length));
+
+        Assert.Contains(Created(), request => request.Name == "atlas-security" && request.ProjectId == 7);
+        Assert.Contains(Created(), request => request.Name == "atlas-quality" && request.ProjectId == 7);
+    }
+
     [Fact]
     public async Task WhenNothingExists_NoWarningIsShown_AndEverythingIsCreated()
     {
@@ -134,7 +155,7 @@ public sealed class PipelineSetupExistingPipelinesTests : BunitContext
 
         cut.WaitForAssertion(() => Assert.Contains("PipelineSetupExistingAll",
             cut.Find("[data-testid='setup-existing-pipelines']").TextContent, StringComparison.Ordinal));
-        Assert.True(cut.Find(".omni-wizard__actions button.omni-wizard__finish").HasAttribute("disabled"));
+        Assert.True(cut.Find(".lyra-wizard__actions button.lyra-wizard__finish").HasAttribute("disabled"));
     }
 
     private const string TakenSentence = "A pipeline named 'atlas-ci' already exists in this project.";
@@ -165,7 +186,7 @@ public sealed class PipelineSetupExistingPipelinesTests : BunitContext
 
         await FinishAsync(cut);
 
-        cut.WaitForAssertion(() => Assert.Contains(Services.Toasts(), toast => toast.Severity == OmniEurope.Blazor.Components.OmniSeverity.Danger));
+        cut.WaitForAssertion(() => Assert.Contains(Services.Toasts(), toast => toast.Severity == LyraEuropa.Blazor.Components.LyraSeverity.Danger));
         var summaries = Services.Toasts().Select(toast => toast.Summary).ToList();
         Assert.Contains("PipelineCreateFailed", summaries);
         Assert.DoesNotContain("OperationFailed", summaries);

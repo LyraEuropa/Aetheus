@@ -29,12 +29,12 @@ public partial class ActiveOrganizationPicker
 
     private int? AllValue => Orgs.Active?.Id ?? ActiveOrganizationService.AllOrganizationsId;
 
-    private IReadOnlyList<OmniOption<int?>> Options =>
-        [.. Orgs.Available.Select(organization => new OmniOption<int?>(organization.Id, organization.Name))];
+    private IReadOnlyList<LyraOption<int?>> Options =>
+        [.. Orgs.Available.Select(organization => new LyraOption<int?>(organization.Id, organization.Name))];
 
-    private IReadOnlyList<OmniOption<int?>> AllOptions =>
+    private IReadOnlyList<LyraOption<int?>> AllOptions =>
     [
-        new OmniOption<int?>(ActiveOrganizationService.AllOrganizationsId, L["AllOrganizations"]),
+        new LyraOption<int?>(ActiveOrganizationService.AllOrganizationsId, L["AllOrganizations"]),
         .. Options
     ];
 

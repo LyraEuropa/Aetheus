@@ -6,32 +6,46 @@ using System.Text;
 
 namespace Aetheus.Agent.Core.Operations;
 
+/// <summary>
+/// The only way out of a networked scanner. The scanner reads hostile input, so its container sits on a Docker network of
+/// its own, <c>--internal</c>, which routes to no other network: not the internet, not the other containers. Its way out is
+/// this relay, which wants the secret of the scan and connects to the audited destinations only.
+/// <para>
+/// On Linux the relay listens on the gateway of that network, an address of the host itself. On Windows that address
+/// belongs to Docker Desktop's virtual machine: the relay listens on the loopback, never on an address the local network
+/// can reach, and <see cref="ScannerEgressForwarder"/> carries the connections to it.
+/// </para>
+/// </summary>
 internal sealed class RestrictedScannerEgress : IAsyncDisposable
 {
     internal const string ProxyUserName = "aetheus";
     private readonly IScannerProcessRunner _runner;
     private readonly Func<string, TaskLogLevel, Task> _onOutput;
     private readonly CancellationTokenSource _cancellation = new();
-    private readonly TcpListener _listener;
+    private readonly IScannerRelayListener _listener;
     private readonly IReadOnlyDictionary<Destination, IReadOnlyList<IPAddress>> _destinations;
     private readonly string _proxyAuthorization;
+    private readonly string? _forwarderName;
     private readonly Task _acceptLoop;
 
     private RestrictedScannerEgress(
         string networkName,
         IScannerProcessRunner runner,
         Func<string, TaskLogLevel, Task> onOutput,
-        TcpListener listener,
+        IScannerRelayListener listener,
         IReadOnlyDictionary<Destination, IReadOnlyList<IPAddress>> destinations,
-        string proxySecret)
+        string proxySecret,
+        IPAddress proxyAddress,
+        string? forwarderName)
     {
         NetworkName = networkName;
         _runner = runner;
         _onOutput = onOutput;
         _listener = listener;
         _destinations = destinations;
-        ProxyPort = ((IPEndPoint)listener.LocalEndpoint).Port;
-        ProxyHost = ((IPEndPoint)listener.LocalEndpoint).Address.ToString();
+        ProxyPort = listener.Port;
+        ProxyHost = proxyAddress.ToString();
+        _forwarderName = forwarderName;
         ProxyPassword = proxySecret;
         ProxyUrl = $"http://{ProxyUserName}:{proxySecret}@{FormatHost(ProxyHost)}:{ProxyPort}";
         _proxyAuthorization = "Basic " + Convert.ToBase64String(
@@ -50,7 +64,9 @@ internal sealed class RestrictedScannerEgress : IAsyncDisposable
         IReadOnlyDictionary<string, string> envVars,
         IScannerProcessRunner runner,
         Func<string, TaskLogLevel, Task> onOutput,
-        CancellationToken ct)
+        CancellationToken ct,
+        bool? isWindowsHost = null,
+        Func<IPAddress, IScannerRelayListener>? listen = null)
     {
         if (!string.Equals(scanner.Execution, "container", StringComparison.Ordinal)
             || string.Equals(scanner.Network, "none", StringComparison.Ordinal))
@@ -84,12 +100,14 @@ internal sealed class RestrictedScannerEgress : IAsyncDisposable
             throw new IOException("Restricted scanner network creation failed.");
         try
         {
-            var gateway = await InspectGatewayAsync(networkName, runner, onOutput, ct).ConfigureAwait(false);
-            var listener = new TcpListener(gateway, 0);
-            listener.Start(32);
+            listen ??= ScannerRelayListener.Start;
             var proxySecret = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(32));
+            if (isWindowsHost ?? OperatingSystem.IsWindows())
+                return await StartBehindForwarderAsync(
+                    networkName, runner, onOutput, destinations, proxySecret, listen, ct).ConfigureAwait(false);
+            var gateway = await InspectGatewayAsync(networkName, runner, onOutput, ct).ConfigureAwait(false);
             return new RestrictedScannerEgress(
-                networkName, runner, onOutput, listener, destinations, proxySecret);
+                networkName, runner, onOutput, listen(gateway), destinations, proxySecret, gateway, forwarderName: null);
         }
         catch
         {
@@ -100,14 +118,47 @@ internal sealed class RestrictedScannerEgress : IAsyncDisposable
         }
     }
 
+    /// <summary>The relay on the loopback of Windows, reached through the forwarder and proven reachable before the scanner
+    /// starts. On a failure the listener and the forwarder are gone; the caller removes the network.</summary>
+    private static async Task<RestrictedScannerEgress> StartBehindForwarderAsync(
+        string networkName,
+        IScannerProcessRunner runner,
+        Func<string, TaskLogLevel, Task> onOutput,
+        IReadOnlyDictionary<Destination, IReadOnlyList<IPAddress>> destinations,
+        string proxySecret,
+        Func<IPAddress, IScannerRelayListener> listen,
+        CancellationToken ct)
+    {
+        var forwarderName = ScannerEgressForwarder.NewName();
+        var listener = listen(IPAddress.Loopback);
+        RestrictedScannerEgress? egress = null;
+        try
+        {
+            var address = await ScannerEgressForwarder.StartAsync(
+                forwarderName, networkName, listener.Port, runner, onOutput, ct).ConfigureAwait(false);
+            egress = new RestrictedScannerEgress(
+                networkName, runner, onOutput, listener, destinations, proxySecret, address, forwarderName);
+            await ScannerEgressForwarder.ProbeAsync(forwarderName, address, listener.Port, runner, onOutput, ct).ConfigureAwait(false);
+            return egress;
+        }
+        catch
+        {
+            if (egress is not null) await egress.StopRelayAsync().ConfigureAwait(false);
+            else listener.Stop();
+            await ScannerEgressForwarder.RemoveAsync(forwarderName, runner, onOutput).ConfigureAwait(false);
+            egress?._cancellation.Dispose();
+            throw;
+        }
+    }
+
     private async Task AcceptLoopAsync(CancellationToken ct)
     {
         while (!ct.IsCancellationRequested)
         {
-            TcpClient client;
+            Stream client;
             try
             {
-                client = await _listener.AcceptTcpClientAsync(ct).ConfigureAwait(false);
+                client = await _listener.AcceptAsync(ct).ConfigureAwait(false);
             }
             catch (Exception ex) when (ct.IsCancellationRequested
                 && ex is OperationCanceledException or ObjectDisposedException)
@@ -119,17 +170,15 @@ internal sealed class RestrictedScannerEgress : IAsyncDisposable
         }
     }
 
-    private async Task HandleClientAsync(TcpClient client, CancellationToken ct)
+    private async Task HandleClientAsync(Stream client, CancellationToken ct)
     {
-        using (client)
+        await using (client.ConfigureAwait(false))
         {
-            client.NoDelay = true;
-            var clientStream = client.GetStream();
             await ServeAsync(
-                clientStream,
+                client,
                 _proxyAuthorization,
                 AllowedAddress,
-                (admitted, token) => RelayAsync(clientStream, admitted.Request, admitted.Address, token),
+                (admitted, token) => RelayAsync(client, admitted.Request, admitted.Address, token),
                 ct).ConfigureAwait(false);
         }
     }
@@ -209,7 +258,7 @@ internal sealed class RestrictedScannerEgress : IAsyncDisposable
 
     private static string DestinationHost(string host) => host.TrimEnd('.').ToLowerInvariant();
 
-    private static async Task RelayAsync(NetworkStream clientStream, ProxyRequest request, IPAddress address, CancellationToken ct)
+    private static async Task RelayAsync(Stream clientStream, ProxyRequest request, IPAddress address, CancellationToken ct)
     {
         using var upstream = new TcpClient(address.AddressFamily);
         await upstream.ConnectAsync(address, request.Port, ct).ConfigureAwait(false);
@@ -244,27 +293,14 @@ internal sealed class RestrictedScannerEgress : IAsyncDisposable
         string.Join("\r\n", header.Split("\r\n")
             .Where(line => !line.StartsWith("Proxy-Authorization:", StringComparison.OrdinalIgnoreCase)));
 
-    private static async Task<IPAddress> InspectGatewayAsync(
+    private static Task<IPAddress> InspectGatewayAsync(
         string networkName,
         IScannerProcessRunner runner,
         Func<string, TaskLogLevel, Task> onOutput,
-        CancellationToken ct)
-    {
-        var lines = new List<string>();
-        async Task Capture(string line, TaskLogLevel level)
-        {
-            lines.Add(line.Trim());
-            await onOutput(line, level).ConfigureAwait(false);
-        }
-        var inspect = Process(
-            "docker", "network", "inspect", "--format", "{{(index .IPAM.Config 0).Gateway}}", networkName);
-        var result = await runner.RunAsync(inspect, 30, Capture, ct).ConfigureAwait(false);
-        var gateway = lines.Select(line => IPAddress.TryParse(line, out var address) ? address : null)
-            .FirstOrDefault(address => address is not null);
-        return result.ExitCode == 0 && !result.TimedOut && gateway is not null
-            ? gateway
-            : throw new IOException("Restricted scanner network gateway inspection failed.");
-    }
+        CancellationToken ct) =>
+        DockerAddressInspection.ReadAsync(
+            Process("docker", "network", "inspect", "--format", "{{(index .IPAM.Config 0).Gateway}}", networkName),
+            "Restricted scanner network gateway inspection failed.", runner, onOutput, ct);
 
     private static async Task<IReadOnlyList<IPAddress>> ResolveAndValidateAsync(
         Destination destination,
@@ -363,17 +399,27 @@ internal sealed class RestrictedScannerEgress : IAsyncDisposable
         return process;
     }
 
-    public async ValueTask DisposeAsync()
+    private async Task StopRelayAsync()
     {
         await _cancellation.CancelAsync().ConfigureAwait(false);
         _listener.Stop();
         // The accept loop ends normally once the token is cancelled (AcceptLoopAsync), so any fault it
         // still carries is a real one and propagates.
         await _acceptLoop.ConfigureAwait(false);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        await StopRelayAsync().ConfigureAwait(false);
+        // Before the network, which Docker keeps as long as a container is on it.
+        var forwarderRemoved = _forwarderName is null
+            || await ScannerEgressForwarder.RemoveAsync(_forwarderName, _runner, _onOutput).ConfigureAwait(false);
         var removed = await _runner.RunAsync(Process("docker", "network", "rm", NetworkName), 30,
             _onOutput, CancellationToken.None).ConfigureAwait(false);
         if (removed.ExitCode != 0 || removed.TimedOut)
             throw new IOException($"Restricted scanner network cleanup failed for {NetworkName}.");
+        if (!forwarderRemoved)
+            throw new IOException($"Restricted scanner egress forwarder cleanup failed for {_forwarderName}.");
         _cancellation.Dispose();
     }
 

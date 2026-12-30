@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: EUPL-1.2
 
-using OmniEurope.Blazor.Components;
+using LyraEuropa.Blazor.Components;
 
 namespace Aetheus.Front.Components.Pipelines;
 
@@ -19,7 +19,7 @@ public partial class PipelineSetupWizardStep
     /// <summary>The branch every pipeline created reads (R-94), and the repository's branches to choose it from.</summary>
     [Parameter] public string? SourceBranch { get; set; }
     [Parameter] public EventCallback<string> SourceBranchChanged { get; set; }
-    [Parameter] public IReadOnlyList<OmniOption<string>> SourceBranches { get; set; } = [];
+    [Parameter] public IReadOnlyList<LyraOption<string>> SourceBranches { get; set; } = [];
     /// <summary>True once the project's branch was looked for and neither the project nor its repository names one (R-76): the
     /// pipelines would be written without <c>source_branch:</c>, which the step says.</summary>
     [Parameter] public bool SourceBranchMissing { get; set; }
@@ -169,11 +169,11 @@ public partial class PipelineSetupWizardStep
     /// <summary>Why the QA option is unticked by default (no test project on the branch); null otherwise.</summary>
     [Parameter] public string? QaNoTestsTip { get; set; }
 
-    private static OmniIconName ArchitectureIcon(PipelineArchitecture architecture) => architecture switch
+    private static LyraIconName ArchitectureIcon(PipelineArchitecture architecture) => architecture switch
     {
-        PipelineArchitecture.Application => OmniIconName.Monitor,
-        PipelineArchitecture.Package => OmniIconName.Package,
-        _ => OmniIconName.Link
+        PipelineArchitecture.Application => LyraIconName.Monitor,
+        PipelineArchitecture.Package => LyraIconName.Package,
+        _ => LyraIconName.Link
     };
 
     private bool Proposes(string capability) => PipelineSetupArchitecture.Proposes(Architecture, capability);
@@ -220,13 +220,13 @@ public partial class PipelineSetupWizardStep
         var names = string.Join(", ", unmet.Select(dependency => L[PipelineSetupCapabilityDependencies.TitleKey(dependency)].Value));
         return builder =>
         {
-            builder.OpenComponent<OmniBadge>(0);
-            builder.AddAttribute(1, nameof(OmniBadge.Icon), BadgeIcon.For(OmniTone.Neutral));
-            builder.AddAttribute(2, nameof(OmniBadge.Tone), OmniTone.Neutral);
-            builder.AddAttribute(3, nameof(OmniBadge.Fill), OmniFill.Tonal);
+            builder.OpenComponent<LyraBadge>(0);
+            builder.AddAttribute(1, nameof(LyraBadge.Icon), BadgeIcon.For(LyraTone.Neutral));
+            builder.AddAttribute(2, nameof(LyraBadge.Tone), LyraTone.Neutral);
+            builder.AddAttribute(3, nameof(LyraBadge.Fill), LyraFill.Tonal);
             builder.AddAttribute(4, "data-testid", "setup-dependency-note");
             builder.AddAttribute(5, "data-depends-on", string.Join(' ', unmet));
-            builder.AddAttribute(6, nameof(OmniBadge.ChildContent), (RenderFragment)(content =>
+            builder.AddAttribute(6, nameof(LyraBadge.ChildContent), (RenderFragment)(content =>
                 content.AddContent(0, L["PipelineSetupDependsOn", names].Value)));
             builder.CloseComponent();
         };
@@ -240,33 +240,33 @@ public partial class PipelineSetupWizardStep
     // R-12: security and quality of an external repository are each two exclusive tiles, the minimal and the complete one.
     private RenderFragment? ExternalTile(string key) => key switch
     {
-        PipelineSetupExternalOptions.Security => Offer(key, Proposes(key), OmniIconName.ShieldCheck, L["ExternalSecurityPipeline"], L["ExternalSecurityPipelineHint"], L["ExternalSecurityPipelineHelp"], ExternalSecurity, ExternalSecurityChanged),
-        PipelineSetupExternalOptions.SecurityComplete => Offer(key, Proposes(key), OmniIconName.ShieldCheck, L["ExternalSecurityCompletePipeline"], L["ExternalSecurityCompletePipelineHint"], L["ExternalSecurityCompletePipelineHelp"], ExternalSecurityComplete, ExternalSecurityCompleteChanged),
-        PipelineSetupExternalOptions.QualityMinimal => Offer(key, Proposes(key) && ExternalQualityOffered, OmniIconName.ChartLine, L["ExternalQualityMinimalPipeline"], L["ExternalQualityMinimalPipelineHint"], L["ExternalQualityMinimalPipelineHelp"], ExternalQualityMinimal, ExternalQualityMinimalChanged),
-        PipelineSetupExternalOptions.Quality => Offer(key, Proposes(key) && ExternalQualityOffered, OmniIconName.ChartLine, L["ExternalQualityPipeline"], L["ExternalQualityPipelineHint"], L["ExternalQualityPipelineHelp"], ExternalQuality, ExternalQualityChanged),
+        PipelineSetupExternalOptions.Security => Offer(key, Proposes(key), LyraIconName.ShieldCheck, L["ExternalSecurityPipeline"], L["ExternalSecurityPipelineHint"], L["ExternalSecurityPipelineHelp"], ExternalSecurity, ExternalSecurityChanged),
+        PipelineSetupExternalOptions.SecurityComplete => Offer(key, Proposes(key), LyraIconName.ShieldCheck, L["ExternalSecurityCompletePipeline"], L["ExternalSecurityCompletePipelineHint"], L["ExternalSecurityCompletePipelineHelp"], ExternalSecurityComplete, ExternalSecurityCompleteChanged),
+        PipelineSetupExternalOptions.QualityMinimal => Offer(key, Proposes(key) && ExternalQualityOffered, LyraIconName.ChartLine, L["ExternalQualityMinimalPipeline"], L["ExternalQualityMinimalPipelineHint"], L["ExternalQualityMinimalPipelineHelp"], ExternalQualityMinimal, ExternalQualityMinimalChanged),
+        PipelineSetupExternalOptions.Quality => Offer(key, Proposes(key) && ExternalQualityOffered, LyraIconName.ChartLine, L["ExternalQualityPipeline"], L["ExternalQualityPipelineHint"], L["ExternalQualityPipelineHelp"], ExternalQuality, ExternalQualityChanged),
         _ => null
     };
 
     private RenderFragment? VerificationTile(string key, RenderFragment? qaNote) => key switch
     {
-        "ci" => Offer(key, Proposes(key), OmniIconName.Wrench, "CI", L["CiPipelineHint"], L["CiPipelineHelp"], Ci, CiChanged),
-        "quality" => Offer(key, Proposes(key), OmniIconName.ChartLine, L["Quality"], L["QualityPipelineHint"], L["QualityPipelineHelp"], Quality, QualityChanged),
-        "security" => Offer(key, Proposes(key), OmniIconName.ShieldCheck, L["Security"], L["SecurityPipelineHint"], L["SecurityPipelineHelp"], Security, SecurityChanged),
-        "qa" => Offer(key, Proposes(key), OmniIconName.Flask, "QA", L["QaPipelineHint"], L["QaPipelineHelp"], Qa, QaChanged, qaNote),
+        "ci" => Offer(key, Proposes(key), LyraIconName.Wrench, "CI", L["CiPipelineHint"], L["CiPipelineHelp"], Ci, CiChanged),
+        "quality" => Offer(key, Proposes(key), LyraIconName.ChartLine, L["Quality"], L["QualityPipelineHint"], L["QualityPipelineHelp"], Quality, QualityChanged),
+        "security" => Offer(key, Proposes(key), LyraIconName.ShieldCheck, L["Security"], L["SecurityPipelineHint"], L["SecurityPipelineHelp"], Security, SecurityChanged),
+        "qa" => Offer(key, Proposes(key), LyraIconName.Flask, "QA", L["QaPipelineHint"], L["QaPipelineHelp"], Qa, QaChanged, qaNote),
         // R-23: only the nightly starts the extended QA and the secret history, so both wait for it.
-        "qa-extended" => Offer(key, Proposes(key), OmniIconName.Gauge, L["QaExtended"], L["QaExtendedPipelineHint"], L["QaExtendedPipelineHelp"], QaExtended, QaExtendedChanged, DependencyNote(key), IsWaiting(key, QaExtended)),
-        "security-history" => Offer(key, Proposes(key), OmniIconName.Key, L["SecurityHistory"], L["SecurityHistoryPipelineHint"], L["SecurityHistoryPipelineHelp"], SecurityHistory, SecurityHistoryChanged, DependencyNote(key), IsWaiting(key, SecurityHistory)),
+        "qa-extended" => Offer(key, Proposes(key), LyraIconName.Gauge, L["QaExtended"], L["QaExtendedPipelineHint"], L["QaExtendedPipelineHelp"], QaExtended, QaExtendedChanged, DependencyNote(key), IsWaiting(key, QaExtended)),
+        "security-history" => Offer(key, Proposes(key), LyraIconName.Key, L["SecurityHistory"], L["SecurityHistoryPipelineHint"], L["SecurityHistoryPipelineHelp"], SecurityHistory, SecurityHistoryChanged, DependencyNote(key), IsWaiting(key, SecurityHistory)),
         _ => null
     };
 
     private RenderFragment? DeliveryTile(string key) => key switch
     {
-        "candidate" => Offer(key, Proposes(key), OmniIconName.CheckCircle, L["Candidate"], L["CandidatePipelineHint"], L["CandidatePipelineHelp"], Candidate, CandidateChanged),
-        "nightly" => Offer(key, Proposes(key), OmniIconName.Timer, L["Nightly"], L["NightlyPipelineHint"], L["NightlyPipelineHelp"], Nightly, NightlyChanged),
-        "production" => Offer(key, Proposes(key), OmniIconName.RocketLaunch, L["ProductionDeployment"], L["ProductionPipelineHint"], L["ProductionPipelineHelp"], Production, ProductionChanged),
-        "fast-deploy" => Offer(key, Proposes(key), OmniIconName.Lightning, L["FastDeploy"], L["FastPipelineHint"], L["FastPipelineHelp"], FastDeploy, FastDeployChanged),
-        "rollback" => Offer(key, Proposes(key), OmniIconName.Reset, L["Rollback"], L["RollbackPipelineHint"], L["RollbackPipelineHelp"], Rollback, RollbackChanged),
-        "packages" => Offer(key, Proposes(key), OmniIconName.Package, L["Packages"], L["PackagesPipelineHint"], L["PackagesPipelineHelp"], Packages, PackagesChanged),
+        "candidate" => Offer(key, Proposes(key), LyraIconName.CheckCircle, L["Candidate"], L["CandidatePipelineHint"], L["CandidatePipelineHelp"], Candidate, CandidateChanged),
+        "nightly" => Offer(key, Proposes(key), LyraIconName.Timer, L["Nightly"], L["NightlyPipelineHint"], L["NightlyPipelineHelp"], Nightly, NightlyChanged),
+        "production" => Offer(key, Proposes(key), LyraIconName.RocketLaunch, L["ProductionDeployment"], L["ProductionPipelineHint"], L["ProductionPipelineHelp"], Production, ProductionChanged),
+        "fast-deploy" => Offer(key, Proposes(key), LyraIconName.Lightning, L["FastDeploy"], L["FastPipelineHint"], L["FastPipelineHelp"], FastDeploy, FastDeployChanged),
+        "rollback" => Offer(key, Proposes(key), LyraIconName.Reset, L["Rollback"], L["RollbackPipelineHint"], L["RollbackPipelineHelp"], Rollback, RollbackChanged),
+        "packages" => Offer(key, Proposes(key), LyraIconName.Package, L["Packages"], L["PackagesPipelineHint"], L["PackagesPipelineHelp"], Packages, PackagesChanged),
         _ => null
     };
 
@@ -274,22 +274,22 @@ public partial class PipelineSetupWizardStep
     {
         // R-72: the candidate starts the deployment pipeline created with it, unless the user unticks it. Offered only when both are
         // created; while the candidate or the production deployment is unticked it is drawn greyed with what it depends on (R-23).
-        "deploy-after-candidate" => Waiting(key, DeployChainOffered, OmniIconName.RocketLaunch, L["PipelineSetupRunDeployAfterCandidate"], L["PipelineSetupRunDeployAfterCandidateHint"], L["PipelineSetupRunDeployAfterCandidateHelp"], DeployChain, DeployChainChanged),
+        "deploy-after-candidate" => Waiting(key, DeployChainOffered, LyraIconName.RocketLaunch, L["PipelineSetupRunDeployAfterCandidate"], L["PipelineSetupRunDeployAfterCandidateHint"], L["PipelineSetupRunDeployAfterCandidateHelp"], DeployChain, DeployChainChanged),
         // R-60: a production deployment asks for an approval by default, even for a release graded A; the user may untick it.
-        "deploy-approval" => Waiting(key, DeployApprovalOffered, OmniIconName.ShieldCheck, L["PipelineSetupAskApprovalBeforeProduction"], L["PipelineSetupAskApprovalBeforeProductionHint"], L["PipelineSetupAskApprovalBeforeProductionHelp"], DeployApproval, DeployApprovalChanged),
+        "deploy-approval" => Waiting(key, DeployApprovalOffered, LyraIconName.ShieldCheck, L["PipelineSetupAskApprovalBeforeProduction"], L["PipelineSetupAskApprovalBeforeProductionHint"], L["PipelineSetupAskApprovalBeforeProductionHelp"], DeployApproval, DeployApprovalChanged),
         // R-13: the expand/contract model of the database, which turns the project's migration gate on. Unticked by default.
-        "expand-contract" => Offer(key, ExpandContractOffered, OmniIconName.Database, L["PipelineSetupExpandContract"], L["PipelineSetupExpandContractHint"], L["PipelineSetupExpandContractHelp"], ExpandContract, ExpandContractChanged),
+        "expand-contract" => Offer(key, ExpandContractOffered, LyraIconName.Database, L["PipelineSetupExpandContract"], L["PipelineSetupExpandContractHint"], L["PipelineSetupExpandContractHelp"], ExpandContract, ExpandContractChanged),
         // PLAN-007 (R-9): the project's automatic dependency updates, ticked by default; not for an external repository.
-        "dependency-updates" => Offer(key, DependencyUpdatesOffered, OmniIconName.Package, L["PipelineSetupDependencyUpdates"], L["PipelineSetupDependencyUpdatesHint"], L["PipelineSetupDependencyUpdatesHelp"], DependencyUpdates, DependencyUpdatesChanged),
+        "dependency-updates" => Offer(key, DependencyUpdatesOffered, LyraIconName.Package, L["PipelineSetupDependencyUpdates"], L["PipelineSetupDependencyUpdatesHint"], L["PipelineSetupDependencyUpdatesHelp"], DependencyUpdates, DependencyUpdatesChanged),
         // R-47, R-26: what the user chooses to collect (the technical telemetry, the visitors) is prepared automatically for the
         // project's monitored application when the pipelines are created.
-        "telemetry" => Offer(key, TelemetryOffered, OmniIconName.Heartbeat, L["PipelineSetupTelemetry"], L["PipelineSetupTelemetryHint"], L["PipelineSetupTelemetryHelp"], Telemetry, TelemetryChanged),
-        "audience" => Offer(key, AudienceOffered, OmniIconName.Users, L["PipelineSetupAudience"], L["PipelineSetupAudienceHint"], L["PipelineSetupAudienceHelp"], Audience, AudienceChanged),
+        "telemetry" => Offer(key, TelemetryOffered, LyraIconName.Heartbeat, L["PipelineSetupTelemetry"], L["PipelineSetupTelemetryHint"], L["PipelineSetupTelemetryHelp"], Telemetry, TelemetryChanged),
+        "audience" => Offer(key, AudienceOffered, LyraIconName.Users, L["PipelineSetupAudience"], L["PipelineSetupAudienceHint"], L["PipelineSetupAudienceHelp"], Audience, AudienceChanged),
         _ => null
     };
 
     private RenderFragment? Offer(
-        string key, bool offered, OmniIconName icon, string title, string description, string help, bool value, EventCallback<bool> changed,
+        string key, bool offered, LyraIconName icon, string title, string description, string help, bool value, EventCallback<bool> changed,
         RenderFragment? note = null, bool disabled = false) =>
         offered ? Capability(key, icon, title, description, help, value, changed, note, disabled) : null;
 
@@ -301,22 +301,22 @@ public partial class PipelineSetupWizardStep
     /// and the type proposes the deployment it belongs to, it is drawn greyed and unticked with the mention of what it depends on,
     /// never ticked on the user's behalf; ticking the dependency offers it again with its own value.</summary>
     private RenderFragment? Waiting(
-        string key, bool offered, OmniIconName icon, string title, string description, string help, bool value, EventCallback<bool> changed)
+        string key, bool offered, LyraIconName icon, string title, string description, string help, bool value, EventCallback<bool> changed)
     {
         if (offered) return Capability(key, icon, title, description, help, value, changed);
         var waiting = Proposes("production") && Proposes("candidate") && Unmet(key).Count > 0;
         return waiting ? Capability(key, icon, title, description, help, false, changed, DependencyNote(key), disabled: true) : null;
     }
 
-    private IReadOnlyList<OmniOption<string>> StackOptions => PipelineSetupStack.All
-        .Select(stack => new OmniOption<string>(stack.Key, L[stack.LabelKey].Value))
+    private IReadOnlyList<LyraOption<string>> StackOptions => PipelineSetupStack.All
+        .Select(stack => new LyraOption<string>(stack.Key, L[stack.LabelKey].Value))
         .ToList();
 
-    /// <summary>A capability the user switches on or off: an OE selectable card that stands for a check box (<c>Multiple</c>), with
+    /// <summary>A capability the user switches on or off: an LE selectable card that stands for a check box (<c>Multiple</c>), with
     /// the "?" that explains it (R-22), identified by the capability's name in the wizard's address.</summary>
     private static RenderFragment Capability(
         string key,
-        OmniIconName icon,
+        LyraIconName icon,
         string title,
         string description,
         string help,
@@ -341,33 +341,33 @@ public partial class PipelineSetupWizardStep
         builder.CloseComponent();
     };
 
-    /// <summary>An option the user switches on or off: an OE selectable card that stands for a check box
+    /// <summary>An option the user switches on or off: an LE selectable card that stands for a check box
     /// (<c>Multiple</c>), identified by the option's name in the wizard's address.</summary>
     private static RenderFragment Option(
         string key,
-        OmniIconName icon,
+        LyraIconName icon,
         string title,
         string description,
         bool value,
         EventCallback<bool> changed,
         RenderFragment? note = null) => builder =>
     {
-        builder.OpenComponent<OmniSelectableCard>(0);
+        builder.OpenComponent<LyraSelectableCard>(0);
         builder.SetKey(key);
-        builder.AddAttribute(1, nameof(OmniSelectableCard.Multiple), true);
-        builder.AddAttribute(2, nameof(OmniSelectableCard.Title), title);
-        builder.AddAttribute(3, nameof(OmniSelectableCard.Description), description);
-        builder.AddAttribute(4, nameof(OmniSelectableCard.Value), value);
-        builder.AddAttribute(5, nameof(OmniSelectableCard.ValueChanged), changed);
-        builder.AddAttribute(6, nameof(OmniSelectableCard.Icon), (RenderFragment)(iconBuilder =>
+        builder.AddAttribute(1, nameof(LyraSelectableCard.Multiple), true);
+        builder.AddAttribute(2, nameof(LyraSelectableCard.Title), title);
+        builder.AddAttribute(3, nameof(LyraSelectableCard.Description), description);
+        builder.AddAttribute(4, nameof(LyraSelectableCard.Value), value);
+        builder.AddAttribute(5, nameof(LyraSelectableCard.ValueChanged), changed);
+        builder.AddAttribute(6, nameof(LyraSelectableCard.Icon), (RenderFragment)(iconBuilder =>
         {
-            iconBuilder.OpenComponent<OmniIcon>(0);
-            iconBuilder.AddAttribute(1, nameof(OmniIcon.Name), icon);
+            iconBuilder.OpenComponent<LyraIcon>(0);
+            iconBuilder.AddAttribute(1, nameof(LyraIcon.Name), icon);
             iconBuilder.CloseComponent();
         }));
         builder.AddAttribute(7, "data-testid", $"setup-option-{key}");
         if (note is not null)
-            builder.AddAttribute(8, nameof(OmniSelectableCard.ChildContent), note);
+            builder.AddAttribute(8, nameof(LyraSelectableCard.ChildContent), note);
         builder.CloseComponent();
     };
 }

@@ -17,7 +17,7 @@ public class InlineStyleAuditTests
         new(StringComparer.OrdinalIgnoreCase);
 
     // The HTML attribute, not the library's typed *Style= parameters: require a non-identifier char before
-    // "style", so ButtonStyle=/TextStyle=/OmniTone= do not match.
+    // "style", so ButtonStyle=/TextStyle=/LyraTone= do not match.
     private static readonly Regex InlineStyleAttribute =
         new(@"(?<![\w-])[Ss]tyle\s*=\s*""", RegexOptions.Compiled);
 

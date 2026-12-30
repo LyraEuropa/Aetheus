@@ -4,13 +4,13 @@ using System.Text.RegularExpressions;
 namespace Aetheus.Front.Tests.Architecture;
 
 /// <summary>
-/// An OmniTabsItem without Key is identified by its Title. A title computed at render ("Catalog (12)")
+/// An LyraTabsItem without Key is identified by its Title. A title computed at render ("Catalog (12)")
 /// changes with its count, the selected tab then matches no item and the panel goes blank: typing a
 /// search on /pipelines emptied the page. A computed title therefore needs a stable Key.
 /// </summary>
 public sealed partial class TabKeyAuditTests
 {
-    [GeneratedRegex(@"<OmniTabsItem\b[^>]*>", RegexOptions.Singleline)]
+    [GeneratedRegex(@"<LyraTabsItem\b[^>]*>", RegexOptions.Singleline)]
     private static partial Regex TabItemTag();
 
     [Fact]

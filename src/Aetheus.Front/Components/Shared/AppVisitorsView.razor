@@ -9,34 +9,34 @@
 }
 else if (_loadFailed)
 {
-    <OmniStack Gap="OmniSpacing.Medium" Align="OmniAlignment.Start">
-        <OmniAlert Severity="OmniSeverity.Danger">@L["LoadFailed"]</OmniAlert>
-        <OmniButton Variant="OmniButtonVariant.Secondary" OnClick="@RetryAsync"><Icon><OmniIcon Name="OmniIconName.Refresh" /></Icon><ChildContent><span>@L["Retry"]</span></ChildContent></OmniButton>
-    </OmniStack>
+    <LyraStack Gap="LyraSpacing.Medium" Align="LyraAlignment.Start">
+        <LyraAlert Severity="LyraSeverity.Danger">@L["LoadFailed"]</LyraAlert>
+        <LyraButton Variant="LyraButtonVariant.Secondary" OnClick="@RetryAsync"><Icon><LyraIcon Name="LyraIconName.Refresh" /></Icon><ChildContent><span>@L["Retry"]</span></ChildContent></LyraButton>
+    </LyraStack>
 }
 else
 {
-    <OmniStack Gap="OmniSpacing.Large">
-        <OmniCard>
-            <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted">@L["UniqueVisitorsToday"]</OmniText>
-            <OmniHeading Level="OmniHeadingLevel.H3">@_today</OmniHeading>
-            <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="omni-u-text-muted">
+    <LyraStack Gap="LyraSpacing.Large">
+        <LyraCard>
+            <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted">@L["UniqueVisitorsToday"]</LyraText>
+            <LyraHeading Level="LyraHeadingLevel.H3">@_today</LyraHeading>
+            <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted" Class="lyra-u-text-muted">
                 @L["CookieLessDailyVisitorsHint"]
-            </OmniText>
-        </OmniCard>
+            </LyraText>
+        </LyraCard>
 
         @if (_points.Any(point => point.UniqueVisitors > 0))
         {
-            <OmniChart Label="@L["UniqueVisitors"]">
-                <OmniColumnSeries Data="@VisitorPoints"
+            <LyraChart Label="@L["UniqueVisitors"]">
+                <LyraColumnSeries Data="@VisitorPoints"
                                     Title="@L["DailyUniqueVisitors"]" />
-                <OmniAxisTitle Text="@L["UniqueVisitors"]" />
-                <OmniCategoryAxis Labels="@OmniChartData.Labels(VisitorPoints)" />
-            </OmniChart>
+                <LyraAxisTitle Text="@L["UniqueVisitors"]" />
+                <LyraCategoryAxis Labels="@LyraChartData.Labels(VisitorPoints)" />
+            </LyraChart>
         }
         else
         {
             <EmptyState Icon="groups" Title="@L["NoVisitorDataYet"]" />
         }
-    </OmniStack>
+    </LyraStack>
 }

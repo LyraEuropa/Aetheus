@@ -16,7 +16,7 @@ namespace Aetheus.Back.Components.Pipelines;
 /// </summary>
 public static partial class PipelineRunHelpers
 {
-    internal const string SystemPrepareStage = "System:Prepare";
+    internal const string SystemPrepareStage = PipelineSystemStages.Prepare;
     internal const string SystemCleanupStage = PipelineSystemStages.Cleanup;
     internal const string CancellationRequestedVariable = "__AETHEUS_CANCEL_REQUESTED";
     // Who cancelled the run and why, kept beside the request marker for the run page.
@@ -356,6 +356,11 @@ public static partial class PipelineRunHelpers
         }
         return scoped;
     }
+
+    /// <summary>The name of the step in its definition: the run's name without the suffix of its matrix leg.</summary>
+    internal static string BaseStepName(PipelineStepRun step) => step.MatrixLeg is null
+        ? step.StepName
+        : step.StepName.Replace($" [{step.MatrixLeg}]", string.Empty, StringComparison.Ordinal);
 
     public static void MarkStepDispatched(PipelineStepRun stepRun, ServerTask task)
     {

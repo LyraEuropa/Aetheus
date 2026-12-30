@@ -17,7 +17,8 @@ public sealed class AuthControllerSessionEndedTests
         new AuthController(
             Substitute.For<IAuthService>(),
             Substitute.For<IServerEnrollmentService>(),
-            new ConfigurationBuilder().Build())
+            new ConfigurationBuilder().Build(),
+            Substitute.For<Aetheus.Back.Services.IResourceAuthorizationService>())
         {
             ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() }
         }.SessionEnded(new SessionEndedReport { Reason = reason, CorrelationId = "tab-1" }, _log);

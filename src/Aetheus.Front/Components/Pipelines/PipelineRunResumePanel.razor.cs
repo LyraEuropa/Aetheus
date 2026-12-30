@@ -12,7 +12,7 @@ public partial class PipelineRunResumePanel
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
     [Inject] private ApiClient Api { get; set; } = default!;
     [Inject] private NotifyHelper Toast { get; set; } = default!;
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
 
     /// <summary>The run shown by the page; the panel renders only while it waits for a resume.</summary>
     [Parameter] public PipelineRunDto? Run { get; set; }
@@ -57,10 +57,10 @@ public partial class PipelineRunResumePanel
         var confirmed = await Dialog.Confirm(
             L["CancelAwaitingRunConfirm"].Value,
             L["CancelRun"].Value,
-            new OmniConfirmOptions
+            new LyraConfirmOptions
             {
                 Destructive = true,
-                ConfirmIcon = OmniIconName.Stop,
+                ConfirmIcon = LyraIconName.Stop,
                 OkButtonText = L["Stop"].Value,
                 CancelButtonText = L["GoBack"].Value
             });

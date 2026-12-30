@@ -9,7 +9,7 @@ public partial class ServerServicesSection : IAsyncDisposable
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
     [Inject] private ApiClient Api { get; set; } = default!;
     [Inject] private NotifyHelper Toast { get; set; } = default!;
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private HubConnectionFactory HubFactory { get; set; } = default!;
     [Inject] private NavigationManager Nav { get; set; } = default!;
     [Inject] private ILogger<ServerServicesSection> Logger { get; set; } = default!;
@@ -109,7 +109,7 @@ public partial class ServerServicesSection : IAsyncDisposable
         ServiceStatusPresentation.LabelKey(status, isRunning: false) is { } key ? L[key] : status;
 
     // Each heartbeat brings a new service list; system services that were not there read bold.
-    private OmniDataGrid<ServiceInfoDto>? _systemGrid;
+    private LyraDataGrid<ServiceInfoDto>? _systemGrid;
     private readonly LiveGridRows _systemRows = new();
 
     protected override async Task OnParametersSetAsync()
@@ -160,7 +160,7 @@ public partial class ServerServicesSection : IAsyncDisposable
             // resx key, so it must NOT be run through the localizer (the *Key overloads localize both).
             if (notification.Status == TaskExecutionStatus.Success)
             {
-                Toast.Notify(OmniSeverity.Success, "TaskSucceeded", notification.TaskName);
+                Toast.Notify(LyraSeverity.Success, "TaskSucceeded", notification.TaskName);
                 // Refresh the installed/running state now rather than waiting for the next heartbeat.
                 _ = OnServiceChanged.InvokeAsync();
                 // S-UX-INST: a just-installed service is stopped; offer to start it right away.
@@ -172,7 +172,7 @@ public partial class ServerServicesSection : IAsyncDisposable
                 var detail = notification.ExitCode is { } code
                     ? $"{notification.TaskName} (exit {code})"
                     : notification.TaskName;
-                Toast.Notify(OmniSeverity.Danger, "TaskFailed", detail);
+                Toast.Notify(LyraSeverity.Danger, "TaskFailed", detail);
             }
         }
 
@@ -229,7 +229,7 @@ public partial class ServerServicesSection : IAsyncDisposable
         // STD-BTN: stopping a service is destructive, so its confirmation is red and says "Arrêter".
         var destructive = action == ServiceAction.Stop;
         var confirmed = await Dialog.Confirm(msg, L["Confirm"].Value,
-            ConfirmOptions(destructive, L[action.ToString()].Value, OmniIconName.Stop));
+            ConfirmOptions(destructive, L[action.ToString()].Value, LyraIconName.Stop));
         if (confirmed != true) return;
 
         await Veil.RunAsync(() => ExecuteActionAsync(action, serviceName));
@@ -328,7 +328,7 @@ public partial class ServerServicesSection : IAsyncDisposable
 
         var msg = string.Format(L["ConfirmInstallService"].Value, serviceName);
         var confirmed = await Dialog.Confirm(msg, L["Confirm"].Value,
-            new OmniConfirmOptions { OkButtonText = L["Install"].Value, CancelButtonText = L["GoBack"].Value });
+            new LyraConfirmOptions { OkButtonText = L["Install"].Value, CancelButtonText = L["GoBack"].Value });
         if (confirmed != true) return;
 
         // TeamSpeak installs through its dedicated module helper (the typed TeamspeakSetup operation),
@@ -370,7 +370,7 @@ public partial class ServerServicesSection : IAsyncDisposable
         var confirmed = await Dialog.Confirm(
             string.Format(L["ConfirmStartAfterInstall"].Value, serviceName),
             L["ServiceInstalledTitle"].Value,
-            new OmniConfirmOptions { OkButtonText = L["Start"].Value, CancelButtonText = L["Later"].Value });
+            new LyraConfirmOptions { OkButtonText = L["Start"].Value, CancelButtonText = L["Later"].Value });
         if (confirmed == true)
             await ExecuteActionAsync(ServiceAction.Start, serviceName);
     }
@@ -381,7 +381,7 @@ public partial class ServerServicesSection : IAsyncDisposable
 
         var msg = string.Format(L["ConfirmUninstallService"].Value, serviceName);
         var confirmed = await Dialog.Confirm(msg, L["Confirm"].Value,
-            new OmniConfirmOptions { Destructive = true, OkButtonText = L["Uninstall"].Value, CancelButtonText = L["GoBack"].Value });
+            new LyraConfirmOptions { Destructive = true, OkButtonText = L["Uninstall"].Value, CancelButtonText = L["GoBack"].Value });
         if (confirmed != true) return;
 
         await Veil.RunAsync(async () =>
@@ -488,7 +488,7 @@ public partial class ServerServicesSection : IAsyncDisposable
             _logBuffer.ReplaceOnNextLine();
             if (veilKeptContent)
             {
-                // The lines stay mounted under OE's busy veil until the first new line (or the task output) lands.
+                // The lines stay mounted under LE's busy veil until the first new line (or the task output) lands.
                 _logsLoading = true;
                 StateHasChanged();
             }
@@ -547,12 +547,14 @@ public partial class ServerServicesSection : IAsyncDisposable
 
         try
         {
-            await _logHub.StartAsync();
+            // Bound to the page: DisposeAsync waits for the stream gate this start holds.
+            await _logHub.StartAsync(_lifetimeCts.Token);
             return true;
         }
-        catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException)
+        catch (Exception ex) when (ExpectedFailures.IsRealtime(ex))
         {
-            Logger.LogWarning(ex, "[ServerServices] Log hub connection failed");
+            if (_disposed) Logger.LogRealtimeUnavailable(ex, "ServerServicesSection.EnsureLogHubAsync");
+            else Logger.LogWarning(ex, "[ServerServices] Log hub connection failed");
             await _logHub.DisposeAsync();
             _logHub = null;
             return false;
@@ -658,7 +660,7 @@ public partial class ServerServicesSection : IAsyncDisposable
     }
 
     // Every confirmation names its verb : red when destructive, blue otherwise.
-    private OmniConfirmOptions ConfirmOptions(bool destructive, string verb, OmniIconName? icon = null) => new()
+    private LyraConfirmOptions ConfirmOptions(bool destructive, string verb, LyraIconName? icon = null) => new()
     {
         Destructive = destructive,
         ConfirmIcon = destructive ? icon : null,

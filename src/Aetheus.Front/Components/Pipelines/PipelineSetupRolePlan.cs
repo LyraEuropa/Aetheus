@@ -38,7 +38,7 @@ internal static class PipelineSetupRolePlan
         Add(on("qa", choices.Qa), "qa", "application-qa");
         Add(on("security-history", choices.SecurityHistory), "security-history", "application-security-history");
         Add(on("qa-extended", choices.QaExtended), "qa-extended", "application-qa-extended");
-        Add(on("candidate", choices.Candidate) || on("nightly", choices.Nightly), "candidate", "application-candidate");
+        Add(on("candidate", choices.Candidate) || on("nightly", choices.Nightly), PipelineSetupRoles.Candidate, "application-candidate");
         Add(on("nightly", choices.Nightly), "nightly", "application-nightly");
         // R-11: the template is the shape the user chose (the Full-stack tile, a monolith, or a front and an API).
         Add(on("production", choices.Production), PipelineSetupRoles.DeployProd, PipelineSetupRoles.DeployProdTemplateFor(sameProject));

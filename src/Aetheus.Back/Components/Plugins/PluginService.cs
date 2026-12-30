@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: EUPL-1.2
-using Aetheus.Back.Components.Organizations;
 using Aetheus.Back.Data.Entities;
 
 namespace Aetheus.Back.Components.Plugins;
 
-public class PluginService(IPluginRepository repo, IAuditService audit, IOrganizationRepository orgRepo, TimeProvider timeProvider, IAdminChangeNotifier notifier) : IPluginService
+public class PluginService(IPluginRepository repo, IAuditService audit, TimeProvider timeProvider, IAdminChangeNotifier notifier) : IPluginService
 {
     public async Task<List<PluginRegistrationDto>> GetPluginsAsync(CancellationToken ct = default)
     {
@@ -12,8 +11,8 @@ public class PluginService(IPluginRepository repo, IAuditService audit, IOrganiz
         return plugins.Select(MapToDto).ToList();
     }
 
-    public async Task<PluginFilterValuesDto> GetFilterValuesAsync(CancellationToken ct = default) =>
-        new() { Authors = await repo.GetAuthorsAsync(ct).ConfigureAwait(false) };
+    public async Task<PluginFilterValuesDto> GetFilterValuesAsync(CancellationToken ct = default, int? organizationId = null) =>
+        new() { Authors = await repo.GetAuthorsAsync(ct, organizationId).ConfigureAwait(false) };
 
     public async Task<PaginatedResult<PluginRegistrationDto>> GetPluginsPageAsync(
         PaginationRequest request, CancellationToken ct = default, int? organizationId = null)
@@ -39,9 +38,8 @@ public class PluginService(IPluginRepository repo, IAuditService audit, IOrganiz
 
     public async Task<PluginRegistrationDto> RegisterPluginAsync(RegisterPluginRequest request, CancellationToken ct = default)
     {
-        var orgId = request.OrganizationId
-            ?? await orgRepo.GetDefaultOrganizationIdAsync(ct).ConfigureAwait(false)
-            ?? throw new BadRequestException("No organization available; create an organization first.");
+        // The controller resolved it (ORG25-2); no organization is ever picked here.
+        var orgId = request.OrganizationId ?? throw ResourceAuthorizationServiceExtensions.OrganizationRequired();
         var entity = new PluginRegistration
         {
             Name = request.Name,

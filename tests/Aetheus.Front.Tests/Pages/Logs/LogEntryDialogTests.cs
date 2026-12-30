@@ -82,8 +82,8 @@ public class LogEntryDialogTests : BunitContext
     private static string CopyAsMarkdown(IRenderedComponent<LogEntryDialog> cut, BunitJSInterop js)
     {
         var copy = cut.Find(".dialog-footer .log-entry-copy");
-        Assert.Contains("omni-split-button--primary", copy.ClassList);
-        cut.Find(".dialog-footer .log-entry-copy .omni-split-button__toggle").Click();
+        Assert.Contains("lyra-split-button--primary", copy.ClassList);
+        cut.Find(".dialog-footer .log-entry-copy .lyra-split-button__toggle").Click();
         var item = cut.WaitForElement(".log-entry-copy-markdown");
         Assert.Contains("CopyAsMarkdown", item.TextContent, StringComparison.Ordinal);
         item.Click();
@@ -118,12 +118,12 @@ public class LogEntryDialogTests : BunitContext
     [Fact]
     public void Close_InvokesDialogClose()
     {
-        Services.AddSingleton<OmniDialogService>(sp => new SpyDialogService(
+        Services.AddSingleton<LyraDialogService>(sp => new SpyDialogService(
             sp.GetRequiredService<NavigationManager>(),
             sp.GetRequiredService<IJSRuntime>()));
 
         var cut = Render<LogEntryDialog>(p => p.Add(c => c.Message, "boom"));
-        var spy = (SpyDialogService)Services.GetRequiredService<OmniDialogService>();
+        var spy = (SpyDialogService)Services.GetRequiredService<LyraDialogService>();
 
         Assert.False(spy.Closed);
         // The action row is the Copy split button (main part, then its menu chevron), then Close, the last one.

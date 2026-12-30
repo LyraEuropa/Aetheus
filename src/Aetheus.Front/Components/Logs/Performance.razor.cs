@@ -185,11 +185,11 @@ public partial class Performance : IAsyncDisposable
     /// <summary> The header of each table's export, the page's source and address, then the server
     /// window the page writes above the tabs, so a file read alone still says since when the
     /// figures count. </summary>
-    private IReadOnlyList<OmniTableExportField> ExportFields =>
+    private IReadOnlyList<LyraTableExportField> ExportFields =>
         [.. ExportContext.Fields(), .. WindowFields(_report ?? new ApiPerformanceReportDto(), key => L[key].Value)];
 
     /// <summary>The server window as export header lines: start in UTC, requests measured, cap reached.</summary>
-    internal static IReadOnlyList<OmniTableExportField> WindowFields(ApiPerformanceReportDto report, Func<string, string> text)
+    internal static IReadOnlyList<LyraTableExportField> WindowFields(ApiPerformanceReportDto report, Func<string, string> text)
     {
         ArgumentNullException.ThrowIfNull(report);
         ArgumentNullException.ThrowIfNull(text);

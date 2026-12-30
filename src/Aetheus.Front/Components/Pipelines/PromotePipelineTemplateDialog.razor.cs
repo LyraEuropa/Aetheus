@@ -4,7 +4,7 @@ namespace Aetheus.Front.Components.Pipelines;
 
 public partial class PromotePipelineTemplateDialog : PipelineTemplatePromotionBase
 {
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
 
     protected override Task OnInitializedAsync() => LoadPreviewAsync();
 

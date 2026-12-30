@@ -25,7 +25,7 @@ public sealed class VaultEditRowChangesTests : BunitContext
     {
         _handler = BunitTestHelper.RegisterServices(this);
         BunitTestHelper.UseImmediateDialogs(this);
-        _dialog = (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+        _dialog = (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
         _handler.SetJsonResponse("api/projects", new PaginatedResult<ProjectDto>
         {
             Items = [new ProjectDto { Id = 1, Name = "aetheus" }],
@@ -68,8 +68,8 @@ public sealed class VaultEditRowChangesTests : BunitContext
     // The first row's Edit button, then the secret rows' menus: the last trigger is the last row's (API_TOKEN, id 11).
     private static IElement RowMenuItem(IRenderedComponent<VaultEdit> cut, string title)
     {
-        cut.FindAll(".omni-overflow-menu__trigger").Last().Click();
-        return cut.FindAll(".omni-menu__item").First(entry => entry.TextContent.Contains(title, StringComparison.Ordinal));
+        cut.FindAll(".lyra-overflow-menu__trigger").Last().Click();
+        return cut.FindAll(".lyra-menu__item").First(entry => entry.TextContent.Contains(title, StringComparison.Ordinal));
     }
 
     // The real add form: the Key and Value inputs are filled and the form is submitted, as a user would.
@@ -81,7 +81,7 @@ public sealed class VaultEditRowChangesTests : BunitContext
     }
 
     private void AssertDanger(string detail) =>
-        Assert.Contains(Services.Toasts(), toast => toast.Severity == OmniSeverity.Danger && toast.Detail == detail);
+        Assert.Contains(Services.Toasts(), toast => toast.Severity == LyraSeverity.Danger && toast.Detail == detail);
 
     // ---------- add ----------
 
@@ -268,8 +268,8 @@ public sealed class VaultEditRowChangesTests : BunitContext
         _handler.SetJsonResponse(HttpMethod.Post, VaultUrl + "/import", new ImportResultDto { ImportedCount = 1 });
         var gate = HoldTheNextDetailRead();
         var readsBefore = DetailReads();
-        cut.Find(".omni-overflow-menu__trigger").Click();
-        var import = cut.FindAll(".omni-menu__item").First(item => item.TextContent.Contains("Import", StringComparison.Ordinal));
+        cut.Find(".lyra-overflow-menu__trigger").Click();
+        var import = cut.FindAll(".lyra-menu__item").First(item => item.TextContent.Contains("Import", StringComparison.Ordinal));
 
         // The click returns while the read is still held: the action is done once the import answered.
         var action = import.ClickAsync(new());
@@ -277,7 +277,7 @@ public sealed class VaultEditRowChangesTests : BunitContext
         cut.WaitForAssertion(() => Assert.Equal(readsBefore + 1, DetailReads()));
         cut.WaitForAssertion(() => Assert.True(action.IsCompleted));
         Assert.DoesNotContain("IMPORTED_KEY", cut.Markup, StringComparison.Ordinal);
-        Assert.Contains(Services.Toasts(), toast => toast.Severity == OmniSeverity.Success);
+        Assert.Contains(Services.Toasts(), toast => toast.Severity == LyraSeverity.Success);
 
         gate.SetResult(Detail(Secret(10, "DB_PASS"), Secret(11, "API_TOKEN"), Secret(15, "IMPORTED_KEY")));
         cut.WaitForAssertion(() => Assert.Contains("IMPORTED_KEY", cut.Markup, StringComparison.Ordinal));
@@ -291,8 +291,8 @@ public sealed class VaultEditRowChangesTests : BunitContext
         _dialog.OpenResult = "[{\"key\":\"IMPORTED_KEY\",\"value\":\"" + Placeholder + "\"}]";
         _handler.SetResponse(HttpMethod.Post, VaultUrl + "/import", HttpStatusCode.Conflict);
         var readsBefore = DetailReads();
-        cut.Find(".omni-overflow-menu__trigger").Click();
-        var import = cut.FindAll(".omni-menu__item").First(item => item.TextContent.Contains("Import", StringComparison.Ordinal));
+        cut.Find(".lyra-overflow-menu__trigger").Click();
+        var import = cut.FindAll(".lyra-menu__item").First(item => item.TextContent.Contains("Import", StringComparison.Ordinal));
 
         await import.ClickAsync(new());
 

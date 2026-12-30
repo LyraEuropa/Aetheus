@@ -14,13 +14,25 @@ public sealed record PipelineRebootWindowHold(DateTime UntilUtc, RebootWindow Wi
     /// <summary>The fragment every reboot-window wait carries, so a reader of <c>WaitingReason</c> recognises it.</summary>
     internal const string WaitMarker = "(O-31 reboot window)";
 
-    private string SourceText => Window.Source == RebootWindowSource.Aetheus ? "Aetheus-scheduled" : "machine-managed";
+    private string SourceText => Window.Source == RebootWindowSource.Aetheus ? AetheusScheduledText : "machine-managed";
+
+    /// <summary>The source of a hold taken for an Aetheus-scheduled reboot before D21-28; such a stored hold is no longer
+    /// honoured (<see cref="PipelineRunRebootHoldRepository"/>).</summary>
+    internal const string AetheusScheduledText = "Aetheus-scheduled";
+
+    /// <summary>True when a stored waiting reason is a launch hold for an Aetheus-scheduled reboot (taken before D21-28).</summary>
+    internal static bool IsAetheusScheduledHold(string? waitingReason) =>
+        waitingReason is { } reason && reason.Contains(WaitMarker, StringComparison.Ordinal)
+        && reason.Contains($"the {AetheusScheduledText} reboot", StringComparison.Ordinal);
 }
 
 /// <summary>
 /// O-31 (option B of 2026-12-13, decision of 2026-12-01: no candidate, nightly or long run overlaps the nightly reboot): a
 /// run whose expected duration would overlap a known reboot window of a server it needs is held until the window ends, or
-/// refused at preflight when its caller asked for an immediate start.
+/// refused at preflight when its caller asked for an immediate start. D21-28 (user decision 2026-12-21): only a reboot the
+/// machine decides by itself (cron, timer, unattended-upgrades) holds a launch now, since nothing waits for its steps. The
+/// nightly reboot Aetheus schedules no longer holds a launch hours ahead: it postpones while a step runs, and a stage is
+/// held only while it really happens (<see cref="IServerRebootProgressReader"/>, at dispatch).
 ///
 /// "A server it needs": for every runner selector of the launched chain (the preflight's candidate sets, children
 /// included), the run is exposed when EVERY server that selector may use NOW has a window in the run's span; a selector
@@ -58,7 +70,10 @@ internal sealed class PipelineRebootWindowGuard(
         if (configured.Count == 0) return null;
 
         // The reboot sources first: without one, no window, and neither the fleet nor the duration is read.
-        var sources = await windows.LoadAsync([.. configured.SelectMany(set => set.ServerIds).Distinct()], ct).ConfigureAwait(false);
+        // D21-28: only a reboot the machine decides by itself holds a launch; Aetheus's nightly reboot waits for the steps
+        // that run and holds new stages only while it happens (IServerRebootProgressReader, at dispatch).
+        var sources = (await windows.LoadAsync([.. configured.SelectMany(set => set.ServerIds).Distinct()], ct).ConfigureAwait(false))
+            .MachineManagedOnly();
         if (sources.IsEmpty) return null;
 
         List<IReadOnlyCollection<int>> sets = [];

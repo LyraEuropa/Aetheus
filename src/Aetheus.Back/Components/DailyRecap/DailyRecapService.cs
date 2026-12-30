@@ -2,7 +2,7 @@
 using System.Globalization;
 using Aetheus.Back.Components.Notifications.MailTemplates;
 using Aetheus.Back.Services.Email;
-using OmniEurope.Blazor.Components;
+using LyraEuropa.Blazor.Components;
 
 namespace Aetheus.Back.Components.DailyRecap;
 
@@ -190,7 +190,7 @@ internal sealed class DailyRecapService(
         var document = DailyRecapComposer.Compose(report, new DailyRecapText(settings.Culture), FrontOrigin);
         // The preview is read by the administrator, not by a recipient: the recap's configured language, the
         // platform's default colours. The sent recap follows each recipient (see SendAsync, recette R1-8).
-        var style = new MailRecipientStyle(MailTemplateLanguages.Normalize(settings.Culture.Name), OmniMailTheme.Default);
+        var style = new MailRecipientStyle(MailTemplateLanguages.Normalize(settings.Culture.Name), LyraMailTheme.Default);
         var mail = await templates.RenderAsync(MailTemplateKind.DailyRecap,
             DailyRecapHtmlRenderer.Data(document), style, ct).ConfigureAwait(false);
         return (mail.Subject, mail.Html, mail.Text);

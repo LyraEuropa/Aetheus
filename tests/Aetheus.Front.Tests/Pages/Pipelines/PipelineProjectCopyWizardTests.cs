@@ -2,9 +2,9 @@
 using System.Text.Json;
 using Aetheus.Front.Components.Pipelines;
 using Bunit;
+using LyraEuropa.Blazor.Components;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
-using OmniEurope.Blazor.Components;
 
 namespace Aetheus.Front.Tests.Pages.Pipelines;
 
@@ -80,7 +80,7 @@ public sealed class PipelineProjectCopyWizardTests : BunitContext
         Assert.Equal([10], copy.Selected);
 
         await cut.InvokeAsync(wizard.Instance.NextStep);
-        await cut.Find(".omni-wizard__actions button.omni-wizard__finish")
+        await cut.Find(".lyra-wizard__actions button.lyra-wizard__finish")
             .ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
 
         cut.WaitForAssertion(() => Assert.NotNull(copy.Result));
@@ -142,7 +142,7 @@ public sealed class PipelineProjectCopyWizardTests : BunitContext
         await cut.InvokeAsync(wizard.Instance.NextStep);
         cut.WaitForAssertion(() => Assert.Equal(2, cut.FindAll("[data-testid='pipeline-copy-item']").Count));
         await cut.InvokeAsync(wizard.Instance.NextStep);
-        await cut.Find(".omni-wizard__actions button.omni-wizard__finish")
+        await cut.Find(".lyra-wizard__actions button.lyra-wizard__finish")
             .ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
         cut.WaitForAssertion(() => Assert.NotNull(copy.Result));
         var body = _handler.RequestDetails.Single(request => request.Method == HttpMethod.Post.Method
@@ -228,7 +228,7 @@ public sealed class PipelineProjectCopyWizardTests : BunitContext
         await cut.InvokeAsync(wizard.Instance.NextStep);
         cut.WaitForAssertion(() => Assert.Equal(2, cut.FindAll("[data-testid='pipeline-copy-item']").Count));
         await cut.InvokeAsync(wizard.Instance.NextStep);
-        await cut.Find(".omni-wizard__actions button.omni-wizard__finish")
+        await cut.Find(".lyra-wizard__actions button.lyra-wizard__finish")
             .ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
         cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-testid='setup-readiness']")));
         return (cut, copy);

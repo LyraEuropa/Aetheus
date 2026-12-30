@@ -110,7 +110,7 @@ public static class GridLoadArgsExtensions
         var filter = Find(args, property);
         var raw = filter?.FilterValue?.ToString();
         if (string.IsNullOrWhiteSpace(raw)) return [];
-        return OmniDataGridFilterValues.IsMultiValued(filter!.Operator) ? OmniDataGridFilterValues.Split(raw) : [raw];
+        return LyraDataGridFilterValues.IsMultiValued(filter!.Operator) ? LyraDataGridFilterValues.Split(raw) : [raw];
     }
 
     /// <summary>Same as <see cref="ColumnFilterValues(GridLoadArgs, string)"/> for a column bound to an
@@ -134,12 +134,12 @@ public static class GridLoadArgsExtensions
         if (filter.SecondOperator is { } second) Take(second, filter.SecondValue);
         return (from, to);
 
-        void Take(OmniDataGridFilterOperator bound, string? text)
+        void Take(LyraDataGridFilterOperator bound, string? text)
         {
             if (!TryParseBound(text, out var value)) return;
             var utc = DateTime.SpecifyKind(value, DateTimeKind.Utc);
-            if (bound == OmniDataGridFilterOperator.GreaterThanOrEquals) from = utc;
-            else if (bound == OmniDataGridFilterOperator.LessThan) to = utc;
+            if (bound == LyraDataGridFilterOperator.GreaterThanOrEquals) from = utc;
+            else if (bound == LyraDataGridFilterOperator.LessThan) to = utc;
         }
     }
 
@@ -161,34 +161,34 @@ public static class GridLoadArgsExtensions
         if (filter.SecondOperator is { } second) Take(second, filter.SecondValue);
         return (Clamp(from), Clamp(to), not);
 
-        void Take(OmniDataGridFilterOperator comparison, string? text)
+        void Take(LyraDataGridFilterOperator comparison, string? text)
         {
             if (!decimal.TryParse(text, NumberStyles.Number, CultureInfo.InvariantCulture, out var value)) return;
             var floor = (long)Math.Floor(value);
             var ceiling = (long)Math.Ceiling(value);
             switch (comparison)
             {
-                case OmniDataGridFilterOperator.Equals when floor == ceiling:
+                case LyraDataGridFilterOperator.Equals when floor == ceiling:
                     Lower(floor);
                     Upper(floor);
                     break;
-                case OmniDataGridFilterOperator.Equals:
+                case LyraDataGridFilterOperator.Equals:
                     Lower(ceiling);
                     Upper(floor);
                     break;
-                case OmniDataGridFilterOperator.NotEquals when floor == ceiling && floor is >= int.MinValue and <= int.MaxValue:
+                case LyraDataGridFilterOperator.NotEquals when floor == ceiling && floor is >= int.MinValue and <= int.MaxValue:
                     not = (int)floor;
                     break;
-                case OmniDataGridFilterOperator.GreaterThan:
+                case LyraDataGridFilterOperator.GreaterThan:
                     Lower(floor + 1);
                     break;
-                case OmniDataGridFilterOperator.GreaterThanOrEquals:
+                case LyraDataGridFilterOperator.GreaterThanOrEquals:
                     Lower(ceiling);
                     break;
-                case OmniDataGridFilterOperator.LessThan:
+                case LyraDataGridFilterOperator.LessThan:
                     Upper(ceiling - 1);
                     break;
-                case OmniDataGridFilterOperator.LessThanOrEquals:
+                case LyraDataGridFilterOperator.LessThanOrEquals:
                     Upper(floor);
                     break;
             }

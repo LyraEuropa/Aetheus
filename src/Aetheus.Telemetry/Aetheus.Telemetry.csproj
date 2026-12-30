@@ -4,13 +4,13 @@
     <!-- net11.0 only since 2026-11-27: every consumer (Atlas, Wordmorrow, Portfolio, Ats, Lexaidos, Astranya, Ikeiros) is on
          net11.0. The framework comes from Directory.Build.props. -->
     <PackageId>Aetheus.Telemetry</PackageId>
-    <Version>1.3.2</Version>
+    <Version>1.4.1</Version>
     <Authors>Aetheus</Authors>
     <Description>Safe optional OpenTelemetry configuration for applications monitored by Aetheus.</Description>
     <PackageTags>opentelemetry;otlp;observability;apm;aetheus</PackageTags>
     <PackageLicenseExpression>EUPL-1.2</PackageLicenseExpression>
     <PackageReadmeFile>README.md</PackageReadmeFile>
-    <RepositoryUrl>https://github.com/aetheus/aetheus</RepositoryUrl>
+    <RepositoryUrl>https://github.com/LyraEuropa/Aetheus</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
     <ContinuousIntegrationBuild Condition="'$(CI)' == 'true'">true</ContinuousIntegrationBuild>
     <Deterministic>true</Deterministic>
@@ -20,8 +20,8 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Aetheus.Telemetry.Tests" />
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
-    <!-- Decision of 2026-10-07: the request timings come from the OmniEurope.Diagnostics collector. -->
-    <PackageReference Include="OmniEurope.Diagnostics" />
+    <!-- Decision of 2026-10-07: the request timings come from the LyraEuropa.Diagnostics collector. -->
+    <PackageReference Include="LyraEuropa.Diagnostics" />
     <PackageReference Include="OpenTelemetry" />
     <PackageReference Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" />
     <PackageReference Include="OpenTelemetry.Extensions.Hosting" />

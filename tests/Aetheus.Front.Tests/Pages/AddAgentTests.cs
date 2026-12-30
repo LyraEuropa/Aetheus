@@ -15,11 +15,11 @@ namespace Aetheus.Front.Tests.Pages;
 /// </summary>
 public class AddAgentTests : BunitContext
 {
-    private const string ForwardButton = "button.omni-wizard__next";
-    private const string PreviousButton = "button.omni-wizard__previous";
-    private const string FinishButton = "button.omni-wizard__finish";
-    private const string CancelButton = "button.omni-wizard__cancel";
-    private const string SelectedStep = ".omni-steps__item--selected";
+    private const string ForwardButton = "button.lyra-wizard__next";
+    private const string PreviousButton = "button.lyra-wizard__previous";
+    private const string FinishButton = "button.lyra-wizard__finish";
+    private const string CancelButton = "button.lyra-wizard__cancel";
+    private const string SelectedStep = ".lyra-steps__item--selected";
 
     private readonly BunitTestHelper.TestHandler _handler;
 
@@ -57,11 +57,11 @@ public class AddAgentTests : BunitContext
     }
 
     private static int CurrentStep(IRenderedComponent<AddAgent> cut) =>
-        cut.FindAll(".omni-steps__item").ToList().FindIndex(item => item.ClassList.Contains("omni-steps__item--selected"));
+        cut.FindAll(".lyra-steps__item").ToList().FindIndex(item => item.ClassList.Contains("lyra-steps__item--selected"));
 
     private static void ClickPlatformCard(IRenderedComponent<AddAgent> cut, string label)
     {
-        var card = cut.FindComponents<OmniEurope.Blazor.Components.OmniSelectableCard>()
+        var card = cut.FindComponents<LyraEuropa.Blazor.Components.LyraSelectableCard>()
             .Single(component => component.Instance.Title == label);
         cut.InvokeAsync(() => card.Instance.ValueChanged.InvokeAsync(true)).GetAwaiter().GetResult();
     }
@@ -74,7 +74,7 @@ public class AddAgentTests : BunitContext
     {
         var cut = Render<AddAgent>();
         // The wizard opens on the platform-selection step.
-        Assert.Contains("omni-selectable-card", cut.Markup);
+        Assert.Contains("lyra-selectable-card", cut.Markup);
     }
 
     [Fact]
@@ -83,8 +83,8 @@ public class AddAgentTests : BunitContext
         var cut = Render<AddAgent>();
         var markup = cut.Markup;
         // Both platform cards render with their brand SVG icons.
-        Assert.Contains("omni-selectable-card", markup);
-        Assert.Contains("omni-selectable-card__icon", markup);
+        Assert.Contains("lyra-selectable-card", markup);
+        Assert.Contains("lyra-selectable-card__icon", markup);
         Assert.Contains("<svg", markup);
     }
 
@@ -93,14 +93,14 @@ public class AddAgentTests : BunitContext
     {
         var cut = Render<AddAgent>();
         var markup = cut.Markup;
-        Assert.Contains("omni-selectable-card", markup);
+        Assert.Contains("lyra-selectable-card", markup);
     }
 
     [Fact]
     public void LinuxPlatform_IsSelectedByDefault()
     {
         var cut = Render<AddAgent>();
-        Assert.Contains("omni-selectable-card--selected", cut.Markup);
+        Assert.Contains("lyra-selectable-card--selected", cut.Markup);
     }
 
     [Fact]
@@ -108,7 +108,7 @@ public class AddAgentTests : BunitContext
     {
         var cut = Render<AddAgent>();
         // With the API base URL configured, the wizard still renders its platform step.
-        Assert.Contains("omni-selectable-card", cut.Markup);
+        Assert.Contains("lyra-selectable-card", cut.Markup);
     }
 
     // --- Can the user go on ---
@@ -154,13 +154,13 @@ public class AddAgentTests : BunitContext
     {
         IssueTokens();
         var cut = Render<AddAgent>();
-        Assert.Equal(4, cut.FindAll(".omni-steps__item").Count);
+        Assert.Equal(4, cut.FindAll(".lyra-steps__item").Count);
         Assert.Contains("WizardStepPlatform", cut.Find(SelectedStep).TextContent);
 
         ClickPlatformCard(cut, "Windows");
         await GoToStepAsync(cut, 1);
 
-        Assert.Equal(4, cut.FindAll(".omni-steps__item").Count);
+        Assert.Equal(4, cut.FindAll(".lyra-steps__item").Count);
     }
 
     // --- Platform selection ---
@@ -169,7 +169,7 @@ public class AddAgentTests : BunitContext
     public void PlatformSelection_DefaultIsLinux()
     {
         var cut = Render<AddAgent>();
-        var selected = cut.FindComponents<OmniEurope.Blazor.Components.OmniSelectableCard>()
+        var selected = cut.FindComponents<LyraEuropa.Blazor.Components.LyraSelectableCard>()
             .Where(card => card.Instance.Value).ToList();
         Assert.Equal("Linux", Assert.Single(selected).Instance.Title);
         Assert.Contains(cut.Instance.GetAllCommands(), command => command.Contains("install-agent-linux.sh"));
@@ -211,7 +211,7 @@ public class AddAgentTests : BunitContext
 
         Assert.Equal(1, TokenRequests());
         Assert.NotEmpty(cut.FindAll(".wizard-token-code"));
-        Assert.Contains(Services.Toasts(), toast => toast.Severity == OmniEurope.Blazor.Components.OmniSeverity.Success && toast.Detail == "WizardTokenGenerated");
+        Assert.Contains(Services.Toasts(), toast => toast.Severity == LyraEuropa.Blazor.Components.LyraSeverity.Success && toast.Detail == "WizardTokenGenerated");
     }
 
     [Fact]
@@ -449,10 +449,10 @@ public class AddAgentTests : BunitContext
     public void PlatformStep_RendersCards()
     {
         var cut = Render<AddAgent>();
-        Assert.Contains("omni-selectable-card", cut.Markup);
-        Assert.Contains("omni-selectable-card__icon", cut.Markup);
+        Assert.Contains("lyra-selectable-card", cut.Markup);
+        Assert.Contains("lyra-selectable-card__icon", cut.Markup);
         Assert.Contains("<svg", cut.Markup);
-        Assert.Contains("omni-selectable-card--selected", cut.Markup);
+        Assert.Contains("lyra-selectable-card--selected", cut.Markup);
     }
 
     [Fact]
@@ -490,7 +490,7 @@ public class AddAgentTests : BunitContext
 
         await cut.Find(".wizard-polling ~ div button").ClickAsync(new MouseEventArgs());
 
-        Assert.Contains(cut.FindComponents<OmniIcon>(), icon => icon.Instance.Name == OmniIconName.Refresh);
+        Assert.Contains(cut.FindComponents<LyraIcon>(), icon => icon.Instance.Name == LyraIconName.Refresh);
         Assert.Empty(cut.FindAll(".wizard-polling"));
         Assert.Contains("wizard-verify-list", cut.Markup);
     }
@@ -515,11 +515,12 @@ public class AddAgentTests : BunitContext
         _handler.SetJsonResponse("api/servers/5", new ServerDetailDto { Id = 5, Name = "my-agent" });
         var cut = Render<AddAgent>();
 
-        await GoToStepAsync(cut, 3);
+        // The install step watches the token it shows (INST-27): once used, the wizard goes to the verify step by itself.
+        await GoToStepAsync(cut, 2);
 
-        cut.WaitForAssertion(() => Assert.NotNull(cut.Find("svg.omni-icon.wizard-verify-success-icon")));
+        cut.WaitForAssertion(() => Assert.NotNull(cut.Find("svg.lyra-icon.wizard-verify-success-icon")));
         Assert.DoesNotContain("check_circle", cut.Markup);
-        Assert.Equal("/servers/5/overview", cut.Find(".omni-alert a").GetAttribute("href"));
+        Assert.Equal("/servers/5/overview", cut.Find(".lyra-alert a").GetAttribute("href"));
         Assert.Empty(cut.FindAll(".wizard-polling"));
     }
 
@@ -537,46 +538,46 @@ public class AddAgentTests : BunitContext
     {
         var cut = Render<AddAgent>();
         // The chosen card is its accent frame; no check mark is added beside the label.
-        var selected = cut.Find(".omni-selectable-card.omni-selectable-card--selected");
+        var selected = cut.Find(".lyra-selectable-card.lyra-selectable-card--selected");
         Assert.Equal("true", selected.GetAttribute("aria-checked"));
-        Assert.Equal(2, cut.FindAll(".omni-selectable-card").Count);
-        Assert.All(cut.FindAll(".omni-selectable-card"), card =>
+        Assert.Equal(2, cut.FindAll(".lyra-selectable-card").Count);
+        Assert.All(cut.FindAll(".lyra-selectable-card"), card =>
         {
             Assert.Empty(PageAddedElements(card));
-            Assert.Empty(card.QuerySelectorAll(".omni-selectable-card__box"));
+            Assert.Empty(card.QuerySelectorAll(".lyra-selectable-card__box"));
         });
     }
 
-    // What the page itself put inside an OE selectable card: any element that is not one of the card's own
-    // parts (omni-selectable-card__*) and does not sit in its icon slot. Read on the classes, not on OE's
-    // nesting, so a new wrapper inside the card (OE 1.9.1 groups box, icon and title in a head) changes nothing.
+    // What the page itself put inside an LE selectable card: any element that is not one of the card's own
+    // parts (lyra-selectable-card__*) and does not sit in its icon slot. Read on the classes, not on LE's
+    // nesting, so a new wrapper inside the card (LE 1.9.1 groups box, icon and title in a head) changes nothing.
     private static List<AngleSharp.Dom.IElement> PageAddedElements(AngleSharp.Dom.IElement card) =>
         [.. card.QuerySelectorAll("*").Where(element =>
-            element.Closest(".omni-selectable-card__icon") is null
-            && !element.ClassList.Any(name => name.StartsWith("omni-selectable-card__", StringComparison.Ordinal)))];
+            element.Closest(".lyra-selectable-card__icon") is null
+            && !element.ClassList.Any(name => name.StartsWith("lyra-selectable-card__", StringComparison.Ordinal)))];
 
     [Fact]
     public async Task CapabilitiesStep_SelectedCards_CarryOnlyOesDrawnBox()
     {
         var cut = Render<AddAgent>();
         await GoToStepAsync(cut, 1);
-        Assert.NotEmpty(cut.FindAll(".omni-selectable-card.omni-selectable-card--selected"));
-        // A check box card draws OE's own box (R2-4); the page adds no check mark of its own beside it.
-        Assert.All(cut.FindAll(".omni-selectable-card"), card =>
+        Assert.NotEmpty(cut.FindAll(".lyra-selectable-card.lyra-selectable-card--selected"));
+        // A check box card draws LE's own box (R2-4); the page adds no check mark of its own beside it.
+        Assert.All(cut.FindAll(".lyra-selectable-card"), card =>
         {
             Assert.Empty(PageAddedElements(card));
-            Assert.Single(card.QuerySelectorAll(".omni-selectable-card__box"));
+            Assert.Single(card.QuerySelectorAll(".lyra-selectable-card__box"));
         });
     }
 
     [Fact]
-    public async Task InstallStep_RendersTheCommandsInOmniCodeBlocks()
+    public async Task InstallStep_RendersTheCommandsInLyraCodeBlocks()
     {
         IssueTokens();
         var cut = Render<AddAgent>();
         await GoToStepAsync(cut, 2);
-        // OE's readable code surface, not the local dark blocks.
-        Assert.NotEmpty(cut.FindAll(".omni-code-block.wizard-code-block"));
+        // LE's readable code surface, not the local dark blocks.
+        Assert.NotEmpty(cut.FindAll(".lyra-code-block.wizard-code-block"));
         Assert.Empty(cut.FindAll(".wizard-pre"));
         Assert.Empty(cut.FindAll(".wizard-code-header"));
     }
@@ -605,22 +606,25 @@ public class AddAgentTests : BunitContext
 
         Assert.Equal(1, TokenRequests());
         Assert.Empty(cut.FindAll(".wizard-token-code"));
-        Assert.Contains(Services.Toasts(), toast => toast.Severity == OmniEurope.Blazor.Components.OmniSeverity.Danger && toast.Detail == "WizardTokenFailed");
-        Assert.DoesNotContain(Services.Toasts(), toast => toast.Severity == OmniEurope.Blazor.Components.OmniSeverity.Success);
+        Assert.Contains(Services.Toasts(), toast => toast.Severity == LyraEuropa.Blazor.Components.LyraSeverity.Danger && toast.Detail == "WizardTokenFailed");
+        Assert.DoesNotContain(Services.Toasts(), toast => toast.Severity == LyraEuropa.Blazor.Components.LyraSeverity.Success);
     }
 
     // --- Verify step listening state ---
 
     [Fact]
-    public async Task VerifyStep_InitialState_NotListeningNotFound()
+    public async Task InstallStep_WatchesTheTokenItShows_WithoutTheSearchPanel()
     {
         IssueTokens();
+        _handler.SetJsonResponse("api/auth/registration-tokens/9", new RegistrationTokenDto { Id = 9 });
         var cut = Render<AddAgent>();
         await GoToStepAsync(cut, 2);
 
-        // Before the verify step nothing searches: no panel and no read of the token's status.
+        // INST-27: the token on screen is watched, so that it goes away once used; the search and its countdown are the
+        // verify step's.
+        Assert.Equal(2, CurrentStep(cut));
         Assert.Empty(cut.FindAll(".wizard-polling"));
-        Assert.DoesNotContain(_handler.Requests, request => request.Url.Contains("api/auth/registration-tokens/", StringComparison.Ordinal));
+        Assert.Contains(_handler.Requests, request => request.Url.Contains("api/auth/registration-tokens/", StringComparison.Ordinal));
     }
 
     // --- Breadcrumb set on init ---
@@ -653,14 +657,61 @@ public class AddAgentTests : BunitContext
         var cut = Render<AddAgent>();
         await GoToStepAsync(cut, 1);
 
-        AngleSharp.Dom.IElement Card() => cut.FindAll(".omni-selectable-card")
+        AngleSharp.Dom.IElement Card() => cut.FindAll(".lyra-selectable-card")
             .Single(item => item.TextContent.Contains("WizardModuleHostReboot", StringComparison.Ordinal));
-        Assert.DoesNotContain("omni-selectable-card--selected", Card().ClassName, StringComparison.Ordinal);
+        Assert.DoesNotContain("lyra-selectable-card--selected", Card().ClassName, StringComparison.Ordinal);
         await Card().ClickAsync(new MouseEventArgs());
-        Assert.Contains("omni-selectable-card--selected", Card().ClassName, StringComparison.Ordinal);
+        Assert.Contains("lyra-selectable-card--selected", Card().ClassName, StringComparison.Ordinal);
         await GoToStepAsync(cut, 1);
 
         Assert.Contains("--enable-host-reboot", cut.Markup, StringComparison.Ordinal);
         Assert.Single(cut.Instance.GetAllCommands(), command => command.Contains("--enable-host-reboot", StringComparison.Ordinal));
     }
+
+    [Fact]
+    public async Task D23_5_HostSystemUpdate_IsTickedByDefault_SoBothLinuxCommandsCarryItsFlag()
+    {
+        IssueTokens();
+        var cut = Render<AddAgent>();
+        await GoToStepAsync(cut, 1);
+        Assert.Contains("lyra-selectable-card--selected", HostSystemUpdateCard(cut).ClassName, StringComparison.Ordinal);
+        await GoToStepAsync(cut, 1);
+
+        Assert.Contains("--enable-host-system-update", cut.Markup, StringComparison.Ordinal);
+        Assert.Single(cut.Instance.GetAllCommands(), command => command.Contains("--enable-host-system-update", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task D23_5_UntickingTheHostSystemUpdateCard_RemovesItsFlagFromBothCommands()
+    {
+        IssueTokens();
+        var cut = Render<AddAgent>();
+        await GoToStepAsync(cut, 1);
+
+        await HostSystemUpdateCard(cut).ClickAsync(new MouseEventArgs());
+        Assert.DoesNotContain("lyra-selectable-card--selected", HostSystemUpdateCard(cut).ClassName, StringComparison.Ordinal);
+        await GoToStepAsync(cut, 1);
+
+        Assert.Contains("install-agent-linux.sh", cut.Markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("--enable-host-system-update", cut.Markup, StringComparison.Ordinal);
+        Assert.DoesNotContain(cut.Instance.GetAllCommands(), command => command.Contains("--enable-host-system-update", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task D23_5_Windows_NeverCarriesTheHostSystemUpdateCardNorItsFlag()
+    {
+        IssueTokens();
+        var cut = Render<AddAgent>();
+        ClickPlatformCard(cut, "Windows");
+        Assert.DoesNotContain("WizardModuleHostSystemUpdate", cut.Markup, StringComparison.Ordinal);
+        await GoToStepAsync(cut, 1);
+
+        Assert.Contains("install-agent-windows.ps1", cut.Markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("--enable-host-system-update", cut.Markup, StringComparison.Ordinal);
+        Assert.DoesNotContain(cut.Instance.GetAllCommands(), command => command.Contains("--enable-host-system-update", StringComparison.Ordinal));
+    }
+
+    private static AngleSharp.Dom.IElement HostSystemUpdateCard(IRenderedComponent<AddAgent> cut) =>
+        cut.FindAll(".lyra-selectable-card")
+            .Single(item => item.TextContent.Contains("WizardModuleHostSystemUpdate", StringComparison.Ordinal));
 }

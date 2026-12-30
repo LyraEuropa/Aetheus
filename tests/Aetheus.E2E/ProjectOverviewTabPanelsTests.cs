@@ -16,9 +16,9 @@ public sealed class ProjectOverviewTabPanelsTests : E2ETestBase
 {
     private const string MeasureScript = """
         () => {
-            const panels = [...document.querySelectorAll('.omni-tabs__panel')]
+            const panels = [...document.querySelectorAll('.lyra-tabs__panel')]
                 .map(panel => ({ hidden: panel.hidden, height: panel.getBoundingClientRect().height, runsGrid: panel.querySelector('.pipeline-runs-grid') !== null }));
-            const visible = [...document.querySelectorAll('.omni-tabs__panel:not([hidden])')].find(panel => panel.getBoundingClientRect().height > 0);
+            const visible = [...document.querySelectorAll('.lyra-tabs__panel:not([hidden])')].find(panel => panel.getBoundingClientRect().height > 0);
             const scrolling = [];
             for (let node = visible; node; node = node.parentElement) {
                 const style = getComputedStyle(node);
@@ -36,7 +36,7 @@ public sealed class ProjectOverviewTabPanelsTests : E2ETestBase
     // measurement then reports it instead of this wait timing out).
     private const string LayoutSettledScript = """
         () => {
-            const panels = [...document.querySelectorAll('.omni-tabs__panel')];
+            const panels = [...document.querySelectorAll('.lyra-tabs__panel')];
             const signature = panels.map(panel => panel.hidden + ':' + Math.round(panel.getBoundingClientRect().height)).join('|');
             const settled = window.__tabPanelSignature === signature && panels.some(panel => panel.getBoundingClientRect().height > 0);
             window.__tabPanelSignature = signature;

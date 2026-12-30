@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: EUPL-1.2
 using System.Security.Claims;
 using Aetheus.Back.Components.AgentPools;
+using Aetheus.Back.Exceptions;
 using Aetheus.Back.Services;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -18,8 +19,10 @@ public class AgentPoolsControllerTests
     {
         _sut = new AgentPoolsController(_serviceMock, _authzMock);
         // R-12: by default the caller may create pools in exactly one organization (5).
-        _authzMock.GetOrganizationIdsWithPermissionAsync(Arg.Any<ClaimsPrincipal>(), ResourceType.AgentPool, Permission.Write, Arg.Any<CancellationToken>())
-            .Returns(new List<int> { 5 });
+        _authzMock.ResolveCreationOrganizationAsync(Arg.Any<ClaimsPrincipal>(), ResourceType.AgentPool, Arg.Any<CancellationToken>())
+            .Returns(5);
+        _authzMock.CanCreateInOrganizationAsync(Arg.Any<ClaimsPrincipal>(), ResourceType.AgentPool, 5, Arg.Any<CancellationToken>())
+            .Returns(true);
         _sut.ControllerContext = new ControllerContext
         {
             HttpContext = new DefaultHttpContext
@@ -164,12 +167,13 @@ public class AgentPoolsControllerTests
     {
         _authzMock.HasPermissionAsync(Arg.Any<ClaimsPrincipal>(), ResourceType.AgentPool, null, Permission.Write, Arg.Any<CancellationToken>())
             .Returns(true);
-        _authzMock.GetOrganizationIdsWithPermissionAsync(Arg.Any<ClaimsPrincipal>(), ResourceType.AgentPool, Permission.Write, Arg.Any<CancellationToken>())
-            .Returns(new List<int> { 5, 6 });
+        _authzMock.ResolveCreationOrganizationAsync(Arg.Any<ClaimsPrincipal>(), ResourceType.AgentPool, Arg.Any<CancellationToken>())
+            .Returns((int?)null);
 
-        var result = await _sut.CreatePool(new CreateAgentPoolRequest { Name = "New" }, TestContext.Current.CancellationToken);
+        var refused = await Assert.ThrowsAsync<BadRequestException>(() =>
+            _sut.CreatePool(new CreateAgentPoolRequest { Name = "New" }, TestContext.Current.CancellationToken));
 
-        Assert.IsType<BadRequestObjectResult>(result.Result);
+        Assert.Equal(OrganizationErrorCodes.OrganizationRequired, refused.Code);
         await _serviceMock.DidNotReceive().CreatePoolAsync(Arg.Any<CreateAgentPoolRequest>(), Arg.Any<CancellationToken>());
     }
 

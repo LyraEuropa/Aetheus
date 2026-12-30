@@ -1,77 +1,78 @@
 @* SPDX-License-Identifier: EUPL-1.2 *@
 @inject Aetheus.Front.Components.Shared.BreadcrumbService Breadcrumb
-<OmniPageHeader Title="@L["PersonalAccessTokens"]" Subtitle="@Breadcrumb.Subtitle()">
-    <Icon><OmniIcon Name="@MaterialIconMap.Resolve("key")" /></Icon>
-</OmniPageHeader>
+<LyraPageHeader Title="@L["PersonalAccessTokens"]" Subtitle="@Breadcrumb.Subtitle()">
+    <Icon><LyraIcon Name="@MaterialIconMap.Resolve("key")" /></Icon>
+</LyraPageHeader>
 @* R-14: the description, the revealed token, the creation form and the grid are separated by this stack's gap, not by margins. *@
-<OmniStack>
-<OmniText Element="OmniTextElement.Paragraph">@L["PatPageDescription"]</OmniText>
+<LyraStack>
+<LyraText Element="LyraTextElement.Paragraph">@L["PatPageDescription"]</LyraText>
 
 @if (_revealedToken is not null)
 {
-    <OmniCard>
-        <OmniStack Orientation="OmniOrientation.Vertical" Gap="OmniSpacing.Medium">
-            <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Small" Align="OmniAlignment.Center">
-                <OmniIcon Name="OmniIconName.Warning" />
-                <OmniText Element="OmniTextElement.Strong" Class="omni-u-m-0">@L["PatRevealTitle"]</OmniText>
-            </OmniStack>
-            <OmniText Element="OmniTextElement.Paragraph">@L["PatRevealWarning"]</OmniText>
-            <OmniTextBox Value="@_revealedToken" ReadOnly="true" Class="omni-u-w-100" aria-label="@L["PersonalAccessTokens"]"  ValueExpression="@(() => _revealedToken)"/>
-            <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Small">
-                <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@CopyRevealedAsync" title="@L["Copy"]" Label="@L["Copy"]"><Icon><OmniIcon Name="OmniIconName.Copy" /></Icon></OmniButton>
+    <LyraCard>
+        <LyraStack Orientation="LyraOrientation.Vertical" Gap="LyraSpacing.Medium">
+            <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.Small" Align="LyraAlignment.Center">
+                <LyraIcon Name="LyraIconName.Warning" />
+                <LyraText Element="LyraTextElement.Strong" Class="lyra-u-m-0">@L["PatRevealTitle"]</LyraText>
+            </LyraStack>
+            <LyraText Element="LyraTextElement.Paragraph">@L["PatRevealWarning"]</LyraText>
+            <LyraTextBox Value="@_revealedToken" ReadOnly="true" Class="lyra-u-w-100" aria-label="@L["PersonalAccessTokens"]"  ValueExpression="@(() => _revealedToken)"/>
+            <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.Small">
+                <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@CopyRevealedAsync" title="@L["Copy"]" Label="@L["Copy"]"><Icon><LyraIcon Name="LyraIconName.Copy" /></Icon></LyraButton>
                 @* STD-BTN detection 11: Copy visible, the reveal's dismiss action labelled Close (it only hides the card). *@
-                <OmniButton Variant="OmniButtonVariant.Secondary" OnClick="@DismissReveal"><Icon><OmniIcon Name="OmniIconName.Close" /></Icon><ChildContent><span>@L["Close"]</span></ChildContent></OmniButton>
-            </OmniStack>
-        </OmniStack>
-    </OmniCard>
+                <LyraButton Variant="LyraButtonVariant.Secondary" OnClick="@DismissReveal"><Icon><LyraIcon Name="LyraIconName.Close" /></Icon><ChildContent><span>@L["Close"]</span></ChildContent></LyraButton>
+            </LyraStack>
+        </LyraStack>
+    </LyraCard>
 }
 
 @* R-22: the creation form is folded by default so the grid sits right under the description on a phone (OEAPP-08/09).
    It stays open after a validation error and folds once the token is created (the revealed token above stays visible). *@
-<OmniFieldset Collapsible="true" @bind-Expanded="_formExpanded" Class="pat-create-form">
+<LyraFieldset Collapsible="true" @bind-Expanded="_formExpanded" Class="pat-create-form">
 <Legend>@L["PatCreateFormTitle"]</Legend>
 <ChildContent>
-<OmniCard>
-    <OmniTemplateForm TModel="NewTokenModel" Model="@_form" OnValidSubmit="@CreateAsync">
-        <OmniDataAnnotationsValidator Localizer="@L" />
-        <OmniRow Gap="OmniSpacing.Large" Align="OmniAlignment.End">
-            <OmniFormField Label="@L["PatName"]" For="Name">
-                <OmniTextBox @bind-Value="_form.Name"
+<LyraCard>
+    <LyraTemplateForm TModel="NewTokenModel" Model="@_form" OnValidSubmit="@CreateAsync">
+        <UnsavedFormSignal />
+        <LyraDataAnnotationsValidator Localizer="@L" />
+        <LyraRow Gap="LyraSpacing.Large" Align="LyraAlignment.End">
+            <LyraFormField Label="@L["PatName"]" For="Name">
+                <LyraTextBox @bind-Value="_form.Name"
 
                     Id="Name" maxlength="64" />
                 <ValidationMessage For="@(() => _form.Name)" />
-            </OmniFormField>
-            <OmniFormField Label="@L["PatScope"]" For="oe-formfield-pages-settings-personalaccesstokens-2">
-                <OmniDropDown Id="oe-formfield-pages-settings-personalaccesstokens-2" TValue="PatScope" @bind-Value="_form.Scope"
-                              Options="@Scopes.Select(scope => new OmniOption<PatScope>(scope, ScopeLabel(scope))).ToArray()" />
-            </OmniFormField>
-            <OmniFormField For="oe-pages-settings-personalaccesstokens-numeric-1"><LabelContent>@L["PatExpirationDays"]</LabelContent><ChildContent><OmniNumeric TValue="int" @bind-Value="_form.ExpirationDays" Minimum="1" Maximum="90" Id="oe-pages-settings-personalaccesstokens-numeric-1" /></ChildContent></OmniFormField>
-            <OmniButton Variant="OmniButtonVariant.Primary" ButtonType="OmniButtonType.Submit" Class="@(_creating ? "btn-busy" : null)" Busy="@(_creating)" title="@L["PatCreate"]"><Icon><OmniIcon Name="OmniIconName.Add" /></Icon><ChildContent><span>@L["Create"]</span></ChildContent></OmniButton>
-        </OmniRow>
-    </OmniTemplateForm>
-</OmniCard>
+            </LyraFormField>
+            <LyraFormField Label="@L["PatScope"]" For="oe-formfield-pages-settings-personalaccesstokens-2">
+                <LyraDropDown Id="oe-formfield-pages-settings-personalaccesstokens-2" TValue="PatScope" @bind-Value="_form.Scope"
+                              Options="@Scopes.Select(scope => new LyraOption<PatScope>(scope, ScopeLabel(scope))).ToArray()" />
+            </LyraFormField>
+            <LyraFormField For="oe-pages-settings-personalaccesstokens-numeric-1"><LabelContent>@L["PatExpirationDays"]</LabelContent><ChildContent><LyraNumeric TValue="int" @bind-Value="_form.ExpirationDays" Minimum="1" Maximum="90" Id="oe-pages-settings-personalaccesstokens-numeric-1" /></ChildContent></LyraFormField>
+            <LyraButton Variant="LyraButtonVariant.Primary" ButtonType="LyraButtonType.Submit" Class="@(_creating ? "btn-busy" : null)" Busy="@(_creating)" title="@L["PatCreate"]"><Icon><LyraIcon Name="LyraIconName.Add" /></Icon><ChildContent><span>@L["Create"]</span></ChildContent></LyraButton>
+        </LyraRow>
+    </LyraTemplateForm>
+</LyraCard>
 </ChildContent>
-</OmniFieldset>
+</LyraFieldset>
 
 <AetheusDataGrid FullHeight="true" @ref="_grid" Data="@_tokens" Count="@_totalCount" TItem="PersonalAccessTokenDto"
                 IsLoading="@_loading" LoadData="@LoadDataAsync" ExportRead="@ReadExportAsync" PageSize="25"
                 Virtualize="@AetheusGrid.RemoteVirtualization"
-                VirtualData="@(() => new OmniDataGridResult<PersonalAccessTokenDto>(_tokens, _totalCount))"
+                VirtualData="@(() => new LyraDataGridResult<PersonalAccessTokenDto>(_tokens, _totalCount))"
                 class="aetheus-grid-fullheight">
     <EmptyTemplate>
         <EmptyState Icon="key_off" Title="@L["PatEmptyTitle"]" Description="@L["PatEmptyDescription"]" />
     </EmptyTemplate>
     <Columns>
-        <OmniDataGridColumn Frozen="true" TItem="PersonalAccessTokenDto" Property="Name" Title="@L["PatName"]" Filterable="true" />
-        <OmniDataGridColumn TItem="PersonalAccessTokenDto" Property="Scope" Title="@L["PatScope"]" Width="150px" Filterable="true" FilterType="OmniDataGridColumnFilterType.MultiSelect" FormatFilterValue="@ScopeText" >
+        <LyraDataGridColumn Frozen="true" TItem="PersonalAccessTokenDto" Property="Name" Title="@L["PatName"]" Filterable="true" />
+        <LyraDataGridColumn TItem="PersonalAccessTokenDto" Property="Scope" Title="@L["PatScope"]" Width="150px" Filterable="true" FilterType="LyraDataGridColumnFilterType.MultiSelect" FormatFilterValue="@ScopeText" >
             <Template Context="t">
-                <OmniBadge Icon="@(BadgeIcon.Of(t.Scope == PatScope.ReadOnly ? OmniIconName.Eye : OmniIconName.Key))" Fill="OmniFill.Solid" Tone="@(t.Scope == PatScope.ReadOnly ? OmniTone.Accent : OmniTone.Warning)">@ScopeLabel(t.Scope)</OmniBadge>
+                <LyraBadge Icon="@(BadgeIcon.Of(t.Scope == PatScope.ReadOnly ? LyraIconName.Eye : LyraIconName.Key))" Fill="LyraFill.Solid" Tone="@(t.Scope == PatScope.ReadOnly ? LyraTone.Accent : LyraTone.Warning)">@ScopeLabel(t.Scope)</LyraBadge>
             </Template>
-        </OmniDataGridColumn>
-        <OmniDataGridColumn TItem="PersonalAccessTokenDto" Property="TokenPrefix" Title="@L["PatTokenPrefix"]" Width="160px" Filterable="true" />
-        <OmniDataGridColumn TItem="PersonalAccessTokenDto" Property="CreatedAt" Title="@L["PatCreatedAt"]" Width="160px" FormatString="{0:g}" Filterable="true" />
-        <OmniDataGridColumn TItem="PersonalAccessTokenDto" Property="ExpiresAt" Title="@L["PatExpires"]" Width="160px" FormatString="{0:g}" Filterable="true" />
-        <OmniDataGridColumn TItem="PersonalAccessTokenDto" Property="LastUsedAt" Title="@L["PatLastUsed"]" Width="160px" Filterable="true" >
+        </LyraDataGridColumn>
+        <LyraDataGridColumn TItem="PersonalAccessTokenDto" Property="TokenPrefix" Title="@L["PatTokenPrefix"]" Width="160px" Filterable="true" />
+        <LyraDataGridColumn TItem="PersonalAccessTokenDto" Property="CreatedAt" Title="@L["PatCreatedAt"]" Width="160px" FormatString="{0:g}" Filterable="true" />
+        <LyraDataGridColumn TItem="PersonalAccessTokenDto" Property="ExpiresAt" Title="@L["PatExpires"]" Width="160px" FormatString="{0:g}" Filterable="true" />
+        <LyraDataGridColumn TItem="PersonalAccessTokenDto" Property="LastUsedAt" Title="@L["PatLastUsed"]" Width="160px" Filterable="true" >
             <Template Context="t">
                 @if (t.LastUsedAt.HasValue)
                 {
@@ -79,23 +80,23 @@
                 }
                 else
                 {
-                    <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted">@L["PatNever"]</OmniText>
+                    <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted">@L["PatNever"]</LyraText>
                 }
             </Template>
-        </OmniDataGridColumn>
-        <OmniDataGridColumn TItem="PersonalAccessTokenDto" Title="@L["PatStatus"]" ExportValue="@StatusExport" Width="120px" Sortable="false" Filterable="false" >
+        </LyraDataGridColumn>
+        <LyraDataGridColumn TItem="PersonalAccessTokenDto" Title="@L["PatStatus"]" ExportValue="@StatusExport" Width="120px" Sortable="false" Filterable="false" >
             <Template Context="t">
-                <OmniBadge Icon="@(BadgeIcon.ForState(StatusStyle(t)))" Fill="OmniFill.Solid" Tone="@StatusStyle(t)">@StatusLabel(t)</OmniBadge>
+                <LyraBadge Icon="@(BadgeIcon.ForState(StatusStyle(t)))" Fill="LyraFill.Solid" Tone="@StatusStyle(t)">@StatusLabel(t)</LyraBadge>
             </Template>
-        </OmniDataGridColumn>
-        <OmniDataGridColumn TItem="PersonalAccessTokenDto" Title="@L["Actions"]" Width="90px" Sortable="false" Filterable="false" >
+        </LyraDataGridColumn>
+        <LyraDataGridColumn TItem="PersonalAccessTokenDto" Title="@L["Actions"]" Width="90px" Sortable="false" Filterable="false" >
             <Template Context="t">
                 @if (IsRevocable(t))
                 {
-                    <OmniButton Variant="OmniButtonVariant.Danger" OnClick="@(() => RevokeAsync(t))" Label="@L["PatRevoke"]" title="@L["PatRevoke"]"><Icon><OmniIcon Name="OmniIconName.Prohibit" /></Icon></OmniButton>
+                    <LyraButton Variant="LyraButtonVariant.Danger" OnClick="@(() => RevokeAsync(t))" Label="@L["PatRevoke"]" title="@L["PatRevoke"]"><Icon><LyraIcon Name="LyraIconName.Prohibit" /></Icon></LyraButton>
                 }
             </Template>
-        </OmniDataGridColumn>
+        </LyraDataGridColumn>
     </Columns>
 </AetheusDataGrid>
-</OmniStack>
+</LyraStack>

@@ -3,7 +3,7 @@ namespace Aetheus.Shared.Components.MailTemplates;
 
 /// <summary>
 /// The mails Aetheus sends from an editable template (recette R1-75): each kind has its own variables,
-/// and one template per language. Since OmniEurope.Blazor 1.8.2 draws an action button and block
+/// and one template per language. Since LyraEuropa.Blazor 1.8.2 draws an action button and block
 /// variables, the event notifications and the daily recap are kinds too: their status banner, detail
 /// table, recap tiles and sections are HTML fragments Aetheus writes and the template places.
 /// </summary>

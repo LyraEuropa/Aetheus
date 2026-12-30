@@ -101,6 +101,7 @@ internal sealed class PipelineLifecycleRepository(AppDbContext db, TimeProvider 
         if (failedSteps.Count == 0) return 0;
 
         var run = await db.PipelineRuns.FindAsync([runId], ct).ConfigureAwait(false);
+        failedSteps.AddRange(await ForgetAgentSkipsAsync(runId, run?.YamlSnapshot, failedSteps, ct).ConfigureAwait(false));
         ResetToPending(failedSteps.Concat(await GetPreparationToReplayAsync(runId, run?.YamlSnapshot, ct).ConfigureAwait(false)));
 
         if (run is not null)
@@ -113,8 +114,9 @@ internal sealed class PipelineLifecycleRepository(AppDbContext db, TimeProvider 
             variables.Remove(PipelineRunHelpers.CancellationReasonVariable);
             run.AdditionalVariablesJson = JsonSerializer.Serialize(variables);
             // R-22: a stage replayed with a fresh confirmation no longer carries its missed-confirmation warning.
+            // A step skipped for lack of agent is decided again, so its warning goes too.
             run.WarningsJson = PipelineRunRetryWarnings.WithoutConfirmationOf(
-                run.WarningsJson, [.. failedSteps.Select(s => s.StageName).Distinct(StringComparer.OrdinalIgnoreCase)]);
+                PipelineRunRetryWarnings.WithoutAgentSkips(run.WarningsJson), [.. failedSteps.Select(s => s.StageName).Distinct(StringComparer.OrdinalIgnoreCase)]);
         }
 
         await db.SaveChangesAsync(ct).ConfigureAwait(false);
@@ -196,7 +198,36 @@ internal sealed class PipelineLifecycleRepository(AppDbContext db, TimeProvider 
             // The evidence of a previous skip goes with it: the condition is evaluated again.
             step.SkippedCondition = null;
             step.SkippedConditionVariablesJson = null;
+            step.SkippedReason = null;
         }
+    }
+
+    /// <summary>skip_without_agent: the retry decides again whether the steps skipped for lack of agent run, so nothing of
+    /// their skip may stay: their outputs, and the link to their cancelled child, whose idempotency key is released so a new
+    /// child is launched instead of finding that one. The steps that already succeeded after reading those outputs (a security
+    /// told that the Windows CI did not run, a verdict capped for it, the step that names the cap for the release:
+    /// <see cref="PipelineAgentSkipConsumers"/>) are forgotten the same way and returned, to be replayed.</summary>
+    private async Task<List<PipelineStepRun>> ForgetAgentSkipsAsync(
+        int runId, string? yamlSnapshot, IEnumerable<PipelineStepRun> resetSteps, CancellationToken ct)
+    {
+        var skipped = resetSteps.Where(step => step.Status == TaskExecutionStatus.Skipped
+            && PipelineAgentSkipConsumers.IsAgentSkip(step.SkippedReason)).ToList();
+        if (skipped.Count == 0) return [];
+        var succeeded = await db.PipelineStepRuns
+            .Where(step => step.PipelineRunId == runId && step.Status == TaskExecutionStatus.Success && !step.IsSystem)
+            .ToListAsync(ct).ConfigureAwait(false);
+        var replayed = PipelineAgentSkipConsumers.Of(yamlSnapshot, skipped, succeeded.Except(resetSteps));
+
+        var forgotten = skipped.Concat(replayed).ToList();
+        var childIds = forgotten.Where(step => step.TriggeredRunId != null).Select(step => step.TriggeredRunId!.Value).ToList();
+        foreach (var child in await db.PipelineRuns.Where(run => childIds.Contains(run.Id)).ToListAsync(ct).ConfigureAwait(false))
+            child.IdempotencyKey = null;
+        foreach (var step in forgotten)
+        {
+            step.OutputVariablesJson = null;
+            step.TriggeredRunId = null;
+        }
+        return replayed;
     }
 
     /// <summary>Recette R-60: what a retry that replays System:Prepare must replay with it, since the preparation gives
@@ -324,15 +355,18 @@ internal sealed class PipelineLifecycleRepository(AppDbContext db, TimeProvider 
                         && r.StartedAt < startedBefore
                         // At least one step still needs scheduling.
                         && r.StepRuns.Any(s => s.Status == TaskExecutionStatus.Pending)
+                        // D21-28: a stage held for the reboot of its runner is woken by nothing else than this pass, even
+                        // while a sibling stage of the run works elsewhere: that sibling's end may be hours away.
+                        && ((r.WaitingReason != null && r.WaitingReason.Contains(ServerRebootProgress.WaitMarker))
                         // Nothing can produce the next normal completion callback.
-                        && !r.StepRuns.Any(s => s.Status == TaskExecutionStatus.Assigned
+                        || (!r.StepRuns.Any(s => s.Status == TaskExecutionStatus.Assigned
                                                 || s.Status == TaskExecutionStatus.Running)
                         // Every workspace run owns a deferred cleanup task from the start. While it is
                         // merely Pending it cannot drive normal scheduling, so it must not hide a stalled
                         // run from recovery. Once assigned/running, however, its callback is in flight.
                         && !r.Tasks.Any(t => (t.Status == TaskExecutionStatus.Pending && !t.IsDeferredCleanup)
                                              || t.Status == TaskExecutionStatus.Assigned
-                                             || t.Status == TaskExecutionStatus.Running))
+                                             || t.Status == TaskExecutionStatus.Running))))
             .Select(r => r.Id)
             .ToListAsync(ct).ConfigureAwait(false);
 
@@ -367,6 +401,8 @@ internal sealed class PipelineLifecycleRepository(AppDbContext db, TimeProvider 
                         // Nor on an environment another run holds: that wait ends with the holder, whose
                         // own tasks time out if it dies (decision of 2026-10-02).
                         && !(r.WaitingReason != null && r.WaitingReason.Contains(PipelineEnvironmentLockGate.WaitMarker))
+                        // D21-28: nor held for the reboot of its runner, bounded by ServerRebootProgress.
+                        && !(r.WaitingReason != null && r.WaitingReason.Contains(ServerRebootProgress.WaitMarker))
                         // O-31 (option B): nor held for a reboot window. Its stuck delay counts from the end of the hold.
                         && !(r.HeldUntilUtc != null && r.HeldUntilUtc > startedBefore))
             .Select(r => r.Id)
@@ -429,9 +465,14 @@ internal sealed class PipelineLifecycleRepository(AppDbContext db, TimeProvider 
         if (serverId.HasValue)
             query = query.Where(run => run.StepRuns.Any(step => step.ServerId == serverId.Value));
 
-        var runs = await query
-            .OrderByDescending(run => run.StartedAt)
-            .Take(Math.Clamp(take, 1, RecentRunsPage.Max))
+        var runIds = await GetRecentRunIdsAsync(query, Math.Clamp(take, 1, RecentRunsPage.Max), ct).ConfigureAwait(false);
+        if (runIds.Count == 0) return [];
+
+        var runs = await db.PipelineRuns.AsNoTracking()
+            .Where(run => runIds.Contains(run.Id))
+            .OrderByDescending(run => !PipelineStatusFacts.Terminal.Contains(run.Status))
+            .ThenByDescending(run => PipelineStatusFacts.Terminal.Contains(run.Status) ? run.CompletedAt ?? run.StartedAt : run.StartedAt)
+            .ThenByDescending(run => run.Id)
             .Select(PipelineRunDtoMapper.RunSummaryProjection)
             .ToListAsync(ct)
             .ConfigureAwait(false);
@@ -440,5 +481,31 @@ internal sealed class PipelineLifecycleRepository(AppDbContext db, TimeProvider 
         var graded = await PipelineRunGradeAggregation.ApplyAsync(db, hydrated, ct).ConfigureAwait(false);
         var linked = await PipelineRunRepositoryLinks.ApplyAsync(db, graded, ct).ConfigureAwait(false);
         return await PipelineRunDeployedReleases.ApplyAsync(db, linked, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// The runs a recent-runs list shows (D23-1): every run not finished, however long ago it started (up to
+    /// <see cref="RecentRunsPage.Max"/>), then the most recently finished ones up to <paramref name="take"/> in all.
+    /// Ids only: the rows are projected once, afterwards.
+    /// </summary>
+    private static async Task<List<int>> GetRecentRunIdsAsync(IQueryable<PipelineRun> query, int take, CancellationToken ct)
+    {
+        var activeIds = await query
+            .Where(run => !PipelineStatusFacts.Terminal.Contains(run.Status))
+            .OrderByDescending(run => run.StartedAt)
+            .ThenByDescending(run => run.Id)
+            .Take(RecentRunsPage.Max)
+            .Select(run => run.Id)
+            .ToListAsync(ct).ConfigureAwait(false);
+        if (activeIds.Count >= take) return activeIds;
+
+        var finishedIds = await query
+            .Where(run => PipelineStatusFacts.Terminal.Contains(run.Status))
+            .OrderByDescending(run => run.CompletedAt ?? run.StartedAt)
+            .ThenByDescending(run => run.Id)
+            .Take(take - activeIds.Count)
+            .Select(run => run.Id)
+            .ToListAsync(ct).ConfigureAwait(false);
+        return [.. activeIds, .. finishedIds];
     }
 }

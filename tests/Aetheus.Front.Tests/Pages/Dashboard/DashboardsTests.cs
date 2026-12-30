@@ -14,11 +14,11 @@ public class DashboardsTests : BunitContext
     public DashboardsTests()
     {
         _handler = BunitTestHelper.RegisterServices(this, isAdmin: true);
-        Services.AddSingleton<OmniDialogService>(sp => new SpyDialogService(
+        Services.AddSingleton<LyraDialogService>(sp => new SpyDialogService(
             sp.GetRequiredService<NavigationManager>(), sp.GetRequiredService<IJSRuntime>()));
     }
 
-    private SpyDialogService Spy() => (SpyDialogService)Services.GetRequiredService<OmniDialogService>();
+    private SpyDialogService Spy() => (SpyDialogService)Services.GetRequiredService<LyraDialogService>();
 
     [Fact]
     public void Renders_Loading_Initially()
@@ -156,7 +156,7 @@ public class DashboardsTests : BunitContext
         var request = System.Text.Json.JsonSerializer.Deserialize<CreateDashboardRequest>(body, JsonOptions.Web)!;
         Assert.Equal("Ops board", request.Name);
         cut.WaitForAssertion(() => Assert.Contains("Ops board", cut.Markup));
-        Assert.Contains(Services.Toasts(), toast => toast.Severity == OmniSeverity.Success && toast.Detail == "DashboardCreated");
+        Assert.Contains(Services.Toasts(), toast => toast.Severity == LyraSeverity.Success && toast.Detail == "DashboardCreated");
     }
 
     [Fact]

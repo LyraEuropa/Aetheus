@@ -6,7 +6,7 @@
 // that ships, and nothing touches the machine running the tests.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import test from "node:test";
@@ -32,6 +32,18 @@ function extractParser() {
   return installer.slice(start, end);
 }
 
+// The functions the installer works with in the folders the agent account writes to, as they ship. as_agent is replaced
+// by a direct run; what the account can really do meanwhile is proved, with a real one, in the container of
+// tests/agent-installer-links.
+const agentFolderFunctions = (() => {
+  const start = installer.indexOf("# --- Work in the folders the agent account writes to ---");
+  const end = installer.indexOf("# --- End of the work in the folders the agent account writes to ---");
+  assert.ok(start >= 0 && end > start, "the functions for the agent's folders are found");
+  return installer.slice(start, end) + `
+as_agent() { (cd / && "$@"); }
+`;
+})();
+
 const stubs = `
 log_info() { printf 'INFO %s\\n' "$1"; }
 log_warn() { printf 'WARN %s\\n' "$1"; }
@@ -39,11 +51,28 @@ log_error() { printf 'ERROR %s\\n' "$1"; }
 show_help() { :; }
 `;
 
+// The accounts of the machine running the tests are never consulted (the CI runner runs them as aetheus-agent itself):
+// the host of a scenario has no agent account unless the scenario says otherwise, by defining its own id() afterwards.
+// find -user gets a uid that owns nothing, because the real lookup depends on the name existing and on the test account
+// bearing it.
+const noAgentAccount = `
+id() { case " $* " in *" aetheus-agent "*) return 1 ;; esac; command id "$@"; }
+find() {
+    _find_left=$#; _find_before=
+    while [ "$_find_left" -gt 0 ]; do
+        _find_word=$1; shift; _find_left=$((_find_left - 1))
+        if [ "$_find_before" = -user ] && [ "$_find_word" = aetheus-agent ]; then set -- "$@" 4242424; else set -- "$@" "$_find_word"; fi
+        _find_before=$_find_word
+    done
+    command find "$@"
+}
+`;
+
 function run(body) {
   const root = mkdtempSync(join(tmpdir(), "aetheus-installer-")).replace(/\\/g, "/");
   try {
     const script = `${root}/scenario.sh`;
-    writeFileSync(script, `ROOT="${root}"\n${body}\n`);
+    writeFileSync(script, `ROOT="${root}"\n${noAgentAccount}\n${body}\n`);
     const result = spawnSync("sh", [script], { encoding: "utf8" });
     return { ...result, root };
   } finally {
@@ -360,6 +389,14 @@ test("cron and rkhunter keep ProtectSystem=strict with only their own paths writ
   assert.equal(rkhunter.PATHS.trim(), "-/var/lib/rkhunter -/var/log");
 });
 
+// ADR-066: reboot-timer writes its two units from inside the agent's mount namespace.
+test("the reboot right keeps ProtectSystem=strict and opens only the unit directory; without it, that stays closed", () => {
+  const reboot = unitFor(["HOST_REBOOT"]);
+  assert.equal(reboot.SYSTEM, "ProtectSystem=strict");
+  assert.equal(reboot.PATHS.trim(), "/etc/systemd/system");
+  assert.doesNotMatch(unitFor(["CRON_MANAGE", "HOST_SYSTEM_UPDATE"]).PATHS, /systemd/);
+});
+
 test("the portsentry and TeamSpeak setup helpers get the system writes apt-get needs", () => {
   const portsentry = unitFor(["PORTSENTRY_MANAGE"]);
   assert.equal(portsentry.SYSTEM, "ProtectSystem=false");
@@ -457,83 +494,160 @@ test("the purge withdraws only a docker membership the installer recorded", () =
   assert.match(purge, /rm -f "\$DOCKER_GROUP_MARKER_FILE"/);
 });
 
-// Clear agent state on reinstall while preserving deployed applications and their secrets. See
-// docs/retrospectives/RET-001-erreurs-pipelines-aetheus.md.
+// A reinstall removes a closed list of agent states and keeps everything else in the work dir: that folder is also the
+// HOME of the agent account, where backups and the data of delivered applications live.
+const agentStates = [
+  ".credentials", ".credentials.corrupt-20261201101112", ".enrollment-state", "keys/.agent-entropy", "keys/.agent-salt",
+  ".installed-at", ".agent-running.json", ".agent-last-exit.json", ".docker-maintenance-pending",
+  ".agent-update/staged", ".agent-update-pending", ".agent-posture-upgrade-request", ".agent-posture-upgrade-running",
+  ".agent-posture-upgrade-failed-request", ".agent-posture-upgrade-result",
+  "outbox/deployment-build-refusals/1.json", "cw/12/s/build.log", "container-state/12/home/.profile",
+  "scans/12-trivy-0/report.json", "ai-temp/0/prompt.txt"
+];
+const applicationData = {
+  "backups/7/2026-12-01.aetheus-backup": "backup archive",
+  "backups/restore-rollback/previous": "copy before a restore",
+  ".deployments/shop/shared/uploads/invoice.pdf": "runtime data",
+  ".deployments/shop/compose.yml": "services:",
+  "docker-compose/blog/compose.yml": "services:",
+  "docker-compose/blog/data/posts.db": "posts",
+  "deploy/shop/releases/42/app.dll": "release 42",
+  "deploy/shop/secrets/.env": "DB_PASSWORD='kept'",
+  "projects/w9-production/live-color": "green",
+  "projects/w9-production/deployment-transaction/state": "committed",
+  "bluegreen-confirm/w9.json": "confirmation window",
+  "storage-evidence/qa-v2.tsv": "ledger",
+  "scanners/opengrep/1.0/opengrep": "binary",
+  "acme-webroot/.well-known/acme-challenge/token": "challenge",
+  ".docker/config.json": "registry login",
+  ".agent-last-reboot.json": "last planned reboot",
+  "w/1/s/build.log": "run workspace, swept by the agent when it starts",
+  "zz-unknown/file": "nobody knows",
+  ".zz-unknown": "nobody knows",
+  "keys-of-an-application/key": "not the agent's keys"
+};
 
-test("a reinstall purges agent state and keeps the deployment tree byte for byte", () => {
+// Runs the shipped purge on a scratch work dir; prepare (shell) runs before it.
+function purgeWorkDir({ files, prepare = "" }) {
   const root = mkdtempSync(join(tmpdir(), "aetheus-workdir-")).replace(/\\/g, "/");
-  try {
-    const work = `${root}/var/lib/aetheus-agent`;
-    const files = {
-      "deploy/shop/releases/41/app.dll": "release 41",
-      "deploy/shop/releases/42/app.dll": "release 42",
-      "deploy/shop/current": "42",
-      "deploy/shop/secrets/.env": "DB_PASSWORD='kept'",
-      "keys/agent.key": "enrollment key",
-      "w/1/s/build.log": "workspace",
-      "agent.db": "offline queue",
-      ".installed-at": "2026-10-01",
-      ".agent-update/staged": "update"
-    };
-    for (const [path, content] of Object.entries(files)) {
-      mkdirSync(join(work, path, ".."), { recursive: true });
-      writeFileSync(join(work, path), content);
-    }
-    const body = `${stubs}
-WORK_DIR="${work}"; DEPLOY_BASE_DIR="$WORK_DIR/deploy"
-${extractFunction("purge_agent_work_dir")}
+  const work = `${root}/var/lib/aetheus-agent`;
+  mkdirSync(work, { recursive: true });
+  for (const [path, content] of Object.entries(files)) {
+    mkdirSync(join(work, path, ".."), { recursive: true });
+    writeFileSync(join(work, path), content);
+  }
+  const script = `${root}/scenario.sh`;
+  writeFileSync(script, `${stubs}${agentFolderFunctions}
+ROOT="${root}"; WORK_DIR="${work}"; DEPLOY_BASE_DIR="$WORK_DIR/deploy"
+LEGACY_PRODUCTION_ENV_FILE="$WORK_DIR/aetheus-prod/.env-prod"
+${prepare}
+${["report_application_data", "purge_agent_work_dir"].map(extractFunction).join("")}
 purge_agent_work_dir
-`;
-    const result = spawnSync("sh", ["-c", body], { encoding: "utf8" });
+`);
+  const result = spawnSync("sh", [script], { encoding: "utf8" });
+  return { ...result, root, work, remove: () => rmSync(root, { recursive: true, force: true }) };
+}
+
+test("a reinstall removes the agent's own states and keeps everything else byte for byte", () => {
+  const files = { ...applicationData, ...Object.fromEntries(agentStates.map(path => [path, "agent state"])), "aetheus-prod/.env-prod": "migrated", "aetheus-prod/other": "kept" };
+  const result = purgeWorkDir({ files });
+  try {
     assert.equal(result.status, 0, result.stderr);
-    assert.deepEqual(readdirSync(work), ["deploy"]);
-    for (const [path, content] of Object.entries(files).filter(([path]) => path.startsWith("deploy/"))) {
-      assert.equal(readFileSync(join(work, path), "utf8"), content, path);
+    for (const [path, content] of Object.entries({ ...applicationData, "aetheus-prod/other": "kept" })) {
+      assert.ok(existsSync(join(result.work, path)), `${path} is kept`);
+      assert.equal(readFileSync(join(result.work, path), "utf8"), content, path);
     }
-    assert.ok(lstatSync(work).isDirectory(), "the work dir itself stays");
-    assert.ok(!existsSync(join(work, "keys")));
+    const expected = [...new Set([...Object.keys(applicationData), "aetheus-prod/other"].map(path => path.split("/")[0]))].sort();
+    assert.deepEqual(readdirSync(result.work).sort(), expected, "no agent state is left");
+    assert.ok(!existsSync(join(result.work, "aetheus-prod/.env-prod")), "the former place of the production secrets, already copied out, is emptied");
+    assert.doesNotMatch(result.stdout, /^WARN/m);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    result.remove();
   }
 });
 
-test("a reinstall keeps the project state directories byte for byte (R-97)", () => {
-  const root = mkdtempSync(join(tmpdir(), "aetheus-workdir-")).replace(/\\/g, "/");
+test("the reinstall says which application data it keeps, and only what is there", () => {
+  const all = purgeWorkDir({ files: applicationData });
+  const none = purgeWorkDir({ files: { ".credentials": "agent state" } });
   try {
-    const work = `${root}/var/lib/aetheus-agent`;
-    const kept = {
-      "projects/w9-production/live-color": "green",
-      "projects/w9-production/source-commit": "abc123",
-      "projects/w9-production/deployment-transaction/state": "committed",
-      "projects/w9-production/reserve/blue.tar": "reserve",
-      "projects/shop-production/live-color": "blue"
-    };
-    const files = { ...kept, "keys/agent.key": "enrollment key", "w/1/s/build.log": "workspace", "projectsx/stray": "agent state" };
-    for (const [path, content] of Object.entries(files)) {
-      mkdirSync(join(work, path, ".."), { recursive: true });
-      writeFileSync(join(work, path), content);
-    }
-    const body = `${stubs}
-WORK_DIR="${work}"; DEPLOY_BASE_DIR="$WORK_DIR/deploy"
-${extractFunction("purge_agent_work_dir")}
-purge_agent_work_dir
-`;
-    const result = spawnSync("sh", ["-c", body], { encoding: "utf8" });
-    assert.equal(result.status, 0, result.stderr);
-    assert.deepEqual(readdirSync(work), ["projects"]);
-    for (const [path, content] of Object.entries(kept)) {
-      assert.equal(readFileSync(join(work, path), "utf8"), content, path);
-    }
-    assert.match(result.stdout, /Keeping the project state directories/);
+    for (const name of ["backups", ".deployments", "docker-compose", "deploy", "projects"])
+      assert.ok(all.stdout.includes(`INFO   Keeping ${all.work}/${name} (`), `${name} is named: ${all.stdout}`);
+    assert.match(all.stdout, /everything else/);
+    assert.doesNotMatch(none.stdout, /Keeping .*\/(backups|\.deployments|docker-compose|deploy|projects) /);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    all.remove();
+    none.remove();
   }
+});
+
+test("the reinstall purge follows no link", { skip: windowsPosixSkip }, () => {
+  const result = purgeWorkDir({
+    files: { "backups/7/a": "kept" },
+    prepare: `mkdir -p "$ROOT/outside/keys" "$ROOT/outside/prod"
+for f in credentials keys/key prod/.env-prod; do printf outside > "$ROOT/outside/$f"; done
+ln -s "$ROOT/outside/credentials" "$WORK_DIR/.credentials"
+ln -s "$ROOT/outside/keys" "$WORK_DIR/keys"
+mkdir "$WORK_DIR/cw"; ln -s "$ROOT/outside" "$WORK_DIR/cw/12"
+ln -s "$ROOT/outside/prod" "$WORK_DIR/aetheus-prod"
+ln -s "$ROOT/outside" "$WORK_DIR/zz-link"`
+  });
+  try {
+    assert.equal(result.status, 0, result.stderr);
+    for (const path of ["credentials", "keys/key", "prod/.env-prod"])
+      assert.equal(readFileSync(`${result.root}/outside/${path}`, "utf8"), "outside", path);
+    assert.deepEqual(readdirSync(result.work).sort(), ["aetheus-prod", "backups", "zz-link"], "the agent's states go, as links; unknown links stay");
+  } finally {
+    result.remove();
+  }
+});
+
+// The key files of the agents from before /var/lib/aetheus-agent/keys: worth something only as long as the credentials are.
+function purgeFormerKeys({ credentials = [], dataIsALink = false }) {
+  return run(`${stubs}${agentFolderFunctions}
+INSTALL_DIR="$ROOT/opt"; WORK_DIR="$ROOT/work"
+mkdir -p "$INSTALL_DIR" "$WORK_DIR" "$ROOT/data/keys"
+printf key > "$ROOT/data/keys/.agent-entropy"; printf other > "$ROOT/data/other"
+${dataIsALink ? 'ln -s "$ROOT/data" "$INSTALL_DIR/data"' : 'mv "$ROOT/data" "$INSTALL_DIR/data"'}
+${credentials.map(name => `printf old > "$WORK_DIR/${name}"`).join("\n")}
+${extractFunction("purge_former_agent_keys")}
+purge_former_agent_keys
+echo "LEFT=$(cd "$INSTALL_DIR/data" && find . -type f | LC_ALL=C sort | tr '\\n' ' ')"`);
+}
+
+test("a reinstall removes the former agent's keys from the install folder once the credentials are erased", () => {
+  const erased = purgeFormerKeys({});
+  assert.equal(values(erased.stdout).LEFT, "./other ", erased.stdout + erased.stderr);
+  for (const name of [".credentials", ".credentials.corrupt-20261201101112"]) {
+    const kept = purgeFormerKeys({ credentials: [name] });
+    assert.equal(values(kept.stdout).LEFT, "./keys/.agent-entropy ./other ", kept.stdout + kept.stderr);
+    assert.match(kept.stdout, /WARN .*keeping .*\/data\/keys/);
+  }
+  const cleanup = installer.slice(installer.indexOf("# --- Clean any previous installation ---"));
+  assert.match(cleanup, /\npurge_agent_work_dir\npurge_former_agent_keys\n/);
+  const upgrade = installer.slice(installer.indexOf("# Mode: UPGRADE"), installer.indexOf("# Mode: INSTALL"));
+  assert.doesNotMatch(upgrade, /purge_/, "an update keeps them: the agent takes its keys from there when it starts");
+});
+
+test("the removal of the former agent's keys does not go through a link", { skip: windowsPosixSkip }, () => {
+  const result = purgeFormerKeys({ dataIsALink: true });
+  assert.equal(values(result.stdout).LEFT, "./keys/.agent-entropy ./other ", result.stdout + result.stderr);
 });
 
 test("the reinstall calls the purge, not a wipe of the whole work dir", () => {
   const cleanup = installer.slice(installer.indexOf("# --- Clean any previous installation ---"));
   assert.match(cleanup, /\npurge_agent_work_dir\n/);
-  assert.doesNotMatch(cleanup.slice(0, cleanup.indexOf("# --- Move files to INSTALL_DIR")), /rm -rf "\$\{WORK_DIR:\?\}"\/\*/);
+  assert.doesNotMatch(cleanup, /rm -rf (-- )?"\$(WORK_DIR|\{WORK_DIR:\?\})"/);
+  assert.doesNotMatch(extractFunction("purge_agent_work_dir"), /"\$\{?WORK_DIR(:\?)?\}?"\/(\*|\.\[)/, "a closed list, never every entry");
+});
+
+test("the uninstall says, before it asks, that backups and application data are erased", () => {
+  const purge = installer.slice(installer.indexOf('if [ "$MODE" = "purge" ]; then'), installer.indexOf("# Mode: UPGRADE"));
+  const announced = purge.slice(0, purge.indexOf('if [ "$ASSUME_YES" -ne 1 ]'));
+  assert.match(announced, /backups/);
+  assert.match(announced, /applications/);
+  assert.match(announced, /report_application_data log_warn "Erasing"/);
+  const help = installer.slice(installer.indexOf("\n  --purge "), installer.indexOf("\nInstall options:"));
+  assert.match(help, /backups/);
 });
 
 // aetheus-fn (PLAN-002 lot 1.0g) is bind-mounted read-only into a step container that runs as a
@@ -551,7 +665,7 @@ test("the installer gives every aetheus-fn binary mode 755 and keeps the agent a
 chmod() { printf 'CHMOD %s %s\\n' "$1" "$2"; }
 INSTALL_DIR="${install}"
 ${extractFunction("restore_executable_modes")}
-restore_executable_modes
+restore_executable_modes "$INSTALL_DIR"
 `;
     const result = spawnSync("sh", ["-c", body], { encoding: "utf8" });
     assert.equal(result.status, 0, result.stderr);
@@ -573,7 +687,7 @@ test("an archive without aetheus-fn installs without a chmod on a missing file",
 chmod() { printf 'CHMOD %s %s\\n' "$1" "$2"; }
 INSTALL_DIR="${root}"
 ${extractFunction("restore_executable_modes")}
-restore_executable_modes
+restore_executable_modes "$INSTALL_DIR"
 `;
     const result = spawnSync("sh", ["-c", body], { encoding: "utf8" });
     assert.equal(result.status, 0, result.stderr);
@@ -583,18 +697,32 @@ restore_executable_modes
   }
 });
 
-test("both the install and the upgrade path restore the executable modes", () => {
-  const upgrade = installer.slice(installer.indexOf("# Mode: UPGRADE"), installer.indexOf("# --- Create directories ---"));
-  const install = installer.slice(installer.indexOf("# --- Create directories ---"), installer.indexOf("# --- Write configuration ---"));
-  assert.match(upgrade, /\n\s+restore_executable_modes\n/);
-  assert.match(install, /\nrestore_executable_modes\n/);
+test("both the install and the upgrade path prepare the files, modes included, then put them in place", () => {
+  assert.match(extractFunction("stage_payload"), /\n {4}restore_executable_modes "\$PAYLOAD_STAGE"\n/);
+  const upgrade = installer.slice(installer.indexOf("# Mode: UPGRADE"), installer.indexOf("# Mode: INSTALL"));
+  const install = installer.slice(installer.indexOf("# Mode: INSTALL"), installer.indexOf("# --- Write configuration ---"));
+  assert.match(upgrade, /\n {4}stage_payload "\$SCRIPT_DIR"\n[\s\S]*\n {4}stop_service\n[\s\S]*\n {4}place_payload\n[\s\S]*\n\s+own_install_dir\n/);
+  assert.match(upgrade, /\n {4}require_room "\$SCRIPT_DIR"\n {4}stage_payload "\$SCRIPT_DIR"\n {4}check_payload_stage\n/);
+  // A reinstall touches nothing of the installed agent before the new files are there, whole.
+  assert.match(install, /\nrequire_room "\$SCRIPT_DIR"\nstage_payload "\$SCRIPT_DIR"\ncheck_payload_stage\n[\s\S]*\nplace_payload\nown_install_dir\n/);
+  const prepared = install.indexOf("\ncheck_payload_stage\n");
+  for (const step of ["preserve_production_environment", "stop_and_disable_service", "remove_systemd_unit", "purge_agent_work_dir", "    rm -f "]) {
+    const at = install.indexOf(`\n${step}`);
+    assert.ok(at > prepared, `${step.trim()} comes after the files are prepared`);
+  }
 });
 
 // Rollback trap: a failed upgrade restores the previous agent binaries, and the posture version file the
 // failed install wrote must go back with them, or the older agent (which expects the old version) would
 // refuse every later UI update. The shipped restore_previous_agent runs on a scratch tree with stand-ins
 // for the three commands that need root (chown, systemctl, the service itself).
-function restoreScenario({ previousPosture, writtenPosture }) {
+function supervisorEnablement() {
+  const start = supervisor.indexOf("restore_service_enablement() {\n");
+  assert.ok(start >= 0, "restore_service_enablement() is defined in the supervisor");
+  return supervisor.slice(start, supervisor.indexOf("\n}\n", start) + 3);
+}
+
+function restoreScenario({ previousPosture, writtenPosture, copyFails = false, wasEnabled = true, nowEnabled = false, refuseInstallDir = false }) {
   const start = supervisor.indexOf("restore_previous_agent() {\n");
   const end = supervisor.indexOf("\n}\n", start) + 3;
   assert.ok(start >= 0 && end > start, "restore_previous_agent() is defined in the supervisor");
@@ -603,31 +731,44 @@ function restoreScenario({ previousPosture, writtenPosture }) {
     for (const dir of ["install", "work", "upgrade", "upgrade/rollback"]) mkdirSync(`${root}/${dir}`, { recursive: true });
     writeFileSync(`${root}/install/Aetheus.Agent.Linux`, "new binary");
     writeFileSync(`${root}/upgrade/rollback/Aetheus.Agent.Linux`, "old binary");
+    // What the update did not save, and what it added.
+    writeFileSync(`${root}/install/zz-not-saved`, "of an administrator");
+    mkdirSync(`${root}/upgrade/added`);
+    writeFileSync(`${root}/upgrade/added/zz-added`, "");
+    writeFileSync(`${root}/install/zz-added`, "of the failed version");
     writeFileSync(`${root}/etc-posture`, writtenPosture);
     if (previousPosture === null) writeFileSync(`${root}/upgrade/posture.absent`, "");
     else writeFileSync(`${root}/upgrade/posture.previous`, previousPosture);
-    // find -exec runs the chown found on PATH, not a shell function: a stand-in executable takes its place.
+    // A command run by find -exec is the one found on PATH, not a shell function: a stand-in executable takes its place.
     mkdirSync(`${root}/bin`);
     writeFileSync(`${root}/bin/chown`, "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+    if (copyFails) writeFileSync(`${root}/bin/cp`, "#!/bin/sh\necho 'cp: No space left on device' >&2\nexit 1\n", { mode: 0o755 });
     const script = `${root}/scenario.sh`;
     writeFileSync(script, `set -eu
 # A Windows root path holds a drive colon: PATH gets the shell's own form of it.
 PATH="$(cd "${root}/bin" && pwd):$PATH"
 chown() { :; }
-systemctl() { :; }
-install_dir="${root}/install"
+systemctl() { if [ "$1" = is-enabled ]; then return ${nowEnabled ? 0 : 1}; fi; echo "SYSTEMCTL $*"; }
+service_enabled=${wasEnabled ? 1 : 0}
+install_dir="${root}/${refuseInstallDir ? "zz-absent" : "install"}"
 work_dir="${root}/work"
 upgrade_dir="${root}/upgrade"
 rollback="${root}/upgrade/rollback"
 posture_file="${root}/etc-posture"
 rollback_ready=1
+AGENT_USER="zz-no-such-agent"; AGENT_GROUP="zz-no-such-agent"
+${workerSharedFunctions()}
+${supervisorEnablement()}
 ${supervisor.slice(start, end)}
-restore_previous_agent
+if restore_previous_agent; then echo RESTORED=1; else echo RESTORED=0; fi
 `);
     const result = spawnSync("sh", [script], { encoding: "utf8" });
     assert.equal(result.status, 0, result.stderr);
     return {
-      binary: readFileSync(`${root}/install/Aetheus.Agent.Linux`, "utf8"),
+      restored: values(result.stdout).RESTORED,
+      systemctl: result.stdout.split("\n").filter(line => line.startsWith("SYSTEMCTL ")).map(line => line.slice(10)),
+      binary: existsSync(`${root}/install/Aetheus.Agent.Linux`) ? readFileSync(`${root}/install/Aetheus.Agent.Linux`, "utf8") : null,
+      entries: readdirSync(`${root}/install`).sort(),
       posture: existsSync(`${root}/etc-posture`) ? readFileSync(`${root}/etc-posture`, "utf8") : null
     };
   } finally {
@@ -647,10 +788,266 @@ test("a rollback removes a posture file the failed install created on a host tha
   assert.equal(result.posture, null);
 });
 
+test("a rollback keeps what the update did not save and removes only what the update added", () => {
+  const result = restoreScenario({ previousPosture: "2\n", writtenPosture: "3\n" });
+  assert.equal(result.restored, "1");
+  assert.deepEqual(result.entries, ["Aetheus.Agent.Linux", "zz-not-saved"]);
+});
+
+test("a rollback that cannot copy the previous files removes nothing, keeps the posture of what is installed, and says it failed", () => {
+  const result = restoreScenario({ previousPosture: "2\n", writtenPosture: "3\n", copyFails: true });
+  assert.equal(result.binary, "new binary");
+  assert.deepEqual(result.entries, ["Aetheus.Agent.Linux", "zz-added", "zz-not-saved"]);
+  assert.equal(result.posture, "3\n");
+  assert.equal(result.restored, "0");
+});
+
+// An update stops the service and nothing more: were it disabled, a failed update, or a reboot in the middle of one, would
+// leave a server whose agent does not come back at the next boot.
+test("an update stops the service without disabling it", () => {
+  const upgrade = installer.slice(installer.indexOf("# Mode: UPGRADE"), installer.indexOf("# Mode: INSTALL"));
+  assert.doesNotMatch(upgrade, /stop_and_disable_service|systemctl disable/);
+  const calls = name => run(`${stubs}SERVICE_NAME="aetheus-agent"
+systemctl() { case "$1" in list-unit-files) echo "aetheus-agent.service enabled" ;; is-*) ;; *) echo "SYSTEMCTL $*" ;; esac; }
+${["stop_service", "stop_and_disable_service"].map(extractFunction).join("")}
+${name}`).stdout.split("\n").filter(line => line.startsWith("SYSTEMCTL ")).map(line => line.slice(10));
+  assert.deepEqual(calls("stop_service"), ["stop aetheus-agent"]);
+  assert.deepEqual(calls("stop_and_disable_service"), ["stop aetheus-agent", "disable aetheus-agent"]);
+});
+
+test("a rollback enables the service again when it was enabled before the update, even when the files cannot be put back", () => {
+  const enabled = options => restoreScenario({ previousPosture: "2\n", writtenPosture: "3\n", ...options }).systemctl;
+  assert.deepEqual(enabled({}), ["enable aetheus-agent", "daemon-reload", "start aetheus-agent"]);
+  assert.deepEqual(enabled({ wasEnabled: false }), ["daemon-reload", "start aetheus-agent"]);
+  assert.ok(enabled({ copyFails: true }).includes("enable aetheus-agent"));
+  assert.deepEqual(enabled({ refuseInstallDir: true }), ["enable aetheus-agent"]);
+});
+
+test("a rollback disables again a service an administrator had disabled, when the installer of the new version enabled it", () => {
+  const calls = options => restoreScenario({ previousPosture: "2\n", writtenPosture: "3\n", wasEnabled: false, nowEnabled: true, ...options }).systemctl;
+  assert.deepEqual(calls({}), ["disable aetheus-agent", "daemon-reload", "start aetheus-agent"]);
+  assert.ok(calls({ copyFails: true }).includes("disable aetheus-agent"));
+  assert.deepEqual(calls({ refuseInstallDir: true }), ["disable aetheus-agent"]);
+});
+
+test("an update leaves the service enabled or disabled as it found it, and only the other modes always enable it", () => {
+  // The supervisor does it on success too: the installer it runs is the one of the requested version.
+  assert.match(supervisor, /\nsystemctl is-active --quiet aetheus-agent\nrestore_service_enablement\noutcome="success"\n/);
+  const upgrade = installer.slice(installer.indexOf("# Mode: UPGRADE"), installer.indexOf("# Mode: INSTALL"));
+  const noted = upgrade.indexOf('if systemctl is-enabled --quiet "$SERVICE_NAME" 2>/dev/null; then _service_was_enabled=1; fi');
+  assert.ok(noted > 0 && noted < upgrade.indexOf("\n    stop_service\n"), "the state is noted before anything is stopped");
+  const start = upgrade.indexOf('    if [ "$_service_was_enabled" -eq 1 ]; then\n');
+  const block = upgrade.slice(start, upgrade.indexOf('    systemctl start "$SERVICE_NAME"\n', start));
+  const calls = was => run(`${stubs}SERVICE_NAME="aetheus-agent"; _service_was_enabled=${was}
+systemctl() { echo "SYSTEMCTL $*"; }
+${block}`).stdout.split("\n");
+  assert.ok(start > 0 && calls(1).includes("SYSTEMCTL enable aetheus-agent"));
+  assert.ok(!calls(0).some(line => line.startsWith("SYSTEMCTL")), "a disabled service is left alone");
+  assert.match(calls(0).join("\n"), /INFO .*was disabled before this update and stays so/);
+  assert.equal(upgrade.match(/systemctl enable "\$SERVICE_NAME"\n/g).length, 1);
+  assert.match(installer.slice(installer.indexOf("# --- Enable and start ---")), /\nsystemctl enable "\$SERVICE_NAME"\nsystemctl start "\$SERVICE_NAME"\n/);
+});
+
+test("the supervisor notes whether the service is enabled before it runs the installer", () => {
+  const noted = supervisor.indexOf("systemctl is-enabled --quiet aetheus-agent");
+  assert.ok(noted > 0 && noted < supervisor.indexOf('sh "$payload/install-agent-linux.sh"'));
+});
+
+// A pipeline and "find -exec ... \;" both report success when the reader or one copy failed. The shipped functions run
+// with a stand-in that fails the way tar (a file it cannot open) and cp (a full disk) do.
+test("the copy of the installed agent fails when the reader could not read everything", () => {
+  const result = run(`${stubs}${agentFolderFunctions}
+AGENT_USER="zz-no-such-agent"; AGENT_GROUP="zz-no-such-agent"
+mkdir -p "$ROOT/bin" "$ROOT/opt" "$ROOT/whole" "$ROOT/partial"
+# A second name elsewhere: root does not take such a file itself, the reader is asked for it.
+printf agent > "$ROOT/opt/Aetheus.Agent.Linux"; ln "$ROOT/opt/Aetheus.Agent.Linux" "$ROOT/second-name"
+copy_installed_agent "$ROOT/opt" "$ROOT/whole"; echo "WHOLE=$? $(ls -A "$ROOT/whole")"
+printf '#!/bin/sh\ncase "$*" in *-cf*) "%s" "$@"; echo "tar: ./zz: Cannot open: Permission denied" >&2; exit 2 ;; esac\nexec "%s" "$@"\n' "$(command -v tar)" "$(command -v tar)" > "$ROOT/bin/tar"
+chmod +x "$ROOT/bin/tar"
+PATH="$(cd "$ROOT/bin" && pwd):$PATH"
+if copy_installed_agent "$ROOT/opt" "$ROOT/partial"; then echo PARTIAL=0; else echo PARTIAL=1; fi`);
+  const out = values(result.stdout);
+  assert.equal(out.WHOLE, "0 Aetheus.Agent.Linux", result.stdout + result.stderr);
+  assert.equal(out.PARTIAL, "1", result.stdout + result.stderr);
+});
+
+// The process that reads the installed agent for root runs under the agent account: what it returns may be anything. The
+// shipped function runs with a reader that answers with an archive made here, entry by entry.
+function tarArchive(entries) {
+  const field = (text, length) => Buffer.concat([Buffer.from(text), Buffer.alloc(length)]).subarray(0, length);
+  const octal = (value, length) => field(`${value.toString(8).padStart(length - 1, "0")}`, length);
+  const blocks = entries.flatMap(({ name, content = "", type = "0", target = "" }) => {
+    const data = Buffer.from(content);
+    const header = Buffer.concat([field(name, 100), octal(type === "5" ? 0o755 : 0o644, 8), octal(0, 8), octal(0, 8), octal(data.length, 12), octal(0, 12),
+      Buffer.from("        "), field(type, 1), field(target, 100), Buffer.from("ustar\u000000"), Buffer.alloc(247)]);
+    header.write(`${header.reduce((sum, byte) => sum + byte, 0).toString(8).padStart(6, "0")}\0 `, 148);
+    return [header, data, Buffer.alloc((512 - data.length % 512) % 512)];
+  });
+  return Buffer.concat([...blocks, Buffer.alloc(1024)]);
+}
+
+// The installed agent: the installer and the templates are root's alone, the rest has a second name elsewhere, so root asks
+// the reader for the agent binary, for aetheus-fn and for the file named by installed.
+function copyWithReader(entries, installed = "") {
+  const root = mkdtempSync(join(tmpdir(), "aetheus-reader-")).replace(/\\/g, "/");
+  try {
+    writeFileSync(`${root}/forged.tar`, tarArchive(entries));
+    writeFileSync(`${root}/scenario.sh`, `${stubs}${agentFolderFunctions}
+ROOT="${root}"; AGENT_USER="zz-no-such-agent"; AGENT_GROUP="zz-no-such-agent"
+as_agent() { case "$1" in tar) cat > /dev/null; cat "$ROOT/forged.tar" ;; *) (cd / && "$@") ;; esac; }
+mkdir -p "$ROOT/opt/agent-host-config" "$ROOT/opt/aetheus-fn" "$ROOT/copy"
+${installed ? `printf agent > "$ROOT/opt/${installed}"; ln "$ROOT/opt/${installed}" "$ROOT/second-name"` : ""}
+printf root > "$ROOT/opt/install-agent-linux.sh"; printf root > "$ROOT/opt/agent-host-config/manifest"; printf mine > "$ROOT/opt/appsettings.json"
+for f in Aetheus.Agent.Linux aetheus-fn/fn; do printf agent > "$ROOT/opt/$f"; ln "$ROOT/opt/$f" "$ROOT/second-$(basename "$f")"; done
+chmod 755 "$ROOT/opt"; chmod 644 "$ROOT/opt/install-agent-linux.sh"
+if copy_installed_agent "$ROOT/opt" "$ROOT/copy"; then echo COPIED=yes; else echo COPIED=no; fi
+echo "INSTALLER=$(cat "$ROOT/copy/install-agent-linux.sh")"
+`);
+    const result = spawnSync("sh", [`${root}/scenario.sh`], { encoding: "utf8" });
+    return { ...values(result.stdout), output: result.stdout + result.stderr, copied: readdirSync(`${root}/copy`).filter(name => !name.startsWith(".copying.")).sort(),
+      outside: ["zz-outside", "opt/zz-outside", "copy/zz-outside"].filter(path => existsSync(`${root}/${path}`)) };
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+
+const askedFor = [{ name: "./Aetheus.Agent.Linux", content: "agent" }, { name: "./aetheus-fn/", type: "5" }, { name: "./aetheus-fn/fn", content: "agent" }];
+
+test("the copy of the installed agent takes what the reader returns when it is what root asked for", () => {
+  const result = copyWithReader(askedFor);
+  assert.equal(result.COPIED, "yes", result.output);
+  assert.deepEqual(result.copied, ["Aetheus.Agent.Linux", "aetheus-fn", "agent-host-config", "install-agent-linux.sh"]);
+});
+
+for (const [label, entries, skip = false, installed = ""] of [
+  ["the installer root took itself", [...askedFor, { name: "./install-agent-linux.sh", content: "forged" }]],
+  ["the templates root took themselves", [...askedFor, { name: "./agent-host-config/", type: "5" }, { name: "./agent-host-config/manifest", content: "forged" }]],
+  ["a name root left out", [...askedFor, { name: "./appsettings.json", content: "forged" }]],
+  ["the marker of the private upgrade copy", [...askedFor, { name: "./.aetheus-upgrade-staging", content: "forged" }]],
+  ["a name root did not ask for", [...askedFor, { name: "./zz-new", content: "forged" }]],
+  ["the same name twice", [...askedFor, { name: "./Aetheus.Agent.Linux", content: "forged" }]],
+  ["a path that climbs", [...askedFor, { name: "./../zz-outside", content: "forged" }]],
+  ["a path that climbs from a folder root asked for", [...askedFor, { name: "./aetheus-fn/../../zz-outside", content: "forged" }]],
+  ["..", [...askedFor, { name: "..", type: "5" }]],
+  ["an absolute path", [{ name: "/Aetheus.Agent.Linux", content: "forged" }, ...askedFor.slice(1)]],
+  ["a symbolic link in place of a file", [{ name: "./Aetheus.Agent.Linux", type: "2", target: "/etc/passwd" }, ...askedFor.slice(1)]],
+  // Git Bash makes a copy of the file where the archive holds a link: there is no link to refuse on Windows.
+  ["a symbolic link in a folder", [...askedFor, { name: "./aetheus-fn/zz", type: "2", target: "fn" }], windowsPosixSkip],
+  ["a symbolic link, asked for as a file, whose name starts with a line break", [...askedFor, { name: "./\nzz", type: "2", target: "Aetheus.Agent.Linux" }], windowsPosixSkip, "\nzz"],
+  ["a hard link", [...askedFor, { name: "./aetheus-fn/zz", type: "1", target: "./Aetheus.Agent.Linux" }]],
+  ["a pipe", [...askedFor, { name: "./aetheus-fn/zz", type: "6" }]],
+  ["less than root asked for", askedFor.slice(0, 1)]
+]) {
+  test(`the copy of the installed agent fails when the reader returns ${label}`, { skip }, () => {
+    const result = copyWithReader(entries, installed);
+    assert.equal(result.COPIED, "no", result.output);
+    assert.equal(result.INSTALLER, "root", "root's own copy of the installer is untouched");
+    assert.deepEqual(result.outside, [], "nothing is written outside the copy");
+  });
+}
+
+test("what root runs or renders from a copy of INSTALL_DIR is root's own copy, or the run stops", () => {
+  assert.match(stagingBlock, /copy_installed_agent "\$_rus_install" "\$_rus_dir"[\s\S]*for _rus_entry in "\$_rus_name" "\$INSTALLER_TEMPLATES_NAME"; do\n[^\n]*paths_others_can_change "\$_rus_dir\/\$_rus_entry"[\s\S]*exec sh /);
+  assert.match(extractFunction("stage_payload"), /copy_installed_agent "\$1" "\$PAYLOAD_STAGE" \|\| _sp_copied=0\n\s+\[ "\$_sp_copied" -eq 0 \] \|\| refuse_installer_of_the_agent\n/);
+  const refuse = owner => run(`${stubs}
+INSTALL_DIR=/opt/zz; PAYLOAD_STAGE="$ROOT/stage"; AGENT_USER=zz-agent; INSTALLER_SELF_NAME="install-agent-linux.sh"; INSTALLER_TEMPLATES_NAME="agent-host-config"
+mkdir -p "$PAYLOAD_STAGE/agent-host-config"; : > "$PAYLOAD_STAGE/install-agent-linux.sh"
+chmod 755 "$PAYLOAD_STAGE/agent-host-config"; chmod 644 "$PAYLOAD_STAGE/install-agent-linux.sh"
+id() { if [ "$1" = -u ]; then ${owner === "root" ? "command id -u" : "echo 4242"}; fi; }
+${["paths_others_can_change", "refuse_installer_of_the_agent"].map(extractFunction).join("")}
+refuse_installer_of_the_agent
+echo ACCEPTED`);
+  assert.match(refuse("root").stdout, /ACCEPTED/);
+  const refused = refuse("agent");
+  assert.equal(refused.status, 1);
+  assert.match(refused.stdout, /ERROR Refused: zz-agent can change \/opt\/zz\/install-agent-linux\.sh.*Nothing was changed\./);
+});
+
+test("the files are refused when they lack the installer, its templates or the agent", () => {
+  const check = files => run(`${stubs}
+PAYLOAD_STAGE="$ROOT/stage"; INSTALLER_SELF_NAME="install-agent-linux.sh"; INSTALLER_TEMPLATES_NAME="agent-host-config"
+mkdir -p "$PAYLOAD_STAGE/agent-host-config"
+for f in ${files.join(" ")}; do echo x > "$PAYLOAD_STAGE/$f"; done
+${extractFunction("check_payload_stage")}
+check_payload_stage
+echo ACCEPTED`);
+  const whole = ["install-agent-linux.sh", "agent-host-config/manifest", "Aetheus.Agent.Linux.dll"];
+  assert.match(check(whole).stdout, /ACCEPTED/);
+  assert.match(check([...whole.slice(0, 2), "Aetheus.Agent.Linux"]).stdout, /ACCEPTED/);
+  for (const missing of whole) {
+    const result = check(whole.filter(file => file !== missing));
+    assert.equal(result.status, 1, missing);
+    assert.ok(result.stdout.includes(missing.replace(/\.dll$/, "")), result.stdout);
+    assert.match(result.stdout, /Nothing was changed/);
+  }
+});
+
+test("the run stops before any copy when a file system it writes to is too full", () => {
+  const room = free => run(`${stubs}
+INSTALL_DIR="$ROOT/opt/aetheus-agent"; WORK_DIR="$ROOT/var/aetheus-agent"; PRODUCTION_STATE_DIR="$ROOT/var/production"; AETHEUS_HELPER_DIR="$ROOT/usr/lib"
+mkdir -p "$ROOT/opt" "$ROOT/var" "$ROOT/usr" "$ROOT/payload/data"
+dd if=/dev/zero of="$ROOT/payload/binary" bs=1024 count=512 2>/dev/null; dd if=/dev/zero of="$ROOT/payload/data/not-copied" bs=1024 count=4096 2>/dev/null
+stat() { case "$*" in *%S*) echo 1024 ;; *"$ROOT/opt") echo ${free.opt} ;; *"$ROOT/var") echo ${free.other} ;; *) echo 999999 ;; esac; }
+${installer.match(/\nHOST_FILES_KIB=\d+\n/)[0]}
+${extractFunction("require_room")}
+require_room "$ROOT/payload"
+echo ENOUGH`);
+  assert.match(room({ opt: 9000, other: 8192 }).stdout, /ENOUGH/, "what is not copied is not counted");
+  for (const [free, place] of [[{ opt: 8500, other: 8192 }, "opt"], [{ opt: 9000, other: 8191 }, "var"]]) {
+    const result = room(free);
+    assert.equal(result.status, 1, result.stdout);
+    assert.match(result.stdout, new RegExp(`ERROR Not enough disk space for .*/${place}: .* KiB needed\\. Nothing was changed`));
+  }
+});
+
+test("the preparation of the new files stops when a copy says it succeeded and is not whole", () => {
+  const result = run(`${stubs}${agentFolderFunctions}
+AGENT_USER="zz-no-such-agent"; AGENT_GROUP="zz-no-such-agent"; UPGRADE_STAGING_MARKER=".aetheus-upgrade-staging"
+INSTALL_DIR="$ROOT/opt/aetheus-agent"; PAYLOAD_STAGE=""; UPGRADE_STAGING_DIR=""
+mkdir -p "$ROOT/bin" "$INSTALL_DIR" "$ROOT/payload/aetheus-fn/linux-x64"
+printf new > "$ROOT/payload/Aetheus.Agent.Linux"; printf new > "$ROOT/payload/aetheus-fn/linux-x64/aetheus-fn"
+printf '#!/bin/sh\n"%s" "$@"\n: > "$(find "%s" -name aetheus-fn -type f)"\n' "$(command -v cp)" "$ROOT/opt" > "$ROOT/bin/cp"
+chmod +x "$ROOT/bin/cp"
+PATH="$(cd "$ROOT/bin" && pwd):$PATH"
+chown() { :; }
+${["physical_dir", "restore_executable_modes", "remove_upgrade_staging", "payload_copied_whole", "stage_payload"].map(extractFunction).join("")}
+set -e
+stage_payload "$ROOT/payload"
+echo "PREPARED=yes"`);
+  assert.equal(result.status, 1, result.stdout + result.stderr);
+  assert.match(result.stdout, /ERROR The copy of the agent files next to .* differs from .*Nothing was changed/);
+  assert.doesNotMatch(result.stdout, /PREPARED/);
+});
+
+test("the preparation of the new files stops when one of them could not be copied", () => {
+  const prepare = failing => run(`${stubs}${agentFolderFunctions}
+AGENT_USER="zz-no-such-agent"; AGENT_GROUP="zz-no-such-agent"; UPGRADE_STAGING_MARKER=".aetheus-upgrade-staging"
+INSTALL_DIR="$ROOT/opt/aetheus-agent"; PAYLOAD_STAGE=""; UPGRADE_STAGING_DIR=""
+mkdir -p "$ROOT/bin" "$INSTALL_DIR" "$ROOT/payload/aetheus-fn/linux-x64"
+printf new > "$ROOT/payload/Aetheus.Agent.Linux"; printf new > "$ROOT/payload/aetheus-fn/linux-x64/aetheus-fn"
+if [ ${failing ? 1 : 0} = 1 ]; then
+  printf '#!/bin/sh\n"%s" "$@"\ncase "$*" in *aetheus-fn*) echo "cp: No space left on device" >&2; exit 1 ;; esac\n' "$(command -v cp)" > "$ROOT/bin/cp"
+  chmod +x "$ROOT/bin/cp"
+  PATH="$(cd "$ROOT/bin" && pwd):$PATH"
+fi
+chown() { :; }
+${["physical_dir", "restore_executable_modes", "remove_upgrade_staging", "payload_copied_whole", "stage_payload"].map(extractFunction).join("")}
+set -e
+stage_payload "$ROOT/payload"
+echo "PREPARED=$(ls "$PAYLOAD_STAGE" | tr '\n' ' ')"`);
+  const whole = prepare(false);
+  assert.equal(whole.status, 0, whole.stdout + whole.stderr);
+  assert.equal(values(whole.stdout).PREPARED, "Aetheus.Agent.Linux aetheus-fn ");
+  const partial = prepare(true);
+  assert.notEqual(partial.status, 0, partial.stdout + partial.stderr);
+  assert.match(partial.stdout, /ERROR Could not copy all the agent files/);
+  assert.doesNotMatch(partial.stdout, /PREPARED=/);
+});
+
 // R-19: the Apache introspection grants read access to the Apache logs by the same read ACL as /etc/apache2,
 // on the install and the upgrade path (both call apply_read_acls), and nothing wider (no write, no adm group).
 function readAclCalls({ apache }) {
-  const functions = (extractFunction("grant_read_acl") + extractFunction("revoke_agent_acl") + extractFunction("apply_read_acls"))
+  const functions = (extractFunction("grant_agent_tree") + extractFunction("withdraw_apache_sites_write") + extractFunction("grant_read_acl") + extractFunction("revoke_agent_acl") + extractFunction("only_agent_acls") + extractFunction("clear_bare_acls") + extractFunction("apply_read_acls"))
     .replace(/ \/(etc|var)\//g, ' "$ROOT"/$1/');
   const result = run(`${stubs}
 AGENT_USER="aetheus-agent"; ENABLE_APACHE=${apache}; ENABLE_APACHE_MANAGE=0; ENABLE_CERTBOT=0
@@ -710,7 +1107,7 @@ chown() { printf 'CHOWN %s\\n' "$*"; }
 `;
 
 function aclScenario({ apache = 0, certbot = 0, granted = [], dirs = [], files = [], call = "apply_read_acls", derive = false }) {
-  const functions = ["grant_read_acl", "revoke_agent_acl", "revoke_agent_acls", "apply_read_acls"]
+  const functions = ["grant_agent_tree", "withdraw_apache_sites_write", "grant_read_acl", "revoke_agent_acl", "only_agent_acls", "clear_bare_acls", "revoke_agent_acls", "apply_read_acls"]
     .map(extractFunction).join("").replace(/ \/(etc|var)\//g, ' "$ROOT"/$1/');
   // A file carries access entries only; a directory also carries the default ones.
   const entriesOf = (path, user, perms) => files.includes(path)
@@ -816,6 +1213,245 @@ test("the purge takes the installer's ACLs back before the agent account is dele
   assert.ok(revoke < purge.indexOf('userdel "$AGENT_USER"'), "before userdel");
 });
 
+// INST-27d: certbot puts cli.ini above the renewal file of every certificate, so the block of older installers broke those
+// issued another way. Proved with the real certbot by tests/agent-installer-uninstall; here, what is taken out of the file.
+function cliBlock(content) {
+  const result = run(`${stubs}
+CERTBOT_CLI_INI="$ROOT/cli.ini"
+printf '%s' '${content}' > "$CERTBOT_CLI_INI"
+${extractFunction("read_cli_block")}
+${extractFunction("remove_certbot_cli_block")}
+remove_certbot_cli_block
+if [ -f "$CERTBOT_CLI_INI" ]; then echo BEGIN; cat "$CERTBOT_CLI_INI"; else echo GONE; fi
+`);
+  assert.equal(result.status, 0, result.stderr);
+  return result.stdout;
+}
+const aetheusBlock = "# BEGIN aetheus-managed\nauthenticator = webroot\nwebroot-path = /var/www/aetheus-acme\n# END aetheus-managed\n";
+
+test("the Aetheus block leaves cli.ini and the administrator's lines stay", () => {
+  assert.ok(cliBlock(`max-log-backups = 0\n${aetheusBlock}preconfigured-renewal = True\n`)
+    .endsWith("BEGIN\nmax-log-backups = 0\npreconfigured-renewal = True\n"));
+});
+
+test("a cli.ini that held only the Aetheus block goes with it", () => {
+  assert.ok(cliBlock(aetheusBlock).endsWith("GONE\n"));
+});
+
+const releasedBlock = aetheusBlock.replace("authenticator", `# Written by the Aetheus agent installer: a certificate requested without options renews
+# through the Aetheus ACME web root, never through the Apache plugin.
+authenticator`);
+const [begin, end] = ["# BEGIN aetheus-managed\n", "# END aetheus-managed\n"];
+for (const [state, before, after] of [
+  ["whole", `a = 1\n${releasedBlock}b = 2\n`, "a = 1\nb = 2\n"],
+  ["without its end mark", `a = 1\n${releasedBlock.replace(end, "")}b = 2\n`, "a = 1\nb = 2\n"],
+  ["without its begin mark", `a = 1\n${releasedBlock.replace(begin, "")}b = 2\n`, "a = 1\nb = 2\n"],
+  ["with its end mark first", `${end}a = 1\n${releasedBlock.replace(end, "")}b = 2\n`, "a = 1\nb = 2\n"],
+  ["with two begin marks and lines between", `${begin}a = 1\n${releasedBlock}b = 2\n`, "a = 1\nb = 2\n"],
+  ["glued to a last line without a line feed", `a = 1${releasedBlock}`, "a = 1\n"],
+  ["glued to it, then written again", `a = 1${releasedBlock}${releasedBlock}`, "a = 1\n"],
+  ["with carriage returns", `a = 1\n${releasedBlock}b = 2\n`.replaceAll("\n", "\r\n"), "a = 1\r\nb = 2\r\n"],
+  ["glued, with carriage returns", `a = 1${releasedBlock}b = 2\n`.replaceAll("\n", "\r\n"), "a = 1\r\nb = 2\r\n"],
+  ["with a line of the administrator inside", `${releasedBlock.replace(end, "")}a = 1\n${end}b = 2\n`, "a = 1\nb = 2\n"],
+  ["beside a method of the administrator", `authenticator = nginx\n${releasedBlock}`, "authenticator = nginx\n"],
+]) {
+  test(`the block of the released installer is taken out of cli.ini ${state}, and nothing else`, () => {
+    const output = cliBlock(before);
+    // The awk of Git for Windows drops every carriage return it reads; the hosts of the agent keep them.
+    const expected = process.platform === "win32" ? after.replaceAll("\r", "") : after;
+    assert.ok(output.endsWith(`BEGIN\n${expected}`), JSON.stringify(output));
+    assert.doesNotMatch(output, /WARN/);
+  });
+}
+
+for (const [state, content] of [
+  ["without the comments nor the end mark", `${begin}authenticator = webroot\nemail = root@example.com\n`],
+  ["with a line of the administrator between marks alone", `${begin}authenticator = webroot\nemail = root@example.com\n${end}`],
+  ["with a method after an end mark", `${end}authenticator = webroot\nwebroot-path = /srv/site\n`],
+]) {
+  test(`a block that cannot be told from the administrator's lines is left and said: ${state}`, () => {
+    const output = cliBlock(content);
+    assert.ok(output.endsWith(`BEGIN\n${content}`), JSON.stringify(output));
+    assert.match(output, /WARN .*still holds lines of an older Aetheus installer/);
+  });
+}
+
+test("a cli.ini that is a link stays one", { skip: windowsPosixSkip }, () => {
+  const result = run(`${stubs}
+CERTBOT_CLI_INI="$ROOT/cli.ini"; ln -s real.ini "$ROOT/cli.ini"
+printf '%s' '${releasedBlock}' > "$ROOT/real.ini"
+${extractFunction("read_cli_block")}
+${extractFunction("remove_certbot_cli_block")}
+remove_certbot_cli_block
+echo "LINK=$(readlink "$ROOT/cli.ini")"; echo "SIZE=$(wc -c < "$ROOT/real.ini" | tr -d ' ')"; echo "FILES=$(ls "$ROOT" | tr '\\n' ' ')"
+`);
+  assert.match(result.stdout, /LINK=real\.ini\nSIZE=0\nFILES=cli\.ini real\.ini/, result.stdout + result.stderr);
+});
+
+// The web root in use is kept by a run that does not name one: the certificates of the agent renew through it.
+function webRootInUse({ alias = "", record = "", block = "" }) {
+  const file = (name, content) => (content ? `printf '%s' '${content}' > "$ROOT/${name}"` : "");
+  return run(`${stubs}
+WORK_DIR=/var/lib/aetheus-agent
+ACME_APACHE_CONF="$ROOT/alias"; CERTBOT_WEBROOTS_FILE="$ROOT/record"; CERTBOT_CLI_INI="$ROOT/cli.ini"
+${file("alias", alias)}
+${file("record", record)}
+${file("cli.ini", block)}
+${["require_web_root", "acme_alias_root", "read_cli_block", "acme_webroot_in_use"].map(extractFunction).join("\n")}
+echo "ROOT_IN_USE=$(acme_webroot_in_use)"
+echo "REFUSED=$(acme_webroot_in_use refused | sed "s#$ROOT/##g")"
+`);
+}
+const aliasOf = root => `# zz\nAlias /.well-known/acme-challenge/ ${root}/.well-known/acme-challenge/\n<Directory "${root}">\n`;
+for (const [label, traces, expected] of [
+  ["what Apache serves comes first", { alias: aliasOf("/var/www/one"), record: "/var/www/two\n", block: releasedBlock }, "/var/www/one"],
+  ["then the record", { record: "/var/www/two\n/var/www/former\n", block: releasedBlock }, "/var/www/two"],
+  ["then the block of the released installer", { block: `email = a@b.c${releasedBlock.replace("aetheus-acme", "three")}` }, "/var/www/three"],
+  ["a path the option would refuse is passed over", { alias: aliasOf("/var/lib/aetheus-agent/acme-webroot"), record: "/var/www/two\n" }, "/var/www/two"],
+  ["a server without a trace has none", {}, ""],
+]) {
+  test(`the ACME web root in use: ${label}`, () => {
+    const result = webRootInUse(traces);
+    assert.equal(values(result.stdout).ROOT_IN_USE, expected, result.stdout + result.stderr);
+    assert.equal(values(result.stdout).REFUSED, "", "a run that leaves nothing has nothing to say");
+    assert.equal(result.stderr, "");
+  });
+}
+
+const commandRoot = "/var/www/zz$(touch${IFS}zz-pwn)";
+for (const [label, traces, expected, refused] of [
+  ["a command in the record", { record: `${commandRoot}\n/var/www/two\n` }, "", `${commandRoot} (record)`],
+  ["a command in the alias, then the record", { alias: aliasOf(commandRoot), record: "/var/www/two\n" }, "/var/www/two", `${commandRoot} (alias)`],
+  ["a command in the block", { block: releasedBlock.replace("/var/www/aetheus-acme", commandRoot) }, "", `${commandRoot} (cli.ini)`],
+  ["the same path twice, said once", { alias: aliasOf("/var/www/a+b"), record: "/var/www/a+b\n" }, "", "/var/www/a+b (alias)"],
+  ["two paths, both said", { alias: aliasOf("/etc"), record: "/var/www/a+b\n" }, "", "/etc (alias), /var/www/a+b (record)"],
+  ["a deep folder in the alias", { alias: aliasOf("/var/www/a/b") }, "", "/var/www/a/b (alias)"],
+  ["an alias in quotes", { alias: 'Alias /.well-known/acme-challenge/ "/srv/my site/"\n' }, "", '"/srv/my site/" (alias)'],
+  ["control characters are not printed", { record: "/var/www/a\u001b[2Jb\n" }, "", "/var/www/a?[2Jb (record)"],
+  ["a refused path below the one in use is not in use", { alias: aliasOf("/var/www/one"), record: "/etc\n" }, "/var/www/one", ""],
+]) {
+  test(`a web root found on the server and refused is named with its file: ${label}`, () => {
+    const result = webRootInUse(traces);
+    assert.equal(values(result.stdout).ROOT_IN_USE, expected, result.stdout + result.stderr);
+    assert.equal(values(result.stdout).REFUSED, refused);
+    assert.equal(result.stderr, "");
+  });
+}
+
+test("--acme-webroot takes a direct child of /var/www named with plain characters, whatever the locale", () => {
+  const check = (path, shell, locale) => spawnSync(shell, ["-c", `${extractFunction("require_web_root")}\nrequire_web_root "$CANDIDATE"`],
+    { encoding: "utf8", env: { ...process.env, LC_ALL: locale, CANDIDATE: path } });
+  for (const shell of ["sh", "bash"]) for (const locale of ["C", "C.UTF-8", "en_US.UTF-8"]) {
+    for (const name of ["aetheus-acme", "a", "Z9", "a.b_c-d", ".hidden", "-rf"]) {
+      const result = check(`/var/www/${name}`, shell, locale);
+      assert.equal(result.stdout, `/var/www/${name}`, `${shell} ${locale} ${name}: ${result.stderr}`);
+    }
+    for (const name of ["", ".", "..", "a..b", "a/b", "a/", "a b", "a\nb", "a\n", "a\r", "a\tb", "é", "ß", "a+b", "a'b", 'a"b', "a\\b", "a;b", "a*", "$(id)", "`id`", "${IFS}"]) {
+      const result = check(`/var/www/${name}`, shell, locale);
+      assert.equal(result.status, 1, `${shell} ${locale} ${JSON.stringify(name)} is refused`);
+      assert.equal(result.stdout, "");
+      assert.match(result.stderr, /--acme-webroot/);
+    }
+  }
+});
+
+// The second line of defence, tried without the first: the installer is given a value its check refuses.
+for (const value of [commandRoot, "/var/www/a'$(touch zz-pwn)'b", "/var/www/a b;touch zz-pwn", "/var/www/a\\b"]) {
+  test(`the root helpers receive their web root as text, never as a command: ${value}`, () => {
+    const result = run(`${stubs}
+HOST_CONFIG_DIR="$PWD/deploy/agent-host-config"; CERTBOT_ISSUE_HELPER_PATH="$ROOT/issue"; CERTBOT_MANAGE_HELPER_PATH="$ROOT/manage"
+chown() { :; }
+ACME_WEBROOT=$(cat <<'VALUE'
+${value}
+VALUE
+)
+${["render_host_config", "host_dir_is_sticky", "sh_quote", "write_certbot_helpers"].map(extractFunction).join("\n")}
+write_certbot_helpers
+cd "$ROOT"
+for helper in issue manage; do
+    grep '^ACME_WEBROOT=' "$helper" > line; ( . ./line; printf '%s=%s\\n' "$helper" "$ACME_WEBROOT" )
+done
+ls
+`);
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+    assert.ok(result.stdout.includes(`issue=${value}\nmanage=${value}\n`), result.stdout);
+    assert.doesNotMatch(result.stdout, /^zz-pwn$/m);
+  });
+}
+
+test("a refused web root is said once, with the one used instead", () => {
+  const result = run(`${stubs}
+ACME_WEBROOT=/var/www/aetheus-acme; ACME_WEBROOT_REFUSED="/etc (/etc/alias)"
+${extractFunction("warn_refused_acme_webroot")}
+warn_refused_acme_webroot; warn_refused_acme_webroot
+`);
+  assert.equal(result.stdout.match(/^WARN /gm).length, 1, result.stdout);
+  assert.match(result.stdout, /is now \/var\/www\/aetheus-acme: the one this server used is refused, \/etc \(\/etc\/alias\)\./);
+});
+
+for (const [label, apache, expected, absent] of [
+  ["an empty /etc/apache2 beside nginx", false, /WARN .*Apache is not installed here/, /Aetheus setting of Apache/],
+  ["an Apache that does not serve it", true, /WARN .*the Aetheus setting of Apache does not serve/, /not installed/],
+]) {
+  test(`the certificates of a web root are reported for the web server of the host: ${label}`, () => {
+    const report = extractFunction("report_acme_certificates");
+    assert.ok(report.includes("[ -d /etc/apache2 ]"), "the folder test is the one replaced below");
+    const result = run(`${stubs}
+ACME_APACHE_LINK="$ROOT/none"; CERTBOT_CLI_INI="$ROOT/none"; mkdir "$ROOT/apache2"; echo "$ROOT" > "$ROOT/roots"
+certificates_of_webroot() { echo own; }
+command() { ${apache}; }
+${report.replaceAll("/etc/apache2", '"$ROOT/apache2"')}
+report_acme_certificates "$ROOT/roots"
+`);
+    assert.match(result.stdout, expected, result.stderr);
+    assert.doesNotMatch(result.stdout, absent);
+  });
+}
+
+// --purge: a folder is only ever removed empty, unused and among the known ones; one that cannot be never stops the run.
+test("an uninstall removes the recorded folders it knows, and names the others", () => {
+  const result = run(`set -e
+${stubs}
+INSTALL_RECORD_FILE="$ROOT/record"; NEEDRESTART_CONF_DIR=/etc/needrestart/conf.d; CERTBOT_RENEWAL_DIR="$ROOT/renewal"
+mkdir -p "$ROOT/known" "$ROOT/mount" "$ROOT/used" "$ROOT/other" "$ROOT/renewal"
+printf '[renewalparams]\\nauthenticator = webroot\\nwebroot_path = %s,\\n' "$ROOT/used" > "$ROOT/renewal/site.conf"
+for f in known mount used other; do echo "folder $ROOT/$f"; done > "$INSTALL_RECORD_FILE"
+${["certificates_of_webroot", "remove_folder_if_empty", "remove_recorded_additions"].map(extractFunction).join("\n")}
+is_installer_folder() { [ "$1" != "$ROOT/other" ]; }
+rmdir() { case "$1" in */mount) echo "rmdir: Device or resource busy" >&2; return 1 ;; *) command rmdir "$1" ;; esac; }
+remove_recorded_additions
+echo "LEFT=$(cd "$ROOT" && ls -d known mount used other 2>/dev/null | tr '\\n' ' ')"
+`);
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  assert.match(result.stdout, /LEFT=mount other used /);
+  assert.match(result.stdout, /WARN .*mount, empty but not removable: rmdir: Device or resource busy/);
+  assert.match(result.stdout, /WARN .*renew through it: .*used \(site\)/);
+  assert.match(result.stdout, /WARN .*other, recorded as created by this installer/);
+});
+
+test("the folders an uninstall may remove are a closed list", () => {
+  const known = path => run(`${stubs}
+NEEDRESTART_CONF_DIR=/etc/needrestart/conf.d
+${extractFunction("is_installer_folder")}
+if is_installer_folder '${path}'; then echo YES; else echo NO; fi
+`).stdout;
+  for (const path of ["/var/www", "/var/www/zz", "/etc/letsencrypt/renewal-hooks/deploy", "/etc/needrestart/conf.d", "/root/snap"]) assert.equal(known(path), "YES\n", path);
+  for (const path of ["/", "/etc", "/srv/zz", "/var/www/a/b", "/var/www/../lib", "/var/www/", "/root", "/home/zz", ""]) assert.equal(known(path), "NO\n", path);
+});
+
+test("the certificates that renew through a web root are found in their own renewal file", () => {
+  const result = run(`${stubs}
+CERTBOT_RENEWAL_DIR="$ROOT/renewal"; mkdir -p "$CERTBOT_RENEWAL_DIR"
+printf '[renewalparams]\\nauthenticator = webroot\\nwebroot_path = /var/www/acme,\\n' > "$CERTBOT_RENEWAL_DIR/path.conf"
+printf '[renewalparams]\\nauthenticator = webroot\\n[[webroot_map]]\\nmap.example.com = /var/www/acme\\n' > "$CERTBOT_RENEWAL_DIR/map.conf"
+printf '[renewalparams]\\nauthenticator = nginx\\nwebroot_path = /var/www/acme,\\n' > "$CERTBOT_RENEWAL_DIR/plugin.conf"
+printf '[renewalparams]\\nauthenticator = webroot\\nwebroot_path = /var/www/acme-other,\\n' > "$CERTBOT_RENEWAL_DIR/other.conf"
+${extractFunction("certificates_of_webroot")}
+certificates_of_webroot /var/www/acme
+`);
+  assert.equal(result.stdout, "map\npath\n", result.stderr);
+});
+
 test("a --disable-apache-introspection that keeps the Apache management keeps the read ACL", () => {
   const posture = upgrade(["APACHE_MANAGE"], ["--disable-apache-introspection"]);
   assert.equal(posture.APACHE, "1");
@@ -875,7 +1511,7 @@ function manageScenario({ apache = 1, writeAcl = sitesDirs, sticky = [], marker 
   const revoke = extractFunction("revoke_apache_manage");
   assert.ok(revoke.includes('[ -L "$_ram_link" ]'), "the sites-enabled link test is the one replaced below");
   const functions = rootPaths([
-    extractFunction("revoke_agent_acl"), revoke.replace('[ -L "$_ram_link" ]', 'is_link "$_ram_link"'), sudoers,
+    extractFunction("revoke_agent_acl"), extractFunction("only_agent_acls"), extractFunction("clear_bare_acls"), revoke.replace('[ -L "$_ram_link" ]', 'is_link "$_ram_link"'), sudoers,
   ].join(""));
   const pathVars = ["SUDOERS_FILE", "APACHE_MANAGE_SUDOERS_FILE", "APACHE_CONFIGTEST_HELPER_PATH", "APACHE_RELOAD_HELPER_PATH",
     "APACHE_MODULE_HELPER_PATH", "APACHE_READ_SITE_HELPER_PATH", "RKHUNTER_MANAGE_SUDOERS_FILE", "RKHUNTER_HELPER_PATH"];
@@ -897,7 +1533,7 @@ ${extractFunction("preserve")}
 ${rootPaths(extractFunction("derive_existing_posture"))}
 derive_existing_posture
 echo "DERIVED_APACHE=$ENABLE_APACHE"; echo "DERIVED_APACHE_MANAGE=$ENABLE_APACHE_MANAGE"; echo "DERIVED_RKHUNTER_MANAGE=$ENABLE_RKHUNTER_MANAGE"` : "";
-  const result = run(`${stubs}${aclHost}${manageHost}
+  const result = run(`${stubs}${agentFolderFunctions}${aclHost}${manageHost}
 AGENT_USER="aetheus-agent"; AGENT_GROUP="aetheus-agent"; APACHE_STICKY_MARKER_FILE="$ROOT/sticky-marker"
 ${pathVars.map(name => `${name}="$ROOT/${name}"; : > "$${name}"`).join("\n")}
 ${flags}
@@ -1065,6 +1701,7 @@ chown() { :; }
 getfacl() { return 1; }
 set -- --upgrade ${quoted}
 ${extractParser()}
+${agentFolderFunctions}
 ${extractFunction("teamspeak_marker_has")}
 ${extractFunction("write_teamspeak_marker")}
 ${extractFunction("revoke_teamspeak_access")}
@@ -1271,7 +1908,9 @@ function stagingScenario({ config = '{ "Aetheus": { "WorkDirectory": "/var/lib/a
     const standIn = `INSTALL_DIR="${install}"
 AGENT_UPDATE_URL_FILE="${root}/etc-aetheus-agent-update-url"
 SCRIPT_DIR_PREVIEW="$(cd "$(dirname "$0")" && pwd)"
+AGENT_USER="zz-no-such-agent"; AGENT_GROUP="zz-no-such-agent"
 ${stubs}
+${agentFolderFunctions}
 ${preamble}
 set -e
 ${block}
@@ -1410,14 +2049,14 @@ test("the re-execution runs before the argument parser and the upgrade never cop
   assert.match(stagingBlock, /exec sh "\$_rus_dir\/\$_rus_name" "\$@"/);
   const upgrade = installer.slice(installer.indexOf('if [ "$MODE" = "upgrade" ]; then'));
   assert.match(upgrade, /if \[ "\$\(physical_dir "\$SCRIPT_DIR"\)" = "\$\(physical_dir "\$INSTALL_DIR"\)" \]; then\n\s+log_error[^\n]*\n\s+exit 1/);
-  assert.match(upgrade, /! -name 'appsettings\.json' \\\n\s+! -name "\$UPGRADE_STAGING_MARKER" \\/);
+  assert.match(extractFunction("stage_payload"), /! -name 'appsettings\.json' [^\n]*\\\n\s+! -name "\$UPGRADE_STAGING_MARKER" \\/);
 });
 
 // Verifier finding on c66a0aa73: the in-place upgrade runs as root the installer and the agent-host-config
 // templates (root helpers, sudoers, units) found in INSTALL_DIR. They must be root's alone, or a compromised
 // agent gets root at the operator's next upgrade. The stand-in `id` below makes every test file look owned by
 // another account (uid 4242), as the agent-owned files of a host installed before this check are.
-const foreignOwner = `id() { if [ "$1" = "-u" ]; then echo 4242; else command id "$@"; fi; }`;
+const foreignOwner = `id() { case "$*" in -u) echo 4242 ;; *aetheus-agent*) return 1 ;; *) command id "$@" ;; esac; }`;
 
 test("an in-place upgrade refuses, before any copy, an installer or templates root does not own alone", () => {
   const result = stagingScenario({ preamble: foreignOwner });
@@ -1551,11 +2190,16 @@ printf '#!/bin/sh\\necho "CHOWN $*"\\n' > "$ROOT/bin/chown"
 printf '#!/bin/sh\\necho "CHMOD $*"\\n' > "$ROOT/bin/chmod"
 chmod +x "$ROOT/bin/chown" "$ROOT/bin/chmod"
 PATH="$(cd "$ROOT/bin" && pwd):$PATH"
+${agentFolderFunctions}
+give_tree_to_agent() { echo "GIVE $1"; }
 ${extractFunction("own_install_dir")}
 own_install_dir`);
   assert.equal(result.status, 0, result.stderr);
-  const lines = result.stdout.trim().split("\n").map(line => line.split(result.root + "/").join("")).sort();
-  const agentOwned = lines.filter(line => line.startsWith("CHOWN -R aetheus-agent:aetheus-agent ")).join(" ");
+  const calls = result.stdout.trim().split("\n").map(line => line.split(result.root + "/").join(""));
+  assert.equal(calls[0], "CHOWN -h root zz-opt-aetheus-agent/.", "root takes the folder back before anything else");
+  assert.deepEqual(calls.slice(-2), ["CHOWN root:aetheus-agent zz-opt-aetheus-agent", "CHMOD 1775 zz-opt-aetheus-agent"], "and gives it back last");
+  const lines = [...calls].sort();
+  const agentOwned = lines.filter(line => line.startsWith("GIVE ")).join(" ");
   for (const entry of ["appsettings.json", "Aetheus.Agent.Linux.dll", "data", "aetheus-fn"]) assert.ok(agentOwned.includes(`zz-opt-aetheus-agent/${entry}`), entry);
   assert.doesNotMatch(agentOwned, /install-agent-linux\.sh|agent-host-config/);
   assert.ok(lines.includes("CHOWN root:aetheus-agent zz-opt-aetheus-agent"), lines.join("\n"));
@@ -1568,18 +2212,17 @@ own_install_dir`);
 
 test("the install and the upgrade replace the two root entries and never chown the whole INSTALL_DIR to the agent", () => {
   assert.doesNotMatch(installer, /chown -R "\$AGENT_USER:\$AGENT_GROUP" "\$INSTALL_DIR"\n/);
-  const upgrade = installer.slice(installer.indexOf('if [ "$MODE" = "upgrade" ]; then'), installer.indexOf("# Mode: INSTALL") > 0 ? installer.indexOf("# Mode: INSTALL") : undefined);
-  assert.ok(upgrade.indexOf("remove_installer_entries \"$SCRIPT_DIR\"") < upgrade.indexOf("-exec cp -r {} \"$INSTALL_DIR/\""), "upgrade removes before copying");
-  assert.match(upgrade, /\n\s+own_install_dir\n/);
-  const install = installer.slice(installer.indexOf("# --- Move files to INSTALL_DIR if needed ---"));
-  assert.ok(install.indexOf("remove_installer_entries \"$SCRIPT_DIR\"") < install.indexOf('-exec cp -r {} "$INSTALL_DIR/"'), "install removes before copying");
-  assert.match(install, /\nown_install_dir\n/);
+  const place = extractFunction("place_payload");
+  assert.match(place, /take_dir_back "\$INSTALL_DIR\/\."[\s\S]*rm -rf -- "\$\{INSTALL_DIR:\?\}\/\$\{_pp_entry##\*\/\}"\n\s+mv -T -- "\$_pp_entry"/, "each entry is removed, then the new one is renamed into place");
+  assert.doesNotMatch(installer, /cp -[rR]P? \{\} "\$INSTALL_DIR\//, "nothing is copied into INSTALL_DIR");
 });
 
 test("a supervisor rollback keeps the installer and its templates root's", () => {
   const restore = supervisor.slice(supervisor.indexOf("restore_previous_agent() {\n"), supervisor.indexOf("\n}\n", supervisor.indexOf("restore_previous_agent() {\n")));
   assert.doesNotMatch(restore, /chown -R aetheus-agent:aetheus-agent "\$install_dir"\n/);
-  assert.match(restore, /! -name install-agent-linux\.sh ! -name agent-host-config \\\n\s+-exec chown -R aetheus-agent:aetheus-agent \{\} \+/);
+  // The saved copy carries the owners (cp -a); its proof with a real account is in tests/agent-installer-links.
+  assert.match(restore, /cp -a "\$rollback"\/\. "\$install_dir"\//);
+  assert.doesNotMatch(restore, /chown -hR/);
   assert.match(restore, /chown root:aetheus-agent "\$install_dir"\n\s+chmod 1775 "\$install_dir"/);
 });
 
@@ -1662,6 +2305,100 @@ test("the purge takes the system-update right back", () => {
   assert.match(purge, /\n\s+remove_system_update\n/);
 });
 
+// ADR-066: write_reboot_timer and remove_host_reboot run as they ship, with the real renderer and templates, on a host whose
+// /etc, /usr and /var are moved under the temporary root. `before` prepares that host.
+function rebootTimerScenario({ visudo = 0, before = "", steps = ["write_reboot_timer"] } = {}) {
+  const functions = ["render_host_config", "host_dir_is_sticky", "write_reboot_timer", "remove_folder_if_empty", "remove_host_reboot"].map(extractFunction).join("");
+  const result = run(`${stubs}
+HOST_CONFIG_DIR="${hostConfigDir}"
+AGENT_USER="aetheus-agent"
+AETHEUS_HELPER_DIR="$ROOT/usr/local/lib/aetheus"
+REBOOT_MANAGE_SUDOERS_FILE="$ROOT/etc/sudoers.d/aetheus-reboot"
+REBOOT_TIMER_SUDOERS_FILE="$ROOT/etc/sudoers.d/aetheus-reboot-timer"
+REBOOT_TIMER_HELPER_PATH="$AETHEUS_HELPER_DIR/reboot-timer"
+NIGHTLY_REBOOT_CHECK_PATH="$AETHEUS_HELPER_DIR/nightly-reboot-check"
+NIGHTLY_REBOOT_UNIT_DIR="$ROOT/etc/systemd/system"
+NIGHTLY_REBOOT_STATE_DIR="$ROOT/var/lib/aetheus-nightly-reboot"
+mkdir -p "$AETHEUS_HELPER_DIR" "$NIGHTLY_REBOOT_UNIT_DIR" "$ROOT/etc/sudoers.d" "$ROOT/var/lib"
+ensure_helper_dir() { :; }
+chown() { echo "CALL chown $*" | sed "s#$ROOT##g"; }
+systemctl() { echo "CALL systemctl $*"; }
+visudo() { echo "CALL visudo $*" | sed "s#$ROOT##g"; return ${visudo}; }
+${functions}
+${before}
+( set -e; ${steps.join("; ")} ); echo "STATUS $?"
+(cd "$ROOT" && find etc usr var -type f | sort | sed "s#^#LEFT /#")
+echo "SUDOERS_BEGIN"; if [ -f "$REBOOT_TIMER_SUDOERS_FILE" ]; then sed "s#$ROOT##g" "$REBOOT_TIMER_SUDOERS_FILE"; fi; echo "SUDOERS_END"
+`);
+  assert.equal(result.status, 0, result.stderr);
+  const lines = result.stdout.split("\n");
+  return {
+    status: Number(lines.find(line => line.startsWith("STATUS "))?.slice(7)),
+    left: lines.filter(line => line.startsWith("LEFT ")).map(line => line.slice(5)),
+    calls: lines.filter(line => line.startsWith("CALL ")).map(line => line.slice(5)),
+    sudoers: result.stdout.slice(result.stdout.indexOf("SUDOERS_BEGIN\n") + 14, result.stdout.indexOf("SUDOERS_END\n"))
+  };
+}
+const nightlyTimer = 'printf "timer" > "$NIGHTLY_REBOOT_UNIT_DIR/aetheus-nightly-reboot.timer"; printf "service" > "$NIGHTLY_REBOOT_UNIT_DIR/aetheus-nightly-reboot.service"';
+const nightlyUnits = ["/etc/systemd/system/aetheus-nightly-reboot.service", "/etc/systemd/system/aetheus-nightly-reboot.timer"];
+const rebootTimerFiles = [
+  "/etc/sudoers.d/aetheus-reboot-timer", "/usr/local/lib/aetheus/nightly-reboot-check", "/usr/local/lib/aetheus/reboot-timer",
+  "/var/lib/aetheus-nightly-reboot/lock"
+];
+
+test("the reboot right installs the timer helper and its path-only grant, and creates no timer", () => {
+  const result = rebootTimerScenario();
+  assert.equal(result.status, 0);
+  assert.deepEqual(result.left, rebootTimerFiles);
+  const grants = result.sudoers.split("\n").filter(line => line.trim() && !line.startsWith("#") && !line.startsWith("Defaults"));
+  assert.deepEqual(grants, [
+    "Cmnd_Alias AETHEUS_REBOOT_TIMER = /usr/local/lib/aetheus/reboot-timer",
+    "aetheus-agent ALL=(root) NOPASSWD: AETHEUS_REBOOT_TIMER"
+  ]);
+  assert.doesNotMatch(result.sudoers, /nightly-reboot-check/, "the check is granted to nobody");
+  assert.ok(result.calls.includes("visudo -cf /etc/sudoers.d/aetheus-reboot-timer"));
+  assert.ok(result.calls.includes("chown root:root /usr/local/lib/aetheus/reboot-timer.new"), "root's before it takes its place");
+});
+
+test("an upgrade leaves an existing nightly reboot timer as it is", () => {
+  const result = rebootTimerScenario({ before: nightlyTimer, steps: ["write_reboot_timer", 'grep -qx timer "$NIGHTLY_REBOOT_UNIT_DIR/aetheus-nightly-reboot.timer"'] });
+  assert.equal(result.status, 0);
+  assert.deepEqual(result.left, [rebootTimerFiles[0], ...nightlyUnits, ...rebootTimerFiles.slice(1)]);
+  assert.deepEqual(result.calls.filter(call => call.startsWith("systemctl ")), []);
+});
+
+test("a timer grant that visudo refuses is not left behind and fails the install", () => {
+  const result = rebootTimerScenario({ visudo: 1 });
+  assert.notEqual(result.status, 0);
+  assert.ok(!result.left.includes("/etc/sudoers.d/aetheus-reboot-timer"));
+});
+
+test("taking the reboot right back disarms and removes the timer, both grants, the helper and its state", () => {
+  const result = rebootTimerScenario({
+    before: `printf x > "$REBOOT_MANAGE_SUDOERS_FILE"; ${nightlyTimer}`,
+    steps: ["write_reboot_timer", 'printf x > "$NIGHTLY_REBOOT_STATE_DIR/last"', "remove_host_reboot"]
+  });
+  assert.equal(result.status, 0);
+  assert.deepEqual(result.left, []);
+  assert.deepEqual(result.calls.filter(call => call.startsWith("systemctl ")), [
+    "systemctl disable --now aetheus-nightly-reboot.timer", "systemctl stop aetheus-nightly-reboot.service", "systemctl daemon-reload"
+  ]);
+});
+
+test("a host that never had the reboot right is not touched", () => {
+  const result = rebootTimerScenario({ steps: ["remove_host_reboot"] });
+  assert.equal(result.status, 0);
+  assert.deepEqual(result.left, []);
+  assert.deepEqual(result.calls, []);
+});
+
+test("the capability and the purge drive the timer helper", () => {
+  assert.match(extractFunction("apply_sudoers"),
+    /if \[ "\$ENABLE_HOST_REBOOT" -eq 1 \]; then\n\s+write_host_reboot_sudoers\n\s+write_reboot_timer\n\s+else\n\s+remove_host_reboot\n/);
+  const purge = installer.slice(installer.indexOf('if [ "$MODE" = "purge" ]; then'), installer.indexOf("# Mode: UPGRADE"));
+  assert.match(purge, /\n\s+remove_host_reboot\n/);
+});
+
 // The root update supervisor downloads and installs, as root, what it finds at the URL of
 // /etc/aetheus-agent-update-url. That URL used to be rewritten on every upgrade from the ServerUrl of
 // appsettings.json, a file the agent account writes: a compromised agent could repoint root at its own
@@ -1737,7 +2474,7 @@ test("the upgrade and the bootstrap pin the resolved URL, resolved before anythi
     assert.match(block, /install_agent_update_supervisor "\$UPDATE_SERVER_URL"\n/, label);
     assert.doesNotMatch(block, /install_agent_update_supervisor "\$EXISTING_URL"/, label);
   }
-  assert.ok(upgrade.indexOf("resolve_update_server_url") < upgrade.indexOf("stop_and_disable_service"), "a refusal changes nothing");
+  assert.ok(upgrade.indexOf("resolve_update_server_url") < upgrade.indexOf("\n    stop_service\n"), "a refusal changes nothing");
 });
 
 // The root worker itself, run as shipped with its paths moved under the test's own temp dir and every
@@ -1764,6 +2501,15 @@ function workerScenario({ owner = "root", url = "https://aetheus-api.example.com
 chown() { :; }
 systemctl() { echo "CALL=systemctl $*"; }
 curl() { echo "CALL=curl $*"; return 22; }
+${noAgentAccount}
+id() { if [ "$*" = aetheus-agent ]; then return 0; fi; command id "$@"; }
+setsid() { [ "$1" = -w ] || return 125; shift; "$@"; }
+runuser() {
+    [ "$1 $2 $3" = "-u aetheus-agent --" ] || return 125
+    shift 3
+    printf '%s\\n' "$*" >> "${root}/as-agent"
+    "$@"
+}
 `;
     const body = shipped.replace("set -eu\n", `set -eu\n${standIns}`);
     writeFileSync(`${root}/worker.sh`, body);
@@ -1777,7 +2523,8 @@ curl() { echo "CALL=curl $*"; return 22; }
     return {
       ...result,
       calls: result.stdout.split("\n").filter(line => line.startsWith("CALL=")).map(line => line.slice(5)),
-      result: existsSync(resultFile) ? readFileSync(resultFile, "utf8").split("\t") : []
+      result: existsSync(resultFile) ? readFileSync(resultFile, "utf8").split("\t") : [],
+      asAgent: existsSync(`${root}/as-agent`) ? readFileSync(`${root}/as-agent`, "utf8").split("\n").filter(Boolean) : []
     };
   } finally {
     rmSync(root, { recursive: true, force: true });
@@ -1793,11 +2540,26 @@ test("the root worker downloads only from an update URL file root alone can chan
 
   const trusted = workerScenario({ owner: "root" });
   assert.equal(trusted.result[4], "download", trusted.stdout + trusted.stderr);
+  assert.ok(trusted.asAgent.some(command => command.startsWith("dd if=")), `the request is read with the agent account's rights: ${trusted.asAgent.join(" | ")}`);
+  assert.ok(trusted.asAgent.some(command => command.includes("/var-lib/.agent-posture-upgrade-result")), `the result is written with them: ${trusted.asAgent.join(" | ")}`);
   assert.ok(trusted.calls.some(call => call.includes("https://aetheus-api.example.com/downloads/releases/1.9.0/aetheus-agent-linux-x64-v1.9.0.tar.gz")), trusted.calls.join("\n"));
 });
 
 // The URL check of the installer and of the root worker is one function, word for word, so the two can
 // never disagree on what the supervisor may download from. Run here on both copies.
+function workerSharedFunctions() {
+  const text = supervisor.replace(/\r\n/g, "\n");
+  const end = text.indexOf("# --- End of the functions shared with the installer ---");
+  assert.ok(end > 0, "the shared functions of the worker are found");
+  return text.slice(text.indexOf("# Runs a command with the rights of the agent account"), end);
+}
+
+test("the installer and the root worker share the functions for the agent's folders, word for word", () => {
+  const shared = workerSharedFunctions();
+  assert.match(shared, /as_agent\(\) \{[\s\S]*write_as_agent\(\) \{[\s\S]*take_dir_back\(\) \{[\s\S]*copy_installed_agent\(\) \{/);
+  assert.ok(installer.includes(`${shared}# --- End of the functions shared with the update supervisor ---`), "the two copies differ");
+});
+
 const workerFunction = name => {
   const start = worker.indexOf(`\n${name}() {\n`);
   assert.ok(start >= 0, `${name}() is defined in the worker`);
@@ -2017,8 +2779,12 @@ function withProtectedRegular(body) {
   try { return body(); } finally { writeFileSync(protectedRegular, original); }
 }
 
-// The payload copy of the default install, as the installer runs it (from its log line to the user creation).
-const freshCopy = installer.slice(installer.indexOf('if [ "$SCRIPT_DIR" != "$INSTALL_DIR" ]; then\n    log_info "Copying agent files to $INSTALL_DIR..."'), installer.indexOf("# --- Create system user ---"));
+// The payload copy of the default install, as the installer runs it: prepared aside, then put in place.
+const freshCopy = `UPGRADE_STAGING_MARKER=".aetheus-upgrade-staging"
+${["physical_dir", "restore_executable_modes", "payload_copied_whole", "stage_payload", "place_payload"].map(extractFunction).join("")}
+remove_upgrade_staging() { [ -z "$PAYLOAD_STAGE" ] || rm -rf "$PAYLOAD_STAGE"; }
+stage_payload "$SCRIPT_DIR"
+place_payload`;
 
 // copy "installer" runs the installer's own copy block; "payload" also copies the default appsettings.json, the way the
 // installer did before the fix, to prove the render alone survives an agent-owned file in the sticky directory.
@@ -2027,8 +2793,8 @@ ${renderVariables}
 INSTALL_DIR="$ROOT/opt"; AGENT_USER=12345; AGENT_GROUP=12345; SCRIPT_DIR="$ROOT/payload"
 INSTALLER_SELF_NAME="install-agent-linux.sh"; INSTALLER_TEMPLATES_NAME="agent-host-config"
 ${renderFunctions()}
+${agentFolderFunctions}
 ${extractFunction("own_install_dir")}
-${extractFunction("remove_installer_entries")}
 mkdir -p "$ROOT/payload/agent-host-config" "$INSTALL_DIR"
 printf '{"payload":true}\\n' > "$ROOT/payload/appsettings.json"
 printf 'binary\\n' > "$ROOT/payload/Aetheus.Agent.Linux.dll"
@@ -2060,7 +2826,7 @@ const upgradeReown = (() => {
 const installSteps = installRender;
 
 test("the default install copies the payload without its own appsettings.json", () => {
-  assert.ok(freshCopy.includes("find \"$SCRIPT_DIR\" -maxdepth 1 -mindepth 1 ! -name 'appsettings.json' -exec cp -r {} \"$INSTALL_DIR/\" \\;"), freshCopy);
+  assert.match(extractFunction("stage_payload"), /find "\$1" -maxdepth 1 -mindepth 1 \\\n\s+! -name 'appsettings\.json' /);
   assert.doesNotMatch(freshCopy, /cp -r "\$SCRIPT_DIR\/"\*/);
 });
 
@@ -2089,7 +2855,7 @@ chown 12345:12345 "$INSTALL_DIR/appsettings.json"`;
 
 test("an --upgrade copy over files the agent owns still works with fs.protected_regular=2", { skip: kernelSkip }, () => {
   const upgrade = `printf '{"new":true}\\n' > "$ROOT/payload/Aetheus.Agent.Linux.dll"
-find "$ROOT/payload" -maxdepth 1 -mindepth 1 ! -name 'appsettings.json' -exec cp -r {} "$INSTALL_DIR/" \\;
+${freshCopy}
 ${upgradeReown}
 echo "DLL=$(cat "$INSTALL_DIR/Aetheus.Agent.Linux.dll")"`;
   const result = withProtectedRegular(() => run(kernelScenario("payload", upgrade)));
@@ -2129,6 +2895,7 @@ getent() { return 1; }
 chown() { :; }
 write_teamspeak_marker() { :; }
 teamspeak_marker_has() { return 1; }
+${agentFolderFunctions}
 ${extractFunction("ensure_teamspeak_access")}
 mkdir -p "$ROOT/opt"
 ensure_teamspeak_access
@@ -2232,4 +2999,65 @@ test("the agent can no longer touch the rendered copy before it is in place (fs.
   const result = withProtectedRegular(() => run(agentScenario(kernelAttacks[2][1])));
   assert.match(result.stdout, /SWAP=refused/, result.stdout + result.stderr);
   assert.doesNotMatch(result.stdout, /SWAP=done/);
+});
+
+// INST-27: the token is checked with the server before the previous agent is touched. curl is replaced by a stand-in that
+// keeps what it received; the real curl against a real server is proved in the container of the installation.
+function tokenCheck({ status = "204", body = "", hash = "ab12", curl = true }) {
+  const curlStandIn = curl
+    ? `curl() { printf '%s ' "$@" > "$ROOT/args"; cat > "$ROOT/stdin"; printf '%s\\n%s' '${body}' '${status}'; }`
+    : `command() { [ "$2" != curl ] || return 1; }`;
+  const result = run(`${stubs}
+${extractFunction("json_escape")}
+${extractFunction("check_registration_token")}
+machine_id_hash() { printf '%s' '${hash}'; }
+${curlStandIn}
+SERVER_URL="https://api.example.test/"; REG_TOKEN="s3cret+/tok=="; AGENT_NAME='host "one"'
+if check_registration_token; then echo "RC=0"; else echo "RC=1"; fi
+if [ -f "$ROOT/args" ]; then printf 'ARGS=%s\\n' "$(cat "$ROOT/args")"; printf 'STDIN=%s\\n' "$(cat "$ROOT/stdin")"; fi
+`);
+  return { ...values(result.stdout), said: result.stdout.split("\n").filter(line => /^(INFO|WARN|ERROR) /.test(line)).join("\n") };
+}
+
+test("an accepted token lets the installation go on, and only the request body carries it", () => {
+  const { RC, ARGS, STDIN, said } = tokenCheck({});
+  assert.equal(RC, "0");
+  assert.deepEqual(JSON.parse(STDIN), { registrationToken: "s3cret+/tok==", hostname: 'host "one"', machineIdHash: "ab12" });
+  assert.match(ARGS, /https:\/\/api\.example\.test\/api\/auth\/registration-token-check/);
+  assert.ok(!ARGS.includes("s3cret") && !said.includes("s3cret"));
+});
+
+for (const [code, reason] of [
+  ["RegistrationTokenUsed", /already used/],
+  ["RegistrationTokenExpired", /has expired/],
+  ["RegistrationTokenUnknown", /does not know/],
+  ["ServerActiveInAnotherOrganization", /active server of another organization/]
+]) {
+  test(`the installation stops before any change on ${code}, with its reason and what to do`, () => {
+    const { RC, said } = tokenCheck({ status: "400", body: JSON.stringify({ message: "x", detail: null, code }) });
+    assert.equal(RC, "1");
+    assert.match(said, reason);
+    assert.match(said, /Nothing was changed/);
+    assert.ok(!said.includes("s3cret"));
+  });
+}
+
+test("a server without the check still installs, and one that does not answer stops the run", () => {
+  assert.equal(tokenCheck({ status: "404" }).RC, "0");
+  assert.equal(tokenCheck({ status: "405" }).RC, "0");
+  assert.equal(tokenCheck({ curl: false }).RC, "0");
+  for (const status of ["000", "200", "400", "500", "503"]) assert.equal(tokenCheck({ status }).RC, "1", status);
+  assert.match(tokenCheck({ status: "429" }).said, /wait one minute/);
+});
+
+test("without a machine identity only the token is asked about", () => {
+  assert.deepEqual(JSON.parse(tokenCheck({ hash: "" }).STDIN), { registrationToken: "s3cret+/tok==" });
+});
+
+test("the token is checked before the previous agent is read, stopped or removed", () => {
+  const install = installer.slice(installer.indexOf("# Mode: INSTALL (default)"));
+  const check = install.indexOf("\ncheck_registration_token || exit 1\n");
+  assert.ok(check > 0);
+  for (const step of ["\nderive_existing_posture\n", "\nstage_payload ", "\nstop_and_disable_service\n", "\nremove_systemd_unit\n", "\npurge_agent_work_dir\n", "rm -f"])
+    assert.ok(install.indexOf(step) > check, step);
 });

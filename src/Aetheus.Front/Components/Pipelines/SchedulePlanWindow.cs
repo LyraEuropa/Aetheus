@@ -27,7 +27,7 @@ internal static class SchedulePlanWindow
 
     /// <summary>The UTC span the scheduler asks for in a view on a local day: the night (from midnight to the
     /// morning after, <paramref name="nightEnd"/>), the whole day, or the week of that day. This mirrors the range
-    /// OmniScheduler loads, which OE does not expose.</summary>
+    /// LyraScheduler loads, which LE does not expose.</summary>
     internal static (DateTime StartUtc, DateTime EndUtc) Visible(string mode, DateOnly day, TimeZoneInfo zone, DayOfWeek firstDay, TimeOnly nightEnd)
     {
         switch (mode)

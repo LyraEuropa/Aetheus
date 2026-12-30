@@ -10,7 +10,7 @@ public partial class VariableLibraryEdit : IAsyncDisposable
     [Inject] private ApiClient Api { get; set; } = default!;
     [Inject] private NavigationManager Nav { get; set; } = default!;
     [Inject] private NotifyHelper Toast { get; set; } = default!;
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
     [Inject] private IJSRuntime JS { get; set; } = default!;
     [Inject] private BreadcrumbService Breadcrumb { get; set; } = default!;
@@ -197,14 +197,7 @@ public partial class VariableLibraryEdit : IAsyncDisposable
         if (detail is not null)
         {
             _entryCount = detail.EntryCount;
-            _model = new LibraryModel
-            {
-                Name = detail.Name,
-                Description = detail.Description,
-                ProjectId = detail.ProjectId,
-                EnvironmentId = detail.EnvironmentId,
-                ProjectServerId = detail.ProjectServerId
-            };
+            _model = ModelOf(detail);
         }
         else if (isNew)
         {
@@ -226,8 +219,12 @@ public partial class VariableLibraryEdit : IAsyncDisposable
             _model.ProjectServerId = key.ProjectServerId;
     }
 
+    private OwnerTypeSelector? _owner;
+    private bool? SavedOwnerless => _detail is null ? null : _detail is { ProjectId: null, EnvironmentId: null, ProjectServerId: null };
+
     private async Task OnSubmit()
     {
+        if (_owner?.Validate() == false) return;
         _saving = true;
         try
         {
@@ -284,18 +281,17 @@ public partial class VariableLibraryEdit : IAsyncDisposable
     private void CancelPropertiesEdit()
     {
         _editingProperties = false;
-        if (_detail is not null)
-        {
-            _model = new LibraryModel
-            {
-                Name = _detail.Name,
-                Description = _detail.Description,
-                ProjectId = _detail.ProjectId,
-                EnvironmentId = _detail.EnvironmentId,
-                ProjectServerId = _detail.ProjectServerId
-            };
-        }
+        if (_detail is not null) _model = ModelOf(_detail);
     }
+
+    private static LibraryModel ModelOf(VariableLibraryDetailDto detail) => new()
+    {
+        Name = detail.Name,
+        Description = detail.Description,
+        ProjectId = detail.ProjectId,
+        EnvironmentId = detail.EnvironmentId,
+        ProjectServerId = detail.ProjectServerId
+    };
 
     private Task CopyAsync(string text) => Clipboard.CopyAsync(text);
 
@@ -308,7 +304,7 @@ public partial class VariableLibraryEdit : IAsyncDisposable
     private async Task OnDelete()
     {
         var confirmed = await Dialog.Confirm(L["DeleteVariableLibraryConfirm"].Value, L["Delete"].Value,
-            new OmniConfirmOptions { Destructive = true, OkButtonText = L["Delete"].Value, CancelButtonText = L["GoBack"].Value });
+            new LyraConfirmOptions { Destructive = true, OkButtonText = L["Delete"].Value, CancelButtonText = L["GoBack"].Value });
         if (confirmed != true) return;
 
         await Veil.RunAsync(async () =>
@@ -506,7 +502,7 @@ public partial class VariableLibraryEdit : IAsyncDisposable
     private async Task DeleteEntry(VariableEntryDto deleted)
     {
         var confirmed = await Dialog.Confirm(L["DeleteEntryConfirm"].Value, L["Delete"].Value,
-            new OmniConfirmOptions { Destructive = true, OkButtonText = L["Delete"].Value, CancelButtonText = L["GoBack"].Value });
+            new LyraConfirmOptions { Destructive = true, OkButtonText = L["Delete"].Value, CancelButtonText = L["GoBack"].Value });
         if (confirmed != true) return;
 
         // Read the port flag from the clicked row because a virtualized grid may no longer hold
@@ -543,7 +539,7 @@ public partial class VariableLibraryEdit : IAsyncDisposable
                 { "EntryId", entry.Id },
                 { "CurrentVersion", entry.VersionCount }
             },
-            new OmniDialogOptions { Width = "720px", AutoFocusFirstElement = false });
+            new LyraDialogOptions { Width = "720px", AutoFocusFirstElement = false });
         if (restored is true) await ReadEntriesQuietlyAsync(clearFilters: false);
     }
 
@@ -560,7 +556,7 @@ public partial class VariableLibraryEdit : IAsyncDisposable
     private async Task<bool> OpenPortAllocateAsync(Dictionary<string, object?> parameters)
     {
         var allocated = await Dialog.OpenAsync<LibraryPortAllocateDialog>(
-            L["PortAllocate"].Value, parameters, new OmniDialogOptions { Width = "560px", AutoFocusFirstElement = false });
+            L["PortAllocate"].Value, parameters, new LyraDialogOptions { Width = "560px", AutoFocusFirstElement = false });
         return allocated is true;
     }
 
@@ -629,7 +625,7 @@ public partial class VariableLibraryEdit : IAsyncDisposable
         var moved = await Dialog.OpenAsync<LibraryPortCheckDialog>(
             L["CheckPorts"].Value,
             new Dictionary<string, object?> { ["LibraryId"] = Id!.Value },
-            new OmniDialogOptions { Width = "620px", AutoFocusFirstElement = false });
+            new LyraDialogOptions { Width = "620px", AutoFocusFirstElement = false });
         if (moved is true) await ReadEntriesQuietlyAsync(clearFilters: false);
     }
 
@@ -638,7 +634,7 @@ public partial class VariableLibraryEdit : IAsyncDisposable
         var json = await Dialog.OpenAsync<ImportJsonDialog>(
             L["ImportEntries"].Value,
             new Dictionary<string, object?>(),
-            new OmniDialogOptions { Width = "500px", AutoFocusFirstElement = false });
+            new LyraDialogOptions { Width = "500px", AutoFocusFirstElement = false });
 
         if (json is not string content || string.IsNullOrWhiteSpace(content)) return;
 

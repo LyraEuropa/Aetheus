@@ -44,7 +44,7 @@ public sealed class ServerCertbotExpiryWarningTests : BunitContext
     }
 
     private static int Badges(IRenderedComponent<ServerCertbotSection> cut) =>
-        cut.FindAll(".omni-badge").Count(badge => badge.TextContent.Contains("ExpiringSoon", StringComparison.Ordinal));
+        cut.FindAll(".lyra-badge").Count(badge => badge.TextContent.Contains("ExpiringSoon", StringComparison.Ordinal));
 
     [Fact]
     public void WithALongestLeadTimeOfSevenDays_OnlyTheCertificateWithinSevenDaysIsMarked()

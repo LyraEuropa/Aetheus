@@ -34,7 +34,7 @@ public sealed class MailDnsRecordsDialogTests : BunitContext
             .Add(x => x.DnsRecords, Records(status)));
 
     private static string[] Titles(IRenderedComponent<MailOperationDialog> cut) =>
-        [.. cut.FindComponents<OmniCodeBlock>().Select(block => block.Instance.Title ?? string.Empty)];
+        [.. cut.FindComponents<LyraCodeBlock>().Select(block => block.Instance.Title ?? string.Empty)];
 
     [Theory]
     [InlineData(MailDkimKeyStatus.AgentOffline, "MailDkimKeyAgentOffline")]
@@ -56,7 +56,7 @@ public sealed class MailDnsRecordsDialogTests : BunitContext
         var cut = RenderDialog(MailDkimKeyStatus.Available);
 
         Assert.Empty(cut.FindAll(".mail-dkim-unavailable"));
-        var dkim = cut.FindComponents<OmniCodeBlock>().Single(block => block.Instance.Title == "DKIM (TXT default._domainkey.example.com)");
+        var dkim = cut.FindComponents<LyraCodeBlock>().Single(block => block.Instance.Title == "DKIM (TXT default._domainkey.example.com)");
         Assert.Equal("v=DKIM1; k=rsa; p=MIIB", dkim.Instance.Code);
     }
 }

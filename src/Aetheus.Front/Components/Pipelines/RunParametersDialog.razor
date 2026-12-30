@@ -1,6 +1,6 @@
 @* SPDX-License-Identifier: EUPL-1.2 *@
 
-<OmniTemplateForm TModel="object" Model="@_formModel" OnValidSubmit="@OnSubmit">
+<LyraTemplateForm TModel="object" Model="@_formModel" OnValidSubmit="@OnSubmit">
     <div class="run-params-dialog">
         <RunParameterFields @ref="_fields" Parameters="@Parameters" Prefill="@Prefill" AvailableReleases="@AvailableReleases" AvailableReleaseTotal="@AvailableReleaseTotal" />
 
@@ -8,8 +8,8 @@
            required value is told under its own field (R-26), not here. *@
         <div class="run-params-footer" data-testid="run-params-footer">
             <DialogFooter OnCancel="@OnCancel">
-                <OmniButton Variant="OmniButtonVariant.Primary" ButtonType="OmniButtonType.Submit"><Icon><OmniIcon Name="@MaterialIconMap.Resolve(SubmitIcon)" /></Icon><ChildContent><span>@(SubmitText ?? L["Run"])</span></ChildContent></OmniButton>
+                <LyraButton Variant="LyraButtonVariant.Primary" ButtonType="LyraButtonType.Submit"><Icon><LyraIcon Name="@MaterialIconMap.Resolve(SubmitIcon)" /></Icon><ChildContent><span>@(SubmitText ?? L["Run"])</span></ChildContent></LyraButton>
             </DialogFooter>
         </div>
     </div>
-</OmniTemplateForm>
+</LyraTemplateForm>

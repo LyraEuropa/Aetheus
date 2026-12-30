@@ -148,6 +148,10 @@ public sealed class TeamspeakApi(HttpClient http) : ApiClientBase(http)
     }
 
 
+    /// <summary>What TeamSpeak answered to a finished token command, its keys included (Server Admin).</summary>
+    public async Task<List<TaskLogDto>> GetTeamspeakTokenResultAsync(int serverId, int taskId, CancellationToken ct = default) =>
+        await Http.GetFromJsonAsync<List<TaskLogDto>>($"api/servers/{serverId}/teamspeak/tokens/result/{taskId}", JsonOptions.Web, ct) ?? [];
+
     public Task<ApiStatus> CreateTeamspeakTokenAsync(int serverId, TeamspeakTokenCreateRequest request, CancellationToken ct = default)
         => PostJsonNoBodyAsync<TeamspeakTokenCreateRequest>($"api/servers/{serverId}/teamspeak/tokens", request, ct);
 

@@ -2,9 +2,9 @@
 using System.Text;
 using Aetheus.Front.Layout;
 using Bunit;
+using LyraEuropa.Blazor.Components;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
-using OmniEurope.Blazor.Components;
 
 namespace Aetheus.Front.Tests.Shared;
 
@@ -29,7 +29,7 @@ public sealed class AetheusDataGridExportTests : BunitContext
 
     private BunitJSModuleInterop DownloadModule()
     {
-        var module = JSInterop.SetupModule("./_content/OmniEurope.Blazor/omni-document-editor.js");
+        var module = JSInterop.SetupModule("./_content/LyraEuropa.Blazor/lyra-document-editor.js");
         module.SetupVoid("download", _ => true).SetVoidResult();
         return module;
     }
@@ -37,7 +37,7 @@ public sealed class AetheusDataGridExportTests : BunitContext
     private static (string FileName, string Content) Downloaded(BunitJSModuleInterop module)
     {
         var download = module.Invocations["download"].Single();
-        // OE 1.14 writes the data inert; the tests read it as a Markdown viewer shows it.
+        // LE 1.14 writes the data inert; the tests read it as a Markdown viewer shows it.
         return (Assert.IsType<string>(download.Arguments[0]),
             MarkdownExportText.AsRead(RawDownload(download)));
     }
@@ -66,7 +66,7 @@ public sealed class AetheusDataGridExportTests : BunitContext
                 pageLoads++;
                 return Task.CompletedTask;
             })
-            .Add(p => p.VirtualData, () => new OmniDataGridResult<Row>(shown, Total))
+            .Add(p => p.VirtualData, () => new LyraDataGridResult<Row>(shown, Total))
             .Add(p => p.ExportRead, reader)
             .Add(p => p.ShowFooterBar, showFooterBar)
             .Add(p => p.ExportName, "Findings")
@@ -80,11 +80,11 @@ public sealed class AetheusDataGridExportTests : BunitContext
     {
         var (cut, _, _) = RenderRemoteGrid(showFooterBar: false);
 
-        Assert.Empty(cut.FindAll(".omni-data-grid__export"));
+        Assert.Empty(cut.FindAll(".lyra-data-grid__export"));
         // O-12: the header bar holds the column chooser (freeze, reset layout); no footer bar, no export anywhere.
-        Assert.Empty(cut.FindAll(".omni-data-grid__bar--footer"));
-        Assert.Empty(cut.FindAll(".omni-data-grid__export-copy"));
-        Assert.False(cut.FindComponent<OmniDataGrid<Row>>().Instance.ShowFooterBar);
+        Assert.Empty(cut.FindAll(".lyra-data-grid__bar--footer"));
+        Assert.Empty(cut.FindAll(".lyra-data-grid__export-copy"));
+        Assert.False(cut.FindComponent<LyraDataGrid<Row>>().Instance.ShowFooterBar);
     }
 
     [Fact]
@@ -92,18 +92,18 @@ public sealed class AetheusDataGridExportTests : BunitContext
     {
         var (cut, _, _) = RenderRemoteGrid();
 
-        var button = Assert.Single(cut.FindAll(".omni-data-grid__export-button"));
-        Assert.Contains("omni-button--primary", button.ClassList);
-        var grid = cut.FindComponent<OmniDataGrid<Row>>().Instance;
+        var button = Assert.Single(cut.FindAll(".lyra-data-grid__export-button"));
+        Assert.Contains("lyra-button--primary", button.ClassList);
+        var grid = cut.FindComponent<LyraDataGrid<Row>>().Instance;
         Assert.True(grid.ShowFooterBar);
         Assert.False(grid.ExportCsv);
         Assert.False(grid.ExportExcel);
         Assert.False(grid.ExportPdf);
-        // OE 1.6.0: the bar sits under the rows, inside the table's frame; Aetheus puts the button at its end (2026-10-06).
-        Assert.Single(cut.FindAll(".omni-data-grid__frame .omni-data-grid__bar--footer .omni-data-grid__bar-content + .omni-data-grid__export .omni-data-grid__export-button"));
-        Assert.Equal(OmniDataGridBarExport.End, grid.FooterBarExport);
+        // LE 1.6.0: the bar sits under the rows, inside the table's frame; Aetheus puts the button at its end (2026-10-06).
+        Assert.Single(cut.FindAll(".lyra-data-grid__frame .lyra-data-grid__bar--footer .lyra-data-grid__bar-content + .lyra-data-grid__export .lyra-data-grid__export-button"));
+        Assert.Equal(LyraDataGridBarExport.End, grid.FooterBarExport);
         var markup = cut.Markup;
-        Assert.True(markup.IndexOf("omni-data-grid__export", StringComparison.Ordinal) > markup.IndexOf("<table", StringComparison.Ordinal));
+        Assert.True(markup.IndexOf("lyra-data-grid__export", StringComparison.Ordinal) > markup.IndexOf("<table", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -113,7 +113,7 @@ public sealed class AetheusDataGridExportTests : BunitContext
         var (cut, reads, pageLoads) = RenderRemoteGrid();
         var loadsBefore = pageLoads();
 
-        await cut.FindAll(".omni-data-grid__export-button")[0].ClickAsync(new());
+        await cut.FindAll(".lyra-data-grid__export-button")[0].ClickAsync(new());
 
         cut.WaitForAssertion(() => Assert.Single(module.Invocations["download"]));
         var (fileName, markdown) = Downloaded(module);
@@ -122,7 +122,7 @@ public sealed class AetheusDataGridExportTests : BunitContext
         Assert.All(reads, read => Assert.Equal(200, read.Top));
         Assert.Equal(loadsBefore, pageLoads());
         Assert.Contains("Projects > Aetheus > Quality > Findings", markdown, StringComparison.Ordinal);
-        // The file itself is inert (OE 1.14): the breadcrumb's ">" is written as a character reference.
+        // The file itself is inert (LE 1.14): the breadcrumb's ">" is written as a character reference.
         Assert.Contains("Projects &gt; Aetheus &gt; Quality &gt; Findings",
             RawDownload(module.Invocations["download"].Single()), StringComparison.Ordinal);
         Assert.Contains("GridExportSource", markdown, StringComparison.Ordinal);
@@ -132,7 +132,7 @@ public sealed class AetheusDataGridExportTests : BunitContext
         Assert.Contains("| row 250 |", markdown, StringComparison.Ordinal);
         Assert.Equal(Total, markdown.Split('\n').Count(line => line.StartsWith("| row ", StringComparison.Ordinal)));
         Assert.DoesNotContain("\n> ", markdown, StringComparison.Ordinal);
-        // The breadcrumb past its module, then the table: OE appends its time and the extension.
+        // The breadcrumb past its module, then the table: LE appends its time and the extension.
         Assert.Matches(@"^aetheus-quality-findings-\d{4}-\d{2}-\d{2}-\d{4}\.md$", fileName);
         // The rows on screen are still the page's.
         Assert.Contains("row 20", cut.Markup, StringComparison.Ordinal);
@@ -147,7 +147,7 @@ public sealed class AetheusDataGridExportTests : BunitContext
             ? Task.FromResult(new PaginatedResult<Row> { Items = Rows(1, 200), TotalCount = Total })
             : throw new HttpRequestException("page 2 failed"));
 
-        await cut.FindAll(".omni-data-grid__export-button")[0].ClickAsync(new());
+        await cut.FindAll(".lyra-data-grid__export-button")[0].ClickAsync(new());
 
         cut.WaitForAssertion(() => Assert.Contains(Services.Toasts(), toast => toast.Summary == "GridExportFailed"));
         Assert.Empty(module.Invocations["download"]);
@@ -160,7 +160,7 @@ public sealed class AetheusDataGridExportTests : BunitContext
         var failure = Assert.Throws<InvalidOperationException>(() => Render<AetheusDataGrid<Row>>(parameters => parameters
             .Add(p => p.Data, rows)
             .Add(p => p.LoadData, _ => Task.CompletedTask)
-            .Add(p => p.VirtualData, () => new OmniDataGridResult<Row>(rows, rows.Count))
+            .Add(p => p.VirtualData, () => new LyraDataGridResult<Row>(rows, rows.Count))
             .Add(p => p.ShowFooterBar, true)
             .Add(p => p.Columns, Columns)));
 
@@ -174,13 +174,13 @@ public sealed class AetheusDataGridExportTests : BunitContext
         var cut = Render<AetheusDataGrid<Row>>(parameters => parameters
             .Add(p => p.Data, rows)
             .Add(p => p.LoadData, _ => Task.CompletedTask)
-            .Add(p => p.VirtualData, () => new OmniDataGridResult<Row>(rows, rows.Count))
+            .Add(p => p.VirtualData, () => new LyraDataGridResult<Row>(rows, rows.Count))
             .Add(p => p.ExportMarkdown, false)
             .Add(p => p.ShowFooterBar, true)
             .Add(p => p.Columns, Columns));
 
         cut.WaitForAssertion(() => Assert.Contains("row 1", cut.Markup, StringComparison.Ordinal));
-        Assert.Empty(cut.FindAll(".omni-data-grid__export-button"));
+        Assert.Empty(cut.FindAll(".lyra-data-grid__export-button"));
     }
 
     [Fact]
@@ -196,7 +196,7 @@ public sealed class AetheusDataGridExportTests : BunitContext
         cut.WaitForAssertion(() => Assert.Contains("row 1", cut.Markup, StringComparison.Ordinal));
         Assert.DoesNotContain("row 45<", cut.Markup, StringComparison.Ordinal);
 
-        await cut.FindAll(".omni-data-grid__export-button")[0].ClickAsync(new());
+        await cut.FindAll(".lyra-data-grid__export-button")[0].ClickAsync(new());
 
         cut.WaitForAssertion(() => Assert.Single(module.Invocations["download"]));
         var (fileName, markdown) = Downloaded(module);
@@ -214,12 +214,12 @@ public sealed class AetheusDataGridExportTests : BunitContext
             .Add(p => p.Data, rows)
             .Add(p => p.ShowFooterBar, true)
             .Add(p => p.ExportTitle, "Own title")
-            .Add(p => p.ExportFields, [new OmniTableExportField("Period", "last 24 hours")])
+            .Add(p => p.ExportFields, [new LyraTableExportField("Period", "last 24 hours")])
             .Add(p => p.ExportFileName, "own-name")
             .Add(p => p.Columns, Columns));
         cut.WaitForAssertion(() => Assert.Contains("row 1", cut.Markup, StringComparison.Ordinal));
 
-        await cut.FindAll(".omni-data-grid__export-button")[0].ClickAsync(new());
+        await cut.FindAll(".lyra-data-grid__export-button")[0].ClickAsync(new());
 
         cut.WaitForAssertion(() => Assert.Single(module.Invocations["download"]));
         var (fileName, markdown) = Downloaded(module);
@@ -232,9 +232,9 @@ public sealed class AetheusDataGridExportTests : BunitContext
 
     private static readonly RenderFragment Columns = builder =>
     {
-        builder.OpenComponent<OmniDataGridColumn<Row>>(0);
-        builder.AddComponentParameter(1, nameof(OmniDataGridColumn<Row>.Property), nameof(Row.Name));
-        builder.AddComponentParameter(2, nameof(OmniDataGridColumn<Row>.Title), "Name");
+        builder.OpenComponent<LyraDataGridColumn<Row>>(0);
+        builder.AddComponentParameter(1, nameof(LyraDataGridColumn<Row>.Property), nameof(Row.Name));
+        builder.AddComponentParameter(2, nameof(LyraDataGridColumn<Row>.Title), "Name");
         builder.CloseComponent();
     };
 }

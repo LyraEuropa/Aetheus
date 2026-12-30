@@ -20,24 +20,32 @@ public class ServerEnrollmentService(
     TokenHashKeys tokenHashKeys,
     TimeProvider timeProvider) : IServerEnrollmentService
 {
-    public async Task<ServerRegistrationResponse?> RegisterServerAsync(ServerRegistrationRequest request, CancellationToken ct = default)
+    public async Task<EnrollmentRefusal?> CheckRegistrationAsync(RegistrationTokenCheckRequest request, CancellationToken ct = default)
     {
-        // Hardening (High #6): repo lookup now compares the SHA-256 hash, not plaintext, so
-        // a DB read does not yield usable registration tokens.
-        var regToken = await repo.FindValidRegistrationTokenAsync(
-            tokenHashKeys.HashCandidates(TokenHashPurpose.RegistrationToken, request.RegistrationToken), ct).ConfigureAwait(false);
-        if (regToken is null) return null;
+        var (regToken, refusal) = await ResolveTokenAsync(request.RegistrationToken, ct).ConfigureAwait(false);
+        if (regToken is null || string.IsNullOrWhiteSpace(request.Hostname)) return refusal;
+        return (await FindEnrollmentMatchAsync(regToken.OrganizationId, request.Hostname, request.MachineIdHash, ct)
+            .ConfigureAwait(false)).Refusal;
+    }
 
-        var (server, matchedBy) = await FindEnrollmentMatchAsync(request, regToken.OrganizationId, ct).ConfigureAwait(false);
-        if (server is not null && server.OrganizationId != regToken.OrganizationId)
-            return null;
+    public async Task<ServerEnrollmentResult> RegisterServerAsync(ServerRegistrationRequest request, CancellationToken ct = default)
+    {
+        var (regToken, tokenRefusal) = await ResolveTokenAsync(request.RegistrationToken, ct).ConfigureAwait(false);
+        if (regToken is null) return new(null, tokenRefusal);
+
+        var (server, matchedBy, refusal) = await FindEnrollmentMatchAsync(
+            regToken.OrganizationId, request.Hostname, request.MachineIdHash, ct).ConfigureAwait(false);
+        if (refusal is not null) return new(null, refusal);
 
         var now = timeProvider.GetUtcNow().UtcDateTime;
         var revived = server?.DeletedAt is not null;
-        if (server is not null)
-            ApplyReenrollment(server, request, now);
-        else
+        if (server is null)
             server = NewServer(request, regToken.OrganizationId, now);
+        else
+            ApplyReenrollment(server, request, now);
+        // A name is unique among active servers. An active one keeps its own; a new or revived one may find it taken.
+        if (revived || server.Id == 0)
+            server.Name = await repo.FindFreeServerNameAsync(server.Name, server.Id, ct).ConfigureAwait(false);
         var bearerToken = AuthTokenHelper.GenerateSecureToken();
         var tokenHash = tokenHashKeys.Hash(TokenHashPurpose.ServerToken, bearerToken);
         var ttlDays = config.GetValue("AgentToken:TtlDays", 365);
@@ -53,7 +61,7 @@ public class ServerEnrollmentService(
                 serverToken,
                 ct)
             .ConfigureAwait(false))
-            return null;
+            return new(null, await RefusalOfLostEnrollmentAsync(request, ct).ConfigureAwait(false));
 
         if (revived)
             await audit.LogAsync("Revived", "Server", server.Id,
@@ -86,28 +94,62 @@ public class ServerEnrollmentService(
             AgentInstalledAt = server.AgentInstalledAt
         }, ct).ConfigureAwait(false);
 
-        return new ServerRegistrationResponse
+        return new(new ServerRegistrationResponse
         {
             ServerId = server.Id,
             BearerToken = bearerToken
-        };
+        }, null);
     }
 
-    // Prefer machine-id matching within the enrollment token organisation, including retired rows,
-    // so host renaming preserves identity. Fall back to hostname matching across organisations,
-    // leaving cross-organisation ownership conflicts for the caller to reject.
-    private async Task<(Server? Server, string? MatchedBy)> FindEnrollmentMatchAsync(
-        ServerRegistrationRequest request, int organizationId, CancellationToken ct)
+    // Hardening (High #6): the lookup compares hashes, not plaintext, so a database read yields no usable token.
+    // Used and expired are told only to a caller who holds the real token; everything else is one same "unknown".
+    private async Task<(RegistrationToken? Token, EnrollmentRefusal? Refusal)> ResolveTokenAsync(string plaintext, CancellationToken ct)
     {
-        if (!string.IsNullOrEmpty(request.MachineIdHash))
+        var hashes = tokenHashKeys.HashCandidates(TokenHashPurpose.RegistrationToken, plaintext);
+        var valid = await repo.FindValidRegistrationTokenAsync(hashes, ct).ConfigureAwait(false);
+        if (valid is not null) return (valid, null);
+        var known = await repo.FindRegistrationTokenByHashAsync(hashes, ct).ConfigureAwait(false);
+        return (null, known switch
         {
-            var byMachine = await repo.FindServerByMachineIdHashAsync(
-                organizationId, request.MachineIdHash, request.Hostname, ct).ConfigureAwait(false);
-            if (byMachine is not null) return (byMachine, "machine-id");
+            null => EnrollmentRefusal.TokenUnknown,
+            { IsUsed: true } => EnrollmentRefusal.TokenUsed,
+            _ => EnrollmentRefusal.TokenExpired
+        });
+    }
+
+    // The token was valid when read and nothing was written: another enrollment took it, it expired meanwhile, or, when it is
+    // still valid, the server itself changed (moved to another organization, retired).
+    private async Task<EnrollmentRefusal> RefusalOfLostEnrollmentAsync(ServerRegistrationRequest request, CancellationToken ct)
+    {
+        var (token, refusal) = await ResolveTokenAsync(request.RegistrationToken, ct).ConfigureAwait(false);
+        if (token is null) return refusal ?? EnrollmentRefusal.TokenUsed;
+        return await repo.IsHostnameActiveElsewhereAsync(token.OrganizationId, request.Hostname, ct).ConfigureAwait(false)
+            ? EnrollmentRefusal.ServerActiveElsewhere
+            : EnrollmentRefusal.ServerChanged;
+    }
+
+    // Machine identity first, then hostname, both within the token's organization and retired rows included, so the same
+    // server comes back with its links. Another organization's row is never a match: a retired one is ignored (the
+    // machine becomes a new server here), an active one refuses the installation (INST-27).
+    private async Task<(Server? Server, string? MatchedBy, EnrollmentRefusal? Refusal)> FindEnrollmentMatchAsync(
+        int organizationId, string hostname, string? machineIdHash, CancellationToken ct)
+    {
+        Server? server = null;
+        var matchedBy = "machine-id";
+        if (!string.IsNullOrEmpty(machineIdHash))
+            server = await repo.FindServerByMachineIdHashAsync(organizationId, machineIdHash, hostname, ct).ConfigureAwait(false);
+        if (server is null)
+        {
+            matchedBy = "hostname";
+            server = await repo.FindServerByHostnameAsync(organizationId, hostname, ct).ConfigureAwait(false);
         }
 
-        var byHostname = await repo.FindServerByHostnameAsync(request.Hostname, ct).ConfigureAwait(false);
-        return (byHostname, byHostname is null ? null : "hostname");
+        // An active server of this organization owns its hostname already. A new or revived one must find it free: the
+        // revived row keeps the hostname it had, which another organization may have installed since.
+        if (server is not { DeletedAt: null }
+            && await repo.IsHostnameActiveElsewhereAsync(organizationId, server?.Hostname ?? hostname, ct).ConfigureAwait(false))
+            return (null, null, EnrollmentRefusal.ServerActiveElsewhere);
+        return (server, server is null ? null : matchedBy, null);
     }
 
     // Updates the runtime facts the agent reports and revives a retired row. The row's identity (Name,
@@ -152,7 +194,9 @@ public class ServerEnrollmentService(
         OrganizationId = organizationId,
         // Default the runner gate from the reported toolchain instead of authorising every box. A
         // request without the current capability contract is not eligible to execute pipelines.
-        PipelineRunnerEnabled = IsPipelineRunnerEligible(request)
+        PipelineRunnerEnabled = IsPipelineRunnerEligible(request),
+        // Not an administrator's decision: the first eligible heartbeat turns the gate on.
+        PipelineRunnerAutoDisabled = !IsPipelineRunnerEligible(request)
     };
 
     private static string? SerializeCapabilities(ServerRegistrationRequest request) =>

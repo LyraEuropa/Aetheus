@@ -17,6 +17,7 @@ namespace Aetheus.Back.Components.Monitoring;
 [ApiController]
 [Route("metrics")]
 [Authorize(Roles = "Admin")]
+[NotOrganizationScoped("The counters of the platform itself.")]
 public class MetricsController(IBackgroundTaskQueue queue) : ControllerBase
 {
     [HttpGet]

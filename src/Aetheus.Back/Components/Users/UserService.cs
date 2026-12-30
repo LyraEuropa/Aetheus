@@ -453,9 +453,9 @@ public class UserService(IUserRepository repo, IHttpContextAccessor httpContextA
         return await ChangePasswordAsync(user.Id, request, ct).ConfigureAwait(false);
     }
 
-    public async Task<List<string>> GetRolesAsync(CancellationToken ct = default)
+    public async Task<List<string>> GetRolesAsync(CancellationToken ct = default, int? organizationId = null)
     {
-        return await repo.GetAllRoleNamesAsync(ct).ConfigureAwait(false);
+        return await repo.GetAllRoleNamesAsync(ct, organizationId).ConfigureAwait(false);
     }
 
     public async Task AssignRoleAsync(int userId, int roleId, int? organizationId, CancellationToken ct = default)

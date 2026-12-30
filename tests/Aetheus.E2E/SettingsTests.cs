@@ -33,7 +33,7 @@ public class SettingsTests : E2ETestBase
 
         var generateButton = Page.GetByRole(AriaRole.Button, new() { Name = "Generate", Exact = true });
         await Expect(generateButton.First).ToBeVisibleAsync(new() { Timeout = 10000 });
-        var rows = Page.Locator(".omni-data-grid__row");
+        var rows = Page.Locator(".lyra-data-grid__row");
         await Expect(rows.First.Or(Page.GetByText("No records.", new() { Exact = true }))).ToBeVisibleAsync(new() { Timeout = 10000 });
         var initialRowCount = await rows.CountAsync();
         await generateButton.First.ClickAsync();
@@ -41,9 +41,9 @@ public class SettingsTests : E2ETestBase
         await WaitForBlazorAsync();
 
         // Should have at least one token in the grid after generating.
-        // The grid root renders as `.omni-data-grid` and each data row
-        // as `.omni-data-grid__row`.
-        var tokenGrid = Page.Locator(".omni-data-grid");
+        // The grid root renders as `.lyra-data-grid` and each data row
+        // as `.lyra-data-grid__row`.
+        var tokenGrid = Page.Locator(".lyra-data-grid");
         await Expect(tokenGrid.First).ToBeVisibleAsync(new() { Timeout = 10000 });
 
         await Expect(rows).ToHaveCountAsync(initialRowCount + 1, new() { Timeout = 10000 });

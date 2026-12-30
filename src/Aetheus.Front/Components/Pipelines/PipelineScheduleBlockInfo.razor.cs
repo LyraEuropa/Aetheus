@@ -7,7 +7,8 @@ namespace Aetheus.Front.Components.Pipelines;
 public partial class PipelineScheduleBlockInfo
 {
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
+    [Inject] private TimeProvider Clock { get; set; } = default!;
 
     /// <summary>The scheduled pipeline the block belongs to.</summary>
     [Parameter, EditorRequired] public ScheduledTaskDto Task { get; set; } = default!;
@@ -28,11 +29,11 @@ public partial class PipelineScheduleBlockInfo
 
     private string SourceText => PipelineScheduleSourceText.Label(L, Task);
 
-    private static OmniTone GateTone(AnalysisGateStatus status) => status switch
+    private static LyraTone GateTone(AnalysisGateStatus status) => status switch
     {
-        AnalysisGateStatus.Passed => OmniTone.Success,
-        AnalysisGateStatus.Warning => OmniTone.Warning,
-        AnalysisGateStatus.Blocked or AnalysisGateStatus.Error => OmniTone.Danger,
-        _ => OmniTone.Neutral
+        AnalysisGateStatus.Passed => LyraTone.Success,
+        AnalysisGateStatus.Warning => LyraTone.Warning,
+        AnalysisGateStatus.Blocked or AnalysisGateStatus.Error => LyraTone.Danger,
+        _ => LyraTone.Neutral
     };
 }

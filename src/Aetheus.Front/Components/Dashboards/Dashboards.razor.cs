@@ -7,7 +7,7 @@ public partial class Dashboards
     [Inject] private BusyVeil Veil { get; set; } = default!;
     [Inject] private ApiClient Api { get; set; } = default!;
     [Inject] private NotifyHelper Toast { get; set; } = default!;
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
     [Inject] private NavigationManager Navigation { get; set; } = default!;
     [Inject] private AuthStateProvider Auth { get; set; } = default!;
@@ -37,7 +37,7 @@ public partial class Dashboards
         var dialogResult = await Dialog.OpenAsync<DashboardNameDialog>(
             L["NewDashboardNamePrompt"].Value,
             new Dictionary<string, object?> { { "InitialName", defaultName } },
-            new OmniDialogOptions { Width = "400px", AutoFocusFirstElement = false });
+            new LyraDialogOptions { Width = "400px", AutoFocusFirstElement = false });
 
         if (dialogResult is not string name || string.IsNullOrWhiteSpace(name)) return;
 
@@ -61,7 +61,7 @@ public partial class Dashboards
     private async Task DeleteDashboard(int id)
     {
         var confirmed = await Dialog.Confirm(L["DeleteConfirm"].Value, L["Delete"].Value,
-            new OmniConfirmOptions { Destructive = true, OkButtonText = L["Delete"].Value, CancelButtonText = L["GoBack"].Value });
+            new LyraConfirmOptions { Destructive = true, OkButtonText = L["Delete"].Value, CancelButtonText = L["GoBack"].Value });
         if (confirmed != true) return;
 
         await Veil.RunAsync(async () =>

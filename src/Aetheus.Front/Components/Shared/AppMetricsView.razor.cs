@@ -16,7 +16,7 @@ public partial class AppMetricsView
     private sealed record BandPoint(DateTime Timestamp, double Min, double Max);
     private sealed record P95Point(DateTime Timestamp, double P95);
     /// <summary>Use an empty key for an attribute-free series because a null dropdown value makes
-    /// OE treat the whole option as its value.</summary>
+    /// LE treat the whole option as its value.</summary>
     private sealed record GroupOption(string Key, string Label)
     {
         public string? AttributesJson => Key.Length == 0 ? null : Key;
@@ -48,10 +48,10 @@ public partial class AppMetricsView
 
     // Time labels only need the date once the window spans more than a day.
     private string TimeLabel(DateTime value) => _hours <= 24 ? value.ToString("t") : DateDisplay.DayMonthTime(value);
-    private IReadOnlyList<OmniChartPoint> MetricPoints => OmniChartData.Timed(_points, point => point.Timestamp, point => point.Value, point => TimeLabel(point.Timestamp));
-    private IReadOnlyList<OmniChartPoint> MinimumPoints => OmniChartData.Timed(_bandPoints, point => point.Timestamp, point => point.Min, point => TimeLabel(point.Timestamp));
-    private IReadOnlyList<OmniChartPoint> MaximumPoints => OmniChartData.Timed(_bandPoints, point => point.Timestamp, point => point.Max, point => TimeLabel(point.Timestamp));
-    private IReadOnlyList<OmniChartPoint> P95Points => OmniChartData.Timed(_p95Points, point => point.Timestamp, point => point.P95, point => TimeLabel(point.Timestamp));
+    private IReadOnlyList<LyraChartPoint> MetricPoints => LyraChartData.Timed(_points, point => point.Timestamp, point => point.Value, point => TimeLabel(point.Timestamp));
+    private IReadOnlyList<LyraChartPoint> MinimumPoints => LyraChartData.Timed(_bandPoints, point => point.Timestamp, point => point.Min, point => TimeLabel(point.Timestamp));
+    private IReadOnlyList<LyraChartPoint> MaximumPoints => LyraChartData.Timed(_bandPoints, point => point.Timestamp, point => point.Max, point => TimeLabel(point.Timestamp));
+    private IReadOnlyList<LyraChartPoint> P95Points => LyraChartData.Timed(_p95Points, point => point.Timestamp, point => point.P95, point => TimeLabel(point.Timestamp));
 
     private readonly List<PeriodOption> _periods =
     [

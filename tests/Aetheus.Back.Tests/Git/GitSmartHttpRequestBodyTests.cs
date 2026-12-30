@@ -30,7 +30,7 @@ public sealed class GitSmartHttpRequestBodyTests
         await using var body = new MemoryStream("12345"u8.ToArray());
         await using var bounded = GitSmartHttpRequestBody.Open(body, "identity", maximumDecompressedBytes: 4);
 
-        var exception = await Assert.ThrowsAsync<BadHttpRequestException>(
+        var exception = await Assert.ThrowsAsync<GitRequestTooLargeException>(
             () => bounded.CopyToAsync(Stream.Null, TestContext.Current.CancellationToken));
 
         Assert.Equal(StatusCodes.Status413PayloadTooLarge, exception.StatusCode);

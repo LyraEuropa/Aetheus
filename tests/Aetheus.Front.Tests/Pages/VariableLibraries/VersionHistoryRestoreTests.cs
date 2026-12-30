@@ -20,7 +20,7 @@ public sealed class VersionHistoryRestoreTests : BunitContext
     {
         _handler = BunitTestHelper.RegisterServices(this);
         BunitTestHelper.UseImmediateDialogs(this);
-        _dialogs = (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+        _dialogs = (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
         _handler.SetJsonResponse($"{EntryUrl}/versions", new PaginatedResult<VariableEntryVersionDto>
         {
             Items =
@@ -71,7 +71,7 @@ public sealed class VersionHistoryRestoreTests : BunitContext
         var put = Assert.Single(Puts());
         Assert.Contains("\"value\":\"dev\"", put.Body, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("\"key\":\"ENV\"", put.Body, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains(Services.Toasts(), toast => toast.Severity == OmniSeverity.Success && toast.Detail == "VersionRestored");
+        Assert.Contains(Services.Toasts(), toast => toast.Severity == LyraSeverity.Success && toast.Detail == "VersionRestored");
         Assert.Equal(1, _dialogs.CloseCount);
         Assert.Equal(true, _dialogs.LastCloseResult);
     }
@@ -87,8 +87,8 @@ public sealed class VersionHistoryRestoreTests : BunitContext
         await RestoreFirstAsync();
 
         Assert.Single(Puts());
-        Assert.Contains(Services.Toasts(), toast => toast.Severity == OmniSeverity.Danger && toast.Detail == expectedDetail);
-        Assert.DoesNotContain(Services.Toasts(), toast => toast.Severity == OmniSeverity.Success);
+        Assert.Contains(Services.Toasts(), toast => toast.Severity == LyraSeverity.Danger && toast.Detail == expectedDetail);
+        Assert.DoesNotContain(Services.Toasts(), toast => toast.Severity == LyraSeverity.Success);
         Assert.Equal(0, _dialogs.CloseCount);
     }
 }

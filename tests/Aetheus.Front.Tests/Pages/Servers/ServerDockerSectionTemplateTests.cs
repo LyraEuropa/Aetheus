@@ -297,7 +297,7 @@ public class ServerDockerSectionTemplateTests : BunitContext
         var tab = cut.FindComponent<DockerContainersTab>();
 
         var method = typeof(DockerContainersTab).GetMethod("ConfirmRemoveContainerAsync", BF)!;
-        var dialog = (Aetheus.Front.Tests.TestDoubles.ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+        var dialog = (Aetheus.Front.Tests.TestDoubles.ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
         await cut.InvokeAsync(() => (Task)method.Invoke(tab.Instance, ["abc123def456ghi", "nginx"])!);
 
         Assert.Equal(1, dialog.OpenCount);
@@ -314,7 +314,7 @@ public class ServerDockerSectionTemplateTests : BunitContext
         var tab = cut.FindComponent<DockerContainersTab>();
 
         var method = typeof(DockerContainersTab).GetMethod("OpenResourceLimitsDialog", BF)!;
-        var dialog = (Aetheus.Front.Tests.TestDoubles.ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+        var dialog = (Aetheus.Front.Tests.TestDoubles.ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
         await cut.InvokeAsync(() => (Task)method.Invoke(tab.Instance, ["abc123def456ghi"])!);
 
         Assert.Equal("abc123def456ghi", dialog.LastParameters!["ContainerId"]);

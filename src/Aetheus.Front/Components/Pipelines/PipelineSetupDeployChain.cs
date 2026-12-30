@@ -32,7 +32,7 @@ internal sealed class PipelineSetupDeployChain
         && (createdSuffixes.Contains(PipelineSetupRoles.DeployProd) || deployProdHeld);
 
     /// <summary><see cref="IsOffered(IReadOnlyCollection{string}, bool)"/> where the deployment pipeline is held when the project's
-    /// <paramref name="existingPipelines"/> name <c>{prefix}-deploy-prod</c>.</summary>
+    /// <paramref name="existingPipelines"/> name <c>{prefix}-deploy-prod</c>. Never over a held validation umbrella (A29-8).</summary>
     /// <param name="selectedSuffixes">The pipelines the options select, kept ones included: a candidate the project already holds is
     /// brought in line with the choices too (<see cref="PipelineSetupReconcile"/>), so the tile is offered for it as well. Null
     /// counts the created ones only.</param>
@@ -40,5 +40,6 @@ internal sealed class PipelineSetupDeployChain
         IReadOnlyCollection<string> createdSuffixes, IReadOnlySet<string> existingPipelines, string prefix,
         IReadOnlyCollection<string>? selectedSuffixes = null) =>
         (selectedSuffixes ?? createdSuffixes).Contains(PipelineSetupRoles.Candidate)
+        && !PipelineSetupRoles.HoldsValidationUmbrella(existingPipelines, prefix)
         && (createdSuffixes.Contains(PipelineSetupRoles.DeployProd) || existingPipelines.Contains($"{prefix}-{PipelineSetupRoles.DeployProd}"));
 }

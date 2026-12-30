@@ -11,10 +11,10 @@ public partial class ProjectExternalRepoSection : ProjectWritableSectionBase
     private ExternalRepoDto? _repo;
     private AttachModel _model = new();
 
-    private List<OmniOption<GitProviderType>> ProviderOptions =>
-        [.. Enum.GetValues<GitProviderType>().Select(t => new OmniOption<GitProviderType>(t, L.Localize(t)))];
-    private List<OmniOption<GitAuthType>> AuthTypeOptions =>
-        [.. Enum.GetValues<GitAuthType>().Select(t => new OmniOption<GitAuthType>(t, L.Localize(t)))];
+    private List<LyraOption<GitProviderType>> ProviderOptions =>
+        [.. Enum.GetValues<GitProviderType>().Select(t => new LyraOption<GitProviderType>(t, L.Localize(t)))];
+    private List<LyraOption<GitAuthType>> AuthTypeOptions =>
+        [.. Enum.GetValues<GitAuthType>().Select(t => new LyraOption<GitAuthType>(t, L.Localize(t)))];
 
     protected override async Task LoadAsync()
     {
@@ -74,14 +74,21 @@ public partial class ProjectExternalRepoSection : ProjectWritableSectionBase
     private async Task DetachAsync()
     {
         var confirmed = await Dialog.Confirm(L["DetachExternalRepoConfirm"].Value, L["Detach"].Value,
-            new OmniConfirmOptions { Destructive = true, OkButtonText = L["Detach"].Value, CancelButtonText = L["GoBack"].Value });
+            new LyraConfirmOptions { Destructive = true, OkButtonText = L["Detach"].Value, CancelButtonText = L["GoBack"].Value });
         if (confirmed != true) return;
 
         await Veil.RunAsync(async () =>
         {
-            var status = await Api.Git.DetachExternalRepoAsync(ProjectId);
-            if (status.Success) { _repo = null; StateHasChanged(); }
-            else Toast.Error("Error", "DeleteFailed");
+            var name = _repo?.Slug ?? string.Empty;
+            if (await Api.Git.DetachExternalRepoAsync(ProjectId) is not { } removal)
+            {
+                Toast.Error("Error", "DeleteFailed");
+                return;
+            }
+
+            if (removal.Warning is not null) Toast.Warning("Warning", "RepositoryFolderLeftOnDisk", name);
+            _repo = null;
+            StateHasChanged();
         });
     }
 
@@ -89,12 +96,12 @@ public partial class ProjectExternalRepoSection : ProjectWritableSectionBase
     private string PipelineSourceYaml =>
         $"source:\n  repository: {_repo?.Slug}\n  branch: {_repo?.DefaultBranch ?? "main"}";
 
-    private static OmniTone MirrorBadge(GitMirrorStatus status) => status switch
+    private static LyraTone MirrorBadge(GitMirrorStatus status) => status switch
     {
-        GitMirrorStatus.Ready => OmniTone.Success,
-        GitMirrorStatus.Syncing => OmniTone.Accent,
-        GitMirrorStatus.Error => OmniTone.Danger,
-        _ => OmniTone.Neutral
+        GitMirrorStatus.Ready => LyraTone.Success,
+        GitMirrorStatus.Syncing => LyraTone.Accent,
+        GitMirrorStatus.Error => LyraTone.Danger,
+        _ => LyraTone.Neutral
     };
 
     private sealed class AttachModel

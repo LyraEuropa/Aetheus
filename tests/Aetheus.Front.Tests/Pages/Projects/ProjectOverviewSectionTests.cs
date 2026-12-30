@@ -106,7 +106,7 @@ public class ProjectOverviewSectionTests : BunitContext
             var grade = Assert.Single(cut.FindAll("[data-testid='project-build-grade'] .grade-badge"));
             Assert.Equal("C", grade.TextContent.Trim());
             Assert.Contains("grade-badge--c", grade.ClassName, StringComparison.Ordinal);
-            Assert.Contains("omni-badge--solid", grade.ClassName, StringComparison.Ordinal);
+            Assert.Contains("lyra-badge--solid", grade.ClassName, StringComparison.Ordinal);
             Assert.Contains("href=\"/projects/1/quality\"", cut.Markup);
             Assert.DoesNotContain("RecentActivity", cut.Markup);
             Assert.Equal(5, cut.FindComponent<PipelineRunsGrid>().Instance.MaxGroups);
@@ -117,7 +117,7 @@ public class ProjectOverviewSectionTests : BunitContext
                     || request.Url.Contains("ref=*", StringComparison.Ordinal)));
         });
 
-        cut.Find("button.omni-data-grid__expand").Click();
+        cut.Find("button.lyra-data-grid__expand").Click();
         cut.WaitForAssertion(() =>
         {
             Assert.Contains("Deploy", cut.FindComponent<PipelineRunsGrid>().Markup);
@@ -139,7 +139,7 @@ public class ProjectOverviewSectionTests : BunitContext
         {
             new()
             {
-                Id = 5, ProjectId = 17, Name = "OmniEurope.Blazor", Slug = "omnieurope-blazor", DefaultBranch = "main",
+                Id = 5, ProjectId = 17, Name = "LyraEuropa.Blazor", Slug = "omnieurope-blazor", DefaultBranch = "main",
                 IsEmpty = mirrorEmpty, IsExternalMirror = true, IsAdditionalSource = besideEmptyInternal
             }
         };
@@ -155,8 +155,8 @@ public class ProjectOverviewSectionTests : BunitContext
 
         cut.WaitForAssertion(() =>
         {
-            var step = cut.FindAll("tr[data-testid='onboarding-step']").First();
-            var done = step.QuerySelector(".omni-badge")!.TextContent.Contains("Done", StringComparison.Ordinal);
+            var step = cut.FindAll("[data-testid='onboarding-step']").First();
+            var done = step.QuerySelector(".lyra-badge")!.TextContent.Contains("Done", StringComparison.Ordinal);
             Assert.Equal(expectedDone, done);
             if (expectedDone) return;
             Assert.Equal("/projects/17/external-repo", step.QuerySelector("a")!.GetAttribute("href"));
@@ -259,28 +259,28 @@ public class ProjectOverviewSectionTests : BunitContext
             Assert.Contains("project-overview-tabs", cut.Markup);
             Assert.Contains("Readme", cut.Markup);
             Assert.Contains("Changelog", cut.Markup);
-            Assert.Single(cut.FindAll("table.onboarding-steps"));
+            Assert.Single(cut.FindAll("section.lyra-timeline.onboarding-steps"));
             // Include Git, environment, server and pipeline readiness; no library step is needed
             // when no pipeline requires one.
-            Assert.Equal(4, cut.FindAll("tr[data-testid='onboarding-step']").Count);
-            Assert.Equal(4, cut.FindAll("tr[data-testid='onboarding-step'] .omni-badge").Count);
+            Assert.Equal(4, cut.FindAll("[data-testid='onboarding-step']").Count);
+            Assert.Equal(4, cut.FindAll("[data-testid='onboarding-step'] .lyra-badge").Count);
             Assert.DoesNotContain("project-onboarding-grid", cut.Markup);
             Assert.Contains("git-repositories?projectId=1&amp;create=true", cut.Markup);
             Assert.Contains("environments/new?projectId=1", cut.Markup);
             // Scoped to the checklist: /projects/1/servers is also a section tile href.
-            Assert.Single(cut.FindAll("tr[data-testid='onboarding-step'] a[href='/projects/1/servers']"));
+            Assert.Single(cut.FindAll("[data-testid='onboarding-step'] a[href='/projects/1/servers']"));
             Assert.DoesNotContain("variable-libraries/new?projectId=1", cut.Markup);
             Assert.Contains("pipelines/setup?projectId=1", cut.Markup);
             // No Overview tile on the Overview page, 13 of the 14 sections.
-            Assert.Equal(13, cut.FindAll("a.omni-nav-tile").Count);
-            Assert.Equal(13, cut.FindAll(".omni-nav-tile").Count);
-            Assert.Empty(cut.FindAll("a.omni-nav-tile[href='/projects/1/overview']"));
-            Assert.NotNull(cut.Find("a.omni-nav-tile[href='/projects/1/quality']"));
-            Assert.NotNull(cut.Find("a.omni-nav-tile[href='/projects/1/artifacts']"));
-            Assert.NotNull(cut.Find("a.omni-nav-tile[href='/projects/1/environments']"));
-            Assert.NotNull(cut.Find("a.omni-nav-tile[href='/projects/1/monitoring']"));
-            Assert.NotNull(cut.Find("a.omni-nav-tile[href='/git-repositories?projectId=1']"));
-            Assert.NotNull(cut.Find("a.omni-nav-tile[href='/projects/1/edit']"));
+            Assert.Equal(13, cut.FindAll("a.lyra-nav-tile").Count);
+            Assert.Equal(13, cut.FindAll(".lyra-nav-tile").Count);
+            Assert.Empty(cut.FindAll("a.lyra-nav-tile[href='/projects/1/overview']"));
+            Assert.NotNull(cut.Find("a.lyra-nav-tile[href='/projects/1/quality']"));
+            Assert.NotNull(cut.Find("a.lyra-nav-tile[href='/projects/1/artifacts']"));
+            Assert.NotNull(cut.Find("a.lyra-nav-tile[href='/projects/1/environments']"));
+            Assert.NotNull(cut.Find("a.lyra-nav-tile[href='/projects/1/monitoring']"));
+            Assert.NotNull(cut.Find("a.lyra-nav-tile[href='/git-repositories?projectId=1']"));
+            Assert.NotNull(cut.Find("a.lyra-nav-tile[href='/projects/1/edit']"));
         });
 
         cut.FindAll("[role='tab']").Single(button => button.TextContent.Contains("Readme")).Click();
@@ -434,8 +434,8 @@ public class ProjectOverviewSectionTests : BunitContext
         {
             Assert.Contains("ProjectGettingStartedTitle", cut.Markup, StringComparison.Ordinal);
             // Only the server row is still to do; the library row already links to the project's list.
-            Assert.Single(cut.FindAll("tr[data-testid='onboarding-step'] a[href='/projects/2/servers']"));
-            Assert.Single(cut.FindAll("tr[data-testid='onboarding-step'] a[href='/projects/2/libraries']"));
+            Assert.Single(cut.FindAll("[data-testid='onboarding-step'] a[href='/projects/2/servers']"));
+            Assert.Single(cut.FindAll("[data-testid='onboarding-step'] a[href='/projects/2/libraries']"));
         });
     }
 
@@ -471,7 +471,7 @@ public class ProjectOverviewSectionTests : BunitContext
             new ProjectDetailDto { Id = 2, Name = "API" }));
 
         Assert.DoesNotContain("AddGitRepository", cut.Markup, StringComparison.Ordinal);
-        Assert.Equal(6, cut.FindAll("a.omni-nav-tile").Count);
+        Assert.Equal(6, cut.FindAll("a.lyra-nav-tile").Count);
 
         permissions.SetPermissions(
         [
@@ -486,9 +486,9 @@ public class ProjectOverviewSectionTests : BunitContext
         cut.WaitForAssertion(() =>
         {
             Assert.Contains("AddGitRepository", cut.Markup, StringComparison.Ordinal);
-            Assert.Equal(7, cut.FindAll("a.omni-nav-tile").Count);
-            Assert.NotNull(cut.Find("a.omni-nav-tile[href='/projects/2/edit']"));
-            Assert.Empty(cut.FindAll("a.omni-nav-tile[href='/projects/2/pipelines']"));
+            Assert.Equal(7, cut.FindAll("a.lyra-nav-tile").Count);
+            Assert.NotNull(cut.Find("a.lyra-nav-tile[href='/projects/2/edit']"));
+            Assert.Empty(cut.FindAll("a.lyra-nav-tile[href='/projects/2/pipelines']"));
         });
     }
 
@@ -544,13 +544,13 @@ public class ProjectOverviewSectionTests : BunitContext
             Assert.Contains("main", cut.Markup, StringComparison.Ordinal);
         });
 
-        // The clone address uses the OE read-only copyable field, whose internal scrolling prevents
+        // The clone address uses the LE read-only copyable field, whose internal scrolling prevents
         // the card from widening.
         var cloneUrl = cut.Find("input#project-overview-clone-url");
         Assert.Equal("https://git.example/portfolio.git", cloneUrl.GetAttribute("value"));
         Assert.True(cloneUrl.HasAttribute("readonly"));
         Assert.Equal("RepositoryUrl", cloneUrl.GetAttribute("aria-label"));
-        Assert.NotNull(cut.Find(".overview-clone-url.omni-text-box-field--copy button"));
+        Assert.NotNull(cut.Find(".overview-clone-url.lyra-text-box-field--copy button"));
         Assert.Empty(cut.FindAll("a.pipeline-name-link[href='https://git.example/portfolio.git']"));
     }
 
@@ -604,7 +604,7 @@ public class ProjectOverviewSectionTests : BunitContext
             }));
 
         var infoCard = cut.Find(".overview-info-card");
-        var items = infoCard.QuerySelectorAll(".omni-description-list__item");
+        var items = infoCard.QuerySelectorAll(".lyra-description-list__item");
         Assert.Equal(6, items.Length);
         Assert.Equal(["Application", "Status", "ProjectBuildGrade", "ProjectDeployedGrade", "Created", "Updated"],
             items.Select(item => item.QuerySelector("dt")!.TextContent.Trim()).ToArray());
@@ -641,13 +641,13 @@ public class ProjectOverviewSectionTests : BunitContext
             }));
 
         var repositoryCard = cut.FindAll(".overview-info-card")[1];
-        var terms = repositoryCard.QuerySelectorAll(".omni-description-list__item dt")
+        var terms = repositoryCard.QuerySelectorAll(".lyra-description-list__item dt")
             .Select(term => term.TextContent.Trim())
             .Where(term => term is "DefaultBranch" or "LastGitUpdate")
             .ToArray();
         Assert.Equal(expectedTerms, terms);
         Assert.DoesNotContain("·", repositoryCard.TextContent, StringComparison.Ordinal);
-        var branchItem = repositoryCard.QuerySelectorAll(".omni-description-list__item")
+        var branchItem = repositoryCard.QuerySelectorAll(".lyra-description-list__item")
             .FirstOrDefault(item => item.QuerySelector("dt")!.TextContent.Trim() == "DefaultBranch");
         if (withBranch)
             Assert.Equal("trunk-x", branchItem!.QuerySelector("dd")!.TextContent.Trim());
@@ -833,7 +833,7 @@ public class ProjectOverviewSectionTests : BunitContext
         Assert.Contains("aetheus-prod-host", warning.TextContent, StringComparison.Ordinal);
         Assert.Contains("app-prod, app-qa", warning.TextContent, StringComparison.Ordinal);
 
-        var rows = cut.FindAll("tr[data-testid='onboarding-step']");
+        var rows = cut.FindAll("[data-testid='onboarding-step']");
         Assert.Equal(5, rows.Count);
         var pipelineRow = rows.ToList().FindIndex(row => row.TextContent.Contains("CreatePipeline", StringComparison.Ordinal));
         var libraryRow = rows.ToList().FindIndex(row => row.TextContent.Contains("CreateVariableLibrary", StringComparison.Ordinal));
@@ -897,7 +897,7 @@ public class ProjectOverviewSectionTests : BunitContext
         first.WaitForAssertion(() => Assert.Contains("NoRecentCommits", first.Markup));
         Assert.Contains("ProjectGettingStartedTitle", first.Markup, StringComparison.Ordinal);
         Assert.Contains("ProjectGettingStartedDoneDescription", first.Markup, StringComparison.Ordinal);
-        Assert.All(first.FindAll("tr[data-testid='onboarding-step'] .omni-badge"), badge => Assert.Contains("Done", badge.TextContent));
+        Assert.All(first.FindAll("[data-testid='onboarding-step'] .lyra-badge"), badge => Assert.Contains("Done", badge.TextContent));
         Assert.True(preferences.Read<bool>(PreferenceKeys.GettingStartedClosed(7)));
 
         var next = Render<ProjectOverviewSection>(p => p.Add(x => x.Project, Project(7, serverCount: 1)));
@@ -965,7 +965,7 @@ public class ProjectOverviewSectionTests : BunitContext
         var cut = Render<ProjectOverviewSection>(p => p.Add(x => x.Project, project));
         cut.WaitForAssertion(() => Assert.Contains("NoRecentCommits", cut.Markup));
 
-        var links = cut.FindAll("tr[data-testid='onboarding-step'] a.onboarding-step-link").Select(a => a.GetAttribute("href")).ToList();
+        var links = cut.FindAll("[data-testid='onboarding-step'] a.onboarding-step-link").Select(a => a.GetAttribute("href")).ToList();
         Assert.Contains(links, href => href == "/environments/new?projectId=7&returnUrl=%2Fprojects%2F7%2Foverview");
     }
 
@@ -1005,7 +1005,7 @@ public class ProjectOverviewSectionTests : BunitContext
         cut.WaitForAssertion(() => Assert.Contains("NoRecentCommits", cut.Markup));
 
         // No environment, no server: the list is finished with the repository and the pipeline.
-        Assert.Equal(2, cut.FindAll("tr[data-testid='onboarding-step']").Count);
+        Assert.Equal(2, cut.FindAll("[data-testid='onboarding-step']").Count);
         Assert.Contains("ProjectGettingStartedDoneDescription", cut.Markup, StringComparison.Ordinal);
     }
 
@@ -1023,7 +1023,7 @@ public class ProjectOverviewSectionTests : BunitContext
         var cut = Render<ProjectOverviewSection>(p => p.Add(x => x.Project, project));
         cut.WaitForAssertion(() => Assert.Contains("NoRecentCommits", cut.Markup));
 
-        Assert.Equal(4, cut.FindAll("tr[data-testid='onboarding-step']").Count);
+        Assert.Equal(4, cut.FindAll("[data-testid='onboarding-step']").Count);
         Assert.Contains("ProjectGettingStartedDescription", cut.Markup, StringComparison.Ordinal);
     }
 
@@ -1053,7 +1053,7 @@ public class ProjectOverviewSectionTests : BunitContext
         _handler.SetJsonResponse("api/releases", new PaginatedResult<ReleaseDto>());
 
         var cut = Render<ProjectOverviewSection>(p =>
-            p.Add(x => x.Project, new ProjectDetailDto { Id = 21, Name = "OE", RepositoryUrl = "https://github.com/team/app.git" }));
+            p.Add(x => x.Project, new ProjectDetailDto { Id = 21, Name = "LE", RepositoryUrl = "https://github.com/team/app.git" }));
 
         cut.WaitForAssertion(() =>
         {

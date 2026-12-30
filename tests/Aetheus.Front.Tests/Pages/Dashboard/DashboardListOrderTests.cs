@@ -77,6 +77,70 @@ public sealed class DashboardListOrderTests : BunitContext
     }
 
     [Fact]
+    public void TheRecentRuns_ShowTwentyGroups_NotTen()
+    {
+        var cut = RenderHome(
+            Enumerable.Range(1, 25).Select(i => Run(i, $"pipeline-{i:00}", PipelineStatus.Success, Now.AddHours(-i - 1), Now.AddHours(-i))),
+            [new ProjectDto { Id = 1, Name = "p" }], []);
+
+        cut.WaitForAssertion(() =>
+        {
+            var order = NamesIn(cut, ".pipeline-runs-grid tbody", "a.pipeline-name-link");
+            Assert.Equal(20, order.Count);
+            Assert.Equal("pipeline-01", order[0]);
+            Assert.Equal("pipeline-20", order[^1]);
+        });
+    }
+
+    [Fact]
+    public void TheRecentRuns_AGroupWhoseChainedRunIsInProgress_ReadsFirst()
+    {
+        var parent = Run(1, "candidate", PipelineStatus.Success, Now.AddHours(-9), Now.AddHours(-8)) with
+        {
+            Steps = [new PipelineStepRunDto { Id = 100, TriggeredRunId = 2 }]
+        };
+        var cut = RenderHome(
+            [
+                Run(3, "finished-recent", PipelineStatus.Success, Now.AddHours(-1), Now.AddMinutes(-5)),
+                parent,
+                Run(2, "deploy-prod", PipelineStatus.WaitingForApproval, Now.AddHours(-8))
+            ],
+            [new ProjectDto { Id = 1, Name = "p" }], []);
+
+        cut.WaitForAssertion(() =>
+        {
+            var order = NamesIn(cut, ".pipeline-runs-grid tbody", "a.pipeline-name-link");
+            Assert.Equal("candidate", order[0]);
+        });
+    }
+
+    [Fact]
+    public void TheServers_AreAlphabeticalByHostname_IgnoringCase_WhateverTheHeartbeatAndStatus()
+    {
+        var servers = new List<ServerDto>
+        {
+            new() { Id = 1, Name = "a", Hostname = "zeta", Status = ServerStatus.Online, LastHeartbeat = Now },
+            new() { Id = 2, Name = "b", Hostname = "Beta", Status = ServerStatus.Offline, LastHeartbeat = Now.AddDays(-3) },
+            new() { Id = 3, Name = "c", Hostname = "alpha", Status = ServerStatus.Online, LastHeartbeat = Now.AddHours(-1) },
+            new() { Id = 4, Name = "d", Hostname = "Gamma", Status = ServerStatus.Offline, LastHeartbeat = Now.AddMinutes(-1) }
+        };
+
+        Assert.Equal(["alpha", "Beta", "Gamma", "zeta"], DashboardServersGrid.InHostnameOrder(servers).Select(server => server.Hostname));
+
+        _handler.SetJsonResponse(HttpMethod.Get, "api/appmonitoring/summary", new AppMonitoringSummaryDto { Applications = [] });
+        BunitTestHelper.SetOnboardingWizardResponses(_handler);
+        _handler.SetJsonResponse("monitoring/dashboard", new DashboardOverviewDto { TotalProjects = 1, Servers = servers, RecentRuns = [] });
+        _handler.SetPaginatedJsonResponse(HttpMethod.Get, "api/projects", new List<ProjectDto> { new() { Id = 1, Name = "p" } });
+        var cut = Render<Home>();
+
+        cut.WaitForAssertion(() =>
+        {
+            var order = cut.FindAll("a[href^='/servers/'][href$='/overview']").Select(link => link.TextContent.Trim()).ToList();
+            Assert.Equal(["alpha", "Beta", "Gamma", "zeta"], order);
+        });
+    }
+
+    [Fact]
     public void TheApplications_AreAlphabetical_IgnoringCase_Whatever_TheServerOrder()
     {
         var applications = new[]

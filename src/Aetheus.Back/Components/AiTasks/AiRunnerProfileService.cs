@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: EUPL-1.2
 using System.Diagnostics;
-using Aetheus.Back.Components.Organizations;
 using Aetheus.Back.Data.Entities;
 
 namespace Aetheus.Back.Components.AiTasks;
@@ -14,7 +13,6 @@ namespace Aetheus.Back.Components.AiTasks;
 /// </summary>
 public sealed class AiRunnerProfileService(
     IAiTaskRepository repo,
-    IOrganizationRepository organizations,
     IAuditService audit,
     IEncryptionService encryption,
     IHttpClientFactory httpClientFactory,
@@ -65,9 +63,8 @@ public sealed class AiRunnerProfileService(
         var (provider, baseUrl) = ValidateProfile(request);
         if (IsKeepOrEmpty(request.ApiKey))
             throw new BadRequestException("An API key is required.");
-        var organizationId = request.OrganizationId
-            ?? await organizations.GetDefaultOrganizationIdAsync(ct).ConfigureAwait(false)
-            ?? throw new BadRequestException("No organization available.");
+        // The controller resolved it (ORG25-2); no organization is ever picked here.
+        var organizationId = request.OrganizationId ?? throw ResourceAuthorizationServiceExtensions.OrganizationRequired();
         var profile = new AiRunnerProfile
         {
             OrganizationId = organizationId

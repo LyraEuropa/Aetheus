@@ -16,14 +16,19 @@ namespace Aetheus.Back.Components.Pipelines;
 /// limit are the ones of <c>on_success:</c>. A follower with an active run is skipped as the scheduler skips an
 /// occurrence, unless it asks for <c>supersede_running: true</c>, which cancels the active run first. A follow-up that
 /// cannot start leaves a failed run on the FOLLOWER carrying the reason, told to the follower's project subscribers;
-/// nothing is written on the upstream run, whose readers may not see the follower's project.
+/// nothing is written on the upstream run, whose readers may not see the follower's project. D21-29: a follower whose
+/// block bounds its start (<c>not_after</c>, the end of its night window) is not started when the upstream ends outside
+/// that window: it is skipped for that night, never started in the daytime, and the reason is written to the audit log
+/// (<c>PipelineAfterSkippedOutsideWindow</c>, on the follower) and the log, never as a failed run.
 /// </summary>
 public sealed class PipelineRunCompletedAfterHandler(
     IPipelineRepository repo,
     IPipelineAfterTriggerRepository afterTriggers,
     IPipelineAutoTriggerRepository autoTriggers,
     IPipelineRunService runService,
-    ILogger<PipelineRunCompletedAfterHandler> logger)
+    ILogger<PipelineRunCompletedAfterHandler> logger,
+    IAuditService? audit = null,
+    TimeProvider? clock = null)
     : IDomainEventHandler<PipelineRunCompletedEvent>
 {
     // The depth cap of on_success: chaining (PipelineRunCompletedDownstreamHandler), a backstop when no node repeats.
@@ -62,18 +67,41 @@ public sealed class PipelineRunCompletedAfterHandler(
         var chain = new List<int>(PipelineUpstreamChain.Read(run.AdditionalVariablesJson)) { upstream.PipelineId };
         foreach (var (follower, definition) in targets)
         {
-            if (!PipelineAfterTriggers.FiresOn(definition!.After!, domainEvent.Status))
+            if (!PipelineAfterTriggers.FiresOn(definition!.After!, domainEvent.Outcome))
             {
                 logger.LogInformation(
                     "Pipeline {TargetId} follows {Upstream} on success only; run {RunId} ended {Status}, nothing started",
-                    follower.PipelineId, upstream.PipelineName, run.Id, domainEvent.Status);
+                    follower.PipelineId, upstream.PipelineName, run.Id, domainEvent.Outcome);
                 continue;
             }
 
-            await StartFollowerAsync(follower, definition, upstream, run.Id, run.BuildNumber, domainEvent.Status, chain, ct)
+            if (PipelineAfterTriggers.OutsideStartWindow(definition.After!, (clock ?? TimeProvider.System).GetUtcNow().UtcDateTime)
+                is { } outside)
+            {
+                await SkipOutsideWindowAsync(follower, upstream, run.Id, run.BuildNumber, outside, ct).ConfigureAwait(false);
+                continue;
+            }
+
+            await StartFollowerAsync(follower, definition, upstream, run.Id, run.BuildNumber, domainEvent.Outcome, chain, ct)
                 .ConfigureAwait(false);
         }
     }
+
+    /// <summary>D21-29: the follower is not started tonight: the upstream ended outside its night window. Visible in the
+    /// audit log of the follower, not as a failed run (nothing failed: the night is over).</summary>
+    private async Task SkipOutsideWindowAsync(
+        PipelineAfterFollower follower, PipelineAfterIdentity upstream, int upstreamRunId, int upstreamBuildNumber, string reason,
+        CancellationToken ct)
+    {
+        var details = $"{follower.PipelineName} | after {upstream.PipelineName} #{upstreamBuildNumber} (run {upstreamRunId}): {reason}";
+        logger.LogInformation("after: pipeline {TargetId} ({Name}) not started after run {RunId} of {Upstream}: {Reason}",
+            follower.PipelineId, follower.PipelineName, upstreamRunId, upstream.PipelineName, reason);
+        if (audit is not null)
+            await audit.LogAsync(SkippedOutsideWindowAction, "Pipeline", follower.PipelineId, details, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>The audit action of a follower skipped for the night (D21-29).</summary>
+    internal const string SkippedOutsideWindowAction = "PipelineAfterSkippedOutsideWindow";
 
     private async Task StartFollowerAsync(
         PipelineAfterFollower follower, PipelineYamlDefinition definition, PipelineAfterIdentity upstream,

@@ -72,6 +72,26 @@ public sealed class CertbotRenewalInspectorTests
         Assert.Equal(expected, certificate.RenewalConvention);
     }
 
+    /// <summary>INST-27d: the installer no longer writes its web root in cli.ini, where certbot applied it to every
+    /// certificate of the server; the collector compares with the installer's own record.</summary>
+    [Theory]
+    [InlineData("/var/www/aetheus-acme\n", CertbotRenewalConvention.Conforming)]
+    [InlineData("/var/www/aetheus-acme\n/var/lib/aetheus-agent/acme-webroot\n", CertbotRenewalConvention.Conforming)]
+    [InlineData("/var/www/moved\n/var/www/aetheus-acme\n", CertbotRenewalConvention.WrongWebroot)]
+    public void Annotate_ComparesWithTheWebrootTheInstallerRecorded(string record, CertbotRenewalConvention expected)
+    {
+        var files = new Dictionary<string, string>
+        {
+            ["/var/lib/aetheus-certbot/acme-webroot"] = record,
+            ["/etc/letsencrypt/renewal/site.conf"] = ConformingRenewal
+        };
+        var sut = new CertbotRenewalInspector(files.GetValueOrDefault, _ => true);
+
+        var certificate = Assert.Single(sut.Annotate([new CertbotCertificateDto { Name = "site" }]));
+
+        Assert.Equal(expected, certificate.RenewalConvention);
+    }
+
     [Fact]
     public void Annotate_ReportsAuthenticatorAndEveryWebrootTheFileNames()
     {

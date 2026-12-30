@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: EUPL-1.2
 using System.Globalization;
+using Aetheus.Front.Tests.TestDoubles;
 using Bunit;
-using OmniEurope.Blazor.Components;
+using LyraEuropa.Blazor.Components;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Aetheus.Front.Tests.Shared;
 
@@ -18,7 +20,7 @@ public class RecipeGridRegressionTests : BunitContext
         var args = new GridLoadArgs
         {
             Filters = [new("Timestamp", start.ToString("yyyy-MM-ddTHH:mm:ss", CultureInfo.InvariantCulture),
-            OmniDataGridFilterOperator.GreaterThanOrEquals, OmniDataGridFilterOperator.LessThan,
+            LyraDataGridFilterOperator.GreaterThanOrEquals, LyraDataGridFilterOperator.LessThan,
             start.AddHours(1).ToString("yyyy-MM-ddTHH:mm:ss", CultureInfo.InvariantCulture))]
         };
         var filter = Assert.Single(args.ToApiFilters());
@@ -27,10 +29,10 @@ public class RecipeGridRegressionTests : BunitContext
     }
 
     [Theory]
-    [InlineData(OmniDataGridFilterOperator.Equals, 1)]
-    [InlineData(OmniDataGridFilterOperator.GreaterThanOrEquals, 2)]
-    [InlineData(OmniDataGridFilterOperator.NotIn, 1)]
-    public void NumericFilters_RespectTheirOperator(OmniDataGridFilterOperator operation, int count)
+    [InlineData(LyraDataGridFilterOperator.Equals, 1)]
+    [InlineData(LyraDataGridFilterOperator.GreaterThanOrEquals, 2)]
+    [InlineData(LyraDataGridFilterOperator.NotIn, 1)]
+    public void NumericFilters_RespectTheirOperator(LyraDataGridFilterOperator operation, int count)
     {
         var args = new GridLoadArgs { Filters = [new("Count", "1", operation)] };
         var rows = new[] { new { Count = 1 }, new { Count = 10 } };
@@ -41,13 +43,18 @@ public class RecipeGridRegressionTests : BunitContext
     [Fact]
     public void PipelineGrid_KeepsHeadersUnderOeLoadingBar_ThenShowsEmptyState()
     {
+        var clock = new GridLoadingBarClock();
+        Services.AddSingleton<TimeProvider>(clock);
         var cut = Render<PipelineRunsGrid>(p => p.Add(x => x.IsLoading, true));
         Assert.NotEmpty(cut.FindAll("thead th"));
-        Assert.Single(cut.FindAll("thead > tr.omni-data-grid__progress .omni-loading-bar--active"));
+        clock.LetTheLoadLast();
+        cut.WaitForAssertion(() => Assert.Single(cut.FindAll(GridLoadingBarClock.ActiveBar)));
         Assert.Empty(cut.FindAll(".aetheus-loader"));
         Assert.Empty(cut.FindAll(".empty-state"));
         cut.Render(p => p.Add(x => x.IsLoading, false));
-        Assert.Empty(cut.FindAll(".omni-data-grid__progress"));
-        Assert.NotEmpty(cut.FindAll(".omni-data-grid__state"));
+        Assert.Empty(cut.FindAll(GridLoadingBarClock.ActiveBar));
+        clock.LetTheBarFinish();
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll(".lyra-data-grid__progress")));
+        Assert.NotEmpty(cut.FindAll(".lyra-data-grid__state"));
     }
 }

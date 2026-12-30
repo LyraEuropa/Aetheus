@@ -26,7 +26,7 @@ public partial class AdministrationOrganizationSwitcher
     /// <summary>Shown even with one organization, when the "all" entry is a scope of its own.</summary>
     [Parameter] public bool ShowWithOneOrganization { get; set; }
 
-    /// <summary>Raised after the choice changed.</summary>
+    /// <summary>Raised after the choice changed; not when the user kept the unsaved work the change would have dropped.</summary>
     [Parameter] public EventCallback Changed { get; set; }
 
     private IReadOnlyList<AdministeredOrganizationDto> Organizations => Scope.OrganizationsFor(PermissionKey);
@@ -35,17 +35,18 @@ public partial class AdministrationOrganizationSwitcher
 
     internal int CurrentValue => (OfferAll ? Scope.SelectedFor(PermissionKey) : Scope.SelectedOrFirstFor(PermissionKey)) ?? 0;
 
-    internal IReadOnlyList<OmniOption<int>> Options =>
+    internal IReadOnlyList<LyraOption<int>> Options =>
     [
-        .. OfferAll ? [new OmniOption<int>(0, L[AllLabelKey])] : Array.Empty<OmniOption<int>>(),
-        .. Organizations.Select(organization => new OmniOption<int>(organization.Id, organization.Name))
+        .. OfferAll ? [new LyraOption<int>(0, L[AllLabelKey])] : Array.Empty<LyraOption<int>>(),
+        .. Organizations.Select(organization => new LyraOption<int>(organization.Id, organization.Name))
     ];
 
     protected override Task OnInitializedAsync() => Scope.EnsureLoadedAsync();
 
     private async Task OnSelectedAsync(int value)
     {
-        Scope.Select(value == 0 ? null : value);
-        await Changed.InvokeAsync();
+        var before = Scope.SelectedOrganizationId;
+        await Scope.SelectAsync(value == 0 ? null : value);
+        if (Scope.SelectedOrganizationId != before) await Changed.InvokeAsync();
     }
 }

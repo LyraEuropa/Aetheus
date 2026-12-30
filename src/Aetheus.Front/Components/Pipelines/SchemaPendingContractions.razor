@@ -4,50 +4,50 @@
 @* Recette R-18: the contractions the expand/contract plan still owes the database, read from the back's
    registry (never hand-kept text), with the release from which each can ship. Used by the run's Schema tab
    and by the production environment page. *@
-<OmniStack data-testid="schema-pending-contractions">
+<LyraStack data-testid="schema-pending-contractions">
     @* STD-BTN detection 11 (R-66): the copy for an AI is the one visible action, the download sits in the menu. *@
-    <OmniRow Gap="OmniSpacing.Small" Align="OmniAlignment.Center">
-        <OmniHeading Level="OmniHeadingLevel.H5" Class="omni-u-m-0">@L["SchemaPendingContractionsTitle"]</OmniHeading>
-        <OmniButton Variant="OmniButtonVariant.Secondary" OnClick="CopyMarkdownAsync" data-testid="schema-export-copy" title="@L["SchemaContractionExportCopy"]" Label="@L["SchemaContractionExportCopy"]"><Icon><OmniIcon Name="OmniIconName.Copy" /></Icon></OmniButton>
-        <OmniOverflowMenu Label="@L["MoreActions"]" data-testid="schema-export-menu">
-            <OmniMenuItem OnClick="DownloadMarkdownAsync"><Icon><OmniIcon Name="OmniIconName.Download" /></Icon><ChildContent>@L["DownloadMarkdown"]</ChildContent></OmniMenuItem>
-        </OmniOverflowMenu>
-    </OmniRow>
-    <OmniFieldset Collapsible="true" Expanded="false" data-testid="schema-pending-help">
+    <LyraRow Gap="LyraSpacing.Small" Align="LyraAlignment.Center">
+        <LyraHeading Level="LyraHeadingLevel.H5" Class="lyra-u-m-0">@L["SchemaPendingContractionsTitle"]</LyraHeading>
+        <LyraButton Variant="LyraButtonVariant.Secondary" OnClick="CopyMarkdownAsync" data-testid="schema-export-copy" title="@L["SchemaContractionExportCopy"]" Label="@L["SchemaContractionExportCopy"]"><Icon><LyraIcon Name="LyraIconName.Copy" /></Icon></LyraButton>
+        <LyraOverflowMenu Label="@L["MoreActions"]" data-testid="schema-export-menu">
+            <LyraMenuItem OnClick="DownloadMarkdownAsync"><Icon><LyraIcon Name="LyraIconName.Download" /></Icon><ChildContent>@L["DownloadMarkdown"]</ChildContent></LyraMenuItem>
+        </LyraOverflowMenu>
+    </LyraRow>
+    <LyraFieldset Collapsible="true" Expanded="false" data-testid="schema-pending-help">
         <Legend>@L["SchemaPendingHelpTitle"]</Legend>
         <ChildContent>
-            <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-text-muted" data-testid="schema-pending-help-body">@L["SchemaPendingHelpBody"]</OmniText>
+            <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-text-muted" data-testid="schema-pending-help-body">@L["SchemaPendingHelpBody"]</LyraText>
         </ChildContent>
-    </OmniFieldset>
+    </LyraFieldset>
     @if (Contractions.Count == 0)
     {
-        <OmniEmptyState Title="@L["SchemaNoPendingContractions"]" />
+        <LyraEmptyState Title="@L["SchemaNoPendingContractions"]" />
     }
     else
     {
-        <OmniDataGrid TItem="PendingContractionDto" Items="@Contractions" Class="schema-pending-grid"
+        <LyraDataGrid TItem="PendingContractionDto" Items="@Contractions" Class="schema-pending-grid"
                       ExportTitle="@ExportContext.Title(L["SchemaPendingContractionsTitle"])" ExportFields="@ExportContext.Fields()"
-                      ScrollMode="OmniDataGridScrollMode.Virtual" VirtualizationOverscanCount="3" MinHeight="12rem" MaxHeight="@AetheusGrid.ScrollMaxHeight">
+                      ScrollMode="LyraDataGridScrollMode.Virtual" VirtualizationOverscanCount="3" MinHeight="12rem" MaxHeight="@AetheusGrid.ScrollMaxHeight">
             <Columns>
-                <OmniDataGridColumn TItem="PendingContractionDto" Title="@L["SchemaPendingTarget"]" Sortable="false" Filterable="false" Key="target"
+                <LyraDataGridColumn TItem="PendingContractionDto" Title="@L["SchemaPendingTarget"]" Sortable="false" Filterable="false" Key="target"
                                     ExportValue="@(contraction => Target(contraction))">
                     <Template Context="contraction">
                         <code title="@contraction.ExpandMigration">@Target(contraction)</code>
                     </Template>
-                </OmniDataGridColumn>
-                <OmniDataGridColumn TItem="PendingContractionDto" Title="@L["SchemaPendingStep"]" Width="12rem" Sortable="false" Filterable="false" Key="step"
+                </LyraDataGridColumn>
+                <LyraDataGridColumn TItem="PendingContractionDto" Title="@L["SchemaPendingStep"]" Width="12rem" Sortable="false" Filterable="false" Key="step"
                                     ExportValue="@(contraction => L.Localize(contraction.Step))">
                     <Template Context="contraction">
-                        <OmniBadge Icon="@(BadgeIcon.For(StepTone(contraction.Step)))" Fill="OmniFill.Tonal" Tone="@StepTone(contraction.Step)">@L.Localize(contraction.Step)</OmniBadge>
+                        <LyraBadge Icon="@(BadgeIcon.For(StepTone(contraction.Step)))" Fill="LyraFill.Tonal" Tone="@StepTone(contraction.Step)">@L.Localize(contraction.Step)</LyraBadge>
                     </Template>
-                </OmniDataGridColumn>
-                <OmniDataGridColumn TItem="PendingContractionDto" Title="@L["SchemaPendingPossibleFrom"]" Sortable="false" Filterable="false" Key="possible-from"
+                </LyraDataGridColumn>
+                <LyraDataGridColumn TItem="PendingContractionDto" Title="@L["SchemaPendingPossibleFrom"]" Sortable="false" Filterable="false" Key="possible-from"
                                     ExportValue="@(contraction => PossibleFrom(contraction))">
                     <Template Context="contraction">
                         <span title="@AppliedHint(contraction)">@PossibleFrom(contraction)</span>
                     </Template>
-                </OmniDataGridColumn>
+                </LyraDataGridColumn>
             </Columns>
-        </OmniDataGrid>
+        </LyraDataGrid>
     }
-</OmniStack>
+</LyraStack>

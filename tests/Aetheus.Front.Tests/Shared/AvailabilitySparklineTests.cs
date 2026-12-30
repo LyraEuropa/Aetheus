@@ -29,10 +29,10 @@ public sealed class AvailabilitySparklineTests : BunitContext
         Assert.Equal("Uptime24hLegend", cut.Find("svg > title").TextContent);
     }
 
-    /// <summary>Availability-bar classes resolve to OE status tokens.</summary>
+    /// <summary>Availability-bar classes resolve to LE status tokens.</summary>
     [Theory]
-    [InlineData("availability-sparkline-bar--up", "--omni-color-success")]
-    [InlineData("availability-sparkline-bar--down", "--omni-color-danger")]
+    [InlineData("availability-sparkline-bar--up", "--lyra-color-success")]
+    [InlineData("availability-sparkline-bar--down", "--lyra-color-danger")]
     public void BarClass_FillsWithTheOeStatusToken(string cssClass, string token)
     {
         var css = File.ReadAllText(Path.Combine(RepositoryScan.Root, "src", "Aetheus.Front", "wwwroot", "css", "app.css"));

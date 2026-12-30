@@ -91,7 +91,7 @@ public partial class CertificateAlertSettingsPanel
             }
             else
             {
-                Toast.Notify(OmniSeverity.Danger, "Error", outcome.ErrorMessage ?? L["SaveFailed"].Value);
+                Toast.Notify(LyraSeverity.Danger, "Error", outcome.ErrorMessage ?? L["SaveFailed"].Value);
             }
         }
         finally

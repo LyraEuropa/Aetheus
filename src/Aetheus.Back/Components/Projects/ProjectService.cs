@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: EUPL-1.2
 using System.Text.Json;
-using Aetheus.Back.Components.Organizations;
 using Aetheus.Back.Components.Servers;
 using Aetheus.Back.Configuration;
 using Aetheus.Back.Data.Entities;
@@ -8,11 +7,13 @@ using Microsoft.Extensions.Caching.Memory;
 
 namespace Aetheus.Back.Components.Projects;
 
-public class ProjectService(IProjectRepository repo, IAuditService audit, IEntityChangeNotifier notifier, IOrganizationService orgService, Servers.IServerLifecycleService serverService, TimeProvider timeProvider, IMemoryCache cache,
+public class ProjectService(IProjectRepository repo, IAuditService audit, IEntityChangeNotifier notifier, Servers.IServerLifecycleService serverService, TimeProvider timeProvider, IMemoryCache cache,
     // Required, not optional: a missing registration must fail at startup rather than silently leave
     // every deleted project's ports blocked forever.
     PortRegistry.IPortRegistryService portRegistry,
-    Notifications.IUserNotificationService userNotifications) : IProjectService
+    Notifications.IUserNotificationService userNotifications,
+    AppMonitoring.IAppMonitoringService appMonitoring,
+    IDbTransactionScope transaction) : IProjectService
 {
     internal const string RepoUrlsCacheKey = "projects:repo-urls";
     private static readonly TimeSpan CacheDuration = BackendRuntimeDefaults.ReferenceDataCacheDuration;
@@ -117,8 +118,9 @@ public class ProjectService(IProjectRepository repo, IAuditService audit, IEntit
             DeployedGradePipelineId = deployedPipeline?.PipelineId,
             DeployedGradePipelineName = deployedPipeline?.PipelineName,
             ProductionAddress = productionAddress,
-            // The detail tells the deployed version only; a candidate is the list's fallback for a project never deployed.
             DeployedVersion = versions.GetValueOrDefault(id) is { IsCandidate: false } deployed ? deployed.Version : null,
+            CandidateVersion = versions.GetValueOrDefault(id) is { IsCandidate: true } candidate ? candidate.Version : null,
+            NuGetPackage = ProjectDtoMapper.NuGetPackage(project),
             LastGitUpdateAt = gitDates.GetValueOrDefault(id),
             LatestGateGrade = latestGrade?.OverallGrade,
             DeployedGradeQualification = latestGrade?.Qualification,
@@ -183,9 +185,8 @@ public class ProjectService(IProjectRepository repo, IAuditService audit, IEntit
 
     public async Task<ProjectDto> CreateProjectAsync(CreateProjectRequest request, int? creatorUserId, CancellationToken ct = default)
     {
-        var orgId = request.OrganizationId
-            ?? await orgService.GetDefaultOrganizationIdAsync(ct).ConfigureAwait(false)
-            ?? throw new BadRequestException("No organization available; create an organization first.");
+        // The controller resolved it (ORG25-2); no organization is ever picked here.
+        var orgId = request.OrganizationId ?? throw ResourceAuthorizationServiceExtensions.OrganizationRequired();
         var project = new Project
         {
             Name = request.Name,
@@ -214,6 +215,7 @@ public class ProjectService(IProjectRepository repo, IAuditService audit, IEntit
         if (project is null) return null;
         RefuseWhileDeleting(project);
 
+        var previousName = project.Name;
         project.Name = request.Name;
         project.Description = request.Description;
         project.RepositoryUrl = request.RepositoryUrl;
@@ -225,9 +227,14 @@ public class ProjectService(IProjectRepository repo, IAuditService audit, IEntit
         project.ReleaseNumberingPattern = request.ReleaseNumberingPattern;
         project.UpdatedAt = timeProvider.GetUtcNow().UtcDateTime;
 
-        await repo.SaveChangesAsync(ct).ConfigureAwait(false);
+        // Together or not at all: the project, the applications that carry its name, and the audit of both.
+        await transaction.ExecuteInTransactionAsync(async () =>
+        {
+            await repo.SaveChangesAsync(ct).ConfigureAwait(false);
+            await appMonitoring.FollowProjectRenameAsync(project.Id, previousName, project.Name, ct).ConfigureAwait(false);
+            await audit.LogAsync("Updated", "Project", project.Id, project.Name, ct).ConfigureAwait(false);
+        }, ct).ConfigureAwait(false);
         cache.Remove(RepoUrlsCacheKey);
-        await audit.LogAsync("Updated", "Project", project.Id, project.Name, ct).ConfigureAwait(false);
         await notifier.BroadcastAsync(ResourceType.Project, project.Id, EntityChangeOps.Updated, ct, organizationId: project.OrganizationId).ConfigureAwait(false);
         return ProjectDtoMapper.ToDto(project, includePipelineSummary: true);
     }

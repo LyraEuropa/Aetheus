@@ -112,17 +112,17 @@ public class ServerConfigSectionTests : BunitContext
     }
 
     [Theory]
-    [InlineData("pull", OmniTone.Success)]
-    [InlineData("create", OmniTone.Success)]
-    [InlineData("deploy", OmniTone.Success)]
-    [InlineData("enable", OmniTone.Success)]
-    [InlineData("update", OmniTone.Accent)]
-    [InlineData("unchanged", OmniTone.Neutral)]
-    [InlineData("unknown", OmniTone.Neutral)]
-    public void GetChangeBadgeStyle_ReturnsCorrectStyle(string action, OmniTone expected)
+    [InlineData("pull", LyraTone.Success)]
+    [InlineData("create", LyraTone.Success)]
+    [InlineData("deploy", LyraTone.Success)]
+    [InlineData("enable", LyraTone.Success)]
+    [InlineData("update", LyraTone.Accent)]
+    [InlineData("unchanged", LyraTone.Neutral)]
+    [InlineData("unknown", LyraTone.Neutral)]
+    public void GetChangeBadgeStyle_ReturnsCorrectStyle(string action, LyraTone expected)
     {
         var method = typeof(ServerConfigSection).GetMethod("GetChangeBadgeStyle", BindingFlags.NonPublic | BindingFlags.Static)!;
-        var result = (OmniTone)method.Invoke(null, [action])!;
+        var result = (LyraTone)method.Invoke(null, [action])!;
         Assert.Equal(expected, result);
     }
 
@@ -133,7 +133,7 @@ public class ServerConfigSectionTests : BunitContext
         typeof(ServerConfigSection).GetField("_configYaml", BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(cut.Instance, "test yaml");
         cut.Render();
 
-        var block = cut.Find(".omni-code-block.config-yaml-block");
+        var block = cut.Find(".lyra-code-block.config-yaml-block");
         Assert.Contains("CurrentConfiguration", block.TextContent, StringComparison.Ordinal);
         Assert.Contains("test yaml", block.QuerySelector("pre")!.TextContent, StringComparison.Ordinal);
         Assert.NotNull(block.QuerySelector("figcaption button"));

@@ -10,7 +10,7 @@ public partial class AppIngestionSettings
     [Inject] private ApiClient Api { get; set; } = default!;
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
     [Inject] private NotifyHelper Toast { get; set; } = default!;
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private ClipboardService Clipboard { get; set; } = default!;
     [Inject] private IConfiguration Config { get; set; } = default!;
 
@@ -149,7 +149,7 @@ public partial class AppIngestionSettings
         if (App?.HasIngestKey == true)
         {
             var confirmed = await Dialog.Confirm(L["RegenerateIngestKeyConfirm"].Value, L["RegenerateKey"].Value,
-                new OmniConfirmOptions { Destructive = true, OkButtonText = L["Regenerate"].Value, CancelButtonText = L["GoBack"].Value, ConfirmIcon = OmniIconName.Key });
+                new LyraConfirmOptions { Destructive = true, OkButtonText = L["Regenerate"].Value, CancelButtonText = L["GoBack"].Value, ConfirmIcon = LyraIconName.Key });
             if (confirmed != true) return;
         }
 
@@ -177,7 +177,7 @@ public partial class AppIngestionSettings
     private async Task RevokeKeyAsync()
     {
         var confirmed = await Dialog.Confirm(L["RevokeIngestKeyConfirm"].Value, L["RevokeIngestKey"].Value,
-            new OmniConfirmOptions { Destructive = true, OkButtonText = L["Revoke"].Value, CancelButtonText = L["GoBack"].Value });
+            new LyraConfirmOptions { Destructive = true, OkButtonText = L["Revoke"].Value, CancelButtonText = L["GoBack"].Value });
         if (confirmed != true) return;
 
         await Veil.RunAsync(async () =>
@@ -243,7 +243,7 @@ public partial class AppIngestionSettings
         var confirmed = await Dialog.Confirm(
             L["RotateAnalyticsKeyConfirm"].Value,
             L["RotateAnalyticsKey"].Value,
-            new OmniConfirmOptions { OkButtonText = L["Rotate"].Value, CancelButtonText = L["GoBack"].Value });
+            new LyraConfirmOptions { OkButtonText = L["Rotate"].Value, CancelButtonText = L["GoBack"].Value });
         if (confirmed != true)
             return;
 

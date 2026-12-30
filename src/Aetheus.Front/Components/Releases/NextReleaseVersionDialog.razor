@@ -2,29 +2,29 @@
 @namespace Aetheus.Front.Components.Releases
 @* Fixes the release number the next release of a version series takes: 1.4 and 0 make the next
    release 1.4.0. The series may be one the project has not released in yet. *@
-<OmniTemplateForm TModel="NextVersionModel" Model="@_model" OnValidSubmit="@Submit">
-    <OmniDataAnnotationsValidator Localizer="@L" />
-    <OmniStack Gap="OmniSpacing.Large">
-        <OmniStack Gap="OmniSpacing.Small">
-            <OmniFormField Label="@L["Series"]" Required="true" Help="@SeriesHelp" Class="omni-u-w-100" For="next-version-series">
-                <OmniTextBox Id="next-version-series" @bind-Value="_model.Series" Placeholder="1.4" Class="omni-u-w-100" />
-            </OmniFormField>
+<LyraTemplateForm TModel="NextVersionModel" Model="@_model" OnValidSubmit="@Submit">
+    <LyraDataAnnotationsValidator Localizer="@L" />
+    <LyraStack Gap="LyraSpacing.Large">
+        <LyraStack Gap="LyraSpacing.Small">
+            <LyraFormField Label="@L["Series"]" Required="true" Help="@SeriesHelp" Class="lyra-u-w-100" For="next-version-series">
+                <LyraTextBox Id="next-version-series" @bind-Value="_model.Series" Placeholder="1.4" Class="lyra-u-w-100" />
+            </LyraFormField>
             <ValidationMessage For="@(() => _model.Series)" />
-            <OmniFormField Label="@L["ReleaseNumber"]" Required="true" Class="omni-u-w-100" For="next-version-number">
-                <OmniNumeric TValue="int" Id="next-version-number" @bind-Value="_model.NextNumber" Minimum="0" Maximum="@ReleaseSeries.MaxNumber" Class="omni-u-w-100" />
-            </OmniFormField>
+            <LyraFormField Label="@L["ReleaseNumber"]" Required="true" Class="lyra-u-w-100" For="next-version-number">
+                <LyraNumeric TValue="int" Id="next-version-number" @bind-Value="_model.NextNumber" Minimum="0" Maximum="@ReleaseSeries.MaxNumber" Class="lyra-u-w-100" />
+            </LyraFormField>
             <ValidationMessage For="@(() => _model.NextNumber)" />
-        </OmniStack>
+        </LyraStack>
         @if (Version is { } version)
         {
-            <OmniAlert Severity="OmniSeverity.Info">@string.Format(L["NextVersionPreview"].Value, version)</OmniAlert>
+            <LyraAlert Severity="LyraSeverity.Info">@string.Format(L["NextVersionPreview"].Value, version)</LyraAlert>
         }
         @if (_refusal is not null)
         {
-            <OmniAlert Severity="OmniSeverity.Danger" Live="true">@_refusal</OmniAlert>
+            <LyraAlert Severity="LyraSeverity.Danger" Live="true">@_refusal</LyraAlert>
         }
         <DialogFooter OnCancel="@(() => Dialog.Close())">
-            <OmniButton Variant="OmniButtonVariant.Primary" ButtonType="OmniButtonType.Submit" Busy="@_saving"><Icon><OmniIcon Name="OmniIconName.Check" /></Icon><ChildContent><span>@L["Apply"]</span></ChildContent></OmniButton>
+            <LyraButton Variant="LyraButtonVariant.Primary" ButtonType="LyraButtonType.Submit" Busy="@_saving"><Icon><LyraIcon Name="LyraIconName.Check" /></Icon><ChildContent><span>@L["Apply"]</span></ChildContent></LyraButton>
         </DialogFooter>
-    </OmniStack>
-</OmniTemplateForm>
+    </LyraStack>
+</LyraTemplateForm>

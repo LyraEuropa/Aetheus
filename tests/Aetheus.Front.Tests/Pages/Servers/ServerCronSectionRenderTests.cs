@@ -93,13 +93,13 @@ public class ServerCronSectionRenderTests : BunitContext
     }
 
     // Hardened rule #2/#3: never await OpenAsync before closing; assert only that
-    // OmniDialogService.OnOpen fires, then close immediately. The dialog content lives in a
+    // LyraDialogService.OnOpen fires, then close immediately. The dialog content lives in a
     // separate host, NOT in cut.Markup - never WaitForState on it.
     [Fact]
     public async Task OpenCreateDialog_OpensDialog()
     {
         var cut = RenderSection();
-        var dialog = Services.GetRequiredService<OmniDialogService>();
+        var dialog = Services.GetRequiredService<LyraDialogService>();
         var opened = false;
         dialog.OnOpen += (_, _, _, _) => opened = true;
 
@@ -115,7 +115,7 @@ public class ServerCronSectionRenderTests : BunitContext
     public async Task OpenEditDialog_OpensDialog()
     {
         var cut = RenderSection();
-        var dialog = Services.GetRequiredService<OmniDialogService>();
+        var dialog = Services.GetRequiredService<LyraDialogService>();
         var opened = false;
         dialog.OnOpen += (_, _, _, _) => opened = true;
 

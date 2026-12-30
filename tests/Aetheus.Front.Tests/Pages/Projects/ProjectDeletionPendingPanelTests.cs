@@ -22,7 +22,7 @@ public sealed class ProjectDeletionPendingPanelTests : BunitContext
     public ProjectDeletionPendingPanelTests()
     {
         _handler = BunitTestHelper.RegisterServices(this);
-        Services.AddSingleton<OmniDialogService>(sp => new SpyDialogService(
+        Services.AddSingleton<LyraDialogService>(sp => new SpyDialogService(
             sp.GetRequiredService<NavigationManager>(), sp.GetRequiredService<IJSRuntime>()));
     }
 
@@ -55,7 +55,7 @@ public sealed class ProjectDeletionPendingPanelTests : BunitContext
     {
         var cut = Render<ProjectDeletionPendingPanel>(parameters => parameters.Add(panel => panel.ProjectId, 7));
 
-        var alert = cut.Find(".omni-alert").TextContent;
+        var alert = cut.Find(".lyra-alert").TextContent;
         Assert.Contains("ProjectDeletionPending", alert, StringComparison.Ordinal);
         Assert.Contains("ProjectDeletionResumeIntro", alert, StringComparison.Ordinal);
         var relaunch = Assert.Single(cut.FindAll("button"));
@@ -68,7 +68,7 @@ public sealed class ProjectDeletionPendingPanelTests : BunitContext
     public void Panel_Relaunch_OpensTheDeletionDialogOnceEachClick()
     {
         var cut = Render<ProjectDeletionPendingPanel>(parameters => parameters.Add(panel => panel.ProjectId, 7));
-        var spy = (SpyDialogService)Services.GetRequiredService<OmniDialogService>();
+        var spy = (SpyDialogService)Services.GetRequiredService<LyraDialogService>();
         Assert.Equal(0, spy.OpenCount);
 
         cut.Find("#project-deletion-relaunch").Click();

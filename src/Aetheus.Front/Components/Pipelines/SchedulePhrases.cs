@@ -37,11 +37,40 @@ internal static class SchedulePhrases
             : Frequency(localizer, task.Frequency, local.Value.Day, local.Value.Time);
 
     /// <summary>Recette R-40: "After {pipeline}" for a pipeline started after another one, with "after a success only" when it
-    /// waits for a successful run; empty for a pipeline started at a fixed time.</summary>
-    public static string After(IStringLocalizer<AppStrings> localizer, ScheduledTaskDto task) =>
-        task.AfterPipelineName is not { } upstream
-            ? string.Empty
-            : string.Format(localizer[task.AfterSuccessOnly ? "ScheduleAfterSuccess" : "ScheduleAfterAny"].Value, upstream);
+    /// waits for a successful run; empty for a pipeline started at a fixed time. D21-29: followed by "at the latest at 06:30
+    /// (Europe/Paris)" when its start is bounded.</summary>
+    public static string After(IStringLocalizer<AppStrings> localizer, ScheduledTaskDto task)
+    {
+        if (task.AfterPipelineName is not { } upstream) return string.Empty;
+        var after = string.Format(localizer[task.AfterSuccessOnly ? "ScheduleAfterSuccess" : "ScheduleAfterAny"].Value, upstream);
+        return task.AfterNotAfter is { Length: > 0 } notAfter
+            ? string.Format(localizer["ScheduleAfterNotAfter"].Value, after, notAfter, task.AfterTimeZone ?? "UTC")
+            : after;
+    }
+
+    /// <summary>How many of the skipped nights are named; the rest are counted.</summary>
+    private const int NamedExclusions = 3;
+
+    /// <summary>D21-29: why a chained pipeline will not start on the nights its window excludes, at the clock of that window;
+    /// null when none is excluded. A night already past is not announced: the plan also covers the days before today.</summary>
+    public static string? Excluded(IStringLocalizer<AppStrings> localizer, ScheduledTaskDto task, DateTime nowUtc)
+    {
+        var excluded = task.ExcludedStartsUtc.ConvertAll(Utc).FindAll(start => start > nowUtc);
+        if (excluded.Count == 0 || task.AfterPipelineName is not { } upstream) return null;
+        var zoneName = task.AfterTimeZone ?? "UTC";
+        if (!TimeZoneInfo.TryFindSystemTimeZoneById(zoneName, out var zone)) (zone, zoneName) = (TimeZoneInfo.Utc, "UTC");
+        var nights = string.Join(", ", excluded.Take(NamedExclusions).Select(start => ExcludedNight(start, zone)));
+        if (excluded.Count > NamedExclusions)
+            nights += string.Create(CultureInfo.InvariantCulture, $" (+{excluded.Count - NamedExclusions})");
+        return string.Format(localizer["ScheduleAfterExcluded"].Value, nights, upstream, task.AfterNotAfter, task.AfterTimeZone ?? "UTC");
+    }
+
+    // The API client hands the times over in the browser's local time (UtcToLocalDateTimeConverter).
+    private static DateTime Utc(DateTime start) =>
+        start.Kind == DateTimeKind.Local ? start.ToUniversalTime() : System.DateTime.SpecifyKind(start, DateTimeKind.Utc);
+
+    private static string ExcludedNight(DateTime startUtc, TimeZoneInfo zone) =>
+        TimeZoneInfo.ConvertTimeFromUtc(startUtc, zone).ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture);
 
     /// <summary>"i.e. 00:00 UTC": what the engine reads, shown beside the local time.</summary>
     public static string Utc(IStringLocalizer<AppStrings> localizer, ScheduledTaskDto task) =>
@@ -74,7 +103,7 @@ internal static class SchedulePhrases
     /// <summary>The minutes the planner uses for a task, never under <see cref="ScheduleDefaults.MinimumMinutes"/>.</summary>
     public static int PlannedMinutes(ScheduledTaskDto task) => ScheduleDefaults.AtLeastMinimum(task.DurationMinutes);
 
-    /// <summary>The visible text of a block of the calendar: its name and its duration, "aetheus-demo · 22 min". OmniScheduler
+    /// <summary>The visible text of a block of the calendar: its name and its duration, "aetheus-demo · 22 min". LyraScheduler
     /// writes only the title in a block of the time grid, so the duration is part of it.</summary>
     public static string BlockLabel(string name, ScheduledTaskDto task) => $"{name} · {Minutes(PlannedMinutes(task))}";
 

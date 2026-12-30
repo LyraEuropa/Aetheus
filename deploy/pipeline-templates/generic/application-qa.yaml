@@ -143,20 +143,43 @@ variables:
   # Recette R-35: a test project is a project file that names a test SDK or framework, unless it declares
   # <IsTestProject>false</IsTestProject> (a BenchmarkDotNet executable, say): that one is built, never run as tests,
   # and is no browser test project either.
+  # XML comments are no declaration: project_text prints a project file without them (one line or several; a CDATA section
+  # is text, no markup), and every reading of a project file below goes through it. A comment that is never closed hides
+  # nothing: the file is read as it is written, with a warning. A package id names a test framework whatever its letter
+  # case (Microsoft.Playwright.NUnit). CI, quality and QA carry the same two functions, so they find the same projects.
   # O-26 (tests once per commit): when the restored payload says which test projects the CI default ran and passed
   # (.pipeline-artifacts/test-evidence/tested-projects.txt, sealed in the payload of this very commit, see
-  # application-ci.yaml), the default names them and does not run them a third time: a failed test already failed that
-  # CI, so no payload exists for it, and the stages below still build V from the sealed source (Deploy V). A payload
-  # without that list (a project with its own CI commands, or a payload built before this change) keeps the run below.
+  # application-ci.yaml), the default names them and does not run them a third time, and the stages below still build
+  # V from the sealed source (Deploy V). When that CI saw tests fail (failed-tests.txt beside it, PIPE-28), they are not run
+  # again either: this QA says so and carries the same failures, never a pass. A payload without either list (a project with its own CI commands, or a payload built before this change) keeps the run below.
+  # PIPE-28 (user decision 2026-12-28): a failed test no longer fails this step. named_failures reads the names of the
+  # failed tests in the runner's own lines (its arguments: the exit code and the log); with at least one name the failure is
+  # a result: the names go to .pipeline-test-results/failed-tests.txt, published with QA_CURRENT_INTEGRATION_GATE_STATUS=1, and the run ends
+  # Success, graded F, never deployed on its own. Without a name it is no test result and still fails the step: a build
+  # that does not compile, a runner that crashed or was aborted, an exit code of Microsoft.Testing.Platform other than 2
+  # (2 is "at least one test failed"; 3, 7 and the like are an aborted session, a killed host or a broken setup), or of
+  # VSTest other than 1 (its only code for failed tests; 137 and the like are a killed process).
   APPLICATION_QA_COMMANDS: |
     # Default QA of a .NET repository: the tests run again on the exact source sealed in the payload, unpacked
-    # into a clean directory, so a payload that does not build or does not pass on its own is refused.
+    # into a clean directory, so a payload that does not build fails and one whose tests fail is graded F.
     set -eu
     if ! test -s .pipeline-artifacts/source.tar.gz; then
       echo "The payload holds no source archive (.pipeline-artifacts/source.tar.gz): set APPLICATION_QA_COMMANDS in this pipeline." >&2
       exit 1
     fi
-    # O-26: the CI that built this payload already ran and passed these tests on this source (see the comments above).
+    # PLAN-006 and PIPE-28: the flaky and the failed tests, in the workspace (the tests run in .pipeline-qa-source).
+    FLAKY_LIST="$PWD/.pipeline-test-results/flaky-tests.txt"
+    FAILED_LIST="$PWD/.pipeline-test-results/failed-tests.txt"
+    rm -f "$FLAKY_LIST" "$FAILED_LIST"
+    # O-26: the CI that built this payload already ran these tests on this source (see the comments above).
+    if test -s .pipeline-artifacts/test-evidence/failed-tests.txt; then
+      echo "ERROR The CI that built this payload ran the tests on this same source and these failed; they are not run again, and this QA is graded F:" >&2
+      sed 's/^/ERROR   /' .pipeline-artifacts/test-evidence/failed-tests.txt >&2
+      mkdir -p "$(dirname "$FAILED_LIST")"
+      cp .pipeline-artifacts/test-evidence/failed-tests.txt "$FAILED_LIST"
+      echo "##aetheus[setvariable name=QA_CURRENT_INTEGRATION_GATE_STATUS]1"
+      exit 0
+    fi
     if test -s .pipeline-artifacts/test-evidence/tested-projects.txt; then
       echo ">>> The CI that built this payload ran and passed the tests of these projects on this same source; they are not run a third time:"
       sed 's/^/>>>   /' .pipeline-artifacts/test-evidence/tested-projects.txt
@@ -168,9 +191,6 @@ variables:
       exit 1
     fi
     export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
-    # PLAN-006: the flaky tests of the single rerun below, in the workspace (the tests run in .pipeline-qa-source).
-    FLAKY_LIST="$PWD/.pipeline-test-results/flaky-tests.txt"
-    rm -f "$FLAKY_LIST"
     rm -rf .pipeline-qa-source
     mkdir -p .pipeline-qa-source
     tar -xzf .pipeline-artifacts/source.tar.gz -C .pipeline-qa-source
@@ -210,6 +230,36 @@ variables:
       rm -f "$TEST_RC"
       return "$TEST_STATUS"
     }
+    project_text() {
+      awk '{ text = text $0 "\n" }
+        END {
+          rest = text
+          while (1) {
+            c = index(rest, "<!--"); d = index(rest, "<![CDATA["); if (!c && !d) break
+            s = (c && (!d || c < d)) ? c : d; body = substr(rest, s + (s == c ? 4 : 9)); e = index(body, s == c ? "-->" : "]]>")
+            if (!e) { print "WARNING: " FILENAME " holds an XML comment or CDATA section that is never closed: it is read as it is written." | "cat 1>&2"; printf "%s", text; exit }
+            kept = kept substr(rest, 1, s - 1)
+            if (s != c) { inside = substr(body, 1, e - 1); gsub(/</, " ", inside); kept = kept inside }
+            rest = substr(body, e + 3)
+          }
+          printf "%s", kept rest
+        }' "$1"
+    }
+    is_test_project() {
+      TEXT="$(project_text "$1")"
+      printf '%s\n' "$TEXT" | grep -E 'Microsoft\.NET\.Test\.Sdk|Microsoft\.Testing\.Platform|xunit|nunit|MSTest|TUnit|IsTestProject' >/dev/null \
+        || printf '%s\n' "$TEXT" | grep -iE "(Include|Sdk)[[:space:]]*=[[:space:]]*[\"']([^\"']*[^[:alnum:]\"'])?(Microsoft\.NET\.Test\.Sdk|Microsoft\.Testing\.|xunit|nunit|MSTest|TUnit)" >/dev/null \
+        || return 1
+      ! printf '%s\n' "$TEXT" | grep -iE '<IsTestProject>[[:space:]]*false' >/dev/null
+    }
+    named_failures() {
+      if test "$TEST_RUNNER" = mtp && test "$1" -ne 2; then return 0; fi
+      if test "$TEST_RUNNER" != mtp && test "$1" -ne 1; then return 0; fi
+      if grep -qE 'Test Run Aborted|test run was aborted|[Tt]est host process crashed' "$2"; then return 0; fi
+      awk '{ sub(/\r$/, none) }
+        /^(failed|error|timeout|canceled) .* \([0-9]+[a-z]+( [0-9]+[a-z]+)*\)$/ { sub(/^[a-z]+ /, none); sub(/ \([^()]*\)$/, none); print; next }
+        /^  Failed [^ ].* \[(< )?[0-9]+ [a-z]+( [0-9]+ [a-z]+)*\]$/ { sub(/^  Failed /, none); sub(/ \[[^][]*\]$/, none); print }' "$2" | LC_ALL=C sort -u
+    }
     run_test_project() {
       PROJECT="$1"; FIRST_STATUS=0
       if test "$TEST_RUNNER" = mtp; then
@@ -219,6 +269,7 @@ variables:
       fi
       FIRST_LOG="$TEST_LOG"
       if test "$FIRST_STATUS" -eq 0 || { test "$TEST_RUNNER" = mtp && test "$FIRST_STATUS" -eq 8; }; then rm -f "$FIRST_LOG"; return "$FIRST_STATUS"; fi
+      NAMES="$(named_failures "$FIRST_STATUS" "$FIRST_LOG")"
       FAILED="$(awk '/^(failed|error|timeout|canceled) / || /^  Failed [^ ].* \[(< )?[0-9]+ [a-z]+( [0-9]+ [a-z]+)*\]$/ { n = $0; sub(/^ *([Ff]ailed|error|timeout|canceled) /, none, n); sub(/[( \[].*$/, none, n)
         if (n !~ /^[A-Za-z0-9_][A-Za-z0-9_.+`]*$/ || n !~ /[A-Za-z0-9_`]\.[A-Za-z0-9_]/) n = "-"; print n }' "$FIRST_LOG")"
       rm -f "$FIRST_LOG"
@@ -231,7 +282,7 @@ variables:
       echo "$PROJECT: rerunning its $COUNT failed test(s) once: $(printf '%s\n' "$METHODS" | tr '\n' ' ')"
       RERUN_DIR="$(mktemp -d)"; RERUN_STATUS=0
       if test "$TEST_RUNNER" = mtp; then
-        TRX=--report-trx; if grep -qi 'xunit\.v3' "$PROJECT"; then TRX=--report-xunit-trx; fi
+        TRX=--report-trx; if project_text "$PROJECT" | grep -i 'xunit\.v3' >/dev/null; then TRX=--report-xunit-trx; fi
         # xunit v3 refuses --filter-method beside a project default filter (TestingPlatformCommandLineArguments);
         # the rerun selects exact methods, so the global property clears that default scope (R-34).
         set -- -p:TestingPlatformCommandLineArguments= --filter-method; for M in $METHODS; do set -- "$@" "$M"; done
@@ -258,19 +309,25 @@ variables:
       "$DOTNET" build "$SOLUTION" --configuration Release --no-restore
       # POSIX sh, no pipefail: the status is sort's, 0 on an empty list (the no-match of grep never reaches
       # it); the empty list is judged just below.
-      TEST_PROJECTS="$(grep -rlE 'Microsoft\.NET\.Test\.Sdk|Microsoft\.Testing\.Platform|xunit|nunit|MSTest|TUnit|IsTestProject' \
-        --include='*.csproj' --include='*.fsproj' --include='*.vbproj' "$(dirname "$SOLUTION")" | while IFS= read -r F; do grep -qiE '<IsTestProject>[[:space:]]*false' "$F" || echo "$F"; done | sort)"
+      TEST_PROJECTS="$(grep -rliE 'Microsoft\.NET\.Test\.Sdk|Microsoft\.Testing\.|xunit|nunit|MSTest|TUnit|IsTestProject' \
+        --include='*.csproj' --include='*.fsproj' --include='*.vbproj' "$(dirname "$SOLUTION")" | while IFS= read -r F; do if is_test_project "$F"; then echo "$F"; fi; done | sort)"
       # Browser end-to-end projects (Playwright, Selenium) drive a running application: they run in the V E2E
       # suite stage, from the project's own commands, not here.
       TESTED=0
       for PROJECT in $TEST_PROJECTS; do
-        if grep -qE 'Microsoft\.Playwright|Selenium\.WebDriver' "$PROJECT"; then
+        if project_text "$PROJECT" | grep -iE 'Microsoft\.Playwright|Selenium\.WebDriver' >/dev/null; then
           echo "WARNING: $PROJECT is a browser end-to-end test project: it is not run here (see the V E2E suite stage)." >&2
           continue
         fi
         TESTED=1
-        # Exit code 8 of Microsoft.Testing.Platform (no test ran) fails the step like any other failure.
-        run_test_project "$PROJECT" || exit $?
+        # Exit code 8 of Microsoft.Testing.Platform (no test ran) names no test: it fails the step.
+        NAMES=; PROJECT_STATUS=0
+        run_test_project "$PROJECT" || PROJECT_STATUS=$?
+        if test "$PROJECT_STATUS" -ne 0; then
+          test -n "$NAMES" || { echo "ERROR $PROJECT: the test command ended with code $PROJECT_STATUS and no failed test explains it: this is no test result." >&2; exit "$PROJECT_STATUS"; }
+          echo "ERROR $PROJECT: tests failed; the QA goes on and its run is graded F." >&2
+          mkdir -p "$(dirname "$FAILED_LIST")"; printf '%s\n' "$NAMES" >> "$FAILED_LIST"
+        fi
       done
       # A QA that validated nothing is never reported green.
       if test "$TESTED" -eq 0; then
@@ -278,6 +335,7 @@ variables:
         exit 1
       fi
     done
+    if test -s "$FAILED_LIST"; then echo "##aetheus[setvariable name=QA_CURRENT_INTEGRATION_GATE_STATUS]1"; fi
   # Read by the steps that build V-1. .qa-env carries the SDK of V's global.json (DOTNET_SDK_VERSION, the build
   # argument of the image), but V-1 is built from its own sealed source, which may pin another SDK (V moved to a new
   # .NET major): the image must then be built with V-1's pin, or the restore stops on "Install the [x] .NET SDK"
@@ -300,8 +358,8 @@ variables:
   #      containers of that service in the production Compose project (APPLICATION_QA_V1_PRODUCTION_PROJECT, else
   #      <slug>-prod, the COMPOSE_PROJECT the setup wizard writes in the prod library) must run the commit of the retained
   #      V-1 payload (.nminus1/.pipeline-artifacts/source-commit): the SOURCE_COMMIT of the .release-info the default
-  #      deployment writes in the release directory a container was started from (its com.docker.compose.project.working_dir
-  #      label), else the SOURCE_COMMIT of the container's environment, else the org.opencontainers.image.revision label
+  #      deployment writes at the root of the release a container was started from (its com.docker.compose.project.working_dir
+  #      label names that root, or the subfolder of it that holds the Compose file), else the SOURCE_COMMIT of the container's environment, else the org.opencontainers.image.revision label
   #      of its image; a container with none of these markers runs V-1 only when APPLICATION_QA_V1_ATTESTED_IMAGES
   #      attests its exact image id for V-1's commit (O-41, see that variable).
   #   2. The images published with V-1's release (qa_v1_published_images): the production deployment saves the images
@@ -432,6 +490,15 @@ variables:
             || { QA_V1_WHY="the production container $QA_V1_CID could not be inspected: $QA_V1_CIMAGE"; return 1; }
           QA_V1_DIR="$(docker inspect -f '{{index .Config.Labels "com.docker.compose.project.working_dir"}}' "$QA_V1_CID" 2>&1)" \
             || { QA_V1_WHY="the production container $QA_V1_CID could not be inspected: $QA_V1_DIR"; return 1; }
+          # The label names the directory of the Compose file: a subfolder of the release when the project keeps it in one
+          # (Astranya, deploy/compose). The search climbs to the release directory, the one right under releases/, never
+          # above it, and stays in the labelled directory when that is not under releases/.
+          QA_V1_UP="$QA_V1_DIR"
+          while test -n "$QA_V1_UP" && ! test -f "$QA_V1_UP/.release-info"; do
+            case "$QA_V1_UP" in */releases/*) QA_V1_UP="${QA_V1_UP%/*}" ;; *) QA_V1_UP="" ;; esac
+            case "$QA_V1_UP" in */releases) QA_V1_UP="" ;; esac
+          done
+          QA_V1_DIR="${QA_V1_UP:-$QA_V1_DIR}"
           QA_V1_RUNS=""
           if test -n "$QA_V1_DIR" && test -f "$QA_V1_DIR/.release-info"; then
             QA_V1_RUNS="$(sed -n 's/^SOURCE_COMMIT=//p' "$QA_V1_DIR/.release-info" | head -n 1 | tr -d ' \r\n')"
@@ -522,7 +589,7 @@ variables:
             QA_V1_ATT_KEPT="$QA_V1_ATT_KEPT,$QA_V1_ATT"
           done
         fi
-        QA_V1_WHY="the commit the production containers of$(printf '%s\n' "$QA_V1_UNPROVED" | sed 's/=[^ ]*//g') run cannot be read (no SOURCE_COMMIT in a .release-info of their Compose working directory nor in their environment, and no org.opencontainers.image.revision label naming V-1's commit on their image$QA_V1_OTHER_LABELS: a release deployed before these markers). If production serves V-1 (check the version it serves: APP_VERSION on the server page, or lastDeployment of GET /api/projects/{id}/status), attest the images it runs with the entry APPLICATION_QA_V1_ATTESTED_IMAGES=commit=$QA_V1_COMMIT$QA_V1_ATT_KEPT$(printf '%s' "$QA_V1_UNPROVED" | tr ' ' ',') in the library ${STACK%-qa-rollback-*}.qa (the whole value to set, the entries already attested for this V-1 included), then launch the candidate again: the QA starts V-1 from exactly these images, and refuses any other"
+        QA_V1_WHY="the commit the production containers of$(printf '%s\n' "$QA_V1_UNPROVED" | sed 's/=[^ ]*//g') run cannot be read (no SOURCE_COMMIT in the .release-info of the release their Compose working directory belongs to nor in their environment, and no org.opencontainers.image.revision label naming V-1's commit on their image$QA_V1_OTHER_LABELS: a release deployed before these markers). If production serves V-1 (check the version it serves: APP_VERSION on the server page, or lastDeployment of GET /api/projects/{id}/status), attest the images it runs with the entry APPLICATION_QA_V1_ATTESTED_IMAGES=commit=$QA_V1_COMMIT$QA_V1_ATT_KEPT$(printf '%s' "$QA_V1_UNPROVED" | tr ' ' ',') in the library ${STACK%-qa-rollback-*}.qa (the whole value to set, the entries already attested for this V-1 included), then launch the candidate again: the QA starts V-1 from exactly these images, and refuses any other"
         return 1
       fi
       qa_v1_tag_all "the image production runs" || return 1
@@ -1375,11 +1442,33 @@ stages:
           project_root: .pipeline-qa-sdk
         timeout_seconds: 900
 
+  # Skipped without a COMPOSE_FILE, and then its demand does not count: the run goes to any Linux agent. With one, the demand
+  # places the run's workspace on an agent that reports Docker when one is online; when none does, the run fails at this
+  # stage, naming Docker, before the tests (wordmorrow-qa 6035). An agent reports Docker, not its Compose
+  # plugin: the check catches an agent that has the first without the second, before the tests run.
+  - name: Docker for the QA stack
+    group: QA
+    execution_role: build
+    os: linux
+    os_reason: "the QA stages after it run on the same workspace, with bash scripts and Linux containers"
+    demands: [docker]
+    condition: "ne(variables['COMPOSE_FILE'], '')"
+    steps:
+      - name: Check Docker Compose for the QA stack
+        working_directory: "$(WORKSPACE)"
+        shell: |
+          set -eu
+          if ! docker compose version; then
+            echo "Docker Compose does not answer on this runner (its error is above), and this pipeline declares a Compose file: run the QA on a runner with Docker Compose." >&2
+            exit 1
+          fi
+        timeout_seconds: 120
+
   - name: V integration suite
     group: QA
     execution_role: build
     os: linux
-    depends_on: [Restore V payload, Restore V-1 payload, QA identity, Pinned SDK]
+    depends_on: [Restore V payload, Restore V-1 payload, QA identity, Pinned SDK, Docker for the QA stack]
     steps:
       - name: Run project QA commands
         working_directory: "$(WORKSPACE)"
@@ -1411,7 +1500,7 @@ stages:
     group: QA
     execution_role: build
     os: linux
-    depends_on: [Restore V payload, Restore V-1 payload, Restore V-1 images, QA identity, Pinned SDK]
+    depends_on: [Restore V payload, Restore V-1 payload, Restore V-1 images, QA identity, Pinned SDK, Docker for the QA stack]
     steps:
       - name: Write the disposable stack environment
         working_directory: "$(WORKSPACE)"
@@ -1673,6 +1762,14 @@ stages:
           variable: QA_CURRENT_INTEGRATION_FLAKY_TESTS
           sources: .pipeline-test-results/flaky-tests.txt
         timeout_seconds: 60
+      # PIPE-28: the failed ones, beside the QA_CURRENT_INTEGRATION_GATE_STATUS the suite published.
+      - name: Name the failed V integration tests
+        type: aetheus
+        function: publish-failed-tests
+        with:
+          variable: QA_CURRENT_INTEGRATION_FAILED_TESTS
+          sources: .pipeline-test-results/failed-tests.txt
+        timeout_seconds: 60
 
   - name: Deploy V-1
     group: QA
@@ -1846,13 +1943,35 @@ stages:
           # Microsoft.Playwright, or a package.json that declares Playwright or Cypress), as directories relative to
           # its root (`.` is the root itself). Without a command to run them the QA would be green without them.
           QA_V_SOURCE="$WORKSPACE/.qa-v"
+          # The same reading of a project file as the default commands (APPLICATION_QA_COMMANDS).
+          project_text() {
+            awk '{ text = text $0 "\n" }
+              END {
+                rest = text
+                while (1) {
+                  c = index(rest, "<!--"); d = index(rest, "<![CDATA["); if (!c && !d) break
+                  s = (c && (!d || c < d)) ? c : d; body = substr(rest, s + (s == c ? 4 : 9)); e = index(body, s == c ? "-->" : "]]>")
+                  if (!e) { print "WARNING: " FILENAME " holds an XML comment or CDATA section that is never closed: it is read as it is written." | "cat 1>&2"; printf "%s", text; exit }
+                  kept = kept substr(rest, 1, s - 1)
+                  if (s != c) { inside = substr(body, 1, e - 1); gsub(/</, " ", inside); kept = kept inside }
+                  rest = substr(body, e + 3)
+                }
+                printf "%s", kept rest
+              }' "$1"
+          }
+          is_test_project() {
+            TEXT="$(project_text "$1")"
+            printf '%s\n' "$TEXT" | grep -E 'Microsoft\.NET\.Test\.Sdk|Microsoft\.Testing\.Platform|xunit|nunit|MSTest|TUnit|IsTestProject' >/dev/null \
+              || printf '%s\n' "$TEXT" | grep -iE "(Include|Sdk)[[:space:]]*=[[:space:]]*[\"']([^\"']*[^[:alnum:]\"'])?(Microsoft\.NET\.Test\.Sdk|Microsoft\.Testing\.|xunit|nunit|MSTest|TUnit)" >/dev/null \
+              || return 1
+            ! printf '%s\n' "$TEXT" | grep -iE '<IsTestProject>[[:space:]]*false' >/dev/null
+          }
           BROWSER_TEST_DIRS="$(
             {
               find "$QA_V_SOURCE" \( -name node_modules -o -name .git -o -name bin -o -name obj \) -prune -o -type f \
                 \( -name '*.csproj' -o -name '*.fsproj' -o -name '*.vbproj' \) -print 2>/dev/null | while IFS= read -r PROJECT_FILE; do
-                if grep -qE "Include[[:space:]]*=[[:space:]]*[\"']Microsoft\.Playwright" "$PROJECT_FILE" \
-                  && grep -qiE 'Microsoft\.NET\.Test\.Sdk|Microsoft\.Testing\.|Microsoft\.Playwright\.(NUnit|MSTest|Xunit)|xunit|nunit|MSTest|TUnit|IsTestProject' "$PROJECT_FILE" \
-                  && ! grep -qiE '<IsTestProject>[[:space:]]*false' "$PROJECT_FILE"; then
+                if project_text "$PROJECT_FILE" | grep -iE "Include[[:space:]]*=[[:space:]]*[\"']Microsoft\.Playwright" >/dev/null \
+                  && is_test_project "$PROJECT_FILE"; then
                   dirname "$PROJECT_FILE"
                 fi
               done
@@ -2027,7 +2146,7 @@ stages:
             rm -f "$WORKSPACE/.qa-forwarder.pl"
             rm -rf "$QA_DOTNET_CLI_HOME"
           fi
-          # Recette lot 25: only a failure keeps evidence (see APPLICATION_QA_E2E_EVIDENCE); the step still fails with the commands' status.
+          # Recette lot 25: only a failure keeps evidence (see APPLICATION_QA_E2E_EVIDENCE), a failed test included.
           if test "$E2E_STATUS" -ne 0; then
             eval "$APPLICATION_QA_BROWSER_NET"
             eval "$APPLICATION_QA_E2E_EVIDENCE"
@@ -2035,7 +2154,18 @@ stages:
           fi
           # Recette R-15: the counters of the browser tests, from the .trx result files the commands left in .e2e-results of the
           # sealed source (the command the setup wizard writes for a .NET project does): passed, failed, skipped, in the log and
-          # as step output variables. A failure of the commands still counts what ran, then the step fails with the commands' status.
+          # as step output variables. A failure of the commands still counts what ran.
+          # PIPE-28 (user decision 2026-12-28): when those files name failed tests, the failure is a result: it is published as
+          # QA_CURRENT_E2E_GATE_STATUS=1 with the names (stage "V E2E failed tests"), the rollback and the teardown go on, and
+          # the run ends Success, graded F, never deployed on its own. A project whose runner writes no .trx leaves the names in
+          # .e2e-results/failed-tests.txt, one per line. Without a named failed test (a build that does not compile, a browser
+          # that does not install, an aborted run) the step still fails with the commands' status. So it does when that status is
+          # not the one failed tests give: for .trx files the runner's own (2 for Microsoft.Testing.Platform, 1 for VSTest), for
+          # the project's list any but 125 and above (a command not found, a container or a process that was killed).
+          mkdir -p .pipeline-test-results
+          rm -f .pipeline-test-results/failed-e2e-tests.trx .pipeline-test-results/failed-e2e-tests.txt
+          E2E_FAILED=0
+          E2E_ABORTED=false
           E2E_TRX="$(find "$E2E_RESULTS_DIR" -name '*.trx' -size +0 2>/dev/null | sort | tr '\n' ' ')"
           if test -z "$E2E_TRX"; then
             echo ">>> Browser test counters: no .trx result file in .e2e-results of the source, so none is reported (the command of a .NET project written by the setup wizard leaves one there)."
@@ -2048,9 +2178,41 @@ stages:
             echo "##aetheus[setvariable name=QA_E2E_TESTS_PASSED]$E2E_PASSED"
             echo "##aetheus[setvariable name=QA_E2E_TESTS_FAILED]$E2E_FAILED"
             echo "##aetheus[setvariable name=QA_E2E_TESTS_SKIPPED]$E2E_SKIPPED"
+            if grep -qE '<ResultSummary [^>]*outcome="Aborted"' $E2E_TRX; then E2E_ABORTED=true; fi
+          fi
+          if test "$E2E_STATUS" -ne 0 && test "$E2E_ABORTED" = false; then
+            E2E_TEST_CODE=1
+            if grep -qs 'Microsoft.Testing.Platform' "$QA_V_SOURCE/global.json"; then E2E_TEST_CODE=2; fi
+            if test "$E2E_FAILED" -gt 0 && test "$E2E_STATUS" -eq "$E2E_TEST_CODE"; then cat $E2E_TRX > .pipeline-test-results/failed-e2e-tests.trx; fi
+            if test "$E2E_STATUS" -lt 125 && test -s "$E2E_RESULTS_DIR/failed-tests.txt"; then cp "$E2E_RESULTS_DIR/failed-tests.txt" .pipeline-test-results/failed-e2e-tests.txt; fi
+            if test -s .pipeline-test-results/failed-e2e-tests.trx || test -s .pipeline-test-results/failed-e2e-tests.txt; then
+              echo "ERROR Browser tests failed (the commands ended with code $E2E_STATUS); the QA goes on and its run is graded F." >&2
+              echo "##aetheus[setvariable name=QA_CURRENT_E2E_GATE_STATUS]1"
+              exit 0
+            fi
+          fi
+          if test "$E2E_STATUS" -ne 0; then
+            echo "ERROR The browser test commands ended with code $E2E_STATUS and no failed test explains it: this is no test result." >&2
           fi
           exit "$E2E_STATUS"
         timeout_seconds: 7200
+
+  # PIPE-28: the browser tests that failed, by name, beside the QA_CURRENT_E2E_GATE_STATUS their stage published. Absent
+  # files publish nothing.
+  - name: V E2E failed tests
+    group: QA
+    execution_role: build
+    os: linux
+    depends_on: [V E2E suite]
+    condition: "eq(variables['QA_STACK_DEPLOYED'], 'true')"
+    steps:
+      - name: Name the failed browser tests
+        type: aetheus
+        function: publish-failed-tests
+        with:
+          variable: QA_CURRENT_E2E_FAILED_TESTS
+          sources: .pipeline-test-results/failed-e2e-tests.trx .pipeline-test-results/failed-e2e-tests.txt
+        timeout_seconds: 60
 
   # The rollback proof: V-1's code brought back on the database V migrated, then probed again.
   - name: Roll back to V-1

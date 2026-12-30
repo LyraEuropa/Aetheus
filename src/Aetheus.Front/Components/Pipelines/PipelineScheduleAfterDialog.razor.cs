@@ -12,7 +12,7 @@ namespace Aetheus.Front.Components.Pipelines;
 public partial class PipelineScheduleAfterDialog
 {
     [Inject] private ApiClient Api { get; set; } = default!;
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
     [Inject] private BusyVeil Veil { get; set; } = default!;
     [Inject] private NotifyHelper Notify { get; set; } = default!;
@@ -24,8 +24,8 @@ public partial class PipelineScheduleAfterDialog
     [Parameter] public int OrganizationId { get; set; }
 
     private readonly EditModel _model = new();
-    private IReadOnlyList<OmniOption<int?>> _upstreamOptions = [];
-    private IReadOnlyList<OmniOption<string>> _whenOptions = [];
+    private IReadOnlyList<LyraOption<int?>> _upstreamOptions = [];
+    private IReadOnlyList<LyraOption<string>> _whenOptions = [];
     private (HttpStatusCode Status, string? Message)? _refusal;
     private bool _loading;
     private bool _loadFailed;
@@ -45,7 +45,7 @@ public partial class PipelineScheduleAfterDialog
         try
         {
             var candidates = await ReadCandidatesAsync();
-            _upstreamOptions = [.. candidates.Select(candidate => new OmniOption<int?>(candidate.PipelineId, LabelOf(candidate)))];
+            _upstreamOptions = [.. candidates.Select(candidate => new LyraOption<int?>(candidate.PipelineId, LabelOf(candidate)))];
         }
         catch (HttpRequestException)
         {
@@ -105,7 +105,7 @@ public partial class PipelineScheduleAfterDialog
         _refusal = outcome.Refusal;
         if (outcome.Pipeline is not { } pipeline) return;
         var upstream = _upstreamOptions.FirstOrDefault(option => option.Value == upstreamId)?.Text ?? string.Empty;
-        Notify.Notify(OmniSeverity.Success, "ScheduleSaved", string.Format(L["ScheduleAfterSavedDetail"].Value, pipeline.Name, upstream));
+        Notify.Notify(LyraSeverity.Success, "ScheduleSaved", string.Format(L["ScheduleAfterSavedDetail"].Value, pipeline.Name, upstream));
         if (pipeline.OwnerInactive)
             Notify.Warning("PipelineOwnerInactive", "PipelineOwnerInactiveHint", pipeline.OwnerUsername ?? L["PipelineOwnerMissing"].Value);
         Dialog.Close(new PipelineScheduleDialogResult(Saved: true, Reload: false, Item.PipelineId, pipeline.Name));

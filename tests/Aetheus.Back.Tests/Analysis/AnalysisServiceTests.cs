@@ -6,6 +6,7 @@ using Aetheus.Back.Data;
 using Aetheus.Back.Data.Entities;
 using Aetheus.Back.Exceptions;
 using Aetheus.Back.Services;
+using Aetheus.Tests.Shared;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
@@ -54,6 +55,7 @@ public sealed class AnalysisServiceTests : IDisposable
             repository,
             new AnalysisIngestGate(Options.Create(new AnalysisPlatformOptions())),
             new AnalysisPolicyEngine(repository),
+            RunQualitySettingsKit.ReaderOf(_db),
             _time,
             Substitute.For<IAuditService>(),
             Substitute.For<IDbTransactionScope>(),
@@ -73,6 +75,7 @@ public sealed class AnalysisServiceTests : IDisposable
             repository,
             new AnalysisIngestGate(Options.Create(new AnalysisPlatformOptions())),
             new AnalysisPolicyEngine(repository),
+            RunQualitySettingsKit.ReaderOf(_db),
             _time,
             Substitute.For<IAuditService>(),
             Substitute.For<IDbTransactionScope>(),
@@ -1356,6 +1359,7 @@ public sealed class AnalysisServiceTests : IDisposable
             repository,
             new AnalysisIngestGate(Options.Create(new AnalysisPlatformOptions())),
             new AnalysisPolicyEngine(repository),
+            RunQualitySettingsKit.ReaderOf(_db),
             _time,
             Substitute.For<IAuditService>(),
             Substitute.For<IDbTransactionScope>(),

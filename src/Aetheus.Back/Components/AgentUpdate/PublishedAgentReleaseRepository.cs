@@ -34,6 +34,7 @@ internal sealed class PublishedAgentReleaseRepository(AppDbContext db) : IPublis
                                && pipelines.Contains(artifact.Pipeline.Name)
                                && artifact.Sha256 != null
                                && artifact.PipelineRun.Status == PipelineStatus.Success
+                               && !artifact.PipelineRun.ResultRefused
                                && artifact.PipelineRun.CommitHash != null
                                && artifact.PipelineRun.BranchName != null
                                && branches.Contains(artifact.PipelineRun.BranchName)

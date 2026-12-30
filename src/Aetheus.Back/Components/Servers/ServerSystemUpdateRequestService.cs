@@ -19,8 +19,7 @@ public interface IServerSystemUpdateRequestService
 /// server, when the agent does not announce the <c>host.system-update</c> grant, while any task is open on the server
 /// (a reboot order included) or an unfinished pipeline run holds it, and while the agent's last reading says packages are
 /// being installed. The order carries a short start deadline (<see cref="ServerSystemUpdateOrder.OnDemandStartWindowMinutes"/>)
-/// and the on-demand marker; it never orders a reboot: when the host asks for one afterwards, the reboot schedule (O-31)
-/// decides, as for any other reading. While the order is open it holds the server like the nightly one: no stage is
+/// and the on-demand marker; it never orders a reboot: the reboot schedule does, at its next occurrence. While the order is open it holds the server like the nightly one: no stage is
 /// dispatched there and the reboot scheduler waits.
 /// <para>Two orders at once (a double click, two tabs) are serialized by <see cref="s_orderGate"/>: the busy check and the
 /// insert run under one process-wide gate, so the second one sees the first one's open task and is refused as busy.

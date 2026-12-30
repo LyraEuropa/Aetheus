@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: EUPL-1.2
-using OmniEurope.Blazor.Components;
+using LyraEuropa.Blazor.Components;
 
 namespace Aetheus.Front.Tests.TestDoubles;
 
-internal sealed class ImmediateDialogService(AppDialogs dialogs, OmniOverlayService overlay) : OmniDialogService(dialogs, overlay)
+internal sealed class ImmediateDialogService(AppDialogs dialogs, LyraOverlayService overlay) : LyraDialogService(dialogs, overlay)
 {
     public int OpenCount { get; private set; }
     public Type? LastComponent { get; private set; }
@@ -21,7 +21,7 @@ internal sealed class ImmediateDialogService(AppDialogs dialogs, OmniOverlayServ
     public Func<Type, object?>? OpenResultFor { get; set; }
     public bool? ConfirmResult { get; set; } = false;
     public string? LastConfirmMessage { get; private set; }
-    public OmniConfirmOptions? LastConfirmOptions { get; private set; }
+    public LyraConfirmOptions? LastConfirmOptions { get; private set; }
     public int CloseCount { get; private set; }
     public object? LastCloseResult { get; private set; }
 
@@ -31,7 +31,7 @@ internal sealed class ImmediateDialogService(AppDialogs dialogs, OmniOverlayServ
         LastCloseResult = result;
     }
 
-    public override Task<object?> OpenAsync<T>(string title, Dictionary<string, object?>? parameters = null, OmniDialogOptions? options = null)
+    public override Task<object?> OpenAsync<T>(string title, Dictionary<string, object?>? parameters = null, LyraDialogOptions? options = null)
     {
         OpenCount++;
         LastComponent = typeof(T);
@@ -42,7 +42,7 @@ internal sealed class ImmediateDialogService(AppDialogs dialogs, OmniOverlayServ
         return Task.FromResult(OpenResultFor is null ? OpenResult : OpenResultFor(typeof(T)));
     }
 
-    public override Task<bool?> Confirm(string? message, string? title, OmniConfirmOptions? options = null)
+    public override Task<bool?> Confirm(string? message, string? title, LyraConfirmOptions? options = null)
     {
         OpenCount++;
         LastTitle = title;

@@ -60,8 +60,8 @@ public sealed class GridExportCoverageAuditTests
     };
 
     private static readonly Regex WrapperOpen = new(@"<(?:Aetheus\.Front\.Components\.Shared\.)?AetheusDataGrid(?![A-Za-z])", RegexOptions.Compiled);
-    private static readonly Regex RawOpen = new(@"<OmniDataGrid(?![A-Za-z])", RegexOptions.Compiled);
-    private static readonly Regex ColumnOpen = new(@"<OmniDataGridColumn(?![A-Za-z])", RegexOptions.Compiled);
+    private static readonly Regex RawOpen = new(@"<LyraDataGrid(?![A-Za-z])", RegexOptions.Compiled);
+    private static readonly Regex ColumnOpen = new(@"<LyraDataGridColumn(?![A-Za-z])", RegexOptions.Compiled);
 
     /// <summary>Components that declare a column set of their own, checked in their own file.</summary>
     private static readonly string[] ColumnComponents = ["<AnalysisFindingColumns"];
@@ -92,7 +92,7 @@ public sealed class GridExportCoverageAuditTests
             var text = File.ReadAllText(path);
             var file = Path.GetRelativePath(FrontRoot, path).Replace('\\', '/');
             grids.AddRange(GridsIn(text, WrapperOpen, "AetheusDataGrid", file, wrapper: true));
-            grids.AddRange(GridsIn(text, RawOpen, "OmniDataGrid", file, wrapper: false));
+            grids.AddRange(GridsIn(text, RawOpen, "LyraDataGrid", file, wrapper: false));
         }
 
         if (grids.Count(grid => grid.Wrapper) == 0 || grids.Count(grid => !grid.Wrapper) == 0)
@@ -201,12 +201,12 @@ public sealed class GridExportCoverageAuditTests
             + "API; without it the wrapper throws at render. Missing in:\n" + string.Join("\n", offenders));
     }
 
-    /// <summary>R3-54: the export buttons, their cancel and the column chooser are drawn as OmniButtons
-    /// of the page's size (OE 1.8.1); left null they are 16 px tall, out of step with the other buttons.</summary>
+    /// <summary>R3-54: the export buttons, their cancel and the column chooser are drawn as LyraButtons
+    /// of the page's size (LE 1.8.1); left null they are 16 px tall, out of step with the other buttons.</summary>
     [Fact]
     public void EveryGridWithABar_SizesItsBarButtonsLikeThePageButtons()
     {
-        const string Size = "BarButtonSize=\"OmniControlSize.Medium\"";
+        const string Size = "BarButtonSize=\"LyraControlSize.Medium\"";
         string[] barSwitches = ["ShowFooterBar", "ShowHeaderBar", "AllowColumnHide"];
         var offenders = Grids()
             .Where(grid => !grid.Wrapper && barSwitches.Any(attribute => DeclaresAny(grid.Tag, attribute)))
@@ -215,7 +215,7 @@ public sealed class GridExportCoverageAuditTests
             .ToList();
 
         Assert.True(offenders.Count == 0,
-            $"A raw OmniDataGrid with a header or footer bar or a column chooser must set {Size} (recette R3-54). Missing in:\n"
+            $"A raw LyraDataGrid with a header or footer bar or a column chooser must set {Size} (recette R3-54). Missing in:\n"
             + string.Join("\n", offenders));
 
         var wrapper = File.ReadAllText(Path.Combine(FrontRoot, "Components", "Shared", WrapperFile));
@@ -231,7 +231,7 @@ public sealed class GridExportCoverageAuditTests
             .ToList();
 
         Assert.True(offenders.Count == 0,
-            "A raw OmniDataGrid exports (default preset) and must title its file with where the rows come "
+            "A raw LyraDataGrid exports (default preset) and must title its file with where the rows come "
             + "from: ExportTitle=\"@ExportContext.Title(...)\" ExportFields=\"@ExportContext.Fields()\". Missing in:\n"
             + string.Join("\n", offenders));
     }
@@ -263,7 +263,7 @@ public sealed class GridExportCoverageAuditTests
             .ToList();
 
         Assert.True(offenders.Count == 0,
-            "OE refuses to export a table whose columns are all templates: give the columns that hold data an "
+            "LE refuses to export a table whose columns are all templates: give the columns that hold data an "
             + "ExportValue (or a Property). No writable column in:\n" + string.Join("\n", offenders));
     }
 

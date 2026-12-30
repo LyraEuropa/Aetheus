@@ -8,5 +8,8 @@ public partial class EmptyState
     [Parameter] public string? Title { get; set; }
     [Parameter] public string? Description { get; set; }
     [Parameter] public RenderFragment? ActionContent { get; set; }
+
+    /// <summary>The list holds a resource that may belong to no organization: <see cref="WholePlatformHint"/>.</summary>
+    [Parameter] public bool MayBelongToWholePlatform { get; set; }
     [Parameter(CaptureUnmatchedValues = true)] public Dictionary<string, object>? AdditionalAttributes { get; set; }
 }

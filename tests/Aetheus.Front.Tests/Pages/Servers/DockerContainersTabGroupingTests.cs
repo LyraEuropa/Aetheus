@@ -51,7 +51,7 @@ public class DockerContainersTabGroupingTests : BunitContext
     ];
 
     private static string[] GroupHeaders(IRenderedComponent<DockerContainersTab> cut) =>
-        [.. cut.FindAll("tr.omni-data-grid__group span").Select(span => span.TextContent.Trim())];
+        [.. cut.FindAll("tr.lyra-data-grid__group span").Select(span => span.TextContent.Trim())];
 
     private IRenderedComponent<DockerContainersTab> RenderTab(ServerDetailDto server) =>
         Render<DockerContainersTab>(p => p

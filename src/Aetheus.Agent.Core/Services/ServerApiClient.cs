@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: EUPL-1.2
 using System.Buffers;
 using System.Diagnostics;
+using System.Globalization;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text;
@@ -43,7 +44,7 @@ public sealed class ServerApiClient(
     }
 
     public async Task<List<PendingTaskDto>> GetPendingTasksAsync(
-        int serverId, int freeSlots, bool excludeBuildWork, CancellationToken ct = default)
+        int serverId, int freeSlots, bool excludeBuildWork, IReadOnlyCollection<int> heldTaskIds, CancellationToken ct = default)
     {
         // take = free execution slots: the backend claims only what this agent can run now
         // (self-update tasks are claimed regardless - they bypass the concurrency gate).
@@ -51,8 +52,11 @@ public sealed class ServerApiClient(
         // and the agent's bounded build-lease wait still hands such a claim back.
         var session = Uri.EscapeDataString(agentState.SessionId);
         var buildFilter = excludeBuildWork ? "&excludeBuildWork=true" : string.Empty;
+        // A29-4: a retried or abandoned claim may have been answered; naming the held tasks lets the backend tell them from the
+        // lost ones. Query parameters, so a backend that predates them ignores them.
+        var held = string.Concat(heldTaskIds.Select(id => string.Create(CultureInfo.InvariantCulture, $"&heldTaskIds={id}")));
         var tasks = await PostAsync<List<PendingTaskDto>>(
-            $"api/tasks/claim?serverId={serverId}&take={freeSlots}&agentSessionId={session}{buildFilter}",
+            $"api/tasks/claim?serverId={serverId}&take={freeSlots}&agentSessionId={session}{buildFilter}&reportsHeldTasks=true{held}",
             new { },
             ct).ConfigureAwait(false) ?? [];
         foreach (var task in tasks)

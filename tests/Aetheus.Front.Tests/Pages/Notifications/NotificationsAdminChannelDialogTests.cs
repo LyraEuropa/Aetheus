@@ -17,7 +17,7 @@ public sealed class NotificationsAdminChannelDialogTests : BunitContext
     {
         _handler = BunitTestHelper.RegisterServices(this, isAdmin: true);
         BunitTestHelper.UseImmediateDialogs(this);
-        _dialogs = (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+        _dialogs = (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
         _handler.SetJsonResponse("api/notifications/channels", new PaginatedResult<NotificationChannelDto>
         {
             Items = [new() { Id = 1, Name = "slack-ops", Type = NotificationChannelType.Slack, IsEnabled = true, RuleCount = 1 }],

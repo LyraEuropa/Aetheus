@@ -124,6 +124,8 @@ internal sealed class AppMetricSampleConfiguration : IEntityTypeConfiguration<Ap
         builder.Property(e => e.AttributesJson).HasMaxLength(1024);
 
         builder.HasIndex(e => new { e.MonitoredAppId, e.MetricName, e.Timestamp });
+        // The storage budget (D23-7b): the rows of each application, its oldest sample and the oldest ones to purge.
+        builder.HasIndex(e => new { e.MonitoredAppId, e.Timestamp });
         builder.HasIndex(e => e.Timestamp);
 
         builder.HasMonitoredAppCascade(e => e.MonitoredApp, e => e.MonitoredAppId);

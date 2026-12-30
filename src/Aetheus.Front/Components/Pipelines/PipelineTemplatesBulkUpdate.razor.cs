@@ -6,7 +6,7 @@ namespace Aetheus.Front.Components.Pipelines;
 public partial class PipelineTemplatesBulkUpdate
 {
     [Inject] private ApiClient Api { get; set; } = default!;
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private NotifyHelper Toast { get; set; } = default!;
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
 
@@ -48,9 +48,9 @@ public partial class PipelineTemplatesBulkUpdate
     private int UpdatedCount =>
         _result?.Items.Count(item => item.Outcome == PipelineFleetBulkUpdateOutcome.Updated) ?? 0;
 
-    private OmniSeverity ResultSeverity => NotUpdated.Count > 0
-        ? OmniSeverity.Warning
-        : UpdatedCount > 0 ? OmniSeverity.Success : OmniSeverity.Info;
+    private LyraSeverity ResultSeverity => NotUpdated.Count > 0
+        ? LyraSeverity.Warning
+        : UpdatedCount > 0 ? LyraSeverity.Success : LyraSeverity.Info;
 
     private string? ResultTitle => _result is { Items.Count: > 0 }
         ? L["UpdateAllPipelinesResult", UpdatedCount, NotUpdated.Count].Value
@@ -61,11 +61,11 @@ public partial class PipelineTemplatesBulkUpdate
         if (_running) return;
         // The single update confirms on its preview page: the batch asks once, for every pipeline.
         var confirmed = await Dialog.Confirm(L["UpdateAllPipelinesConfirm"].Value, L["UpdateAllPipelines"].Value,
-            new OmniConfirmOptions
+            new LyraConfirmOptions
             {
                 OkButtonText = L["UpdateAllPipelinesShort"].Value,
                 CancelButtonText = L["GoBack"].Value,
-                ConfirmIcon = OmniIconName.Download
+                ConfirmIcon = LyraIconName.Download
             });
         if (confirmed != true) return;
         await ApplyAsync();

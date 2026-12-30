@@ -40,9 +40,9 @@ public partial class RoleEdit
     private List<ResourcePermissionEntry> _scopedPermissions = [];
     // R-11: the role-wide named permissions, for the access tab.
     private List<string> _permissionKeys = [];
-    private List<OmniOption<string>> _scopeOptions = [];
+    private List<LyraOption<string>> _scopeOptions = [];
     private Permission? _bulkPermission;
-    private List<OmniOption<Permission?>> _permissionLevels = [];
+    private List<LyraOption<Permission?>> _permissionLevels = [];
 
     // Users tab (lazy-loaded on activation).
     private List<RoleUserDto> _roleUsers = [];
@@ -248,7 +248,7 @@ public partial class RoleEdit
         }
     }
 
-    private async Task<IReadOnlyList<OmniOption<int?>>> SearchAvailableUsersAsync(
+    private async Task<IReadOnlyList<LyraOption<int?>>> SearchAvailableUsersAsync(
         string search,
         CancellationToken cancellationToken)
     {
@@ -263,7 +263,7 @@ public partial class RoleEdit
             _availableUsers = result.Items;
             _availableUsersCount = result.TotalCount;
             return result.Items
-                .Select(user => new OmniOption<int?>((int?)user.UserId, user.Username))
+                .Select(user => new LyraOption<int?>((int?)user.UserId, user.Username))
                 .ToArray();
         }
         finally

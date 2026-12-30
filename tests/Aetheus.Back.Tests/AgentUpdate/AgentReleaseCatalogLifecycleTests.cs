@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: EUPL-1.2
 using System.ComponentModel;
 using System.Data.Common;
+using System.Security.Cryptography;
 using Aetheus.Back.Components.AgentUpdate;
 using Aetheus.Back.Services;
 using Microsoft.Extensions.DependencyInjection;
@@ -230,6 +231,31 @@ public sealed class AgentReleaseCatalogLifecycleTests : IDisposable
         Assert.Equal($"{S}.4", catalog.Current.SoftwareVersion);
     }
 
+    // The true cause of a red run of the test above (2026-12-29): the refresh skipped a valid release because
+    // another process (an antivirus, an indexer) was reading a file it had just unpacked, which made Windows
+    // refuse the rename that ended the extraction. The reader here shares everything, as those programs do.
+    [Fact]
+    public async Task AnExtraction_SucceedsWhileAnotherProcessReadsAnUnpackedFile()
+    {
+        var first = LinuxArchive($"{S}.1");
+        var second = Archive("aetheus-agent-linux-arm64.tar.gz", RandomNumberGenerator.GetBytes(300_000));
+        var manifest = Release($"{S}.1", first, unsigned: true).Manifest with
+        {
+            Archives = [first.Dto, second.Dto with { Architecture = "arm64" }]
+        };
+        var zip = Zip(
+            (PublishedAgentReleaseArchive.Folder + first.Dto.FileName, first.Bytes),
+            (PublishedAgentReleaseArchive.Folder + second.Dto.FileName, second.Bytes));
+        Directory.CreateDirectory(_root);
+        await using var artifact = new ReaderOpeningStream(zip, _root, first.Dto.FileName, _held);
+        var directory = Path.Combine(_root, "release");
+
+        await PublishedAgentReleaseArchive.ExtractAsync(artifact, manifest, directory, SigningKey.Trust, Ct);
+
+        Assert.True(artifact.HasReader);
+        Assert.Equal(second.Bytes, await File.ReadAllBytesAsync(Path.Combine(directory, second.Dto.FileName), Ct));
+    }
+
     [Fact]
     public async Task TheFinder_ForAnotherSeries_IgnoresTheAdoptedState()
     {
@@ -259,4 +285,42 @@ public sealed class AgentReleaseCatalogLifecycleTests : IDisposable
             .GetRequiredService<IServiceScopeFactory>();
 
     private sealed class TestDbException : DbException;
+
+    /// <summary>The artifact, which opens <paramref name="fileName"/> for reading as soon as it is unpacked anywhere
+    /// under <paramref name="root"/>. The reader outlives this stream: <paramref name="held"/> closes it.</summary>
+    private sealed class ReaderOpeningStream(byte[] content, string root, string fileName, List<IDisposable> held)
+        : MemoryStream(content)
+    {
+        public bool HasReader { get; private set; }
+
+        public override int Read(byte[] buffer, int offset, int count)
+        {
+            OpenReader();
+            return base.Read(buffer, offset, count);
+        }
+
+        public override int Read(Span<byte> buffer)
+        {
+            OpenReader();
+            return base.Read(buffer);
+        }
+
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            OpenReader();
+            return base.ReadAsync(buffer, cancellationToken);
+        }
+
+        // A file with content is closed by the extraction: it is written in one piece, when its stream is disposed.
+        private void OpenReader()
+        {
+            if (HasReader || new DirectoryInfo(root).EnumerateFiles(fileName, SearchOption.AllDirectories)
+                    .FirstOrDefault(file => file.Length > 0) is not { } unpacked)
+            {
+                return;
+            }
+            held.Add(unpacked.Open(FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete));
+            HasReader = true;
+        }
+    }
 }

@@ -44,6 +44,12 @@ public sealed class ReclaimSpaceSqlAuditTests
             repository.VacuumFullAsync("Users; DROP TABLE \"Projects\"", TestContext.Current.CancellationToken));
     }
 
+    private static List<string?> BackFilesContaining(string text) =>
+        [.. RepositoryScan.Enumerate(Path.Combine(RepositoryScan.Root, "src", "Aetheus.Back"), "*.cs")
+            .Where(file => File.ReadAllText(file).Contains(text, StringComparison.Ordinal))
+            .Select(Path.GetFileName)
+            .Order(StringComparer.Ordinal)];
+
     [Fact]
     public void OnlyTheAdministratorEndpoint_StartsAReclaim()
     {
@@ -56,7 +62,15 @@ public sealed class ReclaimSpaceSqlAuditTests
         Assert.Equal(
             ["IReclaimSpaceService.cs", "ProjectStorageController.cs", "ProjectsModuleExtensions.cs", "ReclaimSpaceService.cs"],
             callers);
+        // D22-S4: the start is a queued request. Only the endpoint's service adds one; the runner, called by the
+        // queue worker alone, is the only code that rewrites a table, and only for a queued request.
+        Assert.Equal(
+            ["IReclaimSpaceRunner.cs", "ProjectsModuleExtensions.cs", "ReclaimSpaceQueueWorker.cs", "ReclaimSpaceRunner.cs"],
+            BackFilesContaining("IReclaimSpaceRunner"));
+        Assert.Equal(["ReclaimSpaceRunner.cs"], BackFilesContaining(".VacuumFullAsync("));
+        Assert.Equal(["ReclaimSpaceService.cs"], BackFilesContaining("new ReclaimSpaceTaskDto"));
         var controller = Source("ProjectStorageController.cs");
-        Assert.Equal(2, Regex.Matches(controller, "\\[Authorize\\(Roles = \"Admin\"\\)\\]").Count);
+        // The status, the request and the removal of a waiting request.
+        Assert.Equal(3, Regex.Matches(controller, "\\[Authorize\\(Roles = \"Admin\"\\)\\]").Count);
     }
 }

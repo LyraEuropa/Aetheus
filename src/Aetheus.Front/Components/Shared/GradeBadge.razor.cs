@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: EUPL-1.2
 
-using OmniEurope.Blazor.Components;
+using LyraEuropa.Blazor.Components;
 
 namespace Aetheus.Front.Components.Shared;
 
@@ -9,11 +9,11 @@ namespace Aetheus.Front.Components.Shared;
 /// <c>grade-badge--f</c> classes of the stylesheet; the tone is the fallback meaning.</summary>
 public partial class GradeBadge
 {
-    private static OmniTone VariantFor(AnalysisGrade grade) => grade switch
+    private static LyraTone VariantFor(AnalysisGrade grade) => grade switch
     {
-        AnalysisGrade.A or AnalysisGrade.B => OmniTone.Success,
-        AnalysisGrade.C => OmniTone.Warning,
-        _ => OmniTone.Danger
+        AnalysisGrade.A or AnalysisGrade.B => LyraTone.Success,
+        AnalysisGrade.C => LyraTone.Warning,
+        _ => LyraTone.Danger
     };
 
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
@@ -30,7 +30,7 @@ public partial class GradeBadge
     /// is sized for.</summary>
     [Parameter] public bool Large { get; set; }
 
-    private OmniControlSize BadgeSize => Large ? OmniControlSize.Large : OmniControlSize.Medium;
+    private LyraControlSize BadgeSize => Large ? LyraControlSize.Large : LyraControlSize.Medium;
 
     /// <summary>Tooltip, usually the localized "overall grade" wording of the calling page.</summary>
     [Parameter] public string? Title { get; set; }

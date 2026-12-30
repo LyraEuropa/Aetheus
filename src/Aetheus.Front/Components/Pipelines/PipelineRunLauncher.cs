@@ -73,7 +73,7 @@ internal sealed class PipelineRunLauncher(
             // The notice names the run and offers its page, so a click that changes nothing on screen
             // (a long list, a slow read) is never mistaken for a click that did nothing.
             var runHref = $"/pipelines/runs/{outcome.Value.Id}";
-            toast.Notify(OmniSeverity.Success, "Running",
+            toast.Notify(LyraSeverity.Success, "Running",
                 string.Format(localizer["PipelineTriggered"].Value, outcome.Value.BuildNumber),
                 "OpenRun", () => { navigation.NavigateTo(runHref); return Task.CompletedTask; });
             if (OpenLaunchedRun) navigation.NavigateTo(runHref);
@@ -86,7 +86,7 @@ internal sealed class PipelineRunLauncher(
             : outcome.NotFound ? localizer["RunNotFound"].Value
             : outcome.StatusCode == System.Net.HttpStatusCode.Forbidden ? localizer["PipelineRunForbidden"].Value
             : localizer["PipelineRunFailedNoReason"].Value;
-        toast.Notify(OmniSeverity.Danger, "PipelineRunFailed", reason);
+        toast.Notify(LyraSeverity.Danger, "PipelineRunFailed", reason);
         return null;
     }
 }

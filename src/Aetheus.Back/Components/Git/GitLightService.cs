@@ -18,6 +18,7 @@ public class GitLightService(
     IHubContext<GitRealtimeHub> hub,
     IMemoryCache cache,
     GitBranchProtectionService branchProtection,
+    GitRepositoryCreator creator,
     IGitBranchMovedAnnouncer branchMoved,
     ILogger<GitLightService> logger,
     TimeProvider timeProvider) : IGitLightService
@@ -108,54 +109,14 @@ public class GitLightService(
     public Task<GitLightRepoDto> CreateConfigurationRepositoryAsync(CreateGitLightRepoRequest request, CancellationToken ct = default) =>
         CreateRepositoryCoreAsync(request, isConfiguration: true, ct);
 
+    public Task<GitLightRepoDto> CreateSeedRepositoryAsync(CreateGitLightRepoRequest request, CancellationToken ct = default) =>
+        CreateRepositoryCoreAsync(request, isConfiguration: false, ct, adoptFolder: true);
+
     private async Task<GitLightRepoDto> CreateRepositoryCoreAsync(
-        CreateGitLightRepoRequest request, bool isConfiguration, CancellationToken ct)
+        CreateGitLightRepoRequest request, bool isConfiguration, CancellationToken ct, bool adoptFolder = false)
     {
-        // Guard the FK before touching disk: an unknown ProjectId otherwise surfaces as a raw
-        // 23503 foreign-key violation (HTTP 500) at SaveChangesAsync - and only after a bare
-        // repo has already been created on disk. Fail clean (404) and early instead.
-        if (!await lightRepo.ProjectExistsAsync(request.ProjectId, ct).ConfigureAwait(false))
-            throw new NotFoundException($"Project {request.ProjectId} not found.");
-
-        var slug = GitLightMapper.GenerateSlug(request.Name);
-        var fallbackBranch = await lightRepo.GetProjectDefaultBranchAsync(request.ProjectId, ct).ConfigureAwait(false);
-        var defaultBranch = !string.IsNullOrWhiteSpace(request.DefaultBranch) ? request.DefaultBranch
-            : !string.IsNullOrWhiteSpace(fallbackBranch) ? fallbackBranch
-            : "main";
-        var diskPath = ResolveDiskPath(request.ProjectId, slug);
-
-        await cli.InitBareRepoAsync(diskPath, defaultBranch, ct).ConfigureAwait(false);
-
-        var entity = new GitInternalRepo
-        {
-            ProjectId = request.ProjectId,
-            Name = request.Name,
-            Slug = slug,
-            Description = request.Description,
-            DefaultBranch = defaultBranch,
-            IsConfiguration = isConfiguration
-        };
-
-        await lightRepo.AddAsync(entity, ct).ConfigureAwait(false);
-
-        // Auto-create GitConnection linked to this internal repo
-        var connection = new GitConnection
-        {
-            ProjectId = request.ProjectId,
-            ProviderType = GitProviderType.AetheusGit,
-            OwnerOrGroup = request.ProjectId.ToString(),
-            RepositoryName = slug,
-            AutoSyncEnabled = false
-        };
-
-        await gitRepo.AddConnectionAsync(connection, ct).ConfigureAwait(false);
-
-        entity.GitConnectionId = connection.Id;
-        await lightRepo.SaveChangesAsync(ct).ConfigureAwait(false);
-
-        await audit.LogAsync("Created", "GitInternalRepo", entity.Id, $"{request.Name} ({slug})", ct).ConfigureAwait(false);
-
-        entity = await lightRepo.FindByIdWithProjectAsync(entity.Id, ct).ConfigureAwait(false);
+        var created = await creator.CreateAsync(request, isConfiguration, adoptFolder, ct).ConfigureAwait(false);
+        var entity = await lightRepo.FindByIdWithProjectAsync(created.Id, ct).ConfigureAwait(false);
         return GitLightMapper.MapRepoToDto(entity!, BuildCloneUrl(entity!.ProjectId, entity.Slug));
     }
 
@@ -233,34 +194,6 @@ public class GitLightService(
 
         await lightRepo.ClearConfigurationFlagAsync(entity.ProjectId, entity.Id, ct).ConfigureAwait(false);
         entity.IsConfiguration = true;
-    }
-
-    public async Task<bool> DeleteRepositoryAsync(int id, CancellationToken ct = default)
-    {
-        var entity = await lightRepo.FindByIdAsync(id, ct).ConfigureAwait(false);
-        if (entity is null) return false;
-
-        var diskPath = ResolveDiskPath(entity.ProjectId, entity.Slug);
-        try
-        {
-            await cli.DeleteRepoAsync(diskPath, ct).ConfigureAwait(false);
-        }
-        catch (Exception ex)
-        {
-            logger.LogWarning(ex, "Failed to delete repo on disk at {Path}, proceeding with DB cleanup", diskPath);
-        }
-
-        // Remove linked GitConnection (cascades to PullRequests/BranchPolicies)
-        if (entity.GitConnectionId.HasValue)
-        {
-            var connection = await gitRepo.FindConnectionAsync(entity.GitConnectionId.Value, ct).ConfigureAwait(false);
-            if (connection is not null)
-                await gitRepo.RemoveConnectionAsync(connection, ct).ConfigureAwait(false);
-        }
-
-        await lightRepo.RemoveAsync(entity, ct).ConfigureAwait(false);
-        await audit.LogAsync("Deleted", "GitInternalRepo", id, entity.Name, ct).ConfigureAwait(false);
-        return true;
     }
 
     // ── Commits ──────────────────────────────────────────────────────

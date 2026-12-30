@@ -48,13 +48,13 @@ public sealed class ExternalRepoMirrorAddressTests
     [Fact]
     public async Task MirrorRepositoryAddress_PublicAddress_CreatesTheMirrorAndThenNamesItsCloneUrl()
     {
-        var project = new Project { Id = 1, Name = "OE", RepositoryUrl = "https://github.com/omnieurope/OmniEurope.Blazor.git", DefaultBranch = "develop" };
+        var project = new Project { Id = 1, Name = "LE", RepositoryUrl = "https://github.com/LyraEuropa/LyraEuropa.Blazor.git", DefaultBranch = "develop" };
         _projects.FindProjectAsync(1, Arg.Any<CancellationToken>()).Returns(project);
 
         var dto = await Build().MirrorRepositoryAddressAsync(1, TestContext.Current.CancellationToken);
 
         await _mirror.Received(1).TestConnectivityAsync(
-            GitProviderType.GitHub, null, "omnieurope", "OmniEurope.Blazor", GitAuthType.HttpsToken,
+            GitProviderType.GitHub, null, "LyraEuropa", "LyraEuropa.Blazor", GitAuthType.HttpsToken,
             Arg.Is<GitCredentialPayload?>(credential => credential != null && credential.Token == null),
             Arg.Any<CancellationToken>());
         await _mirror.Received(1).SyncAsync(
@@ -62,7 +62,7 @@ public sealed class ExternalRepoMirrorAddressTests
             Arg.Any<GitInternalRepo>(), Arg.Any<CancellationToken>());
         Assert.True(dto.IsProjectSource);
         Assert.Equal(31, project.GitConnectionId);
-        Assert.Equal("https://api.example/git/1/omnieurope-blazor.git", project.RepositoryUrl);
+        Assert.Equal("https://api.example/git/1/lyraeuropa-blazor.git", project.RepositoryUrl);
         Assert.False(ExternalRepositoryAddress.IsUnmirrored(project.RepositoryUrl));
     }
 
@@ -163,7 +163,8 @@ public sealed class ExternalRepoMirrorAddressTests
         var encryption = Substitute.For<IEncryptionService>();
         encryption.EncryptValue(Arg.Any<string>()).Returns(call => $"enc:{call.Arg<string>()}");
         return new ExternalRepoService(
-            _projects, _git, _light, _connections, _mirror, encryption, Substitute.For<IAuditService>(),
+            _projects, _git, _light, _connections, _mirror, new ExternalMirrorGate(LeaderLeaseDouble.Leader()),
+            Substitute.For<IExternalMirrorRefresher>(), encryption, Substitute.For<IDbTransactionScope>(), Substitute.For<IAuditService>(),
             Substitute.For<IEntityChangeNotifier>(), Substitute.For<IHttpContextAccessor>(), config,
             new FakeTimeProvider(new DateTimeOffset(2026, 11, 10, 9, 0, 0, TimeSpan.Zero)),
             NullLogger<ExternalRepoService>.Instance);

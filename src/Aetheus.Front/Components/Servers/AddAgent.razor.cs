@@ -6,6 +6,7 @@ public partial class AddAgent : IAsyncDisposable
 {
     [Inject] private NavigationManager Navigation { get; set; } = default!;
     [Inject] private ApiClient Api { get; set; } = default!;
+    [Inject] private ActiveOrganizationService Organizations { get; set; } = default!;
     [Inject] private NotifyHelper Toast { get; set; } = default!;
     [Inject] private IJSRuntime JS { get; set; } = default!;
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
@@ -14,7 +15,7 @@ public partial class AddAgent : IAsyncDisposable
     [Inject] private BreadcrumbService Breadcrumb { get; set; } = default!;
     [Inject] private HubConnectionFactory HubFactory { get; set; } = default!;
     [Inject] private ILogger<AddAgent> Logger { get; set; } = default!;
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
 
     private WizardDialog _wizard = default!;
     private List<WizardStep> _steps = [];
@@ -24,6 +25,12 @@ public partial class AddAgent : IAsyncDisposable
     private int _tokenExpirationHours = 24;
     private RegistrationTokenDto? _generatedToken;
     private bool _tokenGenerating;
+    // The organization chosen when the token was asked for.
+    private int? _tokenOrganizationId;
+
+    // ORG25-2: the organization the server will belong to; the registration token carries it.
+    private int? _organizationId;
+    private bool _organizationMissing;
 
     // Real-time Verify-step detection (SignalR + polling + registration-token fast-path + countdown)
     // lives in a collaborator so this page stays within the 600-line budget. See AgentDetectionMonitor.
@@ -45,6 +52,8 @@ public partial class AddAgent : IAsyncDisposable
     private bool _includePatchManagement = true;
     private bool _includeFirewallManagement;
     private bool _includeHostReboot;
+    // D23-5 (owner decision 2026-12-23): ticked by default, so the server page's "Update" button works on a new agent.
+    private bool _includeHostSystemUpdate = true;
     private bool _includeDocker = true;
     private bool _devModeInsecureTls;
     private bool _devModeAutoApplied;
@@ -66,13 +75,7 @@ public partial class AddAgent : IAsyncDisposable
         {
             // F-002: the TLS-bypass fragments are emitted ONLY in dev mode (self-signed cert), matching
             // WizardInstallInstructions - outside dev mode the commands keep full TLS validation.
-            var insecure = _devModeInsecureTls;
-            return
-            [
-                $"cd /tmp && curl -fsSL {(insecure ? "-k " : string.Empty)}-o agent.tar.gz {ServerBaseUrl}/downloads/aetheus-agent-linux-x64.tar.gz",
-                "mkdir -p /tmp/aetheus-agent-install && tar xzf /tmp/agent.tar.gz -C /tmp/aetheus-agent-install",
-                $"cd /tmp/aetheus-agent-install && sudo sh install-agent-linux.sh -y --server-url {ServerBaseUrl}{(insecure ? " --allow-insecure-certs" : string.Empty)}{LinuxModuleFlags()}"
-            ];
+            return [.. AgentWizard.AgentInstallCommands.BuildLinux(ServerBaseUrl, _devModeInsecureTls, LinuxModuleFlags())];
         }
         return
         [
@@ -86,7 +89,7 @@ public partial class AddAgent : IAsyncDisposable
     // command shown in the install step (S-TECH-WZFL).
     private string LinuxModuleFlags() => AgentWizard.AgentInstallFlags.BuildLinux(
         _includePipelineRunner, _includeServerManagement, _includeDeploymentAgent,
-        _includePatchManagement, _includeFirewallManagement, _includeDocker, _includeHostReboot);
+        _includePatchManagement, _includeFirewallManagement, _includeDocker, _includeHostReboot, _includeHostSystemUpdate);
 
     protected override async Task OnInitializedAsync()
     {
@@ -100,7 +103,7 @@ public partial class AddAgent : IAsyncDisposable
             _serverBaseUrl = (Config["ApiBaseUrl"] ?? DefaultApiBaseUrl).TrimEnd('/');
         }
         _detection = new AgentWizard.AgentDetectionMonitor(Api, HubFactory, Logger,
-            () => InvokeAsync(() => { RefreshSteps(); StateHasChanged(); }));
+            () => InvokeAsync(OnDetectionChanged));
         _steps = BuildSteps();
         Breadcrumb.Set(
             new BreadcrumbItem(L["Servers"], "/servers"),
@@ -123,7 +126,7 @@ public partial class AddAgent : IAsyncDisposable
 
     private bool CanAdvance() => _currentStep switch
     {
-        0 => !string.IsNullOrEmpty(_platform),
+        0 => !string.IsNullOrEmpty(_platform) && !Organizations.MustBeNamed(_organizationId),
         _ => true,
     };
 
@@ -132,9 +135,9 @@ public partial class AddAgent : IAsyncDisposable
     // warning; this dialog explains why Next is refused. Returns true to allow advancing.
     private async Task<bool> ValidateBeforeNextAsync(int currentStep)
     {
-        if (currentStep == 1 && !_includePipelineRunner && !_includeServerManagement && !_includeDeploymentAgent && !_includePatchManagement && !_includeFirewallManagement && !_includeHostReboot)
+        if (currentStep == 1 && !_includePipelineRunner && !_includeServerManagement && !_includeDeploymentAgent && !_includePatchManagement && !_includeFirewallManagement && !_includeHostReboot && !_includeHostSystemUpdate)
         {
-            await Dialog.Alert(L["WizardNoModuleError"], L["WizardNoModuleErrorTitle"], new OmniAlertOptions { OkButtonText = L["OK"] });
+            await Dialog.Alert(L["WizardNoModuleError"], L["WizardNoModuleErrorTitle"], new LyraAlertOptions { OkButtonText = L["OK"] });
             return false;
         }
         return true;
@@ -161,16 +164,76 @@ public partial class AddAgent : IAsyncDisposable
             _devModeAutoApplied = true;
         }
 
-        // Step 2 = install: generate token on first visit.
-        if (step == 2 && _generatedToken is null && !_tokenGenerating)
-            await GenerateTokenAsync();
-
-        // Step 3 = verify: start/stop the real-time detection monitor.
-        if (previousStep == 3 && step != 3 && _detection is not null)
+        // The monitor watches the token on the install step and looks for the agent on the verify step.
+        if (previousStep is 2 or 3 && _detection is not null)
             await _detection.StopAsync();
-        if (step == 3 && _detection is { AgentFound: false })
+        if (step == 2)
+            await ShowUsableTokenAsync();
+        if (step == 3 && _detection is not null && !(previousStep == 2 && _detection.AgentFound))
             await _detection.StartAsync(_generatedToken);
 
+        RefreshSteps();
+    }
+
+    /// <summary>INST-27: the install step never shows a token that is used, expired or made for another organization: it
+    /// is replaced. The token shown is then watched, so that it leaves the screen as soon as it has served.</summary>
+    private async Task ShowUsableTokenAsync()
+    {
+        if (_tokenGenerating) return;
+        if (_generatedToken is { } shown)
+        {
+            _tokenGenerating = true;
+            _generatedToken = null;
+            RefreshSteps();
+            var current = await ReadTokenAsync(shown.Id);
+            _tokenGenerating = false;
+            // Unreadable (deleted, refused): nothing says it still serves, so it is not shown again.
+            if (current is { IsUsed: false, IsExpired: false } && _organizationId == _tokenOrganizationId)
+                _generatedToken = shown;
+        }
+
+        // Another organization may be chosen while the server makes the token: that one is dropped and another is made.
+        while (_generatedToken is null)
+        {
+            var requestedFor = _organizationId;
+            await GenerateTokenAsync();
+            if (_generatedToken is null) return;
+            if (_organizationId != requestedFor) _generatedToken = null;
+        }
+
+        if (_currentStep == 2 && _detection is not null)
+            await _detection.StartAsync(_generatedToken, limited: false);
+    }
+
+    private async Task<RegistrationTokenDto?> ReadTokenAsync(int id)
+    {
+        try
+        {
+            return await Api.Auth.GetRegistrationTokenAsync(id);
+        }
+        catch (HttpRequestException ex)
+        {
+            Logger.LogWarning(ex, "[AddAgent] The state of the registration token could not be read; a new one is made");
+            return null;
+        }
+    }
+
+    // The monitor waits for this call: what follows it (a step change, a new token) stops the monitor, so it must not be
+    // awaited here.
+    private void OnDetectionChanged()
+    {
+        RefreshSteps();
+        if (_currentStep != 2 || _detection is null) return;
+        if (_detection.AgentFound)
+            _ = InvokeAsync(_wizard.NextStep);
+        else if (_detection.TokenExpired && !_tokenGenerating)
+            _ = InvokeAsync(RenewExpiredTokenAsync);
+    }
+
+    private async Task RenewExpiredTokenAsync()
+    {
+        await _detection!.StopAsync();
+        await ShowUsableTokenAsync();
         RefreshSteps();
     }
 
@@ -208,27 +271,37 @@ public partial class AddAgent : IAsyncDisposable
         builder.AddAttribute(15, "IncludeFirewallManagementChanged", EventCallback.Factory.Create<bool>(this, v => { _includeFirewallManagement = v; RefreshSteps(); }));
         builder.AddAttribute(16, "IncludeHostReboot", _includeHostReboot);
         builder.AddAttribute(17, "IncludeHostRebootChanged", EventCallback.Factory.Create<bool>(this, v => { _includeHostReboot = v; RefreshSteps(); }));
+        builder.AddAttribute(18, "IncludeHostSystemUpdate", _includeHostSystemUpdate);
+        builder.AddAttribute(19, "IncludeHostSystemUpdateChanged", EventCallback.Factory.Create<bool>(this, v => { _includeHostSystemUpdate = v; RefreshSteps(); }));
         builder.CloseComponent();
     };
 
     // --- Platform step ---
     private RenderFragment BuildPlatformStep() => builder =>
     {
-        builder.OpenComponent<OmniStack>(0);
-        builder.AddAttribute(1, nameof(OmniStack.Gap), OmniSpacing.Medium);
+        builder.OpenComponent<LyraStack>(0);
+        builder.AddAttribute(1, nameof(LyraStack.Gap), LyraSpacing.Medium);
         builder.AddAttribute(2, "ChildContent", (RenderFragment)(inner =>
         {
-            inner.OpenElement(0, "p");
-            inner.AddContent(1, L["WizardPlatformDescription"]);
+            inner.OpenComponent<CreationOrganizationField>(10);
+            inner.AddComponentParameter(11, nameof(CreationOrganizationField.Id), "add-agent-organization");
+            inner.AddComponentParameter(15, nameof(CreationOrganizationField.ResourceType), ResourceType.Server);
+            inner.AddComponentParameter(12, nameof(CreationOrganizationField.Value), _organizationId);
+            inner.AddComponentParameter(13, nameof(CreationOrganizationField.ValueChanged), EventCallback.Factory.Create<int?>(this, ChooseOrganization));
+            inner.AddComponentParameter(14, nameof(CreationOrganizationField.ShowRequired), _organizationMissing);
+            inner.CloseComponent();
+
+            inner.OpenElement(20, "p");
+            inner.AddContent(21, L["WizardPlatformDescription"]);
             inner.CloseElement();
 
-            // One choice among two OE selectable cards, in a named radio group; R-3: the two are tiles of
-            // one OmniTileGrid (same width, same height).
-            inner.OpenComponent<OmniTileGrid>(2);
-            inner.AddAttribute(3, nameof(OmniTileGrid.Columns), 2);
-            inner.AddAttribute(4, "role", "radiogroup");
-            inner.AddAttribute(5, "aria-label", L["Platform"].Value);
-            inner.AddAttribute(6, "ChildContent", (RenderFragment)(options =>
+            // One choice among two LE selectable cards, in a named radio group; R-3: the two are tiles of
+            // one LyraTileGrid (same width, same height).
+            inner.OpenComponent<LyraTileGrid>(22);
+            inner.AddAttribute(23, nameof(LyraTileGrid.Columns), 2);
+            inner.AddAttribute(24, "role", "radiogroup");
+            inner.AddAttribute(25, "aria-label", L["Platform"].Value);
+            inner.AddAttribute(26, "ChildContent", (RenderFragment)(options =>
             {
                 BuildPlatformOption(options, "linux", L["Linux"]);
                 BuildPlatformOption(options, "windows", L["Windows"]);
@@ -238,6 +311,16 @@ public partial class AddAgent : IAsyncDisposable
         builder.CloseComponent();
     };
 
+    /// <summary>A token already made carries the organization it was made for: another choice needs another token.</summary>
+    private void ChooseOrganization(int? organizationId)
+    {
+        if (organizationId == _organizationId) return;
+        _organizationId = organizationId;
+        _organizationMissing = false;
+        _generatedToken = null;
+        RefreshSteps();
+    }
+
     private void BuildPlatformOption(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder builder, string value, string label)
     {
         var isSelected = _platform == value;
@@ -246,18 +329,21 @@ public partial class AddAgent : IAsyncDisposable
         async Task SelectAsync()
         {
             _platform = value;
+            // Without its organization the server would have nowhere to go: the field says so, the wizard stays here.
+            _organizationMissing = Organizations.MustBeNamed(_organizationId);
             RefreshSteps();
+            if (_organizationMissing) return;
             await _wizard.NextStep();
         }
 
-        // OE's OmniSelectableCard. Picking a card, even the chosen one again, moves on to the next
+        // LE's LyraSelectableCard. Picking a card, even the chosen one again, moves on to the next
         // step; the choice shows by the accent frame and tint alone, no check mark.
-        builder.OpenComponent<OmniSelectableCard>(seq);
-        builder.AddComponentParameter(seq + 1, nameof(OmniSelectableCard.Title), label);
-        builder.AddComponentParameter(seq + 2, nameof(OmniSelectableCard.Value), isSelected);
-        builder.AddComponentParameter(seq + 3, nameof(OmniSelectableCard.ValueChanged), EventCallback.Factory.Create<bool>(this, _ => SelectAsync()));
+        builder.OpenComponent<LyraSelectableCard>(seq);
+        builder.AddComponentParameter(seq + 1, nameof(LyraSelectableCard.Title), label);
+        builder.AddComponentParameter(seq + 2, nameof(LyraSelectableCard.Value), isSelected);
+        builder.AddComponentParameter(seq + 3, nameof(LyraSelectableCard.ValueChanged), EventCallback.Factory.Create<bool>(this, _ => SelectAsync()));
         // Brand SVG icon (Tux silhouette for Linux, 4-pane logo for Windows), decorative.
-        builder.AddComponentParameter(seq + 4, nameof(OmniSelectableCard.Icon), (RenderFragment)(icon =>
+        builder.AddComponentParameter(seq + 4, nameof(LyraSelectableCard.Icon), (RenderFragment)(icon =>
             icon.AddMarkupContent(0, value == "linux" ? LinuxBrandSvg : WindowsBrandSvg)));
         builder.CloseComponent();
     }
@@ -287,7 +373,8 @@ public partial class AddAgent : IAsyncDisposable
         _tokenGenerating = true;
         RefreshSteps();
 
-        _generatedToken = await Api.Auth.CreateRegistrationTokenAsync(_tokenExpirationHours);
+        _tokenOrganizationId = _organizationId;
+        _generatedToken = await Api.Auth.CreateRegistrationTokenAsync(_tokenExpirationHours, organizationId: _organizationId);
         _tokenGenerating = false;
 
         if (_generatedToken is null)
@@ -314,6 +401,7 @@ public partial class AddAgent : IAsyncDisposable
         builder.AddAttribute(10, "IncludePatchManagement", _includePatchManagement);
         builder.AddAttribute(11, "IncludeFirewallManagement", _includeFirewallManagement);
         builder.AddAttribute(12, "IncludeHostReboot", _includeHostReboot);
+        builder.AddAttribute(13, "IncludeHostSystemUpdate", _includeHostSystemUpdate);
         builder.CloseComponent();
     };
 

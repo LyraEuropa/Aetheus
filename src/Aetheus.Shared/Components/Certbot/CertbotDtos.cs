@@ -126,7 +126,7 @@ public sealed record CertbotCreateRequest
 /// (or none) is shown as "to update". Bumped together with the <c>aetheus-certbot-helper-version</c> marker.</summary>
 public static class CertbotHelperVersion
 {
-    public const int Current = 11;
+    public const int Current = 12;
 
     /// <summary>Recette R-19: the first helper version whose <c>renewal-check</c> takes lineage names. An older helper
     /// ignores them and would rehearse every certificate while the task says it rehearsed one, so the backend

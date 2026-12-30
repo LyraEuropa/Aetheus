@@ -2,9 +2,9 @@
 using Aetheus.Front.Components.Servers.ServerDetailSections;
 using Aetheus.Front.Tests.TestDoubles;
 using Bunit;
+using LyraEuropa.Blazor.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
-using OmniEurope.Blazor.Components;
 
 namespace Aetheus.Front.Tests.Pages.Servers;
 
@@ -154,20 +154,20 @@ public class ServerDockerSectionTests : BunitContext
     /// <summary>Opens the "More actions" menu of a stack row and returns its Edit compose entry (STD-BTN detection 11).</summary>
     private static AngleSharp.Dom.IElement EditComposeEntry(IRenderedComponent<DockerComposeTab> tab, int row = 0)
     {
-        tab.FindAll(".omni-overflow-menu__trigger")[row].Click();
-        return tab.Find(".omni-menu__item[title='EditCompose']");
+        tab.FindAll(".lyra-overflow-menu__trigger")[row].Click();
+        return tab.Find(".lyra-menu__item[title='EditCompose']");
     }
 
     private static AngleSharp.Dom.IElement Row<T>(IRenderedComponent<T> cut, string name) where T : Microsoft.AspNetCore.Components.IComponent =>
-        cut.FindAll("tbody tr[data-omni-row-index]")
+        cut.FindAll("tbody tr[data-lyra-row-index]")
             .Where(row => row.QuerySelector(".docker-row-actions") is not null)
             .Single(row => row.TextContent.Contains(name, StringComparison.Ordinal));
 
     /// <summary>Opens the "..." menu of a container row and picks one of its entries.</summary>
     private static async Task ChooseRowActionAsync<T>(IRenderedComponent<T> cut, string container, string label) where T : Microsoft.AspNetCore.Components.IComponent
     {
-        await ClickAsync(Row(cut, container).QuerySelector(".omni-overflow-menu__trigger")!);
-        var entry = cut.FindAll(".omni-overflow-menu__popup .omni-menu__item").Single(item => item.TextContent.Trim() == label);
+        await ClickAsync(Row(cut, container).QuerySelector(".lyra-overflow-menu__trigger")!);
+        var entry = cut.FindAll(".lyra-overflow-menu__popup .lyra-menu__item").Single(item => item.TextContent.Trim() == label);
         await ClickAsync(entry);
     }
 
@@ -179,7 +179,7 @@ public class ServerDockerSectionTests : BunitContext
         cut.FindAll(".docker-panel-fadein strong").Select(title => title.TextContent.Trim()).ToArray();
 
     private static ImmediateDialogService Dialogs(BunitContext context) =>
-        (ImmediateDialogService)context.Services.GetRequiredService<OmniDialogService>();
+        (ImmediateDialogService)context.Services.GetRequiredService<LyraDialogService>();
 
     // === Unchanged: pure functions, rendering, row classes ===
 
@@ -192,25 +192,25 @@ public class ServerDockerSectionTests : BunitContext
         var running = rows.Single(r => r.TextContent.Contains("nginx", StringComparison.Ordinal));
         var stopped = rows.Single(r => r.TextContent.Contains("api", StringComparison.Ordinal) && !r.TextContent.Contains("nginx", StringComparison.Ordinal));
 
-        Assert.Equal(["Restart"], running.QuerySelectorAll(".docker-row-actions .omni-button:not(.omni-overflow-menu__trigger)").Select(b => b.GetAttribute("title")).ToArray());
-        Assert.Equal(["Start"], stopped.QuerySelectorAll(".docker-row-actions .omni-button:not(.omni-overflow-menu__trigger)").Select(b => b.GetAttribute("title")).ToArray());
+        Assert.Equal(["Restart"], running.QuerySelectorAll(".docker-row-actions .lyra-button:not(.lyra-overflow-menu__trigger)").Select(b => b.GetAttribute("title")).ToArray());
+        Assert.Equal(["Start"], stopped.QuerySelectorAll(".docker-row-actions .lyra-button:not(.lyra-overflow-menu__trigger)").Select(b => b.GetAttribute("title")).ToArray());
 
-        running.QuerySelector(".omni-overflow-menu__trigger")!.Click();
-        var runningEntries = cut.FindAll(".omni-overflow-menu__popup .omni-menu__item").Select(e => e.TextContent.Trim()).ToArray();
+        running.QuerySelector(".lyra-overflow-menu__trigger")!.Click();
+        var runningEntries = cut.FindAll(".lyra-overflow-menu__popup .lyra-menu__item").Select(e => e.TextContent.Trim()).ToArray();
         Assert.Equal(["Stop", "ViewLogs", "ResourceLimits", "DockerInspect", "DockerEnvVars", "DockerFileBrowser"], runningEntries);
-        Assert.Contains("danger", cut.FindAll(".omni-menu__item").First().ClassName, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("danger", cut.FindAll(".lyra-menu__item").First().ClassName, StringComparison.OrdinalIgnoreCase);
 
-        cut.FindAll(".omni-menu__item").First().Click();
+        cut.FindAll(".lyra-menu__item").First().Click();
         cut.WaitForAssertion(() => Assert.Contains(_handler.Requests, r =>
             r.Method == "POST" && r.Url.Contains("docker/action", StringComparison.Ordinal)));
     }
 
     [Theory]
-    [InlineData("running", OmniTone.Success)]
-    [InlineData("exited", OmniTone.Danger)]
-    [InlineData("paused", OmniTone.Warning)]
-    [InlineData("unknown", OmniTone.Neutral)]
-    public void GetContainerBadge_ReturnsExpectedStyle(string state, OmniTone expected)
+    [InlineData("running", LyraTone.Success)]
+    [InlineData("exited", LyraTone.Danger)]
+    [InlineData("paused", LyraTone.Warning)]
+    [InlineData("unknown", LyraTone.Neutral)]
+    public void GetContainerBadge_ReturnsExpectedStyle(string state, LyraTone expected)
     {
         // A360-10: called directly. These are pure functions, so reflection bought nothing except a
         // test that keeps compiling after the method it targets is renamed or deleted.
@@ -270,7 +270,7 @@ public class ServerDockerSectionTests : BunitContext
     {
         var cut = RenderContainersTab();
 
-        Assert.Contains("docker-row-running", cut.Find("tr[data-omni-row-index='0']").ClassList);
+        Assert.Contains("docker-row-running", cut.Find("tr[data-lyra-row-index='0']").ClassList);
     }
 
     [Fact]
@@ -278,7 +278,7 @@ public class ServerDockerSectionTests : BunitContext
     {
         var cut = RenderContainersTab();
 
-        Assert.Contains("docker-row-exited", cut.Find("tr[data-omni-row-index='1']").ClassList);
+        Assert.Contains("docker-row-exited", cut.Find("tr[data-lyra-row-index='1']").ClassList);
     }
 
     [Fact]
@@ -303,13 +303,13 @@ public class ServerDockerSectionTests : BunitContext
             .Add(component => component.InitialLoaded, true));
 
         cut.Find("select#docker-bulk-project").Change("0");
-        cut.Find(".docker-bulk-actions .omni-overflow-menu__trigger").Click();
-        await cut.Find(".omni-menu__item[title='StartAll']").ClickAsync(new());
+        cut.Find(".docker-bulk-actions .lyra-overflow-menu__trigger").Click();
+        await cut.Find(".lyra-menu__item[title='StartAll']").ClickAsync(new());
 
         Assert.Single(_handler.Requests, request => request.Url.Contains("docker/action", StringComparison.Ordinal));
         cut.Find("input[placeholder='FilterContainers']").Input("second");
-        cut.Find(".docker-bulk-actions .omni-overflow-menu__trigger").Click();
-        Assert.True(cut.Find(".omni-menu__item[title='StartAll']").HasAttribute("disabled"));
+        cut.Find(".docker-bulk-actions .lyra-overflow-menu__trigger").Click();
+        Assert.True(cut.Find(".lyra-menu__item[title='StartAll']").HasAttribute("disabled"));
     }
 
     [Fact]
@@ -320,8 +320,8 @@ public class ServerDockerSectionTests : BunitContext
         Assert.Equal(["DockerPrune"], header.QuerySelectorAll("button").Select(b => b.TextContent.Trim()));
         Assert.Empty(header.QuerySelectorAll("button[title='Refresh']"));
         // No polling toggle either: the heartbeat is the only source of the inventory.
-        Assert.Empty(header.QuerySelectorAll(".omni-checkbox-label"));
-        Assert.Empty(header.QuerySelectorAll(".omni-switch"));
+        Assert.Empty(header.QuerySelectorAll(".lyra-checkbox-label"));
+        Assert.Empty(header.QuerySelectorAll(".lyra-switch"));
         var cut = RenderDockerSection();
         var server = MakeDockerServer();
         var pushed = server with
@@ -349,13 +349,13 @@ public class ServerDockerSectionTests : BunitContext
                 new() { NetworkId = "n2", Name = "host", Driver = "host", Scope = "local", Project = "beta" }
             }));
 
-        Assert.Equal(2, cut.FindAll("tr.omni-data-grid__group").Count);
-        Assert.Equal(2, cut.FindAll("tbody tr[data-omni-row-index]").Count);
+        Assert.Equal(2, cut.FindAll("tr.lyra-data-grid__group").Count);
+        Assert.Equal(2, cut.FindAll("tbody tr[data-lyra-row-index]").Count);
 
-        cut.Find("tr.omni-data-grid__group button[aria-expanded='true']").Click();
+        cut.Find("tr.lyra-data-grid__group button[aria-expanded='true']").Click();
 
-        Assert.Single(cut.FindAll("tbody tr[data-omni-row-index]"));
-        Assert.Single(cut.FindAll("tr.omni-data-grid__group button[aria-expanded='false']"));
+        Assert.Single(cut.FindAll("tbody tr[data-lyra-row-index]"));
+        Assert.Single(cut.FindAll("tr.lyra-data-grid__group button[aria-expanded='false']"));
     }
 
     [Fact]
@@ -426,7 +426,7 @@ public class ServerDockerSectionTests : BunitContext
         Assert.Contains("abc123def456", post.Body);
         Assert.Contains("\"action\":1", post.Body); // Stop
         Assert.Empty(cut.FindAll(".btn-busy"));
-        Assert.Contains(Services.Toasts(), toast => toast.Severity == OmniSeverity.Success && toast.Detail == "DockerActionSent");
+        Assert.Contains(Services.Toasts(), toast => toast.Severity == LyraSeverity.Success && toast.Detail == "DockerActionSent");
     }
 
     [Fact]
@@ -484,8 +484,8 @@ public class ServerDockerSectionTests : BunitContext
         var cut = RenderContainersTab();
 
         // The pick is not awaited: its handler waits for the read, which is the pending state under test.
-        Row(cut, "nginx").QuerySelector(".omni-overflow-menu__trigger")!.Click();
-        var opening = ClickAsync(cut.FindAll(".omni-overflow-menu__popup .omni-menu__item").Single(item => item.TextContent.Trim() == "ViewLogs"));
+        Row(cut, "nginx").QuerySelector(".lyra-overflow-menu__trigger")!.Click();
+        var opening = ClickAsync(cut.FindAll(".lyra-overflow-menu__popup .lyra-menu__item").Single(item => item.TextContent.Trim() == "ViewLogs"));
 
         cut.WaitForAssertion(() => Assert.Contains("DockerLogs - abc123def456", cut.Markup));
         Assert.Contains("Loading", cut.Find(".action-veil-placeholder").TextContent, StringComparison.Ordinal);
@@ -559,9 +559,9 @@ public class ServerDockerSectionTests : BunitContext
     {
         var cut = RenderContainersTab(canAdmin: false);
 
-        await ClickAsync(Row(cut, "nginx").QuerySelector(".omni-overflow-menu__trigger")!);
+        await ClickAsync(Row(cut, "nginx").QuerySelector(".lyra-overflow-menu__trigger")!);
 
-        Assert.DoesNotContain(cut.FindAll(".omni-overflow-menu__popup .omni-menu__item"), item => item.TextContent.Trim() == "DockerShell");
+        Assert.DoesNotContain(cut.FindAll(".lyra-overflow-menu__popup .lyra-menu__item"), item => item.TextContent.Trim() == "DockerShell");
     }
 
     [Fact]
@@ -672,11 +672,11 @@ public class ServerDockerSectionTests : BunitContext
     public void FilteredContainers_WithSearch_FiltersCorrectly()
     {
         var cut = RenderContainersTab();
-        Assert.Equal(2, cut.FindAll("tbody tr[data-omni-row-index]").Count);
+        Assert.Equal(2, cut.FindAll("tbody tr[data-lyra-row-index]").Count);
 
         cut.Find("input[aria-label=FilterContainers]").Input("nginx");
 
-        var rows = cut.FindAll("tbody tr[data-omni-row-index]");
+        var rows = cut.FindAll("tbody tr[data-lyra-row-index]");
         Assert.Single(rows);
         Assert.Contains("nginx", rows[0].TextContent);
     }
@@ -718,7 +718,7 @@ public class ServerDockerSectionTests : BunitContext
         var dialog = Dialogs(this);
         dialog.ConfirmResult = true;
 
-        await ClickAsync(cut.FindAll("tbody tr[data-omni-row-index]").First(row => row.TextContent.Contains("nginx"))
+        await ClickAsync(cut.FindAll("tbody tr[data-lyra-row-index]").First(row => row.TextContent.Contains("nginx"))
             .QuerySelector("button[title=Delete]")!);
 
         // The user is asked first, naming the image; confirmed, a DELETE reaches the image endpoint.
@@ -732,7 +732,7 @@ public class ServerDockerSectionTests : BunitContext
         var cut = RenderImagesTab(canAdmin: true);
         Dialogs(this).ConfirmResult = false;
 
-        await ClickAsync(cut.FindAll("tbody tr[data-omni-row-index]").First(row => row.TextContent.Contains("nginx"))
+        await ClickAsync(cut.FindAll("tbody tr[data-lyra-row-index]").First(row => row.TextContent.Contains("nginx"))
             .QuerySelector("button[title=Delete]")!);
 
         Assert.DoesNotContain(_handler.Requests, r => r.Method == "DELETE");
@@ -758,7 +758,7 @@ public class ServerDockerSectionTests : BunitContext
         var cut = RenderImagesTab(canAdmin: true);
 
         cut.Find("#docker-build-tag").Input("myapp:latest");
-        var editor = cut.FindComponent<OmniCodeEditor>();
+        var editor = cut.FindComponent<LyraCodeEditor>();
         await cut.InvokeAsync(() => editor.Instance.ValueChanged.InvokeAsync("FROM alpine\nRUN echo hello"));
         await ClickAsync(ButtonLabelled(cut, "DockerBuild"));
 
@@ -773,11 +773,11 @@ public class ServerDockerSectionTests : BunitContext
     public void FilteredImages_WithSearch_FiltersCorrectly()
     {
         var cut = RenderImagesTab();
-        Assert.Equal(2, cut.FindAll("tbody tr[data-omni-row-index]").Count);
+        Assert.Equal(2, cut.FindAll("tbody tr[data-lyra-row-index]").Count);
 
         cut.Find("input.docker-search").Input("dotnet");
 
-        var rows = cut.FindAll("tbody tr[data-omni-row-index]");
+        var rows = cut.FindAll("tbody tr[data-lyra-row-index]");
         Assert.Single(rows);
         Assert.Contains("dotnet", rows[0].TextContent);
     }
@@ -837,7 +837,7 @@ public class ServerDockerSectionTests : BunitContext
         await ClickAsync(cut.Find("button[title=Close]"));
 
         Assert.DoesNotContain("DockerCompose - monitoring", cut.Markup);
-        Assert.Empty(cut.FindComponents<OmniCodeEditor>());
+        Assert.Empty(cut.FindComponents<LyraCodeEditor>());
     }
 
     [Fact]
@@ -881,11 +881,11 @@ public class ServerDockerSectionTests : BunitContext
             new DockerComposeStackDto { Name = "monitoring", Status = "running(3)", RunningCount = 3, TotalCount = 3 },
             new DockerComposeStackDto { Name = "web", Status = "exited(1)", RunningCount = 0, TotalCount = 1 }
         ]);
-        Assert.Equal(2, cut.FindAll("tbody tr[data-omni-row-index]").Count);
+        Assert.Equal(2, cut.FindAll("tbody tr[data-lyra-row-index]").Count);
 
         cut.Find("input.docker-search").Input("monitoring");
 
-        var rows = cut.FindAll("tbody tr[data-omni-row-index]");
+        var rows = cut.FindAll("tbody tr[data-lyra-row-index]");
         Assert.Single(rows);
         Assert.Contains("monitoring", rows[0].TextContent);
     }
@@ -905,11 +905,11 @@ public class ServerDockerSectionTests : BunitContext
                 new() { NetworkId = "n1", Name = "bridge", Driver = "bridge", Scope = "local" },
                 new() { NetworkId = "n2", Name = "host", Driver = "host", Scope = "local" }
             }));
-        Assert.Equal(2, cut.FindAll("tbody tr[data-omni-row-index]").Count);
+        Assert.Equal(2, cut.FindAll("tbody tr[data-lyra-row-index]").Count);
 
         cut.Find("input.docker-search").Input("bridge");
 
-        var rows = cut.FindAll("tbody tr[data-omni-row-index]");
+        var rows = cut.FindAll("tbody tr[data-lyra-row-index]");
         Assert.Single(rows);
         Assert.Contains("bridge", rows[0].TextContent);
     }
@@ -923,11 +923,11 @@ public class ServerDockerSectionTests : BunitContext
                 new() { Name = "pgdata", Driver = "local", Mountpoint = "/data" },
                 new() { Name = "logs", Driver = "local", Mountpoint = "/logs" }
             }));
-        Assert.Equal(2, cut.FindAll("tbody tr[data-omni-row-index]").Count);
+        Assert.Equal(2, cut.FindAll("tbody tr[data-lyra-row-index]").Count);
 
         cut.Find("input.docker-search").Input("pgdata");
 
-        var rows = cut.FindAll("tbody tr[data-omni-row-index]");
+        var rows = cut.FindAll("tbody tr[data-lyra-row-index]");
         Assert.Single(rows);
         Assert.Contains("pgdata", rows[0].TextContent);
     }
@@ -1046,7 +1046,7 @@ public class ServerDockerSectionTests : BunitContext
             Output = "version: '3'\nservices:\n  web:\n    image: nginx"
         })));
 
-        cut.WaitForAssertion(() => Assert.Contains("nginx", composeTab.FindComponent<OmniCodeEditor>().Instance.Value));
+        cut.WaitForAssertion(() => Assert.Contains("nginx", composeTab.FindComponent<LyraCodeEditor>().Instance.Value));
         Assert.False(Services.GetRequiredService<BusyVeil>().IsBusy);
     }
 
@@ -1085,7 +1085,7 @@ public class ServerDockerSectionTests : BunitContext
         // The output dispatch was queued on the renderer by the handler above: this item runs after it.
         await cut.InvokeAsync(() => { });
         // A's late answer neither fills B's editor nor ends its loading.
-        Assert.Equal(string.Empty, composeTab.FindComponent<OmniCodeEditor>().Instance.Value);
+        Assert.Equal(string.Empty, composeTab.FindComponent<LyraCodeEditor>().Instance.Value);
         Assert.True(Services.GetRequiredService<BusyVeil>().IsBusy);
         Assert.Contains("DockerCompose - stack-b", composeTab.Markup);
 
@@ -1097,7 +1097,7 @@ public class ServerDockerSectionTests : BunitContext
             Status = TaskExecutionStatus.Success,
             Output = "name: stack-b-file"
         })));
-        cut.WaitForAssertion(() => Assert.Equal("name: stack-b-file", composeTab.FindComponent<OmniCodeEditor>().Instance.Value));
+        cut.WaitForAssertion(() => Assert.Equal("name: stack-b-file", composeTab.FindComponent<LyraCodeEditor>().Instance.Value));
 
         await ClickAsync(composeTab.FindAll("button").First(button => button.TextContent.Trim() == "Deploy"));
         var body = _handler.RequestDetails.Last(r => r.Method == "PUT" && r.Url.Contains("docker/compose/file")).Body!;

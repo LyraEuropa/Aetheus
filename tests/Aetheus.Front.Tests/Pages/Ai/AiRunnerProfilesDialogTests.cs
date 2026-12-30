@@ -2,8 +2,8 @@
 using Aetheus.Front.Components.AiTasks;
 using Aetheus.Front.Tests.TestDoubles;
 using Bunit;
+using LyraEuropa.Blazor.Components;
 using Microsoft.Extensions.DependencyInjection;
-using OmniEurope.Blazor.Components;
 
 namespace Aetheus.Front.Tests.Pages.Ai;
 
@@ -27,7 +27,7 @@ public sealed class AiRunnerProfilesDialogTests : BunitContext
         });
     }
 
-    private ImmediateDialogService Dialog => (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+    private ImmediateDialogService Dialog => (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
 
     private int OptionReads() => _handler.Requests.Count(request => request.Url.Contains("api/ai/profile-options", StringComparison.Ordinal));
 
@@ -42,7 +42,7 @@ public sealed class AiRunnerProfilesDialogTests : BunitContext
     }
 
     private static AngleSharp.Dom.IElement FormField(IRenderedComponent<AiRunnerProfileDialog> cut, string label) =>
-        cut.FindAll(".rz-form-field, .omni-form-field")
+        cut.FindAll(".rz-form-field, .lyra-form-field")
             .First(field => field.QuerySelector("label")?.TextContent.Trim().TrimEnd('*').Trim() == label)
             .QuerySelector("input")!;
 
@@ -62,7 +62,7 @@ public sealed class AiRunnerProfilesDialogTests : BunitContext
         // The read behind the row is held: the row came from the answer of the dialog alone, with no blocking bar.
         cut.WaitForAssertion(() => Assert.Contains("added-profile", cut.Markup, StringComparison.Ordinal));
         Assert.Contains("reviewer", cut.Markup, StringComparison.Ordinal);
-        Assert.Empty(cut.FindAll("thead > tr.omni-data-grid__progress .omni-loading-bar"));
+        Assert.Empty(cut.FindAll("thead > tr.lyra-data-grid__progress .lyra-loading-bar"));
         gate.SetResult(new PaginatedResult<AiRunnerProfileDto> { Items = [Profile(6, "reviewer"), Profile(8, "added-profile")], TotalCount = 2, Page = 1, PageSize = 25 });
     }
 
@@ -79,7 +79,7 @@ public sealed class AiRunnerProfilesDialogTests : BunitContext
         await cut.Find("button[title='Delete']").ClickAsync(new());
 
         cut.WaitForAssertion(() => Assert.DoesNotContain("reviewer", cut.Markup, StringComparison.Ordinal));
-        Assert.Empty(cut.FindAll("thead > tr.omni-data-grid__progress .omni-loading-bar"));
+        Assert.Empty(cut.FindAll("thead > tr.lyra-data-grid__progress .lyra-loading-bar"));
         gate.SetResult(new PaginatedResult<AiRunnerProfileDto> { Items = [], TotalCount = 0, Page = 1, PageSize = 25 });
     }
 

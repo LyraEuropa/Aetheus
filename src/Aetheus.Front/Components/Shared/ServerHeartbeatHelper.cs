@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: EUPL-1.2
 
-using OmniEurope.Blazor.Components;
+using LyraEuropa.Blazor.Components;
 
 namespace Aetheus.Front.Components.Shared;
 
@@ -32,21 +32,21 @@ internal static class ServerHeartbeatHelper
 
     /// <summary>
     /// Severity to color-grade the <b>offline</b> badge by staleness. Both call sites invoke this
-    /// only when <c>Status != Online</c>, so it must never return <see cref="OmniTone.Success"/>
+    /// only when <c>Status != Online</c>, so it must never return <see cref="LyraTone.Success"/>
     /// (a green "Offline" badge is a contradiction, the very bug this guards against). A recently
     /// lost agent is Warning (yellow, "transient gap"); a long-dead or never-seen agent is Danger (red).
     /// </summary>
-    public static OmniTone Severity(DateTime lastHeartbeat, TimeProvider clock)
+    public static LyraTone Severity(DateTime lastHeartbeat, TimeProvider clock)
     {
-        if (lastHeartbeat.Year < 2000) return OmniTone.Danger;
+        if (lastHeartbeat.Year < 2000) return LyraTone.Danger;
         var seconds = (clock.LocalNow() - lastHeartbeat).TotalSeconds;
-        return seconds < StaleDangerSeconds ? OmniTone.Warning : OmniTone.Danger;
+        return seconds < StaleDangerSeconds ? LyraTone.Warning : LyraTone.Danger;
     }
 
-    public static OmniTone SeverityOmni(DateTime lastHeartbeat, TimeProvider clock) =>
-        Severity(lastHeartbeat, clock) == OmniTone.Warning
-            ? OmniTone.Warning
-            : OmniTone.Danger;
+    public static LyraTone SeverityLyra(DateTime lastHeartbeat, TimeProvider clock) =>
+        Severity(lastHeartbeat, clock) == LyraTone.Warning
+            ? LyraTone.Warning
+            : LyraTone.Danger;
 
     // Back-compat shim: existing callers used ServerHeartbeatHelper.FormatAgo.
     // New code should call RelativeTime.FormatAgo directly.

@@ -17,7 +17,7 @@ public partial class AiTaskResults : IDisposable
 
     [Inject] private ApiClient Api { get; set; } = default!;
     [Inject] private BreadcrumbService Breadcrumb { get; set; } = default!;
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
     [Inject] private IJSRuntime Js { get; set; } = default!;
     [Inject] private NavigationManager Nav { get; set; } = default!;
@@ -140,7 +140,7 @@ public partial class AiTaskResults : IDisposable
         var saved = await Dialog.OpenAsync<AiTaskDialog>(
             L["Edit"],
             new Dictionary<string, object?> { ["DefinitionId"] = TaskId, ["FixedProjectId"] = ProjectId },
-            new OmniDialogOptions { Width = "780px", CloseDialogOnOverlayClick = true, AutoFocusFirstElement = false });
+            new LyraDialogOptions { Width = "780px", CloseDialogOnOverlayClick = true, AutoFocusFirstElement = false });
         if (saved is true)
         {
             _task = null;

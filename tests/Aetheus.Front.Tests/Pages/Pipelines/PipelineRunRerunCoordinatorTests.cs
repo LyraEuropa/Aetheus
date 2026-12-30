@@ -32,10 +32,10 @@ public sealed class PipelineRunRerunCoordinatorTests : BunitContext
             Services.GetRequiredService<ApiClient>(),
             Services.GetRequiredService<Microsoft.AspNetCore.Components.NavigationManager>(),
             Services.GetRequiredService<NotifyHelper>(),
-            Services.GetRequiredService<OmniDialogService>(),
+            Services.GetRequiredService<LyraDialogService>(),
             new BunitTestHelper.StubLocalizer());
         ((Aetheus.Front.Tests.TestDoubles.ImmediateDialogService)Services
-            .GetRequiredService<OmniDialogService>()).ConfirmResult = true;
+            .GetRequiredService<LyraDialogService>()).ConfirmResult = true;
         var run = new PipelineRunDto { Id = 42, PipelineId = 5, Status = PipelineStatus.Failed };
 
         await coordinator.RerunAsync(run, "resumeCheckpoints");
@@ -58,7 +58,7 @@ public sealed class PipelineRunRerunCoordinatorTests : BunitContext
             Services.GetRequiredService<ApiClient>(),
             Services.GetRequiredService<Microsoft.AspNetCore.Components.NavigationManager>(),
             Services.GetRequiredService<NotifyHelper>(),
-            Services.GetRequiredService<OmniDialogService>(),
+            Services.GetRequiredService<LyraDialogService>(),
             new BunitTestHelper.StubLocalizer());
         var run = new PipelineRunDto
         {
@@ -92,13 +92,13 @@ public sealed class PipelineRunRerunCoordinatorTests : BunitContext
             Services.GetRequiredService<ApiClient>(),
             Services.GetRequiredService<Microsoft.AspNetCore.Components.NavigationManager>(),
             Services.GetRequiredService<NotifyHelper>(),
-            Services.GetRequiredService<OmniDialogService>(),
+            Services.GetRequiredService<LyraDialogService>(),
             new BunitTestHelper.StubLocalizer());
 
         await coordinator.RerunAsync(FailedRun(), null);
 
         var toast = Assert.Single(Services.Toasts());
-        Assert.Equal(OmniEurope.Blazor.Components.OmniSeverity.Danger, toast.Severity);
+        Assert.Equal(LyraEuropa.Blazor.Components.LyraSeverity.Danger, toast.Severity);
         Assert.Contains("The pipeline YAML is invalid: While scanning", toast.Detail, StringComparison.Ordinal);
         Assert.DoesNotContain(handler.Requests, request => request.Url.Contains("api/pipelines/runs/42/rerun", StringComparison.Ordinal));
     }
@@ -120,7 +120,7 @@ public sealed class PipelineRunRerunCoordinatorTests : BunitContext
             new ApiClient(http),
             Services.GetRequiredService<Microsoft.AspNetCore.Components.NavigationManager>(),
             toast,
-            Services.GetRequiredService<OmniDialogService>(),
+            Services.GetRequiredService<LyraDialogService>(),
             localizer);
 
         await coordinator.RerunAsync(FailedRun(), null);
@@ -139,9 +139,9 @@ public sealed class PipelineRunRerunCoordinatorTests : BunitContext
             Services.GetRequiredService<ApiClient>(),
             Services.GetRequiredService<Microsoft.AspNetCore.Components.NavigationManager>(),
             Services.GetRequiredService<NotifyHelper>(),
-            Services.GetRequiredService<OmniDialogService>(),
+            Services.GetRequiredService<LyraDialogService>(),
             new BunitTestHelper.StubLocalizer());
-        return (coordinator, handler, (Aetheus.Front.Tests.TestDoubles.ImmediateDialogService)Services.GetRequiredService<OmniDialogService>());
+        return (coordinator, handler, (Aetheus.Front.Tests.TestDoubles.ImmediateDialogService)Services.GetRequiredService<LyraDialogService>());
     }
 
     private static PipelineRunDto FailedRun() => new()
@@ -196,7 +196,7 @@ public sealed class PipelineRunRerunCoordinatorTests : BunitContext
 
         Assert.Single(handler.Requests, request => request.Method == "POST" && request.Url.EndsWith("api/pipelines/5/run", StringComparison.Ordinal));
         Assert.Equal(before, CurrentUri);
-        Assert.Contains(Services.Toasts(), toast => toast.Severity == OmniEurope.Blazor.Components.OmniSeverity.Danger);
+        Assert.Contains(Services.Toasts(), toast => toast.Severity == LyraEuropa.Blazor.Components.LyraSeverity.Danger);
     }
 
     [Fact]

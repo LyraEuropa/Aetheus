@@ -16,7 +16,7 @@ public sealed class ServerRebootScheduleCardTests : BunitContext
     private const string Endpoint = "api/servers/5/reboot-schedule";
     private BunitTestHelper.TestHandler _handler = default!;
 
-    private ImmediateDialogService Dialogs => (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+    private ImmediateDialogService Dialogs => (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
 
     private static ServerRebootScheduleDto Schedule(bool enabled = true, bool canManage = true, bool agentCanReboot = true) => new()
     {
@@ -48,8 +48,8 @@ public sealed class ServerRebootScheduleCardTests : BunitContext
 
     private static async Task ClickMenuItemAsync(IRenderedComponent<ServerRebootScheduleCard> cut, string label)
     {
-        cut.Find(".omni-overflow-menu__trigger").Click();
-        var item = cut.FindAll(".omni-menu__item").Single(entry => entry.TextContent.Contains(label, StringComparison.Ordinal));
+        cut.Find(".lyra-overflow-menu__trigger").Click();
+        var item = cut.FindAll(".lyra-menu__item").Single(entry => entry.TextContent.Contains(label, StringComparison.Ordinal));
         await item.ClickAsync(new());
     }
 
@@ -68,7 +68,7 @@ public sealed class ServerRebootScheduleCardTests : BunitContext
         Assert.NotNull(ByTestId(cut, "server-reboot-none"));
         Assert.NotNull(ByTestId(cut, "server-reboot-schedule"));
         Assert.Null(ByTestId(cut, "server-reboot-edit"));
-        Assert.Empty(cut.FindAll(".omni-overflow-menu__trigger"));
+        Assert.Empty(cut.FindAll(".lyra-overflow-menu__trigger"));
     }
 
     [Fact]
@@ -92,7 +92,7 @@ public sealed class ServerRebootScheduleCardTests : BunitContext
         Assert.Null(ByTestId(cut, "server-reboot-no-capability"));
         // One visible action; enabling and deleting are in the menu, not beside it.
         Assert.Single(cut.FindAll("button[data-testid]"), button => button.GetAttribute("data-testid")!.StartsWith("server-reboot-", StringComparison.Ordinal));
-        Assert.Single(cut.FindAll(".omni-overflow-menu__trigger"));
+        Assert.Single(cut.FindAll(".lyra-overflow-menu__trigger"));
     }
 
     [Fact]
@@ -119,7 +119,7 @@ public sealed class ServerRebootScheduleCardTests : BunitContext
 
         Assert.NotNull(ByTestId(cut, "server-reboot-when"));
         Assert.Null(ByTestId(cut, "server-reboot-edit"));
-        Assert.Empty(cut.FindAll(".omni-overflow-menu__trigger"));
+        Assert.Empty(cut.FindAll(".lyra-overflow-menu__trigger"));
     }
 
     [Fact]
@@ -293,7 +293,7 @@ public sealed class ServerRebootScheduleCardTests : BunitContext
 
         Assert.NotNull(ByTestId(cut, "server-reboot-windows"));
         Assert.Null(ByTestId(cut, "server-reboot-edit"));
-        Assert.Empty(cut.FindAll(".omni-overflow-menu__trigger"));
+        Assert.Empty(cut.FindAll(".lyra-overflow-menu__trigger"));
         Assert.NotNull(ByTestId(cut, "server-reboot-delete"));
     }
 

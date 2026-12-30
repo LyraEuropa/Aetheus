@@ -271,7 +271,7 @@ public class ServerApacheSectionTemplateBranchTests : BunitContext
     }
 
     // ── TEST 15: Config editor dialog content (hardened rule #4) ──────────────
-    // The config-editor form now lives in ApacheConfigEditorDialog, rendered by OmniDialogService
+    // The config-editor form now lives in ApacheConfigEditorDialog, rendered by LyraDialogService
     // in a SEPARATE host. Render it DIRECTLY (in-render-tree, no separate-host hang) and assert
     // the form renders the model's content and that Save/Cancel are clickable WITHOUT throwing.
     [Fact]
@@ -284,7 +284,7 @@ public class ServerApacheSectionTemplateBranchTests : BunitContext
         };
         var cut = Render<ApacheConfigEditorDialog>(p => p.Add(x => x.Model, model));
 
-        Assert.Contains("omni-code-editor", cut.Markup);
+        Assert.Contains("lyra-code-editor", cut.Markup);
         Assert.Contains("example.com", cut.Markup);
         cut.FindAll("button").First(b => b.TextContent.Contains("Save")).Click();
         cut.FindAll("button").First(b => b.TextContent.Contains("GoBack")).Click();

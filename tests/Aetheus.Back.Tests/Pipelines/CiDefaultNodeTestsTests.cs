@@ -38,19 +38,51 @@ public sealed class CiDefaultNodeTestsTests
         Assert.Contains("##aetheus[setvariable name=APPLICATION_NODE_TESTS_NEEDED]true", run.Detect.Output, StringComparison.Ordinal);
         Assert.Equal(0, run.Run.ExitCode);
         Assert.Equal(
-            "--test tests/b.test.js tests/js/aetheus-analytics-bootstrap.test.cjs tests/js/deep/a.test.mjs",
+            "--test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=tap --test-reporter-destination=.pipeline-test-results/node-tests.tap tests/b.test.js tests/js/aetheus-analytics-bootstrap.test.cjs tests/js/deep/a.test.mjs",
             run.NodeArguments);
     }
 
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task FailingNodeTests_FailTheStep_WithNodesExitCode(bool windowsTwin)
+    public async Task PIPE28_FailingNodeTests_AreAResult_NamedAndPublished(bool windowsTwin)
+    {
+        const string tap = "TAP version 13\nok 1 - passes\n# Subtest: group\n    not ok 1 - group fails\n    not ok 2 - later # TODO\nnot ok 2 - group\n";
+
+        var run = await RunAsync(["tests/js/a.test.cjs"], nodeExit: 1, withNode: true, windowsTwin, tap);
+
+        Assert.True(run.Run.ExitCode == 0, run.Run.Errors);
+        Assert.Contains("##aetheus[setvariable name=UNIT_TEST_GATE_STATUS]1", run.Run.Output, StringComparison.Ordinal);
+        Assert.Contains("ERROR   group fails", run.Run.Errors, StringComparison.Ordinal);
+        Assert.DoesNotContain("later", run.Run.Errors, StringComparison.Ordinal);
+    }
+
+    /// <summary>PIPE-28: node reports a file whose process broke as a failed test named after it, with the same exit code as a red
+    /// test. The report is node 24's own (tests/js/deploy/node-test-result.test.mjs runs the real one).</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task PIPE28_ATestFileThatDoesNotLoad_IsNoTestResult_EvenBesideARedTest(bool windowsTwin)
+    {
+        const string tap = "TAP version 13\nnot ok 1 - is red\n  ---\n  duration_ms: 1\n  type: 'test'\n  error: 'no'\n  ...\n"
+            + "not ok 2 - tests/js/a.test.cjs\n  ---\n  duration_ms: 34.1\n  type: 'test'\n  failureType: 'testCodeFailure'\n  exitCode: 1\n  signal: ~\n  error: 'test failed'\n  ...\n1..2\n";
+
+        var run = await RunAsync(["tests/js/a.test.cjs"], nodeExit: 1, withNode: true, windowsTwin, tap);
+
+        Assert.Equal(1, run.Run.ExitCode);
+        Assert.Contains("ERROR   tests/js/a.test.cjs", run.Run.Errors, StringComparison.Ordinal);
+        Assert.DoesNotContain("UNIT_TEST_GATE_STATUS", run.Run.Output, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task NodeThatBreaks_NamingNoTest_FailsTheStep_WithItsExitCode(bool windowsTwin)
     {
         var run = await RunAsync(["tests/js/a.test.cjs"], nodeExit: 3, withNode: true, windowsTwin);
 
         Assert.Equal(3, run.Run.ExitCode);
-        Assert.Equal("--test tests/js/a.test.cjs", run.NodeArguments);
+        Assert.Equal("--test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=tap --test-reporter-destination=.pipeline-test-results/node-tests.tap tests/js/a.test.cjs", run.NodeArguments);
     }
 
     [Theory]
@@ -91,7 +123,7 @@ public sealed class CiDefaultNodeTestsTests
             : path;
 
     private static async Task<(ShellRun Detect, ShellRun Run, string? NodeArguments)> RunAsync(
-        string[] files, int nodeExit, bool withNode, bool windowsTwin)
+        string[] files, int nodeExit, bool withNode, bool windowsTwin, string tap = "TAP version 13\n")
     {
         var ct = TestContext.Current.CancellationToken;
         var root = Directory.CreateTempSubdirectory("ci-node-tests-").FullName;
@@ -110,6 +142,7 @@ public sealed class CiDefaultNodeTestsTests
             const string fakeScript = """
                 #!/bin/sh
                 printf '%s' "$*" > "$FAKE_NODE_RECORD"
+                for ARGUMENT; do case "$ARGUMENT" in *.tap) printf '%s' "$FAKE_NODE_TAP" > "${ARGUMENT#*=}" ;; esac; done
                 exit "$FAKE_NODE_EXIT"
                 """;
             await File.WriteAllTextAsync(fakeNode, fakeScript.ReplaceLineEndings("\n") + "\n", new UTF8Encoding(false), ct);
@@ -119,6 +152,7 @@ public sealed class CiDefaultNodeTestsTests
             var environment = new Dictionary<string, string>
             {
                 ["FAKE_NODE_RECORD"] = ToShellPath(record),
+                ["FAKE_NODE_TAP"] = tap,
                 ["FAKE_NODE_EXIT"] = nodeExit.ToString(System.Globalization.CultureInfo.InvariantCulture)
             };
             if (withNode)

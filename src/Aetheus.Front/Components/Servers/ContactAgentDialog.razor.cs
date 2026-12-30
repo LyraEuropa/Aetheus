@@ -24,7 +24,7 @@ public partial class ContactAgentDialog : IAsyncDisposable
 
     [Inject] private ApiClient Api { get; set; } = default!;
     [Inject] private TimeProvider Clock { get; set; } = default!;
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
     [Inject] private HubConnectionFactory HubFactory { get; set; } = default!;
 
@@ -203,11 +203,11 @@ public partial class ContactAgentDialog : IAsyncDisposable
     }
 
     /// <summary>S-DES-04: semantic colour for the token staleness mini-bar.</summary>
-    private static OmniTone TokenBarVariant(double daysRemaining) => daysRemaining switch
+    private static LyraTone TokenBarVariant(double daysRemaining) => daysRemaining switch
     {
-        < 7 => OmniTone.Danger,
-        < 30 => OmniTone.Warning,
-        _ => OmniTone.Success
+        < 7 => LyraTone.Danger,
+        < 30 => LyraTone.Warning,
+        _ => LyraTone.Success
     };
 
     /// <summary>S-DES-04: fill width clamped to 0-100 based on a 365-day scale.</summary>

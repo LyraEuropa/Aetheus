@@ -9,7 +9,7 @@ namespace Aetheus.Front.Tests.Architecture;
 /// each grid column bound to a <c>*ServerName</c>, <c>*ProjectName</c>, <c>*PipelineName</c>,
 /// <c>*EnvironmentName</c>, <c>*OrganizationName</c>, <c>*LibraryName</c> or <c>*VaultName</c> property
 /// (<c>Property</c> or <c>Key</c>), requires a <c>Template</c> that renders a link: <c>EntityNameLink</c>,
-/// <c>OmniLink</c>, <c>NavLink</c> or an <c>&lt;a href&gt;</c>. A column without a Template (plain text) or
+/// <c>LyraLink</c>, <c>NavLink</c> or an <c>&lt;a href&gt;</c>. A column without a Template (plain text) or
 /// with a Template that writes the name as text fails.
 /// Limits: static, columns only (detail pages and dialogs are not covered); it cannot tell that the link goes
 /// to the right entity, and the name of a row whose DTO carries no id goes in the commented allow-list.
@@ -17,7 +17,7 @@ namespace Aetheus.Front.Tests.Architecture;
 public class EntityNameLinkGuardTests
 {
     private static readonly Regex ColumnOpen = new(
-        @"<OmniDataGridColumn\b(?<attrs>(?:[^>""]|""[^""]*"")*?)(?<close>/?)>",
+        @"<LyraDataGridColumn\b(?<attrs>(?:[^>""]|""[^""]*"")*?)(?<close>/?)>",
         RegexOptions.Singleline | RegexOptions.CultureInvariant);
 
     private static readonly Regex LinkedName = new(
@@ -27,7 +27,7 @@ public class EntityNameLinkGuardTests
     private static readonly Regex TItemAttribute = new(@"\bTItem=""(?<type>\w+)""", RegexOptions.CultureInvariant);
 
     private static readonly Regex LinkMarkup = new(
-        @"<EntityNameLink\b|<OmniLink\b|<NavLink\b|<a\s[^>]*\bhref=",
+        @"<EntityNameLink\b|<LyraLink\b|<NavLink\b|<a\s[^>]*\bhref=",
         RegexOptions.CultureInvariant);
 
     // (row type, property): a *Name column that is not the name of an entity with a page, or whose DTO carries
@@ -61,11 +61,11 @@ public class EntityNameLinkGuardTests
     [Fact]
     public void Scanner_FlagsPlainTextNameColumns_AndAcceptsLinks()
     {
-        const string plainSelfClosing = "<OmniDataGridColumn TItem=\"FooDto\" Property=\"ServerName\" Title=\"S\" />";
-        const string plainTemplate = "<OmniDataGridColumn TItem=\"FooDto\" Property=\"ProjectName\"><Template Context=\"x\">@x.ProjectName</Template></OmniDataGridColumn>";
-        const string linked = "<OmniDataGridColumn TItem=\"FooDto\" Property=\"PipelineName\"><Template Context=\"x\"><EntityNameLink Kind=\"EntityNameKind.Pipeline\" Id=\"x.PipelineId\" Name=\"@x.PipelineName\" /></Template></OmniDataGridColumn>";
-        const string allowed = "<OmniDataGridColumn TItem=\"ApacheVirtualHostGroup\" Property=\"ServerName\" />";
-        const string unrelated = "<OmniDataGridColumn TItem=\"FooDto\" Property=\"Hostname\" />";
+        const string plainSelfClosing = "<LyraDataGridColumn TItem=\"FooDto\" Property=\"ServerName\" Title=\"S\" />";
+        const string plainTemplate = "<LyraDataGridColumn TItem=\"FooDto\" Property=\"ProjectName\"><Template Context=\"x\">@x.ProjectName</Template></LyraDataGridColumn>";
+        const string linked = "<LyraDataGridColumn TItem=\"FooDto\" Property=\"PipelineName\"><Template Context=\"x\"><EntityNameLink Kind=\"EntityNameKind.Pipeline\" Id=\"x.PipelineId\" Name=\"@x.PipelineName\" /></Template></LyraDataGridColumn>";
+        const string allowed = "<LyraDataGridColumn TItem=\"ApacheVirtualHostGroup\" Property=\"ServerName\" />";
+        const string unrelated = "<LyraDataGridColumn TItem=\"FooDto\" Property=\"Hostname\" />";
 
         Assert.Single(Scan(plainSelfClosing, "a.razor").Violations);
         Assert.Single(Scan(plainTemplate, "b.razor").Violations);
@@ -96,7 +96,7 @@ public class EntityNameLinkGuardTests
             var body = string.Empty;
             if (open.Groups["close"].Value != "/")
             {
-                var end = text.IndexOf("</OmniDataGridColumn>", open.Index, StringComparison.Ordinal);
+                var end = text.IndexOf("</LyraDataGridColumn>", open.Index, StringComparison.Ordinal);
                 body = end < 0 ? text[(open.Index + open.Length)..] : text[(open.Index + open.Length)..end];
             }
 

@@ -69,9 +69,9 @@ public sealed class PackageRegistryPackageDialogTests : BunitContext
 
         var deprecate = cut.Find("button[title=Deprecate]");
         var unlist = cut.Find("button[title=Unlist]");
-        Assert.Contains("omni-button--warning", deprecate.ClassName);
-        Assert.Contains("omni-button--warning", unlist.ClassName);
-        Assert.Empty(cut.FindAll("td .omni-badge--warning"));
+        Assert.Contains("lyra-button--warning", deprecate.ClassName);
+        Assert.Contains("lyra-button--warning", unlist.ClassName);
+        Assert.Empty(cut.FindAll("td .lyra-badge--warning"));
     }
 
     [Fact]
@@ -112,7 +112,7 @@ public sealed class PackageRegistryPackageDialogTests : BunitContext
     {
         var cut = RenderWithVersion(deprecated: true);
 
-        Assert.Single(cut.FindAll("td .omni-badge--warning"));
+        Assert.Single(cut.FindAll("td .lyra-badge--warning"));
         cut.Find("button[title=Undeprecate]").Click();
 
         cut.WaitForAssertion(() =>

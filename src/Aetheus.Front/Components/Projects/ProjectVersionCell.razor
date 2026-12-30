@@ -3,31 +3,41 @@
    deployed, the version of its latest candidate with its date, marked by a discreet "candidate" tag; "Version unknown" when
    the platform knows none. Used by the dense list's Version column and by the production line of a tile. Compact (the
    dashboard's project table): the version text alone (deployed, else latest candidate), no tag, no date, no tooltip, the value
-   wrapping inside the cell when long (never cut), and nothing at all when no version is known. *@
-@if (Compact && !HasDeployed && !HasCandidate)
+   wrapping inside the cell when long (never cut), and nothing at all when no version is known. A library project that
+   publishes a package shows the version read on nuget.org instead of any release (ProjectNuGetVersion); one that has a site
+   deployed in production as well shows both, each named (ProjectPackageAndSiteVersion). *@
+@if (Compact && (Project.NuGetPackage is { } shown ? shown.Version is null && !HasDeployed : !HasDeployed && !HasCandidate))
 {
     return;
 }
 <span class="@CssClass" data-testid="project-version-cell">
-    @if (HasDeployed)
+    @if (Project.NuGetPackage is { } both && HasDeployed)
     {
-        <span class="omni-u-text-muted project-version-value" data-testid="project-deployed-version" title="@ValueTitle(Project.DeployedVersion)">@ValueText(Project.DeployedVersion)</span>
+        <ProjectPackageAndSiteVersion Package="@both" SiteVersion="@(Project.DeployedVersion!)" SiteVersionAt="@Project.DeployedVersionAt" Compact="@Compact" />
+    }
+    else if (Project.NuGetPackage is { } package)
+    {
+        <ProjectNuGetVersion Package="@package" Labeled="@Labeled" Compact="@Compact" />
+    }
+    else if (HasDeployed)
+    {
+        <span class="lyra-u-text-muted project-version-value" data-testid="project-deployed-version" title="@ValueTitle(Project.DeployedVersion)">@ValueText(Project.DeployedVersion)</span>
         @if (!Compact)
         {
-            <span class="omni-u-text-muted project-version-date" data-testid="project-version-date" title="@DateHint("ProjectVersionDeployedAtHint", Project.DeployedVersionAt)">@DateText(Project.DeployedVersionAt)</span>
+            <span class="lyra-u-text-muted project-version-date" data-testid="project-version-date" title="@DateHint("ProjectVersionDeployedAtHint", Project.DeployedVersionAt)">@DateText(Project.DeployedVersionAt)</span>
         }
     }
     else if (HasCandidate)
     {
-        <span class="omni-u-text-muted project-version-value" data-testid="project-candidate-version" title="@ValueTitle(Project.CandidateVersion)">@ValueText(Project.CandidateVersion)</span>
+        <span class="lyra-u-text-muted project-version-value" data-testid="project-candidate-version" title="@ValueTitle(Project.CandidateVersion)">@ValueText(Project.CandidateVersion)</span>
         @if (!Compact)
         {
-            <OmniBadge Icon="@(BadgeIcon.ForState(OmniTone.Neutral))" Fill="OmniFill.Tonal" Tone="OmniTone.Neutral" Class="project-version-tag" data-testid="project-candidate-tag" title="@L["ProjectVersionCandidateHint"]">@L["ProjectVersionCandidateTag"]</OmniBadge>
-            <span class="omni-u-text-muted project-version-date" data-testid="project-version-date" title="@DateHint("ProjectVersionCandidateAtHint", Project.CandidateVersionAt)">@DateText(Project.CandidateVersionAt)</span>
+            <LyraBadge Icon="@(BadgeIcon.Of(LyraIconName.CloudArrowUp))" Fill="LyraFill.Tonal" Tone="LyraTone.Neutral" Class="project-version-tag" data-testid="project-candidate-tag" title="@L["ProjectVersionCandidateHint"]">@L["ProjectVersionCandidateTag"]</LyraBadge>
+            <span class="lyra-u-text-muted project-version-date" data-testid="project-version-date" title="@DateHint("ProjectVersionCandidateAtHint", Project.CandidateVersionAt)">@DateText(Project.CandidateVersionAt)</span>
         }
     }
     else
     {
-        <span class="omni-u-text-muted project-version-value" data-testid="project-deployed-version">@ProjectDeployedVersionText.For(L, null)</span>
+        <span class="lyra-u-text-muted project-version-value" data-testid="project-deployed-version" title="@UnknownHint">@ProjectDeployedVersionText.For(L, null)</span>
     }
 </span>

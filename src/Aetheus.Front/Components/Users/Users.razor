@@ -5,9 +5,9 @@
 <PageTitle>@L["Users"] - Aetheus</PageTitle>
 
 <div class="iam-page iam-list-page">
-    <OmniPageHeader Title="@L["Users"]"
+    <LyraPageHeader Title="@L["Users"]"
         Subtitle="@Breadcrumb.Subtitle()">
-        <Icon><OmniIcon Name="@MaterialIconMap.Resolve("group")" /></Icon>
+        <Icon><LyraIcon Name="@MaterialIconMap.Resolve("group")" /></Icon>
         <Badges>
         <HelpLink PageKey="users" />
         </Badges>
@@ -15,79 +15,82 @@
         @* R-10 (d): the site Admin, or an organization's administrator, who creates an account in its organizations. *@
         @if (Auth.IsAdmin || Permissions.Can(PermissionKeys.OrganizationMembersManage))
         {
-        <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@OnCreate" title="@L["NewUser"]" Label="@L["Create"]"><Icon><OmniIcon Name="OmniIconName.UserPlus" /></Icon><ChildContent><span>@L["Create"]</span></ChildContent></OmniButton>
+        <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@OnCreate" title="@L["NewUser"]" Label="@L["Create"]"><Icon><LyraIcon Name="LyraIconName.UserPlus" /></Icon><ChildContent><span>@L["Create"]</span></ChildContent></LyraButton>
         }
         </ActionsContent>
-    </OmniPageHeader>
+    </LyraPageHeader>
 
     <AdminIdentityNav ActiveSection="users" OrganizationChanged="@OnOrganizationChangedAsync" />
 
     @* R-14: the failure alert and the grid surface are separated by this stack's gap, not by a margin of their own. *@
-    <OmniStack Class="iam-list-body">
+    <LyraStack Class="iam-list-body">
     @if (_loadFailed)
     {
-        <OmniAlert Severity="OmniSeverity.Danger">
+        <LyraAlert Severity="LyraSeverity.Danger">
             @L["LoadFailed"]
-            <OmniButton Variant="OmniButtonVariant.Secondary" OnClick="@RetryLoadAsync"><Icon><OmniIcon Name="OmniIconName.Refresh" /></Icon><ChildContent><span>@L["Retry"]</span></ChildContent></OmniButton>
-        </OmniAlert>
+            <LyraButton Variant="LyraButtonVariant.Secondary" OnClick="@RetryLoadAsync"><Icon><LyraIcon Name="LyraIconName.Refresh" /></Icon><ChildContent><span>@L["Retry"]</span></ChildContent></LyraButton>
+        </LyraAlert>
     }
 
     <div class="iam-grid-surface">
         <AetheusDataGrid @ref="_grid" Data="@_users" TItem="UserDto"
-            Count="@_totalCount" PageSize="20" IsLoading="@_loading" LoadData="@OnLoadData" ExportRead="@ReadExportAsync" Density="OmniDensity.Compact"
+            Count="@_totalCount" PageSize="20" IsLoading="@_loading" LoadData="@OnLoadData" ExportRead="@ReadExportAsync" Density="LyraDensity.Compact"
             Virtualize="@AetheusGrid.RemoteVirtualization"
-            VirtualData="@(() => new OmniDataGridResult<UserDto>(_users, _totalCount))"
+            VirtualData="@(() => new LyraDataGridResult<UserDto>(_users, _totalCount))"
             MinHeight="0" FullHeight="true" RowClick="@OnRowClick">
+            <EmptyTemplate>
+                <EmptyState Icon="group" Title="@L["NoRecords"]" MayBelongToWholePlatform="true" />
+            </EmptyTemplate>
             <Columns>
-                <OmniDataGridColumn Class="omni-data-grid__cell--text" Frozen="true" TItem="UserDto" Property="Username" Title="@L["Username"]" Filterable="true" >
+                <LyraDataGridColumn Class="lyra-data-grid__cell--text" Frozen="true" TItem="UserDto" Property="Username" Title="@L["Username"]" Filterable="true" >
                     <Template Context="user">
-                        <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.ExtraLarge" Align="OmniAlignment.Center">
+                        <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.ExtraLarge" Align="LyraAlignment.Center">
                             @if (Auth.IsAdmin)
                             {
                                 <a href="/users/@user.Id" class="server-name-link" @onclick:stopPropagation="true" @onkeydown:stopPropagation="true">@user.Username</a>
                             }
                             else
                             {
-                                <OmniText Element="OmniTextElement.Span">@user.Username</OmniText>
+                                <LyraText Element="LyraTextElement.Span">@user.Username</LyraText>
                             }
-                        </OmniStack>
+                        </LyraStack>
                     </Template>
-                </OmniDataGridColumn>
-                <OmniDataGridColumn TItem="UserDto" Property="Email" Title="@L["Email"]" Filterable="true" Visible="@Auth.IsAdmin" />
+                </LyraDataGridColumn>
+                <LyraDataGridColumn TItem="UserDto" Property="Email" Title="@L["Email"]" Filterable="true" Visible="@Auth.IsAdmin" />
                 @* The e-mails and the site-wide roles are the site Admin's to read (the API leaves them out for an
                    organization's administrator). *@
-                <OmniDataGridColumn TItem="UserDto" Key="Roles" Visible="@Auth.IsAdmin" ExportValue="@RolesExport" Title="@L["Roles"]" Width="220px" Sortable="false" Filterable="true" FilterType="OmniDataGridColumnFilterType.MultiSelect" FilterValues="@_roleNames" FilterSearchable="true" >
+                <LyraDataGridColumn TItem="UserDto" Key="Roles" Visible="@Auth.IsAdmin" ExportValue="@RolesExport" Title="@L["Roles"]" Width="220px" Sortable="false" Filterable="true" FilterType="LyraDataGridColumnFilterType.MultiSelect" FilterValues="@_roleNames" FilterSearchable="true" >
                     <Template Context="user">
-                        <OmniRow Gap="OmniSpacing.XSmall" Align="OmniAlignment.Center">
+                        <LyraRow Gap="LyraSpacing.XSmall" Align="LyraAlignment.Center">
                             @foreach (var role in user.Roles.Take(3))
                             {
-                                <OmniBadge Icon="@(BadgeIcon.Of(OmniIconName.IdentificationBadge))" Fill="OmniFill.Solid" Tone="@GetRoleBadgeStyle(role)">@role</OmniBadge>
+                                <LyraBadge Icon="@(BadgeIcon.Of(LyraIconName.IdentificationBadge))" Fill="LyraFill.Solid" Tone="@GetRoleBadgeStyle(role)">@role</LyraBadge>
                             }
                             @if (user.Roles.Count > 3)
                             {
-                                <NumberBadge Fill="OmniFill.Solid" Tone="OmniTone.Neutral"
+                                <NumberBadge Fill="LyraFill.Solid" Tone="LyraTone.Neutral"
                                     title="@string.Join(", ", user.Roles.Skip(3))">@($"+{user.Roles.Count - 3}")</NumberBadge>
                             }
                             <span @onclick:stopPropagation="true" @onkeydown:stopPropagation="true">
-                                <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@(() => Nav.NavigateTo($"/users/{user.Id}"))" Label="@L["Edit"]" title="@L["Edit"]"><Icon><OmniIcon Name="OmniIconName.Edit" /></Icon></OmniButton>
+                                <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@(() => Nav.NavigateTo($"/users/{user.Id}"))" Label="@L["Edit"]" title="@L["Edit"]"><Icon><LyraIcon Name="LyraIconName.Edit" /></Icon></LyraButton>
                             </span>
-                        </OmniRow>
+                        </LyraRow>
                     </Template>
-                </OmniDataGridColumn>
-                <OmniDataGridColumn TItem="UserDto" Property="IsActive" Title="@L["Active"]" Width="130px" Filterable="true" FilterType="OmniDataGridColumnFilterType.Select" FilterValues="@GridFilterText.Booleans" FormatFilterValue="@YesNoText" >
+                </LyraDataGridColumn>
+                <LyraDataGridColumn TItem="UserDto" Property="IsActive" Title="@L["Active"]" Width="130px" Filterable="true" FilterType="LyraDataGridColumnFilterType.Select" FilterValues="@GridFilterText.Booleans" FormatFilterValue="@YesNoText" >
                     <Template Context="user">
                         @* R-25: the switch of the row, no confirmation; the account of the signed-in user is the one that cannot be switched off. *@
                         <span @onclick:stopPropagation="true" @onkeydown:stopPropagation="true">
-                            <OmniSwitch TValue="bool" Value="@user.IsActive" ValueExpression="@(() => user.IsActive)" ValueChanged="@(value => OnActiveChangedAsync(user, value))"
+                            <LyraSwitch TValue="bool" Value="@user.IsActive" ValueExpression="@(() => user.IsActive)" ValueChanged="@(value => OnActiveChangedAsync(user, value))"
                                         Disabled="@(IsSelf(user) || !Auth.IsAdmin)" aria-label="@L["Active"]" title="@(IsSelf(user) ? L["CannotDeactivateYourself"] : L["Active"])" />
                         </span>
                     </Template>
-                </OmniDataGridColumn>
-                <OmniDataGridColumn TItem="UserDto" Property="CreatedAt" Title="@L["Created"]" FormatString="{0:g}" Width="160px" Filterable="true" FilterType="OmniDataGridColumnFilterType.DateRange" FilterIncludesTime="true" />
-                <OmniDataGridColumn TItem="UserDto" Property="UpdatedAt" Title="@L["LastModified"]" FormatString="{0:g}" Width="190px" Filterable="true" FilterType="OmniDataGridColumnFilterType.DateRange" FilterIncludesTime="true" />
-                <OmniDataGridColumn TItem="UserDto" Property="LastActivityAt" Title="@L["LastActivity"]" FormatString="{0:g}" Width="190px" Filterable="true" FilterType="OmniDataGridColumnFilterType.DateRange" FilterIncludesTime="true" />
+                </LyraDataGridColumn>
+                <LyraDataGridColumn TItem="UserDto" Property="CreatedAt" Title="@L["Created"]" FormatString="{0:g}" Width="160px" Filterable="true" FilterType="LyraDataGridColumnFilterType.DateRange" FilterIncludesTime="true" />
+                <LyraDataGridColumn TItem="UserDto" Property="UpdatedAt" Title="@L["LastModified"]" FormatString="{0:g}" Width="190px" Filterable="true" FilterType="LyraDataGridColumnFilterType.DateRange" FilterIncludesTime="true" />
+                <LyraDataGridColumn TItem="UserDto" Property="LastActivityAt" Title="@L["LastActivity"]" FormatString="{0:g}" Width="190px" Filterable="true" FilterType="LyraDataGridColumnFilterType.DateRange" FilterIncludesTime="true" />
             </Columns>
         </AetheusDataGrid>
     </div>
-    </OmniStack>
+    </LyraStack>
 </div>

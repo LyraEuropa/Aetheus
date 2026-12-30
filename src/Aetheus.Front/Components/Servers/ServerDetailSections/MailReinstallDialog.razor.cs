@@ -6,7 +6,7 @@ namespace Aetheus.Front.Components.Servers.ServerDetailSections;
 /// <see cref="Word"/>; the backend checks it again.</summary>
 public partial class MailReinstallDialog
 {
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
 
     /// <summary>The mail domain, or the mail host name when no domain is known.</summary>

@@ -112,7 +112,8 @@ public sealed class PipelineTemplateResolver(IPipelineTemplateRepository repo) :
             Stages = MergeStages(parent.Stages, child.Stages),
             Isolation = child.Isolation ?? parent.Isolation,
             OnSuccess = child.OnSuccess.Count > 0 ? child.OnSuccess : parent.OnSuccess,
-            Requires = MergeRequires(parent.Requires, child.Requires)
+            Requires = MergeRequires(parent.Requires, child.Requires),
+            QualitySettings = PipelineQualitySettings.Merge(parent.QualitySettings, child.QualitySettings)
         };
     }
 

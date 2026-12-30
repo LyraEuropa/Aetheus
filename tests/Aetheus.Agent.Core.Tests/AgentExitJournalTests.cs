@@ -152,6 +152,37 @@ public sealed class AgentExitJournalTests : IDisposable
         Assert.Equal(AgentExitKinds.Restart, NewProcess().GetPendingReport()!.Kind);
     }
 
+    [Theory]
+    [InlineData(1)]
+    [InlineData(3)]
+    public void HostReboot_IsStillSaid_WhenProcessesStoppedBeforeTheirReportWasSent(int stoppedBeforeAHeartbeat)
+    {
+        var before = NewProcess("boot-1");
+        _ = before.GetPendingReport();
+        before.RecordExit(AgentExitKinds.Stopped, "host goes down");
+        for (var i = 0; i < stoppedBeforeAHeartbeat; i++)
+            NewProcess("boot-2").RecordExit(AgentExitKinds.Stopped, "stopped before a heartbeat was accepted");
+
+        var report = NewProcess("boot-2").GetPendingReport();
+
+        Assert.Equal(("boot-1", "boot-2"), (report?.PreviousBootId, report?.BootId));
+    }
+
+    [Fact]
+    public void HostReboot_IsSaidOnce_WhenItsReportIsSentWhileTheProcessStops()
+    {
+        var before = NewProcess("boot-1");
+        _ = before.GetPendingReport();
+        before.RecordExit(AgentExitKinds.Stopped, "host goes down");
+        var first = NewProcess("boot-2");
+        first.RecordExit(AgentExitKinds.Stopped, "SIGTERM");
+        first.MarkReported();
+
+        var next = NewProcess("boot-2").GetPendingReport();
+
+        Assert.Equal(("boot-2", "boot-2", "SIGTERM"), (next?.PreviousBootId, next?.BootId, next?.Reason));
+    }
+
     [Fact]
     public void RecordExit_OnlyTheFirstCallOfAProcessCounts()
     {

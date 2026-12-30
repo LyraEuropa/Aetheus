@@ -60,9 +60,9 @@ public sealed class PipelineRunBrowserTestCountersTests : BunitContext
     public void A_failed_count_above_zero_is_a_failure_badge_and_zero_is_not()
     {
         var failing = Render(Step(1, Counters("69", "2", "0")));
-        Assert.Contains("omni-badge--danger", failing.Find(".run-browser-tests-failed .omni-badge").ClassName);
+        Assert.Contains("lyra-badge--danger", failing.Find(".run-browser-tests-failed .lyra-badge").ClassName);
 
         var clean = Render(Step(1, Counters("71", "0", "0")));
-        Assert.DoesNotContain("omni-badge--danger", clean.Find(".run-browser-tests-failed .omni-badge").ClassName);
+        Assert.DoesNotContain("lyra-badge--danger", clean.Find(".run-browser-tests-failed .lyra-badge").ClassName);
     }
 }

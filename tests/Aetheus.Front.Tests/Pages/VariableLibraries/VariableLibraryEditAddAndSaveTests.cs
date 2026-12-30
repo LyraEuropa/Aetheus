@@ -91,10 +91,10 @@ public sealed class VariableLibraryEditAddAndSaveTests : BunitContext
     // ---- R-66: the saved value shows at once, not the old one for a moment. ----
 
     private static AngleSharp.Dom.IElement ValueCellButton(IRenderedComponent<VariableLibraryEdit> cut) =>
-        cut.Find("tbody td[data-omni-col='Value'] button.omni-data-grid__edit-cell");
+        cut.Find("tbody td[data-lyra-col='Value'] button.lyra-data-grid__edit-cell");
 
     private static string ValueCellText(IRenderedComponent<VariableLibraryEdit> cut) =>
-        cut.Find("tbody td[data-omni-col='Value'] .library-cell-text").TextContent;
+        cut.Find("tbody td[data-lyra-col='Value'] .library-cell-text").TextContent;
 
     private async Task<Task> ValidateTheEditAsync(IRenderedComponent<VariableLibraryEdit> cut, string newValue)
     {
@@ -152,7 +152,7 @@ public sealed class VariableLibraryEditAddAndSaveTests : BunitContext
 
         Assert.Equal("changed.example", ValueCellText(cut));
         Assert.False(grid.BackgroundRefresh.IsCompleted);
-        Assert.Empty(cut.FindAll("thead > tr.omni-data-grid__progress .omni-loading-bar"));
+        Assert.Empty(cut.FindAll("thead > tr.lyra-data-grid__progress .lyra-loading-bar"));
 
         gate.SetResult(new PaginatedResult<VariableEntryDto>
         {

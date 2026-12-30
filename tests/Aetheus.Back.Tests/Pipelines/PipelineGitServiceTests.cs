@@ -210,7 +210,7 @@ public class PipelineGitServiceTests
         Assert.True(await _sut.IsExternalMirrorDefinitionSourceAsync(8, 81, ct));
     }
 
-    /// <summary>Q12 (production 2026-11-28): the OmniEurope project declares the OmniEurope.Blazor mirror (28) as its
+    /// <summary>Q12 (production 2026-11-28): the LyraEuropa project declares the LyraEuropa.Blazor mirror (28) as its
     /// source and later received omnieurope-mcp (45). A pipeline that names no repository runs on the mirror; its
     /// definition is never read from omnieurope-mcp (it keeps the stored YAML, decision 2026-11-10), and a write is
     /// NoRepo rather than a commit on omnieurope-mcp.</summary>

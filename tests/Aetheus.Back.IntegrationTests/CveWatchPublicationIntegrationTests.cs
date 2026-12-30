@@ -42,6 +42,7 @@ public sealed class CveWatchPublicationIntegrationTests(PostgresFixture fixture)
         public bool InTransaction => inner.InTransaction;
         public Task BeginTransactionAsync(CancellationToken ct = default) => inner.BeginTransactionAsync(ct);
         public Task RollbackAsync(CancellationToken ct = default) => inner.RollbackAsync(ct);
+        public bool TryRunBeforeCommit(Func<CancellationToken, Task> work) => inner.TryRunBeforeCommit(work);
 
         public async Task CommitAsync(CancellationToken ct = default)
         {

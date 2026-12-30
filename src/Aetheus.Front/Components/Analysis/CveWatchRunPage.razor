@@ -13,75 +13,75 @@
 }
 else if (_run is null)
 {
-    <OmniPageHeader Title="@Title" ShowBack="true" BackHref="@BackHref" Subtitle="@Breadcrumb.Subtitle()">
-        <Icon><OmniIcon Name="OmniIconName.ShieldCheck" /></Icon>
-    </OmniPageHeader>
+    <LyraPageHeader Title="@Title" ShowBack="true" BackHref="@BackHref" Subtitle="@Breadcrumb.Subtitle()">
+        <Icon><LyraIcon Name="LyraIconName.ShieldCheck" /></Icon>
+    </LyraPageHeader>
     <EmptyState Icon="search_off" Title="@L["NotFound"]" Description="@L["CveWatchRunNotFound"]" />
 }
 else
 {
-    <OmniPageHeader Title="@Title" ShowBack="true" BackHref="@BackHref" Subtitle="@Subtitle">
-        <Icon><OmniIcon Name="OmniIconName.ShieldCheck" /></Icon>
+    <LyraPageHeader Title="@Title" ShowBack="true" BackHref="@BackHref" Subtitle="@Subtitle">
+        <Icon><LyraIcon Name="LyraIconName.ShieldCheck" /></Icon>
         <Badges>
-            <OmniBadge Icon="@(BadgeIcon.Of(OmniIconName.ShieldCheck))" Fill="OmniFill.Tonal" Tone="OmniTone.Neutral">@L.Localize(AnalysisScanSource.CveWatch)</OmniBadge>
+            <LyraBadge Icon="@(BadgeIcon.Of(LyraIconName.ShieldCheck))" Fill="LyraFill.Tonal" Tone="LyraTone.Neutral">@L.Localize(AnalysisScanSource.CveWatch)</LyraBadge>
         </Badges>
         <MenuContent>
-            <OmniMenuItem Href="@($"projects/{_run.ProjectId}/quality")"><Icon><OmniIcon Name="OmniIconName.Folder" /></Icon><ChildContent>@L["CveWatchOpenProjectQuality"]</ChildContent></OmniMenuItem>
+            <LyraMenuItem Href="@($"projects/{_run.ProjectId}/quality")"><Icon><LyraIcon Name="LyraIconName.Folder" /></Icon><ChildContent>@L["CveWatchOpenProjectQuality"]</ChildContent></LyraMenuItem>
         </MenuContent>
-    </OmniPageHeader>
+    </LyraPageHeader>
 
-    <OmniTileGrid Columns="3" MinColumnWidth="9rem" Class="cve-watch-tiles" role="group" aria-label="@Title">
-        <OmniStatTile Value="@_run.FindingCount.ToString(System.Globalization.CultureInfo.CurrentCulture)" Title="@L["CveWatchRunFound"]" data-testid="cve-run-found">
-            <Icon><OmniIcon Name="OmniIconName.ShieldWarning" /></Icon>
-        </OmniStatTile>
-        <OmniStatTile Value="@_run.NewFindingCount.ToString(System.Globalization.CultureInfo.CurrentCulture)" Title="@L["CveWatchRunNew"]" data-testid="cve-run-new">
-            <Icon><OmniIcon Name="OmniIconName.Lightning" /></Icon>
-        </OmniStatTile>
-        <OmniStatTile Value="@_run.PackageCount.ToString(System.Globalization.CultureInfo.CurrentCulture)" Title="@L["CveWatchRunPackages"]" data-testid="cve-run-packages">
-            <Icon><OmniIcon Name="OmniIconName.Package" /></Icon>
-        </OmniStatTile>
-    </OmniTileGrid>
+    <LyraTileGrid Columns="3" MinColumnWidth="9rem" Class="cve-watch-tiles" role="group" aria-label="@Title">
+        <LyraStatTile Value="@_run.FindingCount.ToString(System.Globalization.CultureInfo.CurrentCulture)" Title="@L["CveWatchRunFound"]" data-testid="cve-run-found">
+            <Icon><LyraIcon Name="LyraIconName.ShieldWarning" /></Icon>
+        </LyraStatTile>
+        <LyraStatTile Value="@_run.NewFindingCount.ToString(System.Globalization.CultureInfo.CurrentCulture)" Title="@L["CveWatchRunNew"]" data-testid="cve-run-new">
+            <Icon><LyraIcon Name="LyraIconName.Lightning" /></Icon>
+        </LyraStatTile>
+        <LyraStatTile Value="@_run.PackageCount.ToString(System.Globalization.CultureInfo.CurrentCulture)" Title="@L["CveWatchRunPackages"]" data-testid="cve-run-packages">
+            <Icon><LyraIcon Name="LyraIconName.Package" /></Icon>
+        </LyraStatTile>
+    </LyraTileGrid>
 
-    <OmniCard Class="cve-watch-run-findings">
-        <HeaderContent><OmniHeading Level="OmniHeadingLevel.H5">@L["CveWatchRunFindings"]</OmniHeading></HeaderContent>
+    <LyraCard Class="cve-watch-run-findings">
+        <HeaderContent><LyraHeading Level="LyraHeadingLevel.H5">@L["CveWatchRunFindings"]</LyraHeading></HeaderContent>
         <ChildContent>
-            <OmniDataGrid TItem="CveWatchRunFindingDto" Items="@_run.Findings" KeyOf="@(finding => finding.FindingId)"
+            <LyraDataGrid TItem="CveWatchRunFindingDto" Items="@_run.Findings" KeyOf="@(finding => finding.FindingId)"
                           ExportTitle="@ExportContext.Title(L["CveWatchRunFindings"])" ExportFields="@ExportContext.Fields()"
-                          ScrollMode="OmniDataGridScrollMode.Virtual" VirtualizationOverscanCount="3" FillAvailableHeight="true" Density="OmniDensity.Compact" Class="cve-watch-grid">
+                          ScrollMode="LyraDataGridScrollMode.Virtual" VirtualizationOverscanCount="3" FillAvailableHeight="true" Density="LyraDensity.Compact" Class="cve-watch-grid">
                 <EmptyContent>
                     <EmptyState Icon="verified_user" Title="@L["CveWatchRunNoFinding"]" />
                 </EmptyContent>
                 <Columns>
-                    <OmniDataGridColumn TItem="CveWatchRunFindingDto" Title="@L["Severity"]" Width="9rem" Sortable="false" ExportValue="@SeverityExport">
+                    <LyraDataGridColumn TItem="CveWatchRunFindingDto" Title="@L["Severity"]" Width="9rem" Sortable="false" ExportValue="@SeverityExport">
                         <Template Context="finding">
-                            <OmniBadge Icon="@(BadgeIcon.ForSeverity(SeverityTone(finding.Severity)))" Fill="OmniFill.Solid" Tone="@SeverityTone(finding.Severity)">@L.Localize(finding.Severity)</OmniBadge>
+                            <LyraBadge Icon="@(BadgeIcon.ForSeverity(SeverityTone(finding.Severity)))" Fill="LyraFill.Solid" Tone="@SeverityTone(finding.Severity)">@L.Localize(finding.Severity)</LyraBadge>
                         </Template>
-                    </OmniDataGridColumn>
-                    <OmniDataGridColumn TItem="CveWatchRunFindingDto" Property="Title" Title="@L["CveWatchRunFinding"]" Filterable="false">
-                        <Template Context="finding"><OmniLink Href="@($"analysis/findings/{finding.FindingId}")">@finding.Title</OmniLink></Template>
-                    </OmniDataGridColumn>
-                    <OmniDataGridColumn TItem="CveWatchRunFindingDto" Title="@L["Package"]" Sortable="false" ExportValue="@PackagesExport">
+                    </LyraDataGridColumn>
+                    <LyraDataGridColumn TItem="CveWatchRunFindingDto" Property="Title" Title="@L["CveWatchRunFinding"]" Filterable="false">
+                        <Template Context="finding"><LyraLink Href="@($"analysis/findings/{finding.FindingId}")">@finding.Title</LyraLink></Template>
+                    </LyraDataGridColumn>
+                    <LyraDataGridColumn TItem="CveWatchRunFindingDto" Title="@L["Package"]" Sortable="false" ExportValue="@PackagesExport">
                         <Template Context="finding">@string.Join(", ", finding.Packages)</Template>
-                    </OmniDataGridColumn>
-                    <OmniDataGridColumn TItem="CveWatchRunFindingDto" Title="@L["Status"]" Width="10rem" Sortable="false" ExportValue="@StatusExport">
+                    </LyraDataGridColumn>
+                    <LyraDataGridColumn TItem="CveWatchRunFindingDto" Title="@L["Status"]" Width="10rem" Sortable="false" ExportValue="@StatusExport">
                         <Template Context="finding">
-                            <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.XSmall" Align="OmniAlignment.Center">
+                            <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.XSmall" Align="LyraAlignment.Center">
                                 @if (finding.IsNew)
                                 {
-                                    <OmniBadge Icon="@(BadgeIcon.ForState(OmniTone.Success))" Fill="OmniFill.Solid" Tone="OmniTone.Success">@L["New"]</OmniBadge>
+                                    <LyraBadge Icon="@(BadgeIcon.ForState(LyraTone.Success))" Fill="LyraFill.Solid" Tone="LyraTone.Success">@L["New"]</LyraBadge>
                                 }
-                                <OmniBadge Icon="@(BadgeIcon.ForState(OmniTone.Neutral))" Fill="OmniFill.Tonal" Tone="OmniTone.Neutral">@L.Localize(finding.Status)</OmniBadge>
-                            </OmniStack>
+                                <LyraBadge Icon="@(BadgeIcon.ForState(LyraTone.Neutral))" Fill="LyraFill.Tonal" Tone="LyraTone.Neutral">@L.Localize(finding.Status)</LyraBadge>
+                            </LyraStack>
                         </Template>
-                    </OmniDataGridColumn>
+                    </LyraDataGridColumn>
                 </Columns>
-            </OmniDataGrid>
+            </LyraDataGrid>
             @if (_run.FindingCount > _run.Findings.Count)
             {
-                <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="omni-u-mt-md">@string.Format(L["CveWatchRunTruncated"], _run.Findings.Count, _run.FindingCount)</OmniText>
+                <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted" Class="lyra-u-mt-md">@string.Format(L["CveWatchRunTruncated"], _run.Findings.Count, _run.FindingCount)</LyraText>
             }
         </ChildContent>
-    </OmniCard>
+    </LyraCard>
 
     <CveWatchSourcesCard Sources="@_run.Sources" Title="@L["CveWatchSourcesNow"]" />
 }

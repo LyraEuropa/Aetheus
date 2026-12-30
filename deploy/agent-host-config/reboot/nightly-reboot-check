@@ -1,0 +1,120 @@
+#!/bin/sh
+# SPDX-License-Identifier: EUPL-1.2
+# Decisions of the Aetheus nightly reboot (ADR-066), taken from the timer reboot-timer wrote. Root-owned; no sudo grant.
+#   due            aetheus-nightly-reboot.service, before anything: exit 0 when the reboot must happen now, 1 when not
+#   wait-packages  the same unit, next: returns once no dpkg lock is held, after 15 minutes at most
+#   next           anyone: prints the instant of the next nightly reboot (epoch seconds); exit 1 when none is armed
+# The hour of a night is the instant its zone shows HH:MM; when the clocks jump over HH:MM, the instant they land.
+set -eu
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+LC_ALL=C
+export PATH LC_ALL
+umask 022
+
+TIMER=aetheus-nightly-reboot.timer
+SERVICE=aetheus-nightly-reboot.service
+TIMER_FILE=/etc/systemd/system/aetheus-nightly-reboot.timer
+STATE_DIR=/var/lib/aetheus-nightly-reboot
+DPKG_LOCKS="/var/lib/dpkg/lock-frontend /var/lib/dpkg/lock"
+
+say() { echo "nightly-reboot-check: $*"; }
+no() { say "no reboot now: $*"; exit 1; }
+
+# The first OnCalendar= line; the second one, at second 01, is not the hour.
+read_timer() {
+    _set="$(sed -n 's|^OnCalendar=\*-\*-\* \([0-2][0-9]:[0-5][0-9]\):00 \([A-Za-z0-9_+/-]*\)$|\1 \2|p' "$TIMER_FILE" | head -n 1)"
+    [ -n "$_set" ] || return 1
+    time="${_set% *}"
+    zone="${_set#* }"
+}
+
+# Prints "EPOCH LOCAL-DATE" for each hour of the reboot among the $2 minutes that follow the minute $1.
+hours_after() {
+    _minute="$1"
+    _last=$(( $1 + $2 * 60 ))
+    while [ "$_minute" -le "$_last" ]; do
+        echo "@$_minute"
+        _minute=$(( _minute + 60 ))
+    done | TZ=":$zone" date -f - '+%s %Y-%m-%d %H %M' | awk -v hour="${time%:*}" -v minute="${time#*:}" '
+        BEGIN { wanted = hour * 60 + minute }
+        {
+            shown = $3 * 60 + $4
+            if (NR > 1) {
+                step = (shown - before + 1440) % 1440
+                ahead = (wanted - before + 1440) % 1440
+                if (shown == wanted) print $1, $2
+                # Clocks going forward (a step over 12 h is one going back) past the wanted hour: it belongs to the day it
+                # would have been shown on.
+                else if (step > 1 && step <= 720 && ahead > 0 && ahead < step) print $1, (wanted > before ? day : $2)
+            }
+            before = shown
+            day = $2
+        }'
+}
+
+last_day() { if [ -r "$STATE_DIR/last" ]; then head -n 1 "$STATE_DIR/last" | cut -d ' ' -f 1; fi; }
+
+# On disk before the reboot starts.
+record() {
+    printf '%s %s\n' "$1" "$2" >"$STATE_DIR/last.new" && sync "$STATE_DIR/last.new" \
+        && mv -fT "$STATE_DIR/last.new" "$STATE_DIR/last" && sync "$STATE_DIR"
+}
+
+due() {
+    read_timer || no "$TIMER_FILE does not name an hour"
+    now="$(date +%s)"
+    # 45 minutes back: a unit started late still reboots, while a stopped machine that wakes up in the day does not.
+    _hour="$(hours_after $(( (now + 5) / 60 * 60 - 46 * 60 )) 46 | tail -n 1)"
+    [ -n "$_hour" ] || no "it is not $time ($zone)"
+    at="${_hour% *}"
+    day="${_hour#* }"
+    _written="$(stat -c %Y "$TIMER_FILE")"
+    if [ "$_written" -gt "$at" ] && [ "$_written" -le "$now" ]; then no "$time was set after it had passed"; fi
+    [ "$(awk '$1 == "btime" { print $2 }' /proc/stat)" -lt "$at" ] || no "the server has restarted since $time"
+    [ "$(last_day)" != "$day" ] || no "the reboot of $day already took place"
+    record "$day" "$now" || say "the day could not be recorded in $STATE_DIR; the reboot goes on"
+    say "nightly reboot of $day at $time ($zone)"
+}
+
+# Whoever installs packages (apt, dpkg, unattended-upgrades) holds one of these locks. The kernel's table names a lock by
+# inode; the device is left out because some filesystems show another one there: a wrong match only waits a little.
+packages_are_installed() {
+    for _file in $DPKG_LOCKS; do
+        _inode="$(stat -L -c %i "$_file" 2>/dev/null)" || continue
+        if grep -q ":$_inode " /proc/locks; then return 0; fi
+    done
+    return 1
+}
+
+wait_packages() {
+    _tries=0
+    while packages_are_installed; do
+        [ "$_tries" -gt 0 ] || say "packages are being installed: waiting 15 minutes at most"
+        if [ "$_tries" -ge 180 ]; then
+            say "packages are still being installed after 15 minutes: rebooting anyway"
+            return
+        fi
+        _tries=$(( _tries + 1 ))
+        sleep 5
+    done
+}
+
+next() {
+    systemctl is-active --quiet "$TIMER" || exit 1
+    read_timer || exit 1
+    now="$(date +%s)"
+    # Waiting for packages, or already rebooting.
+    if [ "$(systemctl show --property=ActiveState "$SERVICE")" = ActiveState=activating ]; then echo "$now"; return; fi
+    # Two days and a clock change: a day already done is passed over.
+    _next="$(hours_after $(( now / 60 * 60 )) 3000 | awk -v done="$(last_day)" '$2 != done { print $1; exit }')"
+    [ -n "$_next" ] || exit 1
+    echo "$_next"
+}
+
+[ "$#" -eq 1 ] || { say "usage: nightly-reboot-check due | wait-packages | next" >&2; exit 64; }
+case "$1" in
+    due) due ;;
+    wait-packages) wait_packages ;;
+    next) next ;;
+    *) say "usage: nightly-reboot-check due | wait-packages | next" >&2; exit 64 ;;
+esac

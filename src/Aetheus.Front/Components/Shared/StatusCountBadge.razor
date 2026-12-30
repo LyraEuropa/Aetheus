@@ -7,12 +7,12 @@
    row of counts stays on one line. The icon badge keeps the whole text as its accessible name. *@
 @if (Count > 0)
 {
-    <NumberBadge Fill="OmniFill.Solid" Tone="@Tone" Class="@WideCssClass" title="@Label" data-testid="status-count-badge">
+    <NumberBadge Fill="LyraFill.Solid" Tone="@Tone" Class="@WideCssClass" title="@Label" data-testid="status-count-badge">
         <span class="status-count-badge__count">@CountText</span> <span class="status-count-badge__label">@Label</span>
     </NumberBadge>
     @if (Icon is { } icon)
     {
-        <OmniBadge Fill="OmniFill.Solid" Tone="@Tone" Icon="@BadgeIcon.Of(icon)" Class="status-count-badge-narrow" title="@Label"
-                   role="img" aria-label="@AccessibleName" data-testid="status-count-badge-narrow">@CountText</OmniBadge>
+        <LyraBadge Fill="LyraFill.Solid" Tone="@Tone" Icon="@BadgeIcon.Of(icon)" Class="status-count-badge-narrow" title="@Label"
+                   role="img" aria-label="@AccessibleName" data-testid="status-count-badge-narrow">@CountText</LyraBadge>
     }
 }

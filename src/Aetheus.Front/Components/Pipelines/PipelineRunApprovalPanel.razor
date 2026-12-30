@@ -8,7 +8,7 @@
 {
     @* Banner text and actions wrap on narrow screens; Approve and Reject retain accessible labels
        when only icons are visible. *@
-    <OmniAlert Severity="OmniSeverity.Warning" Title="@BannerTitle" Class="run-approval-banner">
+    <LyraAlert Severity="LyraSeverity.Warning" Title="@BannerTitle" Class="run-approval-banner">
         @* The pipeline's own approval and the environment's are told apart. *@
         <div>@(Approval.Pending.Scope == ApprovalScope.Pipeline
                   ? string.Format(L["PipelineApprovalRequiredDetail"], Approval.Pending.StageName)
@@ -16,14 +16,14 @@
         @if (!string.IsNullOrWhiteSpace(Approval.EnvironmentInstructions))
         {
             @* The environment's approval instructions, named as such for the approver. *@
-            <div class="omni-u-mt-sm approval-instructions"><span class="approval-instructions-label">@L["ApprovalInstructionsForApprover"]</span> @Approval.EnvironmentInstructions</div>
+            <div class="lyra-u-mt-sm approval-instructions"><span class="approval-instructions-label">@L["ApprovalInstructionsForApprover"]</span> @Approval.EnvironmentInstructions</div>
         }
         @* R-34: the release this deployment restores, which is not the head of the source branch the run checked
            out. Older than that head, or already in production: said here, the click on Approve is the confirmation. *@
         @if (Approval.Pending.DeployedRelease is { } release)
         {
             <div class="approval-release-warning" data-testid="approval-deployed-release">
-                <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-m-0">@string.Format(L["ApprovalDeploysRelease"], ShortId.Shorten(release.Version)) <ShortId Value="@release.CommitHash" Href="@CommitHref(release, release.CommitHash)" Copyable="false" /></OmniText>
+                <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-m-0">@string.Format(L["ApprovalDeploysRelease"], ShortId.Shorten(release.Version)) <ShortId Value="@release.CommitHash" Href="@CommitHref(release, release.CommitHash)" Copyable="false" /></LyraText>
                 @if (release.NeedsConfirmation)
                 {
                     <ul class="approval-release-warning-list">
@@ -44,36 +44,36 @@
            decision is offered again once the page is reloaded. *@
         @if (VersionState.NewVersionAvailable)
         {
-            <OmniStack Orientation="OmniOrientation.Vertical" Gap="OmniSpacing.Small" Align="OmniAlignment.Start" Class="omni-u-mt-md approval-reload-first">
-                <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-m-0">@L["ApprovalReloadFirst"]</OmniText>
-                <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@Reload"><Icon><OmniIcon Name="OmniIconName.Refresh" /></Icon><ChildContent><span>@L["ReloadNow"]</span></ChildContent></OmniButton>
-            </OmniStack>
+            <LyraStack Orientation="LyraOrientation.Vertical" Gap="LyraSpacing.Small" Align="LyraAlignment.Start" Class="lyra-u-mt-md approval-reload-first">
+                <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-m-0">@L["ApprovalReloadFirst"]</LyraText>
+                <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@Reload"><Icon><LyraIcon Name="LyraIconName.Refresh" /></Icon><ChildContent><span>@L["ReloadNow"]</span></ChildContent></LyraButton>
+            </LyraStack>
         }
         else
         {
-        <OmniStack Orientation="OmniOrientation.Vertical" Gap="OmniSpacing.Small" Class="omni-u-mt-md role-edit-stack">
+        <LyraStack Orientation="LyraOrientation.Vertical" Gap="LyraSpacing.Small" Class="lyra-u-mt-md role-edit-stack">
             @* The comment field appears on request; Approve and Reject both stay visible (user decision, 2026-10-17). *@
             @if (CommentOpen)
             {
-                <OmniTextArea aria-label="@L["ApprovalCommentsOptional"]" @bind-Value="Approval.Comments" Placeholder="@L["ApprovalCommentsOptional"]" Rows="2" Id="@CommentFieldId" Class="omni-u-w-100 approval-comment" />
+                <LyraTextArea aria-label="@L["ApprovalCommentsOptional"]" @bind-Value="Approval.Comments" Placeholder="@L["ApprovalCommentsOptional"]" Rows="2" Id="@CommentFieldId" Class="lyra-u-w-100 approval-comment" />
             }
-            <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Small" Wrap="true" Class="approval-decisions">
-                <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@(() => Approval.DecideAsync(ApprovalStatus.Approved))" Class="@DecisionClass" Busy="@(Approval.Deciding)" Label="@L["Approve"]" title="@L["Approve"]"><Icon><OmniIcon Name="OmniIconName.CheckCircle" /></Icon><ChildContent><span>@L["Approve"]</span></ChildContent></OmniButton>
-                <OmniButton Variant="OmniButtonVariant.Danger" OnClick="@(() => Approval.DecideAsync(ApprovalStatus.Rejected))" Class="@DecisionClass" Busy="@(Approval.Deciding)" Label="@L["Reject"]" title="@L["Reject"]"><Icon><OmniIcon Name="OmniIconName.Prohibit" /></Icon><ChildContent><span>@L["Reject"]</span></ChildContent></OmniButton>
+            <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.Small" Wrap="true" Class="approval-decisions">
+                <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@(() => Approval.DecideAsync(ApprovalStatus.Approved))" Class="@DecisionClass" Busy="@(Approval.Deciding)" Label="@L["Approve"]" title="@L["Approve"]"><Icon><LyraIcon Name="LyraIconName.CheckCircle" /></Icon><ChildContent><span>@L["Approve"]</span></ChildContent></LyraButton>
+                <LyraButton Variant="LyraButtonVariant.Danger" OnClick="@(() => Approval.DecideAsync(ApprovalStatus.Rejected))" Class="@DecisionClass" Busy="@(Approval.Deciding)" Label="@L["Reject"]" title="@L["Reject"]"><Icon><LyraIcon Name="LyraIconName.Prohibit" /></Icon><ChildContent><span>@L["Reject"]</span></ChildContent></LyraButton>
                 @if (!CommentOpen)
                 {
-                    <OmniButton Variant="OmniButtonVariant.Secondary" OnClick="@OpenComment" Disabled="@(Approval.Deciding)" Class="approval-add-comment"><Icon><OmniIcon Name="OmniIconName.Chat" /></Icon><ChildContent><span>@L["ApprovalAddComment"]</span></ChildContent></OmniButton>
+                    <LyraButton Variant="LyraButtonVariant.Secondary" OnClick="@OpenComment" Disabled="@(Approval.Deciding)" Class="approval-add-comment"><Icon><LyraIcon Name="LyraIconName.Chat" /></Icon><ChildContent><span>@L["ApprovalAddComment"]</span></ChildContent></LyraButton>
                 }
-            </OmniStack>
-        </OmniStack>
+            </LyraStack>
+        </LyraStack>
         }
-    </OmniAlert>
+    </LyraAlert>
 }
 else if (Approval?.WaitingWithoutApproval == true)
 {
     @* Run 2152 sat here for eight days showing nothing at all: the status said it waited on a human,
        and the page offered no human anything to do. Saying which of the two reasons applies beats it. *@
-    <OmniAlert Severity="OmniSeverity.Danger" Title="@L["ApprovalMissingTitle"]">
+    <LyraAlert Severity="LyraSeverity.Danger" Title="@L["ApprovalMissingTitle"]">
         <div>@L[Approval.LoadFailed ? "ApprovalLoadFailedDetail" : "ApprovalMissingDetail"]</div>
-    </OmniAlert>
+    </LyraAlert>
 }

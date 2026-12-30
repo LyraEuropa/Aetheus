@@ -4,9 +4,9 @@ using Aetheus.Front.Tests.TestDoubles;
 using AngleSharp.Dom;
 using Bunit;
 using Bunit.Rendering;
+using LyraEuropa.Blazor.Components;
 using Microsoft.AspNetCore.Components.Sections;
 using Microsoft.Extensions.DependencyInjection;
-using OmniEurope.Blazor.Components;
 
 namespace Aetheus.Front.Tests.Shared;
 
@@ -18,7 +18,7 @@ public sealed class PipelinesListSelectionTests : BunitContext
 {
     private const string UpdateUrl = "api/pipelines/fleet-update/generic-templates";
     private const string DeleteUrl = "api/pipelines/bulk-delete";
-    private const string Checkboxes = "td[data-omni-control=select] input[type=checkbox]";
+    private const string Checkboxes = "td[data-lyra-control=select] input[type=checkbox]";
     private const string Actions = "[data-testid=fleet-selection-actions]";
     private readonly BunitTestHelper.TestHandler _handler;
     private IRenderedComponent<ContainerFragment>? _host;
@@ -32,7 +32,7 @@ public sealed class PipelinesListSelectionTests : BunitContext
         SeedFleet();
     }
 
-    private ImmediateDialogService Dialog => (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+    private ImmediateDialogService Dialog => (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
 
     private static PipelineFleetItemDto FleetRow(int id, string name, PipelineFleetFreshness freshness, int? latest = 2) => new()
     {
@@ -82,7 +82,7 @@ public sealed class PipelinesListSelectionTests : BunitContext
     }
 
     /// <summary>The "..." menu of the page header, not the one of a row.</summary>
-    private void OpenHeaderMenu() => _host!.FindAll(".omni-overflow-menu__trigger").First(trigger => trigger.Closest("tr") is null).Click();
+    private void OpenHeaderMenu() => _host!.FindAll(".lyra-overflow-menu__trigger").First(trigger => trigger.Closest("tr") is null).Click();
 
     private static int Lines(IElement report) =>
         report.TextContent.Split("FleetSelectionLine").Length - 1;
@@ -140,8 +140,8 @@ public sealed class PipelinesListSelectionTests : BunitContext
 
         cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll(Actions)));
         Assert.Equal([2], PickedIds(cut));
-        var split = cut.FindComponent<PipelineFleetSelectionActions>().FindComponent<OmniSplitButton>();
-        Assert.Equal(OmniButtonVariant.Primary, split.Instance.Variant);
+        var split = cut.FindComponent<PipelineFleetSelectionActions>().FindComponent<LyraSplitButton>();
+        Assert.Equal(LyraButtonVariant.Primary, split.Instance.Variant);
         Assert.Equal("FleetSelectionUpdate", split.Instance.Text);
 
         cut.FindAll(Checkboxes)[1].Change(false);
@@ -185,7 +185,7 @@ public sealed class PipelinesListSelectionTests : BunitContext
             RowEventIsolation.AssertRowDoesNotReceive(checkbox, "onclick", "onkeydown");
 
         var row = cut.FindAll(RowEventIsolation.ClickableRows).First(item => item.TextContent.Contains("bravo", StringComparison.Ordinal));
-        row.QuerySelector("td:not([data-omni-control])")!.Click();
+        row.QuerySelector("td:not([data-lyra-control])")!.Click();
 
         Assert.EndsWith("/pipelines/2", navigation.Uri, StringComparison.Ordinal);
     }
@@ -237,7 +237,7 @@ public sealed class PipelinesListSelectionTests : BunitContext
         cut.FindAll(Checkboxes)[1].Change(true);
         cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll(Actions)));
 
-        cut.Find($"{Actions} button.omni-split-button__main").Click();
+        cut.Find($"{Actions} button.lyra-split-button__main").Click();
 
         cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("[data-testid=pipelines-selection-report]")));
         var request = Assert.Single(_handler.RequestDetails, item => item.Method == "POST");
@@ -267,7 +267,7 @@ public sealed class PipelinesListSelectionTests : BunitContext
         cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll(Actions)));
         var loadsBefore = _handler.Requests.Count(request => request.Url.Contains("api/pipelines/dependencies", StringComparison.Ordinal));
 
-        cut.Find($"{Actions} button.omni-split-button__toggle").Click();
+        cut.Find($"{Actions} button.lyra-split-button__toggle").Click();
         cut.Find("[data-testid=fleet-selection-delete]").Click();
 
         cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("[data-testid=pipelines-selection-report]")));
@@ -292,7 +292,7 @@ public sealed class PipelinesListSelectionTests : BunitContext
         cut.FindAll(Checkboxes)[0].Change(true);
         cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll(Actions)));
 
-        cut.Find($"{Actions} button.omni-split-button__toggle").Click();
+        cut.Find($"{Actions} button.lyra-split-button__toggle").Click();
         cut.Find("[data-testid=fleet-selection-delete]").Click();
 
         Assert.DoesNotContain(_handler.RequestDetails, request => request.Method == "POST");

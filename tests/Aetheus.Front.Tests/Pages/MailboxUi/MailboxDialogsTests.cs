@@ -20,7 +20,7 @@ public sealed class MailboxDialogsTests : BunitContext
     {
         _handler = BunitTestHelper.RegisterServices(this);
         BunitTestHelper.UseImmediateDialogs(this);
-        _dialog = (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+        _dialog = (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
     }
 
     [Fact]
@@ -129,7 +129,7 @@ public sealed class MailboxDialogsTests : BunitContext
         Attach(cut,
             InputFileContent.CreateFromBinary([1, 2, 3], "report.pdf", contentType: "application/pdf"),
             InputFileContent.CreateFromText("hello", "notes.txt"));
-        cut.WaitForAssertion(() => Assert.Equal(2, cut.FindAll(".omni-upload__file").Count));
+        cut.WaitForAssertion(() => Assert.Equal(2, cut.FindAll(".lyra-upload__file").Count));
         await cut.InvokeAsync(() => cut.Instance.SendAsync());
 
         var sent = JsonSerializer.Deserialize<MailboxSendRequest>(_handler.LastRequestBody!, JsonOptions.Web)!;
@@ -146,10 +146,10 @@ public sealed class MailboxDialogsTests : BunitContext
         Attach(cut,
             InputFileContent.CreateFromText("first", "first.txt"),
             InputFileContent.CreateFromText("second", "second.txt"));
-        cut.WaitForAssertion(() => Assert.Equal(2, cut.FindAll(".omni-upload__file").Count));
+        cut.WaitForAssertion(() => Assert.Equal(2, cut.FindAll(".lyra-upload__file").Count));
 
-        cut.FindAll("button.omni-upload__remove")[0].Click();
-        cut.WaitForAssertion(() => Assert.Single(cut.FindAll(".omni-upload__file")));
+        cut.FindAll("button.lyra-upload__remove")[0].Click();
+        cut.WaitForAssertion(() => Assert.Single(cut.FindAll(".lyra-upload__file")));
         await cut.InvokeAsync(() => cut.Instance.SendAsync());
 
         var sent = JsonSerializer.Deserialize<MailboxSendRequest>(_handler.LastRequestBody!, JsonOptions.Web)!;
@@ -169,7 +169,7 @@ public sealed class MailboxDialogsTests : BunitContext
             InputFileContent.CreateFromBinary(eightMegabytes, "c.bin"));
 
         cut.WaitForAssertion(() => Assert.Contains("MailboxAttachmentsTooLarge", cut.Markup, StringComparison.Ordinal));
-        Assert.Empty(cut.FindAll(".omni-upload__file"));
+        Assert.Empty(cut.FindAll(".lyra-upload__file"));
         Assert.Empty(cut.Instance.Attachments);
     }
 
@@ -178,7 +178,7 @@ public sealed class MailboxDialogsTests : BunitContext
     {
         var cut = RenderCompose(MailboxComposeMode.New, new MailboxDraftDto());
 
-        var upload = cut.FindComponent<OmniUpload>().Instance;
+        var upload = cut.FindComponent<LyraUpload>().Instance;
         Assert.Equal((true, MailboxLimits.MaxAttachmentCount, (long)MailboxLimits.MaxAttachmentBytes),
             (upload.Multiple, upload.MaximumFiles, upload.MaximumFileSize));
         Assert.Contains("MailboxAttachmentsHint", cut.Markup, StringComparison.Ordinal);

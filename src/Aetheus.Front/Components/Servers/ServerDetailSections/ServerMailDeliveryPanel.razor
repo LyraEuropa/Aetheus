@@ -1,30 +1,30 @@
 @* SPDX-License-Identifier: EUPL-1.2 *@
 @inject GridExportContext ExportContext
 @* Why mail is deferred, read from the host without a shell: IP policy, retry timings, IPv6 and the deferred entries. *@
-<OmniCard Class="mail-delivery">
-    <OmniStack Gap="OmniSpacing.Small">
-        <OmniHeading Level="OmniHeadingLevel.H5" Class="omni-u-m-0">@L["MailDeliveryTitle"]</OmniHeading>
-        <OmniStack Gap="OmniSpacing.XSmall" Class="mail-delivery-lines">
-            <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-m-0">@L["MailDeliveryIpv4"] : <OmniText Element="OmniTextElement.Strong">@Display(HostIpv4)</OmniText></OmniText>
-            <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-m-0">@L["MailDeliveryIpv6"] : <OmniText Element="OmniTextElement.Strong" Tone="@(Ipv6.Count == 0 ? OmniTextTone.Muted : OmniTextTone.Neutral)">@Ipv6Text</OmniText></OmniText>
-            <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-m-0">@L["MailDeliveryInetProtocols"] : <OmniText Element="OmniTextElement.Strong">@Display(Delivery.InetProtocols)</OmniText></OmniText>
-            <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-m-0">@L["MailDeliveryAddressPreference"] : <OmniText Element="OmniTextElement.Strong">@Display(Delivery.SmtpAddressPreference)</OmniText></OmniText>
-            <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-m-0">@L["MailDeliveryRetry"] : <OmniText Element="OmniTextElement.Strong">@RetryText</OmniText></OmniText>
-        </OmniStack>
-        <OmniHeading Level="OmniHeadingLevel.H6" Class="omni-u-m-0">@L["MailDeferredTitle"]</OmniHeading>
+<LyraCard Class="mail-delivery">
+    <LyraStack Gap="LyraSpacing.Small">
+        <LyraHeading Level="LyraHeadingLevel.H5" Class="lyra-u-m-0">@L["MailDeliveryTitle"]</LyraHeading>
+        <LyraStack Gap="LyraSpacing.XSmall" Class="mail-delivery-lines">
+            <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-m-0">@L["MailDeliveryIpv4"] : <LyraText Element="LyraTextElement.Strong">@Display(HostIpv4)</LyraText></LyraText>
+            <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-m-0">@L["MailDeliveryIpv6"] : <LyraText Element="LyraTextElement.Strong" Tone="@(Ipv6.Count == 0 ? LyraTextTone.Muted : LyraTextTone.Neutral)">@Ipv6Text</LyraText></LyraText>
+            <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-m-0">@L["MailDeliveryInetProtocols"] : <LyraText Element="LyraTextElement.Strong">@Display(Delivery.InetProtocols)</LyraText></LyraText>
+            <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-m-0">@L["MailDeliveryAddressPreference"] : <LyraText Element="LyraTextElement.Strong">@Display(Delivery.SmtpAddressPreference)</LyraText></LyraText>
+            <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-m-0">@L["MailDeliveryRetry"] : <LyraText Element="LyraTextElement.Strong">@RetryText</LyraText></LyraText>
+        </LyraStack>
+        <LyraHeading Level="LyraHeadingLevel.H6" Class="lyra-u-m-0">@L["MailDeferredTitle"]</LyraHeading>
         @if (Delivery.Deferred.Count == 0)
         {
-            <OmniText Element="OmniTextElement.Paragraph" Tone="OmniTextTone.Muted" Class="omni-u-m-0">@L["MailDeferredEmpty"]</OmniText>
+            <LyraText Element="LyraTextElement.Paragraph" Tone="LyraTextTone.Muted" Class="lyra-u-m-0">@L["MailDeferredEmpty"]</LyraText>
         }
         else
         {
-            <OmniDataGrid TItem="MailDeferredMessageDto" Items="@Delivery.Deferred" KeyOf="@(row => $"{row.QueueId}|{row.Recipient}")" ExportTitle="@ExportContext.Title(L["MailDeferredTitle"])" ExportFields="@ExportContext.Fields()" MaxHeight="20rem" EmptyText="@L["NoRecords"]" ScrollMode="OmniDataGridScrollMode.Virtual" VirtualizationOverscanCount="3">
+            <LyraDataGrid TItem="MailDeferredMessageDto" Items="@Delivery.Deferred" KeyOf="@(row => $"{row.QueueId}|{row.Recipient}")" ExportTitle="@ExportContext.Title(L["MailDeferredTitle"])" ExportFields="@ExportContext.Fields()" MaxHeight="20rem" EmptyText="@L["NoRecords"]" ScrollMode="LyraDataGridScrollMode.Virtual" VirtualizationOverscanCount="3">
                 <Columns>
-                    <OmniDataGridColumn TItem="MailDeferredMessageDto" Property="QueueId" Title="ID" Width="7.5rem" />
-                    <OmniDataGridColumn TItem="MailDeferredMessageDto" Property="Recipient" Title="@L["Recipient"]" Width="13.75rem" />
-                    <OmniDataGridColumn TItem="MailDeferredMessageDto" Property="Reason" Truncate="true" Title="@L["MailDeferredReason"]" Width="40rem" />
+                    <LyraDataGridColumn TItem="MailDeferredMessageDto" Property="QueueId" Title="ID" Width="7.5rem" />
+                    <LyraDataGridColumn TItem="MailDeferredMessageDto" Property="Recipient" Title="@L["Recipient"]" Width="13.75rem" />
+                    <LyraDataGridColumn TItem="MailDeferredMessageDto" Property="Reason" Truncate="true" Title="@L["MailDeferredReason"]" Width="40rem" />
                 </Columns>
-            </OmniDataGrid>
+            </LyraDataGrid>
         }
-    </OmniStack>
-</OmniCard>
+    </LyraStack>
+</LyraCard>

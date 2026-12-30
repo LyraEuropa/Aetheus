@@ -18,7 +18,7 @@ public partial class PipelineScheduleDialog
     ];
 
     [Inject] private ApiClient Api { get; set; } = default!;
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
     [Inject] private BusyVeil Veil { get; set; } = default!;
     [Inject] private TimeProvider Clock { get; set; } = default!;
@@ -41,11 +41,11 @@ public partial class PipelineScheduleDialog
     [Parameter] public Func<PipelineScheduleDialogResult, Task>? OnUndo { get; set; }
 
     private readonly EditModel _model = new();
-    private IReadOnlyList<OmniOption<int?>> _pipelineOptions = [];
-    private IReadOnlyList<OmniOption<ScheduleFrequency>> _frequencyOptions = [];
-    private IReadOnlyList<OmniOption<int>> _weekdayOptions = [];
-    private IReadOnlyList<OmniOption<int>> _monthDayOptions = [];
-    private IReadOnlyList<OmniOption<int>> _intervalOptions = [];
+    private IReadOnlyList<LyraOption<int?>> _pipelineOptions = [];
+    private IReadOnlyList<LyraOption<ScheduleFrequency>> _frequencyOptions = [];
+    private IReadOnlyList<LyraOption<int>> _weekdayOptions = [];
+    private IReadOnlyList<LyraOption<int>> _monthDayOptions = [];
+    private IReadOnlyList<LyraOption<int>> _intervalOptions = [];
     private List<PipelineFleetItemDto> _candidates = [];
     private SchedulePreviewDto? _preview;
     private string? _previewError;
@@ -68,16 +68,16 @@ public partial class PipelineScheduleDialog
 
     protected override async Task OnInitializedAsync()
     {
-        _frequencyOptions = [.. Frequencies.Select(frequency => new OmniOption<ScheduleFrequency>(frequency, L.Localize(frequency)))];
-        _weekdayOptions = [.. new[] { 1, 2, 3, 4, 5, 6, 0 }.Select(day => new OmniOption<int>(day, SchedulePhrases.DayName(day)))];
-        _monthDayOptions = [.. Enumerable.Range(1, ScheduleFrequencyCodec.MaxMonthDay).Select(day => new OmniOption<int>(day, day.ToString(System.Globalization.CultureInfo.CurrentCulture)))];
+        _frequencyOptions = [.. Frequencies.Select(frequency => new LyraOption<ScheduleFrequency>(frequency, L.Localize(frequency)))];
+        _weekdayOptions = [.. new[] { 1, 2, 3, 4, 5, 6, 0 }.Select(day => new LyraOption<int>(day, SchedulePhrases.DayName(day)))];
+        _monthDayOptions = [.. Enumerable.Range(1, ScheduleFrequencyCodec.MaxMonthDay).Select(day => new LyraOption<int>(day, day.ToString(System.Globalization.CultureInfo.CurrentCulture)))];
         _intervalOptions = [.. Enumerable.Range(ScheduleFrequencyCodec.MinIntervalDays, ScheduleFrequencyCodec.MaxIntervalDays - ScheduleFrequencyCodec.MinIntervalDays + 1)
-            .Select(days => new OmniOption<int>(days, string.Format(L["ScheduleIntervalDaysOption"].Value, days)))];
+            .Select(days => new LyraOption<int>(days, string.Format(L["ScheduleIntervalDaysOption"].Value, days)))];
 
         if (Item is { } item)
         {
             ReadTask(item);
-            _pipelineOptions = [new OmniOption<int?>(item.PipelineId, item.PipelineName)];
+            _pipelineOptions = [new LyraOption<int?>(item.PipelineId, item.PipelineName)];
             await RefreshPreviewAsync();
             return;
         }
@@ -86,7 +86,7 @@ public partial class PipelineScheduleDialog
         try
         {
             _candidates = await ReadCandidatesAsync();
-            _pipelineOptions = [.. _candidates.Select(candidate => new OmniOption<int?>(candidate.PipelineId, candidate.PipelineName))];
+            _pipelineOptions = [.. _candidates.Select(candidate => new LyraOption<int?>(candidate.PipelineId, candidate.PipelineName))];
         }
         catch (HttpRequestException)
         {
@@ -215,9 +215,9 @@ public partial class PipelineScheduleDialog
         // The toast outlives the dialog: its "Undo" is handed by the page that opened it.
         var sentence = string.Format(L["ScheduleSavedDetail"].Value, saved.PipelineName, saved.Summary);
         if (saved.Undo is not null && OnUndo is { } undo)
-            Notify.Notify(OmniSeverity.Success, "ScheduleSaved", sentence, "Undo", () => undo(saved));
+            Notify.Notify(LyraSeverity.Success, "ScheduleSaved", sentence, "Undo", () => undo(saved));
         else
-            Notify.Notify(OmniSeverity.Success, "ScheduleSaved", sentence);
+            Notify.Notify(LyraSeverity.Success, "ScheduleSaved", sentence);
         if (pipeline.OwnerInactive)
             Notify.Warning("PipelineOwnerInactive", "PipelineOwnerInactiveHint", pipeline.OwnerUsername ?? L["PipelineOwnerMissing"].Value);
         Dialog.Close(saved);

@@ -11,14 +11,14 @@ namespace Aetheus.Front.Tests.Pages.Backups;
 /// table, both before the list is read again and without the grid's blocking bar; a refused deletion keeps the row.</summary>
 public sealed class BackupsPolicyRowChangesTests : BunitContext
 {
-    private const string Bar = "thead > tr.omni-data-grid__progress .omni-loading-bar";
+    private const string Bar = "thead > tr.lyra-data-grid__progress .lyra-loading-bar";
     private readonly BunitTestHelper.TestHandler _handler;
 
     public BackupsPolicyRowChangesTests()
     {
         _handler = BunitTestHelper.RegisterServices(this);
         BunitTestHelper.UseImmediateDialogs(this);
-        ((ImmediateDialogService)Services.GetRequiredService<OmniDialogService>()).ConfirmResult = true;
+        ((ImmediateDialogService)Services.GetRequiredService<LyraDialogService>()).ConfirmResult = true;
         _handler.SetPaginatedJsonResponse(HttpMethod.Get, "api/projects", new[] { new ProjectDto { Id = 1, Name = "aetheus" } });
         _handler.SetPaginatedJsonResponse(HttpMethod.Get, "api/servers", new[] { new ServerDto { Id = 2, Name = "vps-1" } });
     }

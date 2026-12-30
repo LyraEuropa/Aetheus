@@ -26,7 +26,7 @@ public sealed class PageHeaderActionNameOmissionsTests : BunitContext
     {
         _handler.SetJsonResponse(HttpMethod.Get, "api/servers", new PaginatedResult<ServerDto> { Items = [], TotalCount = 0 });
         var cut = Render<ServersPage>();
-        var button = cut.Find(".omni-page-header__actions > .omni-button");
+        var button = cut.Find(".lyra-page-header__actions > .lyra-button");
         Assert.Equal("AddAgent", button.GetAttribute("aria-label"));
     }
 
@@ -47,7 +47,7 @@ public sealed class PageHeaderActionNameOmissionsTests : BunitContext
             builder.AddAttribute(3, nameof(ReleasesList.ProjectId), 1);
             builder.CloseComponent();
         });
-        var button = host.Find("button.omni-button[aria-label='SyncReleases']");
+        var button = host.Find("button.lyra-button[aria-label='SyncReleases']");
         Assert.Equal("SyncReleases", button.GetAttribute("title"));
         Assert.Empty(button.TextContent.Trim());
     }

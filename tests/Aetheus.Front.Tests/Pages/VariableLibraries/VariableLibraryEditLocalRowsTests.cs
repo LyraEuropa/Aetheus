@@ -2,8 +2,8 @@
 using Aetheus.Front.Components.VariableLibraries;
 using Aetheus.Front.Tests.TestDoubles;
 using Bunit;
+using LyraEuropa.Blazor.Components;
 using Microsoft.Extensions.DependencyInjection;
-using OmniEurope.Blazor.Components;
 
 namespace Aetheus.Front.Tests.Pages.VariableLibraries;
 
@@ -12,7 +12,7 @@ namespace Aetheus.Front.Tests.Pages.VariableLibraries;
 public sealed class VariableLibraryEditLocalRowsTests : BunitContext
 {
     private const string EntriesUrl = "api/variable-libraries/1/entries";
-    private const string Bar = "thead > tr.omni-data-grid__progress .omni-loading-bar";
+    private const string Bar = "thead > tr.lyra-data-grid__progress .lyra-loading-bar";
     private const string AllocateUrl = "api/variable-libraries/1/ports/allocate";
     private const string PreviewUrl = "api/variable-libraries/1/ports/free-preview";
     private static readonly VariableEntryDto Existing = new() { Id = 5, Key = "SITE_DOMAIN", Value = "aetheus.example", VersionCount = 1 };
@@ -58,7 +58,7 @@ public sealed class VariableLibraryEditLocalRowsTests : BunitContext
 
     // ---- R-12 ----
 
-    private ImmediateDialogService Dialog => (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+    private ImmediateDialogService Dialog => (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
 
     [Fact]
     public async Task WithANameWithoutThePortPrefix_TheItemLooksUnavailableAndItsClickWarnsWithoutAllocating()
@@ -103,7 +103,7 @@ public sealed class VariableLibraryEditLocalRowsTests : BunitContext
 
         await PortItem(cut)!.ClickAsync();
 
-        Assert.Contains(Services.Toasts(), toast => toast.Severity == OmniSeverity.Danger
+        Assert.Contains(Services.Toasts(), toast => toast.Severity == LyraSeverity.Danger
             && toast.Detail.Contains("PortFreeNeedsOneServer", StringComparison.Ordinal));
         Assert.DoesNotContain(_handler.RequestsSnapshot(), request => request.Method == "POST" && request.Url.EndsWith(PreviewUrl, StringComparison.Ordinal));
         Assert.Equal(string.Empty, cut.Find("input[aria-label='Value']").GetAttribute("value") ?? string.Empty);
@@ -187,10 +187,10 @@ public sealed class VariableLibraryEditLocalRowsTests : BunitContext
         var cut = RenderWithExisting();
         var gate = HoldTheNextEntriesRead();
         // The row's own menu: the page header has a "Delete" of its own, for the whole library.
-        cut.Find("tbody .omni-overflow-menu__trigger").Click();
-        var item = cut.FindAll(".omni-menu__item").First(entry => entry.Names().Contains("Delete", StringComparison.Ordinal));
+        cut.Find("tbody .lyra-overflow-menu__trigger").Click();
+        var item = cut.FindAll(".lyra-menu__item").First(entry => entry.Names().Contains("Delete", StringComparison.Ordinal));
 
-        ((ImmediateDialogService)Services.GetRequiredService<OmniDialogService>()).ConfirmResult = true;
+        ((ImmediateDialogService)Services.GetRequiredService<LyraDialogService>()).ConfirmResult = true;
         await item.ClickAsync();
 
         cut.WaitForAssertion(() => Assert.DoesNotContain("SITE_DOMAIN", cut.Markup, StringComparison.Ordinal));

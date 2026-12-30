@@ -4,6 +4,7 @@ using System.Diagnostics.CodeAnalysis;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using OpenTelemetry;
 using OpenTelemetry.Exporter;
 using OpenTelemetry.Logs;
@@ -22,7 +23,16 @@ public static class AetheusTelemetryBuilderExtensions
     public static IServiceCollection AddAetheusTelemetry(
         this IServiceCollection services,
         IConfiguration configuration,
-        Action<AetheusTelemetryOptions>? configure = null)
+        Action<AetheusTelemetryOptions>? configure = null) =>
+        services.AddAetheusTelemetry(configuration, configure, transport: null);
+
+    /// <param name="transport">The network under every export; only tests replace it, to read what really
+    /// leaves.</param>
+    internal static IServiceCollection AddAetheusTelemetry(
+        this IServiceCollection services,
+        IConfiguration configuration,
+        Action<AetheusTelemetryOptions>? configure,
+        Func<HttpMessageHandler>? transport)
     {
         if (services.Any(descriptor => descriptor.ServiceType == typeof(AetheusTelemetryMarker)))
             return services;
@@ -45,6 +55,9 @@ public static class AetheusTelemetryBuilderExtensions
 
         if (!options.Enabled)
             return services;
+
+        if (!options.EnablePerformance)
+            services.AddSingleton(new UnreadableTraceNotice(TimeProvider.System));
 
         services.Configure<BatchExportActivityProcessorOptions>(processor =>
         {
@@ -78,8 +91,11 @@ public static class AetheusTelemetryBuilderExtensions
             if (options.EnableHttpClientTracing)
                 builder.AddHttpClientInstrumentation();
 
-            builder.AddOtlpExporter(exporter =>
-                ConfigureExporter(exporter, options.TracesEndpoint!, options, gate));
+            if (options.EnablePerformance)
+                builder.AddOtlpExporter(exporter =>
+                    ConfigureExporter(exporter, options.TracesEndpoint!, options, gate, transport));
+            else
+                builder.AddProcessor(provider => CreateErrorOnlyTraceProcessor(provider, options, gate, transport));
         });
 
         // The per-route timings Aetheus shows in each application's Performance tab: measured in
@@ -92,7 +108,7 @@ public static class AetheusTelemetryBuilderExtensions
 
         // The metrics are sent at the interval of the project's « Conservation des données »
         // setting, read from Aetheus with the ingest key, instead of the fixed periodic reader.
-        var metricReader = AddScheduledMetricExport(services, options, gate);
+        var metricReader = AddScheduledMetricExport(services, options, gate, transport);
 
         openTelemetry.WithMetrics(builder =>
         {
@@ -116,9 +132,14 @@ public static class AetheusTelemetryBuilderExtensions
                 logging.IncludeFormattedMessage = false;
                 logging.IncludeScopes = true;
                 logging.ParseStateValues = true;
+                if (!options.EnablePerformance)
+                {
+                    logging.AddProcessor(provider => CreateUntimedLogProcessor(provider, options, gate, transport));
+                    return;
+                }
                 logging.AddOtlpExporter((exporter, processor) =>
                 {
-                    ConfigureExporter(exporter, options.LogsEndpoint!, options, gate);
+                    ConfigureExporter(exporter, options.LogsEndpoint!, options, gate, transport);
                     processor.BatchExportProcessorOptions.MaxQueueSize = options.MaxExportQueueSize;
                     processor.BatchExportProcessorOptions.MaxExportBatchSize = options.MaxExportBatchSize;
                     processor.BatchExportProcessorOptions.ExporterTimeoutMilliseconds =
@@ -130,32 +151,83 @@ public static class AetheusTelemetryBuilderExtensions
         return services;
     }
 
+    /// <summary>What <c>AddOtlpExporter</c> builds, behind the filter of the request timing logs. A logger filter
+    /// would not do: it names a provider, which a host may wrap in its own, and it would replace the level the host
+    /// chose for the category.</summary>
+    private static UntimedLogProcessor CreateUntimedLogProcessor(
+        IServiceProvider provider,
+        AetheusTelemetryOptions options,
+        IngestRefusalGate gate,
+        Func<HttpMessageHandler>? transport)
+    {
+        var exporterOptions = provider.GetRequiredService<IOptionsFactory<OtlpExporterOptions>>()
+            .Create(Options.DefaultName);
+        ConfigureExporter(exporterOptions, options.LogsEndpoint!, options, gate, transport);
+        var batch = provider.GetRequiredService<IOptionsMonitor<LogRecordExportProcessorOptions>>()
+            .CurrentValue.BatchExportProcessorOptions;
+        return new UntimedLogProcessor(
+            new OtlpLogExporter(exporterOptions),
+            options.MaxExportQueueSize,
+            batch.ScheduledDelayMilliseconds,
+            options.ExportTimeoutMilliseconds,
+            options.MaxExportBatchSize);
+    }
+
     private static BaseExportingMetricReader AddScheduledMetricExport(
         IServiceCollection services,
         AetheusTelemetryOptions options,
-        IngestRefusalGate gate)
+        IngestRefusalGate gate,
+        Func<HttpMessageHandler>? transport)
     {
         var exporterOptions = new OtlpExporterOptions();
-        ConfigureExporter(exporterOptions, options.MetricsEndpoint!, options, gate);
-        var reader = new BaseExportingMetricReader(new OtlpMetricExporter(exporterOptions));
+        ConfigureExporter(exporterOptions, options.MetricsEndpoint!, options, gate, transport);
+        var reader = new BaseExportingMetricReader(
+            new AetheusMetricExporter(exporterOptions, options.EnablePerformance));
         var schedule = MetricExportSchedule.FromEnvironment();
         services.AddSingleton(schedule);
         services.AddHostedService(provider =>
         {
             // The hosted services are all built before the host starts, hence before the first
             // export: the refusal notice has its logger by the time it can be needed.
-            gate.Logger = provider.GetService<ILoggerFactory>()?.CreateLogger("Aetheus.Telemetry.IngestKey");
+            var loggers = provider.GetService<ILoggerFactory>();
+            gate.Logger = loggers?.CreateLogger("Aetheus.Telemetry.IngestKey");
+            if (provider.GetService<UnreadableTraceNotice>() is { } unreadable)
+                unreadable.Logger = loggers?.CreateLogger("Aetheus.Telemetry.Traces");
             return new MetricExportScheduler(
                 reader,
                 schedule,
                 new ServerConfigurationClient(
-                    CreateExportClient(options, gate, new SocketsHttpHandler()),
+                    CreateExportClient(options, gate, transport?.Invoke() ?? new SocketsHttpHandler()),
                     ServerConfigurationClient.ConfigurationUriFor(options.MetricsEndpoint!),
                     options.IngestKey),
                 provider.GetService<TimeProvider>() ?? TimeProvider.System,
                 provider.GetService<ILogger<MetricExportScheduler>>());
         });
         return reader;
+    }
+
+    /// <summary>What <c>AddOtlpExporter</c> builds, around the exporter that keeps only the errors.</summary>
+    private static BatchActivityExportProcessor CreateErrorOnlyTraceProcessor(
+        IServiceProvider provider,
+        AetheusTelemetryOptions options,
+        IngestRefusalGate gate,
+        Func<HttpMessageHandler>? transport)
+    {
+        var exporterOptions = new OtlpExporterOptions();
+        var unreadable = provider.GetRequiredService<UnreadableTraceNotice>();
+        ConfigureExporter(exporterOptions, options.TracesEndpoint!, options, gate,
+            () => new SpanDurationHandler(transport?.Invoke() ?? new SocketsHttpHandler(), unreadable));
+        // The handler reads the serialised message; the few failed spans leave uncompressed.
+        exporterOptions.Compression = OtlpExportCompression.None;
+        // The standard OTEL_BSP_* variables, the limits of this package, then what the host configured, as
+        // AddOtlpExporter reads them.
+        var batch = provider.GetRequiredService<IOptionsMonitor<BatchExportActivityProcessorOptions>>().CurrentValue;
+        return new BatchActivityExportProcessor(
+            new ErrorOnlyTraceExporter(exporterOptions),
+            batch.MaxQueueSize,
+            batch.ScheduledDelayMilliseconds,
+            batch.ExporterTimeoutMilliseconds,
+            batch.MaxExportBatchSize);
     }
 
     private static void AddDatabaseSizeMetrics(IServiceCollection services, DatabaseSizeOptions options)

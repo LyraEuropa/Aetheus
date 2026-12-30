@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.SignalR;
 namespace Aetheus.Back.Hubs;
 
 [Authorize]
-public class LogHub(ITaskServerReader taskService, IResourceAuthorizationService authz) : Hub
+public class LogHub(ITaskServerReader taskService, IResourceAuthorizationService authz, ITaskLogGuard logGuard) : Hub
 {
     public async Task JoinTaskGroup(int taskId)
     {
@@ -12,7 +12,8 @@ public class LogHub(ITaskServerReader taskService, IResourceAuthorizationService
         if (serverId is null)
             throw new HubException("Task not found.");
 
-        if (!await authz.HasPermissionAsync(Context.User!, ResourceType.Server, serverId.Value, Permission.Read).ConfigureAwait(false))
+        if (!await authz.CanReadServerHistoryAsync(Context.User!, serverId.Value).ConfigureAwait(false)
+            || !await logGuard.CanReadAsync(Context.User!, taskId).ConfigureAwait(false))
             throw new HubException("Access denied.");
 
         await Groups.AddToGroupAsync(Context.ConnectionId, $"task-{taskId}").ConfigureAwait(false);

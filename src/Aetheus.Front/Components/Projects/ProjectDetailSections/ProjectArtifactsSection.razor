@@ -1,64 +1,64 @@
 @* SPDX-License-Identifier: EUPL-1.2 *@
 @* The breadcrumb identifies artifacts; completed pipeline runs refresh the list through the hub. *@
 
-    <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Small" Class="omni-u-mb-md">
-        <OmniDropDown aria-label="@L["AllTypes"]" TValue="ArtifactRetentionPolicy?" @bind-Value="@_selectedPolicy" @bind-Value:after="OnPolicyChangedAsync"
+    <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.Small" Class="lyra-u-mb-md">
+        <LyraDropDown aria-label="@L["AllTypes"]" TValue="ArtifactRetentionPolicy?" @bind-Value="@_selectedPolicy" @bind-Value:after="OnPolicyChangedAsync"
             Placeholder="@L["AllTypes"]" AllowEmpty="true" Options="@(_policyOptions.ToOptions(item => (ArtifactRetentionPolicy?)item.Value, item => item.Label))" Class="artifact-policy-filter" />
-    </OmniStack>
+    </LyraStack>
 
     <AetheusDataGrid @ref="_grid" IsLoading="@_loading" FullHeight="true" Data="@_artifacts" TItem="PipelineArtifactDto"
         Count="@_totalCount" PageSize="@_pageSize"
         LoadData="@OnLoadData" ExportRead="@ReadExportAsync" EmptyText="@L["NoArtifactsFound"]" class="aetheus-clickable-rows"
-        RowClick="@OnRowClick" AllowSorting="true" AllowFiltering="true" FilterMode="OmniDataGridFilterMode.Simple" AllowColumnResize="true" Virtualize="@AetheusGrid.RemoteVirtualization" VirtualizationOverscanCount="3"
-        VirtualData="@(() => new OmniDataGridResult<PipelineArtifactDto>(_artifacts, _totalCount))">
+        RowClick="@OnRowClick" AllowSorting="true" AllowFiltering="true" FilterMode="LyraDataGridFilterMode.Simple" AllowColumnResize="true" Virtualize="@AetheusGrid.RemoteVirtualization" VirtualizationOverscanCount="3"
+        VirtualData="@(() => new LyraDataGridResult<PipelineArtifactDto>(_artifacts, _totalCount))">
         <Columns>
-            <OmniDataGridColumn Frozen="true" TItem="PipelineArtifactDto" Title="" Width="50px" Sortable="false" Filterable="false">
+            <LyraDataGridColumn Frozen="true" TItem="PipelineArtifactDto" Title="" Width="50px" Sortable="false" Filterable="false">
                 <Template Context="a">
                     <span @onclick:stopPropagation="true" @onkeydown:stopPropagation="true">
-                        <OmniButton Variant="OmniButtonVariant.Secondary" OnClick="@(() => DownloadArtifact(a))" Label="@L["Download"]" title="@L["Download"]"><Icon><OmniIcon Name="OmniIconName.Download" /></Icon></OmniButton>
+                        <LyraButton Variant="LyraButtonVariant.Secondary" OnClick="@(() => DownloadArtifact(a))" Label="@L["Download"]" title="@L["Download"]"><Icon><LyraIcon Name="LyraIconName.Download" /></Icon></LyraButton>
                     </span>
                 </Template>
-            </OmniDataGridColumn>
-            <OmniDataGridColumn Class="omni-data-grid__cell--text" TItem="PipelineArtifactDto" Property="Name" Title="@L["Name"]" Filterable="true" >
+            </LyraDataGridColumn>
+            <LyraDataGridColumn Class="lyra-data-grid__cell--text" TItem="PipelineArtifactDto" Property="Name" Title="@L["Name"]" Filterable="true" >
                 <Template Context="a">
-                    <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.XSmall" Align="OmniAlignment.Center">
+                    <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.XSmall" Align="LyraAlignment.Center">
                         <a href="/artifacts/@a.Id" class="pipeline-name-link" @onclick:stopPropagation="true" @onkeydown:stopPropagation="true">@a.Name</a>
-                    </OmniStack>
+                    </LyraStack>
                 </Template>
-            </OmniDataGridColumn>
-            <OmniDataGridColumn Class="omni-data-grid__cell--text" TItem="PipelineArtifactDto" Property="PipelineName" Title="@L["Pipeline"]" Filterable="true" FilterType="OmniDataGridColumnFilterType.MultiSelect" FilterValues="@_filterValues.PipelineNames" FilterSearchable="true" >
+            </LyraDataGridColumn>
+            <LyraDataGridColumn Class="lyra-data-grid__cell--text" TItem="PipelineArtifactDto" Property="PipelineName" Title="@L["Pipeline"]" Filterable="true" FilterType="LyraDataGridColumnFilterType.MultiSelect" FilterValues="@_filterValues.PipelineNames" FilterSearchable="true" >
                 <Template Context="a">
                     <a href="/pipelines/runs/@a.PipelineRunId" class="pipeline-name-link" @onclick:stopPropagation="true" @onkeydown:stopPropagation="true">@a.PipelineName</a>
                 </Template>
-            </OmniDataGridColumn>
-            <OmniDataGridColumn TItem="PipelineArtifactDto" Property="RetentionPolicy" Title="@L["Type"]" Width="100px" Filterable="true" FilterType="OmniDataGridColumnFilterType.MultiSelect" FormatFilterValue="@PolicyText" >
+            </LyraDataGridColumn>
+            <LyraDataGridColumn TItem="PipelineArtifactDto" Property="RetentionPolicy" Title="@L["Type"]" Width="100px" Filterable="true" FilterType="LyraDataGridColumnFilterType.MultiSelect" FormatFilterValue="@PolicyText" >
                 <Template Context="a">
-                    <OmniBadge Icon="@(BadgeIcon.For(GetPolicyBadge(a.RetentionPolicy)))" Fill="OmniFill.Solid" Tone="@GetPolicyBadge(a.RetentionPolicy)">@L.Localize(a.RetentionPolicy)</OmniBadge>
+                    <LyraBadge Icon="@(BadgeIcon.For(GetPolicyBadge(a.RetentionPolicy)))" Fill="LyraFill.Solid" Tone="@GetPolicyBadge(a.RetentionPolicy)">@L.Localize(a.RetentionPolicy)</LyraBadge>
                 </Template>
-            </OmniDataGridColumn>
-            <OmniDataGridColumn Class="omni-data-grid__cell--text" TItem="PipelineArtifactDto" Property="EnvironmentName" Title="@L["Environment"]" Filterable="true" FilterType="OmniDataGridColumnFilterType.MultiSelect" FilterValues="@_filterValues.EnvironmentNames" FilterSearchable="true" >
+            </LyraDataGridColumn>
+            <LyraDataGridColumn Class="lyra-data-grid__cell--text" TItem="PipelineArtifactDto" Property="EnvironmentName" Title="@L["Environment"]" Filterable="true" FilterType="LyraDataGridColumnFilterType.MultiSelect" FilterValues="@_filterValues.EnvironmentNames" FilterSearchable="true" >
                 <Template Context="a">
                     @if (!string.IsNullOrEmpty(a.EnvironmentName))
                     {
-                        <OmniBadge Icon="@(BadgeIcon.For(OmniTone.Warning))" Fill="OmniFill.Solid" Tone="OmniTone.Warning">@a.EnvironmentName</OmniBadge>
+                        <LyraBadge Icon="@(BadgeIcon.For(LyraTone.Warning))" Fill="LyraFill.Solid" Tone="LyraTone.Warning">@a.EnvironmentName</LyraBadge>
                     }
                 </Template>
-            </OmniDataGridColumn>
-            <OmniDataGridColumn TItem="PipelineArtifactDto" Title="@L["Release"]" ExportValue="@ReleaseExport" Width="100px" Sortable="false" Filterable="false" >
+            </LyraDataGridColumn>
+            <LyraDataGridColumn TItem="PipelineArtifactDto" Title="@L["Release"]" ExportValue="@ReleaseExport" Width="100px" Sortable="false" Filterable="false" >
                 <Template Context="a">
-                    <OmniRow Gap="OmniSpacing.XSmall">
+                    <LyraRow Gap="LyraSpacing.XSmall">
                         @foreach (var rel in a.Releases)
                         {
                             <ShortId Value="@rel.Version" Href="@($"/releases/{rel.Id}")" Copyable="false" Class="release-version" />
                         }
-                    </OmniRow>
+                    </LyraRow>
                 </Template>
-            </OmniDataGridColumn>
-            <OmniDataGridColumn TItem="PipelineArtifactDto" Property="SizeBytes" Title="@L["Size"]" Width="90px" Filterable="false" >
+            </LyraDataGridColumn>
+            <LyraDataGridColumn TItem="PipelineArtifactDto" Property="SizeBytes" Title="@L["Size"]" Width="90px" Filterable="false" >
                 <Template Context="a">
                     @FormatSize(a.SizeBytes)
                 </Template>
-            </OmniDataGridColumn>
-            <OmniDataGridColumn TItem="PipelineArtifactDto" Property="CreatedAt" Title="@L["Date"]" FormatString="{0:g}" Width="140px" Filterable="true" />
+            </LyraDataGridColumn>
+            <LyraDataGridColumn TItem="PipelineArtifactDto" Property="CreatedAt" Title="@L["Date"]" FormatString="{0:g}" Width="140px" Filterable="true" />
         </Columns>
     </AetheusDataGrid>

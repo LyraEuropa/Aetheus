@@ -3,9 +3,9 @@ using System.Net;
 using System.Reflection;
 using Aetheus.Front.Tests.TestDoubles;
 using Bunit;
+using LyraEuropa.Blazor.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.JSInterop;
-using OmniEurope.Blazor.Components;
 
 namespace Aetheus.Front.Tests.Shared;
 
@@ -16,7 +16,7 @@ public sealed class MonitoredAppFormDialogBehaviorTests : BunitContext
     public MonitoredAppFormDialogBehaviorTests()
     {
         _handler = BunitTestHelper.RegisterServices(this);
-        Services.AddSingleton<OmniDialogService>(sp => new SpyDialogService(
+        Services.AddSingleton<LyraDialogService>(sp => new SpyDialogService(
             sp.GetRequiredService<Microsoft.AspNetCore.Components.NavigationManager>(),
             sp.GetRequiredService<IJSRuntime>()));
     }
@@ -108,7 +108,7 @@ public sealed class MonitoredAppFormDialogBehaviorTests : BunitContext
 
         Assert.DoesNotContain(_handler.Requests, r => r.Method is "POST" or "PUT");
         Assert.Contains(Services.Toasts(),
-            message => message.Severity == OmniSeverity.Warning);
+            message => message.Severity == LyraSeverity.Warning);
     }
 
     [Fact]
@@ -217,7 +217,7 @@ public sealed class MonitoredAppFormDialogBehaviorTests : BunitContext
         });
     }
 
-    private SpyDialogService Spy => (SpyDialogService)Services.GetRequiredService<OmniDialogService>();
+    private SpyDialogService Spy => (SpyDialogService)Services.GetRequiredService<LyraDialogService>();
     private static UpdateMonitoredAppRequest Model(MonitoredAppFormDialog instance) => (UpdateMonitoredAppRequest)
         typeof(MonitoredAppFormDialog).GetField("_model", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(instance)!;
     private static Task InvokeSubmitAsync(IRenderedComponent<MonitoredAppFormDialog> cut) => cut.InvokeAsync(() =>

@@ -2,8 +2,8 @@
 using System.Text.RegularExpressions;
 using Aetheus.Front.Components.Shared;
 using Bunit;
+using LyraEuropa.Blazor.Components;
 using Microsoft.AspNetCore.Components;
-using OmniEurope.Blazor.Components;
 
 namespace Aetheus.Front.Tests.Shared;
 
@@ -14,7 +14,7 @@ namespace Aetheus.Front.Tests.Shared;
 /// </summary>
 public sealed class AetheusDataGridRowChangesTests : BunitContext
 {
-    private const string Bar = "thead > tr.omni-data-grid__progress .omni-loading-bar";
+    private const string Bar = "thead > tr.lyra-data-grid__progress .lyra-loading-bar";
 
     public AetheusDataGridRowChangesTests() => BunitTestHelper.RegisterServices(this);
 
@@ -43,7 +43,7 @@ public sealed class AetheusDataGridRowChangesTests : BunitContext
             Held = [.. Server];
         }
 
-        public OmniDataGridResult<Row> Virtual() => new(Held, Held.Count);
+        public LyraDataGridResult<Row> Virtual() => new(Held, Held.Count);
 
         public TaskCompletionSource HoldNextRead() => Gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
     }
@@ -191,13 +191,13 @@ public sealed class AetheusDataGridRowChangesTests : BunitContext
         // A page raises its own flag when its LoadData runs; the quiet read must not turn it into a bar.
         cut.Render(parameters => parameters.Add(p => p.IsLoading, true));
 
-        Assert.False(cut.FindComponent<OmniDataGrid<Row>>().Instance.Busy);
+        Assert.False(cut.FindComponent<LyraDataGrid<Row>>().Instance.Busy);
         Assert.Empty(cut.FindAll(Bar));
 
         gate.SetResult();
         await cut.InvokeAsync(() => cut.Instance.BackgroundRefresh);
         cut.Render(parameters => parameters.Add(p => p.IsLoading, false));
-        Assert.False(cut.FindComponent<OmniDataGrid<Row>>().Instance.Busy);
+        Assert.False(cut.FindComponent<LyraDataGrid<Row>>().Instance.Busy);
     }
 
     [Fact]
@@ -213,9 +213,9 @@ public sealed class AetheusDataGridRowChangesTests : BunitContext
 
     private static readonly RenderFragment Columns = builder =>
     {
-        builder.OpenComponent<OmniDataGridColumn<Row>>(0);
-        builder.AddComponentParameter(1, nameof(OmniDataGridColumn<Row>.Property), nameof(Row.Name));
-        builder.AddComponentParameter(2, nameof(OmniDataGridColumn<Row>.Title), "Name");
+        builder.OpenComponent<LyraDataGridColumn<Row>>(0);
+        builder.AddComponentParameter(1, nameof(LyraDataGridColumn<Row>.Property), nameof(Row.Name));
+        builder.AddComponentParameter(2, nameof(LyraDataGridColumn<Row>.Title), "Name");
         builder.CloseComponent();
     };
 }

@@ -5,10 +5,10 @@ using Aetheus.Front.Components.Shared;
 using Aetheus.Front.Tests.TestDoubles;
 using Aetheus.Shared.Components.Git;
 using Bunit;
+using LyraEuropa.Blazor.Components;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
-using OmniEurope.Blazor.Components;
 
 namespace Aetheus.Front.Tests.Pages.Pipelines;
 
@@ -37,7 +37,7 @@ public sealed class PipelineSetupFirstPushTests : BunitContext
         _handler = BunitTestHelper.RegisterServices(this);
         Services.AddSingleton<TimeProvider>(_clock);
         BunitTestHelper.UseImmediateDialogs(this);
-        ((ImmediateDialogService)Services.GetRequiredService<OmniDialogService>()).OpenResult = 8;
+        ((ImmediateDialogService)Services.GetRequiredService<LyraDialogService>()).OpenResult = 8;
     }
 
     private void Arrange()
@@ -91,7 +91,7 @@ public sealed class PipelineSetupFirstPushTests : BunitContext
     }
 
     private static bool FinishDisabled(IRenderedComponent<PipelineSetupWizard> cut) =>
-        cut.Find(".omni-wizard__actions button.omni-wizard__finish").HasAttribute("disabled");
+        cut.Find(".lyra-wizard__actions button.lyra-wizard__finish").HasAttribute("disabled");
 
     private int Requests(HttpMethod method, string urlEnd) => _handler.RequestDetails.Count(request =>
         request.Method == method.Method && request.Url.Contains(urlEnd, StringComparison.OrdinalIgnoreCase));
@@ -105,7 +105,7 @@ public sealed class PipelineSetupFirstPushTests : BunitContext
     {
         var cut = await OpenSummaryAndCreateTheRepositoryAsync();
 
-        var commands = cut.FindComponent<OmniCodeBlock>().Instance;
+        var commands = cut.FindComponent<LyraCodeBlock>().Instance;
         Assert.True(commands.ShowCopy);
         Assert.Equal(
             $"git remote add origin {CloneUrl}\ngit branch -M main\ngit push -u origin main\ngit push origin main:develop",
@@ -121,13 +121,13 @@ public sealed class PipelineSetupFirstPushTests : BunitContext
     {
         var cut = await OpenSummaryAndCreateTheRepositoryAsync();
 
-        var field = cut.FindComponent<OmniTextBox>().Instance;
+        var field = cut.FindComponent<LyraTextBox>().Instance;
         Assert.Equal(CloneUrl, field.Value);
         Assert.True(field.ReadOnly);
         Assert.True(field.ShowCopy);
         Assert.Equal(CloneUrl, cut.Find("[data-testid='setup-first-push-url']").GetAttribute("value"));
         // The Copy button is welded to the field itself, not the one of the commands block.
-        Assert.NotEmpty(cut.FindComponent<OmniTextBox>().FindAll("button"));
+        Assert.NotEmpty(cut.FindComponent<LyraTextBox>().FindAll("button"));
     }
 
     [Fact]
@@ -136,7 +136,7 @@ public sealed class PipelineSetupFirstPushTests : BunitContext
         var cut = await OpenSummaryAndCreateTheRepositoryAsync();
 
         // The skip is in the menu of the one main action.
-        await cut.Find("[data-testid='setup-first-push-accept'] .omni-split-button__toggle, [data-testid='setup-first-push-accept'] button[aria-haspopup]")
+        await cut.Find("[data-testid='setup-first-push-accept'] .lyra-split-button__toggle, [data-testid='setup-first-push-accept'] button[aria-haspopup]")
             .ClickAsync(new MouseEventArgs());
         await cut.Find(".setup-first-push-skip").ClickAsync(new MouseEventArgs());
 
@@ -145,7 +145,7 @@ public sealed class PipelineSetupFirstPushTests : BunitContext
         Assert.Equal(0, Requests(HttpMethod.Get, Branches));
         Assert.False(FinishDisabled(cut));
 
-        await cut.Find(".omni-wizard__actions button.omni-wizard__finish").ClickAsync(new MouseEventArgs());
+        await cut.Find(".lyra-wizard__actions button.lyra-wizard__finish").ClickAsync(new MouseEventArgs());
         cut.WaitForAssertion(() => Assert.Equal(7, PostBodies("api/pipelines").Count()));
     }
 
@@ -155,7 +155,7 @@ public sealed class PipelineSetupFirstPushTests : BunitContext
     public async Task WhileThePipelinesAreCreated_ThePageVeilIsHeld_AndTheWizardStaysMounted()
     {
         var cut = await OpenSummaryAndCreateTheRepositoryAsync();
-        await cut.Find("[data-testid='setup-first-push-accept'] .omni-split-button__toggle, [data-testid='setup-first-push-accept'] button[aria-haspopup]")
+        await cut.Find("[data-testid='setup-first-push-accept'] .lyra-split-button__toggle, [data-testid='setup-first-push-accept'] button[aria-haspopup]")
             .ClickAsync(new MouseEventArgs());
         await cut.Find(".setup-first-push-skip").ClickAsync(new MouseEventArgs());
         cut.WaitForAssertion(() => Assert.False(FinishDisabled(cut)));
@@ -164,7 +164,7 @@ public sealed class PipelineSetupFirstPushTests : BunitContext
         var veil = Services.GetRequiredService<BusyVeil>();
         Assert.False(veil.IsBusy);
 
-        var finish = cut.Find(".omni-wizard__actions button.omni-wizard__finish").ClickAsync(new MouseEventArgs());
+        var finish = cut.Find(".lyra-wizard__actions button.lyra-wizard__finish").ClickAsync(new MouseEventArgs());
 
         try
         {
@@ -222,7 +222,7 @@ public sealed class PipelineSetupFirstPushTests : BunitContext
         Assert.True(Requests(HttpMethod.Post, Readiness) > readinessBefore);
         Assert.Equal("develop", JsonSerializer.Deserialize<PipelineProductionAnalysisRequest>(PostBodies(Analysis).Last(), Web)!.Branch);
 
-        await cut.Find(".omni-wizard__actions button.omni-wizard__finish").ClickAsync(new MouseEventArgs());
+        await cut.Find(".lyra-wizard__actions button.lyra-wizard__finish").ClickAsync(new MouseEventArgs());
         cut.WaitForAssertion(() => Assert.Equal(7, PostBodies("api/pipelines").Count()));
         Assert.All(PostBodies("api/pipelines").Select(body => JsonSerializer.Deserialize<CreatePipelineRequest>(body, Web)!),
             request => Assert.Equal("develop", request.SourceBranch));
@@ -251,13 +251,13 @@ public sealed class PipelineSetupFirstPushTests : BunitContext
     {
         var cut = await OpenSummaryAndCreateTheRepositoryAsync();
         // The user does not wait in the wizard: the offer is skipped, he pushes main and develop from his terminal.
-        await cut.Find("[data-testid='setup-first-push-accept'] .omni-split-button__toggle, [data-testid='setup-first-push-accept'] button[aria-haspopup]")
+        await cut.Find("[data-testid='setup-first-push-accept'] .lyra-split-button__toggle, [data-testid='setup-first-push-accept'] button[aria-haspopup]")
             .ClickAsync(new MouseEventArgs());
         await cut.Find(".setup-first-push-skip").ClickAsync(new MouseEventArgs());
         cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("[data-testid='setup-first-push']")));
         _pushed.AddRange([new GitLightBranchDto { Name = "main", IsDefault = true }, new GitLightBranchDto { Name = "develop" }]);
 
-        await cut.Find(".omni-wizard__actions button.omni-wizard__finish").ClickAsync(new MouseEventArgs());
+        await cut.Find(".lyra-wizard__actions button.lyra-wizard__finish").ClickAsync(new MouseEventArgs());
 
         cut.WaitForAssertion(() => Assert.Equal(7, PostBodies("api/pipelines").Count()));
         Assert.All(PostBodies("api/pipelines").Select(body => JsonSerializer.Deserialize<CreatePipelineRequest>(body, Web)!),

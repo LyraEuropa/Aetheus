@@ -25,7 +25,11 @@ public partial class ProjectVersionCell
 
     private bool HasCandidate => !string.IsNullOrWhiteSpace(Project.CandidateVersion);
 
-    private string CssClass => Stacked ? "project-version project-version-stacked" : Compact ? "project-version project-version-compact" : "project-version";
+    /// <summary>What the project lacks to have a version: a pipeline, or a published release.</summary>
+    private string UnknownHint => L[Project.PipelineCount == 0 ? "ProjectVersionNoPipelineHint" : "ProjectVersionNoReleaseHint"];
+
+    private string CssClass => (Stacked ? "project-version project-version-stacked" : Compact ? "project-version project-version-compact" : "project-version")
+        + (Project.NuGetPackage is not null && HasDeployed ? " project-version-paired" : string.Empty);
 
     private string ValueText(string? version) =>
         Labeled ? ProjectDeployedVersionText.For(L, version) : ShortId.Shorten(version!.Trim());

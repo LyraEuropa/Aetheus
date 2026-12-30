@@ -53,6 +53,7 @@ public sealed class UserNotificationsController(
     }
 
     [HttpGet("preferences")]
+    [NotOrganizationScoped("The caller's own choices, the same in every organization.")]
     public async Task<ActionResult<List<NotificationPreferenceDto>>> GetPreferences(CancellationToken ct)
     {
         if (CurrentUserId() is not { } userId) return Ok(new List<NotificationPreferenceDto>());
@@ -107,7 +108,10 @@ public sealed class UserNotificationsController(
     public async Task<ActionResult<List<ProjectSubscriptionDto>>> GetSubscriptions(CancellationToken ct)
     {
         if (CurrentUserId() is not { } userId) return Ok(new List<ProjectSubscriptionDto>());
-        return Ok(await service.GetSubscriptionsAsync(userId, ct));
+        var subscriptions = await service.GetSubscriptionsAsync(userId, ct);
+        if (authz.SelectedOrganizationId is null) return Ok(subscriptions);
+        var readable = await authz.GetAccessibleResourceIdsAsync(User, ResourceType.Project, Permission.Read, ct) ?? [];
+        return Ok(subscriptions.Where(subscription => readable.Contains(subscription.ProjectId)).ToList());
     }
 
     [HttpPut("subscriptions/{projectId:int}")]

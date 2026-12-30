@@ -2,17 +2,17 @@
 using Aetheus.Back.Components.SystemLogs;
 using Aetheus.Back.Exceptions;
 using Aetheus.Back.Middleware;
+using LyraEuropa.Diagnostics.Logs;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
-using OmniEurope.Diagnostics.Logs;
 
 namespace Aetheus.Back.Tests;
 
-/// <summary>The system logs service over the real OmniEurope.Diagnostics journal and a real folder: the package
+/// <summary>The system logs service over the real LyraEuropa.Diagnostics journal and a real folder: the package
 /// reads the files, the service maps, splits by the organization's rules and applies the grid's filters.</summary>
 public class SystemLogServiceTests : IDisposable
 {
@@ -32,7 +32,7 @@ public class SystemLogServiceTests : IDisposable
             .AddLogging()
             .AddSingleton(environment)
             .AddSingleton<IConfiguration>(new ConfigurationBuilder().Build())
-            .AddOmniLogs(options => options.Directory = _tempDir)
+            .AddLyraLogs(options => options.Directory = _tempDir)
             .BuildServiceProvider();
         _scope = _provider.CreateScope();
         _sut = new SystemLogService(
@@ -92,7 +92,7 @@ public class SystemLogServiceTests : IDisposable
         Assert.Equal("app.json", Assert.Single(files).FileName);
     }
 
-    private const string RulesFile = OmniEurope.Diagnostics.LogsOptions.DefaultRulesFile;
+    private const string RulesFile = LyraEuropa.Diagnostics.LogsOptions.DefaultRulesFile;
 
     [Fact]
     public async Task GetLogEntriesAsync_EmptyDir_ReturnsEmpty()

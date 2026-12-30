@@ -94,7 +94,7 @@ public class AuthTests : E2ETestBase
         await Page.FillAsync("#Password", "wrongpassword");
         await Page.ClickAsync("button[type='submit']");
 
-        var alert = Page.Locator(".omni-alert");
+        var alert = Page.Locator(".lyra-alert");
         await Expect(alert).ToBeVisibleAsync(new() { Timeout = 5000 });
     }
 
@@ -108,7 +108,7 @@ public class AuthTests : E2ETestBase
         await Page.FillAsync("#Password", "");
         await Page.ClickAsync("button[type='submit']");
 
-        var validationMessages = Page.Locator(".omni-validation-message");
+        var validationMessages = Page.Locator(".lyra-validation-message");
         await Expect(validationMessages.First).ToBeVisibleAsync(new() { Timeout = 5000 });
     }
 
@@ -130,10 +130,10 @@ public class AuthTests : E2ETestBase
     {
         await LoginAsync();
 
-        // Signing out lives in OE's application menu at the end of the bar, which must be opened first.
-        await Page.Locator(".omni-app-menu__trigger").ClickAsync();
+        // Signing out lives in LE's application menu at the end of the bar, which must be opened first.
+        await Page.Locator(".lyra-app-menu__trigger").ClickAsync();
         // The application menu ends with the version and a sign-out button.
-        var logoutRow = Page.Locator(".omni-app-menu__footer .omni-app-menu__sign-out");
+        var logoutRow = Page.Locator(".lyra-app-menu__footer .lyra-app-menu__sign-out");
         await Expect(logoutRow).ToBeVisibleAsync(new() { Timeout = 5000 });
         await logoutRow.ClickAsync();
 
@@ -145,9 +145,9 @@ public class AuthTests : E2ETestBase
     {
         await Page.SetViewportSizeAsync(375, 667);
         await Page.GotoAsync($"{FrontendUrl}/login");
-        await Page.WaitForSelectorAsync(".login-container .omni-card", new() { Timeout = 15000 });
+        await Page.WaitForSelectorAsync(".login-container .lyra-card", new() { Timeout = 15000 });
 
-        var box = await Page.Locator(".login-container .omni-card").BoundingBoxAsync();
+        var box = await Page.Locator(".login-container .lyra-card").BoundingBoxAsync();
         Assert.That(box, Is.Not.Null);
         Assert.Multiple(() =>
         {

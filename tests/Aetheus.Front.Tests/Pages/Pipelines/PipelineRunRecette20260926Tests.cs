@@ -56,13 +56,13 @@ public sealed class PipelineRunRecette20260926Tests : BunitContext
         var version = cut.Find(".run-overview-tiles a[href='/releases/88'] .release-version");
         Assert.Equal("c-9e1d0a3b", version.TextContent);
         Assert.Equal("c-" + PreviousSha, version.GetAttribute("title"));
-        // R1-12: the timeline sits in the zone OE's veil covers while a report is published.
+        // R1-12: the timeline sits in the zone LE's veil covers while a report is published.
         var timeline = cut.Find(".run-overview > .run-timeline-zone");
         Assert.NotNull(timeline.QuerySelector(".run-tree-scroll"));
     }
 
     /// <summary>R1-12: while an analysis report is published for the run, the status tile says so and
-    /// OE's veil lies over the timeline, which stays mounted; both go when the publication ends.</summary>
+    /// LE's veil lies over the timeline, which stays mounted; both go when the publication ends.</summary>
     [Fact]
     public async Task WhileAReportIsPublished_TheRunPageSaysSo_AndVeilsTheTimelineWithoutUnmountingIt()
     {

@@ -2,11 +2,11 @@
 using Aetheus.Front.Resources;
 using Aetheus.Front.Tests.TestDoubles;
 using Bunit;
+using LyraEuropa.Blazor.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
-using OmniEurope.Blazor.Components;
 
 namespace Aetheus.Front.Tests.Shared;
 
@@ -109,14 +109,20 @@ public class PipelineRunsGridTests : BunitContext
     [Fact]
     public void LoadingIndicator_IsOeGridLoadingState_WithAccessibleStatus()
     {
+        var clock = new GridLoadingBarClock();
+        Services.AddSingleton<TimeProvider>(clock);
         var cut = Render<PipelineRunsGrid>(parameters => parameters
             .Add(component => component.IsLoading, true));
 
-        // Grid loading uses OE's bar and a localized accessible status region.
-        Assert.Equal("true", cut.Find(".omni-data-grid").GetAttribute("aria-busy"));
-        Assert.Single(cut.FindAll("thead > tr.omni-data-grid__progress .omni-loading-bar--active"));
-        var status = cut.Find("tr.omni-data-grid__pending [role='status']");
-        Assert.False(string.IsNullOrWhiteSpace(status.TextContent), cut.Markup);
+        // Grid loading uses LE's bar and a localized accessible status region.
+        Assert.Equal("true", cut.Find(".lyra-data-grid").GetAttribute("aria-busy"));
+        clock.LetTheLoadLast();
+        cut.WaitForAssertion(() =>
+        {
+            Assert.Single(cut.FindAll(GridLoadingBarClock.ActiveBar));
+            var status = cut.Find("tr.lyra-data-grid__pending [role='status']");
+            Assert.False(string.IsNullOrWhiteSpace(status.TextContent), cut.Markup);
+        });
         Assert.Empty(cut.FindAll(".aetheus-loader"));
         Assert.Empty(cut.FindAll("[role='progressbar']"));
     }
@@ -141,8 +147,8 @@ public class PipelineRunsGridTests : BunitContext
 
         cut.WaitForAssertion(() =>
         {
-            var badge = Assert.Single(cut.FindAll(".omni-badge"), b => b.TextContent.Contains($"Enum_PipelineStatus_{status}", StringComparison.Ordinal));
-            Assert.NotNull(badge.QuerySelector(".omni-icon"));
+            var badge = Assert.Single(cut.FindAll(".lyra-badge"), b => b.TextContent.Contains($"Enum_PipelineStatus_{status}", StringComparison.Ordinal));
+            Assert.NotNull(badge.QuerySelector(".lyra-icon"));
         });
     }
 
@@ -168,9 +174,9 @@ public class PipelineRunsGridTests : BunitContext
 
         cut.WaitForAssertion(() =>
         {
-            var badges = cut.FindAll(".omni-badge");
+            var badges = cut.FindAll(".lyra-badge");
             Assert.NotEmpty(badges);
-            Assert.All(badges, badge => Assert.DoesNotContain("omni-badge--width-", badge.ClassName, StringComparison.Ordinal));
+            Assert.All(badges, badge => Assert.DoesNotContain("lyra-badge--width-", badge.ClassName, StringComparison.Ordinal));
         });
     }
     [Fact]
@@ -187,7 +193,7 @@ public class PipelineRunsGridTests : BunitContext
 
         cut.WaitForAssertion(() =>
         {
-            Assert.Contains(cut.FindAll(".omni-badge"), badge => badge.TextContent.Contains("Enum_PipelineStatus_Rejected", StringComparison.Ordinal)
+            Assert.Contains(cut.FindAll(".lyra-badge"), badge => badge.TextContent.Contains("Enum_PipelineStatus_Rejected", StringComparison.Ordinal)
                 && badge.ClassList.Any(name => name.Contains("warning", StringComparison.OrdinalIgnoreCase)));
             Assert.Single(cut.FindAll(".pipeline-launch-refused-badge"));
         });
@@ -347,15 +353,15 @@ public class PipelineRunsGridTests : BunitContext
             Assert.Contains("Beta", cut.Markup, StringComparison.Ordinal);
             // Running rows show their current step; status-filter labels are tested separately from
             // row content.
-            var rows = string.Concat(cut.FindAll("tbody tr[data-omni-row-index]").Select(row => row.OuterHtml));
+            var rows = string.Concat(cut.FindAll("tbody tr[data-lyra-row-index]").Select(row => row.OuterHtml));
             Assert.Contains("Build", rows, StringComparison.Ordinal);
             Assert.DoesNotContain("Enum_PipelineStatus_Running", rows, StringComparison.Ordinal);
             // A run in any other state keeps its status badge, and therefore does not surface the
             // step its status cell was replaced by.
             Assert.Contains("Enum_PipelineStatus_Pending", rows, StringComparison.Ordinal);
             Assert.DoesNotContain("Tests", rows, StringComparison.Ordinal);
-            var dataGrid = cut.FindComponent<OmniDataGrid<PipelineRunTableItem>>().Instance;
-            Assert.Equal(OmniDataGridScrollMode.Virtual, dataGrid.ScrollMode);
+            var dataGrid = cut.FindComponent<LyraDataGrid<PipelineRunTableItem>>().Instance;
+            Assert.Equal(LyraDataGridScrollMode.Virtual, dataGrid.ScrollMode);
             Assert.False(dataGrid.AllowGrouping);
         });
     }
@@ -365,7 +371,7 @@ public class PipelineRunsGridTests : BunitContext
     {
         var run = new PipelineRunDto { Id = 42, PipelineId = 7, PipelineName = "ci", ProjectId = 3 };
         var cut = Render<PipelineRunsGrid>(parameters => parameters.Add(component => component.Items, new List<PipelineRunDto> { run }));
-        cut.Find("tr[data-omni-row-index='0']").Click();
+        cut.Find("tr[data-lyra-row-index='0']").Click();
 
         Assert.EndsWith("/pipelines/runs/42?projectId=3", Services.GetRequiredService<Bunit.TestDoubles.BunitNavigationManager>().Uri, StringComparison.Ordinal);
     }
@@ -478,7 +484,7 @@ public class PipelineRunsGridTests : BunitContext
             // it belongs to and its status right after, the row actions in a column of their own at
             // the right end. The former "Current step" column is gone: it is folded into the
             // status cell of a running run, so the wide live-updating value never costs a column.
-            var columns = cut.FindComponents<OmniDataGridColumn<PipelineRunTableItem>>()
+            var columns = cut.FindComponents<LyraDataGridColumn<PipelineRunTableItem>>()
                 .Select(column => column.Instance).ToList();
             Assert.Equal("BuildNumber", columns[0].Property);
             Assert.Equal("pipeline-run-id-column", columns[0].Class);
@@ -513,7 +519,7 @@ public class PipelineRunsGridTests : BunitContext
 
         cut.WaitForAssertion(() =>
         {
-            var renderedRuns = cut.FindComponent<OmniDataGrid<PipelineRunTableItem>>().Instance.Items!.ToList();
+            var renderedRuns = cut.FindComponent<LyraDataGrid<PipelineRunTableItem>>().Instance.Items!.ToList();
             Assert.Equal(10, renderedRuns.Count);
             Assert.Equal(Enumerable.Range(2, 10).Reverse(), renderedRuns.Select(run => run.RunId));
         });
@@ -594,14 +600,14 @@ public class PipelineRunsGridTests : BunitContext
 
         cut.WaitForAssertion(() =>
         {
-            var grid = cut.FindComponent<OmniDataGrid<PipelineRunTableItem>>().Instance;
+            var grid = cut.FindComponent<LyraDataGrid<PipelineRunTableItem>>().Instance;
             Assert.Equal(2, (grid.Items ?? []).Count());
             Assert.DoesNotContain("latest-child", cut.Markup, StringComparison.Ordinal);
             Assert.DoesNotContain("old-child", cut.Markup, StringComparison.Ordinal);
-            Assert.NotEmpty(cut.FindAll("button.omni-data-grid__expand"));
+            Assert.NotEmpty(cut.FindAll("button.lyra-data-grid__expand"));
         });
 
-        cut.Find("button.omni-data-grid__expand").Click();
+        cut.Find("button.lyra-data-grid__expand").Click();
 
         cut.WaitForAssertion(() =>
         {
@@ -646,7 +652,7 @@ public class PipelineRunsGridTests : BunitContext
             .Add(component => component.Compact, true)
             .Add(component => component.ShowDurationInCompact, true));
 
-        cut.Find("button.omni-data-grid__expand").Click();
+        cut.Find("button.lyra-data-grid__expand").Click();
         cut.WaitForAssertion(() => Assert.Contains("child", cut.Markup, StringComparison.Ordinal));
 
         cut.Render(parameters => parameters
@@ -755,7 +761,7 @@ public class PipelineRunsGridTests : BunitContext
 
         cut.WaitForAssertion(() => Assert.DoesNotContain("direct-child", cut.Markup, StringComparison.Ordinal));
 
-        cut.Find("button.omni-data-grid__expand").Click();
+        cut.Find("button.lyra-data-grid__expand").Click();
 
         cut.WaitForAssertion(() =>
         {

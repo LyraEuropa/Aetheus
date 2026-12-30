@@ -9,6 +9,7 @@ namespace Aetheus.Back.Components.SystemLogs;
 [ApiController]
 [Route("api/admin/database-tables")]
 [Authorize(Roles = "Admin")]
+[NotOrganizationScoped("The size of the platform database tables.")]
 public class DatabaseTableVolumeController(IDatabaseTableVolumeService service) : ControllerBase
 {
     [HttpGet]

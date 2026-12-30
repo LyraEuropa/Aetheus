@@ -12,7 +12,8 @@ namespace Aetheus.Back.Components.Auth;
 public class AuthController(
     IAuthService authService,
     IServerEnrollmentService enrollment,
-    IConfiguration configuration) : ControllerBase
+    IConfiguration configuration,
+    IResourceAuthorizationService authz) : ControllerBase
 {
     private const string ExternalGatewayHeader = "X-Aetheus-External-Auth";
 
@@ -28,10 +29,21 @@ public class AuthController(
         [FromBody] ServerRegistrationRequest request, CancellationToken ct)
     {
         var result = await enrollment.RegisterServerAsync(request, ct);
-        if (result is null)
-            return BadRequest(new ApiError { Message = "Invalid or expired registration token." });
-        return Ok(result);
+        return result.Refusal is { } refusal ? Refused(refusal) : Ok(result.Response);
     }
+
+    /// <summary>INST-27: an installer asks whether its token would install this machine before it removes the agent
+    /// already there. Read only, the token stays usable; same rate limit as the enrollment it announces.</summary>
+    [AllowAnonymous]
+    [EnableRateLimiting("enrollment")]
+    [HttpPost("registration-token-check")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> CheckRegistrationToken(
+        [FromBody] RegistrationTokenCheckRequest request, CancellationToken ct)
+        => await enrollment.CheckRegistrationAsync(request, ct) is { } refusal ? Refused(refusal) : NoContent();
+
+    private BadRequestObjectResult Refused(EnrollmentRefusal refusal) =>
+        BadRequest(new ApiError { Code = refusal.Code, Message = refusal.Message });
 
     [AllowAnonymous]
     [ServiceFilter(typeof(LoginValidationAuditFilter))]
@@ -95,7 +107,9 @@ public class AuthController(
     public async Task<ActionResult<RegistrationTokenDto>> CreateRegistrationToken(
         [FromBody] CreateRegistrationTokenRequest request, CancellationToken ct)
     {
-        var token = await authService.CreateRegistrationTokenAsync(request, ct);
+        // ORG25-2: the server enrolled with this token belongs to the organization named, else to the one chosen for the site.
+        var organizationId = await authz.RequireCreationOrganizationAsync(User, ResourceType.Server, request.OrganizationId, ct);
+        var token = await authService.CreateRegistrationTokenAsync(request with { OrganizationId = organizationId }, ct);
         return Ok(token);
     }
 
@@ -103,7 +117,7 @@ public class AuthController(
     [HttpGet("registration-tokens")]
     public async Task<ActionResult<List<RegistrationTokenDto>>> GetRegistrationTokens(CancellationToken ct)
     {
-        var tokens = await authService.GetRegistrationTokensAsync(ct);
+        var tokens = await authService.GetRegistrationTokensAsync(ct, await authz.GetVisibleOrganizationIdsAsync(User, ct));
         return Ok(tokens);
     }
 

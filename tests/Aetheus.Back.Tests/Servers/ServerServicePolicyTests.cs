@@ -83,6 +83,42 @@ public class ServerServicePolicyTests
     }
 
     [Fact]
+    public async Task SetPipelineRunnerEnabled_AdminEnable_ClearsTheAutomaticMarker()
+    {
+        var server = NewServer(runner: false);
+        server.PipelineRunnerAutoDisabled = true;
+        _repo.FindServerAsync(1, Arg.Any<CancellationToken>()).Returns(server);
+
+        await _sut.SetPipelineRunnerEnabledAsync(1, true, "admin", ct: TestContext.Current.CancellationToken);
+
+        Assert.True(server.PipelineRunnerEnabled);
+        Assert.False(server.PipelineRunnerAutoDisabled);
+    }
+
+    [Fact]
+    public async Task SetPipelineRunnerEnabled_AdminDisableOverAutomatic_TakesOwnershipWithoutAudit()
+    {
+        // The gate is already off because a heartbeat said so; the admin's "disable" must make it stick, so no
+        // later eligible heartbeat turns it back on.
+        var server = NewServer(runner: false);
+        server.PipelineRunnerAutoDisabled = true;
+        _repo.FindServerAsync(1, Arg.Any<CancellationToken>()).Returns(server);
+
+        await _sut.SetPipelineRunnerEnabledAsync(1, false, "admin", ct: TestContext.Current.CancellationToken);
+        ServerHeartbeatCapabilityProjector.Apply(server, new ServerHeartbeatDto
+        {
+            PipelineRunnerAvailable = true,
+            AgentProtocolVersion = AgentProtocol.CurrentVersion,
+            AgentCapabilities = [AgentCapabilities.PipelineBuild],
+        });
+
+        Assert.False(server.PipelineRunnerEnabled);
+        Assert.False(server.PipelineRunnerAutoDisabled);
+        await _repo.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+        await _audit.DidNotReceive().LogAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<int>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task SetContainerIsolationRequired_NotFound_ReturnsNull()
     {
         _repo.FindServerAsync(9, Arg.Any<CancellationToken>()).Returns((Server?)null);
@@ -192,5 +228,42 @@ public class ServerServicePolicyTests
         Assert.NotNull(result);
         Assert.False(result.TokenValid);
         Assert.Null(result.LastHeartbeatUtc);
+    }
+
+    [Fact]
+    public async Task SetMaxConcurrentPipelineRuns_Changed_SavesAuditsAndBroadcasts()
+    {
+        var server = NewServer(runner: true);
+        _repo.FindServerAsync(1, Arg.Any<CancellationToken>()).Returns(server);
+
+        var result = await _sut.SetMaxConcurrentPipelineRunsAsync(1, 2, "admin", ct: TestContext.Current.CancellationToken);
+
+        Assert.Equal(2, result?.MaxConcurrentPipelineRuns);
+        Assert.Equal(2, server.MaxConcurrentPipelineRuns);
+        await _repo.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+        await _audit.Received(1).LogAsync("PipelineConcurrencyChanged", "Server", 1, "web-01 concurrent pipeline runs 1 -> 2 by admin", Arg.Any<CancellationToken>());
+        await _proxy.Received(1).SendCoreAsync("ServerUpdated", Arg.Any<object?[]>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task SetMaxConcurrentPipelineRuns_Unchanged_ReturnsDtoWithoutAudit()
+    {
+        _repo.FindServerAsync(1, Arg.Any<CancellationToken>()).Returns(NewServer());
+
+        var result = await _sut.SetMaxConcurrentPipelineRunsAsync(1, ServerPipelineConcurrency.Default, "admin", ct: TestContext.Current.CancellationToken);
+
+        Assert.Equal(ServerPipelineConcurrency.Default, result?.MaxConcurrentPipelineRuns);
+        await _repo.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+        await _audit.DidNotReceive().LogAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<int>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(11)]
+    public async Task SetMaxConcurrentPipelineRuns_OutOfRange_Throws(int value)
+    {
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(
+            () => _sut.SetMaxConcurrentPipelineRunsAsync(1, value, "admin", ct: TestContext.Current.CancellationToken));
+        await _repo.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 }

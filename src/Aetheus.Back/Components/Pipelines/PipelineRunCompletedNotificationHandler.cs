@@ -17,12 +17,12 @@ public sealed class PipelineRunCompletedNotificationHandler(IBackgroundTaskQueue
     public Task HandleAsync(PipelineRunCompletedEvent domainEvent, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(domainEvent);
-        if (PipelineRunNotificationPublisher.EventTypeFor(domainEvent.Status) is null)
+        if (PipelineRunNotificationPublisher.EventTypeFor(domainEvent.Outcome) is null)
             return Task.CompletedTask;
 
         queue.Enqueue((services, token) => services
             .GetRequiredService<PipelineRunNotificationPublisher>()
-            .PublishRunCompletedAsync(domainEvent.PipelineRunId, domainEvent.Status, token));
+            .PublishRunCompletedAsync(domainEvent.PipelineRunId, domainEvent.Outcome, token));
         return Task.CompletedTask;
     }
 }

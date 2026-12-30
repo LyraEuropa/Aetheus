@@ -4,9 +4,9 @@ using Aetheus.Front.Components.Pipelines;
 using Aetheus.Front.Resources;
 using Aetheus.Front.Tests.TestDoubles;
 using Bunit;
+using LyraEuropa.Blazor.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
-using OmniEurope.Blazor.Components;
 
 namespace Aetheus.Front.Tests.Services;
 
@@ -21,9 +21,9 @@ public class PipelineRunGateTests : BunitContext
     }
 
     private PipelineRunGate Sut => Services.GetRequiredService<PipelineRunGate>();
-    private OmniOverlayService Toasts => Services.GetRequiredService<OmniOverlayService>();
+    private LyraOverlayService Toasts => Services.GetRequiredService<LyraOverlayService>();
     private ImmediateDialogService Dialog =>
-        (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+        (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
 
     // === Happy path - all stages resolved, no dialog ===
 
@@ -105,7 +105,7 @@ public class PipelineRunGateTests : BunitContext
 
         Assert.True(result);
         var warning = Assert.Single(Toasts.Toasts());
-        Assert.Equal(OmniSeverity.Warning, warning.Severity);
+        Assert.Equal(LyraSeverity.Warning, warning.Severity);
         Assert.Contains("optional", warning.Detail?.ToString(), StringComparison.Ordinal);
     }
 
@@ -164,7 +164,7 @@ public class PipelineRunGateTests : BunitContext
         Assert.True(result);
         Assert.Equal(0, Dialog.OpenCount);
         var toast = Assert.Single(Toasts.Toasts());
-        Assert.Equal(OmniSeverity.Info, toast.Severity);
+        Assert.Equal(LyraSeverity.Info, toast.Severity);
         var expected = string.Format(
             System.Globalization.CultureInfo.CurrentCulture,
             Services.GetRequiredService<IStringLocalizer<AppStrings>>()["PreflightAgentUpdating"].Value,
@@ -269,7 +269,7 @@ public class PipelineRunGateTests : BunitContext
 
         Assert.False(result);
         var toast = Assert.Single(Toasts.Toasts());
-        Assert.Equal(OmniSeverity.Danger, toast.Severity);
+        Assert.Equal(LyraSeverity.Danger, toast.Severity);
         Assert.Contains("cannot be run", toast.Detail?.ToString() ?? "", StringComparison.Ordinal);
     }
 
@@ -285,7 +285,7 @@ public class PipelineRunGateTests : BunitContext
 
         Assert.False(result);
         var toast = Assert.Single(Toasts.Toasts());
-        Assert.Equal(OmniSeverity.Danger, toast.Severity);
+        Assert.Equal(LyraSeverity.Danger, toast.Severity);
         Assert.Equal("PipelineRunFailed", toast.Summary?.ToString());
         Assert.Equal(Services.GetRequiredService<IStringLocalizer<AppStrings>>()[reasonKey].Value, toast.Detail?.ToString());
     }

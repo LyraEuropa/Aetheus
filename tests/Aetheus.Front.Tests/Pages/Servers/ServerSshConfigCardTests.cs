@@ -49,7 +49,7 @@ public sealed class ServerSshConfigCardTests : BunitContext
         var password = cut.Find(".ssh-setting-passwordauthentication").TextContent;
         Assert.Contains("SshDefaultSource", password, StringComparison.Ordinal);
         Assert.Contains("SshAlsoInMatch", password, StringComparison.Ordinal);
-        Assert.Equal(OmniTone.Danger, ServerSshConfigCard.RootLoginTone("yes"));
+        Assert.Equal(LyraTone.Danger, ServerSshConfigCard.RootLoginTone("yes"));
     }
 
     // R15-6: what the agent cannot read is said ONCE, with its remedy, never beside every unknown value.
@@ -91,7 +91,7 @@ public sealed class ServerSshConfigCardTests : BunitContext
         Assert.Empty(cut.FindAll(".ssh-keys-file"));
         Assert.DoesNotContain("SshKeyCount", account.TextContent, StringComparison.Ordinal);
         Assert.DoesNotContain("SshUnknown", cut.Find("section.ssh-keys").TextContent, StringComparison.Ordinal);
-        Assert.Equal(OmniTone.Warning, ServerSshConfigCard.RootLoginTone(null));
+        Assert.Equal(LyraTone.Warning, ServerSshConfigCard.RootLoginTone(null));
     }
 
     [Fact]
@@ -218,7 +218,7 @@ public sealed class ServerSshConfigCardTests : BunitContext
         Assert.Contains("SshKeyCount", accounts[0].TextContent, StringComparison.Ordinal);
         Assert.Single(accounts[1].QuerySelectorAll(".ssh-keys-file"));
         // Phone: the rows wrap (no nowrap stack) and the long values break instead of widening the card.
-        Assert.All(cut.FindAll(".ssh-keys-file .omni-stack, .ssh-change .omni-stack"), s => Assert.Contains("wrap", s.ClassName, StringComparison.OrdinalIgnoreCase));
+        Assert.All(cut.FindAll(".ssh-keys-file .lyra-stack, .ssh-change .lyra-stack"), s => Assert.Contains("wrap", s.ClassName, StringComparison.OrdinalIgnoreCase));
         Assert.NotEmpty(cut.FindAll(".ssh-wrap"));
     }
 

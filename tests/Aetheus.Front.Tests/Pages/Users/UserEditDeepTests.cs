@@ -173,14 +173,145 @@ public class UserEditDeepTests : BunitContext
         Assert.Contains(_handler.Requests, r => r.Method == "POST" && r.Url.Contains("api/users/5/change-password"));
     }
 
+    private IRenderedComponent<UserEdit> RenderSecurityTab()
+    {
+        SetupExistingUser();
+        Services.GetRequiredService<Microsoft.AspNetCore.Components.NavigationManager>().NavigateTo("http://localhost/users/5?tab=security");
+        var cut = Render<UserEdit>(p => p.Add(x => x.Id, 5));
+        cut.WaitForElement(".user-password-row");
+        return cut;
+    }
+
+    // ORG25-8: the placeholder of the organization to add was cut by the field's content width.
+    [Fact]
+    public void OrganizationToAdd_HasAFieldWideEnoughForItsPlaceholder()
+    {
+        SetupExistingUser();
+        _handler.SetJsonResponse("api/users/5/organizations", new List<Aetheus.Shared.Components.Organizations.UserOrganizationDto>());
+        _handler.SetJsonResponse("api/organizations?page=1&pageSize=200",
+            new PaginatedResult<Aetheus.Shared.Components.Organizations.OrganizationDto> { Items = [], TotalCount = 0 });
+        Services.GetRequiredService<Microsoft.AspNetCore.Components.NavigationManager>().NavigateTo("http://localhost/users/5?tab=organizations");
+
+        var cut = Render<UserEdit>(p => p.Add(x => x.Id, 5));
+
+        cut.WaitForState(() => cut.FindAll("#oe-formfield-pages-users-useredit-1").Count == 1, TimeSpan.FromSeconds(30));
+        Assert.NotNull(cut.Find("#oe-formfield-pages-users-useredit-1").Closest(".user-organization-field"));
+    }
+
+    private const string NewPasswordInput = "#oe-pages-users-useredit-8";
+
+    // ORG25-9: the message that appeared and left while typing resized the field; the rule line below is the only one.
+    [Fact]
+    public void NewPassword_TypingATooShortValue_AddsNoMessageToTheForm()
+    {
+        var cut = RenderSecurityTab();
+
+        cut.Find(NewPasswordInput).Input("abc");
+
+        Assert.Empty(cut.FindAll(".user-password-row ~ .lyra-validation-message, .user-password-row ~ .validation-message, .user-password-row .validation-message, .user-password-row .lyra-validation-message"));
+        Assert.DoesNotContain("field NewPassword", cut.Find(".iam-detail-card").TextContent, StringComparison.Ordinal);
+        Assert.Equal("user-password-rule", cut.Find(NewPasswordInput).GetAttribute("aria-describedby"));
+        Assert.Equal("new-password", cut.Find(NewPasswordInput).GetAttribute("autocomplete"));
+        Assert.Equal("100", cut.Find(NewPasswordInput).GetAttribute("maxlength"));
+    }
+
+    // ORG25-9: a strong password drawn in the browser, copiable, and sent nowhere until the administrator confirms.
+    [Fact]
+    public void GeneratePassword_FillsTheFieldWithAStrongValue_AndSendsNothing()
+    {
+        var cut = RenderSecurityTab();
+        Assert.True(cut.FindComponent<LyraCopyButton>().Find("button").HasAttribute("disabled"));
+        _handler.Requests.Clear();
+
+        cut.Find("button.user-password-generate").Click();
+        var first = cut.Find(NewPasswordInput).GetAttribute("value")!;
+        cut.Find("button.user-password-generate").Click();
+        var second = cut.Find(NewPasswordInput).GetAttribute("value")!;
+
+        Assert.Equal(20, first.Length);
+        Assert.Contains(first, char.IsAsciiLetterLower);
+        Assert.Contains(first, char.IsAsciiLetterUpper);
+        Assert.Contains(first, char.IsAsciiDigit);
+        Assert.Contains(first, character => !char.IsAsciiLetterOrDigit(character));
+        Assert.NotEqual(first, second);
+        Assert.Equal(second, cut.FindComponent<LyraCopyButton>().Instance.Text);
+        Assert.False(cut.FindComponent<LyraCopyButton>().Find("button").HasAttribute("disabled"));
+        Assert.Empty(_handler.Requests);
+    }
+
+    // ORG25-9: nobody has read a generated password when it becomes the account's: it stays copiable until it is cleared.
+    [Fact]
+    public async Task GeneratedPassword_StaysCopiableAfterTheChange_UntilTheFieldIsCleared()
+    {
+        _handler.SetResponse("api/users/5/change-password", System.Net.HttpStatusCode.OK);
+        var cut = RenderSecurityTab();
+        cut.Find("button.user-password-generate").Click();
+        var generated = cut.Find(NewPasswordInput).GetAttribute("value")!;
+        Assert.Empty(cut.FindAll(".user-password-kept"));
+
+        await cut.InvokeAsync(() => InvokeFormSubmitAsync(cut.Instance, "OnChangePassword", "_passwordChange"));
+        cut.Render();
+
+        Assert.Equal(generated, cut.Find(NewPasswordInput).GetAttribute("value"));
+        Assert.Equal("password", cut.Find(NewPasswordInput).GetAttribute("type"));
+        Assert.Equal(generated, cut.FindComponent<LyraCopyButton>().Instance.Text);
+        Assert.Contains("PasswordChangedStillCopiable", cut.Find(".user-password-kept").TextContent, StringComparison.Ordinal);
+
+        cut.Find(NewPasswordInput).Input(string.Empty);
+
+        Assert.Empty(cut.FindAll(".user-password-kept"));
+        Assert.True(cut.FindComponent<LyraCopyButton>().Find("button").HasAttribute("disabled"));
+    }
+
+    [Fact]
+    public async Task TypedPassword_LeavesTheFieldAfterTheChange()
+    {
+        _handler.SetResponse("api/users/5/change-password", System.Net.HttpStatusCode.OK);
+        var cut = RenderSecurityTab();
+        cut.Find(NewPasswordInput).Input("typed-password-1");
+
+        await cut.InvokeAsync(() => InvokeFormSubmitAsync(cut.Instance, "OnChangePassword", "_passwordChange"));
+        cut.Render();
+
+        Assert.True(string.IsNullOrEmpty(cut.Find(NewPasswordInput).GetAttribute("value")));
+        Assert.Empty(cut.FindAll(".user-password-kept"));
+    }
+
     [Theory]
-    [InlineData(Permission.Admin, OmniTone.Danger)]
-    [InlineData(Permission.Write, OmniTone.Warning)]
-    [InlineData(Permission.Read, OmniTone.Accent)]
-    public void GetPermissionBadgeStyle_ReturnsExpected(Permission permission, OmniTone expected)
+    [InlineData(true)]
+    [InlineData(false)]
+    public void CopyPassword_ARefusedClipboardIsSaidOnThePage(bool accepted)
+    {
+        var clipboard = JSInterop.SetupModule("./_content/LyraEuropa.Blazor/lyraInterop.js");
+        clipboard.Setup<bool>("copyText", _ => true).SetResult(accepted);
+        var cut = RenderSecurityTab();
+        cut.Find("button.user-password-generate").Click();
+
+        cut.FindComponent<LyraCopyButton>().Find("button").Click();
+
+        cut.WaitForAssertion(() => Assert.Equal(accepted ? 0 : 1, Services.Toasts().Count(toast => toast.Summary == "CopyFailed")));
+    }
+
+    // ORG25-8: each label of the Information card is centred on its value or badge.
+    [Fact]
+    public void InformationRows_AreCentredOnOneLine()
+    {
+        var cut = RenderSecurityTab();
+
+        var rows = cut.FindAll(".user-information > *");
+
+        Assert.Equal(3, rows.Count);
+        Assert.All(rows, row => Assert.Contains("lyra-stack--align-center", row.ClassName, StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData(Permission.Admin, LyraTone.Danger)]
+    [InlineData(Permission.Write, LyraTone.Warning)]
+    [InlineData(Permission.Read, LyraTone.Accent)]
+    public void GetPermissionBadgeStyle_ReturnsExpected(Permission permission, LyraTone expected)
     {
         var method = typeof(UserEdit).GetMethod("GetPermissionBadgeStyle", BindingFlags.NonPublic | BindingFlags.Static)!;
-        var result = (OmniTone)method.Invoke(null, [permission])!;
+        var result = (LyraTone)method.Invoke(null, [permission])!;
         Assert.Equal(expected, result);
     }
 
@@ -197,6 +328,6 @@ public class UserEditDeepTests : BunitContext
 
         // R1-52: the green outline of a valid modified field must not frame the switch (a button).
         var css = File.ReadAllText(Path.Combine(RepositoryScan.Root, "src", "Aetheus.Front", "wwwroot", "css", "app.css"));
-        Assert.Contains(".valid.modified:not([type=checkbox]):not(.omni-switch)", css, StringComparison.Ordinal);
+        Assert.Contains(".valid.modified:not([type=checkbox]):not(.lyra-switch)", css, StringComparison.Ordinal);
     }
 }

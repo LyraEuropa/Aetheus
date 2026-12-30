@@ -12,8 +12,8 @@ namespace Aetheus.Front.Tests.Shared;
 
 /// <summary>
 /// O-12: every grid keeps the user's sorts, filters and layout on the server, per user (R1-66), through the
-/// real chain: OE's <c>PersistGridState</c> (the option FrontHostSetup turns on, FrontHostSetupTests), the
-/// key OE derives from the route and the grid's id, <see cref="ApiPreferenceStore"/> and the per-user API,
+/// real chain: LE's <c>PersistGridState</c> (the option FrontHostSetup turns on, FrontHostSetupTests), the
+/// key LE derives from the route and the grid's id, <see cref="ApiPreferenceStore"/> and the per-user API,
 /// played by <see cref="PerUserPreferenceServer"/>, which refuses a key outside the backend's alphabet.
 /// </summary>
 public sealed class AetheusDataGridStatePersistenceTests : BunitContext
@@ -21,7 +21,7 @@ public sealed class AetheusDataGridStatePersistenceTests : BunitContext
     private const int AliceId = 11;
     private const int BobId = 22;
 
-    // OE's key "omni.grid.route:/servers/*#id:main", as the API stores it (PreferenceKeyCodec).
+    // LE's key "omni.grid.route:/servers/*#id:main", as the API stores it (PreferenceKeyCodec).
     private const string StoredKey = "omni.grid.route:_sservers_s_a_hid:main";
 
     private readonly AuthStateProvider _auth;
@@ -35,7 +35,7 @@ public sealed class AetheusDataGridStatePersistenceTests : BunitContext
         Services.AddSingleton(_auth);
         _server = new PerUserPreferenceServer(() => _auth.UserId, handler);
         Services.AddSingleton(new ApiClient(new HttpClient(_server) { BaseAddress = new Uri("http://test/") }));
-        Services.AddOmniEuropePreferences<ApiPreferenceStore>(options =>
+        Services.AddLyraEuropaPreferences<ApiPreferenceStore>(options =>
         {
             options.SyncInterval = Timeout.InfiniteTimeSpan;
             options.PersistGridState = true;
@@ -50,9 +50,9 @@ public sealed class AetheusDataGridStatePersistenceTests : BunitContext
     {
         foreach (var property in new[] { nameof(Row.Name), nameof(Row.Amount) })
         {
-            builder.OpenComponent<OmniDataGridColumn<Row>>(0);
-            builder.AddAttribute(1, nameof(OmniDataGridColumn<Row>.Property), property);
-            builder.AddAttribute(2, nameof(OmniDataGridColumn<Row>.Title), property);
+            builder.OpenComponent<LyraDataGridColumn<Row>>(0);
+            builder.AddAttribute(1, nameof(LyraDataGridColumn<Row>.Property), property);
+            builder.AddAttribute(2, nameof(LyraDataGridColumn<Row>.Title), property);
             builder.CloseComponent();
         }
     };
@@ -81,7 +81,7 @@ public sealed class AetheusDataGridStatePersistenceTests : BunitContext
     }
 
     private static string[] Names(IRenderedComponent<AetheusDataGrid<Row>> grid) =>
-        [.. grid.FindAll("tbody tr[data-omni-row-index] td[data-omni-col='Name']").Select(cell => cell.TextContent.Trim())];
+        [.. grid.FindAll("tbody tr[data-lyra-row-index] td[data-lyra-col='Name']").Select(cell => cell.TextContent.Trim())];
 
     [Fact]
     public async Task SortingAGrid_SavesItsState_OnTheServer_ForTheSignedInUserOnly()
@@ -91,12 +91,12 @@ public sealed class AetheusDataGridStatePersistenceTests : BunitContext
         grid.WaitForAssertion(() => Assert.Equal(["alpha", "beta", "gamma"], Names(grid)));
         // The column chooser is hidden by default on every grid (user decisions 2026-11-28 and 2026-12-16): no separate
         // header bar above the column headers; the sort is saved all the same.
-        var omni = grid.FindComponent<OmniDataGrid<Row>>().Instance;
+        var omni = grid.FindComponent<LyraDataGrid<Row>>().Instance;
         Assert.False(omni.AllowColumnFreeze);
         Assert.False(omni.ShowResetLayout);
-        Assert.DoesNotContain(grid.FindComponents<OmniPopover>(), p => p.Instance.Class == "omni-data-grid__chooser");
+        Assert.DoesNotContain(grid.FindComponents<LyraPopover>(), p => p.Instance.Class == "lyra-data-grid__chooser");
 
-        await grid.InvokeAsync(() => grid.Find("thead th[data-omni-col='Amount'] .omni-data-grid__sort").Click());
+        await grid.InvokeAsync(() => grid.Find("thead th[data-lyra-col='Amount'] .lyra-data-grid__sort").Click());
 
         grid.WaitForAssertion(() => Assert.NotNull(_server.Value(AliceId, StoredKey)), BunitTestHelper.AsyncRenderWait);
         using var state = JsonDocument.Parse(_server.Value(AliceId, StoredKey)!);

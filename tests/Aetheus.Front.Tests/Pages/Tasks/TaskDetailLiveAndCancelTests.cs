@@ -21,7 +21,7 @@ public sealed class TaskDetailLiveAndCancelTests : BunitContext
     {
         _handler = BunitTestHelper.RegisterServices(this, isAdmin: true);
         BunitTestHelper.UseImmediateDialogs(this);
-        _dialog = (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+        _dialog = (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
         _handler.SetJsonResponse($"api/logs/task/{TaskId}", new List<TaskLogDto>());
     }
 
@@ -44,7 +44,7 @@ public sealed class TaskDetailLiveAndCancelTests : BunitContext
     }
 
     private static string StatusBadge(IRenderedComponent<TaskDetail> cut) =>
-        cut.FindAll(".omni-badge")[0].TextContent.Trim();
+        cut.FindAll(".lyra-badge")[0].TextContent.Trim();
 
     private int CancelPosts => _handler.Requests.Count(request =>
         request.Method == "POST" && request.Url.EndsWith($"api/tasks/{TaskId}/cancel", StringComparison.Ordinal));

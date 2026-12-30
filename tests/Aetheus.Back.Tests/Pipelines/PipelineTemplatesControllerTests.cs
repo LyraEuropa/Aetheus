@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: EUPL-1.2
 using Aetheus.Back.Components.Pipelines;
+using Aetheus.Back.Exceptions;
 using Aetheus.Back.Services;
 using Microsoft.AspNetCore.Mvc;
 using NSubstitute;
@@ -27,9 +28,10 @@ public class PipelineTemplatesControllerTests
                 Aetheus.Shared.Components.Auth.Permission.Read,
                 Arg.Any<CancellationToken>())
             .Returns((List<int>?)null);
-        _authz.GetOrganizationIdsWithPermissionAsync(
-                Arg.Any<System.Security.Claims.ClaimsPrincipal>(), Aetheus.Shared.Components.Auth.ResourceType.PipelineTemplate, Aetheus.Shared.Components.Auth.Permission.Write, Arg.Any<CancellationToken>())
-            .Returns([1]);
+        _authz.ResolveCreationOrganizationAsync(Arg.Any<System.Security.Claims.ClaimsPrincipal>(), Aetheus.Shared.Components.Auth.ResourceType.PipelineTemplate, Arg.Any<CancellationToken>())
+            .Returns(1);
+        _authz.CanCreateInOrganizationAsync(Arg.Any<System.Security.Claims.ClaimsPrincipal>(), Aetheus.Shared.Components.Auth.ResourceType.PipelineTemplate, 1, Arg.Any<CancellationToken>())
+            .Returns(true);
         _sut = new PipelineTemplatesController(_templateService, _authz);
         _sut.ControllerContext = new ControllerContext
         {
@@ -335,11 +337,27 @@ public class PipelineTemplatesControllerTests
     }
 
     [Fact]
-    public async Task ImportTemplate_ForAUserWithoutOrganization_IsForbidden()
+    public async Task ImportTemplate_WithSeveralOrganizationsAndNoneNamed_AsksForIt()
     {
-        _authz.GetOrganizationIdsWithPermissionAsync(Arg.Any<System.Security.Claims.ClaimsPrincipal>(), Aetheus.Shared.Components.Auth.ResourceType.PipelineTemplate, Aetheus.Shared.Components.Auth.Permission.Write, Arg.Any<CancellationToken>())
-            .Returns([]);
+        _authz.ResolveCreationOrganizationAsync(Arg.Any<System.Security.Claims.ClaimsPrincipal>(), Aetheus.Shared.Components.Auth.ResourceType.PipelineTemplate, Arg.Any<CancellationToken>())
+            .Returns((int?)null);
 
-        Assert.IsType<ForbidResult>((await _sut.ImportTemplate(YamlFile("name: ci"), TestContext.Current.CancellationToken)).Result);
+        var refused = await Assert.ThrowsAsync<BadRequestException>(() =>
+            _sut.ImportTemplate(YamlFile("name: ci"), TestContext.Current.CancellationToken));
+
+        Assert.Equal(OrganizationErrorCodes.OrganizationRequired, refused.Code);
+    }
+
+    /// <summary>The organization named gives the caller no right to create a template: refused before the file is read.</summary>
+    [Fact]
+    public async Task ImportTemplate_IntoAnOrganizationWithoutTheRight_IsForbidden()
+    {
+        _authz.CanCreateInOrganizationAsync(Arg.Any<System.Security.Claims.ClaimsPrincipal>(), Aetheus.Shared.Components.Auth.ResourceType.PipelineTemplate, 2, Arg.Any<CancellationToken>())
+            .Returns(false);
+
+        var response = await _sut.ImportTemplate(YamlFile("name: ci"), TestContext.Current.CancellationToken, 2);
+
+        Assert.IsType<ForbidResult>(response.Result);
+        await _templateService.DidNotReceiveWithAnyArgs().ImportTemplateAsync(default!, TestContext.Current.CancellationToken, default);
     }
 }

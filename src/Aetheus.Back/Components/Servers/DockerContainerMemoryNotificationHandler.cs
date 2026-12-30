@@ -46,10 +46,29 @@ public sealed class DockerContainerMemoryNotificationHandler(
             TriggeredAt = domainEvent.DetectedAt
         };
         var subject = withoutLimit
-            ? $"{domainEvent.ContainerCount} container(s) run without a memory limit on server {domainEvent.ServerName}"
+            ? DescribeWithoutLimit(domainEvent)
             : $"Container {domainEvent.ContainerName} needs a larger memory limit on server {domainEvent.ServerName}";
         await userNotifications.RecordAdministratorEventAsync(
             OomKillNotificationHandler.EventType, subject, JsonSerializer.Serialize(payload), ct).ConfigureAwait(false);
         await notifications.SendEventAsync(OomKillNotificationHandler.EventType, payload, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>The most containers the subject of the grouped "without a limit" notification names; the others are counted.</summary>
+    internal const int NamedInSubject = 5;
+
+    /// <summary>The subject of the grouped notification: the count, then the first <see cref="NamedInSubject"/> container
+    /// names (the event carries them sorted and comma separated), then "and N more" for the rest.</summary>
+    internal static string DescribeWithoutLimit(DockerContainerMemoryAlertEvent domainEvent)
+    {
+        var names = domainEvent.ContainerName
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Take(NamedInSubject)
+            .ToList();
+        var subject = $"{domainEvent.ContainerCount} container(s) run without a memory limit on server {domainEvent.ServerName}";
+        if (names.Count == 0) return subject;
+        var more = domainEvent.ContainerCount - names.Count;
+        return more > 0
+            ? $"{subject}: {string.Join(", ", names)} and {more} more"
+            : $"{subject}: {string.Join(", ", names)}";
     }
 }

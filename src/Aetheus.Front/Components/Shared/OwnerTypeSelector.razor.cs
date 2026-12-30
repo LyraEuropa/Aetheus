@@ -1,11 +1,18 @@
 // SPDX-License-Identifier: EUPL-1.2
 
-using OmniEurope.Blazor.Components;
+using LyraEuropa.Blazor.Components;
 
 namespace Aetheus.Front.Components.Shared;
 
+/// <summary>
+/// Who owns a vault, a variable library or a pipeline: a project, one of its environments, one of its servers, or nobody
+/// (the whole platform). Nobody is offered only to a site Admin with every organization chosen, and to keep a resource
+/// that has no owner already (ORG25-2); the form asks <see cref="Validate"/> before it saves.
+/// </summary>
 public partial class OwnerTypeSelector
 {
+    [Inject] private ActiveOrganizationService Orgs { get; set; } = default!;
+
     [Parameter] public int? ProjectId { get; set; }
     [Parameter] public EventCallback<int?> ProjectIdChanged { get; set; }
 
@@ -18,7 +25,13 @@ public partial class OwnerTypeSelector
     /// <summary>Pre-loaded project list passed by the parent form.</summary>
     [Parameter, EditorRequired] public List<ProjectDto> Projects { get; set; } = [];
 
+    /// <summary>Whether the resource being edited has no owner as saved; null for a new one.</summary>
+    [Parameter] public bool? SavedOwnerless { get; set; }
+
+    private bool MayBeOwnerless => Orgs.CanCreateForPlatform || SavedOwnerless is true;
+
     private OwnerKind _kind = OwnerKind.Global;
+    private bool _showMissing;
     private readonly string _radioGroupName = $"owner-kind-{Guid.NewGuid():N}";
     private bool _userChoseKind;
     private int? _selectedProjectId;
@@ -29,16 +42,16 @@ public partial class OwnerTypeSelector
     private int? _environmentsLoadedFor;
     private int? _projectServersLoadedFor;
 
-    private IReadOnlyList<OmniOption<int?>> ProjectOptions =>
-        Projects.Select(project => new OmniOption<int?>(project.Id,
+    private IReadOnlyList<LyraOption<int?>> ProjectOptions =>
+        Projects.Select(project => new LyraOption<int?>(project.Id,
             project.Name ?? throw new InvalidOperationException("Project has no name"))).ToArray();
 
-    private IReadOnlyList<OmniOption<int?>> EnvironmentOptions =>
-        _environments.Select(environment => new OmniOption<int?>(environment.Id,
+    private IReadOnlyList<LyraOption<int?>> EnvironmentOptions =>
+        _environments.Select(environment => new LyraOption<int?>(environment.Id,
             environment.Name ?? throw new InvalidOperationException("Environment has no name"))).ToArray();
 
-    private IReadOnlyList<OmniOption<int?>> ServerOptions =>
-        _projectServers.Select(server => new OmniOption<int?>(server.Id, ServerOptionText(server))).ToArray();
+    private IReadOnlyList<LyraOption<int?>> ServerOptions =>
+        _projectServers.Select(server => new LyraOption<int?>(server.Id, ServerOptionText(server))).ToArray();
 
     private static string ServerOptionText(ProjectServerDto server) =>
         !string.IsNullOrWhiteSpace(server.ServerName) ? server.ServerName
@@ -79,8 +92,16 @@ public partial class OwnerTypeSelector
         }
         else
         {
-            _kind = OwnerKind.Global;
+            _kind = MayBeOwnerless ? OwnerKind.Global : OwnerKind.Project;
         }
+    }
+
+    /// <summary>True when the resource has the owner its kind calls for; otherwise the missing choice says so.</summary>
+    public bool Validate()
+    {
+        _showMissing = _kind != OwnerKind.Global && ProjectId is null && EnvironmentId is null && ProjectServerId is null;
+        StateHasChanged();
+        return !_showMissing;
     }
 
     // Not gated on firstRender: the owner the mode was inferred from can arrive after it, and its

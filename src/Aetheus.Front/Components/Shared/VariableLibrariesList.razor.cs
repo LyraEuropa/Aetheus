@@ -256,10 +256,7 @@ public partial class VariableLibrariesList : IAsyncDisposable
         _lifetime.Dispose();
         if (_hubConnection is not null)
         {
-            try { await _hubConnection.InvokeAsync("LeaveEntityUpdates", ResourceType.Pipeline); }
-            catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException or TaskCanceledException
-                or Microsoft.AspNetCore.SignalR.HubException)
-            { Logger.LogRealtimeUnavailable(ex, "VariableLibrariesList.DisposeAsync"); /* Leaving a group is best-effort when the transport is already unavailable. */ }
+            await _hubConnection.LeaveBestEffortAsync("LeaveEntityUpdates", ResourceType.Pipeline);
             await _hubConnection.LeaveEntityUpdatesAndDisposeAsync(ResourceType.VariableLibrary);
             _hubConnection = null;
         }

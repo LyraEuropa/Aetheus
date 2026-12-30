@@ -41,6 +41,7 @@ public partial class AiContextFilePicker
         {
             _repos = (await Api.Git.GetGitReposAsync(ProjectId))
                 .Where(repo => !repo.IsAdditionalSource && !repo.IsEmpty)
+                .OrderByDescending(repo => repo.IsChosenSource)
                 .ToList();
             if (_repos.Count > 0)
             {

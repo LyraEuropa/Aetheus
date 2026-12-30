@@ -84,11 +84,13 @@ function Get-VpsBenchLimits([int]$Cpus, [int]$MemoryGb) {
     }
 }
 
-function Remove-VpsBenchContainers([string]$RunId) {
-    # By label (Testcontainers' own containers) and by name: only this run's, never a pattern of other projects.
+function Remove-VpsBenchContainers([string]$RunId, [string]$TestsContainerId) {
+    # By label (Testcontainers' own containers), by id and by name: only this run's, never a pattern of other projects.
     $labelled = @(& docker ps -a -q --filter "label=aetheus.testcontainers.run=$benchPrefix-$RunId" 2>$null)
     if ($labelled.Count -gt 0) { & docker rm -f @labelled 2>&1 | Out-Null }
-    $named = @(& docker ps -a --format '{{.Names}}' 2>$null | Where-Object { $_ -ceq "$benchPrefix-tests-$RunId" -or $_ -ceq "$benchPrefix-e2e-$RunId" -or $_ -ceq "$benchPrefix-publish-$RunId" -or $_ -ceq "$benchPrefix-cli-$RunId" })
+    # The level 1 runner by its id (empty when this run created none): its stable name may be another run's by now.
+    if ($TestsContainerId) { & docker rm -f $TestsContainerId 2>&1 | Out-Null }
+    $named = @(& docker ps -a --format '{{.Names}}' 2>$null | Where-Object { $_ -ceq "$benchPrefix-e2e-$RunId" -or $_ -ceq "$benchPrefix-publish-$RunId" -or $_ -ceq "$benchPrefix-cli-$RunId" })
     foreach ($name in $named) { & docker rm -f $name 2>&1 | Out-Null }
 }
 
@@ -108,16 +110,19 @@ function Write-VpsBenchTrxSummary([string]$Trx) {
 }
 
 function Invoke-VpsBenchIntegration([hashtable]$Limits, [string]$Filter, [switch]$KeepCache) {
-    $runId = (Get-Date -Format "MMddHHmmss")
+    # With the process id: two launchers started in the same second must not share a label or a container name.
+    $runId = "$(Get-Date -Format "MMddHHmmss")-$PID"
     $image = Get-VpsBenchSdkImage
     if (-not $image) { throw "The SDK image was not found in deploy\docker\Dockerfile.back (the build-source stage)." }
-    $container = "$benchPrefix-tests-$runId"
+    # The runner mounts the Docker socket, so it keeps a stable name (host-access-container.ps1).
+    $containerBase = "$benchPrefix-tests-$(Get-RepositoryContainerId $root)"
+    $container = $null
     $outDir = Join-Path $benchResultsRoot "level1-$runId"
     New-Item -ItemType Directory -Path $outDir -Force | Out-Null
     $runnerMb = $Limits.MemoryGb * 1024 - $Limits.DatabaseMb
     $startedAt = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
-    Write-Host "  Level 1: integration suite in $container ($($Limits.Cpus) CPUs on cpuset $($Limits.CpuSet), $runnerMb MB), PostgreSQL limited to $($Limits.DatabaseMb) MB." -ForegroundColor Cyan
-    $createArgs = @("create", "--name", $container,
+    Write-Host "  Level 1: integration suite in $containerBase ($($Limits.Cpus) CPUs on cpuset $($Limits.CpuSet), $runnerMb MB), PostgreSQL limited to $($Limits.DatabaseMb) MB." -ForegroundColor Cyan
+    $createArgs = @(
         "--cpus", "$($Limits.Cpus)", "--cpuset-cpus", $Limits.CpuSet, "--memory", "${runnerMb}m", "--memory-swap", "${runnerMb}m",
         "--mount", "type=bind,src=$root,dst=/src,readonly",
         "-v", "/var/run/docker.sock:/var/run/docker.sock",
@@ -132,8 +137,9 @@ function Invoke-VpsBenchIntegration([hashtable]$Limits, [string]$Filter, [switch
     $exit = 1
     $watch = [System.Diagnostics.Stopwatch]::StartNew()
     try {
-        & docker @createArgs | Out-Null
-        if ($LASTEXITCODE -ne 0) { throw "docker create of $container failed (exit $LASTEXITCODE; is $image pullable?)." }
+        $created = Use-HostAccessContainerName $containerBase { param($containerName) & docker create --name $containerName @createArgs }
+        if ($created.ExitCode -ne 0) { throw "docker create of $containerBase failed (exit $($created.ExitCode); is $image pullable?): $($created.Lines -join ' ')" }
+        $container = $created.Id
         $scriptFile = Join-Path $env:TEMP "aetheus-bench-run-$(Get-Random).sh"
         [System.IO.File]::WriteAllText($scriptFile, $benchIntegrationScript)
         & docker cp $scriptFile "${container}:/tmp/aetheus-bench-run.sh" | Out-Null
@@ -153,7 +159,7 @@ function Invoke-VpsBenchIntegration([hashtable]$Limits, [string]$Filter, [switch
             ForEach-Object { Write-Host "  $_" -ForegroundColor DarkGray }
         & docker cp "${container}:${benchResultsInContainer}/." $outDir 2>&1 | Out-Null
     } finally {
-        Remove-VpsBenchContainers $runId
+        Remove-VpsBenchContainers $runId $container
         if (-not $KeepCache) { & docker volume rm $benchNuGetVolume 2>&1 | Out-Null }
     }
     $summary = Write-VpsBenchTrxSummary (Join-Path $outDir "integration.trx")

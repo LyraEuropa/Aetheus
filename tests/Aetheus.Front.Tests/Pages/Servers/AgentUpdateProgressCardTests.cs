@@ -63,17 +63,17 @@ public class AgentUpdateProgressCardTests
     // === PhaseBadge (private static) ===
 
     [Theory]
-    [InlineData(AgentUpdatePhase.Done, OmniTone.Success)]
-    [InlineData(AgentUpdatePhase.Failed, OmniTone.Danger)]
-    [InlineData(AgentUpdatePhase.AgentOffline, OmniTone.Warning)]
-    [InlineData(AgentUpdatePhase.Queued, OmniTone.Accent)]
-    [InlineData(AgentUpdatePhase.Downloading, OmniTone.Accent)]
-    [InlineData(AgentUpdatePhase.PickedUp, OmniTone.Accent)]
-    [InlineData(AgentUpdatePhase.LaunchingUpdater, OmniTone.Accent)]
-    public void PhaseBadge_ReturnsExpected(AgentUpdatePhase phase, OmniTone expected)
+    [InlineData(AgentUpdatePhase.Done, LyraTone.Success)]
+    [InlineData(AgentUpdatePhase.Failed, LyraTone.Danger)]
+    [InlineData(AgentUpdatePhase.AgentOffline, LyraTone.Warning)]
+    [InlineData(AgentUpdatePhase.Queued, LyraTone.Accent)]
+    [InlineData(AgentUpdatePhase.Downloading, LyraTone.Accent)]
+    [InlineData(AgentUpdatePhase.PickedUp, LyraTone.Accent)]
+    [InlineData(AgentUpdatePhase.LaunchingUpdater, LyraTone.Accent)]
+    public void PhaseBadge_ReturnsExpected(AgentUpdatePhase phase, LyraTone expected)
     {
         var method = CardType.GetMethod("PhaseBadge", PrivStatic)!;
-        var result = (OmniTone)method.Invoke(null, [phase])!;
+        var result = (LyraTone)method.Invoke(null, [phase])!;
         Assert.Equal(expected, result);
     }
 
@@ -81,8 +81,8 @@ public class AgentUpdateProgressCardTests
     public void PhaseBadge_Null_ReturnsInfo()
     {
         var method = CardType.GetMethod("PhaseBadge", PrivStatic)!;
-        var result = (OmniTone)method.Invoke(null, [null])!;
-        Assert.Equal(OmniTone.Accent, result);
+        var result = (LyraTone)method.Invoke(null, [null])!;
+        Assert.Equal(LyraTone.Accent, result);
     }
 
     // === PhaseLabel (private instance - uses localizer so test the key mapping) ===
@@ -173,7 +173,7 @@ public class AgentUpdateProgressCardTests
         var localizer = new BunitTestHelper.StubLocalizer();
         CardType.GetProperty("L", Priv)!.SetValue(instance, localizer);
         CardType.GetProperty("Toast", Priv)!.SetValue(instance,
-            new Aetheus.Front.Components.Shared.NotifyHelper(new OmniEurope.Blazor.Components.OmniOverlayService(new Microsoft.Extensions.Time.Testing.FakeTimeProvider()), localizer));
+            new Aetheus.Front.Components.Shared.NotifyHelper(new LyraEuropa.Blazor.Components.LyraOverlayService(new Microsoft.Extensions.Time.Testing.FakeTimeProvider()), localizer));
         instance.Clock = new Microsoft.Extensions.Time.Testing.FakeTimeProvider();
         return instance;
     }

@@ -4,7 +4,7 @@ using System.Text.RegularExpressions;
 namespace Aetheus.Front.Tests.Architecture;
 
 /// <summary>ValidationResult messages use localized text, attribute-message keys exist in both
-/// resources and OE validators receive the form localizer.</summary>
+/// resources and LE validators receive the form localizer.</summary>
 public sealed class ValidationMessageLocalizationAuditTests
 {
     private static readonly Regex ValidationResultCall = new(@"\bnew\s+ValidationResult\s*\(", RegexOptions.CultureInvariant);
@@ -15,7 +15,7 @@ public sealed class ValidationMessageLocalizationAuditTests
 
     private static readonly Regex ResourceKey = new(@"<data name=""(?<key>[^""]+)""", RegexOptions.CultureInvariant);
 
-    private static readonly Regex AnnotationsValidatorTag = new(@"<(?<name>Omni)?DataAnnotationsValidator\b(?<attributes>[^>]*)>", RegexOptions.CultureInvariant);
+    private static readonly Regex AnnotationsValidatorTag = new(@"<(?<name>Lyra)?DataAnnotationsValidator\b(?<attributes>[^>]*)>", RegexOptions.CultureInvariant);
 
     private static string FrontRoot => Path.Combine(RepositoryScan.Root, "src", "Aetheus.Front");
 
@@ -85,7 +85,7 @@ public sealed class ValidationMessageLocalizationAuditTests
     }
 
     [Fact]
-    public void EveryAnnotationsValidator_IsTheOmniOne_WithTheFormsLocalizer()
+    public void EveryAnnotationsValidator_IsTheLyraOne_WithTheFormsLocalizer()
     {
         var validators = 0;
         var violations = new List<string>();
@@ -102,7 +102,7 @@ public sealed class ValidationMessageLocalizationAuditTests
 
         Assert.True(validators >= 20, $"Only {validators} annotations validators were found in the front: the scan is broken.");
         Assert.True(violations.Count == 0,
-            "Without the localizer, OE shows an ErrorMessage key as it is: use <OmniDataAnnotationsValidator Localizer=\"@L\" />:"
+            "Without the localizer, LE shows an ErrorMessage key as it is: use <LyraDataAnnotationsValidator Localizer=\"@L\" />:"
             + Environment.NewLine + string.Join(Environment.NewLine, violations));
     }
 

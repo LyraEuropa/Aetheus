@@ -4,9 +4,9 @@
 
 @if (State.Subscribed is { } subscribed)
 {
-    <OmniMenuItem OnClick="State.ToggleAsync" Disabled="@State.Busy"
+    <LyraMenuItem OnClick="State.ToggleAsync" Disabled="@State.Busy"
                           title="@(subscribed ? L["NotificationUnsubscribeHint"] : L["NotificationSubscribeHint"])">
-        <Icon><OmniIcon Name="@(subscribed ? OmniIconName.BellSlash : OmniIconName.Bell)" /></Icon>
+        <Icon><LyraIcon Name="@(subscribed ? LyraIconName.BellSlash : LyraIconName.Bell)" /></Icon>
         <ChildContent>@(subscribed ? L["Unsubscribe"] : L["Subscribe"])</ChildContent>
-    </OmniMenuItem>
+    </LyraMenuItem>
 }

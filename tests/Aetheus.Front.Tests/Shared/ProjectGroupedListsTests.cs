@@ -148,8 +148,8 @@ public class ProjectGroupedListsTests : BunitContext
 
         var cut = Render<ReleasesList>();
 
-        cut.WaitForAssertion(() => Assert.Equal(2, cut.FindAll("tr.omni-data-grid__group").Count));
-        var headers = cut.FindAll("tr.omni-data-grid__group").Select(row => row.TextContent.Trim()).ToList();
+        cut.WaitForAssertion(() => Assert.Equal(2, cut.FindAll("tr.lyra-data-grid__group").Count));
+        var headers = cut.FindAll("tr.lyra-data-grid__group").Select(row => row.TextContent.Trim()).ToList();
         Assert.Contains(headers, text => text.Contains("Alpha (2)", StringComparison.Ordinal));
         Assert.Contains(headers, text => text.Contains("Beta (1)", StringComparison.Ordinal));
         AssertAskedGrouped("api/releases?");
@@ -186,14 +186,14 @@ public class ProjectGroupedListsTests : BunitContext
         cut.WaitForAssertion(() =>
         {
             Assert.Contains(lastRow, cut.Markup, StringComparison.Ordinal);
-            Assert.Equal(3, cut.FindAll("tr.omni-data-grid__group").Count);
+            Assert.Equal(3, cut.FindAll("tr.lyra-data-grid__group").Count);
         });
-        var headers = cut.FindAll("tr.omni-data-grid__group").Select(row => row.TextContent.Trim()).ToList();
+        var headers = cut.FindAll("tr.lyra-data-grid__group").Select(row => row.TextContent.Trim()).ToList();
         Assert.Contains($"{NoProject} (1)", headers[0], StringComparison.Ordinal);
         Assert.Contains("Alpha (2)", headers[1], StringComparison.Ordinal);
         Assert.Contains("Beta (1)", headers[2], StringComparison.Ordinal);
         // The band of the active groups lets the reader take the grouping off.
-        Assert.NotEmpty(cut.FindAll(".omni-data-grid__group-chip"));
+        Assert.NotEmpty(cut.FindAll(".lyra-data-grid__group-chip"));
     }
 
     /// <summary>The group name of the rows without project, as the test host translates it.</summary>
@@ -208,7 +208,7 @@ public class ProjectGroupedListsTests : BunitContext
         where TComponent : Microsoft.AspNetCore.Components.IComponent
     {
         cut.WaitForAssertion(() => Assert.Contains(row, cut.Markup, StringComparison.Ordinal));
-        Assert.Empty(cut.FindAll("tr.omni-data-grid__group"));
+        Assert.Empty(cut.FindAll("tr.lyra-data-grid__group"));
         Assert.DoesNotContain(_handler.RequestsSnapshot(), request =>
             request.Url.Contains(listUrl, StringComparison.Ordinal) && request.Url.Contains("groupBy=", StringComparison.Ordinal));
     }

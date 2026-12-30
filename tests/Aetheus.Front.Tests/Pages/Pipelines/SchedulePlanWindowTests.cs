@@ -49,7 +49,7 @@ public sealed class SchedulePlanWindowTests
     }
 
     [Fact]
-    public void TheVisibleSpans_AreTheOnesOmniSchedulerLoads()
+    public void TheVisibleSpans_AreTheOnesLyraSchedulerLoads()
     {
         var day = new DateOnly(2026, 11, 4);
 

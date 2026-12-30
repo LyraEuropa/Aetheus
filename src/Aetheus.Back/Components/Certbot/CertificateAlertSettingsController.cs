@@ -5,6 +5,7 @@ namespace Aetheus.Back.Components.Certbot;
 [ApiController]
 [Route("api/settings/certificate-alerts")]
 [Authorize(Roles = "Admin")]
+[NotOrganizationScoped("The platform's own settings, one set for every organization.")]
 public class CertificateAlertSettingsController(ICertificateExpiryAlertService service) : ControllerBase
 {
     [HttpGet]

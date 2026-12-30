@@ -24,7 +24,7 @@ public sealed class UserEditOrganizationRowChangesTests : BunitContext
     {
         _handler = BunitTestHelper.RegisterServices(this, isAdmin: true);
         BunitTestHelper.UseImmediateDialogs(this);
-        _dialog = (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+        _dialog = (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
         _handler.SetPaginatedJsonResponse("api/roles", new[] { new RoleDto { Id = 1, Name = "Viewer" } });
         _handler.SetJsonResponse("api/users/1", new UserDto { Id = 1, Username = "testuser", Email = "test@example.com", IsActive = true, Roles = ["Viewer"] });
         _handler.SetJsonResponse("api/users/1/effective-permissions", new UserPermissionSummaryDto());
@@ -62,11 +62,11 @@ public sealed class UserEditOrganizationRowChangesTests : BunitContext
         return cut;
     }
 
-    private static IRenderedComponent<OmniDropDown<int?>> OrganizationPicker(IRenderedComponent<UserEdit> cut) =>
-        cut.FindComponents<OmniDropDown<int?>>().Single(dropdown => dropdown.Instance.Id == "oe-formfield-pages-users-useredit-1");
+    private static IRenderedComponent<LyraDropDown<int?>> OrganizationPicker(IRenderedComponent<UserEdit> cut) =>
+        cut.FindComponents<LyraDropDown<int?>>().Single(dropdown => dropdown.Instance.Id == "oe-formfield-pages-users-useredit-1");
 
-    private static IRenderedComponent<OmniDropDown<OrganizationRole>> RoleOfRow(IRenderedComponent<UserEdit> cut, int rowIndex) =>
-        cut.FindComponents<OmniDropDown<OrganizationRole>>()
+    private static IRenderedComponent<LyraDropDown<OrganizationRole>> RoleOfRow(IRenderedComponent<UserEdit> cut, int rowIndex) =>
+        cut.FindComponents<LyraDropDown<OrganizationRole>>()
             .Where(dropdown => dropdown.Instance.Id != "oe-formfield-pages-users-useredit-2").ElementAt(rowIndex);
 
     private async Task AddAsync(IRenderedComponent<UserEdit> cut, int organizationId)
@@ -85,8 +85,8 @@ public sealed class UserEditOrganizationRowChangesTests : BunitContext
     // never an error toast reported as a client error.
     private void AssertRefused(string detail)
     {
-        Assert.Contains(Services.Toasts(), toast => toast.Severity == OmniSeverity.Warning && toast.Summary == "SaveRefused" && toast.Detail == detail);
-        Assert.DoesNotContain(Services.Toasts(), toast => toast.Severity == OmniSeverity.Danger);
+        Assert.Contains(Services.Toasts(), toast => toast.Severity == LyraSeverity.Warning && toast.Summary == "SaveRefused" && toast.Detail == detail);
+        Assert.DoesNotContain(Services.Toasts(), toast => toast.Severity == LyraSeverity.Danger);
     }
 
     private bool RowHolds(IRenderedComponent<UserEdit> cut, string organization) =>

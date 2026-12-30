@@ -9,7 +9,7 @@ namespace Aetheus.Front.Tests.Shared;
 
 /// <summary>
 /// Behavioural tests for DialogCloseButton.razor.cs: clicking the button invokes
-/// OmniDialogService.Close (captured by a spy), and the optional Text parameter overrides the
+/// LyraDialogService.Close (captured by a spy), and the optional Text parameter overrides the
 /// default "Close" label.
 /// </summary>
 public class DialogCloseButtonTests : BunitContext
@@ -17,12 +17,12 @@ public class DialogCloseButtonTests : BunitContext
     public DialogCloseButtonTests()
     {
         BunitTestHelper.RegisterServices(this);
-        Services.AddSingleton<OmniDialogService>(sp => new SpyDialogService(
+        Services.AddSingleton<LyraDialogService>(sp => new SpyDialogService(
             sp.GetRequiredService<NavigationManager>(),
             sp.GetRequiredService<IJSRuntime>()));
     }
 
-    private SpyDialogService Spy() => (SpyDialogService)Services.GetRequiredService<OmniDialogService>();
+    private SpyDialogService Spy() => (SpyDialogService)Services.GetRequiredService<LyraDialogService>();
 
     [Fact]
     public void Click_InvokesDialogClose()

@@ -142,16 +142,7 @@ internal sealed class OomKillMonitor(
         var kills = DescribeKills(report, newKills, containers);
         var message = BuildMessage(server.Name, report, newKills, victims, kills);
         logger.LogWarning("OOM kill on server {ServerId}: {Message}", server.Id, message);
-        await alertHub.Clients.Group(HubGroups.Alerts).SendAsync("AlertTriggered", new AlertTriggeredDto
-        {
-            RuleName = "OOM",
-            ServerId = server.Id,
-            ServerName = server.Name,
-            Metric = "OomKill",
-            Severity = "Critical",
-            Message = message,
-            TriggeredAt = now
-        }, ct).ConfigureAwait(false);
+        await alertHub.SendServerAlertAsync(server, "OOM", "OomKill", "Critical", message, now, ct).ConfigureAwait(false);
         // Awaited, observer semantics: a handler failure is logged by the dispatcher and the heartbeat
         // goes on (same contract as the sudoers drift alert).
         if (domainEvents is not null)

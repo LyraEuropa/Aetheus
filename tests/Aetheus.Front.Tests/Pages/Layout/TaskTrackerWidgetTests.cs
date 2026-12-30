@@ -2,9 +2,9 @@
 using System.Reflection;
 using Aetheus.Front.Layout;
 using Bunit;
+using LyraEuropa.Blazor.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
-using OmniEurope.Blazor.Components;
 
 namespace Aetheus.Front.Tests.Pages;
 
@@ -51,14 +51,14 @@ public class TaskTrackerWidgetTests : BunitContext
     }
 
     [Theory]
-    [InlineData(TaskExecutionStatus.Running, OmniIconName.Play)]
-    [InlineData(TaskExecutionStatus.Assigned, OmniIconName.Timer)]
-    [InlineData(TaskExecutionStatus.Pending, OmniIconName.Hourglass)]
-    [InlineData(TaskExecutionStatus.Success, OmniIconName.CheckCircle)]
-    public void StatusIcon_ReturnsExpected(TaskExecutionStatus status, OmniIconName expected)
+    [InlineData(TaskExecutionStatus.Running, LyraIconName.Play)]
+    [InlineData(TaskExecutionStatus.Assigned, LyraIconName.Timer)]
+    [InlineData(TaskExecutionStatus.Pending, LyraIconName.Hourglass)]
+    [InlineData(TaskExecutionStatus.Success, LyraIconName.CheckCircle)]
+    public void StatusIcon_ReturnsExpected(TaskExecutionStatus status, LyraIconName expected)
     {
         var m = typeof(TaskTrackerWidget).GetMethod("StatusIcon", BindingFlags.NonPublic | BindingFlags.Static)!;
-        Assert.Equal(expected, (OmniIconName)m.Invoke(null, [status])!);
+        Assert.Equal(expected, (LyraIconName)m.Invoke(null, [status])!);
     }
 
     [Theory]

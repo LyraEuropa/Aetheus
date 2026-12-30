@@ -52,6 +52,45 @@ public sealed class QaV1FromProductionImagesTests
         Assert.Contains($"proved to be commit {V1Commit}: nothing is rebuilt.", run.Output, StringComparison.Ordinal);
     }
 
+    /// <summary>D22-4: Astranya keeps its Compose file in deploy/compose, so Compose labels its containers with that subfolder,
+    /// while the deployment writes .release-info at the root of the release. Its V-1 was rebuilt from its sources every time.</summary>
+    [Theory]
+    [InlineData(DeployV1)]
+    [InlineData(RollBackToV1)]
+    public async Task AComposeFileInASubfolder_IsProvedByTheReleaseInfoAtTheRootOfItsRelease(string step)
+    {
+        using var workspace = QaWorkspace.Create(releaseInfoCommit: null);
+        var environment = StepEnvironment();
+        environment["FAKE_PROD_WORKDIR"] = workspace.InRelease("deploy/compose", releaseInfoIn: "releases/20261221-a1b2c3", V1Commit);
+
+        var run = await workspace.RunAsync(StepShell(step), environment);
+
+        Assert.True(run.ExitCode == 0, run.Errors);
+        Assert.Contains($"tag {ProductionImage} {Stack}-back", workspace.DockerCalls);
+        Assert.DoesNotContain(workspace.DockerCalls, call => call.Contains("--build ", StringComparison.Ordinal));
+        Assert.Contains($"proved to be commit {V1Commit}: nothing is rebuilt.", run.Output, StringComparison.Ordinal);
+    }
+
+    /// <summary>The commit is still checked, and nothing outside the release directory speaks for it.</summary>
+    [Theory]
+    [InlineData("releases/20261221-a1b2c3", OtherCommit, "runs commit " + OtherCommit)]
+    [InlineData("releases", V1Commit, "cannot be read")]
+    [InlineData(".", V1Commit, "cannot be read")]
+    public async Task AComposeFileInASubfolder_IsNotProvedByAnotherCommitNorByAFileOutsideItsRelease(
+        string releaseInfoIn, string commit, string reason)
+    {
+        using var workspace = QaWorkspace.Create(releaseInfoCommit: null);
+        var environment = StepEnvironment();
+        environment["FAKE_PROD_WORKDIR"] = workspace.InRelease("deploy/compose", releaseInfoIn, commit);
+
+        var run = await workspace.RunAsync(StepShell(DeployV1), environment);
+
+        Assert.True(run.ExitCode == 0, run.Errors);
+        Assert.Contains(reason, run.Errors, StringComparison.Ordinal);
+        Assert.DoesNotContain(workspace.DockerCalls, call => call.StartsWith("tag ", StringComparison.Ordinal));
+        Assert.Contains(workspace.DockerCalls, call => call.Contains(" up -d --build ", StringComparison.Ordinal));
+    }
+
     [Fact]
     public async Task AReleaseWithoutReleaseInfo_IsProvedByTheContainerEnvironment()
     {
@@ -544,6 +583,15 @@ public sealed class QaV1FromProductionImagesTests
             exit 0
             """;
 
+        /// <summary>A release directory whose Compose file sits in <paramref name="subfolder"/>, and the <c>.release-info</c>
+        /// of <paramref name="commit"/> in <paramref name="releaseInfoIn"/>. Returns the directory Compose labels its containers with.</summary>
+        public string InRelease(string subfolder, string releaseInfoIn, string commit)
+        {
+            var composeDirectory = Directory.CreateDirectory(Path.Combine(Root, "releases", "20261221-a1b2c3", subfolder)).FullName;
+            Write(Path.Combine(releaseInfoIn, ".release-info"), $"APP_VERSION=1.4.0\nSOURCE_COMMIT={commit}\n");
+            return composeDirectory.Replace('\\', '/');
+        }
+
         private const string FakeCurl = """
             #!/bin/sh
             printf '200'
@@ -622,7 +670,7 @@ public sealed class QaV1FromProductionImagesTests
                 startInfo.Environment[name] = value;
             startInfo.Environment["FAKE_DOCKER_LOG"] = ToShellPath(Path.Combine(Root, "docker.log"));
             startInfo.Environment["FAKE_COMPOSE_CONFIG"] = ToShellPath(Path.Combine(Root, "compose-config.yml"));
-            startInfo.Environment["FAKE_PROD_WORKDIR"] = ToShellPath(Path.Combine(Root, "prod-release"));
+            startInfo.Environment["FAKE_PROD_WORKDIR"] = ToShellPath(environment.GetValueOrDefault("FAKE_PROD_WORKDIR", Path.Combine(Root, "prod-release")));
             if (File.Exists(Path.Combine(Root, "with-worker")))
             {
                 // A second built service (worker), run by its own production container on its own image.

@@ -11,6 +11,6 @@ public partial class WizardCodeBlock
     [Inject] private NotifyHelper Toast { get; set; } = default!;
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
 
-    // OmniCodeBlock copies and shows its own check; the toast keeps the app-wide copy feedback.
+    // LyraCodeBlock copies and shows its own check; the toast keeps the app-wide copy feedback.
     private void OnCopied(bool copied) => WizardCopyFeedback.Report(Toast, L, copied);
 }

@@ -68,6 +68,7 @@ internal static class DotnetTestCommandLine
             UseShellExecute = false,
             CreateNoWindow = true
         };
+        DotnetToolOutput.UseEnglishUtf8(startInfo);
         SetDotnetRoot(startInfo, request.DotnetPath);
         PrependToolPaths(startInfo, request.ToolPaths);
         if (testingPlatform) AddTestingPlatformArguments(startInfo.ArgumentList, request);

@@ -28,7 +28,8 @@ internal static partial class GitLightMapper
         LastPushAt = r.LastPushAt,
         IsAdditionalSource = IsAdditionalSource(r),
         IsExternalMirror = r.GitConnection is { ProviderType: not GitProviderType.AetheusGit },
-        IsConfiguration = r.IsConfiguration
+        IsConfiguration = r.IsConfiguration,
+        IsChosenSource = r.Project?.SourceRepositoryId == r.Id
     };
 
     /// <summary>Maps an additional external mirror alongside the project source for pipelines that

@@ -10,7 +10,7 @@ namespace Aetheus.Front.Tests.Pages.Plugins;
 /// answer at once, and the read of the list behind it is quiet (no loading bar, no emptied table).</summary>
 public sealed class PluginManagementRowChangesTests : BunitContext
 {
-    private const string Bar = "thead > tr.omni-data-grid__progress .omni-loading-bar";
+    private const string Bar = "thead > tr.lyra-data-grid__progress .lyra-loading-bar";
     private readonly BunitTestHelper.TestHandler _handler;
     private readonly ImmediateDialogService _dialog;
 
@@ -18,7 +18,7 @@ public sealed class PluginManagementRowChangesTests : BunitContext
     {
         _handler = BunitTestHelper.RegisterServices(this, isAdmin: true);
         BunitTestHelper.UseImmediateDialogs(this);
-        _dialog = (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+        _dialog = (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
         _dialog.ConfirmResult = true;
     }
 
@@ -87,7 +87,7 @@ public sealed class PluginManagementRowChangesTests : BunitContext
 
         await cut.Find("button[title='Edit']").ClickAsync(new());
         Assert.Contains("Alpha", cut.Markup, StringComparison.Ordinal);
-        Assert.Contains(Services.Toasts(), toast => toast.Severity == OmniEurope.Blazor.Components.OmniSeverity.Danger);
+        Assert.Contains(Services.Toasts(), toast => toast.Severity == LyraEuropa.Blazor.Components.LyraSeverity.Danger);
 
         _handler.SetJsonResponse(HttpMethod.Put, "api/plugins/1", Plugin(1, "Alpha-renamed-by-server", PluginStatus.Disabled));
         var gate = HoldTheNextListRead();
@@ -110,7 +110,7 @@ public sealed class PluginManagementRowChangesTests : BunitContext
 
         await cut.FindAll("button[title='Unregister']")[1].ClickAsync(new());
         Assert.Contains("Beta", cut.Markup, StringComparison.Ordinal);
-        Assert.Contains(Services.Toasts(), toast => toast.Severity == OmniEurope.Blazor.Components.OmniSeverity.Danger);
+        Assert.Contains(Services.Toasts(), toast => toast.Severity == LyraEuropa.Blazor.Components.LyraSeverity.Danger);
 
         _handler.SetResponse(HttpMethod.Delete, "api/plugins/2", System.Net.HttpStatusCode.NoContent);
         var gate = HoldTheNextListRead();

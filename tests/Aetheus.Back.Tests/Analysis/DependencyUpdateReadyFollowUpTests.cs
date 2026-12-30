@@ -89,7 +89,8 @@ public sealed class DependencyUpdateReadyFollowUpTests : IDisposable
 
     private DependencyUpdate Row(int id = 5) => _db.DependencyUpdates.AsNoTracking().Single(update => update.Id == id);
 
-    private Task CompleteAsync(int runId, PipelineStatus status) => _followUp.HandleAsync(new PipelineRunCompletedEvent(runId, status), Ct);
+    private Task CompleteAsync(int runId, PipelineStatus status, bool refused = false) =>
+        _followUp.HandleAsync(new PipelineRunCompletedEvent(runId, status, ResultRefused: refused), Ct);
 
     private Task SweepAsync() => _followUp.ResumeAsync(Ct);
 
@@ -99,9 +100,11 @@ public sealed class DependencyUpdateReadyFollowUpTests : IDisposable
         await _db.SaveChangesAsync(Ct);
     }
 
-    private async Task SetRunAsync(int runId, PipelineStatus status)
+    private async Task SetRunAsync(int runId, PipelineStatus status, bool refused = false)
     {
-        (await _db.PipelineRuns.SingleAsync(run => run.Id == runId, Ct)).Status = status;
+        var target = await _db.PipelineRuns.SingleAsync(run => run.Id == runId, Ct);
+        target.Status = status;
+        target.ResultRefused = refused;
         await _db.SaveChangesAsync(Ct);
     }
 
@@ -395,6 +398,21 @@ public sealed class DependencyUpdateReadyFollowUpTests : IDisposable
         Assert.Equal(DependencyUpdateStatus.Merged, row.Status);
         Assert.NotNull(row.ReadyHandledAt);
         Assert.Equal(["CandidateNotStarted", "MergedCandidateLaunched"], Sent().Select(sent => Outcome(sent.Payload)));
+    }
+
+    /// <summary>PIPE-28: a QA that ended Success with failing tests merges nothing.</summary>
+    [Fact]
+    public async Task PIPE28_QaSucceededWithFailedTests_MergesNothing_AndNeedsAttention()
+    {
+        await SetRunAsync(QaRunId, PipelineStatus.Success, refused: true);
+
+        await CompleteAsync(QaRunId, PipelineStatus.Success, refused: true);
+        await SweepAsync();
+
+        Assert.Empty(_mergeRequests.Opened);
+        Assert.Empty(_merging.Merges);
+        Assert.Empty(_candidate.Launches);
+        Assert.Equal(DependencyUpdateStatus.NeedsAttention, Row().Status);
     }
 
     [Theory]

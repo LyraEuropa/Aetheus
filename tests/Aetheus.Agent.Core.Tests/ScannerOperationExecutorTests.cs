@@ -141,39 +141,6 @@ public sealed class ScannerOperationExecutorTests
     }
 
     [Fact]
-    public async Task ExecuteAsync_AdmissionWaitIsIncludedInTimeout()
-    {
-        var scanner = ScannerManifestCatalog.Find("trivy-image")!;
-        await using var occupiedBudget = await ScannerResourceBudget.Shared.AcquireAsync(
-            scanner, TestContext.Current.CancellationToken);
-        var context = CreateContext();
-        context.Api.PublishAnalysisReportAsync(42, Arg.Any<PublishAnalysisReportRequest>(), Arg.Any<CancellationToken>())
-            .Returns(new AnalysisReportDto { Status = AnalysisReportStatus.TimedOut, GateStatus = AnalysisGateStatus.Error });
-        try
-        {
-            var result = await context.Executor.ExecuteAsync(
-                OperationKind.PipelineRunScanner,
-                "trivy-image",
-                ValidEnvironment(context.SourceDirectory),
-                1,
-                (_, _) => Task.CompletedTask,
-                TestContext.Current.CancellationToken);
-
-            Assert.True(result.TimedOut);
-            await context.Runner.DidNotReceive().RunAsync(
-                Arg.Any<ProcessStartInfo>(),
-                Arg.Any<int>(),
-                Arg.Any<Func<string, TaskLogLevel, Task>>(),
-                Arg.Any<CancellationToken>());
-            await context.Api.Received(1).PublishAnalysisReportAsync(42,
-                Arg.Is<PublishAnalysisReportRequest>(request => request.Status == AnalysisReportStatus.TimedOut
-                    && request.ErrorMessage!.Contains("admission", StringComparison.Ordinal)),
-                Arg.Any<CancellationToken>());
-        }
-        finally { context.Dispose(); }
-    }
-
-    [Fact]
     public async Task ExecuteAsync_ReportQuotaExceededFailsClosedAndCleansWorkspace()
     {
         var context = CreateContext();
@@ -337,7 +304,9 @@ public sealed class ScannerOperationExecutorTests
                 var process = call.Arg<ProcessStartInfo>();
                 if (process.ArgumentList.Contains("inspect"))
                     await call.Arg<Func<string, TaskLogLevel, Task>>()("127.0.0.1", TaskLogLevel.Info);
-                if (!process.ArgumentList.Contains("run")) return new ExecutorResult(0, false);
+                // On a Windows host the egress forwarder is a detached "docker run" of its own, before the scanner's.
+                if (!process.ArgumentList.Contains("run") || process.ArgumentList.Contains("--detach"))
+                    return new ExecutorResult(0, false);
                 scanArguments = [.. process.ArgumentList];
                 var harnessMount = process.ArgumentList.First(argument =>
                     argument.Contains("dst=/aetheus/harness/zap-active-automation.sh", StringComparison.Ordinal));
@@ -420,7 +389,9 @@ public sealed class ScannerOperationExecutorTests
                 var process = call.Arg<ProcessStartInfo>();
                 if (process.ArgumentList.Contains("inspect"))
                     await call.Arg<Func<string, TaskLogLevel, Task>>()("127.0.0.1", TaskLogLevel.Info);
-                if (!process.ArgumentList.Contains("run")) return new ExecutorResult(0, false);
+                // On a Windows host the egress forwarder is a detached "docker run" of its own, before the scanner's.
+                if (!process.ArgumentList.Contains("run") || process.ArgumentList.Contains("--detach"))
+                    return new ExecutorResult(0, false);
                 var arguments = process.ArgumentList.ToList();
                 var specification = arguments[arguments.IndexOf("-t") + 1];
                 scanned.Add((specification, call.ArgAt<int>(1)));

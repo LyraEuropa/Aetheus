@@ -39,7 +39,7 @@ public sealed class ServerMailLogsTabTests : BunitContext
         Assert.Contains("status=sent", cut.Find(".docker-logs pre").TextContent, StringComparison.Ordinal);
     }
 
-    /// <summary>Recette R-116: while the journal is read, OE's busy veil lies over the tab; no loader sits beside the button.</summary>
+    /// <summary>Recette R-116: while the journal is read, LE's busy veil lies over the tab; no loader sits beside the button.</summary>
     [Fact]
     public async Task WhileTheJournalIsRead_TheTabIsVeiled_AndNoLoaderIsAdded()
     {

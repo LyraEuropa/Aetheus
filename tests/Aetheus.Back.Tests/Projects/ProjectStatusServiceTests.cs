@@ -193,7 +193,8 @@ public sealed class ProjectStatusServiceTests
             Domains = [new AnalysisGradeDomainDto { Domain = AnalysisGradeDomain.Security, Grade = AnalysisGrade.A, Required = true }]
         };
         var composed = AnalysisDeployedQualification.Compose(
-            allA, new AnalysisQualificationDto { Grade = AnalysisGrade.A }, new AnalysisGradeFindingCountsDto { High = 24 });
+            allA, new AnalysisQualificationDto { Grade = AnalysisGrade.A }, new AnalysisGradeFindingCountsDto { High = 24 },
+            AnalysisFindingsGrade.AetheusScale);
 
         var grade = ProjectStatusService.Findings(Row(39, analysed: true), composed)!.Grade!;
 
@@ -213,7 +214,7 @@ public sealed class ProjectStatusServiceTests
     {
         var graded = AnalysisDeployedQualification.Compose(
             new AnalysisGradeSummaryDto { OverallGrade = AnalysisGrade.A }, new AnalysisQualificationDto(),
-            new AnalysisGradeFindingCountsDto { Medium = 1 });
+            new AnalysisGradeFindingCountsDto { Medium = 1 }, AnalysisFindingsGrade.AetheusScale);
 
         var findings = ProjectStatusService.Findings(Row(1, analysed: true), graded)!;
 
@@ -230,9 +231,11 @@ public sealed class ProjectStatusServiceTests
     {
         var architectureC = new AnalysisGradeSummaryDto { OverallGrade = AnalysisGrade.C, LimitingDomain = AnalysisGradeDomain.Architecture };
         var limited = AnalysisDeployedQualification.Compose(
-            architectureC, new AnalysisQualificationDto(), new AnalysisGradeFindingCountsDto { Medium = 10 });
+            architectureC, new AnalysisQualificationDto(), new AnalysisGradeFindingCountsDto { Medium = 10 },
+            AnalysisFindingsGrade.AetheusScale);
         var clean = AnalysisDeployedQualification.Compose(
-            new AnalysisGradeSummaryDto { OverallGrade = AnalysisGrade.A }, new AnalysisQualificationDto(), new AnalysisGradeFindingCountsDto());
+            new AnalysisGradeSummaryDto { OverallGrade = AnalysisGrade.A }, new AnalysisQualificationDto(), new AnalysisGradeFindingCountsDto(),
+            AnalysisFindingsGrade.AetheusScale);
 
         var limitedGrade = ProjectStatusService.Findings(Row(35, analysed: true), limited)!.Grade!;
         var cleanGrade = ProjectStatusService.Findings(Row(1, analysed: true), clean)!.Grade!;

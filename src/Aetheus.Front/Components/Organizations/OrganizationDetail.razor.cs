@@ -11,7 +11,7 @@ public partial class OrganizationDetail : IAsyncDisposable
     [Inject] private AuthStateProvider Auth { get; set; } = default!;
     [Inject] private NavigationManager Nav { get; set; } = default!;
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private BreadcrumbService Breadcrumb { get; set; } = default!;
     [Inject] private NotifyHelper Notify { get; set; } = default!;
     [Inject] private HubConnectionFactory HubFactory { get; set; } = default!;
@@ -24,7 +24,8 @@ public partial class OrganizationDetail : IAsyncDisposable
         : ["members"];
     // S2: an organization's administrator names the user to add by exact username or e-mail address.
     private string? _newUserLogin;
-    private bool CanAddMember => Auth.IsAdmin ? _newUserId is not null : !string.IsNullOrWhiteSpace(_newUserLogin);
+    private bool CanAddMember => ChangeableLevels.Contains(_newUserRole)
+        && (Auth.IsAdmin ? _newUserId is not null : !string.IsNullOrWhiteSpace(_newUserLogin));
 
     private OrganizationDetailDto? _org;
     private int? _loadedId;
@@ -80,7 +81,25 @@ public partial class OrganizationDetail : IAsyncDisposable
 
     private record RoleOption(OrganizationRole Value, string Text);
 
-    private OmniDataGrid<OrganizationMemberDto>? _membersGrid;
+    // AET-1: the levels the server accepts from this reader, given or taken; the page offers no other.
+    private IReadOnlyList<OrganizationRole> ChangeableLevels => _org?.ChangeableLevels ?? [];
+    private List<RoleOption> OfferedLevels => [.. _roleOptions.Where(option => ChangeableLevels.Contains(option.Value))];
+
+    /// <summary>Null when every level is offered; else why some are missing.</summary>
+    private string? LimitedLevelsHelp => OfferedLevels.Count < _roleOptions.Count ? L["OrganizationLevelsWithinYourRights"].Value : null;
+
+    /// <summary>False for a member whose level gives rights the reader lacks: its level is not the reader's to take.</summary>
+    private bool MayChange(OrganizationMemberDto member) => ChangeableLevels.Contains(member.Role);
+
+    /// <summary>A locked member still shows its own level.</summary>
+    private List<RoleOption> LevelsOf(OrganizationMemberDto member) =>
+        MayChange(member) ? OfferedLevels : [.. _roleOptions.Where(option => option.Value == member.Role)];
+
+    private string? LockedReason(OrganizationMemberDto member) => MayChange(member)
+        ? null
+        : L[member.Role == OrganizationRole.Owner ? "OrganizationOwnerLevelNeedsFullAdministration" : "OrganizationMemberLevelNotHeld"].Value;
+
+    private LyraDataGrid<OrganizationMemberDto>? _membersGrid;
 
     // The Role filter shows the same words as the role picker, built once for a stable delegate.
     private Func<string, string>? _roleText;
@@ -182,6 +201,7 @@ public partial class OrganizationDetail : IAsyncDisposable
             // did not hold read bold.
             if (!showLoading && _membersGrid is not null) await _membersGrid.RefreshAsync();
             _org = organization;
+            if (!ChangeableLevels.Contains(_newUserRole)) _newUserRole = ChangeableLevels.FirstOrDefault();
             _selectedProjectIds = organization?.Projects.Select(p => p.Id).ToList() ?? [];
             _confirmedProjectIds = _selectedProjectIds;
             if (organization is null)
@@ -209,12 +229,12 @@ public partial class OrganizationDetail : IAsyncDisposable
         }
     }
 
-    private async Task<IReadOnlyList<OmniOption<int?>>> SearchUsersAsync(string search, CancellationToken cancellationToken)
+    private async Task<IReadOnlyList<LyraOption<int?>>> SearchUsersAsync(string search, CancellationToken cancellationToken)
     {
         var result = await Api.Auth.GetUsersAsync(1, UserSearchPageSize, string.IsNullOrWhiteSpace(search) ? null : search.Trim(),
             nameof(UserDto.Username), cancellationToken: cancellationToken);
         foreach (var user in result.Items) _userNames[user.Id] = user.Username;
-        return result.Items.Select(user => new OmniOption<int?>(user.Id, user.Username)).ToArray();
+        return result.Items.Select(user => new LyraOption<int?>(user.Id, user.Username)).ToArray();
     }
 
     /// <summary>The account page is the site Admin's.</summary>
@@ -266,7 +286,7 @@ public partial class OrganizationDetail : IAsyncDisposable
         var confirmed = await Dialog.Confirm(
             string.Format(L["ConfirmDeleteOrganization"], _org?.Name ?? string.Empty),
             L["Delete"],
-            new OmniConfirmOptions { Destructive = true, OkButtonText = L["Delete"], CancelButtonText = L["GoBack"] });
+            new LyraConfirmOptions { Destructive = true, OkButtonText = L["Delete"], CancelButtonText = L["GoBack"] });
         if (confirmed != true) return;
         await Veil.RunAsync(async () =>
         {
@@ -349,7 +369,7 @@ public partial class OrganizationDetail : IAsyncDisposable
         var confirmed = await Dialog.Confirm(
             string.Format(L["ConfirmRemoveMember"], member.Username),
             L["Remove"],
-            new OmniConfirmOptions { Destructive = true, OkButtonText = L["Remove"], CancelButtonText = L["GoBack"] });
+            new LyraConfirmOptions { Destructive = true, OkButtonText = L["Remove"], CancelButtonText = L["GoBack"] });
         if (confirmed != true) return;
         await Veil.RunAsync(async () =>
         {

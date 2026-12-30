@@ -167,7 +167,9 @@ public sealed class ListPageCommandsIntegrationTests(PostgresFixture fixture) : 
 
         Assert.Equal(ids.Order().ElementAt(2), measure.Result[projectId].PreviousReleaseId);
         // One row per project leaves the database, not the whole superseded history.
-        Assert.Contains("LIMIT 1", measure.Statements[0], StringComparison.Ordinal);
+        // The pipelines of the listed projects are read first (which releases are packages), then the releases.
+        var releaseRead = measure.Statements.First(statement => statement.Contains("\"Releases\"", StringComparison.Ordinal));
+        Assert.Contains("LIMIT 1", releaseRead, StringComparison.Ordinal);
     }
 
     private async Task<int> SeedAdvisoryAsync(AnalysisSeverity severity = AnalysisSeverity.High)

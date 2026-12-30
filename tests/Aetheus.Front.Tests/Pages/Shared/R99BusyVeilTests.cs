@@ -5,15 +5,15 @@ using Aetheus.Front.Components.PackageFeeds;
 using Aetheus.Front.Components.Projects;
 using Aetheus.Front.Layout;
 using Bunit;
+using LyraEuropa.Blazor.Components;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
-using OmniEurope.Blazor.Components;
 
 namespace Aetheus.Front.Tests.Pages;
 
 /// <summary>
-/// R-99: while a deletion, or an action started from a confirmation, runs, OE's veil lies over the zone it works
+/// R-99: while a deletion, or an action started from a confirmation, runs, LE's veil lies over the zone it works
 /// on and the user waits for the end. The page body takes it through <see cref="BusyVeil"/> (a page-level delete, a
 /// grid row delete); a dialog that runs the action itself veils its own content. Each test holds the real HTTP
 /// request open (a delayed handler response) and reads the markup meanwhile.
@@ -40,12 +40,12 @@ public sealed class R99BusyVeilTests : BunitContext
 
     private static void AssertVeiled(IRenderedComponent<MainLayout> layout, bool expected)
     {
-        // R-1: the veil is OE's OmniPageVeil (a status element carrying the site's logo), never a class on the page body.
+        // R-1: the veil is LE's LyraPageVeil (a status element carrying the site's logo), never a class on the page body.
         var wrapper = layout.Find(BodyWrapper);
-        Assert.DoesNotContain("omni-busy", wrapper.ClassName, StringComparison.Ordinal);
-        Assert.Equal(expected, layout.FindAll(".omni-page-veil[role=status]").Count == 1);
+        Assert.DoesNotContain("lyra-busy", wrapper.ClassName, StringComparison.Ordinal);
+        Assert.Equal(expected, layout.FindAll(".lyra-page-veil[role=status]").Count == 1);
         if (expected)
-            Assert.Single(layout.FindAll(".omni-page-veil .aetheus-loader-logo"));
+            Assert.Single(layout.FindAll(".lyra-page-veil .aetheus-loader-logo"));
         Assert.Equal(expected ? "true" : "false", wrapper.GetAttribute("aria-busy"));
         // R-1: the veil covers the pointer only; the content behind it must also be out of the keyboard's reach, or a
         // focused button starts a second action under the veil (seen on the Certbot page, "Renouveler" kept the focus).
@@ -163,7 +163,7 @@ public sealed class R99BusyVeilTests : BunitContext
         var release = Hold();
         _handler.SetAsyncJsonResponse(HttpMethod.Delete, "api/environments/1", _ => release.Task);
         var nav = Services.GetRequiredService<Bunit.TestDoubles.BunitNavigationManager>();
-        var dialog = Services.GetRequiredService<OmniDialogService>();
+        var dialog = Services.GetRequiredService<LyraDialogService>();
 
         var layout = RenderInLayout<EnvironmentEdit>((nameof(EnvironmentEdit.Id), 1));
         layout.WaitForAssertion(() => Assert.Contains("Prod", layout.Markup, StringComparison.Ordinal));
@@ -204,7 +204,7 @@ public sealed class R99BusyVeilTests : BunitContext
             Servers = []
         });
         _handler.SetResponse(HttpMethod.Delete, "api/environments/1", System.Net.HttpStatusCode.InternalServerError);
-        var dialog = Services.GetRequiredService<OmniDialogService>();
+        var dialog = Services.GetRequiredService<LyraDialogService>();
         var layout = RenderInLayout<EnvironmentEdit>((nameof(EnvironmentEdit.Id), 1));
         layout.WaitForAssertion(() => Assert.Contains("Prod", layout.Markup, StringComparison.Ordinal));
 
@@ -228,7 +228,7 @@ public sealed class R99BusyVeilTests : BunitContext
         _handler.SetJsonResponse("api/alerts", rules);
         var release = Hold();
         _handler.SetAsyncJsonResponse(HttpMethod.Delete, "api/alerts/1", _ => release.Task);
-        var dialog = Services.GetRequiredService<OmniDialogService>();
+        var dialog = Services.GetRequiredService<LyraDialogService>();
 
         var layout = RenderInLayout<Alerts>();
         layout.WaitForAssertion(() => Assert.Contains("High CPU", layout.Markup, StringComparison.Ordinal));
@@ -270,7 +270,7 @@ public sealed class R99BusyVeilTests : BunitContext
         });
         var release = Hold();
         _handler.SetAsyncJsonResponse(HttpMethod.Delete, "api/package-feeds/3/packages/7", _ => release.Task);
-        var dialog = Services.GetRequiredService<OmniDialogService>();
+        var dialog = Services.GetRequiredService<LyraDialogService>();
         var cut = Render<PackageFeedPackagesDialog>(p => p.Add(x => x.FeedId, 3));
         cut.WaitForAssertion(() => Assert.Contains("Serilog", cut.Markup, StringComparison.Ordinal));
         Assert.False(Services.GetRequiredService<BusyVeil>().IsBusy);

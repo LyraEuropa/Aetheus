@@ -20,15 +20,15 @@ public partial class ServerRkhunterSection : IAsyncDisposable
     [Inject] private HubConnectionFactory HubFactory { get; set; } = default!;
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
     [Inject] private NotifyHelper Toast { get; set; } = default!;
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
 
     private bool _actionRunning;
     private ServerFollowerBusyLink? _busyLink;
     private string _setupMailOnWarning = string.Empty;
     private List<RkhunterWarningDto> _warnings = [];
     private List<RkhunterScanResultDto> _scanHistory = [];
-    private OmniDataGrid<RkhunterWarningDto>? _warningsGrid;
-    private OmniDataGrid<RkhunterScanResultDto>? _historyGrid;
+    private LyraDataGrid<RkhunterWarningDto>? _warningsGrid;
+    private LyraDataGrid<RkhunterScanResultDto>? _historyGrid;
 
     // The scan status filter shows the same words as the cells, built once.
     private Func<string, string>? _scanStatusText;
@@ -143,7 +143,7 @@ public partial class ServerRkhunterSection : IAsyncDisposable
                 { "Kind", ServerSetupKind.Rkhunter },
                 { "Model", new ServerSetupDialogModel { MailOnWarning = _setupMailOnWarning } }
             },
-            new OmniDialogOptions { Width = "32rem", AutoFocusFirstElement = false });
+            new LyraDialogOptions { Width = "32rem", AutoFocusFirstElement = false });
         if (result is not ServerSetupDialogModel model) return;
         _setupMailOnWarning = model.MailOnWarning;
         await SetupAsync();
@@ -266,11 +266,11 @@ public partial class ServerRkhunterSection : IAsyncDisposable
         _ => "scan-status-unknown"
     };
 
-    private static OmniTone GetScanBadgeStyle(string status) => status switch
+    private static LyraTone GetScanBadgeStyle(string status) => status switch
     {
-        "clean" => OmniTone.Success,
-        "warning" => OmniTone.Warning,
-        _ => OmniTone.Neutral
+        "clean" => LyraTone.Success,
+        "warning" => LyraTone.Warning,
+        _ => LyraTone.Neutral
     };
 
     private string LocalizeScanStatus(string status) => status.ToLowerInvariant() switch

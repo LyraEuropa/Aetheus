@@ -73,7 +73,7 @@ public class GitBranchCreateDialogTests : BunitContext
         await cut.InvokeAsync(() => (Task)submit.Invoke(cut.Instance, [])!);
 
         // Submit POSTs the create request to the repo's branches endpoint. (The dialog-close-with-true on
-        // success is a OmniDialogService.Close a standalone bUnit render cannot observe - the service only fires
+        // success is a LyraDialogService.Close a standalone bUnit render cannot observe - the service only fires
         // OnClose for a dialog opened through its stack - so we assert the real HTTP side effect.)
         Assert.Contains(_handler.Requests, r => r.Method == "POST" && r.Url.Contains("api/git/repos/7/branches"));
     }

@@ -9,193 +9,204 @@
 }
 else if (_release is null)
 {
-    <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-text-muted">@L["ReleaseNotFound"]</OmniText>
+    <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-text-muted">@L["ReleaseNotFound"]</LyraText>
 }
 else
 {
     @* R-31 (user decision of 2026-10-27): the header no longer carries the release name; the full name is in
        the Source tile, with its Copier button. *@
-    <OmniPageHeader Title="@L["Release"]" ShowBack="true" Subtitle="@Breadcrumb.Subtitle()">
-        <Icon><OmniIcon Name="@MaterialIconMap.Resolve("new_releases")" /></Icon>
+    <LyraPageHeader Title="@L["Release"]" ShowBack="true" Subtitle="@Breadcrumb.Subtitle()">
+        <Icon><LyraIcon Name="@MaterialIconMap.Resolve("new_releases")" /></Icon>
         <Badges>
-            <OmniBadge Icon="@(BadgeIcon.Of(OmniIconName.Folder))" Fill="OmniFill.Solid" Tone="OmniTone.Neutral"><EntityNameLink Kind="EntityNameKind.Project" Id="_release.ProjectId" Name="@_release.ProjectName" /></OmniBadge>
+            <LyraBadge Icon="@(BadgeIcon.Of(LyraIconName.Folder))" Fill="LyraFill.Solid" Tone="LyraTone.Neutral"><EntityNameLink Kind="EntityNameKind.Project" Id="_release.ProjectId" Name="@_release.ProjectName" /></LyraBadge>
             <ReleaseStatusBadge Status="@_release.Status" />
-            <NumberBadge Fill="OmniFill.Solid" Tone="OmniTone.Neutral">@($"#{_release.BuildNumber}")</NumberBadge>
+            <NumberBadge Fill="LyraFill.Solid" Tone="LyraTone.Neutral">@($"#{_release.BuildNumber}")</NumberBadge>
         </Badges>
         <ActionsContent>
             @* STD-BTN detection 11: Rerun visible on an archived release, the other actions in the menu;
                otherwise Rollback is the visible action, omitted when rollback is unavailable. *@
             @if (IsArchived)
             {
-                <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@RelaunchFromCommitAsync" Disabled="@(!_canWrite || !CanRelaunch)" title="@RelaunchTitle" Label="@L["Rerun"]"><Icon><OmniIcon Name="OmniIconName.Play" /></Icon><ChildContent><span>@L["Rerun"]</span></ChildContent></OmniButton>
+                <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@RelaunchFromCommitAsync" Disabled="@(!_canWrite || !CanRelaunch)" title="@RelaunchTitle" Label="@L["Rerun"]"><Icon><LyraIcon Name="LyraIconName.Play" /></Icon><ChildContent><span>@L["Rerun"]</span></ChildContent></LyraButton>
             }
             else if (CanRollback)
             {
-                <OmniButton Variant="OmniButtonVariant.Danger" OnClick="@RollbackAsync" Disabled="@(!CanRollbackRelease)" title="@RollbackDisabledReason" Label="@L["Rollback"]"><Icon><OmniIcon Name="OmniIconName.ArrowUUpLeft" /></Icon><ChildContent><span>@L["Rollback"]</span></ChildContent></OmniButton>
+                <LyraButton Variant="LyraButtonVariant.Danger" OnClick="@RollbackAsync" Disabled="@(!CanRollbackRelease)" title="@RollbackDisabledReason" Label="@L["Rollback"]"><Icon><LyraIcon Name="LyraIconName.ArrowUUpLeft" /></Icon><ChildContent><span>@L["Rollback"]</span></ChildContent></LyraButton>
             }
             @* Recette R-13: a recorded status that is wrong is put back from the menu, never a second button. *@
             @* R-72: Redeploy sits in the menu whatever the visible action is; without a kept artifact it says why. *@
             @if (RedeployOffered || CanRestoreStatus || (IsArchived && CanRollback))
             {
-                <OmniOverflowMenu Label="@L["MoreActions"]">
+                <LyraOverflowMenu Label="@L["MoreActions"]">
                     @if (RedeployOffered)
                     {
-                        <OmniMenuItem OnClick="@RedeployAsync" Disabled="@(!CanRedeploy)" title="@RedeployTitle" data-testid="release-redeploy"><Icon><OmniIcon Name="OmniIconName.Reset" /></Icon><ChildContent>@L["Redeploy"]</ChildContent></OmniMenuItem>
+                        <LyraMenuItem OnClick="@RedeployAsync" Disabled="@(!CanRedeploy)" title="@RedeployTitle" data-testid="release-redeploy"><Icon><LyraIcon Name="LyraIconName.Reset" /></Icon><ChildContent>@L["Redeploy"]</ChildContent></LyraMenuItem>
                     }
                     @if (IsArchived && CanRollback)
                     {
-                        <OmniMenuItem Tone="OmniTone.Danger" OnClick="@RollbackAsync" Disabled="@(!CanRollbackRelease)" title="@RollbackDisabledReason"><Icon><OmniIcon Name="OmniIconName.ArrowUUpLeft" /></Icon><ChildContent>@L["Rollback"]</ChildContent></OmniMenuItem>
+                        <LyraMenuItem Tone="LyraTone.Danger" OnClick="@RollbackAsync" Disabled="@(!CanRollbackRelease)" title="@RollbackDisabledReason"><Icon><LyraIcon Name="LyraIconName.ArrowUUpLeft" /></Icon><ChildContent>@L["Rollback"]</ChildContent></LyraMenuItem>
                     }
                     @if (CanRestoreStatus)
                     {
-                        <OmniMenuItem OnClick="@RestoreStatusAsync"><Icon><OmniIcon Name="OmniIconName.Restore" /></Icon><ChildContent>@L["ReleaseStatusRestore"]</ChildContent></OmniMenuItem>
+                        <LyraMenuItem OnClick="@RestoreStatusAsync"><Icon><LyraIcon Name="LyraIconName.Restore" /></Icon><ChildContent>@L["ReleaseStatusRestore"]</ChildContent></LyraMenuItem>
                     }
-                </OmniOverflowMenu>
+                </LyraOverflowMenu>
             }
         </ActionsContent>
-    </OmniPageHeader>
+    </LyraPageHeader>
 
-    <OmniStack>
+    <LyraStack>
     @* Decision D2: say what an archived release lost and what it kept. *@
     @if (IsArchived)
     {
-        <OmniAlert Severity="OmniSeverity.Info" Title="@L["ReleaseArchivedTitle"]">@L["ReleaseArchivedHint"]</OmniAlert>
+        <LyraAlert Severity="LyraSeverity.Info" Title="@L["ReleaseArchivedTitle"]">@L["ReleaseArchivedHint"]</LyraAlert>
     }
 
     @* Source (where it comes from) vs Deliverables (what it ships / where it targets) *@
-    @* R-5: source, lifecycle and deliverables are OE tiles of one OmniTileGrid (same width, same height). *@
+    @* R-5: source, lifecycle and deliverables are LE tiles of one LyraTileGrid (same width, same height). *@
     @* R-78: Source is a double tile so a pipeline name stays on one line; the grid follows its own width
        (MinColumnWidth, a double tile spans two columns), and the tiles keep equal heights (R-45). *@
-    <OmniTileGrid Columns="@(HasDeliverables ? 4 : 3)" MinColumnWidth="14rem" Gap="OmniSpacing.Large">
-            <OmniCard DoubleWidth="true">
+    <LyraTileGrid Columns="@(HasDeliverables ? 4 : 3)" MinColumnWidth="14rem" Gap="LyraSpacing.Large">
+            <LyraCard DoubleWidth="true">
                 <div class="detail-panel-title">
-                    <OmniIcon Name="OmniIconName.Graph"Class="run-tile-icon omni-u-text-accent" />
-                    <OmniText Element="OmniTextElement.Strong" Class="omni-u-m-0">@L["Source"]</OmniText>
+                    <LyraIcon Name="LyraIconName.Graph"Class="run-tile-icon lyra-u-text-accent" />
+                    <LyraText Element="LyraTextElement.Strong" Class="lyra-u-m-0">@L["Source"]</LyraText>
                 </div>
                 @* R-31: both Copier buttons (name and tag) are blue (Primary), a user exception to the copy-is-minor rule. *@
-                <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Large" Align="OmniAlignment.Center" Justify="OmniJustification.Between" Class="detail-row">
-                    <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-text-muted"><OmniIcon Name="OmniIconName.Package" Class="run-tile-icon" /> @L["Name"]</OmniText>
-                    <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Small" Align="OmniAlignment.Center">
-                        <OmniText Element="OmniTextElement.Paragraph" Class="text-mono" data-testid="release-name">@_release.Version</OmniText>
-                        <OmniButton Variant="OmniButtonVariant.Primary" Size="OmniControlSize.Small" OnClick="@CopyVersionAsync" title="@L["Copy"]" Label="@L["Copy"]" data-testid="release-copy-version"><Icon><OmniIcon Name="OmniIconName.Copy" /></Icon></OmniButton>
-                    </OmniStack>
-                </OmniStack>
+                <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.Large" Align="LyraAlignment.Center" Justify="LyraJustification.Between" Class="detail-row">
+                    <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-text-muted"><LyraIcon Name="LyraIconName.Package" Class="run-tile-icon" /> @L["Name"]</LyraText>
+                    <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.Small" Align="LyraAlignment.Center">
+                        <LyraText Element="LyraTextElement.Paragraph" Class="text-mono" data-testid="release-name">@_release.Version</LyraText>
+                        <LyraButton Variant="LyraButtonVariant.Primary" Size="LyraControlSize.Small" OnClick="@CopyVersionAsync" title="@L["Copy"]" Label="@L["Copy"]" data-testid="release-copy-version"><Icon><LyraIcon Name="LyraIconName.Copy" /></Icon></LyraButton>
+                    </LyraStack>
+                </LyraStack>
                 @if (_release.Branches.Count > 0)
                 {
                     @foreach (var branch in _release.Branches)
                     {
-                        <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Large" Align="OmniAlignment.Center" Justify="OmniJustification.Between" Class="detail-row">
-                            <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-text-muted"><OmniIcon Name="OmniIconName.GitFork" Class="run-tile-icon" /> @L["Branch"]</OmniText>
+                        <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.Large" Align="LyraAlignment.Center" Justify="LyraJustification.Between" Class="detail-row">
+                            <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-text-muted"><LyraIcon Name="LyraIconName.GitFork" Class="run-tile-icon" /> @L["Branch"]</LyraText>
                             <a href="/git-repositories/branches/@branch.Id" class="detail-value-link">@branch.Name</a>
-                        </OmniStack>
+                        </LyraStack>
                     }
                 }
                 else if (!string.IsNullOrEmpty(_release.BranchName))
                 {
-                    <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Large" Align="OmniAlignment.Center" Justify="OmniJustification.Between" Class="detail-row">
-                        <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-text-muted"><OmniIcon Name="OmniIconName.GitFork" Class="run-tile-icon" /> @L["Branch"]</OmniText>
+                    <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.Large" Align="LyraAlignment.Center" Justify="LyraJustification.Between" Class="detail-row">
+                        <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-text-muted"><LyraIcon Name="LyraIconName.GitFork" Class="run-tile-icon" /> @L["Branch"]</LyraText>
                         <a href="@($"/git-repositories?projectId={_release.ProjectId}")" class="detail-value-link">@_release.BranchName</a>
-                    </OmniStack>
+                    </LyraStack>
                 }
                 @if (_release.Commits.Count > 0)
                 {
                     @foreach (var commit in _release.Commits)
                     {
-                        <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Large" Align="OmniAlignment.Center" Justify="OmniJustification.Between" Class="detail-row">
-                            <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-text-muted"><OmniIcon Name="OmniIconName.GitCommit" Class="run-tile-icon" /> @L["Commit"]</OmniText>
+                        <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.Large" Align="LyraAlignment.Center" Justify="LyraJustification.Between" Class="detail-row">
+                            <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-text-muted"><LyraIcon Name="LyraIconName.GitCommit" Class="run-tile-icon" /> @L["Commit"]</LyraText>
                             <ShortId Value="@commit.Sha" Href="@($"/git-repositories/commits/{commit.Id}")" Copyable="false" Class="text-mono" />
-                        </OmniStack>
+                        </LyraStack>
                     }
                 }
                 else if (!string.IsNullOrEmpty(_release.CommitHash))
                 {
-                    <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Large" Align="OmniAlignment.Center" Justify="OmniJustification.Between" Class="detail-row">
-                        <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-text-muted"><OmniIcon Name="OmniIconName.GitCommit" Class="run-tile-icon" /> @L["Commit"]</OmniText>
+                    <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.Large" Align="LyraAlignment.Center" Justify="LyraJustification.Between" Class="detail-row">
+                        <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-text-muted"><LyraIcon Name="LyraIconName.GitCommit" Class="run-tile-icon" /> @L["Commit"]</LyraText>
                         <ShortId Value="@_release.CommitHash" Href="@BareCommitHref" Copyable="false" Class="text-mono" />
-                    </OmniStack>
+                    </LyraStack>
                 }
                 @if (!string.IsNullOrEmpty(_release.TagName))
                 {
-                    <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Large" Align="OmniAlignment.Center" Justify="OmniJustification.Between" Class="detail-row">
-                        <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-text-muted"><OmniIcon Name="OmniIconName.Tag" Class="run-tile-icon" /> @L["Tag"]</OmniText>
-                        <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Small" Align="OmniAlignment.Center">
-                            <OmniText Element="OmniTextElement.Paragraph"><ShortId Value="@_release.TagName" Href="@TagHref" Copyable="false" /></OmniText>
-                            <OmniButton Variant="OmniButtonVariant.Primary" Size="OmniControlSize.Small" OnClick="@CopyTagAsync" title="@L["Copy"]" Label="@L["Copy"]" data-testid="release-copy-tag"><Icon><OmniIcon Name="OmniIconName.Copy" /></Icon></OmniButton>
-                        </OmniStack>
-                    </OmniStack>
+                    <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.Large" Align="LyraAlignment.Center" Justify="LyraJustification.Between" Class="detail-row">
+                        <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-text-muted"><LyraIcon Name="LyraIconName.Tag" Class="run-tile-icon" /> @L["Tag"]</LyraText>
+                        <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.Small" Align="LyraAlignment.Center">
+                            <LyraText Element="LyraTextElement.Paragraph"><ShortId Value="@_release.TagName" Href="@TagHref" Copyable="false" /></LyraText>
+                            <LyraButton Variant="LyraButtonVariant.Primary" Size="LyraControlSize.Small" OnClick="@CopyTagAsync" title="@L["Copy"]" Label="@L["Copy"]" data-testid="release-copy-tag"><Icon><LyraIcon Name="LyraIconName.Copy" /></Icon></LyraButton>
+                        </LyraStack>
+                    </LyraStack>
                 }
                 @* The run that CREATED the release, never the last run that recorded it. *@
                 <ReleaseCreatorRows Release="@_release" Provenance="@_provenance" />
 
-                <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Large" Align="OmniAlignment.Center" Justify="OmniJustification.Between" Class="detail-row">
-                    <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-text-muted"><OmniIcon Name="OmniIconName.Folder" Class="run-tile-icon" /> @L["Project"]</OmniText>
+                <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.Large" Align="LyraAlignment.Center" Justify="LyraJustification.Between" Class="detail-row">
+                    <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-text-muted"><LyraIcon Name="LyraIconName.Folder" Class="run-tile-icon" /> @L["Project"]</LyraText>
                     <a href="/projects/@_release.ProjectId" class="detail-value-link">@_release.ProjectName</a>
-                </OmniStack>
-            </OmniCard>
+                </LyraStack>
+            </LyraCard>
 
         @* The dates sit in one card beside the source, and the deliverables in a third. *@
-            <OmniCard>
+            <LyraCard>
                 <div class="detail-panel-title">
-                    <OmniIcon Name="OmniIconName.CalendarBlank" Class="run-tile-icon omni-u-text-accent" />
-                    <OmniText Element="OmniTextElement.Strong" Class="omni-u-m-0">@L["Lifecycle"]</OmniText>
+                    <LyraIcon Name="LyraIconName.CalendarBlank" Class="run-tile-icon lyra-u-text-accent" />
+                    <LyraText Element="LyraTextElement.Strong" Class="lyra-u-m-0">@L["Lifecycle"]</LyraText>
                 </div>
                 @if (_release.DetectedAt.Year > 2000)
                 {
-                    <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Large" Align="OmniAlignment.Center" Justify="OmniJustification.Between" Class="detail-row">
-                        <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-text-muted"><OmniIcon Name="OmniIconName.Search" Class="run-tile-icon" /> @L["Detected"]</OmniText>
-                        <OmniText Element="OmniTextElement.Paragraph">@_release.DetectedAt.ToString("g")</OmniText>
-                    </OmniStack>
+                    <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.Large" Align="LyraAlignment.Center" Justify="LyraJustification.Between" Class="detail-row">
+                        <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-text-muted"><LyraIcon Name="LyraIconName.Search" Class="run-tile-icon" /> @L["Detected"]</LyraText>
+                        <LyraText Element="LyraTextElement.Paragraph">@_release.DetectedAt.ToString("g")</LyraText>
+                    </LyraStack>
                 }
                 @if (_release.PublishedAt.HasValue)
                 {
-                    <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Large" Align="OmniAlignment.Center" Justify="OmniJustification.Between" Class="detail-row">
-                        <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-text-muted"><OmniIcon Name="OmniIconName.Upload" Class="run-tile-icon" /> @L["Published"]</OmniText>
-                        <OmniText Element="OmniTextElement.Paragraph">@_release.PublishedAt.Value.ToString("g")</OmniText>
-                    </OmniStack>
+                    <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.Large" Align="LyraAlignment.Center" Justify="LyraJustification.Between" Class="detail-row">
+                        <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-text-muted"><LyraIcon Name="LyraIconName.Upload" Class="run-tile-icon" /> @L["Published"]</LyraText>
+                        <LyraText Element="LyraTextElement.Paragraph">@_release.PublishedAt.Value.ToString("g")</LyraText>
+                    </LyraStack>
                 }
                 @if (_release.PromotedAt.HasValue)
                 {
-                    <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Large" Align="OmniAlignment.Center" Justify="OmniJustification.Between" Class="detail-row">
-                        <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-text-muted"><OmniIcon Name="OmniIconName.RocketLaunch" Class="run-tile-icon" /> @L["Promoted"]</OmniText>
-                        <OmniText Element="OmniTextElement.Paragraph">@_release.PromotedAt.Value.ToString("g")</OmniText>
-                    </OmniStack>
+                    <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.Large" Align="LyraAlignment.Center" Justify="LyraJustification.Between" Class="detail-row">
+                        <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-text-muted"><LyraIcon Name="LyraIconName.RocketLaunch" Class="run-tile-icon" /> @L["Promoted"]</LyraText>
+                        <LyraText Element="LyraTextElement.Paragraph">@_release.PromotedAt.Value.ToString("g")</LyraText>
+                    </LyraStack>
                 }
                 @if (_release.ArchivedAt.HasValue)
                 {
-                    <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Large" Align="OmniAlignment.Center" Justify="OmniJustification.Between" Class="detail-row">
-                        <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-text-muted"><OmniIcon Name="OmniIconName.Archive" Class="run-tile-icon" /> @L["ReleaseArchivedAt"]</OmniText>
-                        <OmniText Element="OmniTextElement.Paragraph">@_release.ArchivedAt.Value.ToString("g")</OmniText>
-                    </OmniStack>
+                    <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.Large" Align="LyraAlignment.Center" Justify="LyraJustification.Between" Class="detail-row">
+                        <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-text-muted"><LyraIcon Name="LyraIconName.Archive" Class="run-tile-icon" /> @L["ReleaseArchivedAt"]</LyraText>
+                        <LyraText Element="LyraTextElement.Paragraph">@_release.ArchivedAt.Value.ToString("g")</LyraText>
+                    </LyraStack>
                 }
-                    <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Large" Align="OmniAlignment.Center" Justify="OmniJustification.Between" Class="detail-row">
-                        <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-text-muted"><OmniIcon Name="OmniIconName.Info" Class="run-tile-icon" /> @L["Status"]</OmniText>
+                    <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.Large" Align="LyraAlignment.Center" Justify="LyraJustification.Between" Class="detail-row">
+                        <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-text-muted"><LyraIcon Name="LyraIconName.Info" Class="run-tile-icon" /> @L["Status"]</LyraText>
                         <ReleaseStatusBadge Status="@_release.Status" />
-                    </OmniStack>
-            </OmniCard>
+                    </LyraStack>
+                @if (_release.AssuranceGrade is { } grade)
+                {
+                    <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.Large" Align="LyraAlignment.Center" Justify="LyraJustification.Between" Class="detail-row" data-testid="release-grade">
+                        <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-text-muted"><LyraIcon Name="LyraIconName.ShieldCheck" Class="run-tile-icon" /> @L["AssuranceGrade"]</LyraText>
+                        <GradeBadge Value="@grade" Title="@L["AssuranceGrade"]" />
+                    </LyraStack>
+                    @foreach (var reason in GradeReasonText.Of(L, _release))
+                    {
+                        <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted" Class="lyra-u-m-0" data-testid="release-grade-reason">@reason</LyraText>
+                    }
+                }
+            </LyraCard>
         @if (HasDeliverables)
         {
-                <OmniCard>
+                <LyraCard>
                     <div class="detail-panel-title">
-                        <OmniIcon Name="OmniIconName.Archive" Class="run-tile-icon omni-u-text-accent" />
-                        <OmniText Element="OmniTextElement.Strong" Class="omni-u-m-0">@L["Deliverables"]</OmniText>
+                        <LyraIcon Name="LyraIconName.Archive" Class="run-tile-icon lyra-u-text-accent" />
+                        <LyraText Element="LyraTextElement.Strong" Class="lyra-u-m-0">@L["Deliverables"]</LyraText>
                     </div>
                     @foreach (var artifact in _release.Artifacts)
                     {
-                        <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Large" Align="OmniAlignment.Center" Justify="OmniJustification.Between" Class="detail-row">
-                            <a href="/artifacts/@artifact.Id" class="detail-value-link"><OmniIcon Name="OmniIconName.Archive" Class="run-tile-icon omni-u-text-accent" /> @artifact.Name</a>
-                            <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="omni-u-text-muted">@DisplayFormatting.Size(artifact.SizeBytes)</OmniText>
-                        </OmniStack>
+                        <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.Large" Align="LyraAlignment.Center" Justify="LyraJustification.Between" Class="detail-row">
+                            <a href="/artifacts/@artifact.Id" class="detail-value-link"><LyraIcon Name="LyraIconName.Archive" Class="run-tile-icon lyra-u-text-accent" /> @artifact.Name</a>
+                            <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted" Class="lyra-u-text-muted">@DisplayFormatting.Size(artifact.SizeBytes)</LyraText>
+                        </LyraStack>
                     }
                     @if (!string.IsNullOrEmpty(_release.EnvironmentName))
                     {
-                        <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Large" Align="OmniAlignment.Center" Justify="OmniJustification.Between" Class="detail-row">
-                            <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-text-muted"><OmniIcon Name="OmniIconName.Cloud" Class="run-tile-icon omni-u-text-warning" /> @L["Environment"]</OmniText>
-                            <OmniText Element="OmniTextElement.Paragraph">@_release.EnvironmentName</OmniText>
-                        </OmniStack>
+                        <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.Large" Align="LyraAlignment.Center" Justify="LyraJustification.Between" Class="detail-row">
+                            <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-text-muted"><LyraIcon Name="LyraIconName.Cloud" Class="run-tile-icon lyra-u-text-warning" /> @L["Environment"]</LyraText>
+                            <LyraText Element="LyraTextElement.Paragraph">@_release.EnvironmentName</LyraText>
+                        </LyraStack>
                     }
-                </OmniCard>
+                </LyraCard>
         }
-    </OmniTileGrid>
+    </LyraTileGrid>
 
     @* Later uses, and what the build consumed (apart from the deliverables). *@
     @if (_provenance is not null)
@@ -206,26 +217,26 @@ else
     @* Changelog as Timeline *@
     @if (VisibleChangelogEntries.Count > 0)
     {
-        <OmniCard Class="omni-u-p-lg">
-            <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Small" Align="OmniAlignment.Center" Class="omni-u-mb-md">
-                <OmniIcon Name="OmniIconName.Reset" />
-                <OmniText Element="OmniTextElement.Strong" Class="omni-u-m-0">@L["Changelog"]</OmniText>
-            </OmniStack>
-            <OmniTimeline Class="release-changelog-timeline" Label="@L["Changelog"]">
+        <LyraCard Class="lyra-u-p-lg">
+            <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.Small" Align="LyraAlignment.Center" Class="lyra-u-mb-md">
+                <LyraIcon Name="LyraIconName.Reset" />
+                <LyraText Element="LyraTextElement.Strong" Class="lyra-u-m-0">@L["Changelog"]</LyraText>
+            </LyraStack>
+            <LyraTimeline Class="release-changelog-timeline" Label="@L["Changelog"]">
                     @foreach (var entry in VisibleChangelogEntries)
                     {
-                        <OmniTimelineItem>
+                        <LyraTimelineItem>
                                 <div class="release-cl-content">
                                     @if (!string.IsNullOrEmpty(entry.Type))
                                     {
-                                        <OmniBadge Icon="@(BadgeIcon.For(GetChangelogBadge(entry.Type)))" Fill="OmniFill.Solid" Tone="@GetChangelogBadge(entry.Type)" Class="release-cl-badge">@entry.Type</OmniBadge>
+                                        <LyraBadge Icon="@(BadgeIcon.For(GetChangelogBadge(entry.Type)))" Fill="LyraFill.Solid" Tone="@GetChangelogBadge(entry.Type)" Class="release-cl-badge">@entry.Type</LyraBadge>
                                     }
                                     <span class="release-cl-text">@entry.Text</span>
                                 </div>
-                        </OmniTimelineItem>
+                        </LyraTimelineItem>
                     }
-            </OmniTimeline>
-        </OmniCard>
+            </LyraTimeline>
+        </LyraCard>
     }
-    </OmniStack>
+    </LyraStack>
 }

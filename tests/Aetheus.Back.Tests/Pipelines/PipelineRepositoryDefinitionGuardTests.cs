@@ -80,7 +80,7 @@ public sealed class PipelineRepositoryDefinitionGuardTests : IDisposable
         _sut = new PipelineService(
             _repo, pipelineGit, Substitute.For<IAuditService>(), NullLogger<PipelineService>.Instance,
             Substitute.For<IEntityChangeNotifier>(), Substitute.For<IHttpContextAccessor>(), TimeProvider.System,
-            new PipelineTemplateResolver(_repo), organizations);
+            new PipelineTemplateResolver(_repo), organizations, Substitute.For<IPipelineDeletionGuardRepository>());
     }
 
     private async Task SeedRepositoryAsync(string yaml)

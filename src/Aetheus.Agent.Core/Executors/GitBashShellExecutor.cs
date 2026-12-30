@@ -16,6 +16,13 @@ namespace Aetheus.Agent.Core.Executors;
 public sealed class GitBashShellExecutor : ShellExecutorBase
 {
     private static readonly UTF8Encoding Utf8WithoutBom = new(encoderShouldEmitUTF8Identifier: false);
+
+    /// <summary>D22-WLANG: what PowerShellSelection.Utf8Prelude does for the PowerShell steps. A native tool that writes in
+    /// the code page of its console (dotnet-coverage, 850 on a French host) writes UTF-8 instead, which is how the agent
+    /// reads the step. On the first line of the step, so that the line numbers bash reports stay those of the step.</summary>
+    private static readonly string Utf8ConsolePrelude =
+        $"'{Path.Combine(Environment.SystemDirectory, "chcp.com").Replace('\\', '/')}' 65001 >/dev/null; ";
+
     private readonly Func<string?> _locate;
     private readonly ConcurrentDictionary<ProcessStartInfo, string> _scripts = new();
 
@@ -54,7 +61,7 @@ public sealed class GitBashShellExecutor : ShellExecutorBase
         var bash = _locate()
             ?? throw new InvalidOperationException("Git for Windows' bash.exe is not available on this agent.");
         var script = Path.Combine(Path.GetTempPath(), $"aetheus-step-{Guid.NewGuid():N}.sh");
-        File.WriteAllText(script, command.ReplaceLineEndings("\n"), Utf8WithoutBom);
+        File.WriteAllText(script, Utf8ConsolePrelude + command.ReplaceLineEndings("\n"), Utf8WithoutBom);
         var startInfo = new ProcessStartInfo
         {
             FileName = bash,

@@ -91,10 +91,21 @@
     <Compile Include="..\Shared\PlatformSpecificTests.cs" Link="Shared\PlatformSpecificTests.cs" />
     <!-- A leader or non-leader PostgreSQL lease double, shared with Aetheus.Back.IntegrationTests. -->
     <Compile Include="..\Shared\LeaderLeaseDouble.cs" Link="Shared\LeaderLeaseDouble.cs" />
+    <Compile Include="..\Shared\RunQualitySettingsKit.cs" Link="Shared\RunQualitySettingsKit.cs" />
     <!-- A throwaway signing key for the agent release signature tests (ADR-063). -->
     <Compile Include="..\Shared\AgentReleaseTestKey.cs" Link="Shared\AgentReleaseTestKey.cs" />
     <!-- Exercises the real SARIF parser with output written by the accessibility suite. -->
     <Compile Include="..\Aetheus.E2E\AccessibilitySarif.cs" Link="Shared\AccessibilitySarif.cs" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <!-- The namespace of the linked tests/Shared/RepositoryScan.cs. -->
+    <DefineConstants>$(DefineConstants);AETHEUS_BACK_TESTS</DefineConstants>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Repository enumeration that fails on an empty scan, one file for the guards of several test projects. -->
+    <Compile Include="..\Shared\RepositoryScan.cs" Link="Shared\RepositoryScan.cs" />
   </ItemGroup>
 
 </Project>

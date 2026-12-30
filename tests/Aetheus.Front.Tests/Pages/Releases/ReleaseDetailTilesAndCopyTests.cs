@@ -47,18 +47,18 @@ public class ReleaseDetailTilesAndCopyTests : BunitContext
     {
         var cut = RenderRelease(withArtifact);
 
-        var gridComponent = cut.FindComponent<OmniTileGrid>();
+        var gridComponent = cut.FindComponent<LyraTileGrid>();
         var grid = gridComponent.Instance;
         Assert.False(string.IsNullOrWhiteSpace(grid.MinColumnWidth));
         Assert.Equal(columns, grid.Columns);
         // Equal heights stay on (R-45): no natural heights.
         Assert.True(grid.EqualHeights);
 
-        var tiles = gridComponent.FindComponents<OmniCard>();
+        var tiles = gridComponent.FindComponents<LyraCard>();
         var source = tiles[0];
         Assert.Contains("Source", source.Markup, StringComparison.Ordinal);
         Assert.True(source.Instance.DoubleWidth);
-        Assert.Contains("omni-tile--double", source.Find("section").ClassList);
+        Assert.Contains("lyra-tile--double", source.Find("section").ClassList);
         Assert.All(tiles.Skip(1), card => Assert.False(card.Instance.DoubleWidth));
     }
 
@@ -68,19 +68,19 @@ public class ReleaseDetailTilesAndCopyTests : BunitContext
         var cut = RenderRelease(withArtifact: false);
 
         // The name left the page header (title, subtitle and badges).
-        var header = cut.Find(".omni-page-header");
+        var header = cut.Find(".lyra-page-header");
         Assert.DoesNotContain(FullVersion, header.TextContent, StringComparison.Ordinal);
         Assert.DoesNotContain("c-4310fadf", header.TextContent, StringComparison.Ordinal);
-        Assert.Empty(cut.FindAll(".omni-page-header [data-testid='release-copy-version']"));
+        Assert.Empty(cut.FindAll(".lyra-page-header [data-testid='release-copy-version']"));
 
         // It is in the Source tile, with a blue Copy button; the tag has one too.
-        var source = cut.FindComponents<OmniCard>()[0];
+        var source = cut.FindComponents<LyraCard>()[0];
         Assert.Contains(FullVersion, source.Find("[data-testid='release-name']").TextContent, StringComparison.Ordinal);
         var copyName = source.Find("[data-testid='release-copy-version']");
         var copyTag = source.Find("[data-testid='release-copy-tag']");
         foreach (var button in new[] { copyName, copyTag })
         {
-            Assert.Contains("omni-button--primary", button.ClassList);
+            Assert.Contains("lyra-button--primary", button.ClassList);
             Assert.Equal("Copy", button.GetAttribute("aria-label"));
         }
 

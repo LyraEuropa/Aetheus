@@ -515,6 +515,59 @@ public sealed class QaMailCatcherAndAccountsTests
         Assert.DoesNotContain("Qa1-secret-value", run.Output + run.Errors, StringComparison.Ordinal);
     }
 
+    /// <summary>PIPE-28: failed browser tests named by the .trx files are a result: published, the QA goes on. An aborted run is
+    /// not, nor a code the runner never gives to failed tests (2 for Microsoft.Testing.Platform, 1 for VSTest).</summary>
+    [Theory]
+    [InlineData("<ResultSummary outcome=\"Failed\">", QaDefaultFailedTestRecapTests.MtpGlobalJson, 2, 0)]
+    [InlineData("<ResultSummary outcome=\"Failed\">", QaDefaultFailedTestRecapTests.NoRunnerGlobalJson, 1, 0)]
+    [InlineData("<ResultSummary outcome=\"Aborted\">", QaDefaultFailedTestRecapTests.MtpGlobalJson, 2, 2)]
+    [InlineData("<ResultSummary outcome=\"Failed\">", QaDefaultFailedTestRecapTests.MtpGlobalJson, 7, 7)]
+    [InlineData("<ResultSummary outcome=\"Failed\">", QaDefaultFailedTestRecapTests.NoRunnerGlobalJson, 137, 137)]
+    public async Task PIPE28_FailedBrowserTests_AreAResult_UnlessTheirRunWasAborted(string summary, string globalJson, int code, int expected)
+    {
+        using var workspace = await WithPlaywrightSourceAsync();
+        workspace.Write("zz-e2e.trx", "<TestRun>" + summary + "</ResultSummary><Results>"
+            + "<UnitTestResult testName=\"Ats.Logo.Moves\" outcome=\"Failed\"></UnitTestResult>"
+            + "<UnitTestResult testName=\"Ats.Logo.Shows\" outcome=\"Passed\"></UnitTestResult></Results></TestRun>");
+        workspace.Write("zz-global.json", globalJson);
+        var commands = "mkdir -p \"$QA_SOURCE/.e2e-results\"; cp zz-global.json \"$QA_SOURCE/global.json\"; "
+            + $"cp zz-e2e.trx \"$QA_SOURCE/.e2e-results/e2e.trx\"; exit {code}";
+
+        var run = await workspace.RunAsync(E2e, E2eEnvironment(commands, image: null));
+
+        Assert.True(run.ExitCode == expected, run.Errors);
+        Assert.Contains(">>> Browser test counters: 1 passed, 1 failed, 0 skipped.", run.Output, StringComparison.Ordinal);
+        Assert.Equal(expected == 0, run.Output.Contains("##aetheus[setvariable name=QA_CURRENT_E2E_GATE_STATUS]1", StringComparison.Ordinal));
+        Assert.Equal(expected == 0, workspace.Exists(".pipeline-test-results/failed-e2e-tests.trx"));
+    }
+
+    /// <summary>PIPE-28: a runner without .trx (Playwright for Node, Cypress) names its failed tests in a file.</summary>
+    [Fact]
+    public async Task PIPE28_FailedBrowserTests_NamedInTheProjectsOwnList_AreAResultToo()
+    {
+        using var workspace = await WithPlaywrightSourceAsync();
+        const string Commands = "mkdir -p \"$QA_SOURCE/.e2e-results\"; echo 'home shows' > \"$QA_SOURCE/.e2e-results/failed-tests.txt\"; exit 1";
+
+        var run = await workspace.RunAsync(E2e, E2eEnvironment(Commands, image: null));
+
+        AssertSucceeded(run);
+        Assert.Contains("##aetheus[setvariable name=QA_CURRENT_E2E_GATE_STATUS]1", run.Output, StringComparison.Ordinal);
+        Assert.Equal("home shows\n", workspace.Read(".pipeline-test-results/failed-e2e-tests.txt"));
+    }
+
+    /// <summary>PIPE-28: a killed process may leave the list of an unfinished run: no test result.</summary>
+    [Fact]
+    public async Task PIPE28_AProjectsOwnList_LeftByAKilledRun_IsNoResult()
+    {
+        using var workspace = await WithPlaywrightSourceAsync();
+        const string Commands = "mkdir -p \"$QA_SOURCE/.e2e-results\"; echo 'home shows' > \"$QA_SOURCE/.e2e-results/failed-tests.txt\"; exit 137";
+
+        var run = await workspace.RunAsync(E2e, E2eEnvironment(Commands, image: null));
+
+        Assert.Equal(137, run.ExitCode);
+        Assert.DoesNotContain("QA_CURRENT_E2E_GATE_STATUS", run.Output, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task TheBrowserImage_ThatFails_KeepsTheEvidenceToo_WithTheContainersStatus()
     {

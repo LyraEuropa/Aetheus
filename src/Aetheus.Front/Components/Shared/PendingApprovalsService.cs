@@ -15,10 +15,12 @@ public sealed class PendingApprovalsService : IAsyncDisposable
     private readonly TrailingReloadCoalescer _coalescer = new(500);
     private readonly CancellationTokenSource _lifetime = new();
     private const string JoinRefusedMessage = "Access denied";
+    private readonly OrganizationChoice? _organizationChoice;
     private HubConnection? _hub;
 
     public PendingApprovalsService(
-        ApiClient api, AuthStateProvider auth, HubConnectionFactory hubFactory, ILogger<PendingApprovalsService> logger)
+        ApiClient api, AuthStateProvider auth, HubConnectionFactory hubFactory, ILogger<PendingApprovalsService> logger,
+        OrganizationChoice? organizationChoice = null)
     {
         _api = api;
         _auth = auth;
@@ -27,6 +29,8 @@ public sealed class PendingApprovalsService : IAsyncDisposable
         // A list loaded for one user must not survive into the next session in the same browser.
         _auth.OnAuthStateChanged += OnAuthStateChanged;
         _hubFactory.BackendReplaced += OnBackendReplaced;
+        _organizationChoice = organizationChoice;
+        if (_organizationChoice is not null) _organizationChoice.Changed += OnOrganizationChanged;
     }
 
     public IReadOnlyList<PendingApprovalDto> Items { get; private set; } = [];
@@ -39,10 +43,11 @@ public sealed class PendingApprovalsService : IAsyncDisposable
     {
         if (!_auth.IsAuthenticated) return;
         await ReloadAsync().ConfigureAwait(false);
+        if (_lifetime.IsCancellationRequested) return;
         await _startGate.WaitAsync().ConfigureAwait(false);
         try
         {
-            if (_hub is not null) return;
+            if (_hub is not null || _lifetime.IsCancellationRequested) return;
             _hub = _hubFactory.Create("pipelines");
             _hub.On<int, string, string>("ApprovalRequired", (_, _, _) => RequestReloadAsync());
             _hub.On<int, string, string>("ApprovalResolved", (_, _, _) => RequestReloadAsync());
@@ -53,16 +58,16 @@ public sealed class PendingApprovalsService : IAsyncDisposable
                 await JoinUpdatesGroupAsync(_hub).ConfigureAwait(false);
                 await ReloadAsync();
             });
-            await _hub.StartAsync().ConfigureAwait(false);
+            await _hub.StartAsync(_lifetime.Token).ConfigureAwait(false);
             await JoinUpdatesGroupAsync(_hub).ConfigureAwait(false);
         }
-        catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException or TaskCanceledException or HubException)
+        catch (Exception ex) when (ExpectedFailures.IsRealtime(ex))
         {
             // Best-effort like every other realtime surface: the list stays as loaded. HubException
             // included: the hub refuses JoinPipelineUpdatesGroup to a user with no readable pipeline,
             // and this service starts from the top bar, so letting it escape crashed the layout on
             // every page for such a user (QA run 2351, two E2E role tests).
-            _logger.LogWarning(ex, "[PendingApprovals] realtime subscription failed");
+            LogHubFailure(ex, "[PendingApprovals] realtime subscription failed");
         }
         finally
         {
@@ -127,14 +132,21 @@ public sealed class PendingApprovalsService : IAsyncDisposable
                 await ReloadAsync().ConfigureAwait(false);
             }).ConfigureAwait(false);
         }
-        catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException or TaskCanceledException or HubException)
+        catch (Exception ex) when (ExpectedFailures.IsRealtime(ex))
         {
-            _logger.LogWarning(ex, "[PendingApprovals] moving to the new backend failed");
+            LogHubFailure(ex, "[PendingApprovals] moving to the new backend failed");
         }
         finally
         {
             _startGate.Release();
         }
+    }
+
+    // A start cancelled by DisposeAsync is ordinary teardown (Debug); any other failure stays a warning.
+    private void LogHubFailure(Exception exception, string failure)
+    {
+        if (_lifetime.IsCancellationRequested) _logger.LogRealtimeUnavailable(exception, failure);
+        else _logger.LogWarning(exception, "{Failure}", failure);
     }
 
     private void OnAuthStateChanged()
@@ -144,13 +156,48 @@ public sealed class PendingApprovalsService : IAsyncDisposable
         OnChanged?.Invoke();
     }
 
+    // ORG25-1: the list and the connection were those of the previous organization. Both are dropped; the shell mounts its
+    // views again after a switch, and the first one starts them for the organization now chosen.
+    private void OnOrganizationChanged()
+    {
+        Items = [];
+        OnChanged?.Invoke();
+        _ = DropConnectionAsync();
+    }
+
+    private async Task DropConnectionAsync()
+    {
+        try
+        {
+            await _startGate.WaitAsync(_lifetime.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        try
+        {
+            var hub = _hub;
+            _hub = null;
+            if (hub is not null) await hub.DisposeAsync().ConfigureAwait(false);
+        }
+        finally
+        {
+            _startGate.Release();
+        }
+    }
+
     public async ValueTask DisposeAsync()
     {
+        if (_organizationChoice is not null) _organizationChoice.Changed -= OnOrganizationChanged;
         _auth.OnAuthStateChanged -= OnAuthStateChanged;
         _hubFactory.BackendReplaced -= OnBackendReplaced;
         await _lifetime.CancelAsync().ConfigureAwait(false);
+        // Disposing the connection ends a start or restart under way; the gate is then taken, so its holder has
+        // released it before it is disposed.
         if (_hub is not null)
             await _hub.DisposeAsync().ConfigureAwait(false);
+        await _startGate.WaitAsync().ConfigureAwait(false);
         _startGate.Dispose();
         _lifetime.Dispose();
     }

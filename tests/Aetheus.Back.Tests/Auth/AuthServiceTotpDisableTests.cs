@@ -39,7 +39,7 @@ public sealed class AuthServiceTotpDisableTests : IDisposable
         var totp = new TotpService(repo, encryption, audit, jwt, TimeProvider.System);
         _sut = new AuthService(
             repo, new ConfigurationBuilder().Build(), audit, jwt, new TokenHashKeys(jwt),
-            new MemoryCache(new MemoryCacheOptions()), Substitute.For<IOrganizationService>(),
+            new MemoryCache(new MemoryCacheOptions()),
             totp, TimeProvider.System,
             Substitute.For<IHttpContextAccessor>(), Substitute.For<IAdminChangeNotifier>(),
             Substitute.For<Aetheus.Back.Services.DomainEvents.IDomainEventDispatcher>(), Substitute.For<ILogger<AuthService>>());

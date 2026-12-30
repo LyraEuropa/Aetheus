@@ -7,14 +7,14 @@ namespace Aetheus.Front.Tests.Pages;
 public class EnvironmentEditMethodTests
 {
     [Theory]
-    [InlineData(EnvironmentType.Production, OmniTone.Danger)]
-    [InlineData(EnvironmentType.Staging, OmniTone.Warning)]
-    [InlineData(EnvironmentType.Testing, OmniTone.Accent)]
-    [InlineData(EnvironmentType.Development, OmniTone.Success)]
-    public void TypeStyle_ReturnsExpected(EnvironmentType type, OmniTone expected)
+    [InlineData(EnvironmentType.Production, LyraTone.Danger)]
+    [InlineData(EnvironmentType.Staging, LyraTone.Warning)]
+    [InlineData(EnvironmentType.Testing, LyraTone.Accent)]
+    [InlineData(EnvironmentType.Development, LyraTone.Success)]
+    public void TypeStyle_ReturnsExpected(EnvironmentType type, LyraTone expected)
     {
         var method = typeof(EnvironmentEdit).GetMethod("TypeStyle", BindingFlags.NonPublic | BindingFlags.Static)!;
-        var result = (OmniTone)method.Invoke(null, [type])!;
+        var result = (LyraTone)method.Invoke(null, [type])!;
         Assert.Equal(expected, result);
     }
 
@@ -22,7 +22,7 @@ public class EnvironmentEditMethodTests
     public void TypeStyle_UnknownType_ReturnsSuccess()
     {
         var method = typeof(EnvironmentEdit).GetMethod("TypeStyle", BindingFlags.NonPublic | BindingFlags.Static)!;
-        var result = (OmniTone)method.Invoke(null, [(EnvironmentType)999])!;
-        Assert.Equal(OmniTone.Success, result);
+        var result = (LyraTone)method.Invoke(null, [(EnvironmentType)999])!;
+        Assert.Equal(LyraTone.Success, result);
     }
 }

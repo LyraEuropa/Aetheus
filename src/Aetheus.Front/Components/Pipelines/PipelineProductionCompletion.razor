@@ -6,19 +6,19 @@
 {
     @if (_done is not null)
     {
-        <OmniAlert Severity="OmniSeverity.Success" data-testid="pipeline-production-completed">@_done</OmniAlert>
+        <LyraAlert Severity="LyraSeverity.Success" data-testid="pipeline-production-completed">@_done</LyraAlert>
     }
     else
     {
-        <OmniAlert Severity="OmniSeverity.Warning" Title="@L["ProductionNotPrepared"]" data-testid="pipeline-production-completion">
-            <OmniStack Gap="OmniSpacing.Small">
+        <LyraAlert Severity="LyraSeverity.Warning" Title="@L["ProductionNotPrepared"]" data-testid="pipeline-production-completion">
+            <LyraStack Gap="LyraSpacing.Small">
                 <span data-testid="pipeline-production-completion-cause">@Cause</span>
                 @if (!_setup.Ready)
                 {
-                    <OmniFormField For="pipeline-production-compose" Label="@L["PipelineProdCompletionCompose"]" Required="true"
-                                   Help="@L["PipelineProdCompletionComposeHelp"]" Class="omni-u-w-100">
-                        <OmniTextBox Id="pipeline-production-compose" @bind-Value="_composeTyped" Placeholder="@L["PipelineProdCompletionComposePlaceholder"]" Class="omni-u-w-100" />
-                    </OmniFormField>
+                    <LyraFormField For="pipeline-production-compose" Label="@L["PipelineProdCompletionCompose"]" Required="true"
+                                   Help="@L["PipelineProdCompletionComposeHelp"]" Class="lyra-u-w-100">
+                        <LyraTextBox Id="pipeline-production-compose" @bind-Value="_composeTyped" Placeholder="@L["PipelineProdCompletionComposePlaceholder"]" Class="lyra-u-w-100" />
+                    </LyraFormField>
                 }
                 @if (!_setup.Ready)
                 {
@@ -26,23 +26,23 @@
                 }
                 @if (ServerChoiceNeeded)
                 {
-                    <OmniFormField For="pipeline-production-server" Label="@L["PipelineSetupProdServer"]" Required="true"
-                                   Help="@L["PipelineSetupProdServerHelp"]" Class="omni-u-w-100">
-                        <OmniDropDown Id="pipeline-production-server" TValue="string" Options="@ServerOptions"
+                    <LyraFormField For="pipeline-production-server" Label="@L["PipelineSetupProdServer"]" Required="true"
+                                   Help="@L["PipelineSetupProdServerHelp"]" Class="lyra-u-w-100">
+                        <LyraDropDown Id="pipeline-production-server" TValue="string" Options="@ServerOptions"
                                       Value="@_setup.Server" ValueChanged="@ChooseServer" ValueExpression="@(() => ServerValue)"
-                                      AllowEmpty="true" Placeholder="@L["PipelineSetupProdServerChoose"]" Class="omni-u-w-100" />
-                    </OmniFormField>
+                                      AllowEmpty="true" Placeholder="@L["PipelineSetupProdServerChoose"]" Class="lyra-u-w-100" />
+                    </LyraFormField>
                 }
                 @* R-27: every click ends on a visible outcome: a failure identical to the cause above is said as retried. *@
                 @if (_failure is not null)
                 {
-                    <span class="omni-u-text-danger" data-testid="pipeline-production-completion-error">@_failure</span>
+                    <span class="lyra-u-text-danger" data-testid="pipeline-production-completion-error">@_failure</span>
                 }
                 <div>
-                    <OmniButton Variant="OmniButtonVariant.Primary" Busy="@_busy" OnClick="@CompleteAsync"
-                                title="@L["PipelineProdCompletionActionHelp"]" data-testid="pipeline-production-complete"><Icon><OmniIcon Name="OmniIconName.Wrench" /></Icon><ChildContent><span>@L["PipelineProdCompletionAction"]</span></ChildContent></OmniButton>
+                    <LyraButton Variant="LyraButtonVariant.Primary" Busy="@_busy" OnClick="@CompleteAsync"
+                                title="@L["PipelineProdCompletionActionHelp"]" data-testid="pipeline-production-complete"><Icon><LyraIcon Name="LyraIconName.Wrench" /></Icon><ChildContent><span>@L["PipelineProdCompletionAction"]</span></ChildContent></LyraButton>
                 </div>
-            </OmniStack>
-        </OmniAlert>
+            </LyraStack>
+        </LyraAlert>
     }
 }

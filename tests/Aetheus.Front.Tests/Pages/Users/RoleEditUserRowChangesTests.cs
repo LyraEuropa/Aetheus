@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: EUPL-1.2
 using System.Net;
 using Bunit;
+using LyraEuropa.Blazor.Components;
 using Microsoft.Extensions.DependencyInjection;
-using OmniEurope.Blazor.Components;
 
 namespace Aetheus.Front.Tests.Pages.Users;
 
@@ -10,9 +10,9 @@ namespace Aetheus.Front.Tests.Pages.Users;
 /// joins it, from the action's answer, while the read that confirms it is still running, with no loading bar.</summary>
 public sealed class RoleEditUserRowChangesTests : BunitContext
 {
-    private const string Bar = "thead > tr.omni-data-grid__progress .omni-loading-bar";
+    private const string Bar = "thead > tr.lyra-data-grid__progress .lyra-loading-bar";
     private readonly BunitTestHelper.TestHandler _handler;
-    private readonly IRenderedComponent<OmniComponentsHost> _host;
+    private readonly IRenderedComponent<LyraComponentsHost> _host;
 
     public RoleEditUserRowChangesTests()
     {
@@ -21,8 +21,8 @@ public sealed class RoleEditUserRowChangesTests : BunitContext
         _handler.SetJsonResponse(HttpMethod.Get, "api/roles/5", new RoleDto { Id = 5, Name = "Editor", Permissions = [] });
         _handler.SetJsonResponse(HttpMethod.Get, "api/roles/5/available-users", Page(User(8, "bob")));
         // The removal asks through the real overlay: the host draws the question, the test answers it.
-        var overlay = Services.GetRequiredService<OmniOverlayService>();
-        _host = Render<OmniComponentsHost>(parameters => parameters.Add(host => host.OverlayService, overlay));
+        var overlay = Services.GetRequiredService<LyraOverlayService>();
+        _host = Render<LyraComponentsHost>(parameters => parameters.Add(host => host.OverlayService, overlay));
     }
 
     private static RoleUserDto User(int id, string name) => new(id, name, name + "@example.test", true, 4, "Aetheus");
@@ -52,7 +52,7 @@ public sealed class RoleEditUserRowChangesTests : BunitContext
     private async Task RemoveTheSecondMemberAsync(IRenderedComponent<RoleEdit> cut)
     {
         var click = cut.FindAll("button[title='Remove']")[1].ClickAsync(new());
-        await _host.WaitForElement("button.omni-confirm__action").ClickAsync(new());
+        await _host.WaitForElement("button.lyra-confirm__action").ClickAsync(new());
         await click;
     }
 
@@ -86,7 +86,7 @@ public sealed class RoleEditUserRowChangesTests : BunitContext
     {
         var cut = RenderUsersTab(User(7, "alice"));
         var grid = GridOf(cut);
-        var picker = cut.FindComponent<OmniAutocomplete<int?>>();
+        var picker = cut.FindComponent<LyraAutocomplete<int?>>();
         await cut.InvokeAsync(() => picker.Instance.Search!("bo", Xunit.TestContext.Current.CancellationToken));
         await cut.InvokeAsync(() => picker.Instance.ValueChanged.InvokeAsync(8));
 

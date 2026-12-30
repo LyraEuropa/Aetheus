@@ -63,8 +63,8 @@ public sealed class PipelineSetupProductionEnvironmentTests : BunitContext
         await cut.InvokeAsync(wizard.Instance.NextStep);
         await cut.InvokeAsync(wizard.Instance.NextStep);
         cut.WaitForAssertion(() => Assert.Contains("setup-summary", cut.Markup, StringComparison.Ordinal));
-        cut.WaitForAssertion(() => Assert.False(cut.Find(".omni-wizard__actions button.omni-wizard__finish").HasAttribute("disabled")));
-        await cut.Find(".omni-wizard__actions button.omni-wizard__finish").ClickAsync(new MouseEventArgs());
+        cut.WaitForAssertion(() => Assert.False(cut.Find(".lyra-wizard__actions button.lyra-wizard__finish").HasAttribute("disabled")));
+        await cut.Find(".lyra-wizard__actions button.lyra-wizard__finish").ClickAsync(new MouseEventArgs());
         cut.WaitForAssertion(() => Assert.Equal(7, Created().Length));
         return Created();
     }

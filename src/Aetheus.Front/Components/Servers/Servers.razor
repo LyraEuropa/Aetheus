@@ -3,104 +3,104 @@
 
 <PageTitle>@L["Servers"] - Aetheus</PageTitle>
 
-<OmniPageHeader Title="@L["Servers"]" Subtitle="@Breadcrumb.Subtitle()">
-    <Icon><OmniIcon Name="@MaterialIconMap.Resolve("dns")" /></Icon>
+<LyraPageHeader Title="@L["Servers"]" Subtitle="@Breadcrumb.Subtitle()">
+    <Icon><LyraIcon Name="@MaterialIconMap.Resolve("dns")" /></Icon>
     <Badges>
         <HelpLink PageKey="servers" />
         @* A healthy fleet shows nothing here: the up-to-date count is the normal case and reads as
            noise, and a zero counter is not information. Only what needs attention is displayed. *@
         @* A status count: a number badge, no icon (recette R-44). *@
-        <StatusCountBadge Count="@_compatibilitySummary.UpdateRecommended" Label="@L["AgentCompatibility_UpdateRecommended"]" Tone="OmniTone.Warning" />
-        <StatusCountBadge Count="@_compatibilitySummary.UpdateRequired" Label="@L["AgentCompatibility_UpdateRequired"]" Tone="OmniTone.Danger" />
-        <StatusCountBadge Count="@_compatibilitySummary.Unknown" Label="@L["AgentCompatibility_Unknown"]" Tone="OmniTone.Neutral" />
+        <StatusCountBadge Count="@_compatibilitySummary.UpdateRecommended" Label="@L["AgentCompatibility_UpdateRecommended"]" Tone="LyraTone.Warning" />
+        <StatusCountBadge Count="@_compatibilitySummary.UpdateRequired" Label="@L["AgentCompatibility_UpdateRequired"]" Tone="LyraTone.Danger" />
+        <StatusCountBadge Count="@_compatibilitySummary.Unknown" Label="@L["AgentCompatibility_Unknown"]" Tone="LyraTone.Neutral" />
         @* No agent release published yet (ADR-062): the agents cannot be compared nor updated. *@
-        <StatusCountBadge Count="@_compatibilitySummary.UpdatesUnavailable" Label="@L["AgentCompatibility_UpdatesUnavailable"]" Tone="OmniTone.Warning" />
+        <StatusCountBadge Count="@_compatibilitySummary.UpdatesUnavailable" Label="@L["AgentCompatibility_UpdatesUnavailable"]" Tone="LyraTone.Warning" />
         @* The release would not match this backend's scanner manifest (ADR-062, amendment of 2026-12-16). *@
-        <StatusCountBadge Count="@_compatibilitySummary.ScannerManifestIncompatible" Label="@L["AgentCompatibility_ScannerManifestIncompatible"]" Tone="OmniTone.Danger" />
+        <StatusCountBadge Count="@_compatibilitySummary.ScannerManifestIncompatible" Label="@L["AgentCompatibility_ScannerManifestIncompatible"]" Tone="LyraTone.Danger" />
     </Badges>
     <ActionsContent>
         @* Open the column chooser from Tools. *@
         <div class="column-chooser-wrap">
             @if (_showColumnChooser)
             {
-                <OmniCard Class="column-chooser-popup">
-                    <OmniStack Orientation="OmniOrientation.Horizontal" Align="OmniAlignment.Center" Class="omni-u-mb-sm">
-                        <OmniText Element="OmniTextElement.Strong" Class="omni-u-m-0">@L["ChooseColumns"]</OmniText>
+                <LyraCard Class="column-chooser-popup">
+                    <LyraStack Orientation="LyraOrientation.Horizontal" Align="LyraAlignment.Center" Class="lyra-u-mb-sm">
+                        <LyraText Element="LyraTextElement.Strong" Class="lyra-u-m-0">@L["ChooseColumns"]</LyraText>
                         <div class="flex-spacer"></div>
-                        <OmniButton Variant="OmniButtonVariant.Secondary" OnClick="@ToggleColumnChooser" title="@L["Close"]" Label="@L["Close"]"><Icon><OmniIcon Name="OmniIconName.Close" /></Icon></OmniButton>
-                    </OmniStack>
-                    <OmniStack Orientation="OmniOrientation.Vertical" Gap="OmniSpacing.XSmall">
+                        <LyraButton Variant="LyraButtonVariant.Secondary" OnClick="@ToggleColumnChooser" title="@L["Close"]" Label="@L["Close"]"><Icon><LyraIcon Name="LyraIconName.Close" /></Icon></LyraButton>
+                    </LyraStack>
+                    <LyraStack Orientation="LyraOrientation.Vertical" Gap="LyraSpacing.XSmall">
                         @foreach (var col in _columnLabels)
                         {
                             var visible = IsColumnVisible(col.Key);
-                            <OmniCheckBox TValue="bool" Value="visible" ValueExpression="@(() => visible)" ValueChanged="@(v => OnColumnVisibilityChanged(col.Key, v))">@col.Value</OmniCheckBox>
+                            <LyraCheckBox TValue="bool" Value="visible" ValueExpression="@(() => visible)" ValueChanged="@(v => OnColumnVisibilityChanged(col.Key, v))">@col.Value</LyraCheckBox>
                         }
-                    </OmniStack>
-                </OmniCard>
+                    </LyraStack>
+                </LyraCard>
             }
         </div>
-        <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@GoToAddAgent" Disabled="@(!_canWrite)" Label="@L["AddAgent"]" title="@(!_canWrite ? L["InsufficientPermissions"].Value : null)"><Icon><OmniIcon Name="OmniIconName.Add" /></Icon><ChildContent><span>@L["AddAgent"]</span></ChildContent></OmniButton>
+        <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@GoToAddAgent" Disabled="@(!_canWrite)" Label="@L["AddAgent"]" title="@(!_canWrite ? L["InsufficientPermissions"].Value : null)"><Icon><LyraIcon Name="LyraIconName.Add" /></Icon><ChildContent><span>@L["AddAgent"]</span></ChildContent></LyraButton>
         @* Last in the row, after Add. *@
-        <OmniOverflowMenu Label="@L["Tools"]">
-            <OmniMenuItem OnClick="@OnUpdateAllAgents" Disabled="@(!_canWrite)" title="@(!_canWrite ? L["InsufficientPermissions"] : "")"><Icon><OmniIcon Name="OmniIconName.Download" /></Icon><ChildContent>@L["UpdateAllAgents"]</ChildContent></OmniMenuItem>
-            <OmniMenuItem OnClick="@OpenPortCheckDialog"><Icon><OmniIcon Name="OmniIconName.MagnifyingGlassPlus" /></Icon><ChildContent>@L["CheckPorts"]</ChildContent></OmniMenuItem>
-            <OmniMenuItem OnClick="@OpenRetiredServersDialog"><Icon><OmniIcon Name="OmniIconName.Archive" /></Icon><ChildContent>@L["RetiredServers"]</ChildContent></OmniMenuItem>
-            <OmniMenuItem OnClick="@ToggleColumnChooser"><Icon><OmniIcon Name="OmniIconName.Columns" /></Icon><ChildContent>@L["ChooseColumns"]</ChildContent></OmniMenuItem>
-        </OmniOverflowMenu>
+        <LyraOverflowMenu Label="@L["Tools"]">
+            <LyraMenuItem OnClick="@OnUpdateAllAgents" Disabled="@(!_canWrite)" title="@(!_canWrite ? L["InsufficientPermissions"] : "")"><Icon><LyraIcon Name="LyraIconName.Download" /></Icon><ChildContent>@L["UpdateAllAgents"]</ChildContent></LyraMenuItem>
+            <LyraMenuItem OnClick="@OpenPortCheckDialog"><Icon><LyraIcon Name="LyraIconName.MagnifyingGlassPlus" /></Icon><ChildContent>@L["CheckPorts"]</ChildContent></LyraMenuItem>
+            <LyraMenuItem OnClick="@OpenRetiredServersDialog"><Icon><LyraIcon Name="LyraIconName.Archive" /></Icon><ChildContent>@L["RetiredServers"]</ChildContent></LyraMenuItem>
+            <LyraMenuItem OnClick="@ToggleColumnChooser"><Icon><LyraIcon Name="LyraIconName.Columns" /></Icon><ChildContent>@L["ChooseColumns"]</ChildContent></LyraMenuItem>
+        </LyraOverflowMenu>
     </ActionsContent>
-</OmniPageHeader>
+</LyraPageHeader>
 
-<OmniStack Class="page-fill-body">
+<LyraStack Class="page-fill-body">
 @if (_loadFailed)
 {
-    <OmniAlert Severity="OmniSeverity.Danger">
+    <LyraAlert Severity="LyraSeverity.Danger">
         @L["LoadFailed"]
-        <OmniButton Variant="OmniButtonVariant.Secondary" OnClick="@ReloadGridAsync"><Icon><OmniIcon Name="OmniIconName.Refresh" /></Icon><ChildContent><span>@L["Retry"]</span></ChildContent></OmniButton>
-    </OmniAlert>
+        <LyraButton Variant="LyraButtonVariant.Secondary" OnClick="@ReloadGridAsync"><Icon><LyraIcon Name="LyraIconName.Refresh" /></Icon><ChildContent><span>@L["Retry"]</span></ChildContent></LyraButton>
+    </LyraAlert>
 }
 
 <AetheusDataGrid @ref="_grid" TItem="ServerDto" Data="@_servers"
     Count="@_totalCount" IsLoading="@_loading" LoadData="@OnLoadData" ExportRead="@ReadExportAsync" PageSize="20"
     Virtualize="@AetheusGrid.RemoteVirtualization"
-    VirtualData="@(() => new OmniDataGridResult<ServerDto>(_servers, _totalCount))"
+    VirtualData="@(() => new LyraDataGridResult<ServerDto>(_servers, _totalCount))"
     RowClick="@(s => Navigation.NavigateTo($"/servers/{s.Id}/overview"))" FullHeight="true" class="server-list-grid">
     <EmptyTemplate>
         <EmptyState Icon="dns" Title="@L["EmptyServersTitle"]" Description="@L["EmptyServersHint"]">
             <ActionContent>
-                <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@GoToAddAgent" Disabled="@(!_canWrite)"><Icon><OmniIcon Name="OmniIconName.Add" /></Icon><ChildContent><span>@L["AddAgent"]</span></ChildContent></OmniButton>
+                <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@GoToAddAgent" Disabled="@(!_canWrite)"><Icon><LyraIcon Name="LyraIconName.Add" /></Icon><ChildContent><span>@L["AddAgent"]</span></ChildContent></LyraButton>
             </ActionContent>
         </EmptyState>
     </EmptyTemplate>
     <Columns>
-        <OmniDataGridColumn Class="omni-data-grid__cell--text" Frozen="true" TItem="ServerDto" Property="Name" Title="@L["Name"]" Filterable="true" >
+        <LyraDataGridColumn Class="lyra-data-grid__cell--text" Frozen="true" TItem="ServerDto" Property="Name" Title="@L["Name"]" Filterable="true" >
             <Template Context="server">
-                <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Small" Align="OmniAlignment.Center">
+                <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.Small" Align="LyraAlignment.Center">
                     <span class="server-status-dot @(server.Status == ServerStatus.Online ? "server-status-online" : "server-status-offline")"></span>
                     <NavLink href="@($"/servers/{server.Id}/overview")" class="server-name-link" @onclick:stopPropagation="true" @onkeydown:stopPropagation="true">@server.Name</NavLink>
                     @if (!Permissions.CanWrite(ResourceType.Server, server.Id))
                     {
-                        <OmniIcon Name="OmniIconName.Lock" Class="omni-u-text-muted icon-xs-app"
+                        <LyraIcon Name="LyraIconName.Lock" Class="lyra-u-text-muted icon-xs-app"
                             title="@L["Read"]" />
                     }
-                </OmniStack>
+                </LyraStack>
             </Template>
-        </OmniDataGridColumn>
-        <OmniDataGridColumn TItem="ServerDto" Property="Type" Title="@L["Type"]" Width="130px" Visible="@IsColumnVisible("Type")" Filterable="true" FilterType="OmniDataGridColumnFilterType.MultiSelect" FormatFilterValue="@TypeText" >
+        </LyraDataGridColumn>
+        <LyraDataGridColumn TItem="ServerDto" Property="Type" Title="@L["Type"]" Width="130px" Visible="@IsColumnVisible("Type")" Filterable="true" FilterType="LyraDataGridColumnFilterType.MultiSelect" FormatFilterValue="@TypeText" >
             <Template Context="server">
                 <span>@L.Localize(server.Type)</span>
             </Template>
-        </OmniDataGridColumn>
-        <OmniDataGridColumn TItem="ServerDto" Property="Status" Title="@L["Status"]" Width="230px" Filterable="true" FilterType="OmniDataGridColumnFilterType.MultiSelect" FormatFilterValue="@StatusText" >
+        </LyraDataGridColumn>
+        <LyraDataGridColumn TItem="ServerDto" Property="Status" Title="@L["Status"]" Width="230px" Filterable="true" FilterType="LyraDataGridColumnFilterType.MultiSelect" FormatFilterValue="@StatusText" >
             <Template Context="server">
-                <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.XSmall" Align="OmniAlignment.Center">
+                <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.XSmall" Align="LyraAlignment.Center">
                     @if (server.Status == ServerStatus.Online)
                     {
-                        <OmniBadge Icon="@(BadgeIcon.ForState(OmniTone.Success))" Fill="OmniFill.Solid" Tone="OmniTone.Success">@L.Localize(server.Status)</OmniBadge>
+                        <LyraBadge Icon="@(BadgeIcon.ForState(LyraTone.Success))" Fill="LyraFill.Solid" Tone="LyraTone.Success">@L.Localize(server.Status)</LyraBadge>
                     }
                     else
                     {
                         <span title="@OfflineReason(server)">
-                            <OmniBadge Icon="@(BadgeIcon.ForState(ServerHeartbeatHelper.Severity(server.LastHeartbeat, Clock)))" Fill="OmniFill.Solid" Tone="@ServerHeartbeatHelper.Severity(server.LastHeartbeat, Clock)">@L.Localize(server.Status)</OmniBadge>
+                            <LyraBadge Icon="@(BadgeIcon.ForState(ServerHeartbeatHelper.Severity(server.LastHeartbeat, Clock)))" Fill="LyraFill.Solid" Tone="@ServerHeartbeatHelper.Severity(server.LastHeartbeat, Clock)">@L.Localize(server.Status)</LyraBadge>
                         </span>
                         <ServerReachabilityBadge Server="server" />
                     }
@@ -108,45 +108,45 @@
                     {
                         @* Place connection state beside server status. The icon-only warning keeps
                            an accessible name through title and AriaLabel. *@
-                        <OmniBadge Fill="OmniFill.Solid" Tone="OmniTone.Warning"
-                            title="@L["InsecureTlsHint"]" aria-label="@L["InsecureTlsBadge"]"><Icon><OmniIcon Name="OmniIconName.ShieldWarning" /></Icon></OmniBadge>
+                        <LyraBadge Fill="LyraFill.Solid" Tone="LyraTone.Warning"
+                            title="@L["InsecureTlsHint"]" aria-label="@L["InsecureTlsBadge"]"><Icon><LyraIcon Name="LyraIconName.ShieldWarning" /></Icon></LyraBadge>
                     }
-                </OmniStack>
+                </LyraStack>
             </Template>
-        </OmniDataGridColumn>
-        <OmniDataGridColumn TItem="ServerDto" Property="Hostname" Title="@L["Hostname"]" Visible="@IsColumnVisible("Hostname")" Filterable="true" />
-        <OmniDataGridColumn TItem="ServerDto" Property="OsDescription" Truncate="true" Title="@L["OperatingSystem"]" MinWidth="200px" Visible="@IsColumnVisible("OsDescription")" Filterable="true" FilterType="OmniDataGridColumnFilterType.MultiSelect" FilterValues="@_filterValues.OsDescriptions" FilterSearchable="true" >
+        </LyraDataGridColumn>
+        <LyraDataGridColumn TItem="ServerDto" Property="Hostname" Title="@L["Hostname"]" Visible="@IsColumnVisible("Hostname")" Filterable="true" />
+        <LyraDataGridColumn TItem="ServerDto" Property="OsDescription" Truncate="true" Title="@L["OS"]" MinWidth="200px" Visible="@IsColumnVisible("OsDescription")" Filterable="true" FilterType="LyraDataGridColumnFilterType.MultiSelect" FilterValues="@_filterValues.OsDescriptions" FilterSearchable="true" >
             <Template Context="server">
                 <span>@server.OsDescription</span>
             </Template>
-        </OmniDataGridColumn>
+        </LyraDataGridColumn>
         @* One list mixing the agent states and the versions; a server matches any ticked item. *@
-        <OmniDataGridColumn TItem="ServerDto" Property="AgentVersion" Title="@L["AgentVersion"]" Width="240px" Visible="@IsColumnVisible("AgentVersion")" Filterable="true" FilterType="OmniDataGridColumnFilterType.MultiSelect" FilterValues="@_agentCandidates" FormatFilterValue="@AgentText" FilterSearchable="true" >
+        <LyraDataGridColumn TItem="ServerDto" Property="AgentVersion" Title="@L["AgentVersion"]" Width="240px" Visible="@IsColumnVisible("AgentVersion")" Filterable="true" FilterType="LyraDataGridColumnFilterType.MultiSelect" FilterValues="@_agentCandidates" FormatFilterValue="@AgentText" FilterSearchable="true" >
             <Template Context="server">
                 @* One line : the compatibility badge sits beside the version, not under it. *@
-                <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Small" Align="OmniAlignment.Center">
-                    <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-m-0">
+                <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.Small" Align="LyraAlignment.Center">
+                    <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-m-0">
                         @server.AgentVersion
-                    </OmniText>
+                    </LyraText>
                     <AgentCompatibilityBadge Value="@server.AgentCompatibility" />
                     @if (server.AgentUpdateRequest?.BlockingTaskCount > 0)
                     {
-                        <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="omni-u-text-warning omni-u-m-0">
+                        <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted" Class="lyra-u-text-warning lyra-u-m-0">
                             @string.Format(L["AgentUpdateWaitingForTasks"], server.AgentUpdateRequest.BlockingTaskCount)
-                        </OmniText>
+                        </LyraText>
                     }
-                </OmniStack>
+                </LyraStack>
             </Template>
-        </OmniDataGridColumn>
-        <OmniDataGridColumn TItem="ServerDto" Key="@ServerTagsColumn" ExportValue="@TagsExport" Title="@L["Tags"]" Width="220px" Sortable="false" Visible="@IsColumnVisible("Tags")" Filterable="true" FilterType="OmniDataGridColumnFilterType.MultiSelect" FilterValues="@_filterValues.Tags" FilterSearchable="true" >
+        </LyraDataGridColumn>
+        <LyraDataGridColumn TItem="ServerDto" Key="@ServerTagsColumn" ExportValue="@TagsExport" Title="@L["Tags"]" Width="220px" Sortable="false" Visible="@IsColumnVisible("Tags")" Filterable="true" FilterType="LyraDataGridColumnFilterType.MultiSelect" FilterValues="@_filterValues.Tags" FilterSearchable="true" >
             <Template Context="server">
                 @* SITE-FUNC-HOME-CAPABILITY-001: a tag filters the list; its click and key must not also open the row. *@
                 <div @onclick:stopPropagation="true" @onkeydown:stopPropagation="true">
-                <OmniRow Gap="OmniSpacing.XSmall">
+                <LyraRow Gap="LyraSpacing.XSmall">
                     @{ var visibleTags = server.Tags.Take(3).ToList(); }
                     @foreach (var tag in visibleTags)
                     {
-                        <OmniButton Variant="OmniButtonVariant.Secondary" OnClick="@(() => FilterByTag(tag))" Class="tag-filter-button"><Icon><OmniIcon Name="OmniIconName.Tag" /></Icon><ChildContent><span>@tag</span></ChildContent></OmniButton>
+                        <LyraButton Variant="LyraButtonVariant.Secondary" OnClick="@(() => FilterByTag(tag))" Class="tag-filter-button"><Icon><LyraIcon Name="LyraIconName.Tag" /></Icon><ChildContent><span>@tag</span></ChildContent></LyraButton>
                     }
                     @if (server.Tags.Count > 3)
                     {
@@ -155,11 +155,11 @@
                             <span class="tag-more-content">@string.Join(", ", server.Tags.Skip(3))</span>
                         </details>
                     }
-                </OmniRow>
+                </LyraRow>
                 </div>
             </Template>
-        </OmniDataGridColumn>
-        <OmniDataGridColumn TItem="ServerDto" Property="LastHeartbeat" Title="@L["LastHeartbeat"]" Width="170px" Visible="@IsColumnVisible("LastHeartbeat")" Filterable="true" FilterType="OmniDataGridColumnFilterType.DateRange" FilterIncludesTime="true" >
+        </LyraDataGridColumn>
+        <LyraDataGridColumn TItem="ServerDto" Property="LastHeartbeat" Title="@L["LastHeartbeat"]" Width="170px" Visible="@IsColumnVisible("LastHeartbeat")" Filterable="true" FilterType="LyraDataGridColumnFilterType.DateRange" FilterIncludesTime="true" >
             <Template Context="server">
                 @if (server.LastHeartbeat.Year >= 2000)
                 {
@@ -167,25 +167,25 @@
                 }
                 else
                 {
-                    <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-m-0 omni-u-text-muted">@L["Never"]</OmniText>
+                    <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-m-0 lyra-u-text-muted">@L["Never"]</LyraText>
                 }
             </Template>
-        </OmniDataGridColumn>
-        <OmniDataGridColumn TItem="ServerDto" Title="" Width="120px" Sortable="false" Filterable="false" TextAlign="OmniAlignment.Center">
+        </LyraDataGridColumn>
+        <LyraDataGridColumn TItem="ServerDto" Title="" Width="120px" Sortable="false" Filterable="false" TextAlign="LyraAlignment.Center">
             <Template Context="server">
-                <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.XSmall" Justify="OmniJustification.Center"
+                <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.XSmall" Justify="LyraJustification.Center"
                     @onclick:stopPropagation="true" @onkeydown:stopPropagation="true">
                     @* STD-BTN detection 11: ContactAgent visible (the tag filters already take a row slot), the other actions in the menu. *@
-                    <OmniButton Variant="OmniButtonVariant.Secondary" OnClick="@(() => OnContactAgent(server))" title="@L["ContactAgent"]" Label="@L["ContactAgent"]"><Icon><OmniIcon Name="OmniIconName.CellTower" /></Icon></OmniButton>
+                    <LyraButton Variant="LyraButtonVariant.Secondary" OnClick="@(() => OnContactAgent(server))" title="@L["ContactAgent"]" Label="@L["ContactAgent"]"><Icon><LyraIcon Name="LyraIconName.CellTower" /></Icon></LyraButton>
                     @if (Permissions.CanWrite(ResourceType.Server, server.Id))
                     {
-                        <OmniOverflowMenu Label="@L["MoreActions"]">
-                            <OmniMenuItem Tone="OmniTone.Danger" OnClick="@(() => OnRetireServer(server))"><Icon><OmniIcon Name="OmniIconName.Delete" /></Icon><ChildContent>@L["RetireServer"]</ChildContent></OmniMenuItem>
-                        </OmniOverflowMenu>
+                        <LyraOverflowMenu Label="@L["MoreActions"]">
+                            <LyraMenuItem Tone="LyraTone.Danger" OnClick="@(() => OnRetireServer(server))"><Icon><LyraIcon Name="LyraIconName.Delete" /></Icon><ChildContent>@L["RetireServer"]</ChildContent></LyraMenuItem>
+                        </LyraOverflowMenu>
                     }
-                </OmniStack>
+                </LyraStack>
             </Template>
-        </OmniDataGridColumn>
+        </LyraDataGridColumn>
     </Columns>
 </AetheusDataGrid>
-</OmniStack>
+</LyraStack>

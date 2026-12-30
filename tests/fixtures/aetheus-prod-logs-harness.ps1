@@ -41,7 +41,9 @@ function Invoke-AetheusApi {
     }
     if ($Method -eq 'GET' -and $Path -like '/api/logs/task/*') {
         $task = ($Path -split '[/?]')[4]
-        return , @([pscustomobject]@{ message = "task $task line 1" }, [pscustomobject]@{ message = "task $task line 2" })
+        # Parsed as scripts/aetheus-prod.ps1 parses an answer: a UTC time, then the same instant written with an offset.
+        return , (ConvertFrom-Json -NoEnumerate -InputObject (
+                '[{"message":"task T line 1","timestamp":"2026-12-29T21:59:58.1234567Z"},{"message":"task T line 2","timestamp":"2026-12-30T00:00:01.5+02:00"}]' -replace ' T ', " $task "))
     }
     throw "harness: no answer scripted for $Method $Path"
 }

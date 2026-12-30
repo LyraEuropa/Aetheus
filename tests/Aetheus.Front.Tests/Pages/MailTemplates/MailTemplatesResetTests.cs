@@ -2,8 +2,8 @@
 using System.Net;
 using Aetheus.Front.Tests.TestDoubles;
 using Bunit;
+using LyraEuropa.Blazor.Components;
 using Microsoft.Extensions.DependencyInjection;
-using OmniEurope.Blazor.Components;
 
 namespace Aetheus.Front.Tests.Pages;
 
@@ -22,8 +22,8 @@ public sealed class MailTemplatesResetTests : BunitContext
         _handler.SetJsonResponse(HttpMethod.Get, Url, Template(customized: true, subject: "Custom {{ChannelName}}"));
     }
 
-    private ImmediateDialogService Dialog => (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
-    private OmniOverlayService Toasts => Services.GetRequiredService<OmniOverlayService>();
+    private ImmediateDialogService Dialog => (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
+    private LyraOverlayService Toasts => Services.GetRequiredService<LyraOverlayService>();
 
     private static MailTemplateDto Template(bool customized, string subject) => new()
     {
@@ -38,7 +38,7 @@ public sealed class MailTemplatesResetTests : BunitContext
     private IRenderedComponent<MailTemplates> RenderLoaded()
     {
         var cut = Render<MailTemplates>();
-        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll(".omni-mail-template-editor")));
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll(".lyra-mail-template-editor")));
         return cut;
     }
 
@@ -53,9 +53,9 @@ public sealed class MailTemplatesResetTests : BunitContext
 
         cut.WaitForAssertion(() =>
         {
-            Assert.Equal("[Aetheus] {{ChannelName}}", cut.Find(".omni-mail-template-editor__subject input").GetAttribute("value"));
+            Assert.Equal("[Aetheus] {{ChannelName}}", cut.Find(".lyra-mail-template-editor__subject input").GetAttribute("value"));
             Assert.Contains("MailTemplateDefault", cut.Find(".mail-template-state").TextContent);
-            Assert.Equal(OmniSeverity.Success, Assert.Single(Toasts.Toasts()).Severity);
+            Assert.Equal(LyraSeverity.Success, Assert.Single(Toasts.Toasts()).Severity);
         });
     }
 
@@ -71,10 +71,10 @@ public sealed class MailTemplatesResetTests : BunitContext
         cut.WaitForAssertion(() =>
         {
             var toast = Assert.Single(Toasts.Toasts());
-            Assert.Equal(OmniSeverity.Danger, toast.Severity);
+            Assert.Equal(LyraSeverity.Danger, toast.Severity);
             Assert.Contains("Template locked", toast.Detail, StringComparison.Ordinal);
         });
-        Assert.Equal("Custom {{ChannelName}}", cut.Find(".omni-mail-template-editor__subject input").GetAttribute("value"));
+        Assert.Equal("Custom {{ChannelName}}", cut.Find(".lyra-mail-template-editor__subject input").GetAttribute("value"));
     }
 
     [Fact]

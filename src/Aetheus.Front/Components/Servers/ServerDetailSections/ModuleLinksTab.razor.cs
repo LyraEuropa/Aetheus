@@ -6,7 +6,7 @@ public partial class ModuleLinksTab
 {
     [Inject] private ApiClient Api { get; set; } = default!;
     [Inject] private NotifyHelper Toast { get; set; } = default!;
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
 
     [Parameter, EditorRequired] public int ServerId { get; set; }
@@ -165,7 +165,7 @@ public partial class ModuleLinksTab
                 { "TargetTypes", _targetTypes },
                 { "Resources", Resources }
             },
-            new OmniDialogOptions { Width = "400px", AutoFocusFirstElement = false });
+            new LyraDialogOptions { Width = "400px", AutoFocusFirstElement = false });
 
         if (dialogResult is AddModuleLinkResult result)
         {
@@ -226,12 +226,12 @@ public partial class ModuleLinksTab
         }
     }
 
-    internal static OmniTone GetTypeBadge(ModuleLinkType type) => type switch
+    internal static LyraTone GetTypeBadge(ModuleLinkType type) => type switch
     {
-        ModuleLinkType.Docker => OmniTone.Accent,
-        ModuleLinkType.Apache => OmniTone.Warning,
-        ModuleLinkType.Certbot => OmniTone.Success,
-        _ => OmniTone.Neutral
+        ModuleLinkType.Docker => LyraTone.Accent,
+        ModuleLinkType.Apache => LyraTone.Warning,
+        ModuleLinkType.Certbot => LyraTone.Success,
+        _ => LyraTone.Neutral
     };
 
     private static (string SortBy, bool Descending) GetSort(GridLoadArgs args)

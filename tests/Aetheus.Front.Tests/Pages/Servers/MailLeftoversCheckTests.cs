@@ -6,7 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Aetheus.Front.Tests.Pages.Servers;
 
 /// <summary>Recette R3-23 / R3-26: one check says whether a mail stack left anything on the host
-/// (packages, directories, marker, ports), under OE's veil while it runs.</summary>
+/// (packages, directories, marker, ports), under LE's veil while it runs.</summary>
 public sealed class MailLeftoversCheckTests : BunitContext
 {
     private readonly BunitTestHelper.TestHandler _handler;

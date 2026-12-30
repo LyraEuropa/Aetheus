@@ -11,14 +11,14 @@ namespace Aetheus.Front.Tests.Pages;
 /// page, not in this list, so deletion is the only row change this grid sees.)</summary>
 public sealed class GitRepositoriesDeleteRowTests : BunitContext
 {
-    private const string Bar = "thead > tr.omni-data-grid__progress .omni-loading-bar";
+    private const string Bar = "thead > tr.lyra-data-grid__progress .lyra-loading-bar";
     private readonly BunitTestHelper.TestHandler _handler;
 
     public GitRepositoriesDeleteRowTests()
     {
         _handler = BunitTestHelper.RegisterServices(this);
         BunitTestHelper.UseImmediateDialogs(this);
-        ((ImmediateDialogService)Services.GetRequiredService<OmniDialogService>()).ConfirmResult = true;
+        ((ImmediateDialogService)Services.GetRequiredService<LyraDialogService>()).ConfirmResult = true;
         _handler.SetJsonResponse("api/projects", new PaginatedResult<ProjectDto> { Items = [], TotalCount = 0 });
         _handler.SetJsonResponse("api/git/repos/filter-values", new GitRepositoryFilterValuesDto());
     }
@@ -54,5 +54,21 @@ public sealed class GitRepositoriesDeleteRowTests : BunitContext
         gate.SetResult(Page(Repo(10, "alpha-repo")));
         await cut.InvokeAsync(() => grid.BackgroundRefresh);
         Assert.DoesNotContain("beta-repo", cut.Markup, StringComparison.Ordinal);
+    }
+
+    /// <summary>DET-29: the repository is gone and its folder stayed on the server: said in the user's language, not as a plain success.</summary>
+    [Fact]
+    public async Task ADeletedRepositoryWhoseFolderStays_IsSaidAsAWarning()
+    {
+        _handler.SetJsonResponse(HttpMethod.Get, "api/git/repos?", Page(Repo(10, "alpha-repo")));
+        _handler.SetJsonResponse(HttpMethod.Delete, "api/git/repos/10", new RepositoryRemovalDto { Warning = "3/alpha-repo.git" });
+        var cut = Render<GitRepositories>();
+        cut.WaitForAssertion(() => Assert.Contains("alpha-repo", cut.Markup, StringComparison.Ordinal));
+
+        await cut.Find("button[title='Delete']").ClickAsync(new());
+
+        Assert.Contains(Services.Toasts(), toast =>
+            toast.Severity == LyraSeverity.Warning && toast.Detail!.StartsWith("RepositoryFolderLeftOnDisk", StringComparison.Ordinal));
+        Assert.DoesNotContain(Services.Toasts(), toast => toast.Severity == LyraSeverity.Success);
     }
 }

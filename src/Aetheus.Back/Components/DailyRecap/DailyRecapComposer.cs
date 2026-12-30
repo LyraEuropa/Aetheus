@@ -308,8 +308,9 @@ internal static class DailyRecapComposer
     internal static RecapTone PipelineTone(PipelineStatus status) => status switch
     {
         PipelineStatus.Success => RecapTone.Success,
-        PipelineStatus.Failed or PipelineStatus.Rejected or PipelineStatus.RolledBack => RecapTone.Danger,
-        PipelineStatus.Partial => RecapTone.Warning,
+        PipelineStatus.Failed or PipelineStatus.RolledBack => RecapTone.Danger,
+        // PIPE-28: a run that went to its end with failing tests is no failed run, nor a clean one.
+        PipelineStatus.Partial or PipelineStatus.Rejected => RecapTone.Warning,
         _ => RecapTone.Neutral
     };
 

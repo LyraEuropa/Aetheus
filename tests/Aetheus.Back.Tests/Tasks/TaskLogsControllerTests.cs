@@ -15,6 +15,7 @@ public class TaskLogsControllerTests
     private readonly ILogService _serviceMock = Substitute.For<ILogService>();
     private readonly ITaskService _taskServiceMock = Substitute.For<ITaskService>();
     private readonly IResourceAuthorizationService _authzMock = Substitute.For<IResourceAuthorizationService>();
+    private readonly ITaskLogGuard _guard = Substitute.For<ITaskLogGuard>();
     private readonly TaskLogsController _sut;
 
     public TaskLogsControllerTests()
@@ -31,7 +32,8 @@ public class TaskLogsControllerTests
             .Returns(true);
         _authzMock.HasPermissionAsync(Arg.Any<ClaimsPrincipal>(), Arg.Any<ResourceType>(), Arg.Any<int?>(), Arg.Any<Permission>(), Arg.Any<CancellationToken>())
             .Returns(true);
-        _sut = new TaskLogsController(_serviceMock, _taskServiceMock, _authzMock, Substitute.For<IAuditService>());
+        _guard.CanReadAsync(Arg.Any<ClaimsPrincipal>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(true);
+        _sut = new TaskLogsController(_serviceMock, _taskServiceMock, _authzMock, Substitute.For<IAuditService>(), _guard);
         _sut.ControllerContext = new ControllerContext
         {
             HttpContext = new DefaultHttpContext
@@ -145,6 +147,19 @@ public class TaskLogsControllerTests
 
         Assert.IsType<OkResult>(result);
         await _serviceMock.Received(1).AppendLogAsync(request, Arg.Any<CancellationToken>());
+    }
+
+    // A1206-2: Server Read, and even Server Admin, is not enough for the log of a task that prints secrets.
+    [Fact]
+    public async Task ALogTheGuardRefuses_IsForbiddenOnEveryRead()
+    {
+        _guard.CanReadAsync(Arg.Any<ClaimsPrincipal>(), 7, Arg.Any<CancellationToken>()).Returns(false);
+
+        Assert.IsType<ForbidResult>((await _sut.GetTaskLogs(7, null, TestContext.Current.CancellationToken)).Result);
+        Assert.IsType<ForbidResult>((await _sut.GetTaskLogPage(7, ct: TestContext.Current.CancellationToken)).Result);
+        Assert.IsType<ForbidResult>((await _sut.GetTaskLogsUnmasked(7, null, TestContext.Current.CancellationToken)).Result);
+
+        Assert.Empty(_serviceMock.ReceivedCalls());
     }
 
     [Fact]

@@ -76,7 +76,7 @@ public sealed class PipelineProductionSetupExternalSourceTests
         {
             Id = MirrorId,
             ProjectId = ProjectId,
-            Name = "OmniEurope.Blazor",
+            Name = "LyraEuropa.Blazor",
             Slug = "omnieurope-blazor",
             DefaultBranch = "main",
             IsEmpty = empty,

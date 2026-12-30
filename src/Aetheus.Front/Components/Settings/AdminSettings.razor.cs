@@ -7,8 +7,9 @@ public partial class AdminSettings : IAsyncDisposable
     [Inject] private ILogger<AdminSettings> Logger { get; set; } = default!;
     [Inject] private BusyVeil Veil { get; set; } = default!;
     [Inject] private ApiClient Api { get; set; } = default!;
+    [Inject] private ActiveOrganizationService Organizations { get; set; } = default!;
     [Inject] private NotifyHelper Toast { get; set; } = default!;
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private ClipboardService Clipboard { get; set; } = default!;
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
     [Inject] private AuthStateProvider Auth { get; set; } = default!;
@@ -171,7 +172,7 @@ public partial class AdminSettings : IAsyncDisposable
     private async Task DeleteSecret(SecretDto secret)
     {
         var confirmed = await Dialog.Confirm(L["DeleteSecretConfirm"].Value, L["DeleteSecret"].Value,
-            new OmniConfirmOptions { Destructive = true, OkButtonText = L["Delete"].Value, CancelButtonText = L["GoBack"].Value });
+            new LyraConfirmOptions { Destructive = true, OkButtonText = L["Delete"].Value, CancelButtonText = L["GoBack"].Value });
         if (confirmed != true) return;
 
         await Veil.RunAsync(async () =>
@@ -191,9 +192,15 @@ public partial class AdminSettings : IAsyncDisposable
         });
     }
 
+    // ORG25-2: the organization of the server the token enrols.
+    private int? _tokenOrganizationId;
+    private bool _tokenOrganizationMissing;
+
     private async Task GenerateToken()
     {
-        var token = await Api.Auth.CreateRegistrationTokenAsync();
+        _tokenOrganizationMissing = Organizations.MustBeNamed(_tokenOrganizationId);
+        if (_tokenOrganizationMissing) return;
+        var token = await Api.Auth.CreateRegistrationTokenAsync(organizationId: _tokenOrganizationId);
         if (token is not null)
         {
             // R-10: the token shows as the server answered it, the quiet read behind it confirms.

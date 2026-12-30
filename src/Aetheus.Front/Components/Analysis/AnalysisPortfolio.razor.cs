@@ -128,17 +128,17 @@ public partial class AnalysisPortfolio : ComponentBase, IAsyncDisposable
         or AnalysisCategory.InfrastructureAsCode or AnalysisCategory.Sbom or AnalysisCategory.Dast
         ? L["Security"] : L["Quality"];
 
-    private static OmniTone PostureStyle(AnalysisCategory category) => category is AnalysisCategory.Sast
+    private static LyraTone PostureStyle(AnalysisCategory category) => category is AnalysisCategory.Sast
         or AnalysisCategory.Secrets or AnalysisCategory.Dependencies or AnalysisCategory.Container
         or AnalysisCategory.InfrastructureAsCode or AnalysisCategory.Sbom or AnalysisCategory.Dast
-        ? OmniTone.Danger : OmniTone.Accent;
+        ? LyraTone.Danger : LyraTone.Accent;
 
-    private static OmniTone GateStyle(AnalysisGateStatus? status) => status switch
+    private static LyraTone GateStyle(AnalysisGateStatus? status) => status switch
     {
-        AnalysisGateStatus.Passed => OmniTone.Success,
-        AnalysisGateStatus.Warning => OmniTone.Warning,
-        AnalysisGateStatus.Blocked or AnalysisGateStatus.Error => OmniTone.Danger,
-        _ => OmniTone.Neutral
+        AnalysisGateStatus.Passed => LyraTone.Success,
+        AnalysisGateStatus.Warning => LyraTone.Warning,
+        AnalysisGateStatus.Blocked or AnalysisGateStatus.Error => LyraTone.Danger,
+        _ => LyraTone.Neutral
     };
 
     /// <summary>The commit's page in its internal repository when the backend could tell the

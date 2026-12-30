@@ -49,14 +49,16 @@ public sealed class ActiveOrganizationServiceAdminTests : BunitContext
     }
 
     [Fact]
-    public async Task AnAdminWithAMembership_StartsOnItsOwnOrganization_NotOnTheFirstOfTheList()
+    public async Task AnAdminWithAMembership_WhoNeverChose_StartsOnAll_AndKeepsItsOwnRole()
     {
         ServerAnswers([new MyOrganizationDto(3, "Beta", "beta", OrganizationRole.Owner)], [(1, "Alpha"), (3, "Beta")]);
         var sut = CreateSut();
 
         await sut.RefreshAsync(Xunit.TestContext.Current.CancellationToken);
 
-        Assert.Equal(3, sut.Active!.Id);
+        // Orchestrator decision 2026-12-26: nothing may seem to be missing after the update.
+        Assert.Null(sut.Active);
+        Assert.True(sut.CanCreateForPlatform);
         Assert.Equal(OrganizationRole.Owner, sut.Available.Single(organization => organization.Id == 3).Role);
         Assert.Equal(2, sut.Available.Count);
     }
@@ -108,7 +110,20 @@ public sealed class ActiveOrganizationServiceAdminTests : BunitContext
         await sut.RefreshAsync(Xunit.TestContext.Current.CancellationToken);
 
         Assert.Equal([3], sut.Available.Select(organization => organization.Id));
-        Assert.Equal(3, sut.Active!.Id);
+        Assert.Null(sut.Active);
         Assert.True(sut.IsLoaded);
+    }
+
+    /// <summary>The choice was an organization deleted since: the Admin is back on all of them, not on another one.</summary>
+    [Fact]
+    public async Task AnAdminWhoseChosenOrganizationIsGone_IsBackOnAll()
+    {
+        ServerAnswers([new MyOrganizationDto(3, "Beta", "beta", OrganizationRole.Owner)], [(1, "Alpha"), (3, "Beta")]);
+        await _preferences.SetAsync(PreferenceKeys.ActiveOrganization, 77, Xunit.TestContext.Current.CancellationToken);
+        var sut = CreateSut();
+
+        await sut.RefreshAsync(Xunit.TestContext.Current.CancellationToken);
+
+        Assert.Null(sut.Active);
     }
 }

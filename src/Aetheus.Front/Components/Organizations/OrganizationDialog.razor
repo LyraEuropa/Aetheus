@@ -1,28 +1,28 @@
 @* SPDX-License-Identifier: EUPL-1.2 *@
 
-<OmniTemplateForm TModel="OrganizationFormModel" Model="@_model" OnValidSubmit="@OnSubmit">
-    <OmniDataAnnotationsValidator Localizer="@L" />
-    <OmniStack Gap="OmniSpacing.Large">
-        <OmniStack Gap="OmniSpacing.Small">
-            <OmniFormField For="oe-pages-organizations-organizationdialog-1"><LabelContent>@L["Name"]</LabelContent><ChildContent>
-                <OmniTextBox @bind-Value="_model.Name" aria-label="@L["Name"]" Id="oe-pages-organizations-organizationdialog-1" />
-            </ChildContent></OmniFormField>
-            <OmniFormField For="oe-pages-organizations-organizationdialog-2"><LabelContent>@L["Slug"]</LabelContent><ChildContent>
-                <OmniTextBox @bind-Value="_model.Slug" aria-label="@L["Slug"]" Id="oe-pages-organizations-organizationdialog-2" />
-            </ChildContent></OmniFormField>
-            <OmniFormField For="oe-pages-organizations-organizationdialog-3"><LabelContent>@L["Description"]</LabelContent><ChildContent>
-                <OmniTextArea @bind-Value="_model.Description" Rows="3" aria-label="@L["Description"]" Id="oe-pages-organizations-organizationdialog-3" />
-            </ChildContent></OmniFormField>
-        </OmniStack>
+<LyraTemplateForm TModel="OrganizationFormModel" Model="@_model" OnValidSubmit="@OnSubmit">
+    <LyraDataAnnotationsValidator Localizer="@L" />
+    <LyraStack Gap="LyraSpacing.Large">
+        <LyraStack Gap="LyraSpacing.Small">
+            <LyraFormField For="oe-pages-organizations-organizationdialog-1"><LabelContent>@L["Name"]</LabelContent><ChildContent>
+                <LyraTextBox @bind-Value="_model.Name" aria-label="@L["Name"]" Id="oe-pages-organizations-organizationdialog-1" />
+            </ChildContent></LyraFormField>
+            <LyraFormField For="oe-pages-organizations-organizationdialog-2"><LabelContent>@L["Slug"]</LabelContent><ChildContent>
+                <LyraTextBox @bind-Value="_model.Slug" aria-label="@L["Slug"]" Id="oe-pages-organizations-organizationdialog-2" />
+            </ChildContent></LyraFormField>
+            <LyraFormField For="oe-pages-organizations-organizationdialog-3"><LabelContent>@L["Description"]</LabelContent><ChildContent>
+                <LyraTextArea @bind-Value="_model.Description" Rows="3" aria-label="@L["Description"]" Id="oe-pages-organizations-organizationdialog-3" />
+            </ChildContent></LyraFormField>
+        </LyraStack>
         <ValidationSummary />
 
         @if (!string.IsNullOrEmpty(_error))
         {
-            <OmniAlert Severity="OmniSeverity.Danger"><Icon><OmniIcon Name="OmniIconName.Error" /></Icon><ChildContent>@_error</ChildContent></OmniAlert>
+            <LyraAlert Severity="LyraSeverity.Danger"><Icon><LyraIcon Name="LyraIconName.Error" /></Icon><ChildContent>@_error</ChildContent></LyraAlert>
         }
 
         <DialogFooter OnCancel="@Cancel">
-            <OmniButton Variant="OmniButtonVariant.Primary" ButtonType="OmniButtonType.Submit" Class="@(_saving ? "btn-busy" : null)" Busy="@(_saving)"><Icon><OmniIcon Name="OmniIconName.Save" /></Icon><ChildContent><span>@L["Save"]</span></ChildContent></OmniButton>
+            <LyraButton Variant="LyraButtonVariant.Primary" ButtonType="LyraButtonType.Submit" Class="@(_saving ? "btn-busy" : null)" Busy="@(_saving)"><Icon><LyraIcon Name="LyraIconName.Save" /></Icon><ChildContent><span>@L["Save"]</span></ChildContent></LyraButton>
         </DialogFooter>
-    </OmniStack>
-</OmniTemplateForm>
+    </LyraStack>
+</LyraTemplateForm>

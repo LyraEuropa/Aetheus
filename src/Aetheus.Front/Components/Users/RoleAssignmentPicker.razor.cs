@@ -37,10 +37,16 @@ public partial class RoleAssignmentPicker : IAsyncDisposable
 
     private bool OrganizationScoped => SelectedOrganizationRoles is not null;
 
-    private List<string> SelectedLabels =>
-        SelectedRoles
-            .Concat((SelectedOrganizationRoles ?? []).Select(item => $"{item.Role} · {OrganizationName(item)}"))
-            .ToList();
+    // ORG25-7: the roles ticked on screen, those of the chosen organization and the site-wide ones. What is held elsewhere
+    // is said by the organization's own line in the selector, never by a number without its ticked box.
+    private int SelectedCount => AssignedRoleNames().Count;
+
+    /// <summary>The organization with the number of roles held for it: « Dacer (1) », its name alone when none is.</summary>
+    private string OrganizationText(OrganizationChoice organization)
+    {
+        var held = SelectedOrganizationRoles?.Count(item => item.OrganizationId == organization.Id) ?? 0;
+        return held == 0 ? organization.Name : $"{organization.Name} ({held})";
+    }
 
     private AetheusDataGrid<RoleDto>? _grid;
     private List<RoleDto> _roles = [];
@@ -72,7 +78,7 @@ public partial class RoleAssignmentPicker : IAsyncDisposable
         {
             var result = await Api.Servers.GetOrganizationsAsync(null, 1, 100, "Name");
             _organizations = [.. (result?.Items ?? []).Select(item => new OrganizationChoice(item.Id, item.Name))];
-            _organizationId = _organizations.Count > 0 ? _organizations[0].Id : 0;
+            _organizationId = (_organizations.Find(item => item.Id == InitialOrganizationId) ?? _organizations.FirstOrDefault())?.Id ?? 0;
             _organizationsLoaded = result is not null;
         }
         catch (HttpRequestException)
@@ -93,11 +99,6 @@ public partial class RoleAssignmentPicker : IAsyncDisposable
         else if (_assignedOnly)
             await (_grid is not null ? _grid.Refresh() : LoadPageAsync());
     }
-
-    private string OrganizationName(OrganizationRoleAssignmentDto assignment) =>
-        _organizations.FirstOrDefault(item => item.Id == assignment.OrganizationId)?.Name
-        ?? assignment.OrganizationName
-        ?? assignment.OrganizationId.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
     private static bool IsSiteRole(string role) =>
         string.Equals(role, RoleNames.Admin, StringComparison.OrdinalIgnoreCase);

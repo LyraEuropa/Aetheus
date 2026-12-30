@@ -173,8 +173,14 @@ public class OrganizationService(IOrganizationRepository repo, IResourceAuthoriz
             member = await repo.GetMemberWithUserByIdAsync(memberId, organizationId, token).ConfigureAwait(false);
             if (member is null) return;
             var demotesOwner = member.Role == OrganizationRole.Owner && request.Role != OrganizationRole.Owner;
-            if (TouchesOwnerLevel(member.Role, request.Role) && !await authority.MayTouchOwnerLevelAsync(token).ConfigureAwait(false))
-                throw new ForbiddenException(AdministrationScope.OwnerLevelMessage, OrganizationErrorCodes.OwnerLevelNeedsFullAdministration);
+            // The change takes the level the member has and gives it the new one: the caller needs the rights of both.
+            if (member.Role != request.Role)
+            {
+                if (!await authority.MayTakeLevelAsync(member.Role, token).ConfigureAwait(false))
+                    throw LevelNotHeld(member.Role);
+                if (!await authority.MayGiveLevelToAsync(member.UserId, request.Role, token).ConfigureAwait(false))
+                    throw LevelNotHeld(request.Role);
+            }
             if (demotesOwner)
                 await RefuseLastOwnerAsync(organizationId, token).ConfigureAwait(false);
             var previousRole = member.Role;
@@ -205,8 +211,8 @@ public class OrganizationService(IOrganizationRepository repo, IResourceAuthoriz
             var removesOwner = member?.Role == OrganizationRole.Owner;
             // O-21 review: decided on the member removed. A removal takes every role the member holds there, so the caller
             // takes none carrying rights it lacks.
-            if (removesOwner && !await authority.MayTouchOwnerLevelAsync(token).ConfigureAwait(false))
-                throw new ForbiddenException(AdministrationScope.OwnerLevelMessage, OrganizationErrorCodes.OwnerLevelNeedsFullAdministration);
+            if (removesOwner && !await authority.MayTakeLevelAsync(OrganizationRole.Owner, token).ConfigureAwait(false))
+                throw LevelNotHeld(OrganizationRole.Owner);
             if (member is not null && !await authority.MayTakeRolesOfAsync(member.UserId, token).ConfigureAwait(false))
                 throw new ForbiddenException(AdministrationScope.MemberRightsMessage, OrganizationErrorCodes.MemberHoldsRightsNotHeld);
             if (removesOwner)
@@ -229,10 +235,6 @@ public class OrganizationService(IOrganizationRepository repo, IResourceAuthoriz
         return removed;
     }
 
-    /// <summary>True when going from <paramref name="current"/> to <paramref name="requested"/> gives or takes the Owner level.</summary>
-    private static bool TouchesOwnerLevel(OrganizationRole current, OrganizationRole requested) =>
-        (current == OrganizationRole.Owner) != (requested == OrganizationRole.Owner);
-
     /// <summary>The 409 reason when the last Owner would be removed or demoted (M6); the front checks
     /// the same rule first and shows its localized message.</summary>
     public const string LastOwnerMessage = OrganizationRoleAssignmentService.LastOwnerMessage;
@@ -248,6 +250,11 @@ public class OrganizationService(IOrganizationRepository repo, IResourceAuthoriz
         return await repo.GetUserByLoginAsync(login, ct).ConfigureAwait(false)
             ?? throw new NotFoundException("No user has this exact username or e-mail address.");
     }
+
+    /// <summary>The refusal to give or take a level carrying rights the caller lacks: the Owner level says its own reason.</summary>
+    private static ForbiddenException LevelNotHeld(OrganizationRole level) => level == OrganizationRole.Owner
+        ? new ForbiddenException(AdministrationScope.OwnerLevelMessage, OrganizationErrorCodes.OwnerLevelNeedsFullAdministration)
+        : new ForbiddenException(AdministrationScope.RoleRightsMessage, OrganizationErrorCodes.RoleRightsNotHeld);
 
     // M6: the last Owner (who holds the Organization Admin role) is never removed nor demoted.
     private async Task RefuseLastOwnerAsync(int organizationId, CancellationToken ct)
@@ -298,9 +305,6 @@ public class OrganizationService(IOrganizationRepository repo, IResourceAuthoriz
         return rows.Select(r => new UserOrganizationDto(
             r.Organization.Id, r.MemberId, r.Organization.Name, r.Organization.Slug, r.Role)).ToList();
     }
-
-    public Task<int?> GetDefaultOrganizationIdAsync(CancellationToken ct)
-        => repo.GetDefaultOrganizationIdAsync(ct);
 
     private static OrganizationDto MapToListDto(Organization o) => new(
         o.Id, o.Name, o.Slug, o.Description,

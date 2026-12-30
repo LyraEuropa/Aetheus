@@ -5,14 +5,14 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Aetheus.Front.Tests.Pages.Settings;
 
-/// <summary>R1-25: OE's own default content width is the centred column, Aetheus' is the full width. A
+/// <summary>R1-25: LE's own default content width is the centred column, Aetheus' is the full width. A
 /// user with no appearance, and one whose saved appearance predates the width option, get full width;
 /// a column the user chose stays.</summary>
 public sealed class LegacyAppearanceMigrationWidthTests : BunitContext
 {
     public LegacyAppearanceMigrationWidthTests() => BunitTestHelper.RegisterServices(this);
 
-    private OmniAppearanceState State => Services.GetRequiredService<OmniAppearanceState>();
+    private LyraAppearanceState State => Services.GetRequiredService<LyraAppearanceState>();
 
     private LegacyAppearanceMigration Migration => Services.GetRequiredService<LegacyAppearanceMigration>();
 
@@ -38,7 +38,7 @@ public sealed class LegacyAppearanceMigrationWidthTests : BunitContext
     {
         await Migration.ApplyDefaultAsync();
 
-        Assert.Equal(OmniAppearance.System, State.Appearance);
+        Assert.Equal(LyraAppearance.System, State.Appearance);
     }
 
     /// <summary>R-42: a new account that never chose a look follows the system theme.</summary>
@@ -47,6 +47,6 @@ public sealed class LegacyAppearanceMigrationWidthTests : BunitContext
     {
         await Migration.RunAsync(Xunit.TestContext.Current.CancellationToken);
 
-        Assert.Equal(OmniAppearance.System, State.Appearance);
+        Assert.Equal(LyraAppearance.System, State.Appearance);
     }
 }

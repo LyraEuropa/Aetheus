@@ -1,10 +1,53 @@
 // SPDX-License-Identifier: EUPL-1.2
+using System.Data;
 using Aetheus.Back.Data.Entities;
+using Aetheus.Back.Services;
+using Microsoft.EntityFrameworkCore.Storage;
+using Npgsql;
 
 namespace Aetheus.Back.Components.Audit;
 
 public class AuditRepository(AppDbContext db) : IAuditRepository
 {
+    private const string ChainLockName = "aetheus:audit-chain";
+
+    /// <summary>The InMemory provider has no advisory lock and no unique index: one process, one gate.</summary>
+    private static readonly SemaphoreSlim InMemoryChain = new(1, 1);
+
+    public async Task<T> RunUnderChainLockAsync<T>(Func<Task<T>> append, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(append);
+        if (!db.Database.IsRelational())
+        {
+            await InMemoryChain.WaitAsync(ct).ConfigureAwait(false);
+            try { return await append().ConfigureAwait(false); }
+            finally { InMemoryChain.Release(); }
+        }
+
+        // Read committed, so the last hash read after the lock is the one the previous holder committed.
+        await using var transaction = db.Database.CurrentTransaction is null
+            ? await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct).ConfigureAwait(false)
+            : null;
+        // Row locks before the chain: whoever holds the chain must never wait for a row whose holder waits for the chain.
+        var saved = await db.SaveChangesAsync(ct).ConfigureAwait(false);
+        try
+        {
+            await PostgresLeaderLease.LockForTransactionAsync(
+                (NpgsqlConnection)db.Database.GetDbConnection(),
+                (NpgsqlTransaction)db.Database.CurrentTransaction!.GetDbTransaction(),
+                ChainLockName, ct).ConfigureAwait(false);
+            var result = await append().ConfigureAwait(false);
+            if (transaction is not null) await transaction.CommitUncancellableAsync(ct).ConfigureAwait(false);
+            return result;
+        }
+        catch when (transaction is not null && saved > 0)
+        {
+            // The caller's changes are undone with the entry; tracked as saved, they would be lost without a word.
+            db.ChangeTracker.Clear();
+            throw;
+        }
+    }
+
     public async Task AddAsync(AuditLog log, CancellationToken ct = default)
     {
         db.AuditLogs.Add(log);
@@ -14,7 +57,7 @@ public class AuditRepository(AppDbContext db) : IAuditRepository
         }
         catch (DbUpdateException)
         {
-            // F-014: lost the cross-instance race on the PreviousHash unique index - detach the
+            // F-014: lost the race on the PreviousHash unique index to an instance without the lock - detach the
             // failed row so the caller's retry doesn't re-flush it alongside the fresh one.
             db.Entry(log).State = EntityState.Detached;
             throw;

@@ -5,7 +5,8 @@ namespace Aetheus.Back.Components.PackageFeeds;
 public interface IPackageFeedService
 {
     Task<PaginatedResult<PackageFeedDto>> GetFeedsAsync(
-        int? projectId, PaginationRequest request, CancellationToken ct = default);
+        int? projectId, PaginationRequest request, CancellationToken ct = default,
+        IReadOnlyCollection<int>? accessibleProjectIds = null);
     Task<PackageFeedDetailDto?> GetFeedDetailAsync(int id, CancellationToken ct = default);
     Task<PackageFeedDto> CreateFeedAsync(CreatePackageFeedRequest request, CancellationToken ct = default);
     Task<PackageFeedDto?> UpdateFeedAsync(int id, UpdatePackageFeedRequest request, CancellationToken ct = default);

@@ -10,7 +10,7 @@ public partial class Alerts : IAsyncDisposable
     [Inject] private NotifyHelper Toast { get; set; } = default!;
     [Inject] private UiActions Ui { get; set; } = default!;
     [Inject] private NavigationManager Nav { get; set; } = default!;
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
     [Inject] private BreadcrumbService Breadcrumb { get; set; } = default!;
     [Inject] private HubConnectionFactory HubFactory { get; set; } = default!;
@@ -86,12 +86,12 @@ public partial class Alerts : IAsyncDisposable
     private string RecentSeverityText(string severity) =>
         Enum.TryParse<AlertSeverity>(severity, ignoreCase: true, out var parsed) && Enum.IsDefined(parsed) ? L.Localize(parsed) : severity;
 
-    private static OmniTone RecentSeverityBadge(string severity) => severity?.ToLowerInvariant() switch
+    private static LyraTone RecentSeverityBadge(string severity) => severity?.ToLowerInvariant() switch
     {
-        "critical" => OmniTone.Danger,
-        "warning" => OmniTone.Warning,
-        "info" => OmniTone.Accent,
-        _ => OmniTone.Neutral
+        "critical" => LyraTone.Danger,
+        "warning" => LyraTone.Warning,
+        "info" => LyraTone.Accent,
+        _ => LyraTone.Neutral
     };
 
     // Live refresh on two backend events: AlertTriggered (a rule fired) and AlertRuleChanged
@@ -140,7 +140,7 @@ public partial class Alerts : IAsyncDisposable
         var result = await Dialog.OpenAsync<AlertEditDialog>(
             alert is null ? L["Create"] : L["Edit"],
             new Dictionary<string, object?> { ["Alert"] = alert },
-            new OmniDialogOptions { Width = "720px", CloseDialogOnOverlayClick = true, AutoFocusFirstElement = false });
+            new LyraDialogOptions { Width = "720px", CloseDialogOnOverlayClick = true, AutoFocusFirstElement = false });
 
         // R-10: the rule shows as the server answered it, the read behind it confirms.
         if (result is AlertRuleDto saved)
@@ -158,7 +158,7 @@ public partial class Alerts : IAsyncDisposable
     private async Task DeleteAlert(AlertRuleDto alert)
     {
         var confirmed = await Dialog.Confirm(L["DeleteConfirm"].Value, L["Delete"].Value,
-            new OmniConfirmOptions { Destructive = true, OkButtonText = L["Delete"].Value, CancelButtonText = L["GoBack"].Value });
+            new LyraConfirmOptions { Destructive = true, OkButtonText = L["Delete"].Value, CancelButtonText = L["GoBack"].Value });
         if (confirmed != true) return;
 
         await Veil.RunAsync(() => Ui.RunAsync(
@@ -174,24 +174,24 @@ public partial class Alerts : IAsyncDisposable
             successTitleKey: "Deleted"));
     }
 
-    private static OmniTone GetMetricBadgeStyle(MetricType metric) => metric switch
+    private static LyraTone GetMetricBadgeStyle(MetricType metric) => metric switch
     {
-        MetricType.Cpu => OmniTone.Warning,
-        MetricType.Memory => OmniTone.Accent,
-        MetricType.Disk => OmniTone.Danger,
-        MetricType.DiskFree => OmniTone.Danger,
-        MetricType.BuildCache => OmniTone.Warning,
-        MetricType.Inodes => OmniTone.Danger,
-        MetricType.ClockOffset => OmniTone.Warning,
-        _ => OmniTone.Neutral
+        MetricType.Cpu => LyraTone.Warning,
+        MetricType.Memory => LyraTone.Accent,
+        MetricType.Disk => LyraTone.Danger,
+        MetricType.DiskFree => LyraTone.Danger,
+        MetricType.BuildCache => LyraTone.Warning,
+        MetricType.Inodes => LyraTone.Danger,
+        MetricType.ClockOffset => LyraTone.Warning,
+        _ => LyraTone.Neutral
     };
 
-    private static OmniTone GetSeverityBadgeStyle(AlertSeverity severity) => severity switch
+    private static LyraTone GetSeverityBadgeStyle(AlertSeverity severity) => severity switch
     {
-        AlertSeverity.Critical => OmniTone.Danger,
-        AlertSeverity.Warning => OmniTone.Warning,
-        AlertSeverity.Info => OmniTone.Accent,
-        _ => OmniTone.Neutral
+        AlertSeverity.Critical => LyraTone.Danger,
+        AlertSeverity.Warning => LyraTone.Warning,
+        AlertSeverity.Info => LyraTone.Accent,
+        _ => LyraTone.Neutral
     };
 
     public async ValueTask DisposeAsync()

@@ -54,6 +54,28 @@ public class TaskTimeoutServiceTests
         await repo.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
+    // A29-4: run 6349 showed a timeout with an empty log, the same for a task never started and for a silent agent.
+    [Fact]
+    public async Task CheckStaleTasksAsync_SaysInTheTaskLogWhichStateTheTaskTimedOutIn()
+    {
+        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 12, 29, 3, 52, 0, TimeSpan.Zero));
+        var (sut, repo, _) = BuildSut(clock);
+        var at = new DateTime(2026, 12, 29, 3, 50, 0, DateTimeKind.Utc);
+        var assigned = new ServerTask { Id = 1, Name = "never started", Status = TaskExecutionStatus.Assigned, AssignedAt = at };
+        var running = new ServerTask { Id = 2, Name = "silent", Status = TaskExecutionStatus.Running, StartedAt = at, TimeoutSeconds = 60 };
+        repo.GetStaleAssignedTasksAsync(Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>()).Returns([assigned]);
+        repo.GetStaleRunningTasksAsync(Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>()).Returns([running]);
+
+        await sut.CheckStaleTasksAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(
+            "[timeout] Ended by the control plane: assigned to the agent at 2026-12-29 03:50:00 UTC, the task had no recorded start after 120 s.",
+            Assert.Single(assigned.Logs).Message);
+        Assert.Equal(
+            "[timeout] Ended by the control plane: started at 2026-12-29 03:50:00 UTC, the task passed its limit of 60 s with no recorded result.",
+            Assert.Single(running.Logs).Message);
+    }
+
     [Fact]
     public async Task CheckStaleTasksAsync_MarksStuckPendingTaskTimedOutAndBroadcasts()
     {

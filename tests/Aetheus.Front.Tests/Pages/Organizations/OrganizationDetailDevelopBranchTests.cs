@@ -3,7 +3,7 @@ using System.Text.Json;
 using Aetheus.Front.Components.Organizations;
 using Aetheus.Shared.Components.Organizations;
 using Bunit;
-using OmniEurope.Blazor.Components;
+using LyraEuropa.Blazor.Components;
 
 namespace Aetheus.Front.Tests;
 
@@ -29,8 +29,8 @@ public sealed class OrganizationDetailDevelopBranchTests : BunitContext
         return cut;
     }
 
-    private static IRenderedComponent<OmniSwitch<bool>> DevelopSwitch(IRenderedComponent<OrganizationDetail> cut) =>
-        cut.FindComponents<OmniSwitch<bool>>().Single(item => item.Instance.Id == SwitchId);
+    private static IRenderedComponent<LyraSwitch<bool>> DevelopSwitch(IRenderedComponent<OrganizationDetail> cut) =>
+        cut.FindComponents<LyraSwitch<bool>>().Single(item => item.Instance.Id == SwitchId);
 
     [Theory]
     [InlineData(false)]
@@ -47,7 +47,7 @@ public sealed class OrganizationDetailDevelopBranchTests : BunitContext
     {
         var cut = RenderOrganization(false);
 
-        var field = cut.FindComponents<OmniFormField>().Single(item => item.Instance.For == SwitchId);
+        var field = cut.FindComponents<LyraFormField>().Single(item => item.Instance.For == SwitchId);
         Assert.Equal("OrganizationAutoCreateDevelopBranch", field.Instance.Label);
         Assert.Equal("OrganizationAutoCreateDevelopBranchHelp", field.Instance.Help);
         Assert.Contains("OrganizationAutoCreateDevelopBranchOption", DevelopSwitch(cut).Markup, StringComparison.Ordinal);

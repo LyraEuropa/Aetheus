@@ -66,6 +66,10 @@ public sealed record ProjectDto
     /// Drives the "last git update" chip on the projects list.</summary>
     public DateTime? LastGitUpdateAt { get; init; }
 
+    /// <summary>The package a library project publishes on nuget.org; null for every other project. When set, its version
+    /// is the project's version.</summary>
+    public ProjectNuGetPackageDto? NuGetPackage { get; init; }
+
     /// <summary>The version of the release deployed in production ("1.8.0"), read from the deployed release; null when
     /// no release is deployed or its version is unknown (never a made-up value).</summary>
     [StringLength(100)] public string? DeployedVersion { get; init; }
@@ -172,6 +176,13 @@ public sealed record ProjectDetailDto
     /// version is unknown.</summary>
     [StringLength(100)] public string? DeployedVersion { get; init; }
 
+    /// <summary>The version of the newest published release of a project never deployed (a desktop application publishes its
+    /// release and no deployment takes it); null as soon as a release was deployed.</summary>
+    [StringLength(100)] public string? CandidateVersion { get; init; }
+
+    /// <summary>The package a library project publishes on nuget.org; null for every other project.</summary>
+    public ProjectNuGetPackageDto? NuGetPackage { get; init; }
+
     public List<PipelineDto> Pipelines { get; init; } = [];
 
     // S-FEAT-15 / S-FEAT-16: per-project overrides (null = use the global / built-in default).
@@ -231,8 +242,8 @@ public abstract record ProjectRequest
 
 public sealed record CreateProjectRequest : ProjectRequest
 {
-    /// <summary>Organization that owns the new project. Optional -
-    /// when omitted, the API uses the caller's default organization.</summary>
+    /// <summary>Organization that owns the new project. Optional: when
+    /// omitted, the one chosen for the site, else the only one possible; with several, the request is refused.</summary>
     [Range(1, int.MaxValue)]
     public int? OrganizationId { get; init; }
 }

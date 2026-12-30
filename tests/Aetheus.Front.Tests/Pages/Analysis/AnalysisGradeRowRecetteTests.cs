@@ -46,6 +46,22 @@ public sealed class AnalysisGradeRowRecetteTests : BunitContext
         Assert.Contains("GradeMeasureDuplicationNoProducer", hint.TextContent, StringComparison.Ordinal);
     }
 
+    /// <summary>ADR-067: the agent is what to act on, not the step that had nothing to publish.</summary>
+    [Fact]
+    public void AMeasureTheAgentWasTooOldToTake_SaysSo_NotTheStep()
+    {
+        var measure = Duplication("Publish the build warnings", "grade.build.warnings") with
+        {
+            MissingCause = AnalysisMeasureMissingCause.AgentTooOld
+        };
+
+        var cut = Render<AnalysisGradeBreakdown>(parameters => parameters
+            .Add(component => component.Grade, CodeQualityWith(measure))
+            .Add(component => component.GateGrade, AnalysisGrade.B));
+
+        Assert.Equal("GradeMeasureMissingAgentTooOld", cut.Find("[data-testid='grade-row-measure-missing']").TextContent.Trim());
+    }
+
     [Fact]
     public void R19_AMissingDuplicationWithAProducerStep_StillNamesThatStep()
     {

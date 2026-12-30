@@ -9,7 +9,8 @@ public sealed class AppMonitoringService(
     INotificationService notificationService,
     IEntityChangeNotifier notifier,
     TimeProvider timeProvider,
-    ILogger<AppMonitoringService> logger) : IAppMonitoringService
+    ILogger<AppMonitoringService> logger,
+    IAuditService audit) : IAppMonitoringService
 {
     public async Task<List<MonitoredAppDto>> GetAppsForProjectAsync(int projectId, CancellationToken ct = default)
     {
@@ -99,6 +100,29 @@ public sealed class AppMonitoringService(
         return await MapWithUptimeAsync(app, ct).ConfigureAwait(false);
     }
 
+    public async Task FollowProjectRenameAsync(int projectId, string previousName, string newName, CancellationToken ct = default)
+    {
+        var previous = ProjectApplicationName(previousName);
+        var renamed = ProjectApplicationName(newName);
+        if (string.Equals(previous, renamed, StringComparison.Ordinal))
+            return;
+
+        // Only the applications that carry the project's former name: a name the user chose stays.
+        var apps = await repo.GetAppsNamedForUpdateAsync(projectId, previous, ct).ConfigureAwait(false);
+        if (apps.Count == 0)
+            return;
+
+        foreach (var app in apps)
+            app.Name = renamed;
+        await repo.SaveChangesAsync(ct).ConfigureAwait(false);
+        foreach (var app in apps)
+            await audit.LogAsync("Renamed", "MonitoredApp", app.Id, $"{previous} -> {renamed}", ct).ConfigureAwait(false);
+    }
+
+    /// <summary>The name of the application the platform creates for a project: the project's, within the column's bound.</summary>
+    private static string ProjectApplicationName(string projectName) =>
+        projectName.Trim() is { Length: > 150 } longName ? longName[..150] : projectName.Trim();
+
     public async Task<AppTelemetrySetupDto?> ConfigureTelemetrySetupAsync(int projectId, CancellationToken ct = default)
     {
         if (await EnsureCollectionAppAsync(projectId, telemetry: true, ct).ConfigureAwait(false) is null)
@@ -130,7 +154,7 @@ public sealed class AppMonitoringService(
             existing = new MonitoredApp
             {
                 ProjectId = projectId,
-                Name = projectName.Trim() is { Length: > 150 } longName ? longName[..150] : projectName.Trim(),
+                Name = ProjectApplicationName(projectName),
                 Enabled = true,
                 TelemetrySetupRequested = telemetry,
                 CurrentStatus = AppHealthStatus.Unknown
@@ -383,56 +407,15 @@ public sealed class AppMonitoringService(
             .Where(app => app.CurrentStatus is AppHealthStatus.Down or AppHealthStatus.Degraded)
             .Take(10)
             .ToList();
-        var audience = await GetAudienceTotalsAsync(
-            analyticsAppIds, applications.Sum(app => app.OnlineVisitorCount ?? 0), OnlineAudience.Combine(applications.Select(app => app.OnlineVisitorState)),
-            applications.Max(app => app.OnlineVisitorLastEventAt), ct)
-            .ConfigureAwait(false);
-
         return new AppMonitoringSummaryDto
         {
-            TotalCount = apps.Count,
             UpCount = apps.Count(a => a.CurrentStatus == AppHealthStatus.Up),
             DownCount = apps.Count(a => a.CurrentStatus == AppHealthStatus.Down),
             DegradedCount = apps.Count(a => a.CurrentStatus == AppHealthStatus.Degraded),
             UnknownCount = apps.Count(a => a.CurrentStatus == AppHealthStatus.Unknown),
             TelemetryStorageBytes = telemetryStorageBytes,
             Applications = applications,
-            Troubled = troubled,
-            Audience = audience
-        };
-    }
-
-    /// <summary>The audience of the visible applications added up, from the aggregates the
-    /// ingestion already keeps per day, week and month. Null when no application measures its
-    /// audience.</summary>
-    private async Task<AppAudienceTotalsDto?> GetAudienceTotalsAsync(
-        List<int> analyticsAppIds, int onlineVisitors, OnlineAudienceState onlineState,
-        DateTime? onlineLastEventAt, CancellationToken ct)
-    {
-        if (analyticsAppIds.Count == 0) return null;
-
-        var now = timeProvider.GetUtcNow().UtcDateTime;
-        var totals = await repo.GetAudienceTotalsAsync(
-            analyticsAppIds,
-            DateOnly.FromDateTime(now),
-            AppWebAnalyticsRepository.WeekStart(now),
-            new DateOnly(now.Year, now.Month, 1),
-            ct).ConfigureAwait(false);
-        var day = totals.FirstOrDefault(total => total.Kind == AnalyticsPeriodKind.Day);
-        var week = totals.FirstOrDefault(total => total.Kind == AnalyticsPeriodKind.Week);
-        var month = totals.FirstOrDefault(total => total.Kind == AnalyticsPeriodKind.Month);
-        return new AppAudienceTotalsDto
-        {
-            ApplicationCount = analyticsAppIds.Count,
-            OnlineVisitors = onlineVisitors,
-            OnlineVisitorState = onlineState,
-            OnlineVisitorLastEventAt = onlineLastEventAt,
-            VisitorsToday = day?.UniqueVisitors ?? 0,
-            VisitorsThisWeek = week?.UniqueVisitors ?? 0,
-            VisitorsThisMonth = month?.UniqueVisitors ?? 0,
-            AuthenticatedVisitorsThisMonth = month?.AuthenticatedUniqueVisitors ?? 0,
-            SessionsThisMonth = month?.Sessions ?? 0,
-            PageViewsThisMonth = month?.PageViews ?? 0
+            Troubled = troubled
         };
     }
 

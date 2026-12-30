@@ -79,7 +79,7 @@ public sealed class BreadcrumbRouteCoverageTests
         Assert.Contains(items, item => item.Text.Contains(leaf, StringComparison.Ordinal));
     }
 
-    /// <summary>OE owns fixed breadcrumb-rail geometry; application CSS must not resize, clip or
+    /// <summary>LE owns fixed breadcrumb-rail geometry; application CSS must not resize, clip or
     /// wrap it.</summary>
     [Fact]
     public void Trail_Line_Keeps_The_Headers_Fixed_Geometry()
@@ -88,7 +88,7 @@ public sealed class BreadcrumbRouteCoverageTests
             FindRepoRoot(), "src", "Aetheus.Front", "wwwroot", "css", "app.css")), @"/\*.*?\*/", string.Empty, RegexOptions.Singleline);
 
         Assert.DoesNotContain(".app-breadcrumb", css, StringComparison.Ordinal);
-        var offenders = Regex.Matches(css, @"(?<selector>[^{}]*omni-page-header__trail[^{}]*)\{(?<body>[^}]*)\}")
+        var offenders = Regex.Matches(css, @"(?<selector>[^{}]*lyra-page-header__trail[^{}]*)\{(?<body>[^}]*)\}")
             .Where(rule => Regex.IsMatch(rule.Groups["body"].Value,
                 @"(?<![-\w])(height|block-size|min-height|max-height|min-block-size|max-block-size|overflow|overflow-x|overflow-y|white-space|flex-wrap)\s*:"))
             .Select(rule => rule.Groups["selector"].Value.Trim())

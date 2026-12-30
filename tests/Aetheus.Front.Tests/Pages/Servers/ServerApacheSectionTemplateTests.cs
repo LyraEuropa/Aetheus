@@ -151,13 +151,13 @@ public class ServerApacheSectionTemplateTests : BunitContext
     [Fact]
     public void GetStatusBadge_Running_ReturnsSuccess()
     {
-        Assert.Equal(OmniTone.Success, ServerApacheSection.GetStatusBadge(true));
+        Assert.Equal(LyraTone.Success, ServerApacheSection.GetStatusBadge(true));
     }
 
     [Fact]
     public void GetStatusBadge_Stopped_ReturnsDanger()
     {
-        Assert.Equal(OmniTone.Danger, ServerApacheSection.GetStatusBadge(false));
+        Assert.Equal(LyraTone.Danger, ServerApacheSection.GetStatusBadge(false));
     }
 
     [Fact]
@@ -178,8 +178,8 @@ public class ServerApacheSectionTemplateTests : BunitContext
         });
         // R3-42: Restart is the bar's button, Stop an entry of its "More actions" menu (kept open here).
         AngleSharp.Dom.IElement Button(string text) => cut.FindAll("button").Single(b => b.TextContent.Trim() == text);
-        AngleSharp.Dom.IElement StopEntry() => cut.FindAll(".omni-menu__item").Single(b => b.TextContent.Trim() == "Stop");
-        cut.Find(".omni-overflow-menu__trigger").Click();
+        AngleSharp.Dom.IElement StopEntry() => cut.FindAll(".lyra-menu__item").Single(b => b.TextContent.Trim() == "Stop");
+        cut.Find(".lyra-overflow-menu__trigger").Click();
         Assert.False(StopEntry().HasAttribute("disabled"));
 
         Button("Restart").Click();
@@ -207,13 +207,13 @@ public class ServerApacheSectionTemplateTests : BunitContext
         });
 
         // Recette R-29: the bar is the page header now; the status row keeps only the badges.
-        Assert.Empty(cut.Find(".omni-row").QuerySelectorAll("button"));
-        var restart = Assert.Single(cut.FindAll(".test-outlet > .omni-button"));
+        Assert.Empty(cut.Find(".lyra-row").QuerySelectorAll("button"));
+        var restart = Assert.Single(cut.FindAll(".test-outlet > .lyra-button"));
         Assert.Contains("Restart", restart.TextContent, StringComparison.Ordinal);
-        Assert.Contains("omni-button--primary", restart.ClassName, StringComparison.Ordinal);
+        Assert.Contains("lyra-button--primary", restart.ClassName, StringComparison.Ordinal);
 
-        cut.Find(".test-outlet > .omni-overflow-menu .omni-overflow-menu__trigger").Click();
-        var entries = cut.FindAll(".omni-overflow-menu__popup .omni-menu__item");
+        cut.Find(".test-outlet > .lyra-overflow-menu .lyra-overflow-menu__trigger").Click();
+        var entries = cut.FindAll(".lyra-overflow-menu__popup .lyra-menu__item");
         Assert.Equal(["Start", "Stop", "Reload", "Test"], entries.Select(e => e.TextContent.Trim()).ToArray());
         Assert.True(entries[0].HasAttribute("disabled"), "Start stays disabled while Apache runs.");
         Assert.Contains("danger", entries[1].ClassName, StringComparison.OrdinalIgnoreCase);

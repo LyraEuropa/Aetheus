@@ -12,7 +12,7 @@ namespace Aetheus.Front.Tests.Pages.PackageFeeds;
 /// again behind the rows, quietly: the dialog answers no row, and the grid shows no bar while it waits.</summary>
 public sealed class PackageFeedsAdminRowChangesTests : BunitContext
 {
-    private const string Bar = "thead > tr.omni-data-grid__progress .omni-loading-bar";
+    private const string Bar = "thead > tr.lyra-data-grid__progress .lyra-loading-bar";
     private const string ListUrl = "api/package-feeds?";
     private readonly BunitTestHelper.TestHandler _handler;
     private readonly ImmediateDialogService _dialogs;
@@ -21,7 +21,7 @@ public sealed class PackageFeedsAdminRowChangesTests : BunitContext
     {
         _handler = BunitTestHelper.RegisterServices(this, isAdmin: true);
         BunitTestHelper.UseImmediateDialogs(this);
-        _dialogs = (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+        _dialogs = (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
         _dialogs.ConfirmResult = true;
         _handler.SetJsonResponse(HttpMethod.Get, ListUrl, Page(Feed(1, "corp-nuget"), Feed(2, "corp-npm")));
     }
@@ -54,7 +54,7 @@ public sealed class PackageFeedsAdminRowChangesTests : BunitContext
         await cut.FindAll("button[title='Delete']")[1].ClickAsync(new());
         await cut.InvokeAsync(() => grid.BackgroundRefresh);
         Assert.Contains("corp-npm", cut.Markup, StringComparison.Ordinal);
-        Assert.Contains(Services.Toasts(), toast => toast.Severity == OmniSeverity.Danger && toast.Detail == "DeleteFailed");
+        Assert.Contains(Services.Toasts(), toast => toast.Severity == LyraSeverity.Danger && toast.Detail == "DeleteFailed");
 
         _handler.SetResponse(HttpMethod.Delete, "api/package-feeds/2", HttpStatusCode.NoContent);
         var gate = HoldTheNextListRead();

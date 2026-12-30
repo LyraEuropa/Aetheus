@@ -16,7 +16,7 @@ public class LogService(
     {
         var boundedMaxLines = maxLines.HasValue ? Math.Clamp(maxLines.Value, 1, 20000) : (int?)null;
         var logs = await repo.GetTaskLogsAsync(taskId, boundedMaxLines, ct).ConfigureAwait(false);
-        return MapLogs(logs, static log => log.Message);
+        return MapLogs(logs, await ReadableMessageAsync(taskId, ct).ConfigureAwait(false));
     }
 
     public async Task<PaginatedResult<TaskLogDto>> GetTaskLogPageAsync(int taskId, int page, int pageSize, CancellationToken ct = default)
@@ -26,7 +26,7 @@ public class LogService(
         var (items, total) = await repo.GetTaskLogPageAsync(taskId, page, pageSize, ct).ConfigureAwait(false);
         return new PaginatedResult<TaskLogDto>
         {
-            Items = MapLogs(items, static log => log.Message),
+            Items = MapLogs(items, await ReadableMessageAsync(taskId, ct).ConfigureAwait(false)),
             TotalCount = total,
             Page = page,
             PageSize = pageSize
@@ -45,6 +45,18 @@ public class LogService(
             : encryption.DecryptValue(log.OriginalMessage));
     }
 
+    // A TeamSpeak line stored before it was masked on receipt is masked as it is read.
+    private async Task<Func<TaskLog, string>> ReadableMessageAsync(int taskId, CancellationToken ct) =>
+        await repo.GetTaskLogScopeAsync(taskId, ct).ConfigureAwait(false) is { MasksTeamspeakSecrets: true }
+            ? static log => TeamspeakSecretText.Mask(log.Message)
+            : static log => log.Message;
+
+    private async Task<string> MaskAsync(string message, TaskLogScope? scope, CancellationToken ct)
+    {
+        var masked = await secretMasking.MaskAsync(message, scope?.PipelineRunId, ct).ConfigureAwait(false);
+        return scope is { MasksTeamspeakSecrets: true } ? TeamspeakSecretText.Mask(masked) : masked;
+    }
+
     private static List<TaskLogDto> MapLogs(
         IEnumerable<TaskLog> logs,
         Func<TaskLog, string> getMessage) =>
@@ -60,7 +72,7 @@ public class LogService(
     public async Task AppendLogAsync(AppendLogRequest request, CancellationToken ct = default)
     {
         var scope = await repo.GetTaskLogScopeAsync(request.TaskId, ct).ConfigureAwait(false);
-        var maskedMessage = await secretMasking.MaskAsync(request.Message, scope?.PipelineRunId, ct).ConfigureAwait(false);
+        var maskedMessage = await MaskAsync(request.Message, scope, ct).ConfigureAwait(false);
         var hasMasking = !string.Equals(request.Message, maskedMessage, StringComparison.Ordinal);
 
         var log = new TaskLog
@@ -100,7 +112,7 @@ public class LogService(
                 taskScopes[request.TaskId] = scope;
             }
 
-            var maskedMessage = await secretMasking.MaskAsync(request.Message, scope?.PipelineRunId, ct).ConfigureAwait(false);
+            var maskedMessage = await MaskAsync(request.Message, scope, ct).ConfigureAwait(false);
             var hasMasking = !string.Equals(request.Message, maskedMessage, StringComparison.Ordinal);
             maskedLogs.Add(new TaskLog
             {

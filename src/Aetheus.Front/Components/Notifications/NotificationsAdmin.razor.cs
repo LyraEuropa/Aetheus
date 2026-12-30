@@ -10,7 +10,7 @@ public partial class NotificationsAdmin : ComponentBase
     [Inject] private NavigationManager Nav { get; set; } = default!;
     [Inject] private AuthStateProvider Auth { get; set; } = default!;
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private BreadcrumbService Breadcrumb { get; set; } = default!;
     [Inject] private UiActions Ui { get; set; } = default!;
     [Inject] private NotifyHelper Notify { get; set; } = default!;
@@ -126,7 +126,7 @@ public partial class NotificationsAdmin : ComponentBase
         var result = await Dialog.OpenAsync<NotificationChannelEditDialog>(
             channel is null ? L["Create"] : L["Edit"],
             new Dictionary<string, object?> { ["ChannelId"] = channel?.Id },
-            new OmniDialogOptions { Width = "640px", CloseDialogOnOverlayClick = true, AutoFocusFirstElement = false });
+            new LyraDialogOptions { Width = "640px", CloseDialogOnOverlayClick = true, AutoFocusFirstElement = false });
         // R-10: the dialog hands back what the save answered; the row shows it at once, the read behind it confirms.
         if (result is NotificationChannelDto saved)
         {
@@ -143,7 +143,7 @@ public partial class NotificationsAdmin : ComponentBase
         var result = await Dialog.OpenAsync<NotificationRuleEditDialog>(
             rule is null ? L["Create"] : L["Edit"],
             new Dictionary<string, object?> { ["Rule"] = rule, ["Channels"] = _dialogChannels },
-            new OmniDialogOptions { Width = "640px", CloseDialogOnOverlayClick = true, AutoFocusFirstElement = false });
+            new LyraDialogOptions { Width = "640px", CloseDialogOnOverlayClick = true, AutoFocusFirstElement = false });
         if (result is NotificationRuleDto saved && _rulesGrid is not null) await _rulesGrid.ShowRowAsync(saved);
     }
 
@@ -171,8 +171,8 @@ public partial class NotificationsAdmin : ComponentBase
             var testResult = _channelTest[id];
             Notify.Notify(
                 testResult.Status == NotificationTestStatus.Sent
-                    ? OmniSeverity.Success
-                    : OmniSeverity.Danger,
+                    ? LyraSeverity.Success
+                    : LyraSeverity.Danger,
                 testResult.Status == NotificationTestStatus.Sent ? "Saved" : "Error",
                 testResult.Message ?? L["NotificationChannelTestFailed"]);
         }
@@ -192,7 +192,7 @@ public partial class NotificationsAdmin : ComponentBase
     {
         var confirmed = await Dialog.Confirm(
             string.Format(L["DeleteNotificationChannelConfirm"], channel.Name), L["Delete"].Value,
-            new OmniConfirmOptions { Destructive = true, OkButtonText = L["Delete"].Value, CancelButtonText = L["GoBack"].Value });
+            new LyraConfirmOptions { Destructive = true, OkButtonText = L["Delete"].Value, CancelButtonText = L["GoBack"].Value });
         if (confirmed != true) return;
 
         await Veil.RunAsync(() => Ui.RunAsync(
@@ -213,7 +213,7 @@ public partial class NotificationsAdmin : ComponentBase
     {
         var confirmed = await Dialog.Confirm(
             string.Format(L["DeleteNotificationRuleConfirm"], rule.EventType), L["Delete"].Value,
-            new OmniConfirmOptions { Destructive = true, OkButtonText = L["Delete"].Value, CancelButtonText = L["GoBack"].Value });
+            new LyraConfirmOptions { Destructive = true, OkButtonText = L["Delete"].Value, CancelButtonText = L["GoBack"].Value });
         if (confirmed != true) return;
 
         await Veil.RunAsync(() => Ui.RunAsync(
@@ -224,10 +224,10 @@ public partial class NotificationsAdmin : ComponentBase
             successTitleKey: "Deleted"));
     }
 
-    private static OmniTone TestBadge(NotificationTestStatus status) => status switch
+    private static LyraTone TestBadge(NotificationTestStatus status) => status switch
     {
-        NotificationTestStatus.Sent => OmniTone.Success,
-        NotificationTestStatus.NotConfigured => OmniTone.Neutral,
-        _ => OmniTone.Warning
+        NotificationTestStatus.Sent => LyraTone.Success,
+        NotificationTestStatus.NotConfigured => LyraTone.Neutral,
+        _ => LyraTone.Warning
     };
 }

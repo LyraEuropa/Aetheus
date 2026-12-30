@@ -7,7 +7,7 @@
     <ManagePackageVersionsCentrally>false</ManagePackageVersionsCentrally>
     <EnableAetheusTelemetry Condition="'$(EnableAetheusTelemetry)' == ''">false</EnableAetheusTelemetry>
     <EnableAetheusWebAnalytics Condition="'$(EnableAetheusWebAnalytics)' == ''">false</EnableAetheusWebAnalytics>
-    <AetheusTelemetryVersion Condition="'$(AetheusTelemetryVersion)' == ''">1.3.2</AetheusTelemetryVersion>
+    <AetheusTelemetryVersion Condition="'$(AetheusTelemetryVersion)' == ''">1.4.1</AetheusTelemetryVersion>
     <AetheusWebAnalyticsVersion Condition="'$(AetheusWebAnalyticsVersion)' == ''">1.5.0</AetheusWebAnalyticsVersion>
     <DefineConstants Condition="'$(EnableAetheusTelemetry)' == 'true'">$(DefineConstants);AETHEUS_TELEMETRY</DefineConstants>
     <DefineConstants Condition="'$(EnableAetheusWebAnalytics)' == 'true'">$(DefineConstants);AETHEUS_WEB_ANALYTICS</DefineConstants>

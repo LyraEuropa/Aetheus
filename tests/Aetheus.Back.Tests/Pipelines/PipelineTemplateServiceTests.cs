@@ -145,7 +145,7 @@ public class PipelineTemplateServiceTests
     [Fact]
     public async Task CreateTemplateAsync_CreatesWithVersion1()
     {
-        var request = new CreatePipelineTemplateRequest { Name = "New", Description = "d", Category = "CI", YamlContent = "name: new\nstages: []" };
+        var request = new CreatePipelineTemplateRequest { OrganizationId = 1, Name = "New", Description = "d", Category = "CI", YamlContent = "name: new\nstages: []" };
 
         var result = await _sut.CreateTemplateAsync(request, ct: TestContext.Current.CancellationToken);
 
@@ -253,6 +253,7 @@ public class PipelineTemplateServiceTests
         await Assert.ThrowsAsync<BadRequestException>(() => _sut.CreateTemplateAsync(
             new CreatePipelineTemplateRequest
             {
+                OrganizationId = 1,
                 Name = "Broken",
                 Category = "CI",
                 YamlContent = "name: [unclosed"
@@ -352,7 +353,7 @@ public class PipelineTemplateServiceTests
     {
         var yaml = "name: My Pipeline\ntrigger: manual\nstages:\n  - name: build\n    steps:\n      - name: step1\n        shell: echo hi";
 
-        var result = await _sut.ImportTemplateAsync(yaml, ct: TestContext.Current.CancellationToken);
+        var result = await _sut.ImportTemplateAsync(yaml, ct: TestContext.Current.CancellationToken, organizationId: 1);
 
         Assert.NotNull(result);
         Assert.Equal("My Pipeline", result.Name);

@@ -79,6 +79,19 @@ public class DockerHostAccessTabTests : BunitContext
         Assert.NotEmpty(cut.FindAll("[data-docker-risk='HostNetwork']"));
     }
 
+    /// <summary>AL27: the text of the risk column names every flag.</summary>
+    [Fact]
+    public void Risk_text_names_every_flag()
+    {
+        var every = Enum.GetValues<DockerContainerRisks>().Aggregate((all, risk) => all | risk);
+        var cut = Render<DockerHostAccessTab>(p => p
+            .Add(x => x.ServerId, 5)
+            .Add(x => x.Containers, [Container("fff666fff666", "probe", every)]));
+
+        var row = Assert.Single(cut.FindComponent<LyraDataGrid<DockerHostAccessTab.HostAccessRow>>().Instance.Items!);
+        Assert.Equal(Enum.GetValues<DockerContainerRisks>().Length - 1, row.RiskText.Split(", ").Length);
+    }
+
     [Fact]
     public void Edit_is_hidden_without_server_admin()
     {

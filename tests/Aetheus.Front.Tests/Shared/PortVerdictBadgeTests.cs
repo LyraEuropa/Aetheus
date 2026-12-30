@@ -28,7 +28,7 @@ public class PortVerdictBadgeTests : BunitContext
         });
 
         Assert.Contains("PortVerdictUsedByThisProject", cut.Markup, StringComparison.Ordinal);
-        Assert.Contains("omni-badge--success", cut.Markup, StringComparison.Ordinal);
+        Assert.Contains("lyra-badge--success", cut.Markup, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -45,7 +45,7 @@ public class PortVerdictBadgeTests : BunitContext
         });
 
         Assert.Contains("PortVerdictTakenBy", cut.Markup, StringComparison.Ordinal);
-        Assert.Contains("omni-badge--danger", cut.Markup, StringComparison.Ordinal);
+        Assert.Contains("lyra-badge--danger", cut.Markup, StringComparison.Ordinal);
         // The holder has to be readable somewhere, and the badge stays one phrase.
         Assert.Contains("portfolio-prod-front", cut.Markup, StringComparison.Ordinal);
     }
@@ -63,7 +63,7 @@ public class PortVerdictBadgeTests : BunitContext
         });
 
         Assert.Contains("PortVerdictListeningUndeclared", cut.Markup, StringComparison.Ordinal);
-        Assert.Contains("omni-badge--warning", cut.Markup, StringComparison.Ordinal);
+        Assert.Contains("lyra-badge--warning", cut.Markup, StringComparison.Ordinal);
         Assert.Contains("grafana", cut.Markup, StringComparison.Ordinal);
     }
 
@@ -79,6 +79,6 @@ public class PortVerdictBadgeTests : BunitContext
         });
 
         Assert.Contains("PortVerdictFree", cut.Markup, StringComparison.Ordinal);
-        Assert.Contains("omni-badge--success", cut.Markup, StringComparison.Ordinal);
+        Assert.Contains("lyra-badge--success", cut.Markup, StringComparison.Ordinal);
     }
 }

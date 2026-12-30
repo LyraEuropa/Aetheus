@@ -39,7 +39,7 @@ internal sealed class AnalysisUnrunScannerRepository(AppDbContext db)
         // a row written before Skipped existed is Cancelled with its condition.
         var complete = await db.PipelineRuns.AsNoTracking()
             .AnyAsync(run => run.Id == runId
-                && run.Status == PipelineStatus.Success
+                && run.Status == PipelineStatus.Success && !run.ResultRefused
                 && !db.PipelineStepRuns.Any(step => step.PipelineRunId == runId
                     && (step.Status == TaskExecutionStatus.Failed
                         || step.Status == TaskExecutionStatus.Timeout
@@ -121,18 +121,19 @@ internal sealed class AnalysisUnrunScannerRepository(AppDbContext db)
             .Select(source => (
                 PipelineId: source.PipelineRunId is { } id && pipelineOfRun.TryGetValue(id, out var owner) ? owner : (int?)null,
                 source.ScannerKey,
-                source.ReportPath))
+                ReportPath: AnalysisMetricIdentity.WithSlashes(source.ReportPath)))
             .Distinct()
             .ToList();
 
         var latestReportIds = new List<int>();
         foreach (var (sourcePipelineId, scannerKey, reportPath) in sources)
         {
+            // A file is one source whichever separators its path was written with.
             var reports = db.AnalysisReports.AsNoTracking()
                 .Where(report => report.ProjectId == projectId
                     && report.BranchName == branchName
                     && report.ScannerKey == scannerKey
-                    && report.ReportPath == reportPath);
+                    && (report.ReportPath == null ? null : report.ReportPath.Replace("\\", "/")) == reportPath);
             reports = sourcePipelineId is { } owner
                 ? reports.Where(report => db.PipelineRuns.Any(run => run.Id == report.PipelineRunId && run.PipelineId == owner))
                 : reports.Where(report => report.PipelineRunId == null);

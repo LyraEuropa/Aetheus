@@ -3,8 +3,7 @@ using Aetheus.Front.Components.Shared;
 
 namespace Aetheus.Front.Tests.Shared;
 
-/// <summary>D19-1: the dashboard's run groups read the ones in progress first, then the most recently finished; every other list keeps
-/// the newest start first.</summary>
+/// <summary>D19-1, D23-1: the run groups of every list read the ones in progress first, then the most recently finished.</summary>
 public sealed class PipelineRunGroupOrderTests
 {
     private static readonly DateTime Now = new(2026, 12, 19, 12, 0, 0, DateTimeKind.Utc);
@@ -30,24 +29,33 @@ public sealed class PipelineRunGroupOrderTests
     ];
 
     [Fact]
-    public void ByCompletion_ListsTheRunsInProgressFirst_ThenTheMostRecentlyFinished()
+    public void ByDefault_ListsTheRunsInProgressFirst_ThenTheMostRecentlyFinished()
     {
-        var groups = PipelineRunTableItem.GroupRuns(Runs(), byCompletion: true);
+        var groups = PipelineRunTableItem.GroupRuns(Runs());
 
         // 4 and 3 are running (newest start first); 2 ended 30 min ago, 1 an hour ago, 5 has no end so it counts at its start (2 h ago).
         Assert.Equal([4, 3, 2, 1, 5], groups.Select(group => group.RunId));
     }
 
     [Fact]
-    public void ByDefault_KeepsTheNewestStartFirst_AfterTheRunsInProgress()
+    public void ByDefault_AFinishedRoot_WithATriggeredRunStillInProgress_ReadsAmongTheGroupsInProgress()
     {
-        var groups = PipelineRunTableItem.GroupRuns(Runs());
+        var runs = new List<PipelineRunDto>
+        {
+            Run(20, PipelineStatus.Success, Now.AddHours(-9), Now.AddHours(-8), triggered: 21),
+            Run(21, PipelineStatus.WaitingForApproval, Now.AddHours(-8)),
+            Run(22, PipelineStatus.Success, Now.AddHours(-1), Now.AddMinutes(-5)),
+            Run(23, PipelineStatus.Pending, Now.AddHours(-2))
+        };
 
-        Assert.Equal([4, 3, 5, 1, 2], groups.Select(group => group.RunId));
+        var groups = PipelineRunTableItem.GroupRuns(runs);
+
+        // 23 (pending, started 2 h ago) and the group of 20 (its deployment started 8 h ago) are in progress; 22 finished.
+        Assert.Equal([23, 20, 22], groups.Select(group => group.RunId));
     }
 
     [Fact]
-    public void ByCompletion_AGroupIsPlacedAtTheLatestEndOfItsTree()
+    public void ByDefault_AGroupIsPlacedAtTheLatestEndOfItsTree()
     {
         var runs = new List<PipelineRunDto>
         {
@@ -56,7 +64,7 @@ public sealed class PipelineRunGroupOrderTests
             Run(12, PipelineStatus.Success, Now.AddHours(-1), Now.AddMinutes(-20))
         };
 
-        var groups = PipelineRunTableItem.GroupRuns(runs, byCompletion: true);
+        var groups = PipelineRunTableItem.GroupRuns(runs);
 
         // The parent 10 ended long ago but its child 11 ended 10 minutes ago, after 12: the group of 10 reads first.
         Assert.Equal([10, 12], groups.Select(group => group.RunId));

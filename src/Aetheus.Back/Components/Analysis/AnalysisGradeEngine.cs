@@ -14,17 +14,19 @@ internal static class AnalysisGradeEngine
     /// <param name="fingerprintsCountedByEarlierReports">The fingerprints of the findings the earlier reports of the same
     /// run already hold: the run counts a finding once, so this report's contribution to the run
     /// (<see cref="AnalysisGradeMeasureDto.RunFindingCounts"/>) leaves them out, while its own counts stay complete.</param>
+    /// <param name="policies">The rules in force on the quality measures: the settings the run keeps say which of them
+    /// decided. None when nothing evaluated them.</param>
     public static AnalysisGradeEvaluation Evaluate(
         AnalysisReport report,
         AnalysisRunContext context,
         DateTime now,
-        IReadOnlySet<string>? fingerprintsCountedByEarlierReports = null)
+        IReadOnlySet<string>? fingerprintsCountedByEarlierReports = null,
+        IReadOnlyList<ResolvedAnalysisPolicy>? policies = null)
     {
         var alreadyCounted = fingerprintsCountedByEarlierReports ?? new HashSet<string>();
-        var resolved = Resolve(context.PipelineYaml, report.Category);
-        if (resolved is null)
+        if (Resolve(context, report.Category) is not { } resolved)
             return AnalysisGradeEvaluation.Empty;
-        var (grading, stages, scope) = resolved.Value;
+        var (grading, stages, _, fromSettings) = resolved;
 
         PipelineAnalysisGradingValidator.TryParseGrade(grading.MinimumGrade, out var minimumGrade);
         var requiredDomains = grading.RequiredDomains
@@ -35,30 +37,28 @@ internal static class AnalysisGradeEngine
             .Select(domain => domain!.Value)
             .ToHashSet();
 
-        // Owner decision after run #2958: the valid rules are always graded, and each rule the validator rejects is
-        // an F carrying the validator's message, as is a block that cannot be used at all. A problem counts, so the
-        // domain of a rejected measure counts in the overall grade.
-        var diagnosis = PipelineAnalysisGradingValidator.Diagnose(scope, grading);
-        var evidenceAvailable = report.Status is AnalysisReportStatus.Passed or AnalysisReportStatus.Failed;
-        var measures = grading.Rules
-            .Take(diagnosis.RuleErrors.Count)
-            .Select((rule, index) => (Rule: rule, Errors: diagnosis.RuleErrors[index]))
-            .OrderBy(item => item.Rule.Key, StringComparer.OrdinalIgnoreCase)
-            .Select(item => item.Errors.Count == 0
-                ? WithProducerStep(EvaluateRule(item.Rule, report, evidenceAvailable, alreadyCounted), stages, item.Rule)
-                : AnalysisGradeRejections.Rule(item.Rule, item.Errors, scope))
-            .ToList();
-        if (diagnosis.GradingErrors.Count > 0)
-            measures.Add(AnalysisGradeRejections.Grading(diagnosis.GradingErrors, requiredDomains, scope));
+        var measures = Measure(resolved, report, context, alreadyCounted, requiredDomains);
+        // A gate that writes no grading never asked for one: a report that observed nothing gives it none, as before the
+        // settings, so the gate does not end in error for a grade that could not be computed.
+        if (fromSettings && !measures.Exists(measure => measure.Observed))
+            return AnalysisGradeEvaluation.Empty;
+        // A problem counts, so the domain of a rejected measure counts in the overall grade.
         requiredDomains.UnionWith(measures.Where(measure => measure.Rejection is not null).Select(measure => measure.Domain));
+        var settings = context.Quality.Snapshot(
+            QualityDecidingRules.OfPolicies(policies ?? [], context.Quality.Settings)
+                .Concat(QualityDecidingRules.OfGrading(AnalysisGates.In(stages), context.Quality.Settings)));
         var summary = BuildSummary(
             measures,
             requiredDomains,
             minimumGrade,
             context.CommitHash,
             context.PipelineRunId,
-            now);
-        var json = Serialize(summary);
+            now) with
+        {
+            Settings = settings,
+            SettingsHash = RunQualitySettings.Hash(settings)
+        };
+        var json = AnalysisGradeSnapshot.Write(summary);
         var applicableRequiredMeasures = measures
             .Where(measure => measure.Required
                 && (!measure.Category.HasValue || measure.Category.Value == report.Category))
@@ -77,6 +77,34 @@ internal static class AnalysisGradeEngine
             Hash(json));
     }
 
+    /// <summary>One measure per rule. Owner decision after run #2958: the valid rules are always graded, and each rule the
+    /// validator rejects is an F carrying the validator's message, as is a block that cannot be used at all.</summary>
+    private static List<AnalysisGradeMeasureDto> Measure(
+        ResolvedGrading resolved,
+        AnalysisReport report,
+        AnalysisRunContext context,
+        IReadOnlySet<string> alreadyCounted,
+        IReadOnlySet<AnalysisGradeDomain> requiredDomains)
+    {
+        var (grading, stages, scope, _) = resolved;
+        var diagnosis = PipelineAnalysisGradingValidator.Diagnose(scope, grading);
+        var evidenceAvailable = report.Status is AnalysisReportStatus.Passed or AnalysisReportStatus.Failed;
+        var measures = grading.Rules
+            .Take(diagnosis.RuleErrors.Count)
+            .Select((rule, index) => (Rule: rule, Errors: diagnosis.RuleErrors[index]))
+            .OrderBy(item => item.Rule.Key, StringComparer.OrdinalIgnoreCase)
+            .Select(item => item.Errors.Count == 0
+                ? WithProducer(EvaluateRule(item.Rule, report, evidenceAvailable, alreadyCounted), stages, item.Rule, context)
+                : AnalysisGradeRejections.Rule(item.Rule, item.Errors, scope))
+            .ToList();
+        if (diagnosis.GradingErrors.Count > 0)
+            measures.Add(AnalysisGradeRejections.Grading(diagnosis.GradingErrors, requiredDomains, scope));
+        // A block of settings that cannot be used applies nothing: the grade says it, as for a rejected rule.
+        if (context.Quality.Errors.Count > 0)
+            measures.Add(AnalysisGradeRejections.Settings(context.Quality.Errors, scope));
+        return measures;
+    }
+
     public static AnalysisGradeSummaryDto? Aggregate(
         IEnumerable<string> snapshots,
         string? commitHash = null,
@@ -84,7 +112,7 @@ internal static class AnalysisGradeEngine
     {
         var summaries = snapshots
             .Where(snapshot => !string.IsNullOrWhiteSpace(snapshot) && snapshot != "{}")
-            .Select(Deserialize)
+            .Select(AnalysisGradeSnapshot.Read)
             .Where(summary => summary is not null)
             .Cast<AnalysisGradeSummaryDto>()
             .ToList();
@@ -114,14 +142,24 @@ internal static class AnalysisGradeEngine
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
         var summaryCommit = commitHash ?? (commits.Count == 1 ? commits[0] : null);
+        // The reports of a run share their settings; one published before they were kept has none.
+        var graded = summaries.Find(summary => summary.Settings is not null);
         return WithHash(BuildSummary(
             measures,
             requiredDomains,
             minimumGrade,
             summaryCommit,
             pipelineRunId ?? summaries.Select(summary => summary.PipelineRunId).Distinct().SingleOrDefault(),
-            summaries.Max(summary => summary.EvaluatedAt)));
+            summaries.Max(summary => summary.EvaluatedAt)) with
+        {
+            Settings = graded?.Settings,
+            SettingsHash = graded?.SettingsHash
+        });
     }
+
+    /// <summary>The settings a stored grade was computed with; null when it holds none.</summary>
+    internal static IReadOnlyList<EffectiveQualitySetting>? SettingsOf(string? snapshot) =>
+        string.IsNullOrWhiteSpace(snapshot) ? null : AnalysisGradeSnapshot.Read(snapshot)?.Settings;
 
     /// <summary>Merge a run and its triggered descendants domain by domain through <see
     /// cref="AnalysisGradeMerge"/>. Compare grades without adding finding counts, which would
@@ -132,31 +170,37 @@ internal static class AnalysisGradeEngine
         WithHash(AnalysisGradeMerge.MergeRuns(runs, pipelineRunId));
 
     /// <summary>The grading of the pipeline's analysis gate for the report's scope, with the pipeline's stages (to name
-    /// the step that produces each measure) and the scope; null when the pipeline grades nothing. A grading the
+    /// the step that produces each measure) and the scope; null when the pipeline has no gate for it. A grading the
     /// validator rejects, in part or whole, is returned: <see cref="Evaluate"/> grades its problems F.</summary>
-    private static (PipelineAnalysisGradingDefinition Grading, IReadOnlyList<PipelineStageDefinition> Stages, string Scope)? Resolve(
-        string yaml,
+    private static ResolvedGrading? Resolve(
+        AnalysisRunContext context,
         AnalysisCategory category)
     {
-        var definition = YamlParsingHelper.ParseAndValidate(yaml);
+        var definition = YamlParsingHelper.ParseAndValidate(context.PipelineYaml);
         if (definition is null) return null;
         var scope = AnalysisGateScopes.ForCategory(category);
         var stages = YamlParsingHelper.FlattenJobs(definition);
-        var grading = stages
-            .SelectMany(stage => stage.Steps)
-            .FirstOrDefault(step =>
-                string.Equals(step.Type, "analysis-gate", StringComparison.OrdinalIgnoreCase)
-                && AnalysisGateScopes.Normalize(step.AnalysisScope) == scope)
-            ?.AnalysisGrading;
-        return grading is not null ? (grading, stages, scope) : null;
+        return AnalysisGates.Find(stages, scope) is { } gate
+            ? new(QualityGradingRules.Of(gate, context.Quality.Settings), stages, scope, gate.AnalysisGrading is null)
+            : null;
     }
 
-    // The measure names the step that publishes its evidence, so a measure nobody observed can say which one to look at.
-    private static AnalysisGradeMeasureDto WithProducerStep(
+    /// <param name="FromSettings">True when the gate writes no grading: its rules all come from the settings.</param>
+    private sealed record ResolvedGrading(
+        PipelineAnalysisGradingDefinition Grading, IReadOnlyList<PipelineStageDefinition> Stages, string Scope, bool FromSettings);
+
+    // The measure names the step that publishes its evidence, so a measure nobody observed can say which one to look at,
+    // and why that step had nothing to publish when the run said it.
+    private static AnalysisGradeMeasureDto WithProducer(
         AnalysisGradeMeasureDto measure,
-        IEnumerable<PipelineStageDefinition> stages,
-        PipelineAnalysisGradeRuleDefinition rule) =>
-        measure with { ProducerStep = AnalysisGradeProducerSteps.Find(stages, rule) };
+        IReadOnlyList<PipelineStageDefinition> stages,
+        PipelineAnalysisGradeRuleDefinition rule,
+        AnalysisRunContext context) =>
+        measure with
+        {
+            ProducerStep = AnalysisGradeProducerSteps.Find(stages, rule),
+            MissingCause = measure.Observed ? null : AnalysisGradeMissingCauses.Find(stages, rule, context.MissingCauseOutputs)
+        };
 
     private static AnalysisGradeMeasureDto EvaluateRule(
         PipelineAnalysisGradeRuleDefinition rule,
@@ -274,7 +318,11 @@ internal static class AnalysisGradeEngine
         // Every report of the run evaluates every rule, so the first measure of the group may come from a
         // report that holds no such metric (no value, no unit). The unit is the observed measure's own.
         var unit = observed.Select(measure => measure.Unit).FirstOrDefault(item => !string.IsNullOrWhiteSpace(item)) ?? first.Unit;
-        return BuildMeasure(first with { Unit = unit, RunObservedValue = null }, value);
+        // A report published before the step that says why holds no cause: any report of the run that knows it says it.
+        var missingCause = observed.Count > 0
+            ? null
+            : group.Select(measure => measure.MissingCause).FirstOrDefault(cause => cause.HasValue);
+        return BuildMeasure(first with { Unit = unit, RunObservedValue = null, MissingCause = missingCause }, value);
     }
 
     private static AnalysisGradeMeasureDto BuildMeasure(
@@ -300,7 +348,8 @@ internal static class AnalysisGradeEngine
             BThreshold = rule.B,
             CThreshold = rule.C,
             DThreshold = rule.D,
-            EThreshold = rule.E,
+            // The scale of the line coverage ends at E whatever its rule writes: under D it is an E, never an F.
+            EThreshold = AnalysisQualityThresholds.IsLineCoverage(rule.Metric) ? null : rule.E,
             WeightedFindingScore = PipelineAnalysisGradingValidator.IsWeightedFindingScore(rule),
             CountedFindingScore = PipelineAnalysisGradingValidator.IsFindingScore(rule)
                 && !PipelineAnalysisGradingValidator.IsWeightedFindingScore(rule),
@@ -345,7 +394,8 @@ internal static class AnalysisGradeEngine
         if (measure.FindingCounts is { Critical: > 0 }) return AnalysisGrade.F;
         // A rule on findings may stop its thresholds after B, C or D (the validator refuses it elsewhere):
         // everything beyond the last one is then the next grade and never worse, so "at least one high
-        // finding" is a D and "six medium findings or more" a C (owner decision of 2026-10-25, R-73).
+        // finding" is a D and "six medium findings or more" a C (owner decision of 2026-10-25, R-73). The line coverage
+        // has no E threshold either: everything under D is an E.
         var open = measure.Direction == AnalysisMetricDirection.HigherIsBetter
             ? double.NegativeInfinity
             : double.PositiveInfinity;
@@ -413,18 +463,6 @@ internal static class AnalysisGradeEngine
 
     private static string Serialize(AnalysisGradeSummaryDto summary) =>
         JsonSerializer.Serialize(summary with { SnapshotHash = string.Empty }, JsonOptions);
-
-    private static AnalysisGradeSummaryDto? Deserialize(string json)
-    {
-        try
-        {
-            return JsonSerializer.Deserialize<AnalysisGradeSummaryDto>(json, JsonOptions);
-        }
-        catch (JsonException)
-        {
-            return null;
-        }
-    }
 
     private static string Hash(string json) =>
         Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(json)));

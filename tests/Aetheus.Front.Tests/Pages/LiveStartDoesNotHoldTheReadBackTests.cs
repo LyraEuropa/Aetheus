@@ -15,7 +15,7 @@ namespace Aetheus.Front.Tests.Pages;
 /// browser, and the hub never answers.</summary>
 public sealed class LiveStartDoesNotHoldTheReadBackTests : BunitContext
 {
-    private const string ActiveLoadingBar = "thead > tr.omni-data-grid__progress .omni-loading-bar--active";
+    private const string ActiveLoadingBar = "thead > tr.lyra-data-grid__progress .lyra-loading-bar--active";
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(5);
     private readonly BunitTestHelper.TestHandler _handler;
 
@@ -73,7 +73,6 @@ public sealed class LiveStartDoesNotHoldTheReadBackTests : BunitContext
         cut.WaitForAssertion(() => Assert.Contains(_handler.Requests, request => request.Url.Contains("appmonitoring/summary", StringComparison.Ordinal)), Patience);
         summary.SetResult(new AppMonitoringSummaryDto
         {
-            TotalCount = 1,
             UpCount = 1,
             Applications = [new MonitoredAppStatusDto { Id = 1, ProjectId = 1, Name = "toto-qa", CurrentStatus = AppHealthStatus.Up }]
         });

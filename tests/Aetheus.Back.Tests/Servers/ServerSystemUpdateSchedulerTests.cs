@@ -40,7 +40,8 @@ public sealed class ServerSystemUpdateSchedulerTests : IDisposable
         var repository = new ServerRebootRepository(_db);
         _updates = new ServerSystemUpdateScheduler(repository, _tasks, _audit, _clock,
             Options.Create(new ServerSystemUpdateOptions { LeadMinutes = 15 }), new RecordingLogger<ServerSystemUpdateScheduler>());
-        _reboots = new ServerRebootScheduler(repository, _tasks, _audit, _clock, _events, new RecordingLogger<ServerRebootScheduler>());
+        _reboots = new ServerRebootScheduler(repository, _tasks, _audit, _clock, _events, Substitute.For<IUnexecutableTaskRefuser>(), RebootCutDouble.For(_db, _clock),
+            new RecordingLogger<ServerRebootScheduler>());
         _service = new ServerRebootScheduleService(repository, _audit, _clock);
     }
 
@@ -69,7 +70,8 @@ public sealed class ServerSystemUpdateSchedulerTests : IDisposable
                     // A clean package check of an O-36 agent, taken before the night's updates.
                     Collected = true,
                     RebootRequired = rebootRequired,
-                    CollectedAtUtc = new DateTime(2026, 11, 7, 0, 0, 0, DateTimeKind.Utc)
+                    CollectedAtUtc = new DateTime(2026, 11, 7, 0, 0, 0, DateTimeKind.Utc),
+                    ReceivedAtUtc = new DateTime(2026, 11, 7, 0, 0, 0, DateTimeKind.Utc)
                 })
         };
         _db.Servers.Add(server);
@@ -385,7 +387,8 @@ public sealed class ServerSystemUpdateSchedulerTests : IDisposable
         {
             Collected = true,
             RebootRequired = true,
-            CollectedAtUtc = new DateTime(2026, 11, 7, 1, 6, 0, DateTimeKind.Utc)
+            CollectedAtUtc = new DateTime(2026, 11, 7, 1, 6, 0, DateTimeKind.Utc),
+            ReceivedAtUtc = new DateTime(2026, 11, 7, 1, 6, 0, DateTimeKind.Utc)
         });
         await _db.SaveChangesAsync(Ct);
         _db.ChangeTracker.Clear();

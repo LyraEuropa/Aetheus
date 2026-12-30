@@ -99,13 +99,13 @@ public sealed class ShortIdentifierLinkAuditTests
         return false;
     }
 
-    /// <summary>Identifies text inside an OmniBadge or a NumberBadge (the badge of a text that carries a
+    /// <summary>Identifies text inside an LyraBadge or a NumberBadge (the badge of a text that carries a
     /// number, such as a version), where short non-link labels are allowed.</summary>
     private static bool IsBadgeText(string text, int index)
     {
-        var tag = text.LastIndexOf("<NumberBadge", index, StringComparison.Ordinal) > text.LastIndexOf("<OmniBadge", index, StringComparison.Ordinal)
+        var tag = text.LastIndexOf("<NumberBadge", index, StringComparison.Ordinal) > text.LastIndexOf("<LyraBadge", index, StringComparison.Ordinal)
             ? "NumberBadge"
-            : "OmniBadge";
+            : "LyraBadge";
         var open = text.LastIndexOf($"<{tag}", index, StringComparison.Ordinal);
         if (open < 0 || text.IndexOf($"</{tag}>", open, index - open, StringComparison.Ordinal) >= 0) return false;
         // The opening tag ends at its first '>' that is not a lambda arrow; a self-closed badge has no content.

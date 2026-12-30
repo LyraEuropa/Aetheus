@@ -22,7 +22,7 @@ public sealed class ServersControllerAgentUpdateTests
         Substitute.For<IServerLifecycleService>(), Substitute.For<IServerRetirementService>(),
         Substitute.For<IServerHeartbeatService>(), Substitute.For<IServerServiceManagementService>(),
         Substitute.For<IServerAgentContactService>(), Substitute.For<IServerDiagnosticService>(),
-        _agentUpdate, _authz, Substitute.For<IAuthService>(), TimeProvider.System,
+        _agentUpdate, _authz, Substitute.For<ITaskLogGuard>(), Substitute.For<IAuthService>(), TimeProvider.System,
         Substitute.For<ILogger<ServersController>>())
     {
         ControllerContext = new ControllerContext

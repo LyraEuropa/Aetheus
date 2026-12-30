@@ -1,15 +1,15 @@
 @* SPDX-License-Identifier: EUPL-1.2 *@
 @* R-37 / R-23 (ADR-063): what the generation of the agent release signing key pair gives back. Only the public half is
    here: the private key was stored in the vault by the server and is never shown or sent back. *@
-<OmniStack Gap="OmniSpacing.Large">
-    <OmniAlert Severity="OmniSeverity.Success">@L["AgentSigningKeyStored"]</OmniAlert>
+<LyraStack Gap="LyraSpacing.Large">
+    <LyraAlert Severity="LyraSeverity.Success">@L["AgentSigningKeyStored"]</LyraAlert>
     @if (!string.IsNullOrEmpty(OwnerName))
     {
-        <OmniAlert Id="agent-signing-owner-warning" Severity="OmniSeverity.Warning">@string.Format(L["AgentSigningKeyOwnedWarning"], OwnerName)</OmniAlert>
+        <LyraAlert Id="agent-signing-owner-warning" Severity="LyraSeverity.Warning">@string.Format(L["AgentSigningKeyOwnedWarning"], OwnerName)</LyraAlert>
     }
-    <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-m-0">@L["AgentSigningKeyInstruction"]</OmniText>
-    <OmniCodeBlock Id="agent-signing-public-entry" Code="@Key.PublicEntryJson" Language="json" Title="@L["AgentSigningKeyPublicEntry"]" Wrap="true" />
-    <OmniCodeBlock Id="agent-signing-key-id" Code="@Key.KeyId" Title="@L["AgentSigningKeyId"]" Wrap="true" />
-    <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-m-0">@string.Format(L["AgentSigningKeyPublicStored"], AgentSigningVaultKeys.PublicKey)</OmniText>
+    <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-m-0">@L["AgentSigningKeyInstruction"]</LyraText>
+    <LyraCodeBlock Id="agent-signing-public-entry" Code="@Key.PublicEntryJson" Language="json" Title="@L["AgentSigningKeyPublicEntry"]" Wrap="true" />
+    <LyraCodeBlock Id="agent-signing-key-id" Code="@Key.KeyId" Title="@L["AgentSigningKeyId"]" Wrap="true" />
+    <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-m-0">@string.Format(L["AgentSigningKeyPublicStored"], AgentSigningVaultKeys.PublicKey)</LyraText>
     <DialogFooter OnCancel="@(() => Dialog.Close())" CancelText="@L["Close"]" />
-</OmniStack>
+</LyraStack>

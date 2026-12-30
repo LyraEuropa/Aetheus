@@ -12,70 +12,11 @@ namespace Aetheus.Front.Tests.Pages.Pipelines;
 /// even for a release graded A. The option "Ask my approval before the deployment to production" is offered when the
 /// deployment pipeline is created, ticked by default, written into that pipeline as the variable the template's approval stage
 /// reads, said in the summary, and its choice survives the summary's address (an address without it reopens ticked).</summary>
-public sealed class PipelineSetupDeployApprovalTests : BunitContext
+public sealed class PipelineSetupDeployApprovalTests : PipelineSetupOptionTestBase
 {
     private const string Tile = "setup-option-deploy-approval";
     private const string Group = "[data-testid='setup-option-deploy-approval']";
     private const string Variable = "APPLICATION_DEPLOY_REQUIRE_APPROVAL";
-
-    private readonly BunitTestHelper.TestHandler _handler;
-
-    public PipelineSetupDeployApprovalTests() => _handler = BunitTestHelper.RegisterServices(this);
-
-    private void Arrange()
-    {
-        _handler.SetPaginatedJsonResponse("api/projects", [new ProjectDto { Id = 7, Name = "Atlas", DefaultBranch = "develop" }]);
-        _handler.SetJsonResponse("api/pipelines/templates", TemplateCatalog());
-        _handler.SetJsonResponse(HttpMethod.Post, "api/pipelines", new PipelineDto { Id = 91 });
-        _handler.SetJsonResponse(HttpMethod.Post, "api/pipelines/setup/readiness",
-            new PipelineSetupReadinessDto { RepositoryInspected = true, InspectedBranch = "develop" });
-    }
-
-    private async Task<IRenderedComponent<PipelineSetupWizard>> OpenCapabilitiesAsync()
-    {
-        Arrange();
-        Services.GetRequiredService<NavigationManager>().NavigateTo("http://localhost/pipelines/setup?projectId=7");
-        var cut = Render<PipelineSetupWizard>();
-        cut.WaitForAssertion(() => Assert.Contains("Atlas", cut.Markup, StringComparison.Ordinal));
-        var wizard = cut.FindComponent<WizardDialog>();
-        await cut.InvokeAsync(wizard.Instance.NextStep);
-        await PipelineSetupWizardTests.ChooseArchitectureAsync(cut, "application", sameProject: false);
-        await cut.InvokeAsync(wizard.Instance.NextStep);
-        return cut;
-    }
-
-    private IRenderedComponent<PipelineSetupWizard> OpenSummaryFrom(string options)
-    {
-        Arrange();
-        Services.GetRequiredService<NavigationManager>().NavigateTo(
-            $"http://localhost/pipelines/setup?projectId=7&prefix=atlas&options={Uri.EscapeDataString(options)}"
-            + "&architecture=application&sameProject=no&step=summary");
-        var cut = Render<PipelineSetupWizard>();
-        cut.WaitForAssertion(() => Assert.Contains("atlas-deploy-prod", cut.Markup, StringComparison.Ordinal));
-        return cut;
-    }
-
-    private static Task ClickAsync(IRenderedComponent<PipelineSetupWizard> cut, string testId) =>
-        cut.Find($"[data-testid='{testId}']").ClickAsync(new MouseEventArgs());
-
-    private async Task<CreatePipelineRequest[]> FinishAsync(IRenderedComponent<PipelineSetupWizard> cut, int expected, bool fromCapabilities)
-    {
-        if (fromCapabilities)
-        {
-            await cut.InvokeAsync(cut.FindComponent<WizardDialog>().Instance.NextStep);
-            cut.WaitForAssertion(() => Assert.Contains("setup-summary", cut.Markup, StringComparison.Ordinal));
-        }
-        await cut.Find(".omni-wizard__actions button.omni-wizard__finish").ClickAsync(new MouseEventArgs());
-        cut.WaitForAssertion(() => Assert.Equal(expected, Created().Length));
-        return Created();
-    }
-
-    private CreatePipelineRequest[] Created() => _handler.RequestDetails
-        .Where(request => request.Method == HttpMethod.Post.Method
-            && request.Url.EndsWith("api/pipelines", StringComparison.OrdinalIgnoreCase))
-        .Select(request => JsonSerializer.Deserialize<CreatePipelineRequest>(request.Body!,
-            new JsonSerializerOptions(JsonSerializerDefaults.Web))!)
-        .ToArray();
 
     private static string DeployYaml(CreatePipelineRequest[] created) =>
         Assert.Single(created, request => request.Name == "atlas-deploy-prod").YamlDefinition;
@@ -195,18 +136,4 @@ public sealed class PipelineSetupDeployApprovalTests : BunitContext
             input with { AskApprovalBeforeProduction = false }), StringComparison.Ordinal);
         Assert.DoesNotContain(Variable, PipelineSetupYamlBuilder.Build("atlas-candidate", "application-candidate", 3, input), StringComparison.Ordinal);
     }
-
-    private static List<PipelineTemplateSummaryDto> TemplateCatalog() =>
-    [
-        .. new[]
-        {
-            "application-ci", "application-quality", "application-security", "application-qa",
-            "application-candidate", "application-nightly", "application-deploy-prod", "application-deploy-prod-front-back"
-        }.Select(name => new PipelineTemplateSummaryDto
-        {
-            Id = name.GetHashCode(StringComparison.Ordinal),
-            Name = name,
-            Version = 1
-        })
-    ];
 }

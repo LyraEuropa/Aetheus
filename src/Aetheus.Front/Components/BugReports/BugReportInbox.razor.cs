@@ -66,8 +66,8 @@ public partial class BugReportInbox
 
     private void Open(BugReportSummaryDto report) => Nav.NavigateTo($"/projects/{ProjectId}/bug-reports/{report.Id}");
 
-    private static OmniTone StatusTone(BugReportStatus status) =>
-        status == BugReportStatus.Open ? OmniTone.Warning : OmniTone.Success;
+    private static LyraTone StatusTone(BugReportStatus status) =>
+        status == BugReportStatus.Open ? LyraTone.Warning : LyraTone.Success;
 
     private string StatusText(BugReportStatus status) =>
         status == BugReportStatus.Open ? L["BugReportStatusOpen"] : L["BugReportStatusClosed"];

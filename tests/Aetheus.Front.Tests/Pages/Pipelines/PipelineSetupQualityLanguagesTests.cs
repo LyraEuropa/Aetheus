@@ -209,13 +209,13 @@ public sealed class PipelineSetupQualityLanguagesTests : BunitContext
     }
 
     private static bool IsTicked(IRenderedComponent<PipelineSetupWizard> cut, string option) =>
-        cut.Find($"[data-testid='setup-option-{option}']").ClassList.Contains("omni-selectable-card--selected");
+        cut.Find($"[data-testid='setup-option-{option}']").ClassList.Contains("lyra-selectable-card--selected");
 
     private async Task<string> CreatedQualityYamlAsync(IRenderedComponent<PipelineSetupWizard> cut)
     {
         await cut.InvokeAsync(cut.FindComponent<WizardDialog>().Instance.NextStep);
         cut.WaitForAssertion(() => Assert.Contains("setup-summary", cut.Markup, StringComparison.Ordinal));
-        await cut.Find(".omni-wizard__actions button.omni-wizard__finish").ClickAsync(new MouseEventArgs());
+        await cut.Find(".lyra-wizard__actions button.lyra-wizard__finish").ClickAsync(new MouseEventArgs());
         CreatePipelineRequest[] Created() => [.. _handler.RequestDetails
             .Where(request => request.Method == HttpMethod.Post.Method
                 && request.Url.EndsWith("api/pipelines", StringComparison.OrdinalIgnoreCase))
@@ -287,7 +287,7 @@ public sealed class PipelineSetupQualityLanguagesTests : BunitContext
         var information = cut.Find("[data-testid='setup-quality-languages-uncertain']");
         Assert.Contains("PipelineQualityLanguagesUncertain", information.TextContent, StringComparison.Ordinal);
         Assert.Equal("span", information.LocalName);
-        Assert.Null(information.Closest(".omni-alert"));
+        Assert.Null(information.Closest(".lyra-alert"));
     }
 
     [Fact]
@@ -351,7 +351,7 @@ public sealed class PipelineSetupQualityLanguagesTests : BunitContext
 
         await cut.InvokeAsync(cut.FindComponent<WizardDialog>().Instance.NextStep);
         cut.WaitForAssertion(() => Assert.Contains("setup-summary", cut.Markup, StringComparison.Ordinal));
-        await cut.Find(".omni-wizard__actions button.omni-wizard__finish").ClickAsync(new MouseEventArgs());
+        await cut.Find(".lyra-wizard__actions button.lyra-wizard__finish").ClickAsync(new MouseEventArgs());
 
         cut.WaitForAssertion(() => Assert.Contains(_handler.RequestDetails, request => request.Method == "DELETE"));
         Assert.DoesNotContain(_handler.RequestDetails, request =>
@@ -368,7 +368,7 @@ public sealed class PipelineSetupQualityLanguagesTests : BunitContext
             $"http://localhost/pipelines/setup?{AddressBase}{Uri.EscapeDataString(AddressPipelines + languageOptions)}");
         var reopened = Render<PipelineSetupWizard>();
         reopened.WaitForAssertion(() => Assert.Contains("setup-summary", reopened.Markup, StringComparison.Ordinal));
-        await reopened.Find(".omni-wizard__actions button.omni-wizard__finish").ClickAsync(new MouseEventArgs());
+        await reopened.Find(".lyra-wizard__actions button.lyra-wizard__finish").ClickAsync(new MouseEventArgs());
         CreatePipelineRequest[] Created() => [.. _handler.RequestDetails
             .Where(request => request.Method == HttpMethod.Post.Method
                 && request.Url.EndsWith("api/pipelines", StringComparison.OrdinalIgnoreCase))

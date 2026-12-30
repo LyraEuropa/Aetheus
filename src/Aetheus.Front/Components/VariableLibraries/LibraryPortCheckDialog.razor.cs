@@ -6,7 +6,7 @@ namespace Aetheus.Front.Components.VariableLibraries;
 public partial class LibraryPortCheckDialog
 {
     [Inject] private ApiClient Api { get; set; } = default!;
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
 
     [Parameter, EditorRequired] public int LibraryId { get; set; }
@@ -59,7 +59,7 @@ public partial class LibraryPortCheckDialog
             var lines = _conflicting.Select((entry, index) => $"{entry.Key} : {entry.Value} → {fresh[index]}");
             var message = L["PortReallocateConfirm"].Value + "\n" + string.Join("\n", lines);
             var confirmed = await Dialog.Confirm(message, L["PortReallocate"].Value,
-                new OmniConfirmOptions { OkButtonText = L["PortReallocate"].Value, CancelButtonText = L["GoBack"].Value });
+                new LyraConfirmOptions { OkButtonText = L["PortReallocate"].Value, CancelButtonText = L["GoBack"].Value });
             if (confirmed is not true) return;
 
             var outcome = await Api.Variables.ReallocateLibraryPortsAsync(LibraryId, request);

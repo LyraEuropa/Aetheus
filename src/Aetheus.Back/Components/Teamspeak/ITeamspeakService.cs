@@ -56,6 +56,10 @@ public interface ITeamspeakService
     /// <summary>Delete an existing token.</summary>
     Task DeleteTokenAsync(int serverId, TeamspeakTokenDeleteRequest request, CancellationToken ct = default);
 
+    /// <summary>A1206-3: what TeamSpeak answered to a privilege key command, its values included (the task's log shows
+    /// them masked). Null when the task is not such a command of this server. Each read is audited.</summary>
+    Task<List<TaskLogDto>?> GetTokenResultAsync(int serverId, int taskId, CancellationToken ct = default);
+
     /// <summary>Get virtualserver stats (slots used, transfer, uptime, …).</summary>
     Task GetServerInfoAsync(int serverId, CancellationToken ct = default);
 

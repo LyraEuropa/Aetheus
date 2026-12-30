@@ -45,6 +45,7 @@ public class PluginManagementTests : BunitContext
     {
         // R-12: every plugin belongs to an organization; the site Admin sees the switcher over every
         // organization, and its choice reaches the list request.
+        _handler.SetJsonResponse("api/organizations/me", new List<MyOrganizationDto>());
         _handler.SetJsonResponse("api/organizations/administered", new List<AdministeredOrganizationDto>
         {
             new(1, "Acme", PermissionCatalog.OrganizationAdministrationKeys),
@@ -56,7 +57,7 @@ public class PluginManagementTests : BunitContext
         cut.WaitForAssertion(() => Assert.Contains("NoRecords", cut.Markup));
         Assert.DoesNotContain(_handler.RequestsSnapshot(), request => request.Url.Contains("organizationId=", StringComparison.Ordinal));
 
-        var dropDown = cut.FindComponent<AdministrationOrganizationSwitcher>().FindComponent<OmniDropDown<int>>();
+        var dropDown = cut.FindComponent<AdministrationOrganizationSwitcher>().FindComponent<LyraDropDown<int>>();
         cut.InvokeAsync(() => dropDown.Instance.ValueChanged.InvokeAsync(2));
 
         cut.WaitForAssertion(() => Assert.Contains(_handler.RequestsSnapshot(), request =>
@@ -131,15 +132,15 @@ public class PluginManagementTests : BunitContext
     }
 
     [Theory]
-    [InlineData(PluginStatus.Enabled, OmniTone.Success)]
-    [InlineData(PluginStatus.Disabled, OmniTone.Warning)]
-    [InlineData(PluginStatus.Error, OmniTone.Danger)]
-    public void GetStatusBadgeStyle_ReturnsExpected(PluginStatus status, OmniTone expected)
+    [InlineData(PluginStatus.Enabled, LyraTone.Success)]
+    [InlineData(PluginStatus.Disabled, LyraTone.Warning)]
+    [InlineData(PluginStatus.Error, LyraTone.Danger)]
+    public void GetStatusBadgeStyle_ReturnsExpected(PluginStatus status, LyraTone expected)
     {
         var method = typeof(PluginManagement).GetMethod("GetStatusBadgeStyle",
             System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
         Assert.NotNull(method);
-        var result = (OmniTone)method.Invoke(null, [status])!;
+        var result = (LyraTone)method.Invoke(null, [status])!;
         Assert.Equal(expected, result);
     }
 

@@ -33,6 +33,7 @@
   <data name="Status" xml:space="preserve"><value>État signalé</value></data>
   <data name="Cause" xml:space="preserve"><value>Cause</value></data>
   <data name="CauseStep" xml:space="preserve"><value>Étape concernée</value></data>
+  <data name="FailedTests" xml:space="preserve"><value>Tests en échec</value></data>
   <data name="StageName" xml:space="preserve"><value>Étape</value></data>
   <data name="EnvironmentName" xml:space="preserve"><value>Environnement</value></data>
   <data name="TriggerSource" xml:space="preserve"><value>Déclencheur</value></data>
@@ -96,7 +97,7 @@
   <data name="PipelineSucceededIntro" xml:space="preserve"><value>Le pipeline s'est terminé avec succès. Ouvrez l'exécution pour revoir ses étapes et ses résultats.</value></data>
   <data name="PipelineRejectedTitle" xml:space="preserve"><value>Exécution du pipeline rejetée</value></data>
   <data name="PipelineRejectedWord" xml:space="preserve"><value>Rejet</value></data>
-  <data name="PipelineRejectedIntro" xml:space="preserve"><value>Le pipeline s'est terminé mais son résultat a été rejeté. Ouvrez l'exécution pour en voir la raison.</value></data>
+  <data name="PipelineRejectedIntro" xml:space="preserve"><value>Le pipeline est allé au bout, mais des essais ont échoué ou la candidate est refusée : rien n'est mis en ligne automatiquement. Ouvrez l'exécution pour en voir la raison.</value></data>
   <data name="PipelineChildResultTitle" xml:space="preserve"><value>Résultat d'un pipeline enfant</value></data>
   <data name="PipelineChildResultWord" xml:space="preserve"><value>Résultat</value></data>
   <data name="PipelineChildResultIntro" xml:space="preserve"><value>Un pipeline lancé par un autre pipeline s'est terminé. Ouvrez l'exécution pour voir son résultat.</value></data>
@@ -266,6 +267,7 @@
   <data name="Image" xml:space="preserve"><value>Image</value></data>
   <data name="Risks" xml:space="preserve"><value>Accès à l'hôte</value></data>
   <data name="IsChange" xml:space="preserve"><value>Changement depuis la dernière alerte</value></data>
+  <data name="ChangedParts" xml:space="preserve"><value>Ce qui a changé</value></data>
   <data name="KillCount" xml:space="preserve"><value>Arrêts par manque de mémoire</value></data>
   <data name="Victims" xml:space="preserve"><value>Processus arrêtés</value></data>
   <data name="AlertMetricCpu" xml:space="preserve"><value>Processeur</value></data>
@@ -294,6 +296,18 @@
   <data name="AlertRiskHostPid" xml:space="preserve"><value>espace de processus de l'hôte</value></data>
   <data name="AlertRiskHostNetwork" xml:space="preserve"><value>réseau de l'hôte</value></data>
   <data name="AlertRiskCapabilities" xml:space="preserve"><value>capacités {0}</value></data>
+  <data name="AlertRiskHostRootMount" xml:space="preserve"><value>racine de l'hôte montée</value></data>
+  <data name="AlertRiskHostSystemMount" xml:space="preserve"><value>/proc ou /sys de l'hôte modifiable</value></data>
+  <data name="AlertRiskHostSystemMountReadOnly" xml:space="preserve"><value>/proc ou /sys de l'hôte lisible</value></data>
+  <data name="AlertRiskHostDevice" xml:space="preserve"><value>périphérique de l'hôte</value></data>
+  <data name="AlertRiskUnmaskedSystemPaths" xml:space="preserve"><value>chemins système non protégés</value></data>
+  <data name="AlertRiskSeccompUnconfined" xml:space="preserve"><value>filtre seccomp désactivé</value></data>
+  <data name="AlertRiskAppArmorUnconfined" xml:space="preserve"><value>profil AppArmor désactivé</value></data>
+  <data name="AlertRiskHostGpu" xml:space="preserve"><value>carte graphique de l'hôte</value></data>
+  <data name="AlertRiskSelinuxDisabled" xml:space="preserve"><value>protection SELinux désactivée</value></data>
+  <data name="AlertChangedImage" xml:space="preserve"><value>image</value></data>
+  <data name="AlertChangedCommand" xml:space="preserve"><value>commande</value></data>
+  <data name="AlertChangedHostAccess" xml:space="preserve"><value>accès à l'hôte</value></data>
   <data name="SudoersDriftMessage" xml:space="preserve"><value>Fichier sudoers modifié hors procédure : {0}. Vérifiez que la modification était autorisée ; la référence d'installation ne correspond plus.</value></data>
   <data name="OomKillUnnamedOne" xml:space="preserve"><value>Un processus a été arrêté par manque de mémoire ; il n'a pas pu être nommé.</value></data>
   <data name="OomKillUnnamedMany" xml:space="preserve"><value>{0} processus ont été arrêtés par manque de mémoire ; ils n'ont pas pu être nommés.</value></data>

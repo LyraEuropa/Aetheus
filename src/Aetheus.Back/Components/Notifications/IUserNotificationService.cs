@@ -69,9 +69,10 @@ public interface IUserNotificationService
         string eventType, int serverId, Func<int, object> payloadForProject, CancellationToken ct = default);
 
     /// <summary>Record one delivery per active administrator for platform events, independent of
-    /// project subscriptions and preferences. Return the number of deliveries written.</summary>
+    /// project subscriptions and preferences. Return the number of deliveries written.
+    /// With <paramref name="emailWithheldReason"/> nothing is e-mailed and each delivery carries that reason.</summary>
     Task<int> RecordAdministratorEventAsync(
-        string eventType, string subject, string jsonPayload, CancellationToken ct = default);
+        string eventType, string subject, string jsonPayload, CancellationToken ct = default, string? emailWithheldReason = null);
 
     /// <summary>
     /// Writes one delivery per subscriber of the event's project whose preferences accept it and who can

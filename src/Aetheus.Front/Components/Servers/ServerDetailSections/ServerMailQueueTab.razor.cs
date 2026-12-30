@@ -10,7 +10,7 @@ public partial class ServerMailQueueTab
     [Inject] private ApiClient Api { get; set; } = default!;
     [Inject] private NotifyHelper Toast { get; set; } = default!;
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
 
     [Parameter, EditorRequired] public int ServerId { get; set; }
     [Parameter] public int QueueSize { get; set; }
@@ -23,7 +23,7 @@ public partial class ServerMailQueueTab
     internal const int RetryTuningMinimumHelperVersion = 6;
 
     private List<MailQueueItemDto> _items = [];
-    private OmniDataGrid<MailQueueItemDto>? _grid;
+    private LyraDataGrid<MailQueueItemDto>? _grid;
     private int? _pendingTaskId;
     private bool _loaded;
 
@@ -44,7 +44,7 @@ public partial class ServerMailQueueTab
     private async Task FlushAsync()
     {
         var confirmed = await Dialog.Confirm(L["ConfirmFlushQueue"], L["FlushQueue"],
-            new OmniConfirmOptions { OkButtonText = L["Flush"].Value, CancelButtonText = L["GoBack"].Value });
+            new LyraConfirmOptions { OkButtonText = L["Flush"].Value, CancelButtonText = L["GoBack"].Value });
         if (confirmed != true) return;
         var queued = await Api.Mail.QueueMailActionAsync(ServerId, new MailActionRequest { Action = MailAction.FlushQueue });
         if (queued is not null) Toast.Success(L["TaskQueued"]);
@@ -54,7 +54,7 @@ public partial class ServerMailQueueTab
     private async Task ApplyRetryTuningAsync()
     {
         var confirmed = await Dialog.Confirm(L["MailConfirmRetryTuning"], L["MailApplyRetryTuning"],
-            new OmniConfirmOptions { OkButtonText = L["MailApplyRetryTuning"].Value, CancelButtonText = L["GoBack"].Value });
+            new LyraConfirmOptions { OkButtonText = L["MailApplyRetryTuning"].Value, CancelButtonText = L["GoBack"].Value });
         if (confirmed != true) return;
         var queued = await Api.Mail.QueueMailActionAsync(ServerId, new MailActionRequest { Action = MailAction.ApplyRetryTuning });
         if (queued is not null) Toast.Success(L["TaskQueued"]);
@@ -64,7 +64,7 @@ public partial class ServerMailQueueTab
     private async Task DeleteAsync(string queueId)
     {
         var confirmed = await Dialog.Confirm(string.Format(L["MailConfirmDeleteQueued"], queueId), L["Delete"],
-            new OmniConfirmOptions { Destructive = true, OkButtonText = L["Delete"].Value, CancelButtonText = L["GoBack"].Value });
+            new LyraConfirmOptions { Destructive = true, OkButtonText = L["Delete"].Value, CancelButtonText = L["GoBack"].Value });
         if (confirmed != true) return;
         await Veil.RunAsync(async () =>
         {

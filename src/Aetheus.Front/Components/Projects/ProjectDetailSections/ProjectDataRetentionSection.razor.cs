@@ -18,14 +18,14 @@ public partial class ProjectDataRetentionSection
     private int? _loadedProjectId;
     private bool _loadFailed;
     private bool _saving;
-    private List<OmniOption<DataRetentionProfile>> _profileOptions = [];
+    private List<LyraOption<DataRetentionProfile>> _profileOptions = [];
 
     private DataRetentionValues Defaults => DataRetentionProfiles.Of(_model?.Profile ?? DataRetentionProfile.Standard);
 
     protected override async Task OnParametersSetAsync()
     {
         _profileOptions = [.. DataRetentionProfiles.Ordered.Select(profile =>
-            new OmniOption<DataRetentionProfile>(profile, L[$"Enum_DataRetentionProfile_{profile}"].Value))];
+            new LyraOption<DataRetentionProfile>(profile, L[$"Enum_DataRetentionProfile_{profile}"].Value))];
         if (_loadedProjectId == ProjectId) return;
         _loadedProjectId = ProjectId;
         try
@@ -47,11 +47,6 @@ public partial class ProjectDataRetentionSection
         ? null
         : TelemetrySendIntervalText.Setting(L, _saved.Effective.TelemetryExportIntervalMinutes * 60, _saved.Profile,
             _saved.Overrides.TelemetryExportIntervalMinutes.HasValue);
-
-    /// <summary>The send interval field label: the field name, then the saved state once there is one.</summary>
-    private string ExportIntervalLabel => SavedIntervalText is { } saved
-        ? L["DataRetentionExportIntervalCurrent", L["DataRetentionExportInterval"].Value, saved].Value
-        : L["DataRetentionExportInterval"].Value;
 
     private string ProfileValue(int value) =>
         L["DataRetentionProfileValue", value.ToString(CultureInfo.CurrentCulture)].Value;

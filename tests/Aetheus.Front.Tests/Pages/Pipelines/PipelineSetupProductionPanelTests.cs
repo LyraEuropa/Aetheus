@@ -89,7 +89,7 @@ public sealed class PipelineSetupProductionPanelTests : BunitContext
     }
 
     private static Task FinishAsync(IRenderedComponent<PipelineSetupWizard> cut) =>
-        cut.Find(".omni-wizard__actions button.omni-wizard__finish").ClickAsync(new MouseEventArgs());
+        cut.Find(".lyra-wizard__actions button.lyra-wizard__finish").ClickAsync(new MouseEventArgs());
 
     private IEnumerable<(string Url, string? Body)> Posts() => _handler.RequestDetails
         .Where(request => request.Method == HttpMethod.Post.Method)
@@ -241,8 +241,8 @@ public sealed class PipelineSetupProductionPanelTests : BunitContext
         var cut = await OpenSummaryAsync(ReadableAnalysis("vps"));
 
         cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("#setup-production-value-SMTP_CREDENTIAL")));
-        Assert.Contains("omni-password__input--masked", cut.Find("#setup-production-value-SMTP_CREDENTIAL").ClassList);
-        Assert.DoesNotContain("omni-password__input--masked", cut.Find("#setup-production-value-SMTP_HOST").ClassList);
+        Assert.Contains("lyra-password__input--masked", cut.Find("#setup-production-value-SMTP_CREDENTIAL").ClassList);
+        Assert.DoesNotContain("lyra-password__input--masked", cut.Find("#setup-production-value-SMTP_HOST").ClassList);
     }
 
     [Fact]
@@ -352,8 +352,8 @@ public sealed class PipelineSetupProductionPanelTests : BunitContext
         // unticked (the run asks for the server) is PipelineSetupDeployServerRequiredTests.
         var cut = await OpenSummaryAsync(ReadableAnalysis("vps-a", "vps-b"));
 
-        Assert.Null(cut.FindComponents<OmniDropDown<string>>().Single(item => item.Instance.Id == "setup-production-server").Instance.Value);
-        Assert.True(cut.Find(".omni-wizard__actions button.omni-wizard__finish").HasAttribute("disabled"));
+        Assert.Null(cut.FindComponents<LyraDropDown<string>>().Single(item => item.Instance.Id == "setup-production-server").Instance.Value);
+        Assert.True(cut.Find(".lyra-wizard__actions button.lyra-wizard__finish").HasAttribute("disabled"));
         Assert.Empty(Created());
     }
 
@@ -435,7 +435,7 @@ public sealed class PipelineSetupProductionPanelTests : BunitContext
             DeclaresApi = true,
             ConfigRepository = new ProjectConfigRepositoryDto { Id = 9, Name = "Atlas configuration", Slug = "atlas-config" }
         });
-        var servers = cut.FindComponents<OmniDropDown<string>>().Single(item => item.Instance.Id == "setup-production-server");
+        var servers = cut.FindComponents<LyraDropDown<string>>().Single(item => item.Instance.Id == "setup-production-server");
         await cut.InvokeAsync(() => servers.Instance.ValueChanged.InvokeAsync("vps-b"));
 
         await FinishAsync(cut);
@@ -476,7 +476,7 @@ public sealed class PipelineSetupProductionPanelTests : BunitContext
 
         cut.WaitForAssertion(() => Assert.Equal(7, Created().Length));
         Assert.Contains(Services.Toasts(), toast =>
-            toast.Severity == OmniSeverity.Warning && toast.Summary == "ProductionNotPrepared");
+            toast.Severity == LyraSeverity.Warning && toast.Summary == "ProductionNotPrepared");
     }
 
     /// <summary>Recette R-80: the analysis of the repository takes a moment; a creation asked meanwhile used to find

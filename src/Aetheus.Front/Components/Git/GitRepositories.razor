@@ -4,8 +4,8 @@
 
 <PageTitle>@L["GitRepositories"] - Aetheus</PageTitle>
 
-<OmniPageHeader Title="@L["GitRepositories"]" Subtitle="@Breadcrumb.Subtitle()">
-    <Icon><OmniIcon Name="@MaterialIconMap.Resolve("commit")" /></Icon>
+<LyraPageHeader Title="@L["GitRepositories"]" Subtitle="@Breadcrumb.Subtitle()">
+    <Icon><LyraIcon Name="@MaterialIconMap.Resolve("commit")" /></Icon>
     <Badges>
         <HelpLink PageKey="git-repositories" />
     </Badges>
@@ -18,26 +18,26 @@
         }
         else
         {
-            <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@OnCreateClicked" Disabled="@(!_projectFilter.HasValue || !_canWrite)" title="@(!_canWrite ? L["InsufficientPermissions"] : "")" Label="@L["Create"]"><Icon><OmniIcon Name="OmniIconName.Add" /></Icon><ChildContent><span>@L["Create"]</span></ChildContent></OmniButton>
+            <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@OnCreateClicked" Disabled="@(!_projectFilter.HasValue || !_canWrite)" title="@(!_canWrite ? L["InsufficientPermissions"] : "")" Label="@L["Create"]"><Icon><LyraIcon Name="LyraIconName.Add" /></Icon><ChildContent><span>@L["Create"]</span></ChildContent></LyraButton>
         }
     </ActionsContent>
-</OmniPageHeader>
+</LyraPageHeader>
 
 @* Inside a project the project is known and the grid's header filters search, so neither the
    project picker nor the search box show there. *@
 @if (!ProjectId.HasValue)
 {
 <div class="pipeline-list-toolbar">
-    <OmniRow Gap="OmniSpacing.Small" Align="OmniAlignment.Center">
-        <OmniTextBox aria-label="@L["Search"]" Placeholder="@L["Search"]" @bind-Value="_search" @bind-Value:after="ResetAndReloadAsync"
+    <LyraRow Gap="LyraSpacing.Small" Align="LyraAlignment.Center">
+        <LyraTextBox aria-label="@L["Search"]" Placeholder="@L["Search"]" @bind-Value="_search" @bind-Value:after="ResetAndReloadAsync"
             Class="pipeline-list-search" />
-        <OmniDropDown aria-label="@L["SelectProject"]" TValue="int?" Options="@(_projects.ToOptions(item => (int?)item.Id, item => item.Name))"
+        <LyraDropDown aria-label="@L["SelectProject"]" TValue="int?" Options="@(_projects.ToOptions(item => (int?)item.Id, item => item.Name))"
             Placeholder="@L["SelectProject"]" AllowEmpty="true" @bind-Value="_projectFilter" @bind-Value:after="@(() => OnProjectFilterChanged(new object()))" />
         @if (_projectFilter.HasValue)
         {
-            <OmniButton Variant="OmniButtonVariant.Secondary" OnClick="@ClearFilters"><Icon><OmniIcon Name="OmniIconName.Close" /></Icon><ChildContent><span>@L["ClearFilters"]</span></ChildContent></OmniButton>
+            <LyraButton Variant="LyraButtonVariant.Secondary" OnClick="@ClearFilters"><Icon><LyraIcon Name="LyraIconName.Close" /></Icon><ChildContent><span>@L["ClearFilters"]</span></ChildContent></LyraButton>
         }
-    </OmniRow>
+    </LyraRow>
 </div>
 }
 
@@ -46,8 +46,8 @@
 {
     <UrlSyncedTabs Slugs="@RepositoryTabSlugs" @bind-SelectedIndex="_repositoryTab" class="git-repository-tabs">
         <Tabs>
-            <OmniTabsItem Key="internal" Title="@L["InternalRepositories"]"><Icon><OmniIcon Name="@MaterialIconMap.Resolve("commit")" /></Icon></OmniTabsItem>
-            <OmniTabsItem Key="external" Title="@L["ExternalRepo"]"><Icon><OmniIcon Name="@MaterialIconMap.Resolve("open_in_new")" /></Icon></OmniTabsItem>
+            <LyraTabsItem Key="internal" Title="@L["InternalRepositories"]"><Icon><LyraIcon Name="@MaterialIconMap.Resolve("commit")" /></Icon></LyraTabsItem>
+            <LyraTabsItem Key="external" Title="@L["ExternalRepo"]"><Icon><LyraIcon Name="@MaterialIconMap.Resolve("open_in_new")" /></Icon></LyraTabsItem>
         </Tabs>
     </UrlSyncedTabs>
 }
@@ -65,51 +65,51 @@ else
 <AetheusDataGrid @ref="_grid" TItem="GitLightRepoDto" Data="@_repos"
     Count="@_totalCount" IsLoading="@_loading" LoadData="@OnLoadDataAsync" ExportRead="@ReadExportAsync" PageSize="20"
     Virtualize="@AetheusGrid.RemoteVirtualization"
-    VirtualData="@(() => new OmniDataGridResult<GitLightRepoDto>(_repos, _totalCount))"
+    VirtualData="@(() => new LyraDataGridResult<GitLightRepoDto>(_repos, _totalCount))"
     EmptyText="@L["NoRepositoriesFound"]" class="@GitGridClass" FullHeight="true"
     RowClick="@(r => Nav.NavigateTo($"git-repositories/{r.Id}?projectId={r.ProjectId}"))">
         <Columns>
-            <OmniDataGridColumn Class="omni-data-grid__cell--text" Frozen="true" TItem="GitLightRepoDto" Property="Name" Title="@L["Name"]" Filterable="true" >
+            <LyraDataGridColumn Class="lyra-data-grid__cell--text" Frozen="true" TItem="GitLightRepoDto" Property="Name" Title="@L["Name"]" Filterable="true" >
                 <Template Context="r">
-                    <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Small" Align="OmniAlignment.Center">
+                    <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.Small" Align="LyraAlignment.Center">
                         <a href="@($"git-repositories/{r.Id}?projectId={r.ProjectId}")" class="pipeline-name-link" @onclick:stopPropagation="true" @onkeydown:stopPropagation="true">@r.Name</a>
-                    </OmniStack>
+                    </LyraStack>
                 </Template>
-            </OmniDataGridColumn>
-            <OmniDataGridColumn Class="omni-data-grid__cell--text" TItem="GitLightRepoDto" Property="ProjectName" Title="@L["Project"]" Filterable="true" FilterType="OmniDataGridColumnFilterType.MultiSelect" FilterValues="@_projectNames" FilterSearchable="true" >
+            </LyraDataGridColumn>
+            <LyraDataGridColumn Class="lyra-data-grid__cell--text" TItem="GitLightRepoDto" Property="ProjectName" Title="@L["Project"]" Filterable="true" FilterType="LyraDataGridColumnFilterType.MultiSelect" FilterValues="@_projectNames" FilterSearchable="true" >
                 <Template Context="r">
                     <a href="@($"projects/{r.ProjectId}")" class="pipeline-name-link" @onclick:stopPropagation="true" @onkeydown:stopPropagation="true">@r.ProjectName</a>
                 </Template>
-            </OmniDataGridColumn>
-            <OmniDataGridColumn TItem="GitLightRepoDto" Property="Description" Truncate="true" Title="@L["Description"]" Width="auto" Filterable="true" />
-            <OmniDataGridColumn TItem="GitLightRepoDto" Property="DefaultBranch" Title="@L["DefaultBranch"]" Width="130px" Filterable="true" FilterType="OmniDataGridColumnFilterType.MultiSelect" FilterValues="@_filterValues.DefaultBranches" FilterSearchable="true" >
+            </LyraDataGridColumn>
+            <LyraDataGridColumn TItem="GitLightRepoDto" Property="Description" Truncate="true" Title="@L["Description"]" Width="auto" Filterable="true" />
+            <LyraDataGridColumn TItem="GitLightRepoDto" Property="DefaultBranch" Title="@L["DefaultBranch"]" Width="130px" Filterable="true" FilterType="LyraDataGridColumnFilterType.MultiSelect" FilterValues="@_filterValues.DefaultBranches" FilterSearchable="true" >
                 <Template Context="r">
-                    <OmniBadge Icon="@(BadgeIcon.Of(OmniIconName.GitFork))" Fill="OmniFill.Solid" Tone="OmniTone.Accent">@r.DefaultBranch</OmniBadge>
+                    <LyraBadge Icon="@(BadgeIcon.Of(LyraIconName.GitFork))" Fill="LyraFill.Solid" Tone="LyraTone.Accent">@r.DefaultBranch</LyraBadge>
                 </Template>
-            </OmniDataGridColumn>
-            <OmniDataGridColumn TItem="GitLightRepoDto" Key="IsEmpty" ExportValue="@StatusExport" Title="@L["Status"]" Width="100px" Sortable="false" Filterable="true" FilterType="OmniDataGridColumnFilterType.Select" FilterValues="@GridFilterText.Booleans" FormatFilterValue="@EmptyText" >
+            </LyraDataGridColumn>
+            <LyraDataGridColumn TItem="GitLightRepoDto" Key="IsEmpty" ExportValue="@StatusExport" Title="@L["Status"]" Width="100px" Sortable="false" Filterable="true" FilterType="LyraDataGridColumnFilterType.Select" FilterValues="@GridFilterText.Booleans" FormatFilterValue="@EmptyText" >
                 <Template Context="r">
                     @if (r.IsEmpty)
                     {
-                        <OmniBadge Icon="@(BadgeIcon.For(OmniTone.Warning))" Fill="OmniFill.Solid" Tone="OmniTone.Warning">@L["Empty"]</OmniBadge>
+                        <LyraBadge Icon="@(BadgeIcon.For(LyraTone.Warning))" Fill="LyraFill.Solid" Tone="LyraTone.Warning">@L["Empty"]</LyraBadge>
                     }
                     else
                     {
-                        <OmniBadge Icon="@(BadgeIcon.ForState(OmniTone.Success))" Fill="OmniFill.Solid" Tone="OmniTone.Success">@L["Active"]</OmniBadge>
+                        <LyraBadge Icon="@(BadgeIcon.ForState(LyraTone.Success))" Fill="LyraFill.Solid" Tone="LyraTone.Success">@L["Active"]</LyraBadge>
                     }
                 </Template>
-            </OmniDataGridColumn>
-            <OmniDataGridColumn TItem="GitLightRepoDto" Property="CreatedAt" Title="@L["Created"]" FormatString="{0:g}" Width="160px" Filterable="true" />
-            <OmniDataGridColumn TItem="GitLightRepoDto" Property="LastPushAt" Title="@L["LastPush"]" FormatString="{0:g}" Width="160px" Filterable="true" FilterType="OmniDataGridColumnFilterType.DateRange" FilterIncludesTime="true" />
-            <OmniDataGridColumn TItem="GitLightRepoDto" Title="@L["Actions"]" Sortable="false" TextAlign="OmniAlignment.End" Filterable="false" >
+            </LyraDataGridColumn>
+            <LyraDataGridColumn TItem="GitLightRepoDto" Property="CreatedAt" Title="@L["Created"]" FormatString="{0:g}" Width="160px" Filterable="true" />
+            <LyraDataGridColumn TItem="GitLightRepoDto" Property="LastPushAt" Title="@L["LastPush"]" FormatString="{0:g}" Width="160px" Filterable="true" FilterType="LyraDataGridColumnFilterType.DateRange" FilterIncludesTime="true" />
+            <LyraDataGridColumn TItem="GitLightRepoDto" Title="@L["Actions"]" Sortable="false" TextAlign="LyraAlignment.End" Filterable="false" >
                 <Template Context="r">
                     <span @onclick:stopPropagation="true" @onkeydown:stopPropagation="true">
                         @* Open is the row's primary action. *@
-                        <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@(() => Nav.NavigateTo($"git-repositories/{r.Id}?projectId={r.ProjectId}"))" title="@L["View"]" Label="@L["View"]"><Icon><OmniIcon Name="OmniIconName.Eye" /></Icon></OmniButton>
-                        <OmniButton Variant="OmniButtonVariant.Danger" OnClick="@(() => DeleteRepo(r))" Disabled="@(!_canWrite)" title="@L["Delete"]" Label="@L["Delete"]"><Icon><OmniIcon Name="OmniIconName.Delete" /></Icon></OmniButton>
+                        <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@(() => Nav.NavigateTo($"git-repositories/{r.Id}?projectId={r.ProjectId}"))" title="@L["View"]" Label="@L["View"]"><Icon><LyraIcon Name="LyraIconName.Eye" /></Icon></LyraButton>
+                        <LyraButton Variant="LyraButtonVariant.Danger" OnClick="@(() => DeleteRepo(r))" Disabled="@(!_canWrite)" title="@L["Delete"]" Label="@L["Delete"]"><Icon><LyraIcon Name="LyraIconName.Delete" /></Icon></LyraButton>
                     </span>
                 </Template>
-            </OmniDataGridColumn>
+            </LyraDataGridColumn>
         </Columns>
 </AetheusDataGrid>
 
@@ -121,11 +121,11 @@ else
             @* A project built from an external repository says so and links to it. *@
             @if (ExternalRepositoryUrl is { } externalUrl)
             {
-                <OmniLink Href="@externalUrl" NewTab="true" Class="git-external-repository-link">@externalUrl</OmniLink>
+                <LyraLink Href="@externalUrl" NewTab="true" Class="git-external-repository-link">@externalUrl</LyraLink>
             }
             else if (_projectFilter.HasValue && _canWrite)
             {
-                <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@OnCreateClicked"><Icon><OmniIcon Name="OmniIconName.Add" /></Icon><ChildContent><span>@L["Create"]</span></ChildContent></OmniButton>
+                <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@OnCreateClicked"><Icon><LyraIcon Name="LyraIconName.Add" /></Icon><ChildContent><span>@L["Create"]</span></ChildContent></LyraButton>
             }
         </ActionContent>
     </EmptyState>

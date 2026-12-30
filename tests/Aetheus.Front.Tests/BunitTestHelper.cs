@@ -6,6 +6,7 @@ using Aetheus.Front.Layout;
 using Aetheus.Front.Tests.TestDoubles;
 using Aetheus.Shared.Components.DependencyUpdates;
 using Bunit;
+using LyraEuropa.Blazor.Components;
 using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -13,12 +14,17 @@ using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Time.Testing;
 using Microsoft.JSInterop;
 using NSubstitute;
-using OmniEurope.Blazor.Components;
 
 namespace Aetheus.Front.Tests;
 
 internal static class BunitTestHelper
 {
+    /// <summary>Picks project 1 as the owner of the resource a form creates (ORG25-2: an owner is required).</summary>
+    public static Task ChooseOwningProjectAsync<TPage>(this IRenderedComponent<TPage> cut, string fieldId = "owner-project")
+        where TPage : class, Microsoft.AspNetCore.Components.IComponent =>
+        cut.InvokeAsync(() => cut.FindComponents<LyraDropDown<int?>>().Single(drop => drop.Instance.Id == fieldId)
+            .Instance.ValueChanged.InvokeAsync(1));
+
     private static readonly JsonSerializerOptions JsonOpts = new(JsonSerializerDefaults.Web);
 
     /// <summary>
@@ -30,7 +36,7 @@ internal static class BunitTestHelper
     internal static readonly TimeSpan AsyncRenderWait = HangGuard.Limit;
 
     /// <summary>
-    /// The front is a standalone WebAssembly app, always interactive. OE 1.6.0's forms read RendererInfo on an
+    /// The front is a standalone WebAssembly app, always interactive. LE 1.6.0's forms read RendererInfo on an
     /// invalid submit (they focus the first invalid field only when a script can run), which bUnit refuses
     /// until it is set. Setting it builds the renderer, which closes the service collection: call it once the
     /// component is rendered, never from <see cref="RegisterServices"/>.
@@ -114,8 +120,10 @@ internal static class BunitTestHelper
         handler.SetJsonResponse(HttpMethod.Get, "/failure-mail", new PipelineFailureMailPreferenceDto { IsEnabled = true, DefaultEnabled = true });
         handler.SetJsonResponse("api/users/me/preferences", new List<UserPreferenceDto>());
         handler.SetResponse(HttpMethod.Get, "health/live", HttpStatusCode.ServiceUnavailable);
-        // The deployed front is the one the test runs unless a test says otherwise.
-        handler.SetRawResponse("appsettings.json", "{\"App\":{\"Version\":\"test-version\"}}");
+        // The deployed front is the one the test runs ("dev", the layout default) unless a test says otherwise: the layout's check on show then finds no new version.
+        handler.SetRawResponse("appsettings.json", "{\"App\":{\"Version\":\"dev\"}}");
+        // The static host serves no audience configuration here (the menu link stays hidden), as before the factory gave real clients.
+        handler.SetResponse(HttpMethod.Get, "aetheus-analytics/v1/configuration", HttpStatusCode.NotFound);
         var http = new HttpClient(handler) { BaseAddress = new Uri("http://test/") };
         var apiClient = new ApiClient(http);
 
@@ -123,13 +131,13 @@ internal static class BunitTestHelper
         ctx.Services.AddSingleton<PageLoadActivity>();
         // The overlay service counts toast lifetimes on a clock that stands still, so a toast a
         // test raised is still there when the test reads it however slow the run; NotifyHelperTests
-        // moves a clock of its own to prove the durations. Registered before AddOmniEuropeBlazor,
+        // moves a clock of its own to prove the durations. Registered before AddLyraEuropaBlazor,
         // whose TryAdd then keeps it.
-        ctx.Services.AddScoped(_ => new OmniOverlayService(new FakeTimeProvider()));
-        ctx.Services.AddOmniEuropeBlazor();
+        ctx.Services.AddScoped(_ => new LyraOverlayService(new FakeTimeProvider()));
+        ctx.Services.AddLyraEuropaBlazor();
         ctx.Services.AddAetheusGridPresets();
         ctx.Services.AddScoped<AppDialogs>();
-        ctx.Services.AddScoped<OmniDialogService>();
+        ctx.Services.AddScoped<LyraDialogService>();
 
         var authJs = Substitute.For<IJSRuntime>();
         var testToken = authenticated ? CreateTestToken(isAdmin) : null;
@@ -168,12 +176,13 @@ internal static class BunitTestHelper
                 sp.GetRequiredService<IConfiguration>(),
                 sp.GetRequiredService<AuthStateProvider>()));
         ctx.Services.AddScoped<BreadcrumbService>();
-        ctx.Services.AddScoped<IOmniBreadcrumbResolver, AetheusBreadcrumbResolver>();
+        ctx.Services.AddScoped<ILyraBreadcrumbResolver, AetheusBreadcrumbResolver>();
         // R1-66: the user preferences live in memory; a test reads back what a component wrote.
         var preferences = new InMemoryUserPreferences();
         ctx.Services.AddSingleton(preferences);
         ctx.Services.AddSingleton<IUserPreferences>(preferences);
         ctx.Services.AddSingleton<PreferenceScope>();
+        ctx.Services.AddSingleton<RunsGridVisitSorts>();
         ctx.Services.AddScoped<LegacyPreferenceMigration>();
         ctx.Services.AddScoped<UserPreferenceSession>();
         ctx.Services.AddScoped<LegacyAppearanceMigration>();
@@ -193,8 +202,12 @@ internal static class BunitTestHelper
             sp.GetRequiredService<HubConnectionFactory>(),
             sp.GetRequiredService<Microsoft.AspNetCore.Components.NavigationManager>(),
             Microsoft.Extensions.Logging.Abstractions.NullLogger<Aetheus.Front.Components.Shared.ServerDetailLoader>.Instance));
-        ctx.Services.AddSingleton(new ActiveOrganizationService(apiClient, preferences, authProvider));
-        ctx.Services.AddSingleton(new AdministrationScopeService(apiClient, authProvider));
+        var organizationChoice = new OrganizationChoice();
+        ctx.Services.AddSingleton(organizationChoice);
+        var activeOrganization = new ActiveOrganizationService(apiClient, preferences, authProvider, choice: organizationChoice);
+        ctx.Services.AddSingleton(activeOrganization);
+        ctx.Services.AddSingleton(new AdministrationScopeService(apiClient, authProvider, activeOrganization));
+        ctx.Services.AddScoped<UnsavedChangesGate>();
         ctx.Services.AddScoped<NotifyHelper>();
         ctx.Services.AddScoped<GridExportContext>();
         ctx.Services.AddScoped<ClipboardService>();
@@ -209,13 +222,14 @@ internal static class BunitTestHelper
         ctx.Services.AddSingleton(new Aetheus.Front.Components.VulnerabilityWatch.VulnerabilityDumpUploader(http));
 
         var httpFactoryMock = Substitute.For<IHttpClientFactory>();
-        httpFactoryMock.CreateClient(Arg.Any<string>()).Returns(new HttpClient { BaseAddress = new Uri("http://test/") });
+        // A fresh client per call, as the real factory gives: the version check of the layout disposes the one it takes.
+        httpFactoryMock.CreateClient(Arg.Any<string>()).Returns(_ => new HttpClient(handler, disposeHandler: false) { BaseAddress = new Uri("http://test/") });
         ctx.Services.AddSingleton(httpFactoryMock);
         // The deployed front version is read through the test handler (a test that sets
         // "appsettings.json" there decides it); the handler is shared, so the client must not
         // dispose it.
         ctx.Services.AddSingleton(new Aetheus.Front.Components.Shared.ApplicationVersionState(
-            () => new HttpClient(handler, disposeHandler: false), new Uri("http://test/"), "test-version", Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance));
+            () => new HttpClient(handler, disposeHandler: false), new Uri("http://test/"), "dev", Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance));
 
         var permissionService = new PermissionService();
         if (authenticated)
@@ -283,9 +297,9 @@ internal static class BunitTestHelper
     }
 
     public static void UseImmediateDialogs(BunitContext ctx) =>
-        ctx.Services.AddScoped<OmniDialogService>(services => new ImmediateDialogService(
+        ctx.Services.AddScoped<LyraDialogService>(services => new ImmediateDialogService(
             services.GetRequiredService<AppDialogs>(),
-            services.GetRequiredService<OmniOverlayService>()));
+            services.GetRequiredService<LyraOverlayService>()));
 
     public static StringContent Json<T>(T obj) =>
         new(JsonSerializer.Serialize(obj, JsonOpts), System.Text.Encoding.UTF8, "application/json");
@@ -424,6 +438,13 @@ internal static class BunitTestHelper
                 organizations.Length > 0
                     ? organizations
                     : [new OrganizationDto(4, "Aetheus", "aetheus", string.Empty, 1, 0, DateTime.UnixEpoch, DateTime.UnixEpoch)]);
+
+        /// <summary>The pipelines <c>GET api/pipelines</c> lists, for a project (first page of 200) and without a project.</summary>
+        public void SetProjectPipelines(int projectId, params PipelineDto[] pipelines)
+        {
+            SetPaginatedJsonResponse("api/pipelines", pipelines);
+            SetPaginatedJsonResponse(HttpMethod.Get, $"api/pipelines?page=1&pageSize=200&projectId={projectId}", pipelines);
+        }
 
         public void SetPaginatedJsonResponse<T>(string urlContains, IEnumerable<T> data)
         {

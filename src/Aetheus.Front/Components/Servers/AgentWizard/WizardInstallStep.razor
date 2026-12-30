@@ -1,7 +1,7 @@
 @* SPDX-License-Identifier: EUPL-1.2 *@
 @inherits AgentInstallOptionsComponentBase
 @* Install step: instructions + download button + one-shot installer link. *@
-<OmniStack Orientation="OmniOrientation.Vertical" Gap="OmniSpacing.Large">
+<LyraStack Orientation="LyraOrientation.Vertical" Gap="LyraSpacing.Large">
     <p>@L["WizardInstallDescription"]</p>
     <WizardInstallInstructions Platform="@Platform" ServerBaseUrl="@ServerBaseUrl" SiteVersion="@SiteVersion" Token="@InstallerToken"
                                IncludePipelineRunner="@IncludePipelineRunner" IncludeServerManagement="@IncludeServerManagement"
@@ -9,21 +9,22 @@
                                IncludePatchManagement="@IncludePatchManagement"
                                IncludeFirewallManagement="@IncludeFirewallManagement"
                                IncludeHostReboot="@IncludeHostReboot"
+                               IncludeHostSystemUpdate="@IncludeHostSystemUpdate"
                                IncludeDocker="@IncludeDocker" DevModeInsecureTls="@DevModeInsecureTls" />
     @* STD-BTN detection 11: Download visible, the other actions in the menu. *@
-    <OmniRow Gap="OmniSpacing.Small">
-        <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@OpenDownloadAsync"><Icon><OmniIcon Name="OmniIconName.Download" /></Icon><ChildContent><span>@DownloadLabel</span></ChildContent></OmniButton>
+    <LyraRow Gap="LyraSpacing.Small">
+        <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@OpenDownloadAsync"><Icon><LyraIcon Name="LyraIconName.Download" /></Icon><ChildContent><span>@DownloadLabel</span></ChildContent></LyraButton>
         @if (!string.IsNullOrWhiteSpace(InstallerToken))
         {
-            <OmniOverflowMenu Label="@L["MoreActions"]">
-                <OmniMenuItem OnClick="@CopyInstallerLinkAsync"><Icon><OmniIcon Name="@MaterialIconMap.Resolve((_linkCopied ? "check" : "link"))" /></Icon><ChildContent>@(_linkCopied ? L["WizardInstallerLinkCopied"] : L["WizardCopyInstallerLink"])</ChildContent></OmniMenuItem>
-            </OmniOverflowMenu>
+            <LyraOverflowMenu Label="@L["MoreActions"]">
+                <LyraMenuItem OnClick="@CopyInstallerLinkAsync"><Icon><LyraIcon Name="@MaterialIconMap.Resolve((_linkCopied ? "check" : "link"))" /></Icon><ChildContent>@(_linkCopied ? L["WizardInstallerLinkCopied"] : L["WizardCopyInstallerLink"])</ChildContent></LyraMenuItem>
+            </LyraOverflowMenu>
         }
-    </OmniRow>
+    </LyraRow>
     @if (!string.IsNullOrWhiteSpace(InstallerToken))
     {
-        <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="omni-u-text-muted">
+        <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted" Class="lyra-u-text-muted">
             @L["WizardInstallerLinkHint"]
-        </OmniText>
+        </LyraText>
     }
-</OmniStack>
+</LyraStack>

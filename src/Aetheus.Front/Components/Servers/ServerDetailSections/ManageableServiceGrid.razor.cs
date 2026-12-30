@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: EUPL-1.2
-using OmniEurope.Blazor.Components;
+using LyraEuropa.Blazor.Components;
 
 namespace Aetheus.Front.Components.Servers.ServerDetailSections;
 
@@ -26,7 +26,7 @@ public partial class ManageableServiceGrid
     /// service legitimately sits at rest with <c>scheduled</c> (paired .timer is active) or
     /// <c>idle</c> (cron-driven oneshot) - these are healthy states and must NOT show as Danger.
     /// </summary>
-    internal static OmniTone GetStatusBadgeStyle(string status, bool isRunning) =>
+    internal static LyraTone GetStatusBadgeStyle(string status, bool isRunning) =>
         ServiceStatusPresentation.Tone(status, isRunning);
 
     /// <summary>The status in the reader's language; a word the page does not know is shown as the
@@ -39,7 +39,7 @@ public partial class ManageableServiceGrid
 
     [Parameter, EditorRequired] public IEnumerable<ServiceInfoDto> Services { get; set; } = [];
 
-    /// <summary>The grid's id, distinct per use on one page: OE keeps each grid's state per user under the route and
+    /// <summary>The grid's id, distinct per use on one page: LE keeps each grid's state per user under the route and
     /// this id (O-12), and the four service grids of a server share their columns.</summary>
     [Parameter, EditorRequired] public string GridId { get; set; } = "";
 
@@ -86,7 +86,7 @@ public partial class ManageableServiceGrid
     /// <summary>On the grid of installed services with a module, the row opens it.</summary>
     private bool OpensModuleOnRowClick => Installed && ShowModuleLink;
 
-    private Task OnRowClickedAsync(OmniDataGridRowMouseEventArgs<ServiceInfoDto> args) =>
+    private Task OnRowClickedAsync(LyraDataGridRowMouseEventArgs<ServiceInfoDto> args) =>
         OpensModuleOnRowClick ? OnOpenModule.InvokeAsync(args.Item.Name) : Task.CompletedTask;
 
     [Parameter] public EventCallback<string> OnStart { get; set; }
@@ -110,7 +110,7 @@ public partial class ManageableServiceGrid
     private Func<string, string> TypeText => _typeText ??= GridFilterText.ForEnum<ServiceType>(L);
 
     // Each heartbeat brings a new service list; services that were not there read bold.
-    private OmniDataGrid<ServiceInfoDto>? _grid;
+    private LyraDataGrid<ServiceInfoDto>? _grid;
     private readonly LiveGridRows _liveRows = new();
 
     protected override Task OnParametersSetAsync() => _liveRows.ObserveAsync(_grid, Services, ServerId);
@@ -167,10 +167,10 @@ public partial class ManageableServiceGrid
         return IsAptInstallable(serviceName) ? L["Install"] : L["ServiceNotAptInstallable"];
     }
 
-    private static void OnRowRenderInternal(OmniDataGridRowRenderArgs<ServiceInfoDto> args)
+    private static void OnRowRenderInternal(LyraDataGridRowRenderArgs<ServiceInfoDto> args)
     {
         if (!args.Item.IsInstalled)
-            args.Class = "omni-u-text-muted";
+            args.Class = "lyra-u-text-muted";
     }
 
     private async Task FireBulkAsync(string kind)

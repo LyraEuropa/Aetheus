@@ -253,7 +253,7 @@ public class EnvironmentEditTests : BunitContext
         var cut = Render<EnvironmentEdit>();
         cut.WaitForAssertion(() => Assert.Contains("StartFromExistingEnvironment", cut.Markup));
 
-        var nullableDropdowns = cut.FindComponents<OmniDropDown<int?>>();
+        var nullableDropdowns = cut.FindComponents<LyraDropDown<int?>>();
         var sourceDropdown = nullableDropdowns.Single(dropdown =>
             dropdown.Instance.Placeholder == "CreateEnvironmentFromScratch");
         var sourceOptions = sourceDropdown.Instance.Options;
@@ -266,10 +266,10 @@ public class EnvironmentEditTests : BunitContext
         Assert.Equal("Reference staging", cut.Find("input#Name").GetAttribute("value"));
         // The source's description is not carried over to the new environment.
         Assert.True(string.IsNullOrEmpty(cut.Find("textarea#Description").GetAttribute("value")));
-        var projectDropdown = cut.FindComponents<OmniDropDown<int?>>()
-            .Single(dropdown => dropdown.Instance.Placeholder == "NoProject");
+        var projectDropdown = cut.FindComponents<LyraDropDown<int?>>()
+            .Single(dropdown => dropdown.Instance.Placeholder == "SelectProject");
         Assert.Equal(3, projectDropdown.Instance.Value);
-        var serversDropdown = Assert.Single(cut.FindComponents<OmniMultiSelect<int>>());
+        var serversDropdown = Assert.Single(cut.FindComponents<LyraMultiSelect<int>>());
         Assert.Equal([5], serversDropdown.Instance.Value);
 
         cut.Find("button[type='submit']").Click();

@@ -163,7 +163,7 @@ public sealed class AdminHubStartDoesNotHoldThePageTests : BunitContext
 
         var cut = Render<SystemLogsProbe>();
 
-        cut.WaitForAssertion(() => Assert.Single(cut.FindAll(".omni-tabs.system-logs-tabs")), Limit);
+        cut.WaitForAssertion(() => Assert.Single(cut.FindAll(".lyra-tabs.system-logs-tabs")), Limit);
         await AssertInitializationEndsAsync(cut);
         AssertHubWasAskedFor();
     }

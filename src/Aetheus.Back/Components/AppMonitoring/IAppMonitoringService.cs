@@ -11,6 +11,10 @@ public interface IAppMonitoringService
     Task<MonitoredAppDto?> GetAppAsync(int id, CancellationToken ct = default);
     Task<int?> GetAppProjectIdAsync(int id, CancellationToken ct = default);
     Task<MonitoredAppDto> CreateAppAsync(int projectId, CreateMonitoredAppRequest request, CancellationToken ct = default);
+
+    /// <summary>Renames, with its project, every supervised application that carries the project's former name, and audits each.
+    /// Runs in the caller's transaction; the caller broadcasts the project's change once it is committed.</summary>
+    Task FollowProjectRenameAsync(int projectId, string previousName, string newName, CancellationToken ct = default);
     /// <summary>R-47: configures the telemetry of a project for the pipeline wizard, through the monitored application the
     /// deployment already reads (the one the project has, else one named after the project). Idempotent. Null when the
     /// project does not exist.</summary>

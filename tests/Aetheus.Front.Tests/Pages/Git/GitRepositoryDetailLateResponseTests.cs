@@ -73,7 +73,7 @@ public class GitRepositoryDetailLateResponseTests : BunitContext
         cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll(".blame-view")));
 
         // Another branch, then another file: the annotations of README.md on main must not follow.
-        var branchPicker = cut.FindComponents<OmniDropDown<string>>()
+        var branchPicker = cut.FindComponents<LyraDropDown<string>>()
             .Single(dropdown => dropdown.Instance.Options.Any(option => option.Text == "develop"));
         await cut.InvokeAsync(() => branchPicker.Instance.ValueChanged.InvokeAsync("develop"));
         _handler.SetJsonResponse("api/git/repos/1/blob", new GitLightBlobDto
@@ -83,8 +83,8 @@ public class GitRepositoryDetailLateResponseTests : BunitContext
             Size = 14,
             IsBinary = false
         });
-        cut.WaitForAssertion(() => Assert.Contains(cut.FindAll("a.omni-link"), link => link.TextContent == "Other.cs"));
-        cut.FindAll("a.omni-link").First(link => link.TextContent == "Other.cs").Click();
+        cut.WaitForAssertion(() => Assert.Contains(cut.FindAll("a.lyra-link"), link => link.TextContent == "Other.cs"));
+        cut.FindAll("a.lyra-link").First(link => link.TextContent == "Other.cs").Click();
 
         cut.WaitForAssertion(() => Assert.Contains("Other.cs", cut.Markup));
         Assert.Empty(cut.FindAll(".blame-view"));

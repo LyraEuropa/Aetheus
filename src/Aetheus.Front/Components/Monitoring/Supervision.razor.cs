@@ -7,7 +7,8 @@ namespace Aetheus.Front.Components.Monitoring;
 /// <summary> The Supervision page. It stays current without a manual reload: the <c>entities</c> hub
 /// pushes a Project change on every application status transition and when a project is created or
 /// edited (coalesced into one reload), and a periodic reload covers what no push announces (visitors
-/// of the last five minutes, the storage of each project) and a hub that is unavailable. </summary>
+/// of the last five minutes, the storage of each project) and a hub that is unavailable. The second tab,
+/// for administrators, is <see cref="ReclaimSpaceView"/>; its address is <c>?tab=space</c>. </summary>
 public partial class Supervision
 {
     [Inject] private ILogger<Supervision> Logger { get; set; } = default!;
@@ -15,6 +16,8 @@ public partial class Supervision
     internal static readonly TimeSpan FallbackRefreshInterval = TimeSpan.FromSeconds(30);
 
     private const int LiveReloadWindowMs = 1000;
+
+    private static readonly string[] TabSlugs = ["applications", "space"];
 
     [Inject] private AuthStateProvider Auth { get; set; } = default!;
 
@@ -26,14 +29,7 @@ public partial class Supervision
     private bool _storageLoading = true;
     private bool _storageFailed;
     private bool _disposed;
-
-    private static string Number(long value) => value.ToString("N0", System.Globalization.CultureInfo.CurrentCulture);
-
-    /// <summary>"3 up, 1 in alert": how the total of the first tile splits.</summary>
-    private string AppsDetail => _summary is null
-        ? string.Empty
-        : string.Format(System.Globalization.CultureInfo.CurrentCulture, L["SupervisionAppsDetail"],
-            _summary.UpCount, _summary.DownCount + _summary.DegradedCount);
+    private int _tab;
 
     protected override async Task OnInitializedAsync()
     {

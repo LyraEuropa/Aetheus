@@ -17,7 +17,6 @@ public class AuthService(
     JwtOptions jwtOptions,
     TokenHashKeys tokenHashKeys,
     IMemoryCache cache,
-    Aetheus.Back.Components.Organizations.IOrganizationService orgService,
     ITotpService totpService,
     TimeProvider timeProvider,
     IHttpContextAccessor httpContextAccessor,
@@ -27,12 +26,6 @@ public class AuthService(
 {
     private static readonly TimeSpan RefreshTokenLifetime = TimeSpan.FromDays(30); // F-012
     private static readonly TimeSpan RefreshTokenGrace = RefreshTokenRetention.RevokedRetention;
-    public async Task<bool> IsRegistrationTokenValidAsync(string token, CancellationToken ct = default)
-    {
-        if (string.IsNullOrWhiteSpace(token)) return false;
-        var regToken = await repo.FindValidRegistrationTokenAsync(tokenHashKeys.HashCandidates(TokenHashPurpose.RegistrationToken, token), ct).ConfigureAwait(false);
-        return regToken is not null;
-    }
 
     public async Task<LoginResponse?> LoginAsync(LoginRequest request, CancellationToken ct = default)
     {
@@ -245,9 +238,9 @@ public class AuthService(
         // generated secret, mirroring the ServerToken.TokenHash treatment. Plaintext is
         // returned once in the response and never persisted.
         var plaintext = GenerateSecureToken();
-        var orgId = request.OrganizationId
-            ?? await orgService.GetDefaultOrganizationIdAsync(ct).ConfigureAwait(false)
-            ?? throw new BadRequestException("No organization available; create an organization first.");
+        // The server enrolled with this token belongs to this organization. The controller resolved it (ORG25-2);
+        // no organization is ever picked here.
+        var orgId = request.OrganizationId ?? throw ResourceAuthorizationServiceExtensions.OrganizationRequired();
         var token = new RegistrationToken
         {
             Token = tokenHashKeys.Hash(TokenHashPurpose.RegistrationToken, plaintext),
@@ -271,9 +264,10 @@ public class AuthService(
         };
     }
 
-    public async Task<List<RegistrationTokenDto>> GetRegistrationTokensAsync(CancellationToken ct = default)
+    public async Task<List<RegistrationTokenDto>> GetRegistrationTokensAsync(
+        CancellationToken ct = default, IReadOnlyCollection<int>? organizationIds = null)
     {
-        var tokens = await repo.GetRegistrationTokensAsync(ct).ConfigureAwait(false);
+        var tokens = await repo.GetRegistrationTokensAsync(ct, organizationIds).ConfigureAwait(false);
         return tokens.Select(MapRegistrationToken).ToList();
     }
 
@@ -287,7 +281,7 @@ public class AuthService(
 
     // F-39: never echo the full plaintext registration token in admin reads; only the creator
     // received the secret once. Show a short prefix so admins can correlate logs.
-    private static RegistrationTokenDto MapRegistrationToken(RegistrationToken t) => new()
+    private RegistrationTokenDto MapRegistrationToken(RegistrationToken t) => new()
     {
         Id = t.Id,
         Token = TruncateToken(t.Token),
@@ -295,7 +289,8 @@ public class AuthService(
         UsedByServerId = t.UsedByServerId,
         OrganizationId = t.OrganizationId,
         CreatedAt = t.CreatedAt,
-        ExpiresAt = t.ExpiresAt
+        ExpiresAt = t.ExpiresAt,
+        IsExpired = t.ExpiresAt <= timeProvider.GetUtcNow().UtcDateTime
     };
 
     private static string TruncateToken(string token)

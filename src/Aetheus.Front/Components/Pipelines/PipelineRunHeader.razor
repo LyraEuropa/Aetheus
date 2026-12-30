@@ -4,28 +4,28 @@
 
 @* The header identifies the run and links to its pipeline; attention badges complement the
    detailed overview tiles. *@
-<OmniPageHeader Title="@($"#{Run.BuildNumber} {L["PipelineRun"]}")" ShowBack="@(!string.IsNullOrWhiteSpace(PipelineHref))"
+<LyraPageHeader Title="@($"#{Run.BuildNumber} {L["PipelineRun"]}")" ShowBack="@(!string.IsNullOrWhiteSpace(PipelineHref))"
                                  Class="pipeline-run-page-header" Subtitle="@Breadcrumb.Subtitle()">
-    <Icon><OmniIcon Name="@MaterialIconMap.Resolve("account_tree")" /></Icon>
+    <Icon><LyraIcon Name="@MaterialIconMap.Resolve("account_tree")" /></Icon>
     <Badges>
         @* Badges expose short reasons through tooltips and full details through the overview tab. *@
         @if (WaitingReasonCount > 0)
         {
-            <OmniBadge Fill="OmniFill.Solid" Tone="OmniTone.Accent"
-                         title="@L["RunWaitingTitle"]"><Icon><OmniIcon Name="OmniIconName.Hourglass" /></Icon><ChildContent>@L["RunWaitingTitle"]</ChildContent></OmniBadge>
+            <LyraBadge Fill="LyraFill.Solid" Tone="LyraTone.Accent"
+                         title="@L["RunWaitingTitle"]"><Icon><LyraIcon Name="LyraIconName.Hourglass" /></Icon><ChildContent>@L["RunWaitingTitle"]</ChildContent></LyraBadge>
         }
         @if (GateIncomplete)
         {
-            <OmniBadge Fill="OmniFill.Solid" Tone="OmniTone.Warning"
-                         title="@L["AnalysisGateIncompleteTitle"]"><Icon><OmniIcon Name="OmniIconName.Warning" /></Icon><ChildContent>@L["AnalysisGateIncompleteTitle"]</ChildContent></OmniBadge>
+            <LyraBadge Fill="LyraFill.Solid" Tone="LyraTone.Warning"
+                         title="@L["AnalysisGateIncompleteTitle"]"><Icon><LyraIcon Name="LyraIconName.Warning" /></Icon><ChildContent>@L["AnalysisGateIncompleteTitle"]</ChildContent></LyraBadge>
         }
         @if (BlockingWarningCount > 0)
         {
-            <NumberBadge Fill="OmniFill.Solid" Tone="OmniTone.Danger">@string.Format(L["BlockingWarningsCount"], BlockingWarningCount)</NumberBadge>
+            <NumberBadge Fill="LyraFill.Solid" Tone="LyraTone.Danger">@string.Format(L["BlockingWarningsCount"], BlockingWarningCount)</NumberBadge>
         }
         @if (InfoWarningCount > 0)
         {
-            <NumberBadge Fill="OmniFill.Solid" Tone="OmniTone.Warning">@string.Format(L["WarningsCount"], InfoWarningCount)</NumberBadge>
+            <NumberBadge Fill="LyraFill.Solid" Tone="LyraTone.Warning">@string.Format(L["WarningsCount"], InfoWarningCount)</NumberBadge>
         }
     </Badges>
     @* R-30, R-31, R-40: Rerun is pinned (never folded, on a row of its own on a phone, the menu
@@ -34,32 +34,32 @@
         @* R-22: after a missed confirmation, replaying the failed stage is the main action, in plain sight. *@
         @if (RetryFailedPinned)
         {
-            <OmniButton Variant="OmniButtonVariant.Primary" Class="@(Retrying ? "run-retry-failed btn-busy" : "run-retry-failed")" Busy="@Retrying" OnClick="RetryFailedRequested" Label="@L["RerunFailedSteps"]" title="@L["RerunFailedSteps"]"><Icon><OmniIcon Name="OmniIconName.Refresh" /></Icon><ChildContent><span>@L["RerunFailedSteps"]</span></ChildContent></OmniButton>
+            <LyraButton Variant="LyraButtonVariant.Primary" Class="@(Retrying ? "run-retry-failed btn-busy" : "run-retry-failed")" Busy="@Retrying" OnClick="RetryFailedRequested" Label="@L["RerunFailedSteps"]" title="@L["RerunFailedSteps"]"><Icon><LyraIcon Name="LyraIconName.Refresh" /></Icon><ChildContent><span>@L["RerunFailedSteps"]</span></ChildContent></LyraButton>
         }
         @if (CanRerun)
         {
-            <OmniButton Variant="@(RetryFailedPinned ? OmniButtonVariant.Secondary : OmniButtonVariant.Primary)" Class="@(Rerunning ? "btn-busy" : null)" Busy="@Rerunning" OnClick="@(() => RerunRequested.InvokeAsync(null))" Label="@L["Rerun"]" title="@L["Rerun"]"><Icon><OmniIcon Name="OmniIconName.Refresh" /></Icon><ChildContent><span>@L["Rerun"]</span></ChildContent></OmniButton>
+            <LyraButton Variant="@(RetryFailedPinned ? LyraButtonVariant.Secondary : LyraButtonVariant.Primary)" Class="@(Rerunning ? "btn-busy" : null)" Busy="@Rerunning" OnClick="@(() => RerunRequested.InvokeAsync(null))" Label="@L["Rerun"]" title="@L["Rerun"]"><Icon><LyraIcon Name="LyraIconName.Refresh" /></Icon><ChildContent><span>@L["Rerun"]</span></ChildContent></LyraButton>
         }
     </PinnedActionsContent>
     <MenuContent>
-        <OmniMenuItem OnClick="EditRequested"><Icon><OmniIcon Name="OmniIconName.Edit" /></Icon><ChildContent>@L["Edit"]</ChildContent></OmniMenuItem>
+        <LyraMenuItem OnClick="EditRequested"><Icon><LyraIcon Name="LyraIconName.Edit" /></Icon><ChildContent>@L["Edit"]</ChildContent></LyraMenuItem>
         @if (CanRerun)
         {
-            <OmniMenuItem OnClick="@(() => RerunRequested.InvokeAsync("sameCommit"))"><Icon><OmniIcon Name="OmniIconName.GitCommit" /></Icon><ChildContent>@L["RerunSameCommit"]</ChildContent></OmniMenuItem>
-            <OmniMenuItem OnClick="@(() => RerunRequested.InvokeAsync("branchHead"))"><Icon><OmniIcon Name="OmniIconName.GitFork" /></Icon><ChildContent>@L["RerunBranchHead"]</ChildContent></OmniMenuItem>
-            <OmniMenuItem OnClick="@(() => RerunRequested.InvokeAsync("resumeCheckpoints"))"><Icon><OmniIcon Name="OmniIconName.Play" /></Icon><ChildContent>@L["ResumeCheckpoints"]</ChildContent></OmniMenuItem>
+            <LyraMenuItem OnClick="@(() => RerunRequested.InvokeAsync("sameCommit"))"><Icon><LyraIcon Name="LyraIconName.GitCommit" /></Icon><ChildContent>@L["RerunSameCommit"]</ChildContent></LyraMenuItem>
+            <LyraMenuItem OnClick="@(() => RerunRequested.InvokeAsync("branchHead"))"><Icon><LyraIcon Name="LyraIconName.GitFork" /></Icon><ChildContent>@L["RerunBranchHead"]</ChildContent></LyraMenuItem>
+            <LyraMenuItem OnClick="@(() => RerunRequested.InvokeAsync("resumeCheckpoints"))"><Icon><LyraIcon Name="LyraIconName.Play" /></Icon><ChildContent>@L["ResumeCheckpoints"]</ChildContent></LyraMenuItem>
         }
         @if (Run.ResolvedVariables.Count > 0)
         {
-            <OmniMenuItem OnClick="VariablesRequested"><Icon><OmniIcon Name="OmniIconName.BracketsCurly" /></Icon><ChildContent>@L["ResolvedVariables"]</ChildContent></OmniMenuItem>
+            <LyraMenuItem OnClick="VariablesRequested"><Icon><LyraIcon Name="LyraIconName.BracketsCurly" /></Icon><ChildContent>@L["ResolvedVariables"]</ChildContent></LyraMenuItem>
         }
         @if (RunInProgress)
         {
-            <OmniMenuItem OnClick="CancelRequested"><Icon><OmniIcon Name="OmniIconName.Prohibit" /></Icon><ChildContent>@L["CancelRun"]</ChildContent></OmniMenuItem>
+            <LyraMenuItem OnClick="CancelRequested"><Icon><LyraIcon Name="LyraIconName.Prohibit" /></Icon><ChildContent>@L["CancelRun"]</ChildContent></LyraMenuItem>
         }
         @if (CanRerun && HasFailedSteps && !RetryFailedPinned)
         {
-            <OmniMenuItem OnClick="RetryFailedRequested"><Icon><OmniIcon Name="OmniIconName.Refresh" /></Icon><ChildContent>@L["RerunFailedSteps"]</ChildContent></OmniMenuItem>
+            <LyraMenuItem OnClick="RetryFailedRequested"><Icon><LyraIcon Name="LyraIconName.Refresh" /></Icon><ChildContent>@L["RerunFailedSteps"]</ChildContent></LyraMenuItem>
         }
     </MenuContent>
-</OmniPageHeader>
+</LyraPageHeader>

@@ -34,14 +34,14 @@ public partial class PipelineScheduleFilters
 
     private IReadOnlyList<string> GenreList => PipelineScheduleFilter.Genres(Plan, Genres);
 
-    private IReadOnlyList<OmniOption<int?>> ServerOptions
+    private IReadOnlyList<LyraOption<int?>> ServerOptions
     {
         get
         {
-            var servers = PipelineScheduleFilter.Servers(Plan).Select(server => new OmniOption<int?>(server.Id, server.Name)).ToList();
+            var servers = PipelineScheduleFilter.Servers(Plan).Select(server => new LyraOption<int?>(server.Id, server.Name)).ToList();
             // A server named by the URL that the plan does not list is still shown as chosen, never as "all".
             if (Server is { } chosen && servers.All(option => option.Value != chosen))
-                servers.Add(new OmniOption<int?>(chosen, string.Create(CultureInfo.CurrentCulture, $"{L["Server"].Value} {chosen}")));
+                servers.Add(new LyraOption<int?>(chosen, string.Create(CultureInfo.CurrentCulture, $"{L["Server"].Value} {chosen}")));
             return servers;
         }
     }
@@ -61,15 +61,15 @@ public partial class PipelineScheduleFilters
     // The three states differ by icon (eye, struck eye, sliders for "the page decides"), by fill (framed for Shown, plain
     // otherwise) and by a struck-through name for Hidden. Info and Warning are not button colours (STD-BTN) and the page's
     // one Primary button is its main action.
-    private static OmniIconName StateIcon(ScheduleGenreState state) => state switch
+    private static LyraIconName StateIcon(ScheduleGenreState state) => state switch
     {
-        ScheduleGenreState.Shown => OmniIconName.Eye,
-        ScheduleGenreState.Hidden => OmniIconName.EyeSlash,
-        _ => OmniIconName.Sliders
+        ScheduleGenreState.Shown => LyraIconName.Eye,
+        ScheduleGenreState.Hidden => LyraIconName.EyeSlash,
+        _ => LyraIconName.Sliders
     };
 
-    private static OmniButtonVariant VariantOf(ScheduleGenreState state) =>
-        state == ScheduleGenreState.Shown ? OmniButtonVariant.Secondary : OmniButtonVariant.Ghost;
+    private static LyraButtonVariant VariantOf(ScheduleGenreState state) =>
+        state == ScheduleGenreState.Shown ? LyraButtonVariant.Secondary : LyraButtonVariant.Ghost;
 
     private static string? ClassOf(ScheduleGenreState state) => state == ScheduleGenreState.Hidden ? "schedule-filter-genre--hidden" : null;
 

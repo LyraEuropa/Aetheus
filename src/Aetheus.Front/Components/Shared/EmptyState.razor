@@ -1,20 +1,24 @@
 @* SPDX-License-Identifier: EUPL-1.2 *@
 @namespace Aetheus.Front.Components.Shared
-<OmniStack Align="OmniAlignment.Center" Justify="OmniJustification.Center" Gap="OmniSpacing.Medium" Class="empty-state" @attributes="AdditionalAttributes">
+<LyraStack Align="LyraAlignment.Center" Justify="LyraJustification.Center" Gap="LyraSpacing.Medium" Class="empty-state" @attributes="AdditionalAttributes">
     @if (!string.IsNullOrWhiteSpace(Icon))
     {
-        <OmniIcon Name="@MaterialIconMap.Resolve(Icon)" Class="empty-state-icon" />
+        <LyraIcon Name="@MaterialIconMap.Resolve(Icon)" Class="empty-state-icon" />
     }
     @if (!string.IsNullOrWhiteSpace(Title))
     {
-        <OmniHeading Level="OmniHeadingLevel.H5">@Title</OmniHeading>
+        <LyraHeading Level="LyraHeadingLevel.H5">@Title</LyraHeading>
     }
     @if (!string.IsNullOrWhiteSpace(Description))
     {
-        <OmniText Tone="OmniTextTone.Muted" Class="empty-state-description">@Description</OmniText>
+        <LyraText Tone="LyraTextTone.Muted" Class="empty-state-description">@Description</LyraText>
+    }
+    @if (MayBelongToWholePlatform)
+    {
+        <WholePlatformHint />
     }
     @if (ActionContent is not null)
     {
         <div class="empty-state-actions">@ActionContent</div>
     }
-</OmniStack>
+</LyraStack>

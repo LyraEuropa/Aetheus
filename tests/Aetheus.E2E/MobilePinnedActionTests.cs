@@ -5,7 +5,7 @@ namespace Aetheus.E2E;
 
 /// <summary>
 /// Recette R-30, R-31, R-40: on a phone the page's one main action (Run on a pipeline, Re-run on a run)
-/// stays visible without a chevron, right-aligned on its own row (OmniPageHeader.PinnedActionsContent),
+/// stays visible without a chevron, right-aligned on its own row (LyraPageHeader.PinnedActionsContent),
 /// the "..." menu stays on line 1, and the variants of the action are entries of that menu. Measured at
 /// 375 px because the former split button could be folded away, leaving a zero-width control.
 /// </summary>
@@ -36,15 +36,15 @@ public sealed class MobilePinnedActionTests : E2ETestBase
 
     private async Task AssertPinnedAndMenuAsync(string buttonName, string menuEntry)
     {
-        var header = Page.Locator(".omni-page-header").First;
-        var pinned = header.Locator(".omni-page-header__pinned").GetByRole(AriaRole.Button, new() { Name = buttonName, Exact = true });
+        var header = Page.Locator(".lyra-page-header").First;
+        var pinned = header.Locator(".lyra-page-header__pinned").GetByRole(AriaRole.Button, new() { Name = buttonName, Exact = true });
         await Expect(pinned).ToBeVisibleAsync(new() { Timeout = 15000 });
 
         var button = await pinned.BoundingBoxAsync();
-        var trigger = header.Locator(".omni-page-header__menu .omni-overflow-menu__trigger");
+        var trigger = header.Locator(".lyra-page-header__menu .lyra-overflow-menu__trigger");
         await Expect(trigger).ToBeVisibleAsync();
         var menu = await trigger.BoundingBoxAsync();
-        var title = await header.Locator(".omni-page-header__title").BoundingBoxAsync();
+        var title = await header.Locator(".lyra-page-header__title").BoundingBoxAsync();
         Assert.Multiple(() =>
         {
             Assert.That(button, Is.Not.Null);
@@ -59,7 +59,7 @@ public sealed class MobilePinnedActionTests : E2ETestBase
             Assert.That(menu.X + menu.Width, Is.GreaterThan(PhoneWidth - 48), "The menu is aligned to the inline end.");
             Assert.That(menu.Y, Is.LessThan(button.Y), "The pinned button is on a row under the menu.");
         });
-        Assert.That(await header.Locator(".omni-split-button").CountAsync(), Is.Zero, "The pinned action has no chevron.");
+        Assert.That(await header.Locator(".lyra-split-button").CountAsync(), Is.Zero, "The pinned action has no chevron.");
 
         await trigger.ClickAsync();
         await Expect(Page.GetByRole(AriaRole.Menuitem, new() { Name = menuEntry }).First).ToBeVisibleAsync();

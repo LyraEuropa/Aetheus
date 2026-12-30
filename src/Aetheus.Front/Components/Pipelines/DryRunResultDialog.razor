@@ -2,51 +2,51 @@
 @inject GridExportContext ExportContext
 
 @* R-14: the blocks of the dialog are separated only by this stack's gap; each title shares a tighter stack with its grid. *@
-<OmniStack Class="dry-run-dialog">
+<LyraStack Class="dry-run-dialog">
     @if (Result is not null)
     {
         @if (Result.Warnings.Count > 0)
         {
-            <OmniAlert Severity="OmniSeverity.Warning">
+            <LyraAlert Severity="LyraSeverity.Warning">
                 @foreach (var warning in Result.Warnings)
                 {
                     <div>@LaunchProblemText.DescribeStored(warning, L)</div>
                 }
-            </OmniAlert>
+            </LyraAlert>
         }
 
-        <OmniStack Gap="OmniSpacing.Small">
-            <OmniText Element="OmniTextElement.Strong">
+        <LyraStack Gap="LyraSpacing.Small">
+            <LyraText Element="LyraTextElement.Strong">
                 @L["ResolvedVariables"] (@Result.ResolvedVariables.Count)
-            </OmniText>
+            </LyraText>
 
             @if (Result.ResolvedVariables.Count > 0)
             {
-                <OmniDataGrid Items="@Result.ResolvedVariables.ToList()" ExportTitle="@ExportContext.Title(L["ResolvedVariables"])" ExportFields="@ExportContext.Fields()" TItem="KeyValuePair<string, string>"
- ScrollMode="OmniDataGridScrollMode.Virtual" VirtualizationOverscanCount="3" MaxHeight="12rem">
+                <LyraDataGrid Items="@Result.ResolvedVariables.ToList()" ExportTitle="@ExportContext.Title(L["ResolvedVariables"])" ExportFields="@ExportContext.Fields()" TItem="KeyValuePair<string, string>"
+ ScrollMode="LyraDataGridScrollMode.Virtual" VirtualizationOverscanCount="3" MaxHeight="12rem">
                     <Columns>
-                        <OmniDataGridColumn Frozen="true" TItem="KeyValuePair<string, string>" Property="Key" Title="@L["Key"]" Width="12.5rem" Filterable="true" />
-                        <OmniDataGridColumn TItem="KeyValuePair<string, string>" Property="Value" Truncate="true" Title="@L["Value"]" Filterable="true" />
+                        <LyraDataGridColumn Frozen="true" TItem="KeyValuePair<string, string>" Property="Key" Title="@L["Key"]" Width="12.5rem" Filterable="true" />
+                        <LyraDataGridColumn TItem="KeyValuePair<string, string>" Property="Value" Truncate="true" Title="@L["Value"]" Filterable="true" />
                     </Columns>
-                </OmniDataGrid>
+                </LyraDataGrid>
             }
-        </OmniStack>
+        </LyraStack>
 
         @foreach (var stage in Result.Stages)
         {
-            <OmniStack Gap="OmniSpacing.Small">
-                <OmniHeading Level="OmniHeadingLevel.H5" Class="omni-u-m-0">@stage.StageName (@stage.Agent)</OmniHeading>
-                <OmniDataGrid Items="@stage.Steps" ExportTitle="@ExportContext.Title(stage.StageName)" ExportFields="@ExportContext.Fields()" TItem="DryRunStepDto" ScrollMode="OmniDataGridScrollMode.Virtual" VirtualizationOverscanCount="3" MaxHeight="@AetheusGrid.ScrollMaxHeight">
+            <LyraStack Gap="LyraSpacing.Small">
+                <LyraHeading Level="LyraHeadingLevel.H5" Class="lyra-u-m-0">@stage.StageName (@stage.Agent)</LyraHeading>
+                <LyraDataGrid Items="@stage.Steps" ExportTitle="@ExportContext.Title(stage.StageName)" ExportFields="@ExportContext.Fields()" TItem="DryRunStepDto" ScrollMode="LyraDataGridScrollMode.Virtual" VirtualizationOverscanCount="3" MaxHeight="@AetheusGrid.ScrollMaxHeight">
                     <Columns>
-                        <OmniDataGridColumn Frozen="true" TItem="DryRunStepDto" Property="StepName" Title="@L["Step"]" Filterable="true" />
-                        <OmniDataGridColumn TItem="DryRunStepDto" Property="OriginalCommand" Truncate="true" Title="@L["OriginalCommand"]" Filterable="true" />
-                        <OmniDataGridColumn TItem="DryRunStepDto" Property="ResolvedCommand" Truncate="true" Title="@L["ResolvedCommand"]" Filterable="true" />
+                        <LyraDataGridColumn Frozen="true" TItem="DryRunStepDto" Property="StepName" Title="@L["Step"]" Filterable="true" />
+                        <LyraDataGridColumn TItem="DryRunStepDto" Property="OriginalCommand" Truncate="true" Title="@L["OriginalCommand"]" Filterable="true" />
+                        <LyraDataGridColumn TItem="DryRunStepDto" Property="ResolvedCommand" Truncate="true" Title="@L["ResolvedCommand"]" Filterable="true" />
                     </Columns>
-                </OmniDataGrid>
-            </OmniStack>
+                </LyraDataGrid>
+            </LyraStack>
         }
     }
-    <OmniStack Orientation="OmniOrientation.Horizontal" Justify="OmniJustification.End" Gap="OmniSpacing.Large">
+    <LyraStack Orientation="LyraOrientation.Horizontal" Justify="LyraJustification.End" Gap="LyraSpacing.Large">
         <Aetheus.Front.Components.Servers.DialogCloseButton />
-    </OmniStack>
-</OmniStack>
+    </LyraStack>
+</LyraStack>

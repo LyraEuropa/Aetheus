@@ -55,15 +55,15 @@ public sealed class HardCodedMarkupTextAuditTests
     [Fact]
     public void TheDetector_FlagsASentenceAndALabel_ButNotAProductNameOrAnExpression()
     {
-        Assert.Single(Offenders("<OmniText>Save the changes now</OmniText>"));
-        Assert.Single(Offenders("<OmniButton Title=\"Open the page\">x</OmniButton>"));
+        Assert.Single(Offenders("<LyraText>Save the changes now</LyraText>"));
+        Assert.Single(Offenders("<LyraButton Title=\"Open the page\">x</LyraButton>"));
         Assert.Single(Offenders("<span>Not available</span>"));
-        Assert.Empty(Offenders("<OmniHeading>NuGet</OmniHeading>"));
-        Assert.Empty(Offenders("<OmniBadge Title=\"YAML\">x</OmniBadge>"));
+        Assert.Empty(Offenders("<LyraHeading>NuGet</LyraHeading>"));
+        Assert.Empty(Offenders("<LyraBadge Title=\"YAML\">x</LyraBadge>"));
         Assert.Empty(Offenders("<span>@L[\"Key\"] and more</span>"));
         Assert.Empty(Offenders("<code>dotnet nuget push</code>"));
         Assert.Empty(Offenders("@* <span>Some commented sentence</span> *@"));
-        Assert.Empty(Offenders("<OmniTextBox Placeholder=\"example of a value\" />"));
+        Assert.Empty(Offenders("<LyraTextBox Placeholder=\"example of a value\" />"));
     }
 
     private static IEnumerable<string> Offenders(string markup)

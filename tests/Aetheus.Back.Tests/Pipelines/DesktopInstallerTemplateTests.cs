@@ -9,12 +9,12 @@ namespace Aetheus.Back.Tests.Pipelines;
 
 /// <summary>
 /// User decision 2026-12-13: a .NET MAUI desktop application builds on the Windows agent and its release carries a setup
-/// executable made by OmniEurope.Installer. The generic CI builds that setup in its "Desktop installer" stage when the
+/// executable made by LyraEuropa.Installer. The generic CI builds that setup in its "Desktop installer" stage when the
 /// project names its desktop application, and the generic security checks the .NET runtime the published application
 /// ships. The template is resolved by the real <see cref="PipelineTemplateResolver"/>; the packaging commands are the
 /// template's own text run by the real bash in a workspace laid out like a MAUI repository. What is a stand-in: dotnet
-/// (its publish writes a published folder, its tool install drops an oe-installer) and oe-installer (writes the files it
-/// is asked for). The real MAUI publish and the real oe-installer are not exercised here: that is the run named in
+/// (its publish writes a published folder, its tool install drops a lyra-installer) and lyra-installer (writes the files it
+/// is asked for). The real MAUI publish and the real lyra-installer are not exercised here: that is the run named in
 /// docs/runbooks/application-de-bureau-maui-sur-agent-windows.md.
 /// </summary>
 public sealed class DesktopInstallerTemplateTests
@@ -83,11 +83,11 @@ public sealed class DesktopInstallerTemplateTests
         var log = repository.Log();
         Assert.Contains(log, line => line.StartsWith("dotnet publish src/Demo.Desktop/Demo.Desktop.csproj --configuration Release --framework net11.0-windows10.0.19041.0 --runtime win-x64 --self-contained true --output ", StringComparison.Ordinal)
             && line.EndsWith("-p:Version=1.2.3 -p:ApplicationDisplayVersion=1.2.3", StringComparison.Ordinal));
-        Assert.Contains(log, line => line.StartsWith("dotnet tool install OmniEurope.Installer.Tool --version 1.0.0 --tool-path ", StringComparison.Ordinal)
+        Assert.Contains(log, line => line.StartsWith("dotnet tool install LyraEuropa.Installer.Tool --version 1.1.1 --tool-path ", StringComparison.Ordinal)
             && line.EndsWith("/nuget.config", StringComparison.Ordinal) && line.Contains(" --configfile ", StringComparison.Ordinal));
-        Assert.Contains(log, line => line.StartsWith("oe-installer msi --definition src/Demo.Desktop/Installer/product.json --source ", StringComparison.Ordinal)
+        Assert.Contains(log, line => line.StartsWith("lyra-installer msi --definition src/Demo.Desktop/Installer/product.json --source ", StringComparison.Ordinal)
             && line.Contains(" --version 1.2.3 --output ", StringComparison.Ordinal) && line.EndsWith("Demo.Desktop-1.2.3.msi", StringComparison.Ordinal));
-        Assert.Contains(log, line => line.StartsWith("oe-installer setup --definition src/Demo.Desktop/Installer/product.json --msi ", StringComparison.Ordinal)
+        Assert.Contains(log, line => line.StartsWith("lyra-installer setup --definition src/Demo.Desktop/Installer/product.json --msi ", StringComparison.Ordinal)
             && line.Contains("/publish/Demo.Desktop.exe --output .pipeline-artifacts/installer/Demo.Desktop-1.2.3-setup.exe --license src/Demo.Desktop/Installer/License.rtf", StringComparison.Ordinal));
         Assert.Contains(">>> Setup executable: .pipeline-artifacts/installer/Demo.Desktop-1.2.3-setup.exe (", run.Output, StringComparison.Ordinal);
     }
@@ -102,10 +102,10 @@ public sealed class DesktopInstallerTemplateTests
         Assert.True(run.ExitCode == 0, run.Errors);
         Assert.True(File.Exists(repository.Payload("installer/Demo.Desktop-c0123456789ab-setup.exe")));
         Assert.Contains("it is no release", run.Errors, StringComparison.Ordinal);
-        Assert.Contains(repository.Log(), line => line.StartsWith("oe-installer msi ", StringComparison.Ordinal) && line.Contains(" --version 0.0.0 ", StringComparison.Ordinal));
+        Assert.Contains(repository.Log(), line => line.StartsWith("lyra-installer msi ", StringComparison.Ordinal) && line.Contains(" --version 0.0.0 ", StringComparison.Ordinal));
     }
 
-    /// <summary>The oe-installer tool is installed from a NuGet configuration written for the run, which clears every
+    /// <summary>The installer tool is installed from a NuGet configuration written for the run, which clears every
     /// source the repository or the agent declares and keeps nuget.org alone: no other feed can serve the package.</summary>
     [Fact]
     public async Task TheInstallerTool_IsInstalledFromNugetOrgAlone_ThroughAConfigurationWrittenForTheRun()
@@ -122,7 +122,7 @@ public sealed class DesktopInstallerTemplateTests
         var arguments = install.Split(' ');
         var configFile = arguments[Array.IndexOf(arguments, "--configfile") + 1];
         Assert.Equal(arguments[Array.IndexOf(arguments, "--tool-path") + 1].Replace("/tools", "/nuget.config", StringComparison.Ordinal), configFile);
-        Assert.Equal("1.0.0", arguments[Array.IndexOf(arguments, "--version") + 1]);
+        Assert.Equal("1.1.1", arguments[Array.IndexOf(arguments, "--version") + 1]);
         var sources = XDocument.Parse(repository.InstallConfiguration()).Root!.Element("packageSources")!.Elements().ToList();
         Assert.Equal("clear", sources[0].Name.LocalName);
         var source = Assert.Single(sources.Skip(1));
@@ -170,6 +170,7 @@ public sealed class DesktopInstallerTemplateTests
     [InlineData("APPLICATION_INSTALLER_LICENSE", "src/Demo.Desktop/Installer/Missing.rtf", "names no file of the repository")]
     [InlineData("APPLICATION_INSTALLER_NAME", "Demo Desktop", "may hold only letters")]
     [InlineData("APPLICATION_DESKTOP_SELF_CONTAINED", "yes", "must be true or false")]
+    [InlineData("APPLICATION_INSTALLER_TOOL_PACKAGE", "OmniEurope.Installer.Tool", "the only installer tool is LyraEuropa.Installer.Tool")]
     public async Task AMisdeclaredDesktopInput_IsRefusedBeforeAnythingIsPublished(string variable, string value, string reason)
     {
         using var repository = await DesktopRepository.CreateAsync();
@@ -214,6 +215,8 @@ public sealed class DesktopInstallerTemplateTests
             "application-security", "generic/application-security.yaml", pipeline, new Dictionary<string, string>());
         var stages = YamlParsingHelper.FlattenJobs(definition);
         var variables = new Dictionary<string, string>(definition.Variables) { ["APPLICATION_HAS_DESKTOP_INSTALLER"] = declared };
+        // The condition reads APPLICATION_DESKTOP_RUNTIME_CHECK, composed from this variable as at launch (2026-12-21).
+        PipelineVariableExpansion.ExpandResolved(variables, new HashSet<string>(), new HashSet<string>());
 
         var check = Assert.Single(stages, stage => stage.Name == "Check desktop .NET runtime");
         var step = Assert.Single(check.Steps);
@@ -321,15 +324,15 @@ public sealed class DesktopInstallerTemplateTests
                   shift
                 done
                 mkdir -p "$TOOL_PATH"
-                cp "$FAKE_OE" "$TOOL_PATH/oe-installer"
-                chmod +x "$TOOL_PATH/oe-installer" ;;
+                cp "$FAKE_INSTALLER" "$TOOL_PATH/lyra-installer"
+                chmod +x "$TOOL_PATH/lyra-installer" ;;
               *) exit 0 ;;
             esac
             """;
 
-        private const string FakeOe = """
+        private const string FakeInstaller = """
             #!/bin/sh
-            echo "oe-installer $*" >> "$FAKE_LOG"
+            echo "lyra-installer $*" >> "$FAKE_LOG"
             while test "$#" -gt 0; do
               if test "$1" = "--output"; then OUT="$2"; fi
               shift
@@ -364,16 +367,16 @@ public sealed class DesktopInstallerTemplateTests
                 "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><UseMaui>true</UseMaui></PropertyGroup></Project>", ct);
             await File.WriteAllTextAsync(Path.Combine(installer, "product.json"), """
                 {
-                  // Comments are allowed by oe-installer.
+                  // Comments are allowed by lyra-installer.
                   "name": "Demo Desktop",
-                  "manufacturer": "OmniEurope",
+                  "manufacturer": "LyraEuropa",
                   "mainExecutable": "Demo.Desktop.exe",
-                  "installDirectory": ["OmniEurope", "Demo Desktop"]
+                  "installDirectory": ["LyraEuropa", "Demo Desktop"]
                 }
                 """, ct);
             await File.WriteAllTextAsync(Path.Combine(installer, "License.rtf"), "{\\rtf1 License}", ct);
             await WriteScriptAsync(Path.Combine(tools, "fake-dotnet"), FakeDotnet, ct);
-            await WriteScriptAsync(Path.Combine(tools, "fake-oe"), FakeOe, ct);
+            await WriteScriptAsync(Path.Combine(tools, "fake-installer"), FakeInstaller, ct);
             var defaults = new Dictionary<string, string>(StringComparer.Ordinal)
             {
                 ["APPLICATION_DESKTOP_PROJECT"] = "src/Demo.Desktop/Demo.Desktop.csproj",
@@ -383,10 +386,11 @@ public sealed class DesktopInstallerTemplateTests
                 ["APPLICATION_INSTALLER_DEFINITION"] = "src/Demo.Desktop/Installer/product.json",
                 ["APPLICATION_INSTALLER_LICENSE"] = "src/Demo.Desktop/Installer/License.rtf",
                 ["APPLICATION_INSTALLER_NAME"] = variables["APPLICATION_INSTALLER_NAME"],
+                ["APPLICATION_INSTALLER_TOOL_PACKAGE"] = variables["APPLICATION_INSTALLER_TOOL_PACKAGE"],
                 ["APPLICATION_INSTALLER_TOOL_VERSION"] = variables["APPLICATION_INSTALLER_TOOL_VERSION"],
                 ["BUILD_SOURCEVERSION"] = Sha,
                 ["DOTNET"] = ToShellPath(Path.Combine(tools, "fake-dotnet")),
-                ["FAKE_OE"] = ToShellPath(Path.Combine(tools, "fake-oe")),
+                ["FAKE_INSTALLER"] = ToShellPath(Path.Combine(tools, "fake-installer")),
                 ["FAKE_LOG"] = ToShellPath(Path.Combine(tools, "calls.log"))
             };
             return new DesktopRepository(root, tools, variables["APPLICATION_INSTALLER_COMMANDS"], defaults);

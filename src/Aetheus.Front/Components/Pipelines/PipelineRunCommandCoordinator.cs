@@ -17,7 +17,7 @@ internal enum PipelineRunCancelOutcome
 
 internal sealed class PipelineRunCommandCoordinator(
     ApiClient api,
-    OmniDialogService dialog,
+    LyraDialogService dialog,
     NotifyHelper toast,
     IStringLocalizer<AppStrings> localizer,
     IJSRuntime js,
@@ -38,10 +38,10 @@ internal sealed class PipelineRunCommandCoordinator(
         var confirmed = await dialog.Confirm(
             localizer["CancelRunConfirm"].Value,
             localizer["CancelRun"].Value,
-            new OmniConfirmOptions
+            new LyraConfirmOptions
             {
                 Destructive = true,
-                ConfirmIcon = OmniIconName.Stop,
+                ConfirmIcon = LyraIconName.Stop,
                 OkButtonText = localizer["Stop"].Value,
                 CancelButtonText = localizer["GoBack"].Value
             });
@@ -79,13 +79,13 @@ internal sealed class PipelineRunCommandCoordinator(
         dialog.OpenAsync<PipelineRunVariablesDialog>(
             string.Format(localizer["VarsCount"], run.ResolvedVariables.Count),
             new Dictionary<string, object?> { { "Variables", run.ResolvedVariables } },
-            new OmniDialogOptions { Width = "600px", AutoFocusFirstElement = false });
+            new LyraDialogOptions { Width = "600px", AutoFocusFirstElement = false });
 
     public Task ShowParametersAsync(PipelineRunDto run) =>
         dialog.OpenAsync<PipelineRunParametersDialog>(
             localizer["RunParameters"].Value,
             new Dictionary<string, object?> { { "Parameters", run.Parameters }, { "RunId", run.Id } },
-            new OmniDialogOptions { Width = "900px", AutoFocusFirstElement = false });
+            new LyraDialogOptions { Width = "900px", AutoFocusFirstElement = false });
 
     public async Task CopyLogsAsync(IReadOnlyCollection<TaskLogDto> logs)
     {

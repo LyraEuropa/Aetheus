@@ -25,11 +25,11 @@ public partial class PipelineRunMigrationGate
         _ => L["MigrationGateSummaryUnavailable"]
     };
 
-    internal static OmniTone OutcomeTone(MigrationGateOutcome outcome) => outcome switch
+    internal static LyraTone OutcomeTone(MigrationGateOutcome outcome) => outcome switch
     {
-        MigrationGateOutcome.Compatible => OmniTone.Success,
-        MigrationGateOutcome.InitialCreation => OmniTone.Accent,
-        MigrationGateOutcome.NoPending => OmniTone.Neutral,
-        _ => OmniTone.Danger
+        MigrationGateOutcome.Compatible => LyraTone.Success,
+        MigrationGateOutcome.InitialCreation => LyraTone.Accent,
+        MigrationGateOutcome.NoPending => LyraTone.Neutral,
+        _ => LyraTone.Danger
     };
 }

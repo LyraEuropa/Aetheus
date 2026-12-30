@@ -83,7 +83,7 @@ public class AlertsTests : BunitContext
         // FRONTTEST-004: the trigger instant shows, in the browser's time, as a red badge on its row.
         var expected = triggeredAt.ToLocalTime().ToString("g");
         var row = cut.FindAll("tbody tr").Single(r => r.TextContent.Contains("Mem Alert"));
-        var badge = row.QuerySelectorAll(".omni-badge").Single(b => b.TextContent.Trim() == expected);
+        var badge = row.QuerySelectorAll(".lyra-badge").Single(b => b.TextContent.Trim() == expected);
         Assert.Contains("danger", badge.ClassName);
     }
 
@@ -123,30 +123,30 @@ public class AlertsTests : BunitContext
 
         cut.WaitForAssertion(() => Assert.Contains("NoAlertsDescription", cut.Markup));
         Assert.Contains(_handler.Requests, request => request.Method == "GET" && request.Url.EndsWith("api/alerts", StringComparison.Ordinal));
-        Assert.DoesNotContain(Services.Toasts(), toast => toast.Severity == OmniSeverity.Success);
+        Assert.DoesNotContain(Services.Toasts(), toast => toast.Severity == LyraSeverity.Success);
     }
 
     [Theory]
-    [InlineData(MetricType.Cpu, OmniTone.Warning)]
-    [InlineData(MetricType.Memory, OmniTone.Accent)]
-    [InlineData(MetricType.Disk, OmniTone.Danger)]
-    public void GetMetricBadgeStyle_ReturnsExpected(MetricType metric, OmniTone expected)
+    [InlineData(MetricType.Cpu, LyraTone.Warning)]
+    [InlineData(MetricType.Memory, LyraTone.Accent)]
+    [InlineData(MetricType.Disk, LyraTone.Danger)]
+    public void GetMetricBadgeStyle_ReturnsExpected(MetricType metric, LyraTone expected)
     {
         var method = typeof(Alerts).GetMethod("GetMetricBadgeStyle", BindingFlags.NonPublic | BindingFlags.Static);
         Assert.NotNull(method);
-        var result = (OmniTone)method.Invoke(null, [metric])!;
+        var result = (LyraTone)method.Invoke(null, [metric])!;
         Assert.Equal(expected, result);
     }
 
     [Theory]
-    [InlineData(AlertSeverity.Critical, OmniTone.Danger)]
-    [InlineData(AlertSeverity.Warning, OmniTone.Warning)]
-    [InlineData(AlertSeverity.Info, OmniTone.Accent)]
-    public void GetSeverityBadgeStyle_ReturnsExpected(AlertSeverity severity, OmniTone expected)
+    [InlineData(AlertSeverity.Critical, LyraTone.Danger)]
+    [InlineData(AlertSeverity.Warning, LyraTone.Warning)]
+    [InlineData(AlertSeverity.Info, LyraTone.Accent)]
+    public void GetSeverityBadgeStyle_ReturnsExpected(AlertSeverity severity, LyraTone expected)
     {
         var method = typeof(Alerts).GetMethod("GetSeverityBadgeStyle", BindingFlags.NonPublic | BindingFlags.Static);
         Assert.NotNull(method);
-        var result = (OmniTone)method.Invoke(null, [severity])!;
+        var result = (LyraTone)method.Invoke(null, [severity])!;
         Assert.Equal(expected, result);
     }
 

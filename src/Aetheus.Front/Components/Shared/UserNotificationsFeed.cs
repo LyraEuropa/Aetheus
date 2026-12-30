@@ -27,8 +27,10 @@ public sealed class UserNotificationsFeed : IDisposable
     // requested under an older generation belongs to the previous account and is dropped.
     private int _authGeneration;
     private string? _authUser;
+    private readonly OrganizationChoice? _organizationChoice;
 
-    public UserNotificationsFeed(ApiClient api, AuthStateProvider auth, TimeProvider time, ILogger<UserNotificationsFeed> logger)
+    public UserNotificationsFeed(ApiClient api, AuthStateProvider auth, TimeProvider time, ILogger<UserNotificationsFeed> logger,
+        OrganizationChoice? organizationChoice = null)
     {
         _api = api;
         _auth = auth;
@@ -38,6 +40,8 @@ public sealed class UserNotificationsFeed : IDisposable
         _logger = logger;
         _authUser = CurrentUser();
         _auth.OnAuthStateChanged += OnAuthStateChanged;
+        _organizationChoice = organizationChoice;
+        if (_organizationChoice is not null) _organizationChoice.Changed += OnOrganizationChanged;
     }
 
     public int UnreadCount { get; private set; }
@@ -136,6 +140,17 @@ public sealed class UserNotificationsFeed : IDisposable
 
     private string? CurrentUser() => _auth.IsAuthenticated ? _auth.Username ?? string.Empty : null;
 
+    // ORG25-1: an answer asked for the previous organization is dropped, and a feed already running reads again.
+    private void OnOrganizationChanged()
+    {
+        Interlocked.Increment(ref _authGeneration);
+        lock (_gate)
+        {
+            if (_poll is null) return;
+        }
+        _ = ObserveAsync(RefreshAsync(), "organization");
+    }
+
     private void OnAuthStateChanged()
     {
         var user = CurrentUser();
@@ -159,6 +174,7 @@ public sealed class UserNotificationsFeed : IDisposable
 
     public void Dispose()
     {
+        if (_organizationChoice is not null) _organizationChoice.Changed -= OnOrganizationChanged;
         _auth.OnAuthStateChanged -= OnAuthStateChanged;
         lock (_gate)
         {

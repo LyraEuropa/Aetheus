@@ -336,7 +336,7 @@ public class MainLayoutMethodCoverageTests : BunitContext
             return Task.CompletedTask;
         });
 
-        // OmniAppMenu closes itself before raising OnSettings. Assert on the navigation history (not the
+        // LyraAppMenu closes itself before raising OnSettings. Assert on the navigation history (not the
         // final Uri): MainLayout's unauthenticated-redirect guard can bounce the final location to /login
         // after the settings navigation, but the /settings navigation still happened.
         Assert.Contains(nav.History, h => h.Uri.EndsWith("/settings"));

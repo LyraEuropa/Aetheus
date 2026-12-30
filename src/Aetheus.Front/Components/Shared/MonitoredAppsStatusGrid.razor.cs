@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: EUPL-1.2
-using OmniEurope.Blazor.Components;
+using LyraEuropa.Blazor.Components;
 
 namespace Aetheus.Front.Components.Shared;
 
@@ -18,7 +18,7 @@ public partial class MonitoredAppsStatusGrid
     /// <summary>The dashboard's order: applications alphabetical by name (culture-aware, case-insensitive), instead of the order the server sent.</summary>
     [Parameter] public bool Alphabetical { get; set; }
 
-    private OmniDataGrid<MonitoredAppStatusDto>? _grid;
+    private LyraDataGrid<MonitoredAppStatusDto>? _grid;
     private IReadOnlyList<MonitoredAppStatusDto>? _shownApplications;
     private IReadOnlyList<MonitoredAppStatusDto> _rows = [];
     private static readonly TimeSpan NewRowHighlight = TimeSpan.FromSeconds(5);
@@ -51,11 +51,11 @@ public partial class MonitoredAppsStatusGrid
     /// <summary>The project's supervision page, opened on this application.</summary>
     private static string AppHref(MonitoredAppStatusDto app) => $"/projects/{app.ProjectId}/monitoring?app={app.Id}";
 
-    internal static OmniTone HealthBadge(AppHealthStatus status) => status switch
+    internal static LyraTone HealthBadge(AppHealthStatus status) => status switch
     {
-        AppHealthStatus.Up => OmniTone.Success,
-        AppHealthStatus.Down => OmniTone.Danger,
-        AppHealthStatus.Degraded => OmniTone.Warning,
-        _ => OmniTone.Neutral
+        AppHealthStatus.Up => LyraTone.Success,
+        AppHealthStatus.Down => LyraTone.Danger,
+        AppHealthStatus.Degraded => LyraTone.Warning,
+        _ => LyraTone.Neutral
     };
 }

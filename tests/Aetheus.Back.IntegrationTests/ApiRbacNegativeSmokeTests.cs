@@ -53,6 +53,7 @@ public sealed class ApiRbacNegativeSmokeTests(ApiSmokeFixture fixture)
         using var reader = await fixture.CreateReaderClientAsync();
         using var created = await admin.PostAsJsonAsync("/api/projects", new CreateProjectRequest
         {
+            OrganizationId = fixture.DefaultOrganizationId,
             Name = $"reader-branch-{Guid.NewGuid():N}",
             DefaultBranch = "develop"
         }, cancellationToken: TestContext.Current.CancellationToken);
@@ -72,6 +73,18 @@ public sealed class ApiRbacNegativeSmokeTests(ApiSmokeFixture fixture)
         {
             using var _ = await admin.DeleteAsync($"/api/projects/{project.Id}", TestContext.Current.CancellationToken);
         }
+    }
+
+    [Fact]
+    public async Task Reader_RepointExternalRepository_Returns403()
+    {
+        using var reader = await fixture.CreateReaderClientAsync();
+
+        using var resp = await reader.PutAsJsonAsync($"/api/external-repos/project/{fixture.ProjectId}/address",
+            new RepointExternalRepoRequest { RepositoryUrl = "https://github.com/zz-owner/zz-repository" },
+            cancellationToken: TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.Forbidden, resp.StatusCode);
     }
 
     [Fact]
@@ -199,10 +212,10 @@ public sealed class ApiRbacNegativeSmokeTests(ApiSmokeFixture fixture)
         }
     }
 
-    private static async Task<int> CreateProjectAsync(HttpClient admin, string name, string description, CancellationToken ct)
+    private async Task<int> CreateProjectAsync(HttpClient admin, string name, string description, CancellationToken ct)
     {
         using var response = await admin.PostAsJsonAsync(
-            "/api/projects", new CreateProjectRequest { Name = name, Description = description }, ct);
+            "/api/projects", new CreateProjectRequest { Name = name, Description = description, OrganizationId = fixture.DefaultOrganizationId }, ct);
         response.EnsureSuccessStatusCode();
         var project = await response.Content.ReadFromJsonAsync<ProjectDto>(IntegrationJsonOptions.Default, ct);
         return project!.Id;

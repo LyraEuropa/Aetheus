@@ -2,12 +2,12 @@
 using Aetheus.Front.Layout;
 using Aetheus.Shared.Components.Organizations;
 using Bunit;
+using LyraEuropa.Blazor.Components;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.JSInterop;
 using NSubstitute;
-using OmniEurope.Blazor.Components;
 
 namespace Aetheus.Front.Tests.Pages;
 
@@ -74,7 +74,7 @@ public class MainLayoutTemplateCoverageTests : BunitContext
         // The help action button and the application menu, its trigger carrying the user name, live in the
         // auth header.
         Assert.Contains("header-action-btn", cut.Markup);
-        Assert.Equal("user", cut.Find(".omni-header .omni-app-menu__trigger-name").TextContent);
+        Assert.Equal("user", cut.Find(".lyra-header .lyra-app-menu__trigger-name").TextContent);
     }
 
     // ── Skip-to-content link is always present once the chrome renders (line 12)
@@ -89,8 +89,8 @@ public class MainLayoutTemplateCoverageTests : BunitContext
         Assert.Contains("#main-content", cut.Markup);
     }
 
-    private const string MenuTrigger = ".omni-app-menu__trigger";
-    private const string MenuCard = ".omni-app-menu__card";
+    private const string MenuTrigger = ".lyra-app-menu__trigger";
+    private const string MenuCard = ".lyra-app-menu__card";
 
     private void OpenMenu(IRenderedComponent<MainLayout> cut)
     {
@@ -116,7 +116,7 @@ public class MainLayoutTemplateCoverageTests : BunitContext
         cut.WaitForState(() => orgs.IsLoaded);
         OpenMenu(cut);
 
-        var extra = cut.Find(".omni-app-menu__extra");
+        var extra = cut.Find(".lyra-app-menu__extra");
         cut.WaitForAssertion(() => Assert.Single(extra.QuerySelectorAll(".user-menu-org-picker")));
         // No fixed badge any more, and the label is the short "Organization", not "Active organization".
         Assert.Empty(extra.QuerySelectorAll(".user-menu-all-orgs"));
@@ -137,7 +137,7 @@ public class MainLayoutTemplateCoverageTests : BunitContext
         cut.WaitForState(() => orgs.IsLoaded);
         OpenMenu(cut);
 
-        var select = cut.WaitForElement(".omni-app-menu__extra select.user-menu-org-picker");
+        var select = cut.WaitForElement(".lyra-app-menu__extra select.user-menu-org-picker");
         // An option's value is its position in the list, not the organization id: choose it by what it says.
         select.Change(select.QuerySelectorAll("option").Single(option => option.TextContent.Trim() == "Acme").GetAttribute("value"));
 
@@ -155,7 +155,7 @@ public class MainLayoutTemplateCoverageTests : BunitContext
         cut.WaitForState(() => orgs.IsLoaded);
         OpenMenu(cut);
 
-        var options = cut.Find(".omni-app-menu__extra").QuerySelectorAll("option")
+        var options = cut.Find(".lyra-app-menu__extra").QuerySelectorAll("option")
             .Where(option => !string.IsNullOrEmpty(option.GetAttribute("value"))).Select(option => option.TextContent.Trim()).ToList();
         Assert.Equal(["Acme"], options);
     }
@@ -181,7 +181,22 @@ public class MainLayoutTemplateCoverageTests : BunitContext
         typeof(ActiveOrganizationService).GetProperty("IsLoaded")!.SetValue(orgs, true);
         OpenMenu(cut);
 
-        Assert.Single(cut.FindAll(".omni-app-menu__extra .user-menu-org-picker"));
+        Assert.Single(cut.FindAll(".lyra-app-menu__extra .user-menu-org-picker"));
+    }
+
+    // ── ORG25-5: the account menu no longer carries the audience-measurement line ─────
+
+    [Fact]
+    public void AccountMenu_HasNoAudienceMeasurementLine()
+    {
+        var handler = RegisterWithAuth();
+        handler.SetJsonResponse("aetheus-analytics/v1/configuration", new { privacyPage = true });
+        var cut = Render<MainLayout>();
+
+        OpenMenu(cut);
+
+        Assert.Empty(cut.FindAll("a[href='/privacy/audience-measurement']"));
+        Assert.Empty(cut.FindComponents<AudienceMeasurementMenuLink>());
     }
 
     // ── Language row: the two languages, the current one selected ─────────────
@@ -194,11 +209,11 @@ public class MainLayoutTemplateCoverageTests : BunitContext
 
         OpenMenu(cut);
 
-        var menu = cut.FindComponent<OmniAppMenu>().Instance;
+        var menu = cut.FindComponent<LyraAppMenu>().Instance;
         Assert.Equal(["fr-FR", "en"], menu.Languages!.Select(language => language.Code));
         Assert.Equal(["LanguageFrench", "LanguageEnglish"], menu.Languages!.Select(language => language.Name));
         Assert.Equal(MainLayout.CurrentLanguage, menu.Language);
-        Assert.Single(cut.FindAll(".omni-app-menu__language"));
+        Assert.Single(cut.FindAll(".lyra-app-menu__language"));
     }
 
     // ── Settings row click → navigates to /settings ───────────────────────────
@@ -211,7 +226,7 @@ public class MainLayoutTemplateCoverageTests : BunitContext
         var cut = Render<MainLayout>();
 
         OpenMenu(cut);
-        cut.Find(".omni-app-menu__settings").Click();
+        cut.Find(".lyra-app-menu__settings").Click();
 
         // The menu closes, then raises OnSettings; observe the navigation it produces rather than racing
         // the dispatch under the full parallel suite.
@@ -231,11 +246,11 @@ public class MainLayoutTemplateCoverageTests : BunitContext
 
         OpenMenu(cut);
 
-        // R-31 (OE 1.11.1): the sign-out button beside the version is the menu's primary action.
+        // R-31 (LE 1.11.1): the sign-out button beside the version is the menu's primary action.
         var lastLine = cut.Find(MenuCard).Children.Last();
-        Assert.Contains("omni-app-menu__footer", lastLine.ClassList);
-        var signOut = lastLine.QuerySelector("button.omni-app-menu__sign-out")!;
-        Assert.Contains("omni-button--primary", signOut.ClassList);
+        Assert.Contains("lyra-app-menu__footer", lastLine.ClassList);
+        var signOut = lastLine.QuerySelector("button.lyra-app-menu__sign-out")!;
+        Assert.Contains("lyra-button--primary", signOut.ClassList);
         signOut.Click();
 
         // The sign-out awaits the realtime stop and two localStorage removals before navigating; observe
@@ -244,7 +259,7 @@ public class MainLayoutTemplateCoverageTests : BunitContext
             () => Assert.Contains("login", nav.Uri));
     }
 
-    // ── The menu is OE's popover: trigger toggles, dismiss closes ─────────────
+    // ── The menu is LE's popover: trigger toggles, dismiss closes ─────────────
 
     [Fact]
     public void UserMenu_TriggerClick_OpensPanelWithMenuCard()
@@ -273,7 +288,7 @@ public class MainLayoutTemplateCoverageTests : BunitContext
     }
 
     // No full-page backdrop: a click outside (fromKeyboard: false) or Escape (fromKeyboard: true) reaches
-    // the popover through omni-focus.js, which calls OnDismissRequestedAsync.
+    // the popover through lyra-focus.js, which calls OnDismissRequestedAsync.
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -283,7 +298,7 @@ public class MainLayoutTemplateCoverageTests : BunitContext
         var cut = Render<MainLayout>();
         OpenMenu(cut);
 
-        var popover = cut.FindComponent<OmniAppMenu>().FindComponent<OmniPopover>();
+        var popover = cut.FindComponent<LyraAppMenu>().FindComponent<LyraPopover>();
         await cut.InvokeAsync(() => popover.Instance.OnDismissRequestedAsync(fromKeyboard));
 
         cut.WaitForAssertion(

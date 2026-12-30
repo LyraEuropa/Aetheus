@@ -8,14 +8,16 @@
 FROM mcr.microsoft.com/dotnet/aspnet:11.0.1@sha256:ec42ae2b180bd5ac1bb71d9aa746edacde13428a75ebc4d859917742a63edc30 AS runtime
 WORKDIR /app
 
-# Installs curl for readiness checks and the current OpenSSL, apt (CVE-2026-109518) and glibc (CVE-2026-136270,
-# libc6, libc-bin and libc-gconv-modules-extra fixed in 2.43-2ubuntu2.8) security packages before copying build
-# output, keeping this layer reusable across application builds. See docs/self-deploy-guide.md.
+# Applies every pending update of the base image's Ubuntu packages (apt-get upgrade: the security fixes published after
+# the pinned digest was built, such as shadow's login.defs and passwd for CVE-2026-150246, apt for CVE-2026-109518 and
+# glibc for CVE-2026-136270, without naming each package after each advisory), then installs curl for readiness checks
+# and openssl, before copying build output, keeping this layer reusable across application builds. upgrade never
+# installs a new package nor removes one. See docs/self-deploy-guide.md.
 # The base image ships Canonical's Pebble (/usr/bin/pebble, a Go binary outside dpkg, so apt cannot update
 # it) that nothing here runs; removing it removes its Go stdlib CVEs from the image (recette R-42).
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends curl openssl libssl3t64 apt libapt-pkg7.0 \
-        libc6 libc-bin libc-gconv-modules-extra \
+    && apt-get upgrade -y --no-install-recommends \
+    && apt-get install -y --no-install-recommends curl openssl \
     && rm -rf /var/lib/apt/lists/* \
     && rm -f /usr/bin/pebble
 

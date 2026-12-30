@@ -74,7 +74,7 @@ public sealed class LateApiFailureNavigationTests : E2ETestBase
     public async Task FleetFailure_ThenSweepThroughOtherPages_NeverRaisesTheErrorCardElsewhere()
     {
         await NavigateToAsync("/pipelines");
-        await Expect(Page.Locator(".omni-data-grid").First).ToBeVisibleAsync(new() { Timeout = 30000 });
+        await Expect(Page.Locator(".lyra-data-grid").First).ToBeVisibleAsync(new() { Timeout = 30000 });
         await WaitForNoSpinnerAsync();
         await AssertNoErrorSurfaceAsync("/pipelines");
 

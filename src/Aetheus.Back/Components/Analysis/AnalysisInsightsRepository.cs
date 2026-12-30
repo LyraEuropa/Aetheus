@@ -100,11 +100,13 @@ internal sealed class AnalysisInsightsRepository(AppDbContext db)
         DateTime now,
         CancellationToken ct)
     {
-        var (projectId, scannerKey, category, branchName, reportPath, closingReportId, everyReportPath) = sweep;
+        var (projectId, scannerKey, category, branchName, reportPath, closingReportId, everyReportPath, runId) = sweep;
         // A report only speaks for its own source: one step can publish one report per SARIF file under the
         // same scanner key, so the sweep covers the findings an earlier report of the same file carried, never
         // those of another file of the same run or project. A scanner that found nothing to analyse speaks for
         // every file it ever reported (a language gone from the repository takes all its findings with it).
+        // A file is one source whichever separators its path was written with.
+        var slashPath = AnalysisMetricIdentity.WithSlashes(reportPath);
         var candidates = await db.AnalysisFindings
             .Where(finding => finding.ProjectId == projectId
                 && finding.Category == category
@@ -114,7 +116,9 @@ internal sealed class AnalysisInsightsRepository(AppDbContext db)
                 && !observedFingerprints.Contains(finding.Fingerprint)
                 && finding.Occurrences.Any(occurrence => occurrence.ScannerKey == scannerKey
                     && occurrence.BranchName == branchName
-                    && (everyReportPath || occurrence.AnalysisReport.ReportPath == reportPath)))
+                    && (everyReportPath || (occurrence.AnalysisReport.ReportPath == null
+                        ? null
+                        : occurrence.AnalysisReport.ReportPath.Replace("\\", "/")) == slashPath)))
             .ToListAsync(ct)
             .ConfigureAwait(false);
         if (candidates.Count == 0) return;
@@ -130,8 +134,9 @@ internal sealed class AnalysisInsightsRepository(AppDbContext db)
             .ConfigureAwait(false);
         var otherSources = historicalSources
             .Where(source => !(string.Equals(source.ScannerKey, scannerKey, StringComparison.OrdinalIgnoreCase)
-                && (everyReportPath || string.Equals(source.ReportPath, reportPath, StringComparison.Ordinal))))
-            .Select(source => (source.ScannerKey, source.ReportPath))
+                && (everyReportPath || string.Equals(
+                    AnalysisMetricIdentity.WithSlashes(source.ReportPath), slashPath, StringComparison.Ordinal))))
+            .Select(source => (source.ScannerKey, ReportPath: AnalysisMetricIdentity.WithSlashes(source.ReportPath)))
             .ToHashSet();
         var otherScannerKeys = otherSources.Select(source => source.ScannerKey).Distinct().ToList();
         var latestReports = await db.AnalysisReports.AsNoTracking()
@@ -148,14 +153,23 @@ internal sealed class AnalysisInsightsRepository(AppDbContext db)
                     .OrderByDescending(report => report.CompletedAt)
                     .ThenByDescending(report => report.Id)
                     .Select(report => report.Id)
-                    .First()
+                    .First(),
+                CompletedAt = group.Max(report => report.CompletedAt)
             })
             .ToListAsync(ct)
             .ConfigureAwait(false);
+        // One latest report per file: the newest of the separator forms of its path.
         var latestReportIds = latestReports
-            .Where(report => otherSources.Contains((report.ScannerKey, report.ReportPath)))
-            .Select(report => report.Id)
+            .GroupBy(report => (report.ScannerKey, ReportPath: AnalysisMetricIdentity.WithSlashes(report.ReportPath)))
+            .Where(source => otherSources.Contains(source.Key))
+            .Select(source => source.OrderByDescending(report => report.CompletedAt)
+                .ThenByDescending(report => report.Id)
+                .First().Id)
             .ToList();
+        // The same file analysed on both systems in this run: what the other one still reports is not fixed.
+        if (!everyReportPath && await AnalysisOtherSystemReport.LatestIdAsync(
+            db, runId, closingReportId, scannerKey, reportPath, report => report.ReportPath, ct).ConfigureAwait(false) is { } otherSystem)
+            latestReportIds.Add(otherSystem);
         var stillObservedByAnotherSource = (await db.AnalysisFindingOccurrences.AsNoTracking()
             .Where(occurrence => latestReportIds.Contains(occurrence.AnalysisReportId)
                 && candidateIds.Contains(occurrence.AnalysisFindingId))
@@ -183,7 +197,8 @@ internal sealed class AnalysisInsightsRepository(AppDbContext db)
         IReadOnlyCollection<string> fingerprints,
         int closingReportId,
         DateTime now,
-        CancellationToken ct)
+        CancellationToken ct,
+        AnalysisFindingResolution resolution = AnalysisFindingResolution.MetricRuleNoLongerCrossed)
     {
         if (fingerprints.Count == 0) return;
         var findings = await db.AnalysisFindings
@@ -192,13 +207,33 @@ internal sealed class AnalysisInsightsRepository(AppDbContext db)
                 && fingerprints.Contains(finding.Fingerprint))
             .ToListAsync(ct)
             .ConfigureAwait(false);
+        await CloseAsync(findings, closingReportId, now, resolution, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>Closes the project's findings of the retired system rules (REG-27), decided on or not.</summary>
+    public async Task CloseRetiredRuleFindingsAsync(int projectId, int closingReportId, DateTime now, CancellationToken ct)
+    {
+        var retired = AnalysisDefaultPolicyCatalog.RetiredPolicyKeys
+            .Select(key => AnalysisThresholdFindings.RulePrefix + key).ToList();
+        var findings = await db.AnalysisFindings
+            .Where(finding => finding.ProjectId == projectId
+                && finding.Status != AnalysisFindingStatus.Fixed
+                && retired.Contains(finding.RuleId))
+            .ToListAsync(ct)
+            .ConfigureAwait(false);
+        await CloseAsync(findings, closingReportId, now, AnalysisFindingResolution.RuleRetired, ct).ConfigureAwait(false);
+    }
+
+    private async Task CloseAsync(
+        List<AnalysisFinding> findings, int closingReportId, DateTime now, AnalysisFindingResolution resolution, CancellationToken ct)
+    {
         foreach (var finding in findings)
         {
             finding.Status = AnalysisFindingStatus.Fixed;
             finding.ResolvedAt = now;
             finding.ResolvedByAnalysisReportId = closingReportId;
             finding.ResolvedByPipelineRunId = null;
-            finding.Resolution = AnalysisFindingResolution.MetricRuleNoLongerCrossed;
+            finding.Resolution = resolution;
             finding.UpdatedAt = now;
         }
         if (db.ChangeTracker.HasChanges()) await db.SaveChangesAsync(ct).ConfigureAwait(false);
@@ -207,7 +242,10 @@ internal sealed class AnalysisInsightsRepository(AppDbContext db)
     /// <summary>
     /// The previous value of each metric of a report, keyed by <see cref="AnalysisMetricIdentity.Build"/>: read in the
     /// newest successful run of the baseline branch where the same scanner measured the same module
-    /// (<see cref="AnalysisMetricIdentity.ModuleOf(string?, string?)"/>). Another scanner, or another module of the
+    /// (<see cref="AnalysisMetricIdentity.ModuleOf(string?, string?)"/>) on the same system: two systems do not
+    /// measure the same code alike (95.03 on Linux, 94.80 on Windows), so the gap between them is no degradation.
+    /// The system is not stored, it is read from the separators of <paramref name="module"/>, the module as published
+    /// (<see cref="AnalysisMetricIdentity.IsWindowsForm"/>). Another scanner, or another module of the
     /// same scanner (a coverage or mutation report of another product), never stands for this one: a metric whose
     /// module was never measured before has no previous value, it is a first measurement, not a fall from the other
     /// module's figure.
@@ -222,30 +260,26 @@ internal sealed class AnalysisInsightsRepository(AppDbContext db)
         CancellationToken ct)
     {
         if (keys.Count == 0) return [];
-        // The same rule as AnalysisMetricIdentity.ModuleOf, written inline so the database evaluates it.
-        var baselineRunId = await db.AnalysisReports.AsNoTracking()
-            .Where(report => report.ProjectId == projectId
-                && report.PipelineRunId != null
+        var measures = db.AnalysisReports.AsNoTracking()
+            .Where(report => report.ProjectId == projectId && report.ScannerKey == scannerKey)
+            .Where(AnalysisMetricIdentity.SpeaksFor(module))
+            .Where(AnalysisMetricIdentity.IsFromTheSystemOf(module));
+        var baselineRunId = await measures
+            .Where(report => report.PipelineRunId != null
                 && report.PipelineRunId != currentRunId
                 && report.BranchName == baselineBranch
-                && report.ScannerKey == scannerKey
-                && (string.IsNullOrWhiteSpace(report.StepName)
-                    ? string.IsNullOrWhiteSpace(report.ReportPath) ? null : report.ReportPath
-                    : report.StepName) == module
-                && report.PipelineRun!.Status == PipelineStatus.Success
+                // PIPE-28: a run whose tests failed ends Success, and what it measured (a partial coverage) is no reference.
+                && report.PipelineRun!.Status == PipelineStatus.Success && !report.PipelineRun.ResultRefused
                 && report.Metrics.Any(metric => keys.Contains(metric.Key)))
             .OrderByDescending(report => report.CompletedAt)
             .Select(report => report.PipelineRunId)
             .FirstOrDefaultAsync(ct)
             .ConfigureAwait(false);
         if (!baselineRunId.HasValue) return [];
-        var metrics = await db.AnalysisMetrics.AsNoTracking()
-            .Where(metric => metric.AnalysisReport.PipelineRunId == baselineRunId
-                && metric.AnalysisReport.ScannerKey == scannerKey
-                && (string.IsNullOrWhiteSpace(metric.AnalysisReport.StepName)
-                    ? string.IsNullOrWhiteSpace(metric.AnalysisReport.ReportPath) ? null : metric.AnalysisReport.ReportPath
-                    : metric.AnalysisReport.StepName) == module
-                && keys.Contains(metric.Key))
+        var metrics = await measures
+            .Where(report => report.PipelineRunId == baselineRunId)
+            .SelectMany(report => report.Metrics)
+            .Where(metric => keys.Contains(metric.Key))
             .OrderByDescending(metric => metric.CreatedAt)
             .ToListAsync(ct)
             .ConfigureAwait(false);

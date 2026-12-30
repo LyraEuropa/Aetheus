@@ -31,11 +31,11 @@ public sealed class MailSectionHelpersTests
         => Assert.Equal(expected, ServerMailStatusList.ServiceAction(unit, verb));
 
     [Theory]
-    [InlineData(1000, 500, OmniTone.Success)]
-    [InlineData(1000, 700, OmniTone.Warning)]
-    [InlineData(1000, 900, OmniTone.Warning)]
-    [InlineData(1000, 950, OmniTone.Danger)]
-    public void QuotaColour_FollowsTheUsageBands(int quota, int used, OmniTone expected)
+    [InlineData(1000, 500, LyraTone.Success)]
+    [InlineData(1000, 700, LyraTone.Warning)]
+    [InlineData(1000, 900, LyraTone.Warning)]
+    [InlineData(1000, 950, LyraTone.Danger)]
+    public void QuotaColour_FollowsTheUsageBands(int quota, int used, LyraTone expected)
         => Assert.Equal(expected, ServerMailSection.QuotaStyle(new MailAccountDto { QuotaMb = quota, UsedMb = used }));
 
     [Fact]
@@ -56,7 +56,7 @@ public sealed class MailSectionHelpersTests
         Assert.Equal("MailDiagTls:{0}", MailUiText.DiagnosticLabel(L, "tls"));
         Assert.Equal("MailDetailKeyMismatch:{0}", MailUiText.Detail(L, "key-mismatch"));
         Assert.Equal("mail.example.com", MailUiText.Detail(L, "mail.example.com"));
-        Assert.Equal(OmniTone.Danger, MailUiText.VerdictStyle(MailCheckVerdict.Missing));
+        Assert.Equal(LyraTone.Danger, MailUiText.VerdictStyle(MailCheckVerdict.Missing));
     }
 
     [Fact]

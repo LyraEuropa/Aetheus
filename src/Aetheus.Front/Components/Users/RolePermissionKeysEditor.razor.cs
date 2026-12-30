@@ -46,10 +46,10 @@ public partial class RolePermissionKeysEditor
         _dirty = false;
     }
 
-    internal IReadOnlyList<OmniOption<string>> OptionsOf(string area) =>
+    internal IReadOnlyList<LyraOption<string>> OptionsOf(string area) =>
         PermissionCatalog.All
             .Where(definition => definition.Area == area)
-            .Select(definition => new OmniOption<string>(definition.Key, Label(definition)))
+            .Select(definition => new LyraOption<string>(definition.Key, Label(definition)))
             .ToList();
 
     internal IReadOnlyList<string> SelectedIn(string area) =>

@@ -30,7 +30,7 @@ public class MonitoringServiceTests
         _repoMock.CountPendingTasksAsync(Arg.Any<List<int>?>(), Arg.Any<CancellationToken>()).Returns(5);
         _repoMock.CountRunningPipelinesAsync(Arg.Any<List<int>?>(), Arg.Any<CancellationToken>()).Returns(2);
         _repoMock.CountProjectsAsync(Arg.Any<List<int>?>(), Arg.Any<CancellationToken>()).Returns(14);
-        _repoMock.GetRecentRunsAsync(10, Arg.Any<List<int>?>(), Arg.Any<CancellationToken>()).Returns([]);
+        _repoMock.GetRecentRunsAsync(20, Arg.Any<List<int>?>(), Arg.Any<CancellationToken>()).Returns([]);
 
         var result = await _sut.GetDashboardAsync(ct: TestContext.Current.CancellationToken);
 
@@ -60,7 +60,7 @@ public class MonitoringServiceTests
                 Steps = [new PipelineStepRunDto { Id = 1, StepName = "Build", StageName = "build", Status = TaskExecutionStatus.Success, TriggeredRunId = 2 }]
             }
         };
-        _repoMock.GetRecentRunsAsync(10, Arg.Any<List<int>?>(), Arg.Any<CancellationToken>()).Returns(runs);
+        _repoMock.GetRecentRunsAsync(20, Arg.Any<List<int>?>(), Arg.Any<CancellationToken>()).Returns(runs);
 
         var result = await _sut.GetDashboardAsync(ct: TestContext.Current.CancellationToken);
 
@@ -72,7 +72,7 @@ public class MonitoringServiceTests
     }
 
     [Fact]
-    public async Task GetDashboardAsync_ReadsTheAskedNumberOfRunGroups_AndTenByDefault()
+    public async Task GetDashboardAsync_ReadsTheAskedNumberOfRunGroups_AndTwentyByDefault()
     {
         _repoMock.GetDashboardServersAsync(Arg.Any<List<int>?>(), Arg.Any<CancellationToken>()).Returns([]);
         _repoMock.GetRecentRunsAsync(Arg.Any<int>(), Arg.Any<List<int>?>(), Arg.Any<List<int>?>(), Arg.Any<CancellationToken>()).Returns([]);
@@ -80,7 +80,7 @@ public class MonitoringServiceTests
         await _sut.GetDashboardAsync([], [], [], TestContext.Current.CancellationToken);
         await _sut.GetDashboardAsync([], [], [], TestContext.Current.CancellationToken, recentRunGroups: 100);
 
-        await _repoMock.Received(1).GetRecentRunsAsync(10, Arg.Any<List<int>?>(), Arg.Any<List<int>?>(), Arg.Any<CancellationToken>());
+        await _repoMock.Received(1).GetRecentRunsAsync(20, Arg.Any<List<int>?>(), Arg.Any<List<int>?>(), Arg.Any<CancellationToken>());
         await _repoMock.Received(1).GetRecentRunsAsync(100, Arg.Any<List<int>?>(), Arg.Any<List<int>?>(), Arg.Any<CancellationToken>());
     }
 
@@ -90,7 +90,7 @@ public class MonitoringServiceTests
         _repoMock.GetDashboardServersAsync(Arg.Any<List<int>?>(), Arg.Any<CancellationToken>()).Returns([]);
         _repoMock.CountPendingTasksAsync(Arg.Any<List<int>?>(), Arg.Any<CancellationToken>()).Returns(0);
         _repoMock.CountRunningPipelinesAsync(Arg.Any<List<int>?>(), Arg.Any<CancellationToken>()).Returns(0);
-        _repoMock.GetRecentRunsAsync(10, Arg.Any<List<int>?>(), Arg.Any<CancellationToken>()).Returns([]);
+        _repoMock.GetRecentRunsAsync(20, Arg.Any<List<int>?>(), Arg.Any<CancellationToken>()).Returns([]);
 
         var result = await _sut.GetDashboardAsync(ct: TestContext.Current.CancellationToken);
 
@@ -112,7 +112,7 @@ public class MonitoringServiceTests
         _repoMock.GetDashboardServersAsync(Arg.Any<List<int>?>(), Arg.Any<CancellationToken>()).Returns(servers);
         _repoMock.CountPendingTasksAsync(Arg.Any<List<int>?>(), Arg.Any<CancellationToken>()).Returns(0);
         _repoMock.CountRunningPipelinesAsync(Arg.Any<List<int>?>(), Arg.Any<CancellationToken>()).Returns(0);
-        _repoMock.GetRecentRunsAsync(10, Arg.Any<List<int>?>(), Arg.Any<CancellationToken>()).Returns([]);
+        _repoMock.GetRecentRunsAsync(20, Arg.Any<List<int>?>(), Arg.Any<CancellationToken>()).Returns([]);
 
         var result = await _sut.GetDashboardAsync(ct: TestContext.Current.CancellationToken);
 
@@ -176,7 +176,7 @@ public class MonitoringServiceTests
         {
             new() { Id = 1, PipelineId = 1, Status = PipelineStatus.Running, StartedAt = DateTime.UtcNow, PipelineName = string.Empty, Steps = [] }
         };
-        _repoMock.GetRecentRunsAsync(10, Arg.Any<List<int>?>(), Arg.Any<CancellationToken>()).Returns(runs);
+        _repoMock.GetRecentRunsAsync(20, Arg.Any<List<int>?>(), Arg.Any<CancellationToken>()).Returns(runs);
 
         var result = await _sut.GetDashboardAsync(ct: TestContext.Current.CancellationToken);
 

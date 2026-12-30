@@ -56,17 +56,17 @@ public class SystemLogsExtendedTests : BunitContext
     // ── Static helpers ────────────────────────────────────────────────────────
 
     [Theory]
-    [InlineData("Error", OmniTone.Danger)]
-    [InlineData("Fatal", OmniTone.Danger)]
-    [InlineData("Warning", OmniTone.Warning)]
-    [InlineData("Information", OmniTone.Accent)]
-    [InlineData("Debug", OmniTone.Neutral)]
-    [InlineData("Verbose", OmniTone.Neutral)]
-    [InlineData("Unknown", OmniTone.Neutral)]
-    public void GetBadgeStyle_AllLevels_ReturnExpected(string level, OmniTone expected)
+    [InlineData("Error", LyraTone.Danger)]
+    [InlineData("Fatal", LyraTone.Danger)]
+    [InlineData("Warning", LyraTone.Warning)]
+    [InlineData("Information", LyraTone.Accent)]
+    [InlineData("Debug", LyraTone.Neutral)]
+    [InlineData("Verbose", LyraTone.Neutral)]
+    [InlineData("Unknown", LyraTone.Neutral)]
+    public void GetBadgeStyle_AllLevels_ReturnExpected(string level, LyraTone expected)
     {
         var method = typeof(SystemLogs).GetMethod("GetBadgeStyle", PrivStatic)!;
-        var result = (OmniTone)method.Invoke(null, [level])!;
+        var result = (LyraTone)method.Invoke(null, [level])!;
         Assert.Equal(expected, result);
     }
 

@@ -113,7 +113,7 @@ internal sealed class CveRemediationFollowUp(
     {
         try
         {
-            await ledger.RecordAsync(remediation, "RemediationRunEnded", $"Run {run.PipelineRunId} ended as {run.Status}.", CancellationToken.None).ConfigureAwait(false);
+            await ledger.RecordAsync(remediation, "RemediationRunEnded", $"Run {run.PipelineRunId} ended as {run.Outcome}.", CancellationToken.None).ConfigureAwait(false);
             return await CommitLocksAsync(remediation, run, CancellationToken.None).ConfigureAwait(false);
         }
         catch (Exception ex)
@@ -125,7 +125,7 @@ internal sealed class CveRemediationFollowUp(
     /// <summary>The requester's rights are read again: the run may have outlived them. Returns why the attempt fails, or null once the pull request is open.</summary>
     private async Task<string?> CommitLocksAsync(VulnerabilityRemediation remediation, PipelineRunCompletedEvent run, CancellationToken ct)
     {
-        if (run.Status != PipelineStatus.Success) return $"The run of the lock refresh ended as {run.Status}.";
+        if (run.Outcome != PipelineStatus.Success) return $"The run of the lock refresh ended as {run.Outcome}.";
         if (!await authz.HasPermissionAsync(remediation.RequestedByUsername, ResourceType.Project, remediation.ProjectId, Permission.Write, ct).ConfigureAwait(false))
             return "The requester no longer has write access to the project.";
         var facts = await repository.GetFactsAsync(remediation.VulnerabilityMatchId, ct).ConfigureAwait(false);

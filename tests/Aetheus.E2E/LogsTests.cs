@@ -18,7 +18,7 @@ public class LogsTests : E2ETestBase
     {
         await NavigateToAsync("tasks");
         await WaitForDataGridAsync();
-        var seededTaskRow = Page.Locator(".omni-data-grid__row")
+        var seededTaskRow = Page.Locator(".lyra-data-grid__row")
             .Filter(new() { HasText = "Demo web diagnostic" });
         await Expect(seededTaskRow).ToBeVisibleAsync(new() { Timeout = 10000 });
         var taskIdText = (await seededTaskRow.Locator("td").First.InnerTextAsync()).Trim();
@@ -30,12 +30,12 @@ public class LogsTests : E2ETestBase
         await Expect(Page).ToHaveTitleAsync(new System.Text.RegularExpressions.Regex("Live Logs"));
         var watchButton = Page.GetByRole(AriaRole.Button, new() { Name = "Watch" });
         await Expect(watchButton).ToBeVisibleAsync(new() { Timeout = 10000 });
-        // Clear moved into the "..." menu (OmniOverflowMenu in Logs.razor), so it is
+        // Clear moved into the "..." menu (LyraOverflowMenu in Logs.razor), so it is
         // reached by opening that menu instead of from the toolbar. The assertion is kept: the
         // action still has to exist and still has to empty the panel further down.
         var moreActions = Page.Locator("button[title='More actions']");
         await Expect(moreActions).ToBeVisibleAsync(new() { Timeout = 10000 });
-        var taskIdInput = Page.Locator("input.omni-numeric");
+        var taskIdInput = Page.Locator("input.lyra-numeric");
         await Expect(taskIdInput.First).ToBeVisibleAsync(new() { Timeout = 10000 });
         var logPanel = Page.Locator(".live-log-panel");
         await Expect(logPanel).ToBeVisibleAsync();

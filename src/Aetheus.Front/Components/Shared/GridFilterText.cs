@@ -17,17 +17,17 @@ public static class GridFilterText
                 ? text.Value
                 : value;
 
-    /// <summary> The operators of a number column, equality first. OE's Number filter also offers
+    /// <summary> The operators of a number column, equality first. LE's Number filter also offers
     /// "contains" on the figure as shown, which the API's number columns (GridQueryMap.Number)
     /// refuse; the same list everywhere keeps local and remote grids alike. </summary>
-    public static IReadOnlyList<OmniDataGridFilterOperator> NumberOperators { get; } =
+    public static IReadOnlyList<LyraDataGridFilterOperator> NumberOperators { get; } =
     [
-        OmniDataGridFilterOperator.Equals,
-        OmniDataGridFilterOperator.NotEquals,
-        OmniDataGridFilterOperator.GreaterThan,
-        OmniDataGridFilterOperator.GreaterThanOrEquals,
-        OmniDataGridFilterOperator.LessThan,
-        OmniDataGridFilterOperator.LessThanOrEquals
+        LyraDataGridFilterOperator.Equals,
+        LyraDataGridFilterOperator.NotEquals,
+        LyraDataGridFilterOperator.GreaterThan,
+        LyraDataGridFilterOperator.GreaterThanOrEquals,
+        LyraDataGridFilterOperator.LessThan,
+        LyraDataGridFilterOperator.LessThanOrEquals
     ];
 
     /// <summary>Yes or No for <c>True</c> and <c>False</c>.</summary>

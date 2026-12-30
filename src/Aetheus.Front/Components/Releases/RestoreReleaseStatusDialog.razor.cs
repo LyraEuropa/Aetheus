@@ -6,7 +6,7 @@ namespace Aetheus.Front.Components.Releases;
 /// <see cref="RestoreReleaseStatusRequest"/>, or nothing when dismissed.</summary>
 public partial class RestoreReleaseStatusDialog
 {
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
 
     [Parameter] public string Version { get; set; } = string.Empty;
@@ -18,7 +18,7 @@ public partial class RestoreReleaseStatusDialog
     internal IReadOnlyList<ReleaseStatus> Targets =>
         ReleaseStatusRestore.Targets.Where(status => status != CurrentStatus).ToList();
 
-    private IReadOnlyList<OmniOption<ReleaseStatus>> TargetOptions =>
+    private IReadOnlyList<LyraOption<ReleaseStatus>> TargetOptions =>
         Targets.ToOptions(status => status, status => L.Localize(status));
 
     // The first target (Deployed, unless the release already is): the case this dialog exists for.

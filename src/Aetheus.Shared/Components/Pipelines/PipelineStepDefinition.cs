@@ -55,7 +55,7 @@ public sealed record PipelineStepDefinition
     /// <summary>Names the artifact published by an artifacts step from <see cref="TargetFiles"/>,
     /// allowing multiple artifacts per stage; maps to YAML artifact_name.</summary>
     public string? ArtifactName { get; init; }
-    /// <summary>Sets the lint SARIF category to code-quality (default) or accessibility through
+    /// <summary>Sets the lint SARIF category (<see cref="LintAnalysisCategories"/>, code-quality by default) through
     /// YAML analysis_category.</summary>
     public string? AnalysisCategory { get; init; }
     /// <summary>Run variables this step publishes at run time from a script (a
@@ -72,6 +72,10 @@ public sealed record PipelineStepDefinition
     public string? AnalysisPreset { get; init; }
     public List<PipelineAnalysisGateRuleDefinition> AnalysisRules { get; init; } = [];
     public PipelineAnalysisGradingDefinition? AnalysisGrading { get; init; }
+    /// <summary>The minimum of line coverage of a quality gate, a percentage, 85 when absent: the coverage finding opens
+    /// under it and the A starts at it (<see cref="AnalysisQualityThresholds"/>). Text, so that a template can take it from
+    /// a parameter; maps to YAML analysis_minimum_coverage.</summary>
+    public string? AnalysisMinimumCoverage { get; init; }
     /// <summary>Inline prompt for a provider-agnostic <c>type: ai</c> step.</summary>
     public string? Prompt { get; init; }
 
@@ -493,6 +497,11 @@ public sealed record PipelineStepDefinition
     /// must resolve to a full 40- or 64-character hexadecimal commit hash. Maps to YAML
     /// <c>source_commit</c>.</summary>
     public string? SourceCommit { get; init; }
+
+    /// <summary>type: trigger - an optional child that needs an agent of one system: the step is skipped, with its reason,
+    /// once no such agent has been online for the wait; a child already launched that none had picked is then cancelled. An
+    /// agent that is online but busy is waited for as without the block. Maps to YAML <c>skip_without_agent</c>.</summary>
+    public PipelineTriggerAgentWaitDefinition? SkipWithoutAgent { get; init; }
 
     /// <summary>type: restore-artifacts - name of the upstream pipeline, triggered by the direct
     /// parent orchestration run, that produced <see cref="Artifact"/>. Maps to

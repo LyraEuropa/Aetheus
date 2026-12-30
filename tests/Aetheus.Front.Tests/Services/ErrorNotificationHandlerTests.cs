@@ -3,10 +3,10 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Aetheus.Front.Resources;
+using LyraEuropa.Blazor.Components;
 using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
-using OmniEurope.Blazor.Components;
 
 namespace Aetheus.Front.Tests;
 
@@ -44,7 +44,7 @@ public class ErrorNotificationHandlerTests
         await client.SendAsync(new HttpRequestMessage(HttpMethod.Get, "http://localhost/api/data"), Xunit.TestContext.Current.CancellationToken);
 
         Assert.Single(notif.Toasts());
-        Assert.Equal(OmniSeverity.Danger, notif.Toasts()[0].Severity);
+        Assert.Equal(LyraSeverity.Danger, notif.Toasts()[0].Severity);
         Assert.Equal("Error 400", notif.Toasts()[0].Summary);
         client.Dispose();
         handler.Dispose();
@@ -86,7 +86,7 @@ public class ErrorNotificationHandlerTests
         await client.SendAsync(new HttpRequestMessage(HttpMethod.Get, "http://localhost/api/data"), Xunit.TestContext.Current.CancellationToken);
 
         Assert.Single(notif.Toasts());
-        Assert.Equal(OmniSeverity.Danger, notif.Toasts()[0].Severity);
+        Assert.Equal(LyraSeverity.Danger, notif.Toasts()[0].Severity);
         Assert.Equal("Error 500", notif.Toasts()[0].Summary);
         client.Dispose();
         handler.Dispose();
@@ -182,7 +182,7 @@ public class ErrorNotificationHandlerTests
         // (ResponseContentRead) - a second read of the already-consumed stream threw
         // ObjectDisposedException, which bubbled to the ErrorBoundary instead of the caller's normal
         // non-2xx handling. The handler must buffer first so the stream is read exactly once.
-        var notif = new OmniOverlayService(new FakeTimeProvider());
+        var notif = new LyraOverlayService(new FakeTimeProvider());
         var json = JsonSerializer.SerializeToUtf8Bytes(new ApiError { Message = "boom" });
         var innerHandler = new OneShotStubHandler(HttpStatusCode.BadRequest, json);
         var localizerMock = Substitute.For<IStringLocalizer<AppStrings>>();
@@ -203,7 +203,7 @@ public class ErrorNotificationHandlerTests
 
     private static async Task<string?> DetailOfAsync(HttpStatusCode status, string? body, string? mediaType)
     {
-        var notif = new OmniOverlayService(new FakeTimeProvider());
+        var notif = new LyraOverlayService(new FakeTimeProvider());
         var localizerMock = Substitute.For<IStringLocalizer<AppStrings>>();
         localizerMock[Arg.Any<string>()].Returns(ci => new LocalizedString((string)ci[0], (string)ci[0]));
         var toast = new NotifyHelper(notif, localizerMock);
@@ -267,10 +267,10 @@ public class ErrorNotificationHandlerTests
         }
     }
 
-    private static (OmniOverlayService notif, ErrorNotificationHandler handler, HttpClient client) CreateSetup(
+    private static (LyraOverlayService notif, ErrorNotificationHandler handler, HttpClient client) CreateSetup(
         HttpStatusCode statusCode, object? jsonBody = null)
     {
-        var notif = new OmniOverlayService(new FakeTimeProvider());
+        var notif = new LyraOverlayService(new FakeTimeProvider());
 
         var innerHandler = new StubHandler(statusCode, jsonBody);
         var localizerMock = Substitute.For<IStringLocalizer<AppStrings>>();

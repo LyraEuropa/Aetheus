@@ -9,13 +9,13 @@
    R3-41/R3-42: Restart is the one visible action (blue); Start, Stop, Reload and Test sit in the
    "More actions" menu with the conditions their buttons had. *@
 <SectionContent SectionName="@PageHeaderActions.SectionName">
-    <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@(() => ExecuteActionAsync(ApacheAction.Restart))" Disabled="@(AgentOffline || !Apache.IsRunning)" Class="@(ActionBusy ? "btn-busy" : null)" Busy="@(ActionBusy)" Label="@L["Restart"]" title="@L["Restart"]"><Icon><OmniIcon Name="OmniIconName.Refresh" /></Icon><ChildContent><span>@L["Restart"]</span></ChildContent></OmniButton>
-    <OmniOverflowMenu Label="@L["MoreActions"]">
-        <OmniMenuItem OnClick="@(() => ExecuteActionAsync(ApacheAction.Start))" Disabled="@(AgentOffline || Apache.IsRunning || ActionBusy)"><Icon><OmniIcon Name="OmniIconName.Play" /></Icon><ChildContent>@L["Start"]</ChildContent></OmniMenuItem>
-        <OmniMenuItem Tone="OmniTone.Danger" OnClick="@(() => ShowDestructiveConfirm(L["StopApache"], L["ConfirmStopApache"], () => ExecuteActionAsync(ApacheAction.Stop), L["Stop"].Value, OmniIconName.Stop))" Disabled="@(AgentOffline || !Apache.IsRunning || ActionBusy)"><Icon><OmniIcon Name="OmniIconName.Stop" /></Icon><ChildContent>@L["Stop"]</ChildContent></OmniMenuItem>
-        <OmniMenuItem OnClick="@(() => ExecuteActionAsync(ApacheAction.Reload))" Disabled="@(AgentOffline || !Apache.IsRunning || ActionBusy)"><Icon><OmniIcon Name="OmniIconName.Sync" /></Icon><ChildContent>@L["Reload"]</ChildContent></OmniMenuItem>
-        <OmniMenuItem Disabled="@(AgentOffline || ActionBusy)" OnClick="@(() => ExecuteActionAsync(ApacheAction.TestConfig))" title="@L["TestConfig"]"><Icon><OmniIcon Name="OmniIconName.CheckCircle" /></Icon><ChildContent>@L["Test"]</ChildContent></OmniMenuItem>
-    </OmniOverflowMenu>
+    <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@(() => ExecuteActionAsync(ApacheAction.Restart))" Disabled="@(AgentOffline || !Apache.IsRunning)" Class="@(ActionBusy ? "btn-busy" : null)" Busy="@(ActionBusy)" Label="@L["Restart"]" title="@L["Restart"]"><Icon><LyraIcon Name="LyraIconName.Refresh" /></Icon><ChildContent><span>@L["Restart"]</span></ChildContent></LyraButton>
+    <LyraOverflowMenu Label="@L["MoreActions"]">
+        <LyraMenuItem OnClick="@(() => ExecuteActionAsync(ApacheAction.Start))" Disabled="@(AgentOffline || Apache.IsRunning || ActionBusy)"><Icon><LyraIcon Name="LyraIconName.Play" /></Icon><ChildContent>@L["Start"]</ChildContent></LyraMenuItem>
+        <LyraMenuItem Tone="LyraTone.Danger" OnClick="@(() => ShowDestructiveConfirm(L["StopApache"], L["ConfirmStopApache"], () => ExecuteActionAsync(ApacheAction.Stop), L["Stop"].Value, LyraIconName.Stop))" Disabled="@(AgentOffline || !Apache.IsRunning || ActionBusy)"><Icon><LyraIcon Name="LyraIconName.Stop" /></Icon><ChildContent>@L["Stop"]</ChildContent></LyraMenuItem>
+        <LyraMenuItem OnClick="@(() => ExecuteActionAsync(ApacheAction.Reload))" Disabled="@(AgentOffline || !Apache.IsRunning || ActionBusy)"><Icon><LyraIcon Name="LyraIconName.Sync" /></Icon><ChildContent>@L["Reload"]</ChildContent></LyraMenuItem>
+        <LyraMenuItem Disabled="@(AgentOffline || ActionBusy)" OnClick="@(() => ExecuteActionAsync(ApacheAction.TestConfig))" title="@L["TestConfig"]"><Icon><LyraIcon Name="LyraIconName.CheckCircle" /></Icon><ChildContent>@L["Test"]</ChildContent></LyraMenuItem>
+    </LyraOverflowMenu>
 </SectionContent>
 
 @* --- Status bar ---
@@ -23,37 +23,37 @@
    only a stopped Apache is flagged. The row exists only when there is something to say, to give the room back. *@
 @if (!Apache.IsRunning || Apache.Pid.HasValue)
 {
-    <OmniRow Gap="OmniSpacing.Small" Align="OmniAlignment.Center" Class="omni-u-mb-lg">
+    <LyraRow Gap="LyraSpacing.Small" Align="LyraAlignment.Center" Class="lyra-u-mb-lg">
         @if (!Apache.IsRunning)
         {
-            <OmniBadge Icon="@(BadgeIcon.ForState(GetStatusBadge(false)))" Fill="OmniFill.Solid" Tone="@GetStatusBadge(false)">@L["Stopped"]</OmniBadge>
+            <LyraBadge Icon="@(BadgeIcon.ForState(GetStatusBadge(false)))" Fill="LyraFill.Solid" Tone="@GetStatusBadge(false)">@L["Stopped"]</LyraBadge>
         }
         @if (Apache.Pid.HasValue)
         {
-            <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="omni-u-m-0">PID @Apache.Pid</OmniText>
+            <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted" Class="lyra-u-m-0">PID @Apache.Pid</LyraText>
         }
-    </OmniRow>
+    </LyraRow>
 }
 
 <ServerTaskFollower @ref="_follower" AdoptedTitle="@AdoptedTitle" ServerId="@ServerId" NamePrefix="Apache" SettleOnHeartbeat="true" />
 
 @if (Apache.CollectionDegraded)
 {
-        <OmniAlert Severity="OmniSeverity.Warning" Title="@L["ApacheCollectionDegraded"]">
+        <LyraAlert Severity="LyraSeverity.Warning" Title="@L["ApacheCollectionDegraded"]">
         @L["ApacheCollectionDegradedHint"]
         @if (!string.IsNullOrWhiteSpace(Apache.CollectionDiagnostics))
         {
-            <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="omni-u-mt-sm omni-u-mb-0">
+            <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted" Class="lyra-u-mt-sm lyra-u-mb-0">
                 @Apache.CollectionDiagnostics
-            </OmniText>
+            </LyraText>
         }
-        </OmniAlert>
+        </LyraAlert>
 }
 
 <UrlSyncedTabs Slugs="@(new[] { "sites", "modules", "logs", "relations" })">
     <Tabs>
         @* --- Sites tab (enabled + disabled, split) --- *@
-        <OmniTabsItem Key="sites" Title="@L["Sites"]"><Icon><OmniIcon Name="@MaterialIconMap.Resolve("language")" /></Icon><ChildContent>
+        <LyraTabsItem Key="sites" Title="@L["Sites"]"><Icon><LyraIcon Name="@MaterialIconMap.Resolve("language")" /></Icon><ChildContent>
             @* Recette R-120: no count and no free-text filter above the lists (the grids filter by column, in the
                row under their header, and the headings carry the counts). Both grids are capped to about ten rows
                and scroll inside, neither fills the remaining height. *@
@@ -61,13 +61,13 @@
                domain serves. A `:80` + `:443` pair that share the same .conf - the common case -
                collapses from 2 rows to 1. Per-port action buttons disable/edit the matching
                config file. *@
-            <OmniHeading Level="OmniHeadingLevel.H5" Class="omni-u-mt-md omni-u-mb-sm">
+            <LyraHeading Level="LyraHeadingLevel.H5" Class="lyra-u-mt-md lyra-u-mb-sm">
                 @L["SitesEnabled"] (@EnabledVirtualHostGroups.Count) <ApacheSiteFilesHelp />
-            </OmniHeading>
-            <OmniDataGrid @ref="_enabledGrid" Id="apache-sites-enabled" ExportTitle="@ExportContext.Title(L["SitesEnabled"])" ExportFields="@ExportContext.Fields()" Items="@EnabledVirtualHostGroups" TItem="ApacheVirtualHostGroup" KeyOf="@(row => row.ServerName)" NewRowHighlight="@(TimeSpan.FromSeconds(5))" ScrollMode="OmniDataGridScrollMode.Virtual" VirtualizationOverscanCount="3" MaxHeight="@AetheusGrid.TenRowsMaxHeight" FilterPlacement="OmniDataGridFilterPlacement.Row"
+            </LyraHeading>
+            <LyraDataGrid @ref="_enabledGrid" Id="apache-sites-enabled" ExportTitle="@ExportContext.Title(L["SitesEnabled"])" ExportFields="@ExportContext.Fields()" Items="@EnabledVirtualHostGroups" TItem="ApacheVirtualHostGroup" KeyOf="@(row => row.ServerName)" NewRowHighlight="@(TimeSpan.FromSeconds(5))" ScrollMode="LyraDataGridScrollMode.Virtual" VirtualizationOverscanCount="3" MaxHeight="@AetheusGrid.TenRowsMaxHeight" FilterPlacement="LyraDataGridFilterPlacement.Row"
                 OnRowClick="@(args => OpenConfigEditorAsync(Path.GetFileName(args.Item.Primary.ConfigFile)))">
                 <Columns>
-                    <OmniDataGridColumn Class="omni-data-grid__cell--text" Frozen="true" TItem="ApacheVirtualHostGroup" Property="ServerName" Title="@L["ServerName"]" Filterable="true">
+                    <LyraDataGridColumn Class="lyra-data-grid__cell--text" Frozen="true" TItem="ApacheVirtualHostGroup" Property="ServerName" Title="@L["ServerName"]" Filterable="true">
                         @* Recette R-15: the files behind the domain are named right under it (a file of an old name grouped
                            under a domain it still declares shows without hovering), with the ports each one serves. *@
                         <Template Context="g">
@@ -77,43 +77,43 @@
                                 <ApacheSiteFileLineView FileName="@line.File" Ports="@line.Ports" Owner="@line.ForeignOwner" />
                             }
                         </Template>
-                    </OmniDataGridColumn>
+                    </LyraDataGridColumn>
                     @* Recette R-13: the VirtualHost count has its own column (it was a "× n" badge beside the name). *@
-                    <OmniDataGridColumn TItem="ApacheVirtualHostGroup" Property="BlockCount" Title="@L["ApacheBlocks"]" Width="6rem" TextAlign="OmniAlignment.End" Filterable="false" />
-                    <OmniDataGridColumn TItem="ApacheVirtualHostGroup" ExportValue="@PortsExport" Title="@L["Ports"]" Width="12.5rem" Sortable="false" Filterable="false">
+                    <LyraDataGridColumn TItem="ApacheVirtualHostGroup" Property="BlockCount" Title="@L["ApacheBlocks"]" Width="6rem" TextAlign="LyraAlignment.End" Filterable="false" />
+                    <LyraDataGridColumn TItem="ApacheVirtualHostGroup" ExportValue="@PortsExport" Title="@L["Ports"]" Width="12.5rem" Sortable="false" Filterable="false">
                         <Template Context="g">
-                            <OmniRow Gap="OmniSpacing.XSmall">
+                            <LyraRow Gap="LyraSpacing.XSmall">
                                 @foreach (var m in g.Members)
                                 {
-                                    <NumberBadge Fill="OmniFill.Solid" Tone="@(m.Port == 443 ? OmniTone.Success : OmniTone.Accent)"
+                                    <NumberBadge Fill="LyraFill.Solid" Tone="@(m.Port == 443 ? LyraTone.Success : LyraTone.Accent)"
                                         title="@($"{m.Port} → {System.IO.Path.GetFileName(m.ConfigFile)}")">@m.Port.ToString()</NumberBadge>
                                 }
-                            </OmniRow>
+                            </LyraRow>
                         </Template>
-                    </OmniDataGridColumn>
-                    <OmniDataGridColumn TItem="ApacheVirtualHostGroup" Title="@L["Actions"]" Width="20rem" Sortable="false" Filterable="false">
+                    </LyraDataGridColumn>
+                    <LyraDataGridColumn TItem="ApacheVirtualHostGroup" Title="@L["Actions"]" Width="20rem" Sortable="false" Filterable="false">
                         <Template Context="g">
                             <span @onclick:stopPropagation="true" @onkeydown:stopPropagation="true">
-                            <OmniRow Gap="OmniSpacing.XSmall">
-                                <OmniButton Disabled="@AgentOffline" Variant="OmniButtonVariant.Secondary" OnClick="@(() => OpenConfigEditorAsync(Path.GetFileName(g.Primary.ConfigFile)))" title="@L["EditConfig"]" Label="@L["EditConfig"]"><Icon><OmniIcon Name="OmniIconName.Edit" /></Icon></OmniButton>
+                            <LyraRow Gap="LyraSpacing.XSmall">
+                                <LyraButton Disabled="@AgentOffline" Variant="LyraButtonVariant.Secondary" OnClick="@(() => OpenConfigEditorAsync(Path.GetFileName(g.Primary.ConfigFile)))" title="@L["EditConfig"]" Label="@L["EditConfig"]"><Icon><LyraIcon Name="LyraIconName.Edit" /></Icon></LyraButton>
                                 @foreach (var m in g.Members)
                                 {
-                                    <OmniButton Disabled="@(AgentOffline || ActionBusy)" Variant="OmniButtonVariant.Danger" OnClick="@(() => ExecuteActionAsync(ApacheAction.DisableSite, Path.GetFileName(m.ConfigFile)))" title="@($"{L["Disable"]} {Path.GetFileName(m.ConfigFile)} ({m.Port})")"><Icon><OmniIcon Name="OmniIconName.Prohibit" /></Icon><ChildContent><span>@($":{m.Port}")</span></ChildContent></OmniButton>
+                                    <LyraButton Disabled="@(AgentOffline || ActionBusy)" Variant="LyraButtonVariant.Danger" OnClick="@(() => ExecuteActionAsync(ApacheAction.DisableSite, Path.GetFileName(m.ConfigFile)))" title="@($"{L["Disable"]} {Path.GetFileName(m.ConfigFile)} ({m.Port})")"><Icon><LyraIcon Name="LyraIconName.Prohibit" /></Icon><ChildContent><span>@($":{m.Port}")</span></ChildContent></LyraButton>
                                 }
-                            </OmniRow>
+                            </LyraRow>
                             </span>
                         </Template>
-                    </OmniDataGridColumn>
+                    </LyraDataGridColumn>
                 </Columns>
-            </OmniDataGrid>
+            </LyraDataGrid>
 
-            <OmniHeading Level="OmniHeadingLevel.H5" Class="omni-u-mt-lg omni-u-mb-sm">
+            <LyraHeading Level="LyraHeadingLevel.H5" Class="lyra-u-mt-lg lyra-u-mb-sm">
                 @L["SitesDisabled"] (@DisabledVirtualHostGroups.Count) <ApacheSiteFilesHelp />
-            </OmniHeading>
-            <OmniDataGrid @ref="_disabledGrid" Id="apache-sites-disabled" ExportTitle="@ExportContext.Title(L["SitesDisabled"])" ExportFields="@ExportContext.Fields()" Items="@DisabledVirtualHostGroups" TItem="ApacheVirtualHostGroup" KeyOf="@(row => row.ServerName)" NewRowHighlight="@(TimeSpan.FromSeconds(5))" ScrollMode="OmniDataGridScrollMode.Virtual" VirtualizationOverscanCount="3" MaxHeight="@AetheusGrid.TenRowsMaxHeight" FilterPlacement="OmniDataGridFilterPlacement.Row"
+            </LyraHeading>
+            <LyraDataGrid @ref="_disabledGrid" Id="apache-sites-disabled" ExportTitle="@ExportContext.Title(L["SitesDisabled"])" ExportFields="@ExportContext.Fields()" Items="@DisabledVirtualHostGroups" TItem="ApacheVirtualHostGroup" KeyOf="@(row => row.ServerName)" NewRowHighlight="@(TimeSpan.FromSeconds(5))" ScrollMode="LyraDataGridScrollMode.Virtual" VirtualizationOverscanCount="3" MaxHeight="@AetheusGrid.TenRowsMaxHeight" FilterPlacement="LyraDataGridFilterPlacement.Row"
                 OnRowClick="@(args => OpenConfigEditorAsync(Path.GetFileName(args.Item.Primary.ConfigFile)))">
                 <Columns>
-                    <OmniDataGridColumn Class="omni-data-grid__cell--text" Frozen="true" TItem="ApacheVirtualHostGroup" Property="ServerName" Title="@L["ServerName"]" Filterable="true">
+                    <LyraDataGridColumn Class="lyra-data-grid__cell--text" Frozen="true" TItem="ApacheVirtualHostGroup" Property="ServerName" Title="@L["ServerName"]" Filterable="true">
                         @* Recette R-15: the files behind the domain are named right under it (a file of an old name grouped
                            under a domain it still declares shows without hovering), with the ports each one serves. *@
                         <Template Context="g">
@@ -123,106 +123,106 @@
                                 <ApacheSiteFileLineView FileName="@line.File" Ports="@line.Ports" Owner="@line.ForeignOwner" />
                             }
                         </Template>
-                    </OmniDataGridColumn>
+                    </LyraDataGridColumn>
                     @* Recette R-13: the VirtualHost count has its own column (it was a "× n" badge beside the name). *@
-                    <OmniDataGridColumn TItem="ApacheVirtualHostGroup" Property="BlockCount" Title="@L["ApacheBlocks"]" Width="6rem" TextAlign="OmniAlignment.End" Filterable="false" />
-                    <OmniDataGridColumn TItem="ApacheVirtualHostGroup" ExportValue="@PortsExport" Title="@L["Ports"]" Width="12.5rem" Sortable="false" Filterable="false">
+                    <LyraDataGridColumn TItem="ApacheVirtualHostGroup" Property="BlockCount" Title="@L["ApacheBlocks"]" Width="6rem" TextAlign="LyraAlignment.End" Filterable="false" />
+                    <LyraDataGridColumn TItem="ApacheVirtualHostGroup" ExportValue="@PortsExport" Title="@L["Ports"]" Width="12.5rem" Sortable="false" Filterable="false">
                         <Template Context="g">
-                            <OmniRow Gap="OmniSpacing.XSmall">
+                            <LyraRow Gap="LyraSpacing.XSmall">
                                 @foreach (var m in g.Members)
                                 {
-                                    <NumberBadge Fill="OmniFill.Solid" Tone="OmniTone.Neutral">@m.Port.ToString()</NumberBadge>
+                                    <NumberBadge Fill="LyraFill.Solid" Tone="LyraTone.Neutral">@m.Port.ToString()</NumberBadge>
                                 }
-                            </OmniRow>
+                            </LyraRow>
                         </Template>
-                    </OmniDataGridColumn>
-                    <OmniDataGridColumn TItem="ApacheVirtualHostGroup" Title="@L["Actions"]" Width="20rem" Sortable="false" Filterable="false">
+                    </LyraDataGridColumn>
+                    <LyraDataGridColumn TItem="ApacheVirtualHostGroup" Title="@L["Actions"]" Width="20rem" Sortable="false" Filterable="false">
                         <Template Context="g">
                             <span @onclick:stopPropagation="true" @onkeydown:stopPropagation="true">
-                            <OmniRow Gap="OmniSpacing.XSmall">
-                                <OmniButton Disabled="@AgentOffline" Variant="OmniButtonVariant.Secondary" OnClick="@(() => OpenConfigEditorAsync(Path.GetFileName(g.Primary.ConfigFile)))" title="@L["EditConfig"]" Label="@L["EditConfig"]"><Icon><OmniIcon Name="OmniIconName.Edit" /></Icon></OmniButton>
+                            <LyraRow Gap="LyraSpacing.XSmall">
+                                <LyraButton Disabled="@AgentOffline" Variant="LyraButtonVariant.Secondary" OnClick="@(() => OpenConfigEditorAsync(Path.GetFileName(g.Primary.ConfigFile)))" title="@L["EditConfig"]" Label="@L["EditConfig"]"><Icon><LyraIcon Name="LyraIconName.Edit" /></Icon></LyraButton>
                                 @foreach (var m in g.Members)
                                 {
-                                <OmniButton Disabled="@(AgentOffline || ActionBusy)" Variant="OmniButtonVariant.Secondary" OnClick="@(() => ExecuteActionAsync(ApacheAction.EnableSite, Path.GetFileName(m.ConfigFile)))" title="@($"{L["Enable"]} {Path.GetFileName(m.ConfigFile)} ({m.Port})")"><Icon><OmniIcon Name="OmniIconName.Check" /></Icon><ChildContent><span>@($":{m.Port}")</span></ChildContent></OmniButton>
+                                <LyraButton Disabled="@(AgentOffline || ActionBusy)" Variant="LyraButtonVariant.Secondary" OnClick="@(() => ExecuteActionAsync(ApacheAction.EnableSite, Path.GetFileName(m.ConfigFile)))" title="@($"{L["Enable"]} {Path.GetFileName(m.ConfigFile)} ({m.Port})")"><Icon><LyraIcon Name="LyraIconName.Check" /></Icon><ChildContent><span>@($":{m.Port}")</span></ChildContent></LyraButton>
                                 }
                                 @* Recette R-12: a disabled site's file can be deleted, one entry per file of the row. *@
-                                <OmniOverflowMenu Label="@L["MoreActions"]">
+                                <LyraOverflowMenu Label="@L["MoreActions"]">
                                     @foreach (var file in SiteFiles(g))
                                     {
-                                        <OmniMenuItem Tone="OmniTone.Danger" Disabled="@(AgentOffline || ActionBusy)" OnClick="@(() => ConfirmDeleteSite(file))"><Icon><OmniIcon Name="OmniIconName.Delete" /></Icon><ChildContent>@string.Format(L["ApacheDeleteSiteItem"], file)</ChildContent></OmniMenuItem>
+                                        <LyraMenuItem Tone="LyraTone.Danger" Disabled="@(AgentOffline || ActionBusy)" OnClick="@(() => ConfirmDeleteSite(file))"><Icon><LyraIcon Name="LyraIconName.Delete" /></Icon><ChildContent>@string.Format(L["ApacheDeleteSiteItem"], file)</ChildContent></LyraMenuItem>
                                     }
-                                </OmniOverflowMenu>
-                            </OmniRow>
+                                </LyraOverflowMenu>
+                            </LyraRow>
                             </span>
                         </Template>
-                    </OmniDataGridColumn>
+                    </LyraDataGridColumn>
                 </Columns>
-            </OmniDataGrid>
-        </ChildContent></OmniTabsItem>
+            </LyraDataGrid>
+        </ChildContent></LyraTabsItem>
 
         @* --- Modules tab --- *@
-        <OmniTabsItem Key="modules" Title="@L["Modules"]"><Icon><OmniIcon Name="@MaterialIconMap.Resolve("extension")" /></Icon><ChildContent>
+        <LyraTabsItem Key="modules" Title="@L["Modules"]"><Icon><LyraIcon Name="@MaterialIconMap.Resolve("extension")" /></Icon><ChildContent>
             @* Recette R-120: no count and no free-text filter above the grid; the grid filters by column, in the row
                under its header. *@
-            <OmniDataGrid @ref="_modulesGrid" ExportTitle="@ExportContext.Title(L["Modules"])" ExportFields="@ExportContext.Fields()" FillAvailableHeight="true" Items="@Apache.Modules" TItem="ApacheModuleDto" KeyOf="@(row => row.Name)" NewRowHighlight="@(TimeSpan.FromSeconds(5))" ScrollMode="OmniDataGridScrollMode.Virtual" VirtualizationOverscanCount="3" FilterPlacement="OmniDataGridFilterPlacement.Row">
+            <LyraDataGrid @ref="_modulesGrid" ExportTitle="@ExportContext.Title(L["Modules"])" ExportFields="@ExportContext.Fields()" FillAvailableHeight="true" Items="@Apache.Modules" TItem="ApacheModuleDto" KeyOf="@(row => row.Name)" NewRowHighlight="@(TimeSpan.FromSeconds(5))" ScrollMode="LyraDataGridScrollMode.Virtual" VirtualizationOverscanCount="3" FilterPlacement="LyraDataGridFilterPlacement.Row">
                 <Columns>
-                    <OmniDataGridColumn Frozen="true" TItem="ApacheModuleDto" Property="Name" Title="@L["Module"]" Filterable="true" />
-                    <OmniDataGridColumn TItem="ApacheModuleDto" Property="Type" Title="@L["Type"]" Width="7.5rem" Filterable="true" FilterType="OmniDataGridColumnFilterType.MultiSelect">
+                    <LyraDataGridColumn Frozen="true" TItem="ApacheModuleDto" Property="Name" Title="@L["Module"]" Filterable="true" />
+                    <LyraDataGridColumn TItem="ApacheModuleDto" Property="Type" Title="@L["Type"]" Width="7.5rem" Filterable="true" FilterType="LyraDataGridColumnFilterType.MultiSelect">
                         <Template Context="m">
-                            <OmniBadge Icon="@(BadgeIcon.Of(m.Type == "static" ? OmniIconName.Document : OmniIconName.ArrowRight))" Fill="OmniFill.Solid" Tone="@(m.Type == "static" ? OmniTone.Neutral : OmniTone.Accent)">@m.Type</OmniBadge>
+                            <LyraBadge Icon="@(BadgeIcon.Of(m.Type == "static" ? LyraIconName.Document : LyraIconName.ArrowRight))" Fill="LyraFill.Solid" Tone="@(m.Type == "static" ? LyraTone.Neutral : LyraTone.Accent)">@m.Type</LyraBadge>
                         </Template>
-                    </OmniDataGridColumn>
-                    <OmniDataGridColumn TItem="ApacheModuleDto" Title="@L["Actions"]" Width="10rem" Sortable="false">
+                    </LyraDataGridColumn>
+                    <LyraDataGridColumn TItem="ApacheModuleDto" Title="@L["Actions"]" Width="10rem" Sortable="false">
                         <Template Context="m">
                             @if (m.Type == "shared")
                             {
                                 @if (m.IsEnabled && IsEssentialModule(m))
                                 {
-                                    <OmniBadge Icon="@BadgeIcon.Of(OmniIconName.Lock)" Fill="OmniFill.Tonal" Tone="OmniTone.Neutral">@L["ApacheModuleEssential"]</OmniBadge>
+                                    <LyraBadge Icon="@BadgeIcon.Of(LyraIconName.Lock)" Fill="LyraFill.Tonal" Tone="LyraTone.Neutral">@L["ApacheModuleEssential"]</LyraBadge>
                                 }
                                 else if (m.IsEnabled)
                                 {
-                                    <OmniButton Disabled="@(AgentOffline || ActionBusy)" Variant="OmniButtonVariant.Danger" OnClick="@(() => ShowDestructiveConfirm(L["DisableModule"], string.Format(L["ConfirmDisableModule"], m.Name),
-                                            () => ExecuteActionAsync(ApacheAction.DisableModule, m.Name.Replace("_module", "")), L["Disable"].Value, OmniIconName.Prohibit))" title="@L["Disable"]" Label="@L["Disable"]"><Icon><OmniIcon Name="OmniIconName.Prohibit" /></Icon></OmniButton>
+                                    <LyraButton Disabled="@(AgentOffline || ActionBusy)" Variant="LyraButtonVariant.Danger" OnClick="@(() => ShowDestructiveConfirm(L["DisableModule"], string.Format(L["ConfirmDisableModule"], m.Name),
+                                            () => ExecuteActionAsync(ApacheAction.DisableModule, m.Name.Replace("_module", "")), L["Disable"].Value, LyraIconName.Prohibit))" title="@L["Disable"]" Label="@L["Disable"]"><Icon><LyraIcon Name="LyraIconName.Prohibit" /></Icon></LyraButton>
                                 }
                                 else
                                 {
-                                <OmniButton Disabled="@(AgentOffline || ActionBusy)" Variant="OmniButtonVariant.Secondary" OnClick="@(() => ExecuteActionAsync(ApacheAction.EnableModule, m.Name.Replace("_module", "")))" title="@L["Enable"]" Label="@L["Enable"]"><Icon><OmniIcon Name="OmniIconName.Check" /></Icon></OmniButton>
+                                <LyraButton Disabled="@(AgentOffline || ActionBusy)" Variant="LyraButtonVariant.Secondary" OnClick="@(() => ExecuteActionAsync(ApacheAction.EnableModule, m.Name.Replace("_module", "")))" title="@L["Enable"]" Label="@L["Enable"]"><Icon><LyraIcon Name="LyraIconName.Check" /></Icon></LyraButton>
                                 }
                             }
                         </Template>
-                    </OmniDataGridColumn>
+                    </LyraDataGridColumn>
                 </Columns>
-            </OmniDataGrid>
-        </ChildContent></OmniTabsItem>
+            </LyraDataGrid>
+        </ChildContent></LyraTabsItem>
 
         @* --- Logs tab --- *@
-        <OmniTabsItem Key="logs" Title="@L["Logs"]"><Icon><OmniIcon Name="@MaterialIconMap.Resolve("terminal")" /></Icon><ChildContent>
-            <OmniRow Gap="OmniSpacing.Small" Align="OmniAlignment.Center" Class="omni-u-mb-md">
-                <OmniDropDown aria-label="@L["SelectLogType"]" @bind-Value="_logType" TValue="string" Options="@((new[] { "error", "access" }).ToOptions(item => (string)item, item => item))"
+        <LyraTabsItem Key="logs" Title="@L["Logs"]"><Icon><LyraIcon Name="@MaterialIconMap.Resolve("terminal")" /></Icon><ChildContent>
+            <LyraRow Gap="LyraSpacing.Small" Align="LyraAlignment.Center" Class="lyra-u-mb-md">
+                <LyraDropDown aria-label="@L["SelectLogType"]" @bind-Value="_logType" TValue="string" Options="@((new[] { "error", "access" }).ToOptions(item => (string)item, item => item))"
                     Class="w-rem-8-75" />
-                <OmniNumeric aria-label="@L["Lines"]" @bind-Value="_logLines" TValue="int" Minimum="1" Maximum="10000" Class="w-rem-6" />
-                <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="omni-u-m-0">@L["Lines"]</OmniText>
-                <OmniButton Disabled="@AgentOffline" Variant="OmniButtonVariant.Primary" OnClick="@FetchLogsAsync" Class="@(_logLoading ? "btn-busy" : null)" Busy="@(_logLoading)"><Icon><OmniIcon Name="OmniIconName.Download" /></Icon><ChildContent><span>@L["ViewLogs"]</span></ChildContent></OmniButton>
+                <LyraNumeric aria-label="@L["Lines"]" @bind-Value="_logLines" TValue="int" Minimum="1" Maximum="10000" Class="w-rem-6" />
+                <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted" Class="lyra-u-m-0">@L["Lines"]</LyraText>
+                <LyraButton Disabled="@AgentOffline" Variant="LyraButtonVariant.Primary" OnClick="@FetchLogsAsync" Class="@(_logLoading ? "btn-busy" : null)" Busy="@(_logLoading)"><Icon><LyraIcon Name="LyraIconName.Download" /></Icon><ChildContent><span>@L["ViewLogs"]</span></ChildContent></LyraButton>
                 @* STD-BTN detection 11: View logs visible, the other actions in the menu. *@
-                <OmniOverflowMenu Label="@L["MoreActions"]">
-                    <OmniMenuItem OnClick="@ToggleFollow" Disabled="@(AgentOffline && !_logFollowing)"><Icon><OmniIcon Name="@MaterialIconMap.Resolve((_logFollowing ? "stop" : "play_arrow"))" /></Icon><ChildContent>@(_logFollowing ? L["StopFollow"] : L["FollowLogs"])</ChildContent></OmniMenuItem>
-                </OmniOverflowMenu>
-            </OmniRow>
+                <LyraOverflowMenu Label="@L["MoreActions"]">
+                    <LyraMenuItem OnClick="@ToggleFollow" Disabled="@(AgentOffline && !_logFollowing)"><Icon><LyraIcon Name="@MaterialIconMap.Resolve((_logFollowing ? "stop" : "play_arrow"))" /></Icon><ChildContent>@(_logFollowing ? L["StopFollow"] : L["FollowLogs"])</ChildContent></LyraMenuItem>
+                </LyraOverflowMenu>
+            </LyraRow>
 
             @if (_logDiagnostic is not null)
             {
-                <OmniAlert Severity="OmniSeverity.Warning" data-testid="apache-log-diagnostic">@_logDiagnostic</OmniAlert>
+                <LyraAlert Severity="LyraSeverity.Warning" data-testid="apache-log-diagnostic">@_logDiagnostic</LyraAlert>
             }
             else if (_logContent is not null)
             {
-                <OmniCodeBlock Code="@_logContent" Title="@($"{L["Logs"]} - {_logType}")" Wrap="true" Class="@(_logFollowing ? "apache-log-output code-block-bounded apache-log-follow" : "apache-log-output code-block-bounded")" />
+                <LyraCodeBlock Code="@_logContent" Title="@($"{L["Logs"]} - {_logType}")" Wrap="true" Class="@(_logFollowing ? "apache-log-output code-block-bounded apache-log-follow" : "apache-log-output code-block-bounded")" />
             }
-        </ChildContent></OmniTabsItem>
+        </ChildContent></LyraTabsItem>
 
         @* --- Relations tab --- *@
-        <OmniTabsItem Key="relations" Title="@L["Relations"]"><Icon><OmniIcon Name="@MaterialIconMap.Resolve("link")" /></Icon><ChildContent>
+        <LyraTabsItem Key="relations" Title="@L["Relations"]"><Icon><LyraIcon Name="@MaterialIconMap.Resolve("link")" /></Icon><ChildContent>
             <ModuleLinksTab ServerId="ServerId" SourceType="ModuleLinkType.Apache" Resources="@ApacheResourceNames" />
-        </ChildContent></OmniTabsItem>
+        </ChildContent></LyraTabsItem>
     </Tabs>
 </UrlSyncedTabs>

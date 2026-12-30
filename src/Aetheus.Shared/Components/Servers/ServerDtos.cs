@@ -107,8 +107,13 @@ public record ServerDto
     public bool RequireContainerIsolation { get; init; }
 
     /// <summary>User decision 2026-12-11: an admin declared this server a development workstation, so the Testcontainers
-    /// reaper (Ryuk) of the test suites run there by hand is recognised even outside a pipeline task. Off by default.</summary>
+    /// reaper (Ryuk) of the test suites run there by hand is recognised even outside a pipeline task, a container risk is
+    /// notified in the application only (no mail, no channel message), and a missing memory limit raises no alert. Off by default.</summary>
     public bool DevelopmentWorkstation { get; init; }
+
+    /// <summary>User decision 2026-12-21 (D21-27): how many pipeline runs may execute steps on this server at the same
+    /// time; the steps of the others wait, oldest run first. A deployment is never held by it. 1 by default.</summary>
+    public int MaxConcurrentPipelineRuns { get; init; } = ServerPipelineConcurrency.Default;
 
     /// <summary>S-DES-23: the agent runs with <c>AllowInsecureCerts</c> (TLS validation disabled -
     /// dev only). Reported every heartbeat; drives a discreet "TLS non vérifié" badge on the server card.</summary>
@@ -665,6 +670,10 @@ public sealed record RetiredServerDto
     /// <summary>True when a machine identity was recorded, so a reinstall is recognised even if the
     /// host was renamed; false means only the hostname can bring it back.</summary>
     public bool HasMachineIdentity { get; init; }
+
+    /// <summary>True for what a server left behind when it moved to another organization (ORG25-3): its history only,
+    /// which no reinstallation brings back.</summary>
+    public bool MovedAway { get; init; }
 }
 
 public sealed record UpdateServerRequest
@@ -698,8 +707,18 @@ public sealed record UpdateContainerIsolationPolicyRequest
 }
 
 /// <summary>Declares or withdraws a server as a development workstation (user decision 2026-12-11): on such a server the
-/// Testcontainers reaper of the test suites run by hand is recognised outside a pipeline task.</summary>
+/// Testcontainers reaper of the test suites run by hand is recognised outside a pipeline task, a container risk is shown
+/// and notified in the application without mail or channel message, and no container is alerted for lacking a memory limit.</summary>
 public sealed record UpdateDevelopmentWorkstationRequest
 {
     public bool DevelopmentWorkstation { get; init; }
+}
+
+/// <summary>Sets how many pipeline runs may execute steps on a server at the same time (user decision 2026-12-21,
+/// D21-27). The value is required: a body without it is refused rather than read as the default.</summary>
+public sealed record UpdatePipelineConcurrencyRequest
+{
+    [Required]
+    [Range(ServerPipelineConcurrency.Minimum, ServerPipelineConcurrency.Maximum)]
+    public int? MaxConcurrentPipelineRuns { get; init; }
 }

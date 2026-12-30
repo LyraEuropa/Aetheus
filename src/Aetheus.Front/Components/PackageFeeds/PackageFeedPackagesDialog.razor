@@ -2,52 +2,52 @@
 
 @* R-99, R-1: the page veil is held while a package is being removed; the dialog's content stays mounted. *@
 <VeilHold Busy="@_removing" />
-<OmniStack data-testid="package-feed-packages-zone">
-<OmniStack Orientation="OmniOrientation.Horizontal" Wrap="true" Align="OmniAlignment.Center" Gap="OmniSpacing.Small">
-        <OmniTextBox aria-label="@L["PackageName"]" @bind-Value="_newPackage" Placeholder="@L["PackageName"]" Class="omni-u-grow" />
-        <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@AddAsync" Disabled="@string.IsNullOrWhiteSpace(_newPackage)" Class="@(_adding ? "btn-busy" : null)" Busy="@(_adding)"><Icon><OmniIcon Name="OmniIconName.Add" /></Icon><ChildContent><span>@L["Add"]</span></ChildContent></OmniButton>
+<LyraStack data-testid="package-feed-packages-zone">
+<LyraStack Orientation="LyraOrientation.Horizontal" Wrap="true" Align="LyraAlignment.Center" Gap="LyraSpacing.Small">
+        <LyraTextBox aria-label="@L["PackageName"]" @bind-Value="_newPackage" Placeholder="@L["PackageName"]" Class="lyra-u-grow" />
+        <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@AddAsync" Disabled="@string.IsNullOrWhiteSpace(_newPackage)" Class="@(_adding ? "btn-busy" : null)" Busy="@(_adding)"><Icon><LyraIcon Name="LyraIconName.Add" /></Icon><ChildContent><span>@L["Add"]</span></ChildContent></LyraButton>
         @* STD-BTN detection 11: Add visible, the other actions in the menu. *@
-        <OmniOverflowMenu Label="@L["MoreActions"]">
-            <OmniMenuItem OnClick="@SyncAsync" Disabled="@(_syncing)"><Icon><OmniIcon Name="OmniIconName.Sync" /></Icon><ChildContent>@L["SyncNow"]</ChildContent></OmniMenuItem>
-        </OmniOverflowMenu>
-    </OmniStack>
+        <LyraOverflowMenu Label="@L["MoreActions"]">
+            <LyraMenuItem OnClick="@SyncAsync" Disabled="@(_syncing)"><Icon><LyraIcon Name="LyraIconName.Sync" /></Icon><ChildContent>@L["SyncNow"]</ChildContent></LyraMenuItem>
+        </LyraOverflowMenu>
+    </LyraStack>
 
     @if (_lastSync is not null)
     {
-        <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="omni-u-text-muted">
+        <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted" Class="lyra-u-text-muted">
             @string.Format(L["PackageFeedSyncSummary"], _lastSync.Synced, _lastSync.Failed, _lastSync.Unsupported)
             @if (!string.IsNullOrEmpty(_lastSync.Message)) { <span> - @_lastSync.Message</span> }
-        </OmniText>
+        </LyraText>
     }
 
     <AetheusDataGrid @ref="_grid" IsLoading="@_loading" Data="@_packages" TItem="PackageEntryDto" KeyProperty="Id" Virtualize="true" NewRowHighlight="@NewRowHighlight">
         <EmptyTemplate>
-            <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-text-muted omni-u-p-lg">@L["NoTrackedPackages"]</OmniText>
+            <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-text-muted lyra-u-p-lg">@L["NoTrackedPackages"]</LyraText>
         </EmptyTemplate>
         <Columns>
-            <OmniDataGridColumn Frozen="true" TItem="PackageEntryDto" Property="Name" Title="@L["PackageName"]" Filterable="true" />
-            <OmniDataGridColumn TItem="PackageEntryDto" Property="LatestVersion" Title="@L["LatestVersion"]" Width="8.75rem" Filterable="true">
+            <LyraDataGridColumn Frozen="true" TItem="PackageEntryDto" Property="Name" Title="@L["PackageName"]" Filterable="true" />
+            <LyraDataGridColumn TItem="PackageEntryDto" Property="LatestVersion" Title="@L["LatestVersion"]" Width="8.75rem" Filterable="true">
                 <Template Context="p">
                     @if (string.IsNullOrEmpty(p.LatestVersion))
                     {
-                        <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="omni-u-text-muted">@L["NotSyncedYet"]</OmniText>
+                        <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted" Class="lyra-u-text-muted">@L["NotSyncedYet"]</LyraText>
                     }
                     else
                     {
                         <span class="text-mono">@p.LatestVersion</span>
                     }
                 </Template>
-            </OmniDataGridColumn>
-            <OmniDataGridColumn TItem="PackageEntryDto" Property="LastSyncedAt" Title="@L["LastFetched"]" Width="10rem" Filterable="true" FilterType="OmniDataGridColumnFilterType.DateRange" FilterIncludesTime="true">
+            </LyraDataGridColumn>
+            <LyraDataGridColumn TItem="PackageEntryDto" Property="LastSyncedAt" Title="@L["LastFetched"]" Width="10rem" Filterable="true" FilterType="LyraDataGridColumnFilterType.DateRange" FilterIncludesTime="true">
                 <Template Context="p">@(p.LastSyncedAt.Year < 2000 ? "-" : p.LastSyncedAt.ToString("g"))</Template>
-            </OmniDataGridColumn>
-            <OmniDataGridColumn TItem="PackageEntryDto" Title="" Width="3.5rem" Sortable="false" TextAlign="OmniAlignment.Center">
+            </LyraDataGridColumn>
+            <LyraDataGridColumn TItem="PackageEntryDto" Title="" Width="3.5rem" Sortable="false" TextAlign="LyraAlignment.Center">
                 <Template Context="p">
-                    <OmniButton Variant="OmniButtonVariant.Danger" OnClick="@(() => RemoveAsync(p))" title="@L["Delete"]" Label="@L["Delete"]"><Icon><OmniIcon Name="OmniIconName.Delete" /></Icon></OmniButton>
+                    <LyraButton Variant="LyraButtonVariant.Danger" OnClick="@(() => RemoveAsync(p))" title="@L["Delete"]" Label="@L["Delete"]"><Icon><LyraIcon Name="LyraIconName.Delete" /></Icon></LyraButton>
                 </Template>
-            </OmniDataGridColumn>
+            </LyraDataGridColumn>
         </Columns>
     </AetheusDataGrid>
 
     <DialogFooter CancelText="@L["Close"]" OnCancel="@Close" />
-</OmniStack>
+</LyraStack>

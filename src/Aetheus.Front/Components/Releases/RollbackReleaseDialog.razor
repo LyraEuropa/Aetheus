@@ -1,25 +1,25 @@
 @* SPDX-License-Identifier: EUPL-1.2 *@
 @namespace Aetheus.Front.Components.Releases
-<OmniStack Gap="OmniSpacing.Large">
-    <OmniAlert Severity="OmniSeverity.Warning">
+<LyraStack Gap="LyraSpacing.Large">
+    <LyraAlert Severity="LyraSeverity.Warning">
         @string.Format(L["RollbackReleaseSummary"].Value, SourceVersion, TargetVersion, DeploymentAge)
-    </OmniAlert>
+    </LyraAlert>
 
-    <OmniDropDown aria-label="@L["RollbackPipeline"]" TValue="int?" Options="@(Pipelines.ToOptions(item => (int?)item.Id, item => item.Name))"
-        @bind-Value="_pipelineId" Placeholder="@L["RollbackPipeline"]" Class="omni-u-w-100" />
+    <LyraDropDown aria-label="@L["RollbackPipeline"]" TValue="int?" Options="@(Pipelines.ToOptions(item => (int?)item.Id, item => item.Name))"
+        @bind-Value="_pipelineId" Placeholder="@L["RollbackPipeline"]" Class="lyra-u-w-100" />
 
     @if (_canRestoreDatabase)
     {
-        <OmniCheckBox TValue="bool" Value="_restoreDatabase" ValueExpression="@(() => _restoreDatabase)" ValueChanged="@(value => OnRestoreDatabaseChanged(value))">@L["RestoreDatabaseFromVerifiedBackup"]</OmniCheckBox>
+        <LyraCheckBox TValue="bool" Value="_restoreDatabase" ValueExpression="@(() => _restoreDatabase)" ValueChanged="@(value => OnRestoreDatabaseChanged(value))">@L["RestoreDatabaseFromVerifiedBackup"]</LyraCheckBox>
         @if (_restoreDatabase)
         {
-            <OmniDropDown aria-label="@L["SelectVerifiedBackup"]" TValue="int?" Options="@(_verifiedBackups.ToOptions(item => (int?)item.Id, item => item.Label))"
-                @bind-Value="_backupRunId" Placeholder="@L["SelectVerifiedBackup"]" Class="omni-u-w-100" />
-            <OmniAlert Severity="OmniSeverity.Danger">@L["DatabaseRestoreWarning"]</OmniAlert>
+            <LyraDropDown aria-label="@L["SelectVerifiedBackup"]" TValue="int?" Options="@(_verifiedBackups.ToOptions(item => (int?)item.Id, item => item.Label))"
+                @bind-Value="_backupRunId" Placeholder="@L["SelectVerifiedBackup"]" Class="lyra-u-w-100" />
+            <LyraAlert Severity="LyraSeverity.Danger">@L["DatabaseRestoreWarning"]</LyraAlert>
         }
     }
 
     <DialogFooter OnCancel="@(() => Dialog.Close())">
-        <OmniButton Variant="OmniButtonVariant.Danger" OnClick="@Confirm" Disabled="@(!_pipelineId.HasValue || (_restoreDatabase && !_backupRunId.HasValue))"><Icon><OmniIcon Name="OmniIconName.ArrowUUpLeft" /></Icon><ChildContent><span>@L["Rollback"]</span></ChildContent></OmniButton>
+        <LyraButton Variant="LyraButtonVariant.Danger" OnClick="@Confirm" Disabled="@(!_pipelineId.HasValue || (_restoreDatabase && !_backupRunId.HasValue))"><Icon><LyraIcon Name="LyraIconName.ArrowUUpLeft" /></Icon><ChildContent><span>@L["Rollback"]</span></ChildContent></LyraButton>
     </DialogFooter>
-</OmniStack>
+</LyraStack>

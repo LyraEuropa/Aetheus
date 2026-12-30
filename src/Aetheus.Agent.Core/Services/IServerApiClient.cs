@@ -8,9 +8,11 @@ public interface IServerApiClient
     Task<ServerRegistrationResponse?> RegisterAsync(ServerRegistrationRequest request, CancellationToken ct = default);
     Task<ServerHeartbeatResponseDto?> SendHeartbeatAsync(int serverId, ServerHeartbeatDto heartbeat, CancellationToken ct = default);
     /// <summary>Claims up to <paramref name="freeSlots"/> tasks. <paramref name="excludeBuildWork"/> (R-30): the
-    /// local build lease is busy, so the control plane keeps build-role steps queued for a later poll.</summary>
+    /// local build lease is busy, so the control plane keeps build-role steps queued for a later poll.
+    /// <paramref name="heldTaskIds"/> (A29-4): every task this agent holds, so the control plane hands out again a task whose
+    /// claim was answered but never received here.</summary>
     Task<List<PendingTaskDto>> GetPendingTasksAsync(
-        int serverId, int freeSlots, bool excludeBuildWork, CancellationToken ct = default);
+        int serverId, int freeSlots, bool excludeBuildWork, IReadOnlyCollection<int> heldTaskIds, CancellationToken ct = default);
     /// <summary>Says the agent keeps its queued work waiting for memory (or that the wait is over), so the runs
     /// whose steps wait show why.</summary>
     Task ReportMemoryHoldAsync(int serverId, AgentMemoryHoldRequest hold, CancellationToken ct = default);

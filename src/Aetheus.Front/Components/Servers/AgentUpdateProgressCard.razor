@@ -12,42 +12,42 @@
 
 @if (_phase is not null && _phase != AgentUpdatePhase.Done || _showDoneUntil > Clock.LocalNow())
 {
-    <OmniCard Class="@($"agent-update-progress-card {(_fadingOut ? "is-fading-out" : "")}")">
-        <OmniStack Gap="OmniSpacing.Small">
-            <OmniStack Orientation="OmniOrientation.Horizontal" Align="OmniAlignment.Center" Gap="OmniSpacing.Small">
-                <OmniIcon Name="@MaterialIconMap.Resolve(PhaseIcon(_phase))" Class="@PhaseIconClass(_phase)" />
-                <OmniText Element="OmniTextElement.Strong" Class="omni-u-m-0">
+    <LyraCard Class="@($"agent-update-progress-card {(_fadingOut ? "is-fading-out" : "")}")">
+        <LyraStack Gap="LyraSpacing.Small">
+            <LyraStack Orientation="LyraOrientation.Horizontal" Align="LyraAlignment.Center" Gap="LyraSpacing.Small">
+                <LyraIcon Name="@MaterialIconMap.Resolve(PhaseIcon(_phase))" Class="@PhaseIconClass(_phase)" />
+                <LyraText Element="LyraTextElement.Strong" Class="lyra-u-m-0">
                     @(_phase == AgentUpdatePhase.Failed ? L["AgentUpdateFailed"] : L["AgentUpdateInProgress"])
-                </OmniText>
+                </LyraText>
                 <div class="flex-spacer"></div>
-                <OmniBadge Icon="@(BadgeIcon.For(PhaseBadge(_phase)))" Fill="OmniFill.Solid" Tone="@PhaseBadge(_phase)">@L[PhaseLabel(_phase)]</OmniBadge>
-            </OmniStack>
+                <LyraBadge Icon="@(BadgeIcon.For(PhaseBadge(_phase)))" Fill="LyraFill.Solid" Tone="@PhaseBadge(_phase)">@L[PhaseLabel(_phase)]</LyraBadge>
+            </LyraStack>
             @* R-46: the percentage froze between two reports, so the bar only moves along its track (the end
                is not known); a failed update shows no bar. *@
             @if (_phase != AgentUpdatePhase.Failed)
             {
-                <OmniProgressBar Indeterminate="true" ShowValue="false" Class="metric-bar metric-bar-thin" />
+                <LyraProgressBar Indeterminate="true" ShowValue="false" Class="metric-bar metric-bar-thin" />
             }
             @if (!string.IsNullOrWhiteSpace(_message))
             {
-                <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="omni-u-text-muted omni-u-m-0">@_message</OmniText>
+                <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted" Class="lyra-u-text-muted lyra-u-m-0">@_message</LyraText>
             }
             @if (_phase == AgentUpdatePhase.Failed)
             {
                 @if (Request is not null)
                 {
-                    <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="omni-u-m-0">
+                    <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted" Class="lyra-u-m-0">
                         @string.Format(L["AgentUpdateVersionTransition"], Request.ObservedVersion, Request.TargetVersion)
-                    </OmniText>
+                    </LyraText>
                 }
-                <OmniStack Orientation="OmniOrientation.Horizontal" Align="OmniAlignment.Center" Justify="OmniJustification.End" Gap="OmniSpacing.Small">
+                <LyraStack Orientation="LyraOrientation.Horizontal" Align="LyraAlignment.Center" Justify="LyraJustification.End" Gap="LyraSpacing.Small">
                     @if (_requestId is not null && Auth.IsAdmin)
                     {
-                        <OmniLink Href="@FailureLogsPath" Class="notification-log-link"><OmniIcon Name="OmniIconName.Document" /> @L["Logs"]</OmniLink>
+                        <LyraLink Href="@FailureLogsPath" Class="notification-log-link"><LyraIcon Name="LyraIconName.Document" /> @L["Logs"]</LyraLink>
                     }
-                    <OmniButton Variant="OmniButtonVariant.Secondary" OnClick="@RetryAsync"><Icon><OmniIcon Name="OmniIconName.Reset" /></Icon><ChildContent><span>@L["Retry"]</span></ChildContent></OmniButton>
-                </OmniStack>
+                    <LyraButton Variant="LyraButtonVariant.Secondary" OnClick="@RetryAsync"><Icon><LyraIcon Name="LyraIconName.Reset" /></Icon><ChildContent><span>@L["Retry"]</span></ChildContent></LyraButton>
+                </LyraStack>
             }
-        </OmniStack>
-    </OmniCard>
+        </LyraStack>
+    </LyraCard>
 }

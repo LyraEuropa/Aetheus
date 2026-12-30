@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: EUPL-1.2
 using System.Globalization;
-using OmniEurope.Blazor.Components;
+using LyraEuropa.Blazor.Components;
 
 namespace Aetheus.Back.Services.Email;
 
@@ -55,7 +55,7 @@ internal sealed class MailBlockColours
     public (string Background, string Ink) Pair(MailTone tone) => _pairs[tone];
 
     /// <summary>The colours of a recipient's theme: the light ones for a light theme, derived ones for a dark theme.</summary>
-    public static MailBlockColours For(OmniMailTheme? theme)
+    public static MailBlockColours For(LyraMailTheme? theme)
     {
         if (theme is not { Dark: true }) return Light;
         return new MailBlockColours(theme.Text, theme.MutedText, new()
@@ -67,7 +67,7 @@ internal sealed class MailBlockColours
         });
     }
 
-    private static (string Background, string Ink) Dark(OmniMailTheme theme, string fill, string hue) =>
+    private static (string Background, string Ink) Dark(LyraMailTheme theme, string fill, string hue) =>
         Contrast(fill, hue) >= MinimumContrast ? (fill, hue) : (fill, theme.Text);
 
     /// <summary>WCAG contrast ratio of two <c>#rgb</c> / <c>#rrggbb</c> colours; 0 when either is another notation (then no hue is trusted).</summary>

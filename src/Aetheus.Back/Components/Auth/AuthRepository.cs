@@ -15,12 +15,25 @@ public class AuthRepository(AppDbContext db, TimeProvider timeProvider) : IAuthR
                                       && t.ExpiresAt > timeProvider.GetUtcNow().UtcDateTime, ct).ConfigureAwait(false);
     }
 
-    // Include retired servers in enrollment matching to revive the same row and preserve links.
-    public async Task<Server?> FindServerByHostnameAsync(string hostname, CancellationToken ct = default)
-    {
-        return await db.Servers
+    public Task<RegistrationToken?> FindRegistrationTokenByHashAsync(IReadOnlyCollection<string> tokenHashes, CancellationToken ct = default)
+        => db.RegistrationTokens.AsNoTracking().FirstOrDefaultAsync(t => tokenHashes.Contains(t.Token), ct);
+
+    // Include retired servers in enrollment matching to revive the same row and preserve links. Never beyond the
+    // organization: a hostname is claimed by the caller, it must not reach another tenant's row (INST-27).
+    public Task<Server?> FindServerByHostnameAsync(int organizationId, string hostname, CancellationToken ct = default)
+        => db.Servers
             .IgnoreQueryFilters([ServerQueryFilters.ExcludeRetired])
-            .FirstOrDefaultAsync(s => s.Hostname == hostname, ct).ConfigureAwait(false);
+            .FirstOrDefaultAsync(s => s.OrganizationId == organizationId && s.Hostname == hostname && !s.MovedAway, ct);
+
+    public Task<bool> IsHostnameActiveElsewhereAsync(int organizationId, string hostname, CancellationToken ct = default)
+        => db.Servers.AnyAsync(s => s.OrganizationId != organizationId && s.Hostname == hostname, ct);
+
+    public async Task<string> FindFreeServerNameAsync(string name, int serverId, CancellationToken ct = default)
+    {
+        var free = name;
+        for (var suffix = 2; await db.Servers.AnyAsync(s => s.Id != serverId && s.Name == free, ct).ConfigureAwait(false); suffix++)
+            free = $"{name}-{suffix}";
+        return free;
     }
 
     public async Task<Server?> FindServerByMachineIdHashAsync(
@@ -30,7 +43,7 @@ public class AuthRepository(AppDbContext db, TimeProvider timeProvider) : IAuthR
         // that also has the reported hostname, then an active one, then the oldest, deterministically.
         return await db.Servers
             .IgnoreQueryFilters([ServerQueryFilters.ExcludeRetired])
-            .Where(s => s.OrganizationId == organizationId && s.MachineIdHash == machineIdHash)
+            .Where(s => s.OrganizationId == organizationId && s.MachineIdHash == machineIdHash && !s.MovedAway)
             .OrderBy(s => s.Hostname == hostname ? 0 : 1)
             .ThenBy(s => s.DeletedAt == null ? 0 : 1)
             .ThenBy(s => s.Id)
@@ -155,6 +168,11 @@ public class AuthRepository(AppDbContext db, TimeProvider timeProvider) : IAuthR
                 db.Servers.Add(server);
             if (server.Id != 0)
             {
+                if (!await LockUnchangedServerAsync(server, now, ct).ConfigureAwait(false))
+                {
+                    await transaction.RollbackUncancellableAsync().ConfigureAwait(false);
+                    return false;
+                }
                 await db.ServerTokens
                     .Where(token => token.ServerId == server.Id
                         && !token.IsRevoked
@@ -183,15 +201,30 @@ public class AuthRepository(AppDbContext db, TimeProvider timeProvider) : IAuthR
         }
     }
 
+    /// <summary>Takes the row lock of an existing server, which waits for a move or a retirement in progress, and says
+    /// whether it is still as it was read: in the token's organization, and retired or active as it was. Anything else would
+    /// enroll the machine where this token gives no right to.</summary>
+    private async Task<bool> LockUnchangedServerAsync(Server server, DateTime now, CancellationToken ct)
+    {
+        var retiredAt = db.Entry(server).Property(row => row.DeletedAt).OriginalValue;
+        return await db.Servers.IgnoreQueryFilters([ServerQueryFilters.ExcludeRetired])
+            .Where(row => row.Id == server.Id && row.OrganizationId == server.OrganizationId && !row.MovedAway
+                && row.DeletedAt == retiredAt)
+            .ExecuteUpdateAsync(set => set.SetProperty(row => row.UpdatedAt, now), ct)
+            .ConfigureAwait(false) == 1;
+    }
+
     public void AddRegistrationToken(RegistrationToken token)
     {
         db.RegistrationTokens.Add(token);
     }
 
-    public async Task<List<RegistrationToken>> GetRegistrationTokensAsync(CancellationToken ct = default)
+    public async Task<List<RegistrationToken>> GetRegistrationTokensAsync(
+        CancellationToken ct = default, IReadOnlyCollection<int>? organizationIds = null)
     {
         return await db.RegistrationTokens
             .AsNoTracking()
+            .Where(t => organizationIds == null || organizationIds.Contains(t.OrganizationId))
             .OrderByDescending(t => t.CreatedAt)
             .ToListAsync(ct).ConfigureAwait(false);
     }

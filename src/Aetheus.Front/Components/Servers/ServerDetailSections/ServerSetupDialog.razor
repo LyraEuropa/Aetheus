@@ -1,18 +1,18 @@
 @* SPDX-License-Identifier: EUPL-1.2 *@
-<OmniTemplateForm TModel="ServerSetupDialogModel" Model="@_model" OnValidSubmit="@((EditContext context) => Submit((ServerSetupDialogModel)context.Model))">
-    <OmniDataAnnotationsValidator Localizer="@L" />
-    <OmniStack Gap="OmniSpacing.Small">
+<LyraTemplateForm TModel="ServerSetupDialogModel" Model="@_model" OnValidSubmit="@((EditContext context) => Submit((ServerSetupDialogModel)context.Model))">
+    <LyraDataAnnotationsValidator Localizer="@L" />
+    <LyraStack Gap="LyraSpacing.Small">
         @if (Kind == ServerSetupKind.Portsentry)
         {
-            <OmniFormField For="oe-pages-servers-serverdetailsections-serversetupdialog-1"><LabelContent>@L["Mode"]</LabelContent><ChildContent><OmniTextBox @bind-Value="_model.Mode" Id="oe-pages-servers-serverdetailsections-serversetupdialog-1" /></ChildContent></OmniFormField>
-            <OmniFormField For="oe-pages-servers-serverdetailsections-serversetupdialog-2"><LabelContent>@L["TcpPorts"]</LabelContent><ChildContent><OmniTextBox @bind-Value="_model.TcpPorts" Id="oe-pages-servers-serverdetailsections-serversetupdialog-2" /></ChildContent></OmniFormField>
-            <OmniFormField For="oe-pages-servers-serverdetailsections-serversetupdialog-3"><LabelContent>@L["UdpPorts"]</LabelContent><ChildContent><OmniTextBox @bind-Value="_model.UdpPorts" Id="oe-pages-servers-serverdetailsections-serversetupdialog-3" /></ChildContent></OmniFormField>
+            <LyraFormField For="oe-pages-servers-serverdetailsections-serversetupdialog-1"><LabelContent>@L["Mode"]</LabelContent><ChildContent><LyraTextBox @bind-Value="_model.Mode" Id="oe-pages-servers-serverdetailsections-serversetupdialog-1" /></ChildContent></LyraFormField>
+            <LyraFormField For="oe-pages-servers-serverdetailsections-serversetupdialog-2"><LabelContent>@L["TcpPorts"]</LabelContent><ChildContent><LyraTextBox @bind-Value="_model.TcpPorts" Id="oe-pages-servers-serverdetailsections-serversetupdialog-2" /></ChildContent></LyraFormField>
+            <LyraFormField For="oe-pages-servers-serverdetailsections-serversetupdialog-3"><LabelContent>@L["UdpPorts"]</LabelContent><ChildContent><LyraTextBox @bind-Value="_model.UdpPorts" Id="oe-pages-servers-serverdetailsections-serversetupdialog-3" /></ChildContent></LyraFormField>
         }
         else
         {
-            <OmniFormField For="oe-pages-servers-serverdetailsections-serversetupdialog-4"><LabelContent>@L["MailOnWarning"]</LabelContent><ChildContent><OmniTextBox @bind-Value="_model.MailOnWarning" Placeholder="admin@example.com" Id="oe-pages-servers-serverdetailsections-serversetupdialog-4" /></ChildContent></OmniFormField>
+            <LyraFormField For="oe-pages-servers-serverdetailsections-serversetupdialog-4"><LabelContent>@L["MailOnWarning"]</LabelContent><ChildContent><LyraTextBox @bind-Value="_model.MailOnWarning" Placeholder="admin@example.com" Id="oe-pages-servers-serverdetailsections-serversetupdialog-4" /></ChildContent></LyraFormField>
             <ValidationMessage For="@(() => _model.MailOnWarning)" />
         }
-    </OmniStack>
-    <DialogFooter OnCancel="@(() => Dialog.Close())"><OmniButton Variant="OmniButtonVariant.Primary" ButtonType="OmniButtonType.Submit"><Icon><OmniIcon Name="OmniIconName.Monitor" /></Icon><ChildContent><span>@L["Install"]</span></ChildContent></OmniButton></DialogFooter>
-</OmniTemplateForm>
+    </LyraStack>
+    <DialogFooter OnCancel="@(() => Dialog.Close())"><LyraButton Variant="LyraButtonVariant.Primary" ButtonType="LyraButtonType.Submit"><Icon><LyraIcon Name="LyraIconName.Monitor" /></Icon><ChildContent><span>@L["Install"]</span></ChildContent></LyraButton></DialogFooter>
+</LyraTemplateForm>

@@ -81,11 +81,11 @@ public partial class ServerConfigSection
         _configDeploying = false;
     }
 
-    private static OmniTone GetChangeBadgeStyle(string action) => action switch
+    private static LyraTone GetChangeBadgeStyle(string action) => action switch
     {
-        "pull" or "create" or "deploy" or "enable" => OmniTone.Success,
-        "update" => OmniTone.Accent,
-        "unchanged" => OmniTone.Neutral,
-        _ => OmniTone.Neutral
+        "pull" or "create" or "deploy" or "enable" => LyraTone.Success,
+        "update" => LyraTone.Accent,
+        "unchanged" => LyraTone.Neutral,
+        _ => LyraTone.Neutral
     };
 }

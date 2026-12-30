@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: EUPL-1.2
 using AngleSharp.Dom;
 using Bunit;
-using OmniEurope.Blazor.Components;
+using LyraEuropa.Blazor.Components;
 using ProjectsPage = Aetheus.Front.Components.Projects.Projects;
 
 namespace Aetheus.Front.Tests.Pages.Projects;
@@ -82,13 +82,13 @@ public sealed class ProjectsSearchTests : BunitContext
     {
         var cut = RenderWithProjects();
         var requestsBefore = ProjectListRequests;
-        var field = cut.FindComponent<OmniTextBox>();
+        var field = cut.FindComponent<LyraTextBox>();
 
         foreach (var typed in new[] { "i", "ik", "ike", "ikei" })
         {
             cut.Find(SearchInput).Input(typed);
             Assert.Empty(cut.FindComponents<VeilHold>());
-            Assert.Same(field.Instance, cut.FindComponent<OmniTextBox>().Instance);
+            Assert.Same(field.Instance, cut.FindComponent<LyraTextBox>().Instance);
         }
 
         Assert.Equal(requestsBefore, ProjectListRequests);

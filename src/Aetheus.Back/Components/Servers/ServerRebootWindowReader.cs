@@ -24,10 +24,10 @@ public sealed record RebootWindow(int ServerId, string ServerName, RebootWindowS
 
 /// <summary>
 /// O-31 (option B of 2026-12-13): the known reboot windows of servers, for the launch guard and the runner placement of the
-/// Pipelines module: the daily reboots Aetheus schedules (enabled schedules, every occurrence whether or not the host will
-/// ask for it: an occurrence's need is only known at its time) and the reboots the machines decide by themselves, as their
-/// agents last read them. A conditional machine reboot (unattended-upgrades) counts: it may happen. O-31b: a schedule left
-/// on a Windows server does not count (Aetheus reboots Linux hosts only, decision of 2026-12-13).
+/// Pipelines module: the daily reboots Aetheus schedules (enabled schedules, every occurrence; one still waiting for what
+/// runs on its server keeps its window open until it is settled) and the reboots the machines decide by themselves, as
+/// their agents last read them. A conditional machine reboot (unattended-upgrades) counts: it may happen. O-31b: a
+/// schedule left on a Windows server does not count (Aetheus reboots Linux hosts only, decision of 2026-12-13).
 /// </summary>
 public interface IServerRebootWindowReader
 {
@@ -57,6 +57,11 @@ public sealed class RebootWindowSources
     public bool MayReboot(int serverId) =>
         _schedules.Exists(source => source.Schedule.ServerId == serverId) || _machines.Exists(row => row.ServerId == serverId);
 
+    /// <summary>D21-28: the reboots the machines decide by themselves only. A reboot Aetheus schedules never kills a step
+    /// (it waits while one runs) and is held at dispatch only while it really happens
+    /// (<see cref="IServerRebootProgressReader"/>), so it no longer holds a launch hours ahead.</summary>
+    public RebootWindowSources MachineManagedOnly() => new([], _machines, _nowUtc);
+
     /// <summary>The windows that overlap the range, in start order.</summary>
     public IReadOnlyList<RebootWindow> Between(DateTime fromUtc, DateTime toUtc)
     {
@@ -69,6 +74,7 @@ public sealed class RebootWindowSources
         {
             windows.AddRange(ServerRebootOccurrences.Between(source.Schedule, lookFrom.AddTicks(-1), toUtc)
                 .Select(start => new RebootWindow(source.Schedule.ServerId, source.ServerName, RebootWindowSource.Aetheus, start, start + RebootWindow.Length)));
+            if (PostponedWindow(source) is { } postponed) windows.Add(postponed);
         }
 
         foreach (var row in _machines)
@@ -81,6 +87,15 @@ public sealed class RebootWindowSources
 
         return [.. windows.Where(window => window.Overlaps(fromUtc, toUtc)).OrderBy(window => window.StartUtc)];
     }
+
+    /// <summary>D21-28: a postponed occurrence keeps new stages off its server until it leaves or is skipped, so another
+    /// runner is worth more during all that time, not only during the usual length of a reboot.</summary>
+    private static RebootWindow? PostponedWindow(RebootScheduleSource source) =>
+        source.Schedule is { LastOutcome: RebootScheduleOutcome.Postponed, LastOccurrenceUtc: { } occurrence }
+        && source.Schedule.UpdatedAtUtc <= occurrence
+            ? new RebootWindow(source.Schedule.ServerId, source.ServerName, RebootWindowSource.Aetheus,
+                occurrence, occurrence + ServerRebootOrder.MaxPostponement)
+            : null;
 }
 
 internal sealed class ServerRebootWindowReader(IServerRebootRepository repository, TimeProvider clock) : IServerRebootWindowReader

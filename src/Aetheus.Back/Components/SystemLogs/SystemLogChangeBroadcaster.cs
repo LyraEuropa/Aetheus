@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: EUPL-1.2
 using System.Threading.Channels;
-using OmniEurope.Diagnostics.Logs;
+using LyraEuropa.Diagnostics.Logs;
 
 namespace Aetheus.Back.Components.SystemLogs;
 
 /// <summary> The system logs page follows the log files live instead of a Refresh button or a
-/// polling toggle. The OmniEurope.Diagnostics change signal watches the log directory and raises
+/// polling toggle. The LyraEuropa.Diagnostics change signal watches the log directory and raises
 /// <see cref="ILogChanges.Changed"/> at most every <see cref="ILogChanges.ThrottleMilliseconds"/>,
 /// including for the lines the page's own reload may write; each signal tells the admin hub
 /// <c>AdminEntityChanged("SystemLog", 0, "Updated")</c> and the page reloads. </summary>

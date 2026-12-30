@@ -4,9 +4,9 @@
 
 <PageTitle>@L["PromoteToTemplate"] - Aetheus</PageTitle>
 
-<OmniPageHeader Title="@L["PromoteToTemplate"]" ShowBack="true" Subtitle="@Breadcrumb.Subtitle()">
-    <Icon><OmniIcon Name="@MaterialIconMap.Resolve("publish")" /></Icon>
-</OmniPageHeader>
+<LyraPageHeader Title="@L["PromoteToTemplate"]" ShowBack="true" Subtitle="@Breadcrumb.Subtitle()">
+    <Icon><LyraIcon Name="@MaterialIconMap.Resolve("publish")" /></Icon>
+</LyraPageHeader>
 
 @if (_loading)
 {
@@ -14,35 +14,36 @@
 }
 else if (_forbidden)
 {
-    <OmniAlert Severity="OmniSeverity.Warning">@L["AccessDenied"]</OmniAlert>
+    <LyraAlert Severity="LyraSeverity.Warning">@L["AccessDenied"]</LyraAlert>
 }
 else if (_notAvailable)
 {
-    <OmniAlert Severity="OmniSeverity.Warning">@L["PromoteUnavailable"]</OmniAlert>
+    <LyraAlert Severity="LyraSeverity.Warning">@L["PromoteUnavailable"]</LyraAlert>
 }
 else if (_loadFailed || _preview is null)
 {
-    <OmniAlert Severity="OmniSeverity.Danger">
+    <LyraAlert Severity="LyraSeverity.Danger">
         @L["LoadError"]
-        <OmniButton Variant="OmniButtonVariant.Secondary" OnClick="@LoadPreviewAsync"><Icon><OmniIcon Name="OmniIconName.Refresh" /></Icon><ChildContent><span>@L["Retry"]</span></ChildContent></OmniButton>
-    </OmniAlert>
+        <LyraButton Variant="LyraButtonVariant.Secondary" OnClick="@LoadPreviewAsync"><Icon><LyraIcon Name="LyraIconName.Refresh" /></Icon><ChildContent><span>@L["Retry"]</span></ChildContent></LyraButton>
+    </LyraAlert>
 }
 else
 {
     <EditForm Model="@_model" OnValidSubmit="@SubmitAsync">
-        <OmniDataAnnotationsValidator Localizer="@L" />
-        <OmniText Element="OmniTextElement.Strong" Class="omni-u-mb-md">@string.Format(L["PromoteTemplateVersion"], _preview.TemplateName, _preview.LatestVersion + 1)</OmniText>
-        <OmniDiffViewer Original="@_preview.LatestTemplateYaml" Modified="@_preview.EffectivePipelineYaml" Language="yaml" Height="24rem" InteropModulePath="@EditorModules.Frame" ShowNavigation="true" Label="@L["Diff"]" />
-        <OmniFormField For="oe-pages-pipelines-pipelinetemplatepromote-1" Class="omni-u-w-100 omni-u-mt-md"><LabelContent>@L["ChangelogEntry"]</LabelContent><ChildContent>
-            <OmniTextBox @bind-Value="_model.ChangelogEntry" Class="omni-u-w-100" Id="oe-pages-pipelines-pipelinetemplatepromote-1" />
-        </ChildContent></OmniFormField>
+        <UnsavedFormSignal />
+        <LyraDataAnnotationsValidator Localizer="@L" />
+        <LyraText Element="LyraTextElement.Strong" Class="lyra-u-mb-md">@string.Format(L["PromoteTemplateVersion"], _preview.TemplateName, _preview.LatestVersion + 1)</LyraText>
+        <LyraDiffViewer Original="@_preview.LatestTemplateYaml" Modified="@_preview.EffectivePipelineYaml" Language="yaml" Height="24rem" InteropModulePath="@EditorModules.Frame" ShowNavigation="true" Label="@L["Diff"]" />
+        <LyraFormField For="oe-pages-pipelines-pipelinetemplatepromote-1" Class="lyra-u-w-100 lyra-u-mt-md"><LabelContent>@L["ChangelogEntry"]</LabelContent><ChildContent>
+            <LyraTextBox @bind-Value="_model.ChangelogEntry" Class="lyra-u-w-100" Id="oe-pages-pipelines-pipelinetemplatepromote-1" />
+        </ChildContent></LyraFormField>
         <ValidationMessage For="@(() => _model.ChangelogEntry)" />
-        <OmniText Element="OmniTextElement.Strong" Class="omni-u-mt-md omni-u-mb-sm">@L["NewTemplateYaml"]</OmniText>
+        <LyraText Element="LyraTextElement.Strong" Class="lyra-u-mt-md lyra-u-mb-sm">@L["NewTemplateYaml"]</LyraText>
         <MonacoEditor Value="@_model.YamlContent" ValueChanged="@(value => _model.YamlContent = value)" />
-        <OmniCheckBox @bind-Value="_model.RebaseSourcePipeline" Class="omni-u-mt-md">@L["RebaseSourcePipeline"]</OmniCheckBox>
-        <OmniStack Orientation="OmniOrientation.Horizontal" Justify="OmniJustification.End" Gap="OmniSpacing.Small" Class="omni-u-mt-lg">
-            <OmniButton Variant="OmniButtonVariant.Secondary" OnClick="@Cancel"><Icon><OmniIcon Name="OmniIconName.Close" /></Icon><ChildContent><span>@L["GoBack"]</span></ChildContent></OmniButton>
-            <OmniButton Variant="OmniButtonVariant.Primary" ButtonType="OmniButtonType.Submit" Class="@(_saving ? "btn-busy" : null)" Busy="@(_saving)"><Icon><OmniIcon Name="OmniIconName.Upload" /></Icon><ChildContent><span>@L["PublishVersion"]</span></ChildContent></OmniButton>
-        </OmniStack>
+        <LyraCheckBox @bind-Value="_model.RebaseSourcePipeline" Class="lyra-u-mt-md">@L["RebaseSourcePipeline"]</LyraCheckBox>
+        <LyraStack Orientation="LyraOrientation.Horizontal" Justify="LyraJustification.End" Gap="LyraSpacing.Small" Class="lyra-u-mt-lg">
+            <LyraButton Variant="LyraButtonVariant.Secondary" OnClick="@Cancel"><Icon><LyraIcon Name="LyraIconName.Close" /></Icon><ChildContent><span>@L["GoBack"]</span></ChildContent></LyraButton>
+            <LyraButton Variant="LyraButtonVariant.Primary" ButtonType="LyraButtonType.Submit" Class="@(_saving ? "btn-busy" : null)" Busy="@(_saving)"><Icon><LyraIcon Name="LyraIconName.Upload" /></Icon><ChildContent><span>@L["PublishVersion"]</span></ChildContent></LyraButton>
+        </LyraStack>
     </EditForm>
 }

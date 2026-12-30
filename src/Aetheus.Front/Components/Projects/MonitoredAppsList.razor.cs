@@ -13,7 +13,7 @@ public partial class MonitoredAppsList : IAsyncDisposable
     [Inject] private ApiClient Api { get; set; } = default!;
     [Inject] private NotifyHelper Toast { get; set; } = default!;
     [Inject] private UiActions Ui { get; set; } = default!;
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
     [Inject] private PermissionService Permissions { get; set; } = default!;
     [Inject] private HubConnectionFactory HubFactory { get; set; } = default!;
@@ -144,7 +144,7 @@ public partial class MonitoredAppsList : IAsyncDisposable
         var result = await Dialog.OpenAsync<MonitoredAppFormDialog>(
             app is null ? L["AddMonitoredApp"] : L["Edit"],
             new Dictionary<string, object?> { ["ProjectId"] = ProjectId, ["App"] = app },
-            new OmniDialogOptions { Width = "760px", CloseDialogOnOverlayClick = true, AutoFocusFirstElement = false });
+            new LyraDialogOptions { Width = "760px", CloseDialogOnOverlayClick = true, AutoFocusFirstElement = false });
 
         if (result is MonitoredAppDto saved)
             await UpsertAppAsync(saved);
@@ -166,7 +166,7 @@ public partial class MonitoredAppsList : IAsyncDisposable
     {
         var confirmed = await Dialog.Confirm(
             L["DeleteMonitoredAppConfirm"].Value, L["Delete"].Value,
-            new OmniConfirmOptions { Destructive = true, OkButtonText = L["Delete"].Value, CancelButtonText = L["GoBack"].Value });
+            new LyraConfirmOptions { Destructive = true, OkButtonText = L["Delete"].Value, CancelButtonText = L["GoBack"].Value });
         if (confirmed != true)
             return;
 

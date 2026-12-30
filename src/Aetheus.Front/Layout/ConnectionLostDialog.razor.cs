@@ -5,7 +5,7 @@ namespace Aetheus.Front.Layout;
 /// <summary>
 /// Full-screen overlay shown when the realtime hub connection is lost. Presentational only: the
 /// detection, grace period, countdown and manual-reconnect orchestration live in <c>MainLayout</c>,
-/// which drives <c>OmniConnectionOverlay</c> through this component's parameters.
+/// which drives <c>LyraConnectionOverlay</c> through this component's parameters.
 /// </summary>
 public partial class ConnectionLostDialog
 {

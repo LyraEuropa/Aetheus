@@ -46,7 +46,7 @@ public sealed class AnalysisPortfolioTests : BunitContext
         {
             Skip = 0,
             Top = 25,
-            Filters = [new GridFilterDescriptor("Category", "Secrets", OmniDataGridFilterOperator.Equals)]
+            Filters = [new GridFilterDescriptor("Category", "Secrets", LyraDataGridFilterOperator.Equals)]
         }));
 
         Assert.Contains(_handler.Requests, request =>
@@ -86,7 +86,7 @@ public sealed class AnalysisPortfolioTests : BunitContext
             var grade = cut.Find(".analysis-portfolio-grade");
             Assert.Equal("A", grade.TextContent.Trim());
             Assert.Contains("grade-badge--a", grade.ClassName, StringComparison.Ordinal);
-            Assert.Contains("omni-badge--solid", grade.ClassName, StringComparison.Ordinal);
+            Assert.Contains("lyra-badge--solid", grade.ClassName, StringComparison.Ordinal);
         });
     }
 
@@ -110,7 +110,7 @@ public sealed class AnalysisPortfolioTests : BunitContext
             Assert.Contains("Aetheus", tile.TextContent, StringComparison.Ordinal);
             // The tile holds no nested link, and its last element is the last-analysis line.
             Assert.Empty(tile.QuerySelectorAll("a, button"));
-            var body = tile.QuerySelector(".omni-card__body")!;
+            var body = tile.QuerySelector(".lyra-card__body")!;
             Assert.Contains("analysis-portfolio-last-run", body.LastElementChild!.ClassName, StringComparison.Ordinal);
         });
     }

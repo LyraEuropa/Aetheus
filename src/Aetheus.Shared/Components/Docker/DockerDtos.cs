@@ -29,6 +29,17 @@ public sealed record DockerContainerDto
     /// failed): <see cref="Risks"/> is then unknown, not clean.</summary>
     public bool SecurityInspected { get; init; }
     public DockerContainerRisks Risks { get; init; }
+    /// <summary>The flags beyond <see cref="DockerContainerSecurity.FirstContractRisks"/>, on the agent's wire only: the
+    /// server moves them into <see cref="Risks"/> as it receives the heartbeat. None from an older agent.</summary>
+    public DockerContainerRisks ExtendedRisks { get; init; }
+    /// <summary>The content identifier of the image the container runs (<c>sha256:...</c>), which a tag moved to another
+    /// image does not keep. Empty from an older agent.</summary>
+    [StringLength(128)]
+    public string ImageId { get; init; } = string.Empty;
+    /// <summary>SHA-256 of the process the container starts (entrypoint and command). The command itself may hold a secret
+    /// and never leaves the agent. Empty from an older agent.</summary>
+    [StringLength(64)]
+    public string CommandHash { get; init; } = string.Empty;
     /// <summary>Comma-separated added capabilities among <see cref="DockerContainerSecurity.DangerousCapabilityNames"/>.</summary>
     [StringLength(500)]
     public string DangerousCapabilities { get; init; } = string.Empty;

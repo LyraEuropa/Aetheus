@@ -42,6 +42,15 @@ public sealed record AttachExternalRepoRequest : GitRepositoryCoordinatesRequest
     public bool WriteEnabled { get; init; }
 }
 
+/// <summary>The new public HTTPS address of a project's external repository (it moved, or was renamed).</summary>
+public sealed record RepointExternalRepoRequest
+{
+    [Required]
+    [StringLength(500)]
+    [HttpsUrl]
+    public string RepositoryUrl { get; init; } = string.Empty;
+}
+
 /// <summary>
 /// Read view of a project's external repository source. Carries no secrets.
 /// </summary>
@@ -69,4 +78,7 @@ public sealed record ExternalRepoDto
     /// <summary>True when the external repository is the project's own source; false when it is attached
     /// beside an internal repository, as an additional source for the pipelines that name it.</summary>
     public bool IsProjectSource { get; init; }
+
+    /// <summary>What the operation could not finish although it succeeded (a former mirror left on disk); null otherwise.</summary>
+    public string? Warning { get; init; }
 }

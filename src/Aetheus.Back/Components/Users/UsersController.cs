@@ -37,6 +37,7 @@ public class UsersController(
     }
 
     [HttpGet("me")]
+    [NotOrganizationScoped("The caller's own account.")]
     public async Task<ActionResult<UserDto>> GetCurrentUser(CancellationToken ct)
     {
         var user = await service.GetCurrentUserAsync(ct);
@@ -51,12 +52,14 @@ public class UsersController(
     /// organization or of another organization are refused (403), an account in no organization too (400).
     /// Every refusal comes before the e-mail is looked at. An e-mail or username already used answers the same
     /// 409 as for the site Admin, naming nothing of the account holding it: no more than adding a member by
-    /// exact login already tells.
+    /// exact login already tells. With an organization chosen for the site, the account is attached to it whoever
+    /// creates it (ORG25-2): as a Reader when the request gives it no role there.
     /// </summary>
     [HttpPost]
     public async Task<ActionResult<UserDto>> CreateUser([FromBody] CreateUserRequest request, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(request);
+        request = AttachedToChosenOrganization(request);
         var administered = await authz.GetOrganizationsWithPermissionKeyAsync(User, PermissionKeys.OrganizationMembersManage, ct);
         if (administered is not null)
         {
@@ -66,22 +69,37 @@ public class UsersController(
             if (request.OrganizationRoles.Any(held => !administered.Contains(held.OrganizationId))
                 || !await roleAssignments.AreGivenByOrganizationAdministratorAsync(request.OrganizationRoles, ct))
                 return Forbid();
-            // O-21: Organization Admin is the Owner level; only a caller holding every organization key gives it.
+            // O-21, AET-1: Organization Admin is the Owner level; only a caller holding as much gives it, and its refusal
+            // says its own reason.
             foreach (var organizationId in request.OrganizationRoles
                 .Where(held => string.Equals(held.Role.Trim(), RoleNames.OrganizationAdmin, StringComparison.Ordinal))
                 .Select(held => held.OrganizationId).Distinct())
             {
-                if (!await AdministrationScope.HoldsFullAdministrationAsync(authz, User, organizationId, ct))
+                if (!(await grants.GetChangeableLevelsAsync(User, organizationId, ct)).Contains(OrganizationRole.Owner))
                     return AdministrationScope.OwnerLevelRefused();
             }
-            // O-21 review: no role carrying permissions the caller lacks, or the new account (whose e-mail the caller may
-            // control) would write a role with every key, give it to itself and take the Owner level.
+            // O-21 review: no role carrying permissions the caller lacks, Contributor included, or the new account (whose
+            // e-mail the caller may control) would obtain them for it.
             if (!await grants.HoldsRequestedAsync(User, request.OrganizationRoles, ct))
                 return AdministrationScope.RoleRightsRefused();
         }
         var user = await service.CreateUserAsync(request, ct);
         return CreatedAtAction(nameof(GetUser), new { id = user.Id }, user);
     }
+
+    /// <summary>The request, with the role every member holds (R-45) added for the organization chosen for the site when it
+    /// names none there: an account created while looking at an organization is one of its members.</summary>
+    private CreateUserRequest AttachedToChosenOrganization(CreateUserRequest request) =>
+        authz.SelectedOrganizationId is not { } chosen || request.OrganizationRoles.Any(held => held.OrganizationId == chosen)
+            ? request
+            : request with
+            {
+                OrganizationRoles =
+                [
+                    .. request.OrganizationRoles,
+                    new OrganizationRoleAssignmentDto { OrganizationId = chosen, Role = RoleNames.ForMembership(OrganizationRole.Member) }
+                ]
+            };
 
     [HttpPut("{id:int}")]
     [Authorize(Roles = "Admin")]
@@ -140,6 +158,6 @@ public class UsersController(
     [Authorize(Roles = "Admin")]
     public async Task<ActionResult<List<string>>> GetRoles(CancellationToken ct)
     {
-        return Ok(await service.GetRolesAsync(ct));
+        return Ok(await service.GetRolesAsync(ct, authz.SelectedOrganizationId));
     }
 }

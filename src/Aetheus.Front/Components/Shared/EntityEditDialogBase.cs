@@ -7,7 +7,7 @@ public abstract class EntityEditDialogBase : ComponentBase
     [Inject] protected ApiClient Api { get; set; } = default!;
     [Inject] protected UiActions Ui { get; set; } = default!;
     [Inject] protected NotifyHelper Toast { get; set; } = default!;
-    [Inject] protected OmniDialogService Dialog { get; set; } = default!;
+    [Inject] protected LyraDialogService Dialog { get; set; } = default!;
     [Inject] protected IStringLocalizer<AppStrings> L { get; set; } = default!;
 
     protected bool _busy;

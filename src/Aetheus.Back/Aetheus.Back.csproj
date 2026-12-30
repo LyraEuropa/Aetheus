@@ -46,18 +46,18 @@
     <PackageReference Include="NuGet.Versioning" />
     <!-- Direct ref keeps the patched release ahead of the vulnerable transitive one (MailKit, NuGet.Packaging). -->
     <!-- Decision of 2026-10-07: the administration Performance page reads this collector (ApiPerformanceReport). -->
-    <PackageReference Include="OmniEurope.Diagnostics" />
+    <PackageReference Include="LyraEuropa.Diagnostics" />
     <PackageReference Include="Otp.NET" />
     <PackageReference Include="YamlDotNet" />
   </ItemGroup>
 
-  <!-- Mail templates (recette R1-75): OmniMailRenderer and OmniMailTheme render every platform mail on the
-       server. Same source switch as the front (UseLocalOmniEurope, Directory.Build.props). -->
-  <ItemGroup Condition="'$(UseLocalOmniEurope)' != 'true'">
-    <PackageReference Include="OmniEurope.Blazor" />
+  <!-- Mail templates (recette R1-75): LyraMailRenderer and LyraMailTheme render every platform mail on the
+       server. Same source switch as the front (UseLocalLyraEuropa, Directory.Build.props). -->
+  <ItemGroup Condition="'$(UseLocalLyraEuropa)' != 'true'">
+    <PackageReference Include="LyraEuropa.Blazor" />
   </ItemGroup>
-  <ItemGroup Condition="'$(UseLocalOmniEurope)' == 'true'">
-    <ProjectReference Include="$(OmniEuropeBlazorLocalProject)" />
+  <ItemGroup Condition="'$(UseLocalLyraEuropa)' == 'true'">
+    <ProjectReference Include="$(LyraEuropaBlazorLocalProject)" />
   </ItemGroup>
 
   <ItemGroup>
@@ -105,6 +105,7 @@
     <EmbeddedResource Include="..\..\deploy\config-templates\apache\*.conf">
       <LogicalName>ProjectConfigTemplates/apache/%(Filename)%(Extension)</LogicalName>
     </EmbeddedResource>
+    <EmbeddedResource Include="Components\Analysis\Quality\shipped-grading-rules.json" LogicalName="Analysis/shipped-grading-rules.json" />
     <EmbeddedResource Include="..\..\deploy\pipeline-templates\generic\*.yaml">
       <LogicalName>DeliveryPipelineTemplates/generic/%(Filename)%(Extension)</LogicalName>
     </EmbeddedResource>

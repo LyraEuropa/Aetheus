@@ -9,7 +9,8 @@ public interface IPackageFeedRepository
     Task<(List<PackageFeedDto> Items, int Total)> GetPagedFeedsAsync(
         int? projectId, string? search, int page, int pageSize,
         string? sortBy, bool sortDescending, CancellationToken ct = default,
-        IReadOnlyList<GridFilter>? columnFilters = null);
+        IReadOnlyList<GridFilter>? columnFilters = null,
+        IReadOnlyCollection<int>? accessibleProjectIds = null);
     Task<PackageFeed?> GetFeedDetailAsync(int id, CancellationToken ct = default);
     Task<PackageFeed?> FindFeedAsync(int id, CancellationToken ct = default);
     Task AddFeedAsync(PackageFeed feed, CancellationToken ct = default);

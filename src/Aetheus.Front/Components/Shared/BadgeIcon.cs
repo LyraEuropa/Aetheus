@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: EUPL-1.2
 using System.Collections.Concurrent;
+using LyraEuropa.Blazor.Components;
 using Microsoft.AspNetCore.Components;
-using OmniEurope.Blazor.Components;
 
 namespace Aetheus.Front.Components.Shared;
 
@@ -13,46 +13,46 @@ namespace Aetheus.Front.Components.Shared;
 /// </summary>
 internal static class BadgeIcon
 {
-    private static readonly ConcurrentDictionary<OmniIconName, RenderFragment> Fragments = new();
+    private static readonly ConcurrentDictionary<LyraIconName, RenderFragment> Fragments = new();
 
     /// <summary>The icon of a badge that names a thing (a kind, a type, a tag, a verdict): the tone's icon,
     /// a generic tag for the neutral and accent tones.</summary>
-    public static RenderFragment For(OmniTone tone) => Of(NameFor(tone));
+    public static RenderFragment For(LyraTone tone) => Of(NameFor(tone));
 
     /// <summary>The icon of a badge that reports a state (active, stopped, installed...): same as
     /// <see cref="For"/>, except that the neutral tone is the "off" state (Prohibit) and the accent tone
     /// the "on" state (Check).</summary>
-    public static RenderFragment ForState(OmniTone tone) => Of(StateNameFor(tone));
+    public static RenderFragment ForState(LyraTone tone) => Of(StateNameFor(tone));
 
     /// <summary>R-4: the icon of a badge that reports the severity of a security finding: the same as
     /// <see cref="ForState"/>, except that the danger tone (critical) is a shield crossed out, because a bare cross
     /// reads as "close".</summary>
-    public static RenderFragment ForSeverity(OmniTone tone) => Of(SeverityNameFor(tone));
+    public static RenderFragment ForSeverity(LyraTone tone) => Of(SeverityNameFor(tone));
 
-    /// <summary>The icon fragment of one OE icon, ready for <c>OmniBadge.Icon</c>.</summary>
-    public static RenderFragment Of(OmniIconName name) => Fragments.GetOrAdd(name, static icon => builder =>
+    /// <summary>The icon fragment of one LE icon, ready for <c>LyraBadge.Icon</c>.</summary>
+    public static RenderFragment Of(LyraIconName name) => Fragments.GetOrAdd(name, static icon => builder =>
     {
-        builder.OpenComponent<OmniIcon>(0);
-        builder.AddComponentParameter(1, nameof(OmniIcon.Name), icon);
+        builder.OpenComponent<LyraIcon>(0);
+        builder.AddComponentParameter(1, nameof(LyraIcon.Name), icon);
         builder.CloseComponent();
     });
 
-    internal static OmniIconName NameFor(OmniTone tone) => tone switch
+    internal static LyraIconName NameFor(LyraTone tone) => tone switch
     {
-        OmniTone.Success => OmniIconName.Check,
-        OmniTone.Danger => OmniIconName.Close,
-        OmniTone.Warning => OmniIconName.Warning,
-        OmniTone.Info => OmniIconName.Info,
-        _ => OmniIconName.Tag
+        LyraTone.Success => LyraIconName.Check,
+        LyraTone.Danger => LyraIconName.Close,
+        LyraTone.Warning => LyraIconName.Warning,
+        LyraTone.Info => LyraIconName.Info,
+        _ => LyraIconName.Tag
     };
 
-    internal static OmniIconName SeverityNameFor(OmniTone tone) =>
-        tone == OmniTone.Danger ? OmniIconName.ShieldX : StateNameFor(tone);
+    internal static LyraIconName SeverityNameFor(LyraTone tone) =>
+        tone == LyraTone.Danger ? LyraIconName.ShieldX : StateNameFor(tone);
 
-    internal static OmniIconName StateNameFor(OmniTone tone) => tone switch
+    internal static LyraIconName StateNameFor(LyraTone tone) => tone switch
     {
-        OmniTone.Accent => OmniIconName.Check,
-        OmniTone.Neutral => OmniIconName.Prohibit,
+        LyraTone.Accent => LyraIconName.Check,
+        LyraTone.Neutral => LyraIconName.Prohibit,
         _ => NameFor(tone)
     };
 }

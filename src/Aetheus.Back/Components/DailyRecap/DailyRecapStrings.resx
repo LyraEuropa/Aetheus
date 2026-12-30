@@ -20,7 +20,7 @@
   <data name="RunCancelled" xml:space="preserve"><value>Cancelled</value></data>
   <data name="RunPartial" xml:space="preserve"><value>Partial</value></data>
   <data name="RunRolledBack" xml:space="preserve"><value>Rolled back</value></data>
-  <data name="RunRejected" xml:space="preserve"><value>Rejected</value></data>
+  <data name="RunRejected" xml:space="preserve"><value>Completed, result refused</value></data>
   <data name="PipelinesTitle" xml:space="preserve"><value>Pipelines</value></data>
   <data name="PipelinesSummary" xml:space="preserve"><value>{0} runs finished: {1}, {2}, {3}.</value></data>
   <data name="PipelinesTruncated" xml:space="preserve"><value>Only the first {0} runs of the day are listed.</value></data>

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: EUPL-1.2
-using OmniEurope.Blazor.Components;
+using LyraEuropa.Blazor.Components;
 
 namespace Aetheus.Front.Components.Shared;
 
@@ -22,7 +22,7 @@ internal sealed class ExternalPipelineSync(ExternalPipelinesApi api, NotifyHelpe
         }
         catch (HttpRequestException exception)
         {
-            toast.Notify(OmniSeverity.Danger, "ExternalPipelineSyncFailedTitle", exception.Message);
+            toast.Notify(LyraSeverity.Danger, "ExternalPipelineSyncFailedTitle", exception.Message);
             return false;
         }
 
@@ -41,7 +41,7 @@ internal sealed class ExternalPipelineSync(ExternalPipelinesApi api, NotifyHelpe
         }
         if (item.State == ExternalPipelineImportState.Refused)
         {
-            toast.Notify(OmniSeverity.Danger, "ExternalPipelineSyncFailedTitle", string.Join(" ", item.Problems));
+            toast.Notify(LyraSeverity.Danger, "ExternalPipelineSyncFailedTitle", string.Join(" ", item.Problems));
             return false;
         }
 
@@ -53,7 +53,7 @@ internal sealed class ExternalPipelineSync(ExternalPipelinesApi api, NotifyHelpe
         }).ConfigureAwait(false);
         if (!outcome.IsSuccess)
         {
-            toast.Notify(OmniSeverity.Danger, "ExternalPipelineSyncFailedTitle",
+            toast.Notify(LyraSeverity.Danger, "ExternalPipelineSyncFailedTitle",
                 outcome.ErrorMessage ?? outcome.Error?.Message ?? item.FilePath);
             return false;
         }

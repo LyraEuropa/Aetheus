@@ -89,7 +89,7 @@ public class RolePermissionKeysEditorTests : BunitContext
     {
         _handler.SetJsonResponse(HttpMethod.Put, "api/roles/7/permission-keys", new ApiError
         {
-            Message = "You can only give, take, change or delete a role whose permissions you hold yourself in this organization.",
+            Message = "You can only give, take, change or delete a role or a level whose permissions you hold yourself in this organization.",
             Code = OrganizationErrorCodes.RoleRightsNotHeld
         }, HttpStatusCode.Forbidden);
         var saved = false;
@@ -104,9 +104,9 @@ public class RolePermissionKeysEditorTests : BunitContext
         cut.Render();
         await cut.InvokeAsync(() => cut.FindAll("button").Last().Click());
 
-        cut.WaitForAssertion(() => Assert.Contains(Services.Toasts(), toast => toast.Severity == OmniSeverity.Warning
+        cut.WaitForAssertion(() => Assert.Contains(Services.Toasts(), toast => toast.Severity == LyraSeverity.Warning
             && toast.Summary == "SaveRefused" && toast.Detail == "OrganizationRoleRightsNotHeld"));
-        Assert.DoesNotContain(Services.Toasts(), toast => toast.Severity == OmniSeverity.Danger);
+        Assert.DoesNotContain(Services.Toasts(), toast => toast.Severity == LyraSeverity.Danger);
         Assert.False(saved);
     }
 }

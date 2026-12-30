@@ -41,15 +41,15 @@ public sealed class MobileGridVisibilityTests : E2ETestBase
             }
             return { top, bottom };
           };
-          return [...document.querySelectorAll('.omni-data-grid')]
+          return [...document.querySelectorAll('.lyra-data-grid')]
             .filter(grid => { const r = grid.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(grid).visibility !== 'hidden'; })
             .map(grid => {
               const r = grid.getBoundingClientRect();
               const { top, bottom } = band(grid);
-              const rows = [...grid.querySelectorAll('tbody tr[data-omni-row-index]')];
+              const rows = [...grid.querySelectorAll('tbody tr[data-lyra-row-index]')];
               const whole = rows.filter(row => { const q = row.getBoundingClientRect(); return q.height > 0 && q.top >= top - 1 && q.bottom <= bottom + 1; });
               return {
-                name: [...grid.classList].filter(c => !/^omni-/.test(c)).join('.') || 'grid',
+                name: [...grid.classList].filter(c => !/^lyra-/.test(c)).join('.') || 'grid',
                 top: Math.round(r.top),
                 height: Math.round(r.height),
                 visible: Math.round(Math.max(0, Math.min(r.bottom, bottom) - Math.max(r.top, top))),

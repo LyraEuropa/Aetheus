@@ -5,7 +5,8 @@ namespace Aetheus.Front.Components.Projects;
 public partial class ProjectFormDialog
 {
     [Inject] private ApiClient Api { get; set; } = default!;
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private ActiveOrganizationService Organizations { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private NavigationManager Nav { get; set; } = default!;
     [Inject] private NotifyHelper Toast { get; set; } = default!;
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
@@ -15,11 +16,13 @@ public partial class ProjectFormDialog
 
     private ProjectFormModel _model = new();
     private bool _saving;
-    private List<OmniOption<ProjectStatus>> _statusOptions = [];
+    private int? _organizationId;
+    private bool _organizationMissing;
+    private List<LyraOption<ProjectStatus>> _statusOptions = [];
     private bool _isNew => Project is null;
 
     /// <summary>Shared dialog options for opening the project form (create or edit).</summary>
-    public static OmniDialogOptions OmniDialogOptions() => new()
+    public static LyraDialogOptions LyraDialogOptions() => new()
     {
         Width = "min(920px, 94vw)",
         CloseDialogOnOverlayClick = false,
@@ -43,9 +46,11 @@ public partial class ProjectFormDialog
 
     private async Task OnSubmit()
     {
+        _organizationMissing = _isNew && Organizations.MustBeNamed(_organizationId);
+        if (_organizationMissing) return;
         _saving = true;
         var result = _isNew
-            ? await Api.Projects.CreateProjectAsync(_model.ToCreateRequest())
+            ? await Api.Projects.CreateProjectAsync(_model.ToCreateRequest(_organizationId))
             : await Api.Projects.UpdateProjectAsync(Project!.Id, _model.ToUpdateRequest());
         _saving = false;
 

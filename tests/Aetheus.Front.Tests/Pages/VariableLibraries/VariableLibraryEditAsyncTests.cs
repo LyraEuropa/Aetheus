@@ -66,6 +66,7 @@ public class VariableLibraryEditAsyncTests : BunitContext
 
         var model = typeof(VariableLibraryEdit).GetField("_model", Priv)!.GetValue(cut.Instance)!;
         model.GetType().GetProperty("Name")!.SetValue(model, "new-lib");
+        await cut.ChooseOwningProjectAsync();
 
         var method = typeof(VariableLibraryEdit).GetMethod("OnSubmit", Priv)!;
         await cut.InvokeAsync(async () => await (Task)method.Invoke(cut.Instance, [])!);
@@ -94,6 +95,7 @@ public class VariableLibraryEditAsyncTests : BunitContext
         var cut = Render<VariableLibraryEdit>();
         var model = typeof(VariableLibraryEdit).GetField("_model", Priv)!.GetValue(cut.Instance)!;
         model.GetType().GetProperty("Name")!.SetValue(model, "new-lib");
+        await cut.ChooseOwningProjectAsync();
 
         var method = typeof(VariableLibraryEdit).GetMethod("OnSubmit", Priv)!;
         await cut.InvokeAsync(async () => await (Task)method.Invoke(cut.Instance, [])!);
@@ -115,7 +117,7 @@ public class VariableLibraryEditAsyncTests : BunitContext
             Entries = []
         });
         var nav = Services.GetRequiredService<Microsoft.AspNetCore.Components.NavigationManager>();
-        nav.NavigateTo("http://localhost/variable-libraries/new?key=API_HOST&returnUrl=" + Uri.EscapeDataString("/projects/3/overview"));
+        nav.NavigateTo("http://localhost/variable-libraries/new?projectId=1&key=API_HOST&returnUrl=" + Uri.EscapeDataString("/projects/3/overview"));
         var cut = Render<VariableLibraryEdit>();
         cut.Find("#Name").Input("new-lib");
         await cut.Find("form").SubmitAsync();

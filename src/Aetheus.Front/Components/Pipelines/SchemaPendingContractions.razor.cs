@@ -16,8 +16,8 @@ public partial class SchemaPendingContractions
         ? $"{contraction.Table}.{contraction.Columns[0]}"
         : $"{contraction.Table}.({string.Join(", ", contraction.Columns)})";
 
-    internal static OmniTone StepTone(SchemaContractionStep step) =>
-        step == SchemaContractionStep.Drop ? OmniTone.Warning : OmniTone.Info;
+    internal static LyraTone StepTone(SchemaContractionStep step) =>
+        step == SchemaContractionStep.Drop ? LyraTone.Warning : LyraTone.Info;
 
     private string PossibleFrom(PendingContractionDto contraction) => SchemaContractionMarkdown.PossibleFrom(contraction, L);
 

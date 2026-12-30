@@ -53,6 +53,10 @@ public sealed record PipelineRunTableItem
     public IReadOnlyList<int> TriggeredRunIds { get; init; } = [];
     public IReadOnlyList<PipelineRunTableItem> LinkedRuns { get; init; } = [];
 
+    /// <summary>True while this run, or a run it triggered at any depth, is pending, running or waiting for approval: a finished
+    /// candidate whose chained deployment is still running is a group in progress.</summary>
+    public bool HasActiveRun => !Status.IsTerminal() || LinkedRuns.Any(child => child.HasActiveRun);
+
     /// <summary>The start of the warning PipelineRefusedLaunchRecorder.BuildReason writes.</summary>
     internal const string LaunchRefusedPrefix = "The automated launch (";
 
@@ -108,10 +112,10 @@ public sealed record PipelineRunTableItem
             .ToList()
     };
 
-    /// <summary>Groups every run under the run that triggered it. By default the groups read running or waiting ones
-    /// first, then the newest start. With <paramref name="byCompletion"/> (the dashboard) they read the groups still in
-    /// progress first (newest start first), then the finished ones, the most recently finished first.</summary>
-    public static IReadOnlyList<PipelineRunTableItem> GroupRuns(IEnumerable<PipelineRunDto> runs, bool byCompletion = false)
+    /// <summary>Groups every run under the run that triggered it. The groups still in progress read first (newest start
+    /// first), then the finished ones, the most recently finished first. A group is in progress as soon as any run of its
+    /// tree is, not only its root.</summary>
+    public static IReadOnlyList<PipelineRunTableItem> GroupRuns(IEnumerable<PipelineRunDto> runs)
     {
         var items = runs
             .Select(FromRun)
@@ -133,13 +137,10 @@ public sealed record PipelineRunTableItem
                 return BuildTree(group.Key, byId, parentByChild, groupRunIds, []);
             });
 
-        // Prioritize running or approval-waiting runs by newest start so ongoing work stays
-        // visible above finished runs; explicit grid sorting overrides that order.
-        var ordered = groups.OrderByDescending(run => !run.Status.IsTerminal());
-        return (byCompletion
-                ? ordered
-                    .ThenByDescending(run => run.Status.IsTerminal() ? run.LatestFinishedAt : run.LatestStartedAt)
-                : ordered.ThenByDescending(run => run.LatestStartedAt))
+        // The default order of every runs list; a column sort the user picks in the grid replaces it.
+        return groups
+            .OrderByDescending(run => run.HasActiveRun)
+            .ThenByDescending(run => run.HasActiveRun ? run.LatestStartedAt : run.LatestFinishedAt)
             .ThenByDescending(run => run.RunId)
             .ToList();
     }

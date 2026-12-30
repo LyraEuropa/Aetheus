@@ -145,6 +145,11 @@ public sealed class ProjectsApi(HttpClient http) : ApiClientBase(http)
     public Task<ApiStatus> SetMigrationGateEnabledAsync(int id, bool enabled, CancellationToken ct = default)
         => PutJsonNoBodyAsync($"api/projects/{id}/migration-gate", new SetProjectMigrationGateRequest { Enabled = enabled }, ct);
 
+    /// <summary>VER-27: says which package the project publishes on nuget.org; null or blank for none.</summary>
+    public Task<ApiStatus> SetNuGetPackageAsync(int id, string? packageId, CancellationToken ct = default)
+        => PutJsonNoBodyAsync($"api/projects/{id}/nuget-package",
+            new SetProjectNuGetPackageRequest { PackageId = string.IsNullOrWhiteSpace(packageId) ? null : packageId }, ct);
+
     /// <summary>Recette R-74: asks for the project's deletion, which the server accepts at once (202) and runs in the
     /// background; <paramref name="serverTaskIds"/> are the deletion's server discoveries and removals, which prove
     /// its server resources removed (otherwise the project ends « Suppression à terminer », recette R-51). A refusal

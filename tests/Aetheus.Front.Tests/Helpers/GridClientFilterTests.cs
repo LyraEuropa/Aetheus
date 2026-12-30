@@ -6,52 +6,52 @@ namespace Aetheus.Front.Tests.Helpers;
 /// <summary>Every operator of the in-memory grid filter, on text, numbers and dates.</summary>
 public sealed class GridClientFilterTests
 {
-    private static GridFilterDescriptor Filter(OmniDataGridFilterOperator op, object? value) => new("Column", value, op);
+    private static GridFilterDescriptor Filter(LyraDataGridFilterOperator op, object? value) => new("Column", value, op);
 
     [Theory]
-    [InlineData(OmniDataGridFilterOperator.Equals, "alpha", true)]
-    [InlineData(OmniDataGridFilterOperator.Equals, "ALPHA", true)]
-    [InlineData(OmniDataGridFilterOperator.Equals, "beta", false)]
-    [InlineData(OmniDataGridFilterOperator.NotEquals, "beta", true)]
-    [InlineData(OmniDataGridFilterOperator.NotEquals, "alpha", false)]
-    [InlineData(OmniDataGridFilterOperator.GreaterThan, "aaa", true)]
-    [InlineData(OmniDataGridFilterOperator.GreaterThan, "alpha", false)]
-    [InlineData(OmniDataGridFilterOperator.GreaterThanOrEquals, "alpha", true)]
-    [InlineData(OmniDataGridFilterOperator.GreaterThanOrEquals, "zzz", false)]
-    [InlineData(OmniDataGridFilterOperator.LessThan, "zzz", true)]
-    [InlineData(OmniDataGridFilterOperator.LessThan, "alpha", false)]
-    [InlineData(OmniDataGridFilterOperator.LessThanOrEquals, "alpha", true)]
-    [InlineData(OmniDataGridFilterOperator.LessThanOrEquals, "aaa", false)]
-    [InlineData(OmniDataGridFilterOperator.StartsWith, "AL", true)]
-    [InlineData(OmniDataGridFilterOperator.StartsWith, "ph", false)]
-    [InlineData(OmniDataGridFilterOperator.EndsWith, "HA", true)]
-    [InlineData(OmniDataGridFilterOperator.EndsWith, "al", false)]
-    [InlineData(OmniDataGridFilterOperator.Contains, "LPH", true)]
-    [InlineData(OmniDataGridFilterOperator.Contains, "xyz", false)]
-    [InlineData(OmniDataGridFilterOperator.DoesNotContain, "xyz", true)]
-    [InlineData(OmniDataGridFilterOperator.DoesNotContain, "lph", false)]
-    public void Text_IsComparedWithoutCase(OmniDataGridFilterOperator op, string expected, bool matches) =>
+    [InlineData(LyraDataGridFilterOperator.Equals, "alpha", true)]
+    [InlineData(LyraDataGridFilterOperator.Equals, "ALPHA", true)]
+    [InlineData(LyraDataGridFilterOperator.Equals, "beta", false)]
+    [InlineData(LyraDataGridFilterOperator.NotEquals, "beta", true)]
+    [InlineData(LyraDataGridFilterOperator.NotEquals, "alpha", false)]
+    [InlineData(LyraDataGridFilterOperator.GreaterThan, "aaa", true)]
+    [InlineData(LyraDataGridFilterOperator.GreaterThan, "alpha", false)]
+    [InlineData(LyraDataGridFilterOperator.GreaterThanOrEquals, "alpha", true)]
+    [InlineData(LyraDataGridFilterOperator.GreaterThanOrEquals, "zzz", false)]
+    [InlineData(LyraDataGridFilterOperator.LessThan, "zzz", true)]
+    [InlineData(LyraDataGridFilterOperator.LessThan, "alpha", false)]
+    [InlineData(LyraDataGridFilterOperator.LessThanOrEquals, "alpha", true)]
+    [InlineData(LyraDataGridFilterOperator.LessThanOrEquals, "aaa", false)]
+    [InlineData(LyraDataGridFilterOperator.StartsWith, "AL", true)]
+    [InlineData(LyraDataGridFilterOperator.StartsWith, "ph", false)]
+    [InlineData(LyraDataGridFilterOperator.EndsWith, "HA", true)]
+    [InlineData(LyraDataGridFilterOperator.EndsWith, "al", false)]
+    [InlineData(LyraDataGridFilterOperator.Contains, "LPH", true)]
+    [InlineData(LyraDataGridFilterOperator.Contains, "xyz", false)]
+    [InlineData(LyraDataGridFilterOperator.DoesNotContain, "xyz", true)]
+    [InlineData(LyraDataGridFilterOperator.DoesNotContain, "lph", false)]
+    public void Text_IsComparedWithoutCase(LyraDataGridFilterOperator op, string expected, bool matches) =>
         Assert.Equal(matches, GridClientFilter.Matches("alpha", Filter(op, expected)));
 
     [Theory]
-    [InlineData(OmniDataGridFilterOperator.Equals, "10", true)]
-    [InlineData(OmniDataGridFilterOperator.GreaterThan, "9", true)]
-    [InlineData(OmniDataGridFilterOperator.GreaterThan, "10", false)]
-    [InlineData(OmniDataGridFilterOperator.LessThan, "100", true)]
-    [InlineData(OmniDataGridFilterOperator.LessThanOrEquals, "10", true)]
-    [InlineData(OmniDataGridFilterOperator.GreaterThanOrEquals, "11", false)]
-    public void Numbers_AreComparedAsNumbersNotText(OmniDataGridFilterOperator op, string expected, bool matches) =>
+    [InlineData(LyraDataGridFilterOperator.Equals, "10", true)]
+    [InlineData(LyraDataGridFilterOperator.GreaterThan, "9", true)]
+    [InlineData(LyraDataGridFilterOperator.GreaterThan, "10", false)]
+    [InlineData(LyraDataGridFilterOperator.LessThan, "100", true)]
+    [InlineData(LyraDataGridFilterOperator.LessThanOrEquals, "10", true)]
+    [InlineData(LyraDataGridFilterOperator.GreaterThanOrEquals, "11", false)]
+    public void Numbers_AreComparedAsNumbersNotText(LyraDataGridFilterOperator op, string expected, bool matches) =>
         Assert.Equal(matches, GridClientFilter.Matches(10, Filter(op, expected)));
 
     [Fact]
     public void ANumberAgainstAFilterThatIsNotANumber_NeverMatches() =>
-        Assert.False(GridClientFilter.Matches(10, Filter(OmniDataGridFilterOperator.Equals, "ten")));
+        Assert.False(GridClientFilter.Matches(10, Filter(LyraDataGridFilterOperator.Equals, "ten")));
 
     [Theory]
-    [InlineData(OmniDataGridFilterOperator.GreaterThan, "2026-01-01", true)]
-    [InlineData(OmniDataGridFilterOperator.LessThan, "2026-01-01", false)]
-    [InlineData(OmniDataGridFilterOperator.Equals, "2026-03-05", true)]
-    public void Dates_AreComparedAsDates(OmniDataGridFilterOperator op, string expected, bool matches)
+    [InlineData(LyraDataGridFilterOperator.GreaterThan, "2026-01-01", true)]
+    [InlineData(LyraDataGridFilterOperator.LessThan, "2026-01-01", false)]
+    [InlineData(LyraDataGridFilterOperator.Equals, "2026-03-05", true)]
+    public void Dates_AreComparedAsDates(LyraDataGridFilterOperator op, string expected, bool matches)
     {
         var date = new DateTime(2026, 3, 5, 0, 0, 0, DateTimeKind.Unspecified);
 
@@ -64,31 +64,31 @@ public sealed class GridClientFilterTests
     {
         var instant = new DateTimeOffset(2026, 3, 5, 12, 0, 0, TimeSpan.Zero);
 
-        Assert.True(GridClientFilter.Matches(instant, Filter(OmniDataGridFilterOperator.GreaterThan, "2026-03-05T11:00:00+00:00")));
-        Assert.False(GridClientFilter.Matches(instant, Filter(OmniDataGridFilterOperator.LessThan, "2026-03-05T11:00:00+00:00")));
-        Assert.False(GridClientFilter.Matches(instant, Filter(OmniDataGridFilterOperator.LessThan, "not a date")));
+        Assert.True(GridClientFilter.Matches(instant, Filter(LyraDataGridFilterOperator.GreaterThan, "2026-03-05T11:00:00+00:00")));
+        Assert.False(GridClientFilter.Matches(instant, Filter(LyraDataGridFilterOperator.LessThan, "2026-03-05T11:00:00+00:00")));
+        Assert.False(GridClientFilter.Matches(instant, Filter(LyraDataGridFilterOperator.LessThan, "not a date")));
     }
 
     [Fact]
     public void NullAndEmptyOperators_LookAtTheValueNotTheFilterText()
     {
-        Assert.True(GridClientFilter.Matches(null, Filter(OmniDataGridFilterOperator.IsNull, null)));
-        Assert.False(GridClientFilter.Matches("x", Filter(OmniDataGridFilterOperator.IsNull, null)));
-        Assert.True(GridClientFilter.Matches("x", Filter(OmniDataGridFilterOperator.IsNotNull, null)));
-        Assert.False(GridClientFilter.Matches(null, Filter(OmniDataGridFilterOperator.IsNotNull, null)));
-        Assert.True(GridClientFilter.Matches(string.Empty, Filter(OmniDataGridFilterOperator.IsEmpty, null)));
-        Assert.True(GridClientFilter.Matches(null, Filter(OmniDataGridFilterOperator.IsEmpty, null)));
-        Assert.False(GridClientFilter.Matches("x", Filter(OmniDataGridFilterOperator.IsEmpty, null)));
-        Assert.True(GridClientFilter.Matches("x", Filter(OmniDataGridFilterOperator.IsNotEmpty, null)));
-        Assert.False(GridClientFilter.Matches(string.Empty, Filter(OmniDataGridFilterOperator.IsNotEmpty, null)));
+        Assert.True(GridClientFilter.Matches(null, Filter(LyraDataGridFilterOperator.IsNull, null)));
+        Assert.False(GridClientFilter.Matches("x", Filter(LyraDataGridFilterOperator.IsNull, null)));
+        Assert.True(GridClientFilter.Matches("x", Filter(LyraDataGridFilterOperator.IsNotNull, null)));
+        Assert.False(GridClientFilter.Matches(null, Filter(LyraDataGridFilterOperator.IsNotNull, null)));
+        Assert.True(GridClientFilter.Matches(string.Empty, Filter(LyraDataGridFilterOperator.IsEmpty, null)));
+        Assert.True(GridClientFilter.Matches(null, Filter(LyraDataGridFilterOperator.IsEmpty, null)));
+        Assert.False(GridClientFilter.Matches("x", Filter(LyraDataGridFilterOperator.IsEmpty, null)));
+        Assert.True(GridClientFilter.Matches("x", Filter(LyraDataGridFilterOperator.IsNotEmpty, null)));
+        Assert.False(GridClientFilter.Matches(string.Empty, Filter(LyraDataGridFilterOperator.IsNotEmpty, null)));
     }
 
     [Fact]
     public void ABlankFilterText_KeepsEveryRow_ButANullValueFailsAComparison()
     {
-        Assert.True(GridClientFilter.Matches("x", Filter(OmniDataGridFilterOperator.Contains, string.Empty)));
-        Assert.True(GridClientFilter.Matches(null, Filter(OmniDataGridFilterOperator.Contains, null)));
-        Assert.False(GridClientFilter.Matches(null, Filter(OmniDataGridFilterOperator.Contains, "x")));
+        Assert.True(GridClientFilter.Matches("x", Filter(LyraDataGridFilterOperator.Contains, string.Empty)));
+        Assert.True(GridClientFilter.Matches(null, Filter(LyraDataGridFilterOperator.Contains, null)));
+        Assert.False(GridClientFilter.Matches(null, Filter(LyraDataGridFilterOperator.Contains, "x")));
     }
 
     [Fact]
@@ -96,18 +96,18 @@ public sealed class GridClientFilterTests
     {
         var values = $"alpha{Aetheus.Shared.Components.Shared.GridFilter.ListSeparator}beta";
 
-        Assert.True(GridClientFilter.Matches("ALPHA", Filter(OmniDataGridFilterOperator.In, values)));
-        Assert.False(GridClientFilter.Matches("gamma", Filter(OmniDataGridFilterOperator.In, values)));
-        Assert.True(GridClientFilter.Matches("gamma", Filter(OmniDataGridFilterOperator.NotIn, values)));
-        Assert.False(GridClientFilter.Matches("beta", Filter(OmniDataGridFilterOperator.NotIn, values)));
+        Assert.True(GridClientFilter.Matches("ALPHA", Filter(LyraDataGridFilterOperator.In, values)));
+        Assert.False(GridClientFilter.Matches("gamma", Filter(LyraDataGridFilterOperator.In, values)));
+        Assert.True(GridClientFilter.Matches("gamma", Filter(LyraDataGridFilterOperator.NotIn, values)));
+        Assert.False(GridClientFilter.Matches("beta", Filter(LyraDataGridFilterOperator.NotIn, values)));
     }
 
     [Fact]
     public void ASecondCondition_NarrowsTheFirst()
     {
         var range = new GridFilterDescriptor(
-            "Column", "5", OmniDataGridFilterOperator.GreaterThanOrEquals,
-            OmniDataGridFilterOperator.LessThanOrEquals, "9");
+            "Column", "5", LyraDataGridFilterOperator.GreaterThanOrEquals,
+            LyraDataGridFilterOperator.LessThanOrEquals, "9");
 
         Assert.True(GridClientFilter.Matches(7, range));
         Assert.False(GridClientFilter.Matches(4, range));
@@ -117,7 +117,7 @@ public sealed class GridClientFilterTests
     [Fact]
     public void AnUnknownOperator_IsRefusedRatherThanIgnored()
     {
-        var unknown = (OmniDataGridFilterOperator)int.MaxValue;
+        var unknown = (LyraDataGridFilterOperator)int.MaxValue;
 
         Assert.Throws<ArgumentOutOfRangeException>(() => GridClientFilter.Matches("x", Filter(unknown, "x")));
     }
@@ -129,7 +129,7 @@ public sealed class GridClientFilterTests
         CultureInfo.CurrentCulture = new CultureInfo("fr-FR");
         try
         {
-            Assert.True(GridClientFilter.Matches(1.5m, Filter(OmniDataGridFilterOperator.Equals, "1.5")));
+            Assert.True(GridClientFilter.Matches(1.5m, Filter(LyraDataGridFilterOperator.Equals, "1.5")));
         }
         finally
         {

@@ -91,7 +91,7 @@ public class GitRepositoryCommitsGridTests : BunitContext
             Assert.Contains(_handler.Requests, request =>
                 request.Url.Contains("api/git/repos/1/commits", StringComparison.Ordinal)
                 && (request.Url.Contains("ref=%2A", StringComparison.OrdinalIgnoreCase) || request.Url.Contains("ref=*", StringComparison.Ordinal)));
-            Assert.Contains(cut.FindAll(".omni-badge"), badge => badge.TextContent.Trim() == "feature/login");
+            Assert.Contains(cut.FindAll(".lyra-badge"), badge => badge.TextContent.Trim() == "feature/login");
         });
     }
 
@@ -113,7 +113,7 @@ public class GitRepositoryCommitsGridTests : BunitContext
         var cut = RenderPage();
 
         var download = cut.FindAll("button").Single(button => button.TextContent.Contains("DownloadZip", StringComparison.Ordinal));
-        Assert.Contains("omni-button--secondary", download.ClassName, StringComparison.Ordinal);
+        Assert.Contains("lyra-button--secondary", download.ClassName, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -136,8 +136,8 @@ public class GitRepositoryCommitsGridTests : BunitContext
         cut.WaitForAssertion(() =>
         {
             var merge = cut.FindAll("button[title='Merge']").Single();
-            Assert.Contains("omni-button--primary", merge.ClassName, StringComparison.Ordinal);
-            Assert.Contains("omni-button--danger", cut.FindAll("button[title='Close']").Single().ClassName, StringComparison.Ordinal);
+            Assert.Contains("lyra-button--primary", merge.ClassName, StringComparison.Ordinal);
+            Assert.Contains("lyra-button--danger", cut.FindAll("button[title='Close']").Single().ClassName, StringComparison.Ordinal);
         });
     }
 

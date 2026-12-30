@@ -2,7 +2,7 @@
 @* The initial mail checklist exposes each failure's resolution; delivery testing and secondary
    tools follow below. *@
 @using Microsoft.AspNetCore.Components.Sections
-<OmniStack>
+<LyraStack>
 @* While tasks of this page run, one banner at the top names them; it goes when the last ends. *@
 @if (_running.Count > 0)
 {
@@ -12,35 +12,35 @@
 @if (CanManage)
 {
     <SectionContent SectionName="@ServerMailReinstall.HeaderMenuSection">
-        <OmniOverflowMenu Label="@L["MoreActions"]" Class="mail-actions-menu">
-            <OmniMenuItem OnClick="@RestartOpenDkimAsync" Disabled="@IsBusy(MailTaskKind.OpenDkim)"><Icon><OmniIcon Name="OmniIconName.Refresh" /></Icon><ChildContent>@L["MailRestartOpenDkim"]</ChildContent></OmniMenuItem>
-            <OmniMenuItem OnClick="@RunServerCheckAsync" Disabled="@IsBusy(MailTaskKind.ServerCheck)"><Icon><OmniIcon Name="OmniIconName.ListChecks" /></Icon><ChildContent>@L["MailRunServerCheck"]</ChildContent></OmniMenuItem>
+        <LyraOverflowMenu Label="@L["MoreActions"]" Class="mail-actions-menu">
+            <LyraMenuItem OnClick="@RestartOpenDkimAsync" Disabled="@IsBusy(MailTaskKind.OpenDkim)"><Icon><LyraIcon Name="LyraIconName.Refresh" /></Icon><ChildContent>@L["MailRestartOpenDkim"]</ChildContent></LyraMenuItem>
+            <LyraMenuItem OnClick="@RunServerCheckAsync" Disabled="@IsBusy(MailTaskKind.ServerCheck)"><Icon><LyraIcon Name="LyraIconName.ListChecks" /></Icon><ChildContent>@L["MailRunServerCheck"]</ChildContent></LyraMenuItem>
             @if (FirstRed is not null)
             {
-                <OmniMenuItem OnClick="@SendTestAsync" Disabled="@IsBusy(MailTaskKind.DeliveryTest)"><Icon><OmniIcon Name="OmniIconName.PaperPlaneRight" /></Icon><ChildContent>@L["MailSendTest"]</ChildContent></OmniMenuItem>
+                <LyraMenuItem OnClick="@SendTestAsync" Disabled="@IsBusy(MailTaskKind.DeliveryTest)"><Icon><LyraIcon Name="LyraIconName.PaperPlaneRight" /></Icon><ChildContent>@L["MailSendTest"]</ChildContent></LyraMenuItem>
             }
-            <OmniMenuItem OnClick="@MeasureUsageAsync" Disabled="@IsBusy(MailTaskKind.Usage)"><Icon><OmniIcon Name="OmniIconName.ChartBarHorizontal" /></Icon><ChildContent>@L["MailMeasureUsage"]</ChildContent></OmniMenuItem>
-        </OmniOverflowMenu>
+            <LyraMenuItem OnClick="@MeasureUsageAsync" Disabled="@IsBusy(MailTaskKind.Usage)"><Icon><LyraIcon Name="LyraIconName.ChartBarHorizontal" /></Icon><ChildContent>@L["MailMeasureUsage"]</ChildContent></LyraMenuItem>
+        </LyraOverflowMenu>
     </SectionContent>
 }
-<OmniCard Class="mail-status">
-    <OmniStack Gap="OmniSpacing.Medium">
-        <OmniStack Orientation="OmniOrientation.Horizontal" Wrap="true" Align="OmniAlignment.Center" Gap="OmniSpacing.Small">
-            <OmniHeading Level="OmniHeadingLevel.H5" Class="omni-u-m-0">@L["MailStatusTitle"]</OmniHeading>
-            <OmniBadge Icon="@(BadgeIcon.For(OmniTone.Accent))" Fill="OmniFill.Solid" Tone="OmniTone.Accent">@(Mail.IsManagedByAetheus ? L["MailManagedByAetheus"] : L["MailAdoptedStack"])</OmniBadge>
+<LyraCard Class="mail-status">
+    <LyraStack Gap="LyraSpacing.Medium">
+        <LyraStack Orientation="LyraOrientation.Horizontal" Wrap="true" Align="LyraAlignment.Center" Gap="LyraSpacing.Small">
+            <LyraHeading Level="LyraHeadingLevel.H5" Class="lyra-u-m-0">@L["MailStatusTitle"]</LyraHeading>
+            <LyraBadge Icon="@(BadgeIcon.For(LyraTone.Accent))" Fill="LyraFill.Solid" Tone="LyraTone.Accent">@(Mail.IsManagedByAetheus ? L["MailManagedByAetheus"] : L["MailAdoptedStack"])</LyraBadge>
             @if (!string.IsNullOrEmpty(Mail.Hostname))
             {
-                <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="omni-u-m-0">@L["Hostname"] : @Mail.Hostname</OmniText>
+                <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted" Class="lyra-u-m-0">@L["Hostname"] : @Mail.Hostname</LyraText>
             }
             @if (_diagnostics is not null)
             {
-                <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="omni-u-m-0">@string.Format(L["MailDnsCheckedAt"], _diagnostics.CheckedAt.ToString("g"))</OmniText>
+                <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted" Class="lyra-u-m-0">@string.Format(L["MailDnsCheckedAt"], _diagnostics.CheckedAt.ToString("g"))</LyraText>
             }
-        </OmniStack>
+        </LyraStack>
 
         @if (CanManage && Mail.HelperVersion < CurrentHelperVersion)
         {
-            <OmniAlert Severity="OmniSeverity.Warning" Class="mail-helper-outdated">@string.Format(L["MailHelperOutdated"], Mail.HelperVersion, CurrentHelperVersion)</OmniAlert>
+            <LyraAlert Severity="LyraSeverity.Warning" Class="mail-helper-outdated">@string.Format(L["MailHelperOutdated"], Mail.HelperVersion, CurrentHelperVersion)</LyraAlert>
         }
 
         @if (_loading && _diagnostics is null)
@@ -49,7 +49,7 @@
         }
         @if (_diagnostics is not null)
         {
-            <OmniStack Gap="OmniSpacing.XSmall" Class="mail-status-lines">
+            <LyraStack Gap="LyraSpacing.XSmall" Class="mail-status-lines">
                 @foreach (var item in StatusItems)
                 {
                     <MailCheckLine Label="@MailUiText.DiagnosticLabel(L, item.Key)" IsOk="@(item.Verdict == MailCheckVerdict.Ok)"
@@ -62,7 +62,7 @@
                                        OnInstallCertificate="@InstallCertificateAsync" />
                     }
                 }
-            </OmniStack>
+            </LyraStack>
             @* Recette R3-48: whether the DNS provider has anything to change, or the exact records to publish. *@
             <MailDnsSummary Items="@StatusItems" />
             @* The step-by-step help to publish the records, folded, once a mail domain is checked. *@
@@ -72,76 +72,76 @@
             }
             @if (FirstRed is null && StatusItems.Count > 0)
             {
-                <OmniStack Orientation="OmniOrientation.Horizontal" Wrap="true" Align="OmniAlignment.Center" Gap="OmniSpacing.Small" Class="mail-status-all-green">
-                    <OmniText Element="OmniTextElement.Paragraph" Tone="OmniTextTone.Success" Class="omni-u-m-0">@L["MailStatusAllGreen"]</OmniText>
+                <LyraStack Orientation="LyraOrientation.Horizontal" Wrap="true" Align="LyraAlignment.Center" Gap="LyraSpacing.Small" Class="mail-status-all-green">
+                    <LyraText Element="LyraTextElement.Paragraph" Tone="LyraTextTone.Success" Class="lyra-u-m-0">@L["MailStatusAllGreen"]</LyraText>
                     @if (CanManage)
                     {
-                        <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@SendTestAsync" Busy="@IsBusy(MailTaskKind.DeliveryTest)"><Icon><OmniIcon Name="OmniIconName.PaperPlaneRight" /></Icon><ChildContent><span>@L["MailSendTest"]</span></ChildContent></OmniButton>
+                        <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@SendTestAsync" Busy="@IsBusy(MailTaskKind.DeliveryTest)"><Icon><LyraIcon Name="LyraIconName.PaperPlaneRight" /></Icon><ChildContent><span>@L["MailSendTest"]</span></ChildContent></LyraButton>
                     }
-                </OmniStack>
+                </LyraStack>
             }
         }
 
         @* A failed action task (services, OpenDKIM, certificate) says so, with its last log line. *@
         @if (_failure is not null)
         {
-            <OmniAlert Severity="OmniSeverity.Danger" Class="mail-task-failed">
-                <OmniText Element="OmniTextElement.Strong">@_failure</OmniText>
+            <LyraAlert Severity="LyraSeverity.Danger" Class="mail-task-failed">
+                <LyraText Element="LyraTextElement.Strong">@_failure</LyraText>
                 @if (!string.IsNullOrWhiteSpace(_failureLog))
                 {
-                    <OmniText Element="OmniTextElement.Paragraph" Class="task-output-error">@_failureLog</OmniText>
+                    <LyraText Element="LyraTextElement.Paragraph" Class="task-output-error">@_failureLog</LyraText>
                 }
-            </OmniAlert>
+            </LyraAlert>
         }
 
         @if (_delivery is not null)
         {
-            <OmniAlert Severity="@(_delivery.IsSent ? OmniSeverity.Success : OmniSeverity.Danger)">
+            <LyraAlert Severity="@(_delivery.IsSent ? LyraSeverity.Success : LyraSeverity.Danger)">
                 @(_delivery.IsSent
                     ? string.Format(L["MailDeliverySent"], _delivery.QueueId)
                     : string.Format(L["MailDeliveryFailed"], _delivery.Status, _delivery.Detail))
-            </OmniAlert>
+            </LyraAlert>
         }
 
         @if (_checks.Count > 0)
         {
-            <OmniStack Gap="OmniSpacing.XSmall" Class="mail-server-checks">
-                <OmniText Element="OmniTextElement.Strong" Class="omni-u-m-0">@L["MailServerChecks"]</OmniText>
+            <LyraStack Gap="LyraSpacing.XSmall" Class="mail-server-checks">
+                <LyraText Element="LyraTextElement.Strong" Class="lyra-u-m-0">@L["MailServerChecks"]</LyraText>
                 @foreach (var check in _checks)
                 {
                     <MailCheckLine Label="@check.Component" IsOk="@check.IsOk" Detail="@check.Detail" />
                 }
-            </OmniStack>
+            </LyraStack>
         }
 
         @if (CanManage)
         {
-            <OmniStack Orientation="OmniOrientation.Horizontal" Wrap="true" Align="OmniAlignment.Center" Gap="OmniSpacing.Small" Class="mail-status-tools">
+            <LyraStack Orientation="LyraOrientation.Horizontal" Wrap="true" Align="LyraAlignment.Center" Gap="LyraSpacing.Small" Class="mail-status-tools">
                 @* One button for both services (user decision, 2026-10-17): its main part restarts
                    Postfix, its menu names the service of each action. *@
-                <OmniSplitButton Variant="OmniButtonVariant.Secondary" Text="@ServiceLabel("postfix", "restart")" MenuLabel="@L["MailServiceActions"]"
-                                 Busy="@(IsBusy(MailTaskKind.Postfix) || IsBusy(MailTaskKind.Dovecot))" OnClick="@(() => ServiceActionAsync("postfix", "restart"))"><Icon><OmniIcon Name="OmniIconName.Refresh" /></Icon><ChildContent>
+                <LyraSplitButton Variant="LyraButtonVariant.Secondary" Text="@ServiceLabel("postfix", "restart")" MenuLabel="@L["MailServiceActions"]"
+                                 Busy="@(IsBusy(MailTaskKind.Postfix) || IsBusy(MailTaskKind.Dovecot))" OnClick="@(() => ServiceActionAsync("postfix", "restart"))"><Icon><LyraIcon Name="LyraIconName.Refresh" /></Icon><ChildContent>
                     @foreach (var unit in MailServiceUnits)
                     {
                         @foreach (var verb in MailServiceVerbs)
                         {
-                            <OmniMenuItem OnClick="@(() => ServiceActionAsync(unit, verb))"><Icon><OmniIcon Name="@ServiceVerbIcon(verb)" /></Icon><ChildContent>@ServiceLabel(unit, verb)</ChildContent></OmniMenuItem>
+                            <LyraMenuItem OnClick="@(() => ServiceActionAsync(unit, verb))"><Icon><LyraIcon Name="@ServiceVerbIcon(verb)" /></Icon><ChildContent>@ServiceLabel(unit, verb)</ChildContent></LyraMenuItem>
                         }
                     }
-                </ChildContent></OmniSplitButton>
-            </OmniStack>
+                </ChildContent></LyraSplitButton>
+            </LyraStack>
         }
 
         @if (Mail.Diagnostics.Count > 0)
         {
-            <OmniStack Gap="OmniSpacing.XSmall" Class="mail-collector-findings">
-                <OmniText Element="OmniTextElement.Strong" Class="omni-u-m-0">@L["MailCollectorFindings"]</OmniText>
+            <LyraStack Gap="LyraSpacing.XSmall" Class="mail-collector-findings">
+                <LyraText Element="LyraTextElement.Strong" Class="lyra-u-m-0">@L["MailCollectorFindings"]</LyraText>
                 @foreach (var finding in Mail.Diagnostics)
                 {
-                    <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="omni-u-m-0">@MailUiText.Finding(L, finding)</OmniText>
+                    <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted" Class="lyra-u-m-0">@MailUiText.Finding(L, finding)</LyraText>
                 }
-            </OmniStack>
+            </LyraStack>
         }
-    </OmniStack>
-</OmniCard>
-</OmniStack>
+    </LyraStack>
+</LyraCard>
+</LyraStack>

@@ -124,6 +124,7 @@ public class EnrollmentServiceTests
                     && request.AgentCapabilities.Contains(AgentCapabilities.SelfUpdate)
                     && request.AgentCapabilities.Contains(AgentCapabilities.PipelineBuild)
                     && request.AgentCapabilities.Contains(AgentCapabilities.PipelineFunctions)
+                    && request.AgentCapabilities.Contains(AgentCapabilities.BuildWarningsFunction)
                     // The deploy grant is only known from the first heartbeat's probe.
                     && !request.AgentCapabilities.Contains(AgentCapabilities.DeploymentFunctions)
                     && request.AgentCapabilities.SequenceEqual(

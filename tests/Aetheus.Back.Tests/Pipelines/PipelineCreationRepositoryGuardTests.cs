@@ -66,7 +66,7 @@ public sealed class PipelineCreationRepositoryGuardTests : IDisposable
         _service = new PipelineService(
             _repo, _git, Substitute.For<IAuditService>(), NullLogger<PipelineService>.Instance,
             Substitute.For<IEntityChangeNotifier>(), Substitute.For<IHttpContextAccessor>(), TimeProvider.System,
-            new PipelineTemplateResolver(_repo), organizations);
+            new PipelineTemplateResolver(_repo), organizations, Substitute.For<IPipelineDeletionGuardRepository>());
     }
 
     private async Task SeedRepositoryAsync(string path, string yaml)

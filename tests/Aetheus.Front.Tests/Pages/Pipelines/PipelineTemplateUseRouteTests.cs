@@ -49,7 +49,7 @@ public sealed class PipelineTemplateUseRouteTests : BunitContext
         var wizard = cut.FindComponent<WizardDialog>();
         await cut.InvokeAsync(wizard.Instance.NextStep);
         // A package or external template chooses its type; an application template leaves it to be asked.
-        if (cut.FindAll(".omni-selectable-card--selected").Count == 0)
+        if (cut.FindAll(".lyra-selectable-card--selected").Count == 0)
         {
             await cut.Find("[data-testid='setup-architecture-application']").ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
             await cut.Find("[data-testid='setup-shape-separate']").ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());

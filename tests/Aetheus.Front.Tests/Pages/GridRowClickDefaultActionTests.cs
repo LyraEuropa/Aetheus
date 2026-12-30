@@ -25,13 +25,13 @@ public sealed class GridRowClickDefaultActionTests : BunitContext
     {
         _handler = BunitTestHelper.RegisterServices(this, isAdmin: true);
         BunitTestHelper.UseImmediateDialogs(this);
-        _dialog = (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+        _dialog = (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
     }
 
     private static AngleSharp.Dom.IElement RowCell<T>(IRenderedComponent<T> cut, string rowText) where T : Microsoft.AspNetCore.Components.IComponent =>
         cut.FindAll(RowEventIsolation.ClickableRows)
             .First(row => row.TextContent.Contains(rowText, StringComparison.Ordinal))
-            .QuerySelector("td:not([data-omni-control])")!;
+            .QuerySelector("td:not([data-lyra-control])")!;
 
     [Fact]
     public void NotificationChannel_RowClick_OpensItsEditDialog()
@@ -146,6 +146,8 @@ public sealed class GridRowClickDefaultActionTests : BunitContext
     [Fact]
     public void DockerContainer_RowClick_InspectsIt_AndDoesNothingWhenTheAgentIsOffline()
     {
+        // A1206-2: an inspection takes the environment permission, which a site Admin holds.
+        Services.GetRequiredService<PermissionService>().SetPermissions([], isAdmin: true);
         var container = new DockerContainerDto { ContainerId = "abc123", Name = "web", Image = "nginx", State = "running", Status = "Up", Project = "site" };
         _handler.SetJsonResponse("api/servers/10/docker/containers/abc123/inspect", new { });
         var cut = Render<DockerContainersTab>(p => p

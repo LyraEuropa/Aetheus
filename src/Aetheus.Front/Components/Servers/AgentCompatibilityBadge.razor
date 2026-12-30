@@ -3,9 +3,9 @@
 @if (Value is not null)
 {
     <span title="@Title(Value)">
-        <OmniBadge Fill="OmniFill.Solid" Tone="@BadgeVariantFor(Value.Status)" Icon="@BadgeIcon.Of(IconFor(Value.Status))">
+        <LyraBadge Fill="LyraFill.Solid" Tone="@BadgeVariantFor(Value.Status)" Icon="@BadgeIcon.Of(IconFor(Value.Status))">
             @L[$"AgentCompatibility_{Value.Status}"]
-        </OmniBadge>
+        </LyraBadge>
     </span>
     @if (Value.InstalledReleaseUnsigned)
     {

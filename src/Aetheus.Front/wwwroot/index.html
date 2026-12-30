@@ -7,19 +7,19 @@
     <title>Aetheus</title>
     <base href="/" />
     <link rel="preload" id="webassembly" />
-    <!-- Loads the unmodified OmniEurope.Blazor stylesheet before application overrides (ADR-046). -->
-    <link rel="stylesheet" href="_content/OmniEurope.Blazor/omnieurope.blazor.css" />
+    <!-- Loads the unmodified LyraEuropa.Blazor stylesheet before application overrides (ADR-046). -->
+    <link rel="stylesheet" href="_content/LyraEuropa.Blazor/lyraeuropa.blazor.css" />
     <link rel="stylesheet" href="css/app#[.{fingerprint}].css" />
     <link rel="icon" type="image/svg+xml" href="aetheus-icon.svg" />
     <script type="importmap"></script>
-    <!-- OE replays the saved OmniThemeScope snapshot for the boot splash (the appearance, the text and
+    <!-- LE replays the saved LyraThemeScope snapshot for the boot splash (the appearance, the text and
      control sizes of the last look drawn in this browser) and returns theme ownership to the scope
      when the splash disappears (STD-SHELL); it also sets the document language from the saved
      culture, or the browser language, so accessibility metadata matches the rendered application. -->
-    <script src="_content/OmniEurope.Blazor/omni-boot.js" data-theme-snapshot-key="aetheus:theme" data-theme-hold="#app-splash" data-language-key="aetheus_lang"></script>
+    <script src="_content/LyraEuropa.Blazor/lyra-boot.js" data-theme-snapshot-key="aetheus:theme" data-theme-hold="#app-splash" data-language-key="aetheus_lang"></script>
     <script>
         (function() {
-            // Removes the obsolete application-owned theme-token snapshot; OE manages the boot
+            // Removes the obsolete application-owned theme-token snapshot; LE manages the boot
             // snapshot.
             try { localStorage.removeItem('aetheus_theme_tokens'); } catch (e) { /* blocked storage */ }
         })();
@@ -74,7 +74,7 @@
          changed layout.js would otherwise stay stale in the browser (a new function like
          Aetheus.scrollToBottom would be "undefined" and its buttons silently no-op). Bump ?v= on any
          edit to these files. -->
-    <script src="js/layout.js?v=21"></script>
+    <script src="js/layout.js?v=22"></script>
     <script src="js/offline-registration.js?v=1"></script>
     <script src="js/docker-interop.js?v=3"></script>
     <script src="js/monaco-frame-host.js?v=3"></script>
@@ -97,7 +97,7 @@
             var valid = lang && /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(lang);
             // Nothing saved: boot in one of the two languages the app ships, as Settings already reads
             // it (any "fr*" is French). The bare browser culture "fr" found no Aetheus resources (only
-            // fr-FR exists) and showed English, while OmniEurope, French by default, showed French:
+            // fr-FR exists) and showed English, while LyraEuropa, French by default, showed French:
             // one screen in two languages ("Autres actions" beside "More actions").
             var browser = navigator.language || 'en';
             var culture = valid ? lang : (/^fr/i.test(browser) ? 'fr-FR' : 'en');

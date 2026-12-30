@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: EUPL-1.2
 using System.Net;
 using Aetheus.Back.Components.AppMonitoring;
+using Aetheus.Back.Components.Audit;
 using Aetheus.Back.Components.Notifications;
 using Aetheus.Back.Data;
 using Aetheus.Back.Data.Entities;
@@ -34,7 +35,7 @@ public sealed class AppImmediateActionServiceTests : IDisposable
     {
         _repo = new AppMonitoringRepository(_db);
         _monitoring = new AppMonitoringService(_repo, Substitute.For<INotificationService>(),
-            Substitute.For<IEntityChangeNotifier>(), _time, NullLogger<AppMonitoringService>.Instance);
+            Substitute.For<IEntityChangeNotifier>(), _time, NullLogger<AppMonitoringService>.Instance, Substitute.For<IAuditService>());
         _http.CreateClient(AppProbeService.ProbeHttpClientName).Returns(_ => new HttpClient(_handler));
         _sut = new AppImmediateActionService(_repo, _monitoring, new AppHttpProber(_http, _time), _time);
 
@@ -109,7 +110,7 @@ public sealed class AppImmediateActionServiceTests : IDisposable
     public async Task ASuccessfulManualProbe_TellsTheProjectsListsToReload()
     {
         var notifier = Substitute.For<IEntityChangeNotifier>();
-        var monitoring = new AppMonitoringService(_repo, Substitute.For<INotificationService>(), notifier, _time, NullLogger<AppMonitoringService>.Instance);
+        var monitoring = new AppMonitoringService(_repo, Substitute.For<INotificationService>(), notifier, _time, NullLogger<AppMonitoringService>.Instance, Substitute.For<IAuditService>());
         var sut = new AppImmediateActionService(_repo, monitoring, new AppHttpProber(_http, _time), _time);
 
         await sut.ProbeNowAsync(BackendApp, Ct);

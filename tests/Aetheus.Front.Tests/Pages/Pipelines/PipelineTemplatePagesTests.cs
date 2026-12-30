@@ -43,10 +43,10 @@ public sealed class PipelineTemplatePagesTests : BunitContext
         });
 
         var cut = Render<PipelineTemplatePromote>(parameters => parameters.Add(component => component.PipelineId, 4));
-        cut.WaitForState(() => cut.FindComponents<OmniDiffViewer>().Count == 1);
+        cut.WaitForState(() => cut.FindComponents<LyraDiffViewer>().Count == 1);
 
-        Assert.Equal("name: old", cut.FindComponent<OmniDiffViewer>().Instance.Original);
-        Assert.Equal("name: new", cut.FindComponent<OmniDiffViewer>().Instance.Modified);
+        Assert.Equal("name: old", cut.FindComponent<LyraDiffViewer>().Instance.Original);
+        Assert.Equal("name: new", cut.FindComponent<LyraDiffViewer>().Instance.Modified);
         Assert.DoesNotContain("rz-dialog", cut.Markup, StringComparison.Ordinal);
     }
 
@@ -68,7 +68,7 @@ public sealed class PipelineTemplatePagesTests : BunitContext
         var cut = Render<PipelineTemplateUpdate>(parameters => parameters
             .Add(component => component.PipelineId, 5)
             .Add(component => component.TargetVersion, 2));
-        cut.WaitForState(() => cut.FindComponents<OmniDiffViewer>().Count == 1);
+        cut.WaitForState(() => cut.FindComponents<LyraDiffViewer>().Count == 1);
 
         Assert.Contains("OrphanOverridesWarning", cut.Markup, StringComparison.Ordinal);
         Assert.Contains(cut.FindAll("button[disabled]"), button => button.TextContent.Contains("ConfirmUpdate", StringComparison.Ordinal));
@@ -76,7 +76,7 @@ public sealed class PipelineTemplatePagesTests : BunitContext
     }
 
     // Recette R-100, R-101, R-102: the comparison takes the height the page leaves it, steps from one change to the
-    // next with OE's own navigation bar, and runs through the frame module, as Monaco cannot run under the strict CSP.
+    // next with LE's own navigation bar, and runs through the frame module, as Monaco cannot run under the strict CSP.
     [Fact]
     public void UpdatePage_DiffFillsThePage_NavigatesBetweenChanges_AndRunsInTheFrame()
     {
@@ -94,16 +94,16 @@ public sealed class PipelineTemplatePagesTests : BunitContext
         var cut = Render<PipelineTemplateUpdate>(parameters => parameters
             .Add(component => component.PipelineId, 5)
             .Add(component => component.TargetVersion, 2));
-        cut.WaitForState(() => cut.FindComponents<OmniDiffViewer>().Count == 1);
+        cut.WaitForState(() => cut.FindComponents<LyraDiffViewer>().Count == 1);
 
-        var diff = cut.FindComponent<OmniDiffViewer>().Instance;
+        var diff = cut.FindComponent<LyraDiffViewer>().Instance;
         Assert.True(diff.FillAvailableHeight);
         Assert.True(diff.ShowNavigation);
         Assert.Equal(EditorModules.Frame, diff.InteropModulePath);
         Assert.Equal("yaml", diff.Language);
-        Assert.NotNull(cut.Find(".page-fill-body .omni-diff-viewer--fill"));
-        Assert.NotNull(cut.Find(".omni-diff-viewer__previous"));
-        Assert.NotNull(cut.Find(".omni-diff-viewer__next"));
+        Assert.NotNull(cut.Find(".page-fill-body .lyra-diff-viewer--fill"));
+        Assert.NotNull(cut.Find(".lyra-diff-viewer__previous"));
+        Assert.NotNull(cut.Find(".lyra-diff-viewer__next"));
     }
 
     [Fact]

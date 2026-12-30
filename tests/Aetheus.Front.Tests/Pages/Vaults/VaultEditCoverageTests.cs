@@ -2,8 +2,8 @@
 using System.Reflection;
 using Aetheus.Front.Components.Vaults;
 using Bunit;
+using LyraEuropa.Blazor.Components;
 using Microsoft.Extensions.DependencyInjection;
-using OmniEurope.Blazor.Components;
 
 namespace Aetheus.Front.Tests.Pages;
 
@@ -147,14 +147,14 @@ public class VaultEditCoverageTests : BunitContext
         var cut = Render<VaultEdit>(p => p.Add(x => x.Id, 1));
         cut.WaitForState(() => cut.Markup.Length > 50);
 
-        var notif = Services.GetRequiredService<OmniOverlayService>();
+        var notif = Services.GetRequiredService<LyraOverlayService>();
         var method = typeof(VaultEdit).GetMethod("CopyKeyReference", Priv)!;
         await cut.InvokeAsync(async () => await (Task)method.Invoke(cut.Instance, ["MY_KEY"])!);
 
         // Clipboard interop is fired and the user is notified of the successful copy.
         Assert.Contains(JSInterop.Invocations, i => i.Identifier == "navigator.clipboard.writeText");
         Assert.Single(notif.Toasts());
-        Assert.Equal(OmniSeverity.Success, notif.Toasts()[0].Severity);
+        Assert.Equal(LyraSeverity.Success, notif.Toasts()[0].Severity);
     }
 
     // ── OnSubmit – null response does not navigate ─────────────────────────────
@@ -191,8 +191,8 @@ public class VaultEditCoverageTests : BunitContext
     {
         var method = typeof(VaultEdit).GetMethod("GetExpiryBadge", PrivStatic)!;
         // daysLeft <= 0 -> Danger
-        var result = (OmniTone)method.Invoke(null, [DateTime.UtcNow.AddHours(-1), TimeProvider.System])!;
-        Assert.Equal(OmniTone.Danger, result);
+        var result = (LyraTone)method.Invoke(null, [DateTime.UtcNow.AddHours(-1), TimeProvider.System])!;
+        Assert.Equal(LyraTone.Danger, result);
     }
 
     // ── ExportKeys with detail set ────────────────────────────────────────────
@@ -206,13 +206,13 @@ public class VaultEditCoverageTests : BunitContext
         var cut = Render<VaultEdit>(p => p.Add(x => x.Id, 1));
         cut.WaitForState(() => cut.Markup.Length > 50);
 
-        var notif = Services.GetRequiredService<OmniOverlayService>();
+        var notif = Services.GetRequiredService<LyraOverlayService>();
         var method = typeof(VaultEdit).GetMethod("ExportKeys", Priv)!;
         await cut.InvokeAsync(async () => await (Task)method.Invoke(cut.Instance, [])!);
 
         // Export serializes the two keys, triggers a file download, and shows a success toast.
         Assert.Contains(JSInterop.Invocations, i => i.Identifier == "downloadFile");
         Assert.Single(notif.Toasts());
-        Assert.Equal(OmniSeverity.Success, notif.Toasts()[0].Severity);
+        Assert.Equal(LyraSeverity.Success, notif.Toasts()[0].Severity);
     }
 }

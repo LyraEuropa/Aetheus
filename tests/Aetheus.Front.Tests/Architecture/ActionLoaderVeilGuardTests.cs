@@ -5,7 +5,7 @@ namespace Aetheus.Front.Tests.Architecture;
 
 /// <summary>
 /// R-116 (rule 10 of the all-pages audit): a long ACTION (a refresh, a fetch, a verification, an apply...) shows the one
-/// page veil (R-1: <c>VeilHold</c>, drawn by OE's OmniPageVeil), the content of the zone stays mounted underneath. It
+/// page veil (R-1: <c>VeilHold</c>, drawn by LE's LyraPageVeil), the content of the zone stays mounted underneath. It
 /// never adds a loader beside the content and never replaces the content by one. The first load of a page or panel,
 /// while nothing exists yet, is veiled by the level of <see cref="LoadingLevelGuardTests"/> (R-36: a page by
 /// <c>VeilHold</c>, a component by <c>ZoneVeil</c>; decision D11 in <see cref="LoadingIndicatorAuditTests"/> kept
@@ -39,7 +39,7 @@ public sealed class ActionLoaderVeilGuardTests
         RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
     private static readonly Regex Loader = new(
-        @"<AetheusLoader\b|<ZoneVeil\b|<OmniProgressBar\b(?:(?:""[^""]*"")|[^>])*?/>",
+        @"<AetheusLoader\b|<ZoneVeil\b|<LyraProgressBar\b(?:(?:""[^""]*"")|[^>])*?/>",
         RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
     /// <summary>A loader under an action flag that is deliberately kept, with the reason. A stale entry fails.</summary>
@@ -97,7 +97,7 @@ public sealed class ActionLoaderVeilGuardTests
     [Fact]
     public void TheScan_FlagsAValuelessProgressBar_AndAnOuterConditionToo()
     {
-        const string source = "@if (_fetching)\n{\n    <OmniStack>\n        @if (x)\n        {\n            <OmniProgressBar Shape=\"OmniProgressShape.Linear\" />\n        }\n    </OmniStack>\n}";
+        const string source = "@if (_fetching)\n{\n    <LyraStack>\n        @if (x)\n        {\n            <LyraProgressBar Shape=\"LyraProgressShape.Linear\" />\n        }\n    </LyraStack>\n}";
         var hit = Assert.Single(Scan(source));
         Assert.Equal("_fetching", hit.Flag);
     }
@@ -105,7 +105,7 @@ public sealed class ActionLoaderVeilGuardTests
     [Fact]
     public void TheScan_FlagsAPendingTaskLoaderInAnElseIfChain()
     {
-        const string source = "@if (a)\n{\n    <p>a</p>\n}\nelse if (_pendingTaskId is not null)\n{\n    <AetheusLoader Size=\"OmniControlSize.Small\" />\n}";
+        const string source = "@if (a)\n{\n    <p>a</p>\n}\nelse if (_pendingTaskId is not null)\n{\n    <AetheusLoader Size=\"LyraControlSize.Small\" />\n}";
         var hit = Assert.Single(Scan(source));
         Assert.Equal("_pendingTaskId", hit.Flag);
     }
@@ -123,9 +123,9 @@ public sealed class ActionLoaderVeilGuardTests
     {
         Assert.Empty(Scan("@if (_graphLoading && _graphCommits.Count == 0)\n{\n    <AetheusLoader />\n}"));
         Assert.Empty(Scan("@if (_running && _status is null)\n{\n    <AetheusLoader />\n}"));
-        Assert.Empty(Scan("@if (_running)\n{\n    <OmniProgressBar Value=\"@Percent\" Shape=\"OmniProgressShape.Circular\" />\n}"));
+        Assert.Empty(Scan("@if (_running)\n{\n    <LyraProgressBar Value=\"@Percent\" Shape=\"LyraProgressShape.Circular\" />\n}"));
         Assert.Empty(Scan("@if (_loading)\n{\n    <AetheusLoader />\n}"));
-        Assert.Empty(Scan("@if (!TabsReady)\n{\n    <AetheusLoader Size=\"OmniControlSize.Large\" />\n}"));
+        Assert.Empty(Scan("@if (!TabsReady)\n{\n    <AetheusLoader Size=\"LyraControlSize.Large\" />\n}"));
     }
 
     private sealed record Hit(int Line, string Condition, string Flag);
@@ -149,7 +149,7 @@ public sealed class ActionLoaderVeilGuardTests
         var hits = new List<Hit>();
         foreach (Match loader in Loader.Matches(source))
         {
-            if (loader.Value.StartsWith("<OmniProgressBar", StringComparison.Ordinal)
+            if (loader.Value.StartsWith("<LyraProgressBar", StringComparison.Ordinal)
                 && loader.Value.Contains("Value=", StringComparison.Ordinal)) continue;
             var line = source.AsSpan(0, loader.Index).Count('\n') + 1;
             foreach (var condition in EnclosingConditions(source, loader.Index))

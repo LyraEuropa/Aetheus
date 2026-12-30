@@ -61,6 +61,17 @@ public class Project
     /// <summary>Recette R-74: why the last background deletion failed, for the user; cleared when a new one starts.</summary>
     public string? DeletionFailure { get; set; }
 
+    /// <summary>VER-27: the package this library project publishes on nuget.org; null for every other project.</summary>
+    public string? NuGetPackageId { get; set; }
+
+    /// <summary>The latest stable version of <see cref="NuGetPackageId"/> read on nuget.org; null when none is known.</summary>
+    public string? NuGetVersion { get; set; }
+
+    /// <summary>When nuget.org last gave an answer about the package (UTC).</summary>
+    public DateTime? NuGetVersionCheckedAt { get; set; }
+
+    public NuGetVersionState NuGetVersionState { get; set; }
+
     /// <summary>PLAN-007 (recette R-9): a vulnerability fixed by a patch or minor version of a dependency gets its update
     /// branch, and the CI and the candidate run on it. On by default; never deploys to production.</summary>
     public bool DependencyUpdatesEnabled { get; set; } = true;
@@ -78,6 +89,11 @@ public class Project
     // pipelines leave this source discriminant null.
     public int? GitConnectionId { get; set; }
     public GitConnection? GitConnection { get; set; }
+
+    /// <summary>DET-29: the hosted repository kept when the project left its external one: what every default reads first, before
+    /// the project's oldest repository. Null when none was chosen; the deletion of the repository clears it.</summary>
+    public int? SourceRepositoryId { get; set; }
+    public GitInternalRepo? SourceRepository { get; set; }
 
     // Navigation
     public List<Pipeline> Pipelines { get; set; } = [];

@@ -2500,20 +2500,20 @@ public class ApiClientTests
     }
 
     [Fact]
-    public async Task DeleteGitRepoAsync_Success_ReturnsTrue()
+    public async Task DeleteGitRepoAsync_AFolderLeft_ReturnsTheWarning()
     {
         var (api, h) = Create();
-        h.Response = new HttpResponseMessage(HttpStatusCode.OK);
-        Assert.True(await api.Git.DeleteGitRepoAsync(1, Xunit.TestContext.Current.CancellationToken));
+        h.Response = new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("""{"warning":"left"}""", System.Text.Encoding.UTF8, "application/json") };
+        Assert.Equal("left", (await api.Git.DeleteGitRepoAsync(1, Xunit.TestContext.Current.CancellationToken))?.Warning);
         h.AssertSent(HttpMethod.Delete, "api/git/repos/1");
     }
 
     [Fact]
-    public async Task DeleteGitRepoAsync_Failure_ReturnsFalse()
+    public async Task DeleteGitRepoAsync_Failure_ReturnsNull()
     {
         var (api, h) = Create();
         h.Response = new HttpResponseMessage(HttpStatusCode.NotFound);
-        Assert.False(await api.Git.DeleteGitRepoAsync(1, Xunit.TestContext.Current.CancellationToken));
+        Assert.Null(await api.Git.DeleteGitRepoAsync(1, Xunit.TestContext.Current.CancellationToken));
         h.AssertSent(HttpMethod.Delete, "api/git/repos/1");
     }
 

@@ -136,6 +136,8 @@ public sealed class PipelineRunLauncher(
             // launch the caller sees immediately, not a deployment that renders the placeholder.
             enforceResolvedReferences: true)
             .ConfigureAwait(false);
+        await PipelineWindowsCiDeclaration.ApplyAsync(
+            variableResolver, preparation, runtimePreparation.EffectiveProjectId, preLaunchVariables, variables, ct).ConfigureAwait(false);
         preflight.ValidateUniqueDeploymentTargets(runtimePreparation.Definition, preLaunchVariables);
         timing.Mark("parameters-and-variables");
 

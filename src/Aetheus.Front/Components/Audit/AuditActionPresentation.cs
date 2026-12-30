@@ -21,7 +21,7 @@ internal static partial class AuditActionPresentation
     private static readonly HashSet<string> WarningWords = new(StringComparer.Ordinal)
     {
         "Rotated", "Reset", "Rollback", "Revealed", "Unmasked", "Anomaly", "Unlocked", "Disabled", "Disable",
-        "Stop", "Unblock", "Unlisted", "Detached", "Optional", "Compensated", "Unlinked", "Recovery"
+        "Stop", "Unblock", "Unlisted", "Detached", "Optional", "Compensated", "Unlinked", "Recovery", "Left"
     };
 
     private static readonly HashSet<string> SuccessWords = new(StringComparer.Ordinal)
@@ -34,7 +34,7 @@ internal static partial class AuditActionPresentation
     private static readonly HashSet<string> AccentWords = new(StringComparer.Ordinal)
     {
         "Updated", "Update", "Configured", "Configure", "Save", "Edit", "Changed", "Moved", "Merged", "Synced",
-        "Adopted", "Advanced", "Applied", "Assigned", "Cloned", "Duplicated", "Restart", "Reload", "Renew"
+        "Adopted", "Advanced", "Applied", "Assigned", "Cloned", "Duplicated", "Renamed", "Restart", "Reload", "Renew"
     };
 
     /// <summary>The localized label, or the action name spelled out when no label exists yet.</summary>
@@ -48,14 +48,14 @@ internal static partial class AuditActionPresentation
     /// The badge colour from the kind of change, the strongest signal first: a failure, a deletion or
     /// a block is red even when the name also says "update" ("AgentUpdateConfirmationFailed").
     /// </summary>
-    internal static OmniTone Badge(string action)
+    internal static LyraTone Badge(string action)
     {
         var words = Words().Matches(action).Select(match => match.Value).ToList();
-        if (words.Any(DangerWords.Contains)) return OmniTone.Danger;
-        if (words.Any(WarningWords.Contains)) return OmniTone.Warning;
-        if (words.Any(SuccessWords.Contains)) return OmniTone.Success;
-        if (words.Any(AccentWords.Contains)) return OmniTone.Accent;
-        return OmniTone.Neutral;
+        if (words.Any(DangerWords.Contains)) return LyraTone.Danger;
+        if (words.Any(WarningWords.Contains)) return LyraTone.Warning;
+        if (words.Any(SuccessWords.Contains)) return LyraTone.Success;
+        if (words.Any(AccentWords.Contains)) return LyraTone.Accent;
+        return LyraTone.Neutral;
     }
 
     /// <summary>"RotatedIngestKeyForDeploy" reads "Rotated ingest key for deploy"; "Role.Cloned" reads

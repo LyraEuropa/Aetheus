@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: EUPL-1.2
-using OmniEurope.Blazor.Components;
+using LyraEuropa.Blazor.Components;
 
 namespace Aetheus.Front.Components.Servers;
 
@@ -9,24 +9,24 @@ public partial class AgentCompatibilityBadge
     [Parameter] public AgentCompatibilityDto? Value { get; set; }
 
     /// <summary>The icons of the status counts in the Servers page header: Upgrade for a recommended update.</summary>
-    private static OmniIconName IconFor(AgentCompatibilityStatus status) => status switch
+    private static LyraIconName IconFor(AgentCompatibilityStatus status) => status switch
     {
-        AgentCompatibilityStatus.UpToDate => OmniIconName.Check,
-        AgentCompatibilityStatus.UpdateRecommended => OmniIconName.Upgrade,
-        AgentCompatibilityStatus.UpdateRequired => OmniIconName.Warning,
-        AgentCompatibilityStatus.UpdatesUnavailable => OmniIconName.Info,
-        AgentCompatibilityStatus.ScannerManifestIncompatible => OmniIconName.Warning,
-        _ => OmniIconName.Question
+        AgentCompatibilityStatus.UpToDate => LyraIconName.Check,
+        AgentCompatibilityStatus.UpdateRecommended => LyraIconName.Upgrade,
+        AgentCompatibilityStatus.UpdateRequired => LyraIconName.Warning,
+        AgentCompatibilityStatus.UpdatesUnavailable => LyraIconName.Info,
+        AgentCompatibilityStatus.ScannerManifestIncompatible => LyraIconName.Warning,
+        _ => LyraIconName.Question
     };
 
-    private static OmniTone BadgeVariantFor(AgentCompatibilityStatus status) => status switch
+    private static LyraTone BadgeVariantFor(AgentCompatibilityStatus status) => status switch
     {
-        AgentCompatibilityStatus.UpToDate => OmniTone.Success,
-        AgentCompatibilityStatus.UpdateRecommended => OmniTone.Warning,
-        AgentCompatibilityStatus.UpdateRequired => OmniTone.Danger,
-        AgentCompatibilityStatus.UpdatesUnavailable => OmniTone.Warning,
-        AgentCompatibilityStatus.ScannerManifestIncompatible => OmniTone.Danger,
-        _ => OmniTone.Neutral
+        AgentCompatibilityStatus.UpToDate => LyraTone.Success,
+        AgentCompatibilityStatus.UpdateRecommended => LyraTone.Warning,
+        AgentCompatibilityStatus.UpdateRequired => LyraTone.Danger,
+        AgentCompatibilityStatus.UpdatesUnavailable => LyraTone.Warning,
+        AgentCompatibilityStatus.ScannerManifestIncompatible => LyraTone.Danger,
+        _ => LyraTone.Neutral
     };
 
     /// <summary>The tooltip: the state, or for a scanner manifest incompatibility (ADR-062, amendment of 2026-12-16)

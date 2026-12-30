@@ -20,7 +20,7 @@ public sealed class ServerApacheSiteDeleteTests : BunitContext
     }
 
     private ImmediateDialogService Confirmation =>
-        (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+        (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
 
     [Fact]
     public void ADisabledSite_OffersToDeleteEachOfItsFiles_AndAnEnabledSiteOffersNone()
@@ -30,12 +30,12 @@ public sealed class ServerApacheSiteDeleteTests : BunitContext
             Vhost("old.example.com", 443, "/etc/apache2/sites-available/old-ssl.conf", enabled: false),
             Vhost("live.example.com", 443, "/etc/apache2/sites-available/live.conf", enabled: true));
 
-        foreach (var trigger in cut.FindAll("tbody .omni-overflow-menu__trigger").ToList())
+        foreach (var trigger in cut.FindAll("tbody .lyra-overflow-menu__trigger").ToList())
             trigger.Click();
 
-        var items = cut.FindAll(".omni-menu__item").Where(item => item.TextContent.Trim() == "ApacheDeleteSiteItem").ToList();
+        var items = cut.FindAll(".lyra-menu__item").Where(item => item.TextContent.Trim() == "ApacheDeleteSiteItem").ToList();
         Assert.Equal(2, items.Count);
-        Assert.All(items, item => Assert.Contains("omni-menu__item--danger", item.ClassName, StringComparison.Ordinal));
+        Assert.All(items, item => Assert.Contains("lyra-menu__item--danger", item.ClassName, StringComparison.Ordinal));
         Assert.Equal(["old.conf", "old-ssl.conf"],
             ServerApacheSection.SiteFiles(new ServerApacheSection.ApacheVirtualHostGroup(
                 "old.example.com",
@@ -71,9 +71,9 @@ public sealed class ServerApacheSiteDeleteTests : BunitContext
 
     private static AngleSharp.Dom.IElement DeleteItem(IRenderedComponent<ServerApacheSection> cut, int index)
     {
-        if (cut.FindAll(".omni-menu__item").Count == 0)
-            cut.Find("tbody .omni-overflow-menu__trigger").Click();
-        return cut.FindAll(".omni-menu__item").Where(item => item.TextContent.Trim() == "ApacheDeleteSiteItem").ElementAt(index);
+        if (cut.FindAll(".lyra-menu__item").Count == 0)
+            cut.Find("tbody .lyra-overflow-menu__trigger").Click();
+        return cut.FindAll(".lyra-menu__item").Where(item => item.TextContent.Trim() == "ApacheDeleteSiteItem").ElementAt(index);
     }
 
     private static ApacheVirtualHostDto Vhost(string name, int port, string file, bool enabled) => new()

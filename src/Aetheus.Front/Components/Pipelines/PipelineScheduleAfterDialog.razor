@@ -4,37 +4,37 @@
    (trigger: after) through the same path as a schedule change; the pipeline then has no fixed time. *@
 @if (_loading)
 {
-    <OmniText Tone="OmniTextTone.Muted">@L["Loading"]</OmniText>
+    <LyraText Tone="LyraTextTone.Muted">@L["Loading"]</LyraText>
 }
 else
 {
-    <OmniTemplateForm TModel="EditModel" Model="@_model" OnValidSubmit="@SaveAsync">
-        <OmniDataAnnotationsValidator Localizer="@L" />
-        <OmniStack Gap="OmniSpacing.Large">
+    <LyraTemplateForm TModel="EditModel" Model="@_model" OnValidSubmit="@SaveAsync">
+        <LyraDataAnnotationsValidator Localizer="@L" />
+        <LyraStack Gap="LyraSpacing.Large">
             @if (_refusal is { } refusal)
             {
                 <PipelineScheduleRefusal Status="@refusal.Status" Message="@refusal.Message" OnReload="@CloseForReload" />
             }
             @if (_loadFailed)
             {
-                <OmniAlert Severity="OmniSeverity.Danger">@L["ScheduleLoadFailed"]</OmniAlert>
+                <LyraAlert Severity="LyraSeverity.Danger">@L["ScheduleLoadFailed"]</LyraAlert>
             }
-            <OmniAlert Severity="OmniSeverity.Info" data-testid="schedule-after-info">@string.Format(L["ScheduleStartAfterInfo"].Value, Item.PipelineName)</OmniAlert>
-            <OmniFormField Label="@L["ScheduleAfterUpstream"]" For="schedule-after-upstream" Required="true" Help="@L["ScheduleAfterUpstreamHelp"]" Class="omni-u-w-100">
-                <OmniDropDown Id="schedule-after-upstream" TValue="int?" @bind-Value="_model.UpstreamPipelineId"
-                              Options="@_upstreamOptions" Filterable="true" Class="omni-u-w-100" />
+            <LyraAlert Severity="LyraSeverity.Info" data-testid="schedule-after-info">@string.Format(L["ScheduleStartAfterInfo"].Value, Item.PipelineName)</LyraAlert>
+            <LyraFormField Label="@L["ScheduleAfterUpstream"]" For="schedule-after-upstream" Required="true" Help="@L["ScheduleAfterUpstreamHelp"]" Class="lyra-u-w-100">
+                <LyraDropDown Id="schedule-after-upstream" TValue="int?" @bind-Value="_model.UpstreamPipelineId"
+                              Options="@_upstreamOptions" Filterable="true" Class="lyra-u-w-100" />
                 <ValidationMessage For="@(() => _model.UpstreamPipelineId)" />
-            </OmniFormField>
+            </LyraFormField>
             @if (_upstreamOptions.Count == 0 && !_loadFailed)
             {
-                <OmniAlert Severity="OmniSeverity.Info" data-testid="schedule-after-no-candidates">@L["ScheduleAfterNoCandidates"]</OmniAlert>
+                <LyraAlert Severity="LyraSeverity.Info" data-testid="schedule-after-no-candidates">@L["ScheduleAfterNoCandidates"]</LyraAlert>
             }
-            <OmniFormField Label="@L["ScheduleAfterWhen"]" For="schedule-after-when" Required="true" Class="omni-u-w-100">
-                <OmniSelectBar Id="schedule-after-when" TValue="string" @bind-Value="_model.When" Options="@_whenOptions" />
-            </OmniFormField>
-        </OmniStack>
+            <LyraFormField Label="@L["ScheduleAfterWhen"]" For="schedule-after-when" Required="true" Class="lyra-u-w-100">
+                <LyraSelectBar Id="schedule-after-when" TValue="string" @bind-Value="_model.When" Options="@_whenOptions" />
+            </LyraFormField>
+        </LyraStack>
         <DialogFooter OnCancel="@Cancel">
-            <OmniButton Busy="@_busy" Disabled="@(_busy || _model.UpstreamPipelineId is null)" ButtonType="OmniButtonType.Submit" Variant="OmniButtonVariant.Primary" data-testid="schedule-after-save"><Icon><OmniIcon Name="OmniIconName.Save" /></Icon><ChildContent><span>@L["Save"]</span></ChildContent></OmniButton>
+            <LyraButton Busy="@_busy" Disabled="@(_busy || _model.UpstreamPipelineId is null)" ButtonType="LyraButtonType.Submit" Variant="LyraButtonVariant.Primary" data-testid="schedule-after-save"><Icon><LyraIcon Name="LyraIconName.Save" /></Icon><ChildContent><span>@L["Save"]</span></ChildContent></LyraButton>
         </DialogFooter>
-    </OmniTemplateForm>
+    </LyraTemplateForm>
 }

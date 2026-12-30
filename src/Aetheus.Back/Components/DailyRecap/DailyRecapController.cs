@@ -5,6 +5,7 @@ namespace Aetheus.Back.Components.DailyRecap;
 [ApiController]
 [Route("api/settings/daily-recap")]
 [Authorize(Roles = "Admin")]
+[NotOrganizationScoped("The one recap of the platform, sent to its administrators about every organization.")]
 public class DailyRecapController(IDailyRecapService service) : ControllerBase
 {
     [HttpGet]

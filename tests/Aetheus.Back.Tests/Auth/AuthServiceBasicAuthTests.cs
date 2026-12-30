@@ -29,7 +29,7 @@ public class AuthServiceBasicAuthTests
         _sut = new AuthService(
             _repo, config, Substitute.For<IAuditService>(),
             new JwtOptions { SigningKey = "aetheus-dev-key-minimum-32-bytes!!" }, new TokenHashKeys(new JwtOptions { SigningKey = "aetheus-dev-key-minimum-32-bytes!!" }),
-            _cache, Substitute.For<IOrganizationService>(),
+            _cache,
             Substitute.For<ITotpService>(), TimeProvider.System,
             Substitute.For<IHttpContextAccessor>(), Substitute.For<Aetheus.Back.Services.IAdminChangeNotifier>(), Substitute.For<Aetheus.Back.Services.DomainEvents.IDomainEventDispatcher>(), Substitute.For<ILogger<AuthService>>());
     }
@@ -154,7 +154,7 @@ public class AuthServiceBasicAuthTests
         var sut = new AuthService(
             new AuthRepository(db, TimeProvider.System), config, Substitute.For<IAuditService>(),
             new JwtOptions { SigningKey = "aetheus-dev-key-minimum-32-bytes!!" }, new TokenHashKeys(new JwtOptions { SigningKey = "aetheus-dev-key-minimum-32-bytes!!" }),
-            new MemoryCache(new MemoryCacheOptions()), Substitute.For<IOrganizationService>(),
+            new MemoryCache(new MemoryCacheOptions()),
             Substitute.For<ITotpService>(), TimeProvider.System,
             Substitute.For<IHttpContextAccessor>(), Substitute.For<Aetheus.Back.Services.IAdminChangeNotifier>(), Substitute.For<Aetheus.Back.Services.DomainEvents.IDomainEventDispatcher>(), Substitute.For<ILogger<AuthService>>());
 

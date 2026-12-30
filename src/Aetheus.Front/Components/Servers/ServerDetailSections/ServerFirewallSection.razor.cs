@@ -15,7 +15,7 @@ public partial class ServerFirewallSection
     [Inject] private BusyVeil Veil { get; set; } = default!;
     [Inject] private ApiClient Api { get; set; } = default!;
     [Inject] private NotifyHelper Toast { get; set; } = default!;
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
     [Inject] private PermissionService Permissions { get; set; } = default!;
 
@@ -39,14 +39,14 @@ public partial class ServerFirewallSection
     private bool _formExpanded;
     private enum FirewallRuleAction { Allow, Deny }
 
-    private IReadOnlyList<OmniOption<FirewallRuleAction>> RuleActionOptions =>
+    private IReadOnlyList<LyraOption<FirewallRuleAction>> RuleActionOptions =>
     [
         new(FirewallRuleAction.Allow, L["FirewallAllow"]),
         new(FirewallRuleAction.Deny, L["FirewallDeny"]),
     ];
 
-    private static OmniIconName RuleActionIcon(FirewallRuleAction action) =>
-        action == FirewallRuleAction.Allow ? OmniIconName.LockOpen : OmniIconName.Prohibit;
+    private static LyraIconName RuleActionIcon(FirewallRuleAction action) =>
+        action == FirewallRuleAction.Allow ? LyraIconName.LockOpen : LyraIconName.Prohibit;
 
     private static readonly string[] Protocols = ["tcp", "udp"];
 
@@ -69,7 +69,7 @@ public partial class ServerFirewallSection
     // R-11: changing the firewall is a named permission (server.firewall.manage), an Organization Admin's by default.
     private bool CanEdit => CanManage && Permissions.Can(PermissionKeys.ServerFirewallManage, ServerId);
 
-    private OmniDataGrid<FirewallRuleDto>? _grid;
+    private LyraDataGrid<FirewallRuleDto>? _grid;
 
     // The Action filter shows the same words as the cells.
     private Func<string, string>? _actionText;
@@ -148,7 +148,7 @@ public partial class ServerFirewallSection
         if (!enable)
         {
             var confirmed = await Dialog.Confirm(L["FirewallDisableConfirm"].Value, L["FirewallToggle"].Value,
-                new OmniConfirmOptions { Destructive = true, OkButtonText = L["FirewallDisable"].Value, CancelButtonText = L["GoBack"].Value });
+                new LyraConfirmOptions { Destructive = true, OkButtonText = L["FirewallDisable"].Value, CancelButtonText = L["GoBack"].Value });
             if (confirmed != true) return;
         }
         await Veil.RunAsync(() => RunAsync(() => Api.Security.FirewallToggleAsync(ServerId, enable), enable ? "FirewallEnableQueued" : "FirewallDisableQueued", ToggleTitle(enable)));
@@ -164,7 +164,7 @@ public partial class ServerFirewallSection
 
         var confirmed = await Dialog.Confirm(
             string.Format(L["FirewallDeleteConfirm"].Value, rule.Raw), L["Delete"].Value,
-            new OmniConfirmOptions { Destructive = true, OkButtonText = L["Delete"].Value, CancelButtonText = L["GoBack"].Value });
+            new LyraConfirmOptions { Destructive = true, OkButtonText = L["Delete"].Value, CancelButtonText = L["GoBack"].Value });
         if (confirmed != true) return;
 
         await Veil.RunAsync(() => RunAsync(() => Api.Security.FirewallDeleteRuleAsync(ServerId, new FirewallRuleRequest

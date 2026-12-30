@@ -26,22 +26,22 @@ public sealed class MailMxPreviewTests
     [Fact]
     public async Task Preview_ReportsAllObservedMxHostsBeforeSetup()
     {
-        _dns.MxAsync("sonytumen.com", Arg.Any<CancellationToken>())
-            .Returns(["mx1.ovh.net", "mail.sonytumen.com"]);
+        _dns.MxAsync("example.org", Arg.Any<CancellationToken>())
+            .Returns(["mx1.ovh.net", "mail.example.org"]);
 
-        var result = await _sut.PreviewMxAsync("sonytumen.com", TestContext.Current.CancellationToken);
+        var result = await _sut.PreviewMxAsync("example.org", TestContext.Current.CancellationToken);
 
         Assert.Equal(MailCheckVerdict.Ok, result.Verdict);
-        Assert.Equal(["mx1.ovh.net", "mail.sonytumen.com"], result.Hosts);
+        Assert.Equal(["mx1.ovh.net", "mail.example.org"], result.Hosts);
     }
 
     [Fact]
     public async Task ResolverFailure_RemainsUnknownInsteadOfMissing()
     {
-        _dns.MxAsync("sonytumen.com", Arg.Any<CancellationToken>())
+        _dns.MxAsync("example.org", Arg.Any<CancellationToken>())
             .ThrowsAsync(new MailDnsLookupException("SERVFAIL"));
 
-        var result = await _sut.PreviewMxAsync("sonytumen.com", TestContext.Current.CancellationToken);
+        var result = await _sut.PreviewMxAsync("example.org", TestContext.Current.CancellationToken);
 
         Assert.Equal(MailCheckVerdict.Unknown, result.Verdict);
         Assert.Empty(result.Hosts);
@@ -61,9 +61,9 @@ public sealed class MailMxPreviewTests
     {
         var hosts = Enumerable.Range(1, 20).Select(index => $"mx{index}.example.net")
             .Append("mx1.ovh.net").ToArray();
-        _dns.MxAsync("sonytumen.com", Arg.Any<CancellationToken>()).Returns(hosts);
+        _dns.MxAsync("example.org", Arg.Any<CancellationToken>()).Returns(hosts);
 
-        var result = await _sut.PreviewMxAsync("sonytumen.com", TestContext.Current.CancellationToken);
+        var result = await _sut.PreviewMxAsync("example.org", TestContext.Current.CancellationToken);
 
         Assert.Equal(MailCheckVerdict.Unknown, result.Verdict);
         Assert.Empty(result.Hosts);

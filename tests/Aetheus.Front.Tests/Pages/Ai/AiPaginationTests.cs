@@ -74,7 +74,7 @@ public sealed class AiPaginationTests : BunitContext
         {
             Skip = 0,
             Top = 25,
-            Filters = [new GridFilterDescriptor("Enabled", "False", OmniDataGridFilterOperator.Equals)]
+            Filters = [new GridFilterDescriptor("Enabled", "False", LyraDataGridFilterOperator.Equals)]
         }));
 
         Assert.Contains(_handler.Requests, request =>
@@ -88,6 +88,8 @@ public sealed class AiPaginationTests : BunitContext
     [Fact]
     public async Task ProfilesGrid_SendsTheOrganizationChosenInTheSwitcher()
     {
+        // The switcher's choice is the site's own (ORG25-1), which reads the memberships too.
+        _handler.SetJsonResponse("api/organizations/me", new List<MyOrganizationDto>());
         _handler.SetJsonResponse("api/organizations/administered", new List<AdministeredOrganizationDto>
         {
             new(1, "Acme", PermissionCatalog.OrganizationAdministrationKeys),
@@ -98,7 +100,7 @@ public sealed class AiPaginationTests : BunitContext
         await cut.InvokeAsync(() => cut.Instance.LoadDataAsync(new GridLoadArgs { Skip = 0, Top = 25 }));
         Assert.DoesNotContain(_handler.RequestsSnapshot(), request => request.Url.Contains("organizationId=", StringComparison.Ordinal));
 
-        var dropDown = cut.FindComponent<AdministrationOrganizationSwitcher>().FindComponent<OmniDropDown<int>>();
+        var dropDown = cut.FindComponent<AdministrationOrganizationSwitcher>().FindComponent<LyraDropDown<int>>();
         await cut.InvokeAsync(() => dropDown.Instance.ValueChanged.InvokeAsync(2));
         await cut.InvokeAsync(() => cut.Instance.LoadDataAsync(new GridLoadArgs { Skip = 0, Top = 25 }));
 
@@ -117,7 +119,7 @@ public sealed class AiPaginationTests : BunitContext
         {
             Skip = 0,
             Top = 25,
-            Filters = [new GridFilterDescriptor("Model", "claude", OmniDataGridFilterOperator.Equals)]
+            Filters = [new GridFilterDescriptor("Model", "claude", LyraDataGridFilterOperator.Equals)]
         }));
 
         Assert.Contains(_handler.Requests, request =>

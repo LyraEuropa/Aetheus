@@ -54,7 +54,8 @@ public sealed class PatPrincipalCheckTests
     {
         var authService = Substitute.For<IAuthService>();
         var controller = new AuthController(
-            authService, Substitute.For<IServerEnrollmentService>(), new Microsoft.Extensions.Configuration.ConfigurationBuilder().Build())
+            authService, Substitute.For<IServerEnrollmentService>(), new Microsoft.Extensions.Configuration.ConfigurationBuilder().Build(),
+            Substitute.For<Aetheus.Back.Services.IResourceAuthorizationService>())
         {
             ControllerContext = new ControllerContext
             {

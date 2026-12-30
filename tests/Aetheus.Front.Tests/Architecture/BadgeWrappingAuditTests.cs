@@ -53,14 +53,14 @@ public sealed class BadgeWrappingAuditTests
     public void ABadgeIsNeverSqueezed_AtEveryWidth()
     {
         Assert.Contains(TopLevelRules(), rule =>
-            rule.Selector == ".omni-badge" && Regex.IsMatch(rule.Body, @"(?<![-\w])flex-shrink\s*:\s*0\b"));
+            rule.Selector == ".lyra-badge" && Regex.IsMatch(rule.Body, @"(?<![-\w])flex-shrink\s*:\s*0\b"));
     }
 
     [Fact]
     public void TheDashboardTileBadgeGroup_Wraps_AtEveryWidth()
     {
         Assert.Contains(TopLevelRules(), rule =>
-            rule.Selector.Contains(".dashboard-tile .omni-stack:has(> .omni-badge)", StringComparison.Ordinal)
+            rule.Selector.Contains(".dashboard-tile .lyra-stack:has(> .lyra-badge)", StringComparison.Ordinal)
             && Regex.IsMatch(rule.Body, @"(?<![-\w])flex-wrap\s*:\s*wrap\b"));
     }
 
@@ -69,7 +69,7 @@ public sealed class BadgeWrappingAuditTests
     {
         var offenders = AllRules()
             .Where(rule => rule.Selector.Split(',').Any(selector =>
-                Regex.IsMatch(selector.Trim(), @"\.omni-badge(?:[.:\[][^\s>+~]*)?$")))
+                Regex.IsMatch(selector.Trim(), @"\.lyra-badge(?:[.:\[][^\s>+~]*)?$")))
             .Where(rule => Regex.IsMatch(rule.Body,
                 @"(?<![-\w])(white-space\s*:\s*(normal|pre-wrap|pre-line|break-spaces)|text-overflow\s*:\s*ellipsis|overflow-wrap\s*:\s*(anywhere|break-word)|word-break\s*:\s*(break-all|break-word)|flex-shrink\s*:\s*[1-9])"))
             .Select(rule => rule.Selector)
@@ -80,16 +80,16 @@ public sealed class BadgeWrappingAuditTests
             + string.Join("\n  ", offenders));
     }
 
-    /// <summary>Recette R-127: outside a grid a badge (status, type, tag) is as tall as a button, OE's control
+    /// <summary>Recette R-127: outside a grid a badge (status, type, tag) is as tall as a button, LE's control
     /// height; in a grid row it keeps the compact badge height shared with the icon-only actions.</summary>
     [Fact]
     public void ABadgeIsAsTallAsAButton_OutsideGrids_AndCompactInGridRows()
     {
         var rules = AllRules().ToList();
-        Assert.Contains(rules, rule => rule.Selector == ".omni-badge"
-            && Regex.IsMatch(rule.Body, @"(?<![-\w])height\s*:\s*var\(--omni-control-height\)")
-            && Regex.IsMatch(rule.Body, @"min-height\s*:\s*var\(--omni-control-height\)"));
-        Assert.Contains(rules, rule => rule.Selector == ".omni-data-grid .omni-badge"
-            && Regex.IsMatch(rule.Body, @"(?<![-\w])height\s*:\s*var\(--omni-badge-height\)"));
+        Assert.Contains(rules, rule => rule.Selector == ".lyra-badge"
+            && Regex.IsMatch(rule.Body, @"(?<![-\w])height\s*:\s*var\(--lyra-control-height\)")
+            && Regex.IsMatch(rule.Body, @"min-height\s*:\s*var\(--lyra-control-height\)"));
+        Assert.Contains(rules, rule => rule.Selector == ".lyra-data-grid .lyra-badge"
+            && Regex.IsMatch(rule.Body, @"(?<![-\w])height\s*:\s*var\(--lyra-badge-height\)"));
     }
 }

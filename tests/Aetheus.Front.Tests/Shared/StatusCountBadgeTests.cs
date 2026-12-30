@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: EUPL-1.2
 using Aetheus.Front.Components.Dashboards;
 using Bunit;
-using OmniEurope.Blazor.Components;
+using LyraEuropa.Blazor.Components;
 
 namespace Aetheus.Front.Tests.Shared;
 
@@ -17,13 +17,13 @@ public sealed class StatusCountBadgeTests : BunitContext
         var cut = Render<StatusCountBadge>(p => p
             .Add(x => x.Count, 20)
             .Add(x => x.Label, "Succeeded")
-            .Add(x => x.Tone, OmniTone.Success));
+            .Add(x => x.Tone, LyraTone.Success));
 
-        var badge = cut.Find(".omni-badge.status-count-badge.omni-badge--success");
+        var badge = cut.Find(".lyra-badge.status-count-badge.lyra-badge--success");
         Assert.Equal("Succeeded", badge.GetAttribute("title"));
         Assert.Equal("20", badge.QuerySelector(".status-count-badge__count")!.TextContent);
         Assert.Equal("Succeeded", badge.QuerySelector(".status-count-badge__label")!.TextContent);
-        Assert.Null(badge.QuerySelector(".omni-icon"));
+        Assert.Null(badge.QuerySelector(".lyra-icon"));
         Assert.Equal("20 Succeeded", badge.TextContent.Trim());
     }
 
@@ -35,18 +35,18 @@ public sealed class StatusCountBadgeTests : BunitContext
         var cut = Render<StatusCountBadge>(p => p
             .Add(x => x.Count, 20)
             .Add(x => x.Label, "Succeeded")
-            .Add(x => x.Tone, OmniTone.Success)
-            .Add(x => x.Icon, OmniIconName.Check));
+            .Add(x => x.Tone, LyraTone.Success)
+            .Add(x => x.Icon, LyraIconName.Check));
 
         // The text badge keeps its number and name, no icon, and is the one a narrow tile hides.
-        var wide = cut.Find(".omni-badge.status-count-badge");
+        var wide = cut.Find(".lyra-badge.status-count-badge");
         Assert.Contains("status-count-badge--wide", wide.ClassName, StringComparison.Ordinal);
-        Assert.Null(wide.QuerySelector(".omni-icon"));
+        Assert.Null(wide.QuerySelector(".lyra-icon"));
         Assert.Equal("20 Succeeded", wide.TextContent.Trim());
 
         // The narrow badge is the number and an icon; the status name is its title and its accessible name.
-        var narrow = cut.Find(".omni-badge.status-count-badge-narrow.omni-badge--success");
-        Assert.NotNull(narrow.QuerySelector(".omni-icon"));
+        var narrow = cut.Find(".lyra-badge.status-count-badge-narrow.lyra-badge--success");
+        Assert.NotNull(narrow.QuerySelector(".lyra-icon"));
         Assert.Equal("20", narrow.TextContent.Trim());
         Assert.Equal("Succeeded", narrow.GetAttribute("title"));
         Assert.Equal("20 Succeeded", narrow.GetAttribute("aria-label"));
@@ -63,7 +63,7 @@ public sealed class StatusCountBadgeTests : BunitContext
             .Add(x => x.Label, "Failed"));
 
         Assert.Empty(cut.FindAll(".status-count-badge-narrow"));
-        Assert.DoesNotContain("status-count-badge--wide", cut.Find(".omni-badge").ClassName, StringComparison.Ordinal);
+        Assert.DoesNotContain("status-count-badge--wide", cut.Find(".lyra-badge").ClassName, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -75,7 +75,7 @@ public sealed class StatusCountBadgeTests : BunitContext
             .Add(x => x.Count, 0)
             .Add(x => x.Label, "Failed"));
 
-        Assert.Empty(cut.FindAll(".omni-badge"));
+        Assert.Empty(cut.FindAll(".lyra-badge"));
     }
 
     [Fact]
@@ -103,9 +103,9 @@ public sealed class StatusCountBadgeTests : BunitContext
             var badges = cut.FindAll(".status-count-badge");
             // The recent-runs tile shows no success/failed count (R-36), only the two monitored-app badges here.
             Assert.Equal(2, badges.Count);
-            Assert.Contains(badges, b => b.ClassList.Contains("omni-badge--success") && b.TextContent.Trim() == "20 AppHealthUp");
-            Assert.Contains(badges, b => b.ClassList.Contains("omni-badge--danger") && b.TextContent.Trim() == "5 AppHealthDown");
-            Assert.Empty(cut.FindAll(".status-count-badge .omni-icon"));
+            Assert.Contains(badges, b => b.ClassList.Contains("lyra-badge--success") && b.TextContent.Trim() == "20 AppHealthUp");
+            Assert.Contains(badges, b => b.ClassList.Contains("lyra-badge--danger") && b.TextContent.Trim() == "5 AppHealthDown");
+            Assert.Empty(cut.FindAll(".status-count-badge .lyra-icon"));
         });
     }
 }

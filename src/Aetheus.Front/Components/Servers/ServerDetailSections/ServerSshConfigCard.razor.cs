@@ -12,14 +12,14 @@ public partial class ServerSshConfigCard
 
     /// <summary>One row of the configuration state: the keyword, its value and source, and the tone of its badge (null for a
     /// value shown as plain text, a path).</summary>
-    internal sealed record SettingRow(string Name, SshSettingDto Value, OmniTone? Tone);
+    internal sealed record SettingRow(string Name, SshSettingDto Value, LyraTone? Tone);
 
     internal static IReadOnlyList<SettingRow> Settings(SshConfigDataDto snapshot) =>
     [
         new("PermitRootLogin", snapshot.PermitRootLogin, RootLoginTone(snapshot.PermitRootLogin.Value)),
         new("PasswordAuthentication", snapshot.PasswordAuthentication, PasswordTone(snapshot.PasswordAuthentication.Value)),
         new("AuthorizedKeysFile", snapshot.AuthorizedKeysFile,
-            snapshot.AuthorizedKeysFile.Value is null ? OmniTone.Warning : null)
+            snapshot.AuthorizedKeysFile.Value is null ? LyraTone.Warning : null)
     ];
 
     /// <summary>R-48: the watched files, grouped under the account that owns them (a file the host does not have is left out).</summary>
@@ -88,26 +88,26 @@ public partial class ServerSshConfigCard
         return $"{last} {reference}";
     }
 
-    internal static OmniTone RootLoginTone(string? value) => value switch
+    internal static LyraTone RootLoginTone(string? value) => value switch
     {
-        null => OmniTone.Warning,
-        "yes" => OmniTone.Danger,
-        "no" => OmniTone.Success,
-        _ => OmniTone.Neutral
+        null => LyraTone.Warning,
+        "yes" => LyraTone.Danger,
+        "no" => LyraTone.Success,
+        _ => LyraTone.Neutral
     };
 
-    internal static OmniTone PasswordTone(string? value) => value switch
+    internal static LyraTone PasswordTone(string? value) => value switch
     {
-        null => OmniTone.Warning,
-        "yes" => OmniTone.Warning,
-        _ => OmniTone.Success
+        null => LyraTone.Warning,
+        "yes" => LyraTone.Warning,
+        _ => LyraTone.Success
     };
 
-    internal static OmniTone ChangeTone(string severity) => severity switch
+    internal static LyraTone ChangeTone(string severity) => severity switch
     {
-        "Critical" => OmniTone.Danger,
-        "Warning" => OmniTone.Warning,
-        _ => OmniTone.Neutral
+        "Critical" => LyraTone.Danger,
+        "Warning" => LyraTone.Warning,
+        _ => LyraTone.Neutral
     };
 
     private string ChangeSeverityText(string severity) => severity switch

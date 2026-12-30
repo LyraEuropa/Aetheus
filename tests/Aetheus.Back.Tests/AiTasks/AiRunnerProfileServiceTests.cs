@@ -23,7 +23,6 @@ public sealed class AiRunnerProfileServiceTests
     private const string StoredKey = "sk-stored-0123456789";
 
     private readonly IAiTaskRepository _repo = Substitute.For<IAiTaskRepository>();
-    private readonly IOrganizationRepository _organizations = Substitute.For<IOrganizationRepository>();
     private readonly IAuditService _audit = Substitute.For<IAuditService>();
     private readonly IEncryptionService _encryption = Substitute.For<IEncryptionService>();
     private readonly IHttpClientFactory _httpFactory = Substitute.For<IHttpClientFactory>();
@@ -38,7 +37,6 @@ public sealed class AiRunnerProfileServiceTests
     {
         _encryption.EncryptValue(Arg.Any<string>()).Returns(call => "enc:" + call.Arg<string>());
         _encryption.DecryptValue(Arg.Any<string>()).Returns(call => call.Arg<string>().Replace("enc:", string.Empty, StringComparison.Ordinal));
-        _organizations.GetDefaultOrganizationIdAsync(Arg.Any<CancellationToken>()).Returns(7);
         _repo.AddProfileAsync(Arg.Any<AiRunnerProfile>(), Arg.Any<CancellationToken>())
             .Returns(call =>
             {
@@ -50,7 +48,7 @@ public sealed class AiRunnerProfileServiceTests
         _httpFactory.CreateClient(AiModelListReader.HttpClientName)
             .Returns(_ => new HttpClient(new RecordingHandler(this)));
         _sut = new AiRunnerProfileService(
-            _repo, _organizations, _audit, _encryption, _httpFactory, new AiModelListReader(_httpFactory, _readerLogger), _clock);
+            _repo, _audit, _encryption, _httpFactory, new AiModelListReader(_httpFactory, _readerLogger), _clock);
     }
 
     [Fact]
@@ -470,6 +468,7 @@ public sealed class AiRunnerProfileServiceTests
 
     private static CreateAiRunnerProfileRequest Valid() => new()
     {
+        OrganizationId = 7,
         Name = "claude-sonnet",
         Provider = AiProvider.Anthropic,
         Model = "claude-sonnet-5-5",

@@ -23,7 +23,7 @@ public sealed class VerifyIdleFrontendFunctionTests : IDisposable
     private const string ResolvedIndex = """
         <!DOCTYPE html>
         <html lang="en">
-        <head><link href="_content/OmniEurope.Blazor/omnieurope.blazor.css" rel="stylesheet" /></head>
+        <head><link href="_content/LyraEuropa.Blazor/lyraeuropa.blazor.css" rel="stylesheet" /></head>
         <body><script src="_framework/blazor.webassembly.abc123.js"></script></body>
         </html>
         """;
@@ -37,8 +37,8 @@ public sealed class VerifyIdleFrontendFunctionTests : IDisposable
         _front.Get[Url] = ResolvedIndex;
         _front.Head[Url] = "no-cache";
         _front.Head[Url + "_framework/blazor.webassembly.abc123.js"] = null;
-        _front.Get[Url + "_content/OmniEurope.Blazor/omnieurope.blazor.css"] = ".omni-button{}";
-        _front.Get[Url + "_content/OmniEurope.Blazor/omniInterop.js"] = "export function focusFirstInvalid(){}";
+        _front.Get[Url + "_content/LyraEuropa.Blazor/lyraeuropa.blazor.css"] = ".lyra-button{}";
+        _front.Get[Url + "_content/LyraEuropa.Blazor/lyraInterop.js"] = "export function focusFirstInvalid(){}";
     }
 
     public void Dispose() => _harness.Dispose();
@@ -70,8 +70,8 @@ public sealed class VerifyIdleFrontendFunctionTests : IDisposable
         Assert.Equal(
             [
                 "GET " + Url, "HEAD " + Url + "_framework/blazor.webassembly.abc123.js",
-                "GET " + Url + "_content/OmniEurope.Blazor/omnieurope.blazor.css",
-                "GET " + Url + "_content/OmniEurope.Blazor/omniInterop.js", "HEAD " + Url
+                "GET " + Url + "_content/LyraEuropa.Blazor/lyraeuropa.blazor.css",
+                "GET " + Url + "_content/LyraEuropa.Blazor/lyraInterop.js", "HEAD " + Url
             ],
             _front.Requests);
     }
@@ -144,11 +144,39 @@ public sealed class VerifyIdleFrontendFunctionTests : IDisposable
     }
 
     [Fact]
-    public async Task AMissingOmniStylesheetReference_IsRefused()
+    public async Task AMissingLibraryStylesheetReference_IsRefused()
     {
-        _front.Get[Url] = ResolvedIndex.Replace("omnieurope.blazor.css", "site.css", StringComparison.Ordinal);
+        _front.Get[Url] = ResolvedIndex.Replace("lyraeuropa.blazor.css", "site.css", StringComparison.Ordinal);
 
-        Assert.Equal("Idle frontend does not reference the OmniEurope.Blazor stylesheet" + Unchanged, await FailureAsync());
+        Assert.Equal("Idle frontend does not reference the LyraEuropa.Blazor (or OmniEurope.Blazor) stylesheet" + Unchanged, await FailureAsync());
+    }
+
+    [Theory]
+    [InlineData("_content/LyraEuropa.Blazor/lyraeuropa.blazor.css", "body{}")]
+    [InlineData("_content/LyraEuropa.Blazor/lyraeuropa.blazor.css", ".omni-button{}")]
+    [InlineData("_content/LyraEuropa.Blazor/lyraeuropa.blazor.css", null)]
+    [InlineData("_content/LyraEuropa.Blazor/lyraInterop.js", "export function other(){}")]
+    [InlineData("_content/LyraEuropa.Blazor/lyraInterop.js", null)]
+    public async Task MissingOrIncompatibleLibraryAssets_AreRefused(string path, string? content)
+    {
+        if (content is null)
+            _front.Get.Remove(Url + path);
+        else
+            _front.Get[Url + path] = content;
+
+        Assert.Equal("Idle frontend LyraEuropa.Blazor assets are missing or incompatible" + Unchanged, await FailureAsync());
+    }
+
+    [Fact]
+    public async Task AFrontBuiltWithTheFormerLibraryName_IsStillAccepted()
+    {
+        ServeFormerLibrary();
+
+        var (result, _) = await RunAsync();
+
+        Assert.Equal(0, result.ExitCode);
+        Assert.Contains("GET " + Url + "_content/OmniEurope.Blazor/omnieurope.blazor.css", _front.Requests);
+        Assert.Contains("GET " + Url + "_content/OmniEurope.Blazor/omniInterop.js", _front.Requests);
     }
 
     [Theory]
@@ -156,14 +184,25 @@ public sealed class VerifyIdleFrontendFunctionTests : IDisposable
     [InlineData("_content/OmniEurope.Blazor/omnieurope.blazor.css", null)]
     [InlineData("_content/OmniEurope.Blazor/omniInterop.js", "export function other(){}")]
     [InlineData("_content/OmniEurope.Blazor/omniInterop.js", null)]
-    public async Task MissingOrIncompatibleOmniAssets_AreRefused(string path, string? content)
+    public async Task MissingOrIncompatibleFormerLibraryAssets_AreRefused(string path, string? content)
     {
+        ServeFormerLibrary();
         if (content is null)
             _front.Get.Remove(Url + path);
         else
             _front.Get[Url + path] = content;
 
         Assert.Equal("Idle frontend OmniEurope.Blazor assets are missing or incompatible" + Unchanged, await FailureAsync());
+    }
+
+    private void ServeFormerLibrary()
+    {
+        _front.Get[Url] = ResolvedIndex.Replace(
+            "_content/LyraEuropa.Blazor/lyraeuropa.blazor.css", "_content/OmniEurope.Blazor/omnieurope.blazor.css", StringComparison.Ordinal);
+        _front.Get.Remove(Url + "_content/LyraEuropa.Blazor/lyraeuropa.blazor.css");
+        _front.Get.Remove(Url + "_content/LyraEuropa.Blazor/lyraInterop.js");
+        _front.Get[Url + "_content/OmniEurope.Blazor/omnieurope.blazor.css"] = ".omni-button{}";
+        _front.Get[Url + "_content/OmniEurope.Blazor/omniInterop.js"] = "export function focusFirstInvalid(){}";
     }
 
     [Theory]

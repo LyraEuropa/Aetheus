@@ -31,7 +31,7 @@ public class AuthServiceRefreshTokenTests
         _sut = new AuthService(
             _repo, config, Substitute.For<IAuditService>(),
             new JwtOptions { SigningKey = "aetheus-dev-key-minimum-32-bytes!!" }, new TokenHashKeys(new JwtOptions { SigningKey = "aetheus-dev-key-minimum-32-bytes!!" }),
-            Substitute.For<IMemoryCache>(), Substitute.For<IOrganizationService>(),
+            Substitute.For<IMemoryCache>(),
             Substitute.For<ITotpService>(), TimeProvider.System,
             Substitute.For<IHttpContextAccessor>(), Substitute.For<Aetheus.Back.Services.IAdminChangeNotifier>(), _domainEvents, Substitute.For<ILogger<AuthService>>());
 

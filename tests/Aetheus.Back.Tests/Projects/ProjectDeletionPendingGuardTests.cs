@@ -56,9 +56,10 @@ public sealed class ProjectDeletionPendingGuardTests
         repo.FindProjectAsync(7, Arg.Any<CancellationToken>()).Returns(project);
         repo.GetProjectServerAsync(7, 12, Arg.Any<CancellationToken>()).Returns(link);
         var sut = new ProjectService(repo, Substitute.For<IAuditService>(), Substitute.For<IEntityChangeNotifier>(),
-            Substitute.For<IOrganizationService>(), Substitute.For<IServerLifecycleService>(), TimeProvider.System,
+            Substitute.For<IServerLifecycleService>(), TimeProvider.System,
             Substitute.For<IMemoryCache>(), Substitute.For<Aetheus.Back.Components.PortRegistry.IPortRegistryService>(),
-            Substitute.For<Aetheus.Back.Components.Notifications.IUserNotificationService>());
+            Substitute.For<Aetheus.Back.Components.Notifications.IUserNotificationService>(),
+            Substitute.For<Aetheus.Back.Components.AppMonitoring.IAppMonitoringService>(), Substitute.For<IDbTransactionScope>());
         var ct = TestContext.Current.CancellationToken;
 
         await Assert.ThrowsAsync<ConflictException>(() => sut.UpdateProjectAsync(7, new UpdateProjectRequest { Name = "Renamed" }, ct));
@@ -84,9 +85,10 @@ public sealed class ProjectDeletionPendingGuardTests
         var project = new Project { Id = 7, Name = "Portfolio", OrganizationId = 1, DeletionStartedAt = Since, Pipelines = [] };
         repo.FindProjectWithPipelinesAsync(7, Arg.Any<CancellationToken>()).Returns(project);
         var sut = new ProjectService(repo, Substitute.For<IAuditService>(), Substitute.For<IEntityChangeNotifier>(),
-            Substitute.For<IOrganizationService>(), Substitute.For<IServerLifecycleService>(), TimeProvider.System,
+            Substitute.For<IServerLifecycleService>(), TimeProvider.System,
             Substitute.For<IMemoryCache>(), Substitute.For<Aetheus.Back.Components.PortRegistry.IPortRegistryService>(),
-            Substitute.For<Aetheus.Back.Components.Notifications.IUserNotificationService>());
+            Substitute.For<Aetheus.Back.Components.Notifications.IUserNotificationService>(),
+            Substitute.For<Aetheus.Back.Components.AppMonitoring.IAppMonitoringService>(), Substitute.For<IDbTransactionScope>());
         var ct = TestContext.Current.CancellationToken;
 
         var refusal = await Assert.ThrowsAsync<ConflictException>(() => sut.UpdateProjectAsync(7, new UpdateProjectRequest { Name = "Renamed" }, ct));

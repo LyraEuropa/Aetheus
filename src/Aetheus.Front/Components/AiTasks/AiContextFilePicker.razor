@@ -1,11 +1,11 @@
 @* SPDX-License-Identifier: EUPL-1.2 *@
 @* The repository files and folders an AI task attaches to its prompt: the chosen ones as a list, an Add
    button that opens the repository tree to pick folders or several files at once. *@
-<OmniFormField For="ai-context-add" Help="@L["AiContextPathsHint"]" Id="ai-context-field" Class="omni-u-w-100"><LabelContent>@L["AiContextPaths"]</LabelContent><ChildContent>
-<OmniStack Gap="OmniSpacing.Small">
+<LyraFormField For="ai-context-add" Help="@L["AiContextPathsHint"]" Id="ai-context-field" Class="lyra-u-w-100"><LabelContent>@L["AiContextPaths"]</LabelContent><ChildContent>
+<LyraStack Gap="LyraSpacing.Small">
     @if (Paths.Count == 0)
     {
-        <OmniText Class="omni-u-text-muted">@L["AiContextEmpty"]</OmniText>
+        <LyraText Class="lyra-u-text-muted">@L["AiContextEmpty"]</LyraText>
     }
     else
     {
@@ -13,9 +13,9 @@
             @foreach (var path in Paths)
             {
                 <li @key="path" class="ai-context-item">
-                    <OmniIcon Name="@(path.EndsWith('/') ? OmniIconName.Folder : OmniIconName.Document)" />
+                    <LyraIcon Name="@(path.EndsWith('/') ? LyraIconName.Folder : LyraIconName.Document)" />
                     <span class="ai-context-path text-mono">@path</span>
-                    <OmniButton Variant="OmniButtonVariant.Danger" Size="OmniControlSize.Small" Label="@string.Format(L["AiContextRemove"], path)" OnClick="@(() => RemoveAsync(path))"><Icon><OmniIcon Name="OmniIconName.Close" /></Icon></OmniButton>
+                    <LyraButton Variant="LyraButtonVariant.Danger" Size="LyraControlSize.Small" Label="@string.Format(L["AiContextRemove"], path)" OnClick="@(() => RemoveAsync(path))"><Icon><LyraIcon Name="LyraIconName.Close" /></Icon></LyraButton>
                 </li>
             }
         </ul>
@@ -24,45 +24,45 @@
     @if (!_open)
     {
         <div>
-            <OmniButton Id="ai-context-add" Variant="OmniButtonVariant.Primary" OnClick="@OpenAsync" Disabled="@(Paths.Count >= MaxPaths)"><Icon><OmniIcon Name="OmniIconName.Add" /></Icon><ChildContent><span>@L["Add"]</span></ChildContent></OmniButton>
+            <LyraButton Id="ai-context-add" Variant="LyraButtonVariant.Primary" OnClick="@OpenAsync" Disabled="@(Paths.Count >= MaxPaths)"><Icon><LyraIcon Name="LyraIconName.Add" /></Icon><ChildContent><span>@L["Add"]</span></ChildContent></LyraButton>
         </div>
     }
     else
     {
-        <OmniCard Class="ai-context-picker">
+        <LyraCard Class="ai-context-picker">
             @if (_loading)
             {
                 <ZoneVeil />
             }
             else if (_repos.Count == 0)
             {
-                <OmniAlert Severity="OmniSeverity.Info">@L["AiContextNoRepository"]</OmniAlert>
+                <LyraAlert Severity="LyraSeverity.Info">@L["AiContextNoRepository"]</LyraAlert>
             }
             else
             {
-              <OmniStack>
+              <LyraStack>
                 @if (_repos.Count > 1)
                 {
-                    <OmniDropDown TValue="int" Id="ai-context-repo" Label="@L["Repository"]" @bind-Value:get="_repoId" @bind-Value:set="OnRepoChosenAsync" Options="@(_repos.ToOptions(item => item.Id, item => item.Name))" Class="omni-u-w-100" />
+                    <LyraDropDown TValue="int" Id="ai-context-repo" Label="@L["Repository"]" @bind-Value:get="_repoId" @bind-Value:set="OnRepoChosenAsync" Options="@(_repos.ToOptions(item => item.Id, item => item.Name))" Class="lyra-u-w-100" />
                 }
-                <OmniTree TValue="string" Multiple="true" Label="@L["AiContextPaths"]" Value="@_picked" ValueChanged="@(values => _picked = values)">
+                <LyraTree TValue="string" Multiple="true" Label="@L["AiContextPaths"]" Value="@_picked" ValueChanged="@(values => _picked = values)">
                     <AiContextTreeNodes Nodes="@_roots" LoadChildren="@LoadChildrenAsync" />
-                </OmniTree>
+                </LyraTree>
                 @if (_loadFailed)
                 {
-                    <OmniAlert Severity="OmniSeverity.Danger">@L["LoadFailed"]</OmniAlert>
+                    <LyraAlert Severity="LyraSeverity.Danger">@L["LoadFailed"]</LyraAlert>
                 }
                 @if (_limitReached)
                 {
-                    <OmniAlert Severity="OmniSeverity.Warning">@string.Format(L["AiContextLimit"], MaxPaths)</OmniAlert>
+                    <LyraAlert Severity="LyraSeverity.Warning">@string.Format(L["AiContextLimit"], MaxPaths)</LyraAlert>
                 }
-              </OmniStack>
+              </LyraStack>
             }
-            <OmniRow Gap="OmniSpacing.Small" Justify="OmniJustification.End">
-                <OmniButton Variant="OmniButtonVariant.Secondary" OnClick="@Close"><Icon><OmniIcon Name="OmniIconName.Close" /></Icon><ChildContent><span>@L["GoBack"]</span></ChildContent></OmniButton>
-                <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@ConfirmAsync" Disabled="@(_picked.Count == 0)"><Icon><OmniIcon Name="OmniIconName.Add" /></Icon><ChildContent><span>@L["Add"]</span></ChildContent></OmniButton>
-            </OmniRow>
-        </OmniCard>
+            <LyraRow Gap="LyraSpacing.Small" Justify="LyraJustification.End">
+                <LyraButton Variant="LyraButtonVariant.Secondary" OnClick="@Close"><Icon><LyraIcon Name="LyraIconName.Close" /></Icon><ChildContent><span>@L["GoBack"]</span></ChildContent></LyraButton>
+                <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@ConfirmAsync" Disabled="@(_picked.Count == 0)"><Icon><LyraIcon Name="LyraIconName.Add" /></Icon><ChildContent><span>@L["Add"]</span></ChildContent></LyraButton>
+            </LyraRow>
+        </LyraCard>
     }
-</OmniStack>
-</ChildContent></OmniFormField>
+</LyraStack>
+</ChildContent></LyraFormField>

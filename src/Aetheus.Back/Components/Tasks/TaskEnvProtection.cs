@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: EUPL-1.2
+using System.Security.Cryptography;
 
 namespace Aetheus.Back.Components.Tasks;
 
@@ -26,5 +27,19 @@ internal static class TaskEnvProtection
         return string.IsNullOrWhiteSpace(stored) || stored.StartsWith('{')
             ? stored
             : encryption.DecryptValue(stored);
+    }
+
+    /// <summary>The stored environment, or null when this value cannot be decrypted (written under another key, damaged).
+    /// A control plane with no key configured still throws: that is not the fault of one task.</summary>
+    internal static string? TryUnprotect(IEncryptionService encryption, string stored)
+    {
+        try
+        {
+            return Unprotect(encryption, stored);
+        }
+        catch (Exception ex) when (ex is CryptographicException or FormatException)
+        {
+            return null;
+        }
     }
 }

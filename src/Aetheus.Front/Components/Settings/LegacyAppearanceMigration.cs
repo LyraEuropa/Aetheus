@@ -4,17 +4,17 @@ using System.Text.Json;
 namespace Aetheus.Front.Components.Settings;
 
 /// <summary>
-/// R1-66, OE 1.8.1: the appearance moved to OE's <see cref="OmniAppearanceState"/>
-/// (<see cref="OmniAppearanceState.PreferenceKey"/>). For a signed-in user who has no OE appearance yet,
+/// R1-66, LE 1.8.1: the appearance moved to LE's <see cref="LyraAppearanceState"/>
+/// (<see cref="LyraAppearanceState.PreferenceKey"/>). For a signed-in user who has no LE appearance yet,
 /// this writes the one Aetheus kept before: the former user preference (<see cref="PreferenceKeys.Appearance"/>,
 /// stored on the server for that very user), else the Aetheus default, the system theme (R-42). R-42: the former browser keys
 /// (<see cref="StorageKeys.Theme"/> and the others) are never a source, since they belong to whoever used the
 /// browser before, not to the account that signs in; they are removed so none later receives them. The former
 /// server preference is left in place, unread.
 /// </summary>
-public sealed class LegacyAppearanceMigration(OmniPreferences omni, IUserPreferences preferences, OmniAppearanceState appearance, IJSRuntime js)
+public sealed class LegacyAppearanceMigration(LyraPreferences omni, IUserPreferences preferences, LyraAppearanceState appearance, IJSRuntime js)
 {
-    /// <summary>The member of OE's stored appearance that holds the content width (camel case).</summary>
+    /// <summary>The member of LE's stored appearance that holds the content width (camel case).</summary>
     private const string FullWidthMember = "fullWidth";
 
     private static readonly string[] BrowserKeys =
@@ -23,12 +23,12 @@ public sealed class LegacyAppearanceMigration(OmniPreferences omni, IUserPrefere
         StorageKeys.Density, StorageKeys.TextSize, StorageKeys.ControlSize, StorageKeys.BackdropMotion
     ];
 
-    /// <summary>Writes the former appearance when the user has none in OE; returns false when there was nothing to do.</summary>
+    /// <summary>Writes the former appearance when the user has none in LE; returns false when there was nothing to do.</summary>
     public async Task<bool> RunAsync(CancellationToken ct = default)
     {
-        if (await omni.GetAsync<JsonElement?>(OmniAppearanceState.PreferenceKey, ct) is { } stored)
+        if (await omni.GetAsync<JsonElement?>(LyraAppearanceState.PreferenceKey, ct) is { } stored)
         {
-            // R1-25: OE draws the centred column by default, Aetheus is full width; an appearance saved
+            // R1-25: LE draws the centred column by default, Aetheus is full width; an appearance saved
             // before the content width could be chosen has no such member and keeps the full width.
             if (stored.ValueKind == JsonValueKind.Object && !stored.TryGetProperty(FullWidthMember, out _))
                 await appearance.SetFullWidthAsync(true);
@@ -44,17 +44,17 @@ public sealed class LegacyAppearanceMigration(OmniPreferences omni, IUserPrefere
         return true;
     }
 
-    /// <summary>The Aetheus default before any choice (R-42): follow the system theme, the rest as OE draws it.</summary>
+    /// <summary>The Aetheus default before any choice (R-42): follow the system theme, the rest as LE draws it.</summary>
     public async Task ApplyDefaultAsync()
     {
-        await appearance.SetAppearanceAsync(OmniAppearance.System);
+        await appearance.SetAppearanceAsync(LyraAppearance.System);
         await appearance.SetFullWidthAsync(true);
     }
 
     private async Task ApplyAsync(AppearancePreference? former)
     {
         // R-42: an account that never chose a look follows the system theme.
-        await appearance.SetAppearanceAsync(former is null ? OmniAppearance.System : SiteAppearance.ParseAppearance(former.Theme));
+        await appearance.SetAppearanceAsync(former is null ? LyraAppearance.System : SiteAppearance.ParseAppearance(former.Theme));
         await appearance.SetFullWidthAsync(true);
         if (former is null)
             return;

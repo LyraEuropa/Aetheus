@@ -12,18 +12,18 @@ public partial class AlertEditDialog : EntityEditDialogBase
 
     private bool IsEdit => Alert is not null;
     private UpdateAlertRuleRequest _model = new();
-    private List<OmniOption<MetricType>> _metricTypes = [];
+    private List<LyraOption<MetricType>> _metricTypes = [];
 
-    private List<OmniOption<AlertSeverity>> _severityTypes = [];
+    private List<LyraOption<AlertSeverity>> _severityTypes = [];
     private List<ServerDto> _servers = [];
 
     protected override async Task OnInitializedAsync()
     {
         _metricTypes = Enum.GetValues<MetricType>()
-            .Select(metric => new OmniOption<MetricType>(metric, L.Localize(metric)))
+            .Select(metric => new LyraOption<MetricType>(metric, L.Localize(metric)))
             .ToList();
         _severityTypes = Enum.GetValues<AlertSeverity>()
-            .Select(severity => new OmniOption<AlertSeverity>(severity, L.Localize(severity)))
+            .Select(severity => new LyraOption<AlertSeverity>(severity, L.Localize(severity)))
             .ToList();
         if (Alert is { } a)
         {

@@ -3,7 +3,7 @@ namespace Aetheus.Back.Data.Entities;
 
 /// <summary>
 /// One preference of one user (recette R1-66): an opaque JSON value under a key chosen by the browser
-/// (OE keys such as <c>omni.appearance</c>, Aetheus keys such as <c>aetheus.appearance</c>). A null
+/// (LE keys such as <c>omni.appearance</c>, Aetheus keys such as <c>aetheus.appearance</c>). A null
 /// <see cref="Value"/> is a tombstone: the preference was removed, and the row stays so the removal
 /// reaches the user's other devices. <see cref="ChangedAt"/> is the date of the change as the writing
 /// device stamped it; the server keeps the later of two writes. It is not named UpdatedAt on purpose:

@@ -4,11 +4,11 @@
    Recette R3-22: one banner for the whole page, so it stays where it is when a service changes grid. *@
 @if (InFlightActions is { Count: > 0 } running)
 {
-    <OmniAlert Severity="OmniSeverity.Info" Class="service-actions-in-flight">
+    <LyraAlert Severity="LyraSeverity.Info" Class="service-actions-in-flight">
         @foreach (var (service, action) in running)
         {
-            <div class="service-action-in-flight"><OmniLink Href="@($"/tasks/{action.TaskId}")">@InFlightText(service, action)</OmniLink></div>
+            <div class="service-action-in-flight"><LyraLink Href="@($"/tasks/{action.TaskId}")">@InFlightText(service, action)</LyraLink></div>
         }
-        <OmniProgressBar Indeterminate="true" Shape="OmniProgressShape.Linear" Label="@InFlightText(running[0].Service, running[0].Action)" Class="omni-u-mt-xs" />
-    </OmniAlert>
+        <LyraProgressBar Indeterminate="true" Shape="LyraProgressShape.Linear" Label="@InFlightText(running[0].Service, running[0].Action)" Class="lyra-u-mt-xs" />
+    </LyraAlert>
 }

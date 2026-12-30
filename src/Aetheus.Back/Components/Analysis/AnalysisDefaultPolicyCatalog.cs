@@ -7,6 +7,20 @@ internal static class AnalysisDefaultPolicyCatalog
 {
     private static readonly DateTime CatalogDate = new(2026, 7, 26, 0, 0, 0, DateTimeKind.Utc);
 
+    // The keys of the three rules whose threshold and behavior are quality settings (PLAN-004, QualitySettingsPolicies).
+    public const string CoverageLinePolicyKey = "quality.coverage.line";
+    public const string DuplicationPolicyKey = "quality.duplication.percentage";
+    public const string ComplexityPolicyKey = "quality.complexity.maximum";
+
+    /// <summary>System rules removed for good. A stored override (platform, organization, project) or a pipeline rule under
+    /// one of these keys is ignored, no new rule can take the key, and the findings the rule opened are closed at the
+    /// next analysis of their project (<see cref="AnalysisFindingResolution.RuleRetired"/>).</summary>
+    public static IReadOnlyList<string> RetiredPolicyKeys { get; } =
+        ["quality.complexity.average", "quality.complexity.high-methods", "quality.metric.degradation"];
+
+    public static bool IsRetired(string policyKey) =>
+        RetiredPolicyKeys.Contains(policyKey, StringComparer.OrdinalIgnoreCase);
+
     public static IReadOnlyList<AnalysisPolicy> Policies { get; } =
     [
         Finding(-1, "system.security.new-high.sast", AnalysisCategory.Sast, AnalysisSeverity.High, AnalysisGateBehavior.Warn),
@@ -21,37 +35,27 @@ internal static class AnalysisDefaultPolicyCatalog
         Finding(-10, "system.quality.new-medium.architecture", AnalysisCategory.Architecture, AnalysisSeverity.Medium, AnalysisGateBehavior.Warn),
         // Serious and critical accessibility findings match the suite blocking threshold.
         Finding(-18, "system.quality.new-high.accessibility", AnalysisCategory.Accessibility, AnalysisSeverity.High, AnalysisGateBehavior.Warn),
-        // A360-74, raised from 75 to 80 on the user's decision of 2026-08-21. The finding described this
-        // as "min_coverage: 0 in the CI yaml", which was the wrong place twice over: that zero is
-        // deliberate and guarded (a threshold is versioned here, never in pipeline YAML), and the real
-        // default gate was this line, trailing at 75 while the product had been above 80 for weeks.
-        //
-        // It stays Warn, and that is not a half-measure: EVERY policy in this catalog warns, asserted by
-        // AnalysisPolicyCatalogAuditTests. The catalog is the system-wide DEFAULT, and a default that
-        // blocks would fail projects that never opted into it; blocking is a project-scoped policy, set
-        // per project against this same metric key. Making the system default blocking is a separate
-        // decision that would overturn that invariant, not a side effect of moving a number.
-        Metric(-11, "quality.coverage.line", null, "coverage.line.percent",
-            AnalysisPolicyOperator.LessThan, 80, AnalysisGateBehavior.Warn),
-        Metric(-12, "quality.duplication.percentage", null, "duplication.percentage",
-            AnalysisPolicyOperator.GreaterThan, 5),
-        Metric(-13, "quality.complexity.average", null, "complexity.cyclomatic.average",
-            AnalysisPolicyOperator.GreaterThan, 10),
-        Metric(-14, "quality.complexity.maximum", null, "complexity.cyclomatic.maximum",
-            AnalysisPolicyOperator.GreaterThan, 25),
-        // A ratchet, not an absolute: the count of overly complex methods must never go up. It warns when
-        // the count is above the one of the previous analysis (the latest successful run on the project's
-        // default branch, the baseline every Degraded policy uses) and says both numbers. Equal or lower
-        // is silent, and so is the first analysis, which has no previous one: its count becomes the
-        // baseline. The "0" threshold is not read by Degraded. It names the metric, so it replaces the
-        // catch-all degradation policy below for this metric (one alert, not two).
-        Metric(-15, "quality.complexity.high-methods", null, "complexity.methods.high",
-            AnalysisPolicyOperator.Degraded, 0),
+        // Every warning of the build is a medium finding (ADR-067).
+        Finding(-19, "system.quality.new-medium.build-warnings", AnalysisCategory.BuildWarnings, AnalysisSeverity.Medium, AnalysisGateBehavior.Warn),
+        // The one minimum of line coverage (REG-27b, user decision 2026-12-27): 85 % by default, moved by the quality
+        // settings as the two maximums below. The A of the measure ends at the same value.
+        // It stays Warn: every policy in this catalog warns, because the
+        // catalog is the system-wide DEFAULT and a default that blocks would fail projects that never opted into it.
+        Metric(-11, CoverageLinePolicyKey, null, "coverage.line.percent",
+            AnalysisPolicyOperator.LessThan, AnalysisQualityThresholds.MinimumLineCoverage),
+        Metric(-12, DuplicationPolicyKey, null, "duplication.percentage",
+            AnalysisPolicyOperator.GreaterThan, AnalysisQualityThresholds.MaximumDuplication),
+        // -13 was "quality.complexity.average" (REG-27c, user decision 2026-12-27): an average hides the method to fix, and
+        // each method over the maximum is a finding. Its key is retired, its id left unused.
+        Metric(-14, ComplexityPolicyKey, null, "complexity.cyclomatic.maximum",
+            AnalysisPolicyOperator.GreaterThan, AnalysisQualityThresholds.MaximumComplexity)
         // -16 was "quality.architecture.cycles" (cycles > 0). Recette R1-36 / ADR-056: a dependency cycle is a
         // finding of its own, one per group of cycles with its members, so it warns when it is new through
         // "system.quality.new-medium.architecture" and no longer as a threshold alert on a count. The id is
         // left unused so a stored override of the old rule is never mistaken for another one.
-        Metric(-17, "quality.metric.degradation", null, "*", AnalysisPolicyOperator.Degraded, 0)
+        // -15 ("quality.complexity.high-methods") and -17 ("quality.metric.degradation") compared a measure with the
+        // previous analysis. REG-27, user decision 2026-12-27: a measure that got worse never lowers a grade, only the
+        // absolute thresholds count. Their keys are retired (RetiredPolicyKeys), their ids left unused as well.
     ];
 
     private static AnalysisPolicy Finding(

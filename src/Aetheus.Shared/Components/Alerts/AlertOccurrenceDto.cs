@@ -46,6 +46,10 @@ public sealed record NewAlertOccurrence
     /// <summary>What the alert is about within its rule, server and metric when one producer raises several distinct
     /// alerts there (the container of a per-container alert); null when the rule, server and metric name it.</summary>
     public string? Subject { get; init; }
+
+    /// <summary>The producer sends no mail and no channel message for this one, at most an in-app notification: it is
+    /// stored without a notification time, so it is neither held back nor holds back the notification of a later one.</summary>
+    public bool WithoutNotification { get; init; }
 }
 
 /// <summary>The stored alert: its identifier (null when it could not be stored) and whether its user notification

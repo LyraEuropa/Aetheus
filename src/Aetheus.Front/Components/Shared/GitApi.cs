@@ -67,8 +67,18 @@ public sealed class GitApi(HttpClient http) : ApiClientBase(http)
         => PutJsonAsync<UpdateGitLightRepoRequest, GitLightRepoDto>($"api/git/repos/{id}", request, ct);
 
 
-    public Task<ApiStatus> DeleteGitRepoAsync(int id, CancellationToken ct = default)
-        => DeleteAsync($"api/git/repos/{id}", ct);
+    /// <summary>What the deletion left behind; null when it was refused.</summary>
+    public Task<RepositoryRemovalDto?> DeleteGitRepoAsync(int id, CancellationToken ct = default)
+        => RemoveRepositoryAsync($"api/git/repos/{id}", ct);
+
+    private async Task<RepositoryRemovalDto?> RemoveRepositoryAsync(string url, CancellationToken ct)
+    {
+        using var response = await Http.DeleteAsync(url, ct).ConfigureAwait(false);
+        if (!response.IsSuccessStatusCode) return null;
+        return response.StatusCode == HttpStatusCode.NoContent
+            ? new RepositoryRemovalDto()
+            : await response.Content.ReadFromJsonAsync<RepositoryRemovalDto>(JsonOptions.Web, ct).ConfigureAwait(false);
+    }
 
 
     public async Task<PaginatedResult<GitLightCommitDto>> GetGitCommitsAsync(int repoId, string? refName = null, int page = 1, int pageSize = 30, string? search = null,
@@ -353,6 +363,7 @@ public sealed class GitApi(HttpClient http) : ApiClientBase(http)
     }
 
 
-    public Task<ApiStatus> DetachExternalRepoAsync(int projectId, CancellationToken ct = default)
-        => DeleteAsync($"api/external-repos/project/{projectId}", ct);
+    /// <summary>What the detachment left behind; null when it was refused.</summary>
+    public Task<RepositoryRemovalDto?> DetachExternalRepoAsync(int projectId, CancellationToken ct = default)
+        => RemoveRepositoryAsync($"api/external-repos/project/{projectId}", ct);
 }

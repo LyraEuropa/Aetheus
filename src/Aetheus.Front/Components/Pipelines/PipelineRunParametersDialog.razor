@@ -3,52 +3,52 @@
 
 @* R-37: one table for everything the run was given: the parameters it was launched with and the variables it read from
    libraries and vaults. Source, name, then the value (for a vault secret only whether it is available, never the value). *@
-<OmniDataGrid Items="@Rows" ExportTitle="@ExportContext.Title(L["RunParameters"])" ExportFields="@ExportContext.Fields()" TItem="PipelineRunParameterRow"
- Class="run-params-grid" ScrollMode="OmniDataGridScrollMode.Virtual" VirtualizationOverscanCount="3" MaxHeight="@AetheusGrid.ScrollMaxHeight">
+<LyraDataGrid Items="@Rows" ExportTitle="@ExportContext.Title(L["RunParameters"])" ExportFields="@ExportContext.Fields()" TItem="PipelineRunParameterRow"
+ Class="run-params-grid" ScrollMode="LyraDataGridScrollMode.Virtual" VirtualizationOverscanCount="3" MaxHeight="@AetheusGrid.ScrollMaxHeight">
     <Columns>
-        <OmniDataGridColumn Frozen="true" TItem="PipelineRunParameterRow" Property="Source" Title="@L["Source"]" Width="30%" Filterable="true">
+        <LyraDataGridColumn Frozen="true" TItem="PipelineRunParameterRow" Property="Source" Title="@L["Source"]" Width="30%" Filterable="true">
             <Template Context="row">
                 @if (row.SourceHref is { } href)
                 {
-                    <OmniLink Href="@href" data-testid="run-variable-source-link">@row.Source</OmniLink>
+                    <LyraLink Href="@href" data-testid="run-variable-source-link">@row.Source</LyraLink>
                 }
                 else
                 {
                     @row.Source
                 }
             </Template>
-        </OmniDataGridColumn>
-        <OmniDataGridColumn TItem="PipelineRunParameterRow" Property="Name" Title="@L["Parameter"]" Width="30%" Filterable="true">
+        </LyraDataGridColumn>
+        <LyraDataGridColumn TItem="PipelineRunParameterRow" Property="Name" Title="@L["Parameter"]" Width="30%" Filterable="true">
             <Template Context="row">
                 @if (row.NameHref is { } href)
                 {
-                    <OmniLink Href="@href" data-testid="run-variable-name-link">@row.Name</OmniLink>
+                    <LyraLink Href="@href" data-testid="run-variable-name-link">@row.Name</LyraLink>
                 }
                 else
                 {
                     @row.Name
                 }
             </Template>
-        </OmniDataGridColumn>
-        <OmniDataGridColumn TItem="PipelineRunParameterRow" Property="Value" Truncate="true" Title="@L["Value"]" Filterable="true">
+        </LyraDataGridColumn>
+        <LyraDataGridColumn TItem="PipelineRunParameterRow" Property="Value" Truncate="true" Title="@L["Value"]" Filterable="true">
             <Template Context="row">
                 @if (row.IsSecret)
                 {
-                    <OmniBadge Icon="@(BadgeIcon.For(row.IsAvailable ? OmniTone.Success : OmniTone.Warning))" Fill="OmniFill.Solid" Tone="@(row.IsAvailable ? OmniTone.Success : OmniTone.Warning)"
-                               data-testid="run-variable-secret-state">@(row.IsAvailable ? L["Available"] : L["RunVariableNotAvailable"])</OmniBadge>
+                    <LyraBadge Icon="@(BadgeIcon.For(row.IsAvailable ? LyraTone.Success : LyraTone.Warning))" Fill="LyraFill.Solid" Tone="@(row.IsAvailable ? LyraTone.Success : LyraTone.Warning)"
+                               data-testid="run-variable-secret-state">@(row.IsAvailable ? L["Available"] : L["RunVariableNotAvailable"])</LyraBadge>
                 }
                 else
                 {
                     <code>@row.Value</code>
                 }
             </Template>
-        </OmniDataGridColumn>
+        </LyraDataGridColumn>
     </Columns>
-</OmniDataGrid>
+</LyraDataGrid>
 @if (_loadFailed)
 {
-    <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="omni-u-mt-md" data-testid="run-variables-unavailable">@L["RunUsedVariablesUnavailable"]</OmniText>
+    <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted" Class="lyra-u-mt-md" data-testid="run-variables-unavailable">@L["RunUsedVariablesUnavailable"]</LyraText>
 }
-<OmniStack Orientation="OmniOrientation.Horizontal" Justify="OmniJustification.End" Class="omni-u-mt-md" Gap="OmniSpacing.Large">
+<LyraStack Orientation="LyraOrientation.Horizontal" Justify="LyraJustification.End" Class="lyra-u-mt-md" Gap="LyraSpacing.Large">
     <Aetheus.Front.Components.Servers.DialogCloseButton />
-</OmniStack>
+</LyraStack>

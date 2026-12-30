@@ -439,6 +439,16 @@ cat > "$CONSUMER_CONFIG" <<EOF
     <add key="aetheus" value="$NUGET_SOURCE" />
     <add key="nuget.org" value="https://api.nuget.org/v3/index.json" />
   </packageSources>
+  <!-- NuGet asks every source for every id unless a pattern names one: the registry holds only Aetheus packages, and asked
+       for each public dependency it refused the burst with 429. The most specific pattern wins. -->
+  <packageSourceMapping>
+    <packageSource key="aetheus">
+      <package pattern="Aetheus.*" />
+    </packageSource>
+    <packageSource key="nuget.org">
+      <package pattern="*" />
+    </packageSource>
+  </packageSourceMapping>
   <packageSourceCredentials>
     <aetheus>
       <add key="Username" value="aetheus" />

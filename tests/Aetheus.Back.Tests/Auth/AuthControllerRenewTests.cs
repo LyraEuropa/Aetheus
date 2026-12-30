@@ -15,7 +15,7 @@ public sealed class AuthControllerRenewTests
     private readonly IAuthService _auth = Substitute.For<IAuthService>();
 
     private Task<ActionResult<LoginResponse>> RenewAs(params Claim[] claims) =>
-        new AuthController(_auth, Substitute.For<IServerEnrollmentService>(), new ConfigurationBuilder().Build())
+        new AuthController(_auth, Substitute.For<IServerEnrollmentService>(), new ConfigurationBuilder().Build(), Substitute.For<Aetheus.Back.Services.IResourceAuthorizationService>())
         {
             ControllerContext = new ControllerContext
             {

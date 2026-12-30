@@ -69,6 +69,7 @@ public class VaultsController(IVaultService service, IResourceAuthorizationServi
         // in an organization that lets it create vaults (RBAC audit, findings 1 and 8).
         if (!await authz.CanOwnAsync(User, ResourceType.Vault, request.ProjectId, request.EnvironmentId, request.ProjectServerId, ct))
             return Forbid();
+        await authz.RequireOwnerInChosenOrganizationAsync(request.ProjectId, request.EnvironmentId, request.ProjectServerId, ct);
 
         var vault = await service.CreateVaultAsync(request, ct);
         return CreatedAtAction(nameof(GetVault), new { id = vault.Id }, vault);
@@ -82,6 +83,7 @@ public class VaultsController(IVaultService service, IResourceAuthorizationServi
         // The owner the resource ends up with must also let the caller write (no move out of reach).
         if (!await authz.CanOwnAsync(User, ResourceType.Vault, request.ProjectId, request.EnvironmentId, request.ProjectServerId, ct))
             return Forbid();
+        await authz.RequireOwnerKeptAsync(ResourceType.Vault, id, request.ProjectId, request.EnvironmentId, request.ProjectServerId, ct);
 
         var vault = await service.UpdateVaultAsync(id, request, ct);
         if (vault is null) return NotFound();

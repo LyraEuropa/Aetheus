@@ -43,7 +43,8 @@ public sealed class ServerRebootPackageSafetyTests : IDisposable
         var repository = new ServerRebootRepository(_db);
         _updates = new ServerSystemUpdateScheduler(repository, _tasks, _audit, _clock,
             Options.Create(new ServerSystemUpdateOptions { LeadMinutes = 15 }), new RecordingLogger<ServerSystemUpdateScheduler>());
-        _reboots = new ServerRebootScheduler(repository, _tasks, _audit, _clock, _events, new RecordingLogger<ServerRebootScheduler>());
+        _reboots = new ServerRebootScheduler(repository, _tasks, _audit, _clock, _events, Substitute.For<IUnexecutableTaskRefuser>(), RebootCutDouble.For(_db, _clock),
+            new RecordingLogger<ServerRebootScheduler>());
         _service = new ServerRebootScheduleService(repository, _audit, _clock);
     }
 
@@ -86,7 +87,8 @@ public sealed class ServerRebootPackageSafetyTests : IDisposable
             PackageActivity = activity,
             PackagesInterrupted = interrupted,
             PackageStateUnknown = unknown,
-            CollectedAtUtc = collected
+            CollectedAtUtc = collected,
+            ReceivedAtUtc = collected
         });
         await _db.SaveChangesAsync(Ct);
         _db.ChangeTracker.Clear();
@@ -155,7 +157,7 @@ public sealed class ServerRebootPackageSafetyTests : IDisposable
         await ReadingAsync(serverId, collected: Utc(0, 58));
         At(1, 5);
         await _reboots.RunOnceAsync(Ct);
-        At(2, 6); // past the 60-minute postponement
+        At(5, 6); // past the 4-hour postponement
 
         await _reboots.RunOnceAsync(Ct);
 
@@ -228,7 +230,7 @@ public sealed class ServerRebootPackageSafetyTests : IDisposable
         var orders = await RebootOrdersAsync(serverId);
         Assert.Equal(2, orders.Count);
         var env = JsonSerializer.Deserialize<Dictionary<string, string>>(orders[1].EnvironmentVariables)!;
-        Assert.Equal(Occurrence.AddMinutes(60), DateTime.Parse(env[ServerRebootOrder.NotAfterEnvVar]).ToUniversalTime());
+        Assert.Equal(Occurrence + ServerRebootOrder.MaxPostponement, DateTime.Parse(env[ServerRebootOrder.NotAfterEnvVar]).ToUniversalTime());
         Assert.Equal(orders[1].Id, (await ScheduleAsync(serverId)).LastTaskId);
     }
 
@@ -311,7 +313,7 @@ public sealed class ServerRebootPackageSafetyTests : IDisposable
         await CloseAsync(first.Id, TaskExecutionStatus.Failed, TaskFailureCodes.RebootRefused, nameof(RebootOrderRefusal.PackagesInstalling));
         At(1, 7);
         await _reboots.RunOnceAsync(Ct);
-        At(2, 6);
+        At(5, 6);
         await _reboots.RunOnceAsync(Ct);
         Assert.Equal(RebootSkipReason.PackagesUnchecked, (await ScheduleAsync(serverId)).SkipReason);
 
@@ -358,8 +360,8 @@ public sealed class ServerRebootPackageSafetyTests : IDisposable
         Assert.Equal(RebootScheduleOutcome.Postponed, waiting.LastOutcome);
         Assert.Equal(ServerRebootScheduler.PackageStateUnknownWait + unknown, waiting.OutcomeDetail);
 
-        await ReadingAsync(serverId, collected: Utc(2, 5), unknown: unknown);
-        At(2, 6); // past the 60-minute postponement, still unknown: the night is given up, with an alert
+        await ReadingAsync(serverId, collected: Utc(5, 5), unknown: unknown);
+        At(5, 6); // past the 4-hour postponement, still unknown: the night is given up, with an alert
 
         await _reboots.RunOnceAsync(Ct);
 
@@ -474,8 +476,8 @@ public sealed class ServerRebootPackageSafetyTests : IDisposable
         await _reboots.RunOnceAsync(Ct);
         var first = Assert.Single(await RebootOrdersAsync(serverId));
         await CloseAsync(first.Id, TaskExecutionStatus.Failed, TaskFailureCodes.RebootRefused, nameof(RebootOrderRefusal.PackagesInstalling));
-        await ReadingAsync(serverId, collected: Utc(2, 5));
-        At(2, 6);
+        await ReadingAsync(serverId, collected: Utc(5, 5));
+        At(5, 6);
 
         await _reboots.RunOnceAsync(Ct);
 
@@ -483,14 +485,14 @@ public sealed class ServerRebootPackageSafetyTests : IDisposable
     }
 
     [Fact]
-    public async Task A_refusal_for_another_reason_still_settles_the_occurrence()
+    public async Task A_refusal_that_nothing_later_can_lift_settles_the_occurrence()
     {
         var serverId = await SeedAsync();
         await ReadingAsync(serverId, collected: Utc(1, 4));
         At(1, 5);
         await _reboots.RunOnceAsync(Ct);
         var first = Assert.Single(await RebootOrdersAsync(serverId));
-        await CloseAsync(first.Id, TaskExecutionStatus.Failed, TaskFailureCodes.RebootRefused, nameof(RebootOrderRefusal.ServerBusy));
+        await CloseAsync(first.Id, TaskExecutionStatus.Failed, TaskFailureCodes.RebootRefused, nameof(RebootOrderRefusal.ScheduleChanged));
         await ReadingAsync(serverId, collected: Utc(1, 9));
         At(1, 10);
 
@@ -508,13 +510,13 @@ public sealed class ServerRebootPackageSafetyTests : IDisposable
         Assert.True(MachineRebootRecorder.Record(server, new ServerHeartbeatDto
         {
             MachineReboots = new MachineRebootDataDto { Collected = true, SystemUpdateRunning = true }
-        }));
+        }, Utc(1, 0)));
         Assert.True(server.SystemUpdateRunning);
 
         Assert.True(MachineRebootRecorder.Record(server, new ServerHeartbeatDto
         {
             MachineReboots = new MachineRebootDataDto { Collected = true, SystemUpdateRunning = false }
-        }));
+        }, Utc(1, 0)));
         Assert.False(server.SystemUpdateRunning);
     }
 
@@ -559,6 +561,30 @@ public sealed class ServerRebootPackageSafetyTests : IDisposable
             "Package state unreadable on server vps-1: no scheduled reboot", Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_reboot_given_up_after_its_postponement_is_a_server_alert_with_its_reason(bool throttled)
+    {
+        var userNotifications = Substitute.For<IUserNotificationService>();
+        var notifications = Substitute.For<INotificationService>();
+        var occurrences = Substitute.For<IAlertOccurrenceService>();
+        occurrences.RecordAsync(Arg.Any<NewAlertOccurrence>(), Arg.Any<CancellationToken>()).Returns(new RecordedAlertOccurrence(45L, throttled));
+        var alert = new ScheduledRebootSkippedEvent(9, "vps-1", Occurrence, RebootSkipReason.ServerBusy,
+            "No scheduled reboot on vps-1: the server was still busy 4 hours after its time (Build).", Utc(5, 6));
+
+        await new ScheduledRebootSkippedNotificationHandler(userNotifications, notifications, occurrences).HandleAsync(alert, Ct);
+
+        await occurrences.Received(1).RecordAsync(
+            Arg.Is<NewAlertOccurrence>(occurrence => occurrence.ServerId == 9 && occurrence.Metric == "ScheduledRebootSkipped"
+                && occurrence.Severity == AlertSeverity.Warning && occurrence.Message == alert.Message),
+            Arg.Any<CancellationToken>());
+        await userNotifications.Received(throttled ? 0 : 1).RecordAdministratorEventAsync("alert.triggered",
+            "Scheduled reboot not done on server vps-1", Arg.Is<string>(payload => payload.Contains("\"Reason\":\"ServerBusy\"")),
+            Arg.Any<CancellationToken>());
+        await notifications.Received(throttled ? 0 : 1).SendEventAsync("alert.triggered", Arg.Any<object>(), Arg.Any<CancellationToken>());
+    }
+
     [Fact]
     public async Task The_same_alert_within_the_notification_interval_is_stored_not_notified()
     {
@@ -592,7 +618,7 @@ public sealed class ServerRebootPackageSafetyTests : IDisposable
         Assert.Equal(RebootScheduleOutcome.Postponed, waiting.LastOutcome);
         Assert.Equal(ServerRebootOrder.PackageCheckMissingDetail, waiting.OutcomeDetail);
 
-        At(2, 6); // past the 60-minute postponement, the agent still sends no package check
+        At(5, 6); // past the 4-hour postponement, the agent still sends no package check
         await _reboots.RunOnceAsync(Ct);
 
         Assert.Empty(await RebootOrdersAsync(serverId));
@@ -623,7 +649,7 @@ public sealed class ServerRebootPackageSafetyTests : IDisposable
     }
 
     [Fact]
-    public async Task An_agent_older_than_O36_whose_host_needs_no_reboot_is_settled_at_once_without_an_alert()
+    public async Task An_agent_older_than_O36_waits_the_same_way_when_its_host_asks_for_nothing()
     {
         var serverId = await SeedAsync();
         await ReadingAsync(serverId, collected: null, rebootRequired: false);
@@ -632,7 +658,7 @@ public sealed class ServerRebootPackageSafetyTests : IDisposable
         await _reboots.RunOnceAsync(Ct);
 
         Assert.Empty(await RebootOrdersAsync(serverId));
-        Assert.Equal(RebootSkipReason.NotRequired, (await ScheduleAsync(serverId)).SkipReason);
+        Assert.Equal(ServerRebootOrder.PackageCheckMissingDetail, (await ScheduleAsync(serverId)).OutcomeDetail);
         await _events.DidNotReceive().DispatchAsync(Arg.Any<HostPackagesInterruptedEvent>(), Arg.Any<CancellationToken>());
     }
 }

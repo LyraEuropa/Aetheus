@@ -5,34 +5,34 @@
 <PageTitle>@L["AnalysisPortfolio"] - Aetheus</PageTitle>
 
 @* Omit empty ChildContent so the mobile header has no empty section to toggle. *@
-<OmniPageHeader Title="@L["AnalysisPortfolio"]" Subtitle="@Breadcrumb.Subtitle()">
-    <Icon><OmniIcon Name="@MaterialIconMap.Resolve("shield")" /></Icon>
-</OmniPageHeader>
+<LyraPageHeader Title="@L["AnalysisPortfolio"]" Subtitle="@Breadcrumb.Subtitle()">
+    <Icon><LyraIcon Name="@MaterialIconMap.Resolve("shield")" /></Icon>
+</LyraPageHeader>
 
 @* Separate project tiles and pipeline runs into tabs; filter the grid through its column headers. *@
 @* R-15: the third tab is the CVE watch; ?tab=cve-watch is the address the CVE mails link to. Its content is only
    built once the tab was shown, so the other tabs do not pay for its two reads. *@
 <UrlSyncedTabs Slugs="@(new[] { "projects", "runs", "cve-watch" })" Class="analysis-portfolio-tabs" RenderAllPanels="true" Change="@OnTabChanged">
     <Tabs>
-<OmniTabsItem Key="projects" Title="@L["Projects"]"><Icon><OmniIcon Name="OmniIconName.Folder" /></Icon><ChildContent>
+<LyraTabsItem Key="projects" Title="@L["Projects"]"><Icon><LyraIcon Name="LyraIconName.Folder" /></Icon><ChildContent>
 @if (_projectSummaries.Count == 0)
 {
     <EmptyState Icon="shield" Title="@L["NoRecords"]" />
 }
 else
 {
-    @* R-5: the project tiles are OE tiles of one OmniTileGrid (same width, same height, nothing spills). *@
-    <OmniTileGrid Columns="3" Class="analysis-portfolio-projects" role="group" aria-label="@L["Projects"]">
+    @* R-5: the project tiles are LE tiles of one LyraTileGrid (same width, same height, nothing spills). *@
+    <LyraTileGrid Columns="3" Class="analysis-portfolio-projects" role="group" aria-label="@L["Projects"]">
         @foreach (var project in _projectSummaries)
         {
-            @* R-20: the whole tile is one link to the project quality (OmniCard Href), so the name is plain text. *@
-            <OmniCard Href="@($"projects/{project.ProjectId}/quality")" Class="analysis-portfolio-project-card">
+            @* R-20: the whole tile is one link to the project quality (LyraCard Href), so the name is plain text. *@
+            <LyraCard Href="@($"projects/{project.ProjectId}/quality")" Class="analysis-portfolio-project-card">
                 <div class="analysis-portfolio-project-heading">
                     <div>
-                        <OmniText Element="OmniTextElement.Span" Class="analysis-portfolio-project-name">@project.ProjectName</OmniText>
-                        <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="omni-u-text-muted omni-u-m-0 analysis-portfolio-organization">
+                        <LyraText Element="LyraTextElement.Span" Class="analysis-portfolio-project-name">@project.ProjectName</LyraText>
+                        <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted" Class="lyra-u-text-muted lyra-u-m-0 analysis-portfolio-organization">
                             @project.OrganizationName
-                        </OmniText>
+                        </LyraText>
                     </div>
                     @* The shared grade badge renders a neutral dash when the project has no grade. *@
                     <GradeBadge Value="@project.Grade?.OverallGrade" Title="@L["AnalysisGlobalGrade"]"
@@ -41,50 +41,50 @@ else
                 @* Each count is a solid, coloured badge: reports and open findings blue, new
                    green, critical red, high orange. *@
                 <div class="analysis-portfolio-project-metrics">
-                    <NumberBadge Fill="OmniFill.Solid" Tone="OmniTone.Info">@($"{project.ReportCount} {L["AnalysisReports"]}")</NumberBadge>
-                    <NumberBadge Fill="OmniFill.Solid" Tone="OmniTone.Info">@($"{project.OpenCount} {L["AnalysisOpenFindings"]}")</NumberBadge>
-                    <NumberBadge Fill="OmniFill.Solid" Tone="OmniTone.Success">@($"{project.NewCount} {L["New"]}")</NumberBadge>
-                    <NumberBadge Fill="OmniFill.Solid" Tone="OmniTone.Danger">@($"{project.CriticalCount} {L["Critical"]}")</NumberBadge>
-                    <NumberBadge Fill="OmniFill.Solid" Tone="OmniTone.Warning">@($"{project.HighCount} {L["High"]}")</NumberBadge>
+                    <NumberBadge Fill="LyraFill.Solid" Tone="LyraTone.Info">@($"{project.ReportCount} {L["AnalysisReports"]}")</NumberBadge>
+                    <NumberBadge Fill="LyraFill.Solid" Tone="LyraTone.Info">@($"{project.OpenCount} {L["AnalysisOpenFindings"]}")</NumberBadge>
+                    <NumberBadge Fill="LyraFill.Solid" Tone="LyraTone.Success">@($"{project.NewCount} {L["New"]}")</NumberBadge>
+                    <NumberBadge Fill="LyraFill.Solid" Tone="LyraTone.Danger">@($"{project.CriticalCount} {L["Critical"]}")</NumberBadge>
+                    <NumberBadge Fill="LyraFill.Solid" Tone="LyraTone.Warning">@($"{project.HighCount} {L["High"]}")</NumberBadge>
                 </div>
-                <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="omni-u-text-muted omni-u-m-0 analysis-portfolio-last-run">
+                <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted" Class="lyra-u-text-muted lyra-u-m-0 analysis-portfolio-last-run">
                     @L["AnalysisLastRun"]: @(project.LastAnalysisAt?.ToString("g") ?? L["Never"])
-                </OmniText>
-            </OmniCard>
+                </LyraText>
+            </LyraCard>
         }
-    </OmniTileGrid>
+    </LyraTileGrid>
 }
-</ChildContent></OmniTabsItem>
-<OmniTabsItem Key="runs" Title="@L["Runs"]"><Icon><OmniIcon Name="OmniIconName.Play" /></Icon><ChildContent>
+</ChildContent></LyraTabsItem>
+<LyraTabsItem Key="runs" Title="@L["Runs"]"><Icon><LyraIcon Name="LyraIconName.Play" /></Icon><ChildContent>
 @* Virtualization fetches rows from the server as the list scrolls. *@
 <AetheusDataGrid FullHeight="true" @ref="_grid" Data="@_rows" Count="@_count" TItem="AnalysisPortfolioRowDto"
                 LoadData="LoadDataAsync" ExportRead="@ReadExportAsync" RowClick="OpenRun" AllowSorting="true"
-                AllowFiltering="true" FilterMode="OmniDataGridFilterMode.Simple"
+                AllowFiltering="true" FilterMode="LyraDataGridFilterMode.Simple"
                 Virtualize="@AetheusGrid.RemoteVirtualization"
-                VirtualData="@(() => new OmniDataGridResult<AnalysisPortfolioRowDto>(_rows, _count))"
-                PageSize="25" Density="OmniDensity.Compact" class="analysis-table aetheus-clickable-rows aetheus-grid-fullheight" AllowColumnResize="true" VirtualizationOverscanCount="3">
+                VirtualData="@(() => new LyraDataGridResult<AnalysisPortfolioRowDto>(_rows, _count))"
+                PageSize="25" Density="LyraDensity.Compact" class="analysis-table aetheus-clickable-rows aetheus-grid-fullheight" AllowColumnResize="true" VirtualizationOverscanCount="3">
     <Columns>
-        <OmniDataGridColumn Frozen="true" TItem="AnalysisPortfolioRowDto" Property="PipelineRunNumber" Title="@L["AnalysisScan"]" Width="11rem" Filterable="true" FilterType="OmniDataGridColumnFilterType.Number" FilterOperators="@GridFilterText.NumberOperators" ><Template Context="item">@* R-21: the identifier of the run that wrote the report, linked to its page, behind an icon naming the source. *@@if (item.Source == AnalysisScanSource.CveWatch) { <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.XSmall" Align="OmniAlignment.Center"><OmniBadge Icon="@(BadgeIcon.Of(OmniIconName.ShieldCheck))" Fill="OmniFill.Tonal" Tone="OmniTone.Neutral" title="@L["CveWatchTab"]">@L.Localize(item.Source)</OmniBadge><span @onclick:stopPropagation="true" @onkeydown:stopPropagation="true"><OmniLink Href="@CveWatchRunNumber.Href(item.AnalysisReportId)">@CveWatchRunNumber.Format(item.AnalysisReportId)</OmniLink></span></OmniStack> } else if (item.PipelineRunId.HasValue) { <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.XSmall" Align="OmniAlignment.Center"><OmniBadge Icon="@(BadgeIcon.Of(OmniIconName.Play))" Fill="OmniFill.Tonal" Tone="OmniTone.Neutral" title="@L["PipelineRun"]">@L.Localize(item.Source)</OmniBadge><span @onclick:stopPropagation="true" @onkeydown:stopPropagation="true"><OmniLink Href="@($"pipelines/runs/{item.PipelineRunId}")">@($"#{item.PipelineRunNumber}")</OmniLink></span></OmniStack> }</Template></OmniDataGridColumn>
-        <OmniDataGridColumn TItem="AnalysisPortfolioRowDto" Property="OrganizationName" Title="@L["Organization"]" Filterable="true" FilterType="OmniDataGridColumnFilterType.MultiSelect" FilterValues="@_filterValues.Organizations" FilterSearchable="true" ><Template Context="item"><EntityNameLink Kind="EntityNameKind.Organization" Id="item.OrganizationId" Name="@item.OrganizationName" /></Template></OmniDataGridColumn>
-        <OmniDataGridColumn Class="omni-data-grid__cell--text" TItem="AnalysisPortfolioRowDto" Property="ProjectName" Title="@L["Project"]" Filterable="true" FilterType="OmniDataGridColumnFilterType.MultiSelect" FilterValues="@_filterValues.Projects" FilterSearchable="true" ><Template Context="item">@* SITE-FUNC-HOME-CAPABILITY-001: the link goes to the project, not to the run the row opens. *@<span @onclick:stopPropagation="true" @onkeydown:stopPropagation="true"><OmniLink Href="@($"projects/{item.ProjectId}/quality")">@item.ProjectName</OmniLink></span></Template></OmniDataGridColumn>
-        <OmniDataGridColumn TItem="AnalysisPortfolioRowDto" Property="PipelineName" Title="@L["Pipeline"]" Filterable="true" ><Template Context="item"><EntityNameLink Kind="EntityNameKind.Pipeline" Id="item.PipelineId" Name="@item.PipelineName" /></Template></OmniDataGridColumn>
-        <OmniDataGridColumn TItem="AnalysisPortfolioRowDto" Property="Category" Title="@L["Posture"]" Filterable="true" FilterType="OmniDataGridColumnFilterType.MultiSelect" FormatFilterValue="@CategoryText" ><Template Context="item"><OmniBadge Icon="@(BadgeIcon.For(PostureStyle(item.Category)))" Fill="OmniFill.Solid" Tone="@PostureStyle(item.Category)">@Posture(item.Category)</OmniBadge></Template></OmniDataGridColumn>
-        <OmniDataGridColumn TItem="AnalysisPortfolioRowDto" Property="ScannerName" Title="@L["AnalysisScanner"]" Filterable="true" FilterType="OmniDataGridColumnFilterType.MultiSelect" FilterValues="@_filterValues.Scanners" FilterSearchable="true" />
-        <OmniDataGridColumn TItem="AnalysisPortfolioRowDto" Property="GateStatus" Title="@L["AnalysisGateTab"]" Filterable="true" FilterType="OmniDataGridColumnFilterType.MultiSelect" FormatFilterValue="@GateText" ><Template Context="item"><OmniBadge Icon="@(BadgeIcon.ForState(GateStyle(item.GateStatus)))" Fill="OmniFill.Solid" Tone="@GateStyle(item.GateStatus)">@(item.GateStatus is { } gate ? L.Localize(gate) : L["NotAvailable"])</OmniBadge></Template></OmniDataGridColumn>
-        <OmniDataGridColumn TItem="AnalysisPortfolioRowDto" Property="Grade" Title="@L["AnalysisGrade"]" Filterable="true" FilterType="OmniDataGridColumnFilterType.MultiSelect" FormatFilterValue="@GradeText" ><Template Context="item"><GradeBadge Value="@item.Grade" /></Template></OmniDataGridColumn>
-        <OmniDataGridColumn TItem="AnalysisPortfolioRowDto" Property="FindingCount" Title="@L["AnalysisFindings"]" Filterable="true" FilterType="OmniDataGridColumnFilterType.Number" FilterOperators="@GridFilterText.NumberOperators" />
-        <OmniDataGridColumn TItem="AnalysisPortfolioRowDto" Property="NewFindingCount" Title="@L["New"]" Filterable="true" FilterType="OmniDataGridColumnFilterType.Number" FilterOperators="@GridFilterText.NumberOperators" />
-        <OmniDataGridColumn TItem="AnalysisPortfolioRowDto" Property="BranchName" Title="@L["Branch"]" Filterable="true" />
-        <OmniDataGridColumn TItem="AnalysisPortfolioRowDto" Property="CommitHash" Title="@L["Commit"]" Filterable="true" ><Template Context="item">@if (string.IsNullOrWhiteSpace(item.CommitHash)) { <span class="analysis-commit">-</span> } else { <ShortId Value="@item.CommitHash" Href="@CommitHref(item)" Copyable="false" Class="analysis-commit" /> }</Template></OmniDataGridColumn>
-        <OmniDataGridColumn TItem="AnalysisPortfolioRowDto" Property="CompletedAt" Title="@L["Date"]" FormatString="{0:g}" Filterable="true" FilterType="OmniDataGridColumnFilterType.DateRange" FilterIncludesTime="true" />
+        <LyraDataGridColumn Frozen="true" TItem="AnalysisPortfolioRowDto" Property="PipelineRunNumber" Title="@L["AnalysisScan"]" Width="11rem" Filterable="true" FilterType="LyraDataGridColumnFilterType.Number" FilterOperators="@GridFilterText.NumberOperators" ><Template Context="item">@* R-21: the identifier of the run that wrote the report, linked to its page, behind an icon naming the source. *@@if (item.Source == AnalysisScanSource.CveWatch) { <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.XSmall" Align="LyraAlignment.Center"><LyraBadge Icon="@(BadgeIcon.Of(LyraIconName.ShieldCheck))" Fill="LyraFill.Tonal" Tone="LyraTone.Neutral" title="@L["CveWatchTab"]">@L.Localize(item.Source)</LyraBadge><span @onclick:stopPropagation="true" @onkeydown:stopPropagation="true"><LyraLink Href="@CveWatchRunNumber.Href(item.AnalysisReportId)">@CveWatchRunNumber.Format(item.AnalysisReportId)</LyraLink></span></LyraStack> } else if (item.PipelineRunId.HasValue) { <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.XSmall" Align="LyraAlignment.Center"><LyraBadge Icon="@(BadgeIcon.Of(LyraIconName.Play))" Fill="LyraFill.Tonal" Tone="LyraTone.Neutral" title="@L["PipelineRun"]">@L.Localize(item.Source)</LyraBadge><span @onclick:stopPropagation="true" @onkeydown:stopPropagation="true"><LyraLink Href="@($"pipelines/runs/{item.PipelineRunId}")">@($"#{item.PipelineRunNumber}")</LyraLink></span></LyraStack> }</Template></LyraDataGridColumn>
+        <LyraDataGridColumn TItem="AnalysisPortfolioRowDto" Property="OrganizationName" Title="@L["Organization"]" Filterable="true" FilterType="LyraDataGridColumnFilterType.MultiSelect" FilterValues="@_filterValues.Organizations" FilterSearchable="true" ><Template Context="item"><EntityNameLink Kind="EntityNameKind.Organization" Id="item.OrganizationId" Name="@item.OrganizationName" /></Template></LyraDataGridColumn>
+        <LyraDataGridColumn Class="lyra-data-grid__cell--text" TItem="AnalysisPortfolioRowDto" Property="ProjectName" Title="@L["Project"]" Filterable="true" FilterType="LyraDataGridColumnFilterType.MultiSelect" FilterValues="@_filterValues.Projects" FilterSearchable="true" ><Template Context="item">@* SITE-FUNC-HOME-CAPABILITY-001: the link goes to the project, not to the run the row opens. *@<span @onclick:stopPropagation="true" @onkeydown:stopPropagation="true"><LyraLink Href="@($"projects/{item.ProjectId}/quality")">@item.ProjectName</LyraLink></span></Template></LyraDataGridColumn>
+        <LyraDataGridColumn TItem="AnalysisPortfolioRowDto" Property="PipelineName" Title="@L["Pipeline"]" Filterable="true" ><Template Context="item"><EntityNameLink Kind="EntityNameKind.Pipeline" Id="item.PipelineId" Name="@item.PipelineName" /></Template></LyraDataGridColumn>
+        <LyraDataGridColumn TItem="AnalysisPortfolioRowDto" Property="Category" Title="@L["Posture"]" Filterable="true" FilterType="LyraDataGridColumnFilterType.MultiSelect" FormatFilterValue="@CategoryText" ><Template Context="item"><LyraBadge Icon="@(BadgeIcon.For(PostureStyle(item.Category)))" Fill="LyraFill.Solid" Tone="@PostureStyle(item.Category)">@Posture(item.Category)</LyraBadge></Template></LyraDataGridColumn>
+        <LyraDataGridColumn TItem="AnalysisPortfolioRowDto" Property="ScannerName" Title="@L["AnalysisScanner"]" Filterable="true" FilterType="LyraDataGridColumnFilterType.MultiSelect" FilterValues="@_filterValues.Scanners" FilterSearchable="true" />
+        <LyraDataGridColumn TItem="AnalysisPortfolioRowDto" Property="GateStatus" Title="@L["AnalysisGateTab"]" Filterable="true" FilterType="LyraDataGridColumnFilterType.MultiSelect" FormatFilterValue="@GateText" ><Template Context="item"><LyraBadge Icon="@(BadgeIcon.ForState(GateStyle(item.GateStatus)))" Fill="LyraFill.Solid" Tone="@GateStyle(item.GateStatus)">@(item.GateStatus is { } gate ? L.Localize(gate) : L["NotAvailable"])</LyraBadge></Template></LyraDataGridColumn>
+        <LyraDataGridColumn TItem="AnalysisPortfolioRowDto" Property="Grade" Title="@L["AnalysisGrade"]" Filterable="true" FilterType="LyraDataGridColumnFilterType.MultiSelect" FormatFilterValue="@GradeText" ><Template Context="item"><GradeBadge Value="@item.Grade" /></Template></LyraDataGridColumn>
+        <LyraDataGridColumn TItem="AnalysisPortfolioRowDto" Property="FindingCount" Title="@L["AnalysisFindings"]" Filterable="true" FilterType="LyraDataGridColumnFilterType.Number" FilterOperators="@GridFilterText.NumberOperators" />
+        <LyraDataGridColumn TItem="AnalysisPortfolioRowDto" Property="NewFindingCount" Title="@L["New"]" Filterable="true" FilterType="LyraDataGridColumnFilterType.Number" FilterOperators="@GridFilterText.NumberOperators" />
+        <LyraDataGridColumn TItem="AnalysisPortfolioRowDto" Property="BranchName" Title="@L["Branch"]" Filterable="true" />
+        <LyraDataGridColumn TItem="AnalysisPortfolioRowDto" Property="CommitHash" Title="@L["Commit"]" Filterable="true" ><Template Context="item">@if (string.IsNullOrWhiteSpace(item.CommitHash)) { <span class="analysis-commit">-</span> } else { <ShortId Value="@item.CommitHash" Href="@CommitHref(item)" Copyable="false" Class="analysis-commit" /> }</Template></LyraDataGridColumn>
+        <LyraDataGridColumn TItem="AnalysisPortfolioRowDto" Property="CompletedAt" Title="@L["Date"]" FormatString="{0:g}" Filterable="true" FilterType="LyraDataGridColumnFilterType.DateRange" FilterIncludesTime="true" />
     </Columns>
 </AetheusDataGrid>
-</ChildContent></OmniTabsItem>
-<OmniTabsItem Key="cve-watch" Title="@L["CveWatchTab"]"><Icon><OmniIcon Name="OmniIconName.ShieldCheck" /></Icon><ChildContent>
+</ChildContent></LyraTabsItem>
+<LyraTabsItem Key="cve-watch" Title="@L["CveWatchTab"]"><Icon><LyraIcon Name="LyraIconName.ShieldCheck" /></Icon><ChildContent>
 @if (_cveWatchShown)
 {
     <CveWatchTab Projects="@_projectSummaries" />
 }
-</ChildContent></OmniTabsItem>
+</ChildContent></LyraTabsItem>
     </Tabs>
 </UrlSyncedTabs>

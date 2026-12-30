@@ -12,11 +12,11 @@ public static class ServerTypeHelper
         _ => "dns"
     };
 
-    public static OmniTone GetBadgeStyle(ServerType type) => type switch
+    public static LyraTone GetBadgeStyle(ServerType type) => type switch
     {
-        ServerType.Normal => OmniTone.Accent,
-        ServerType.Build => OmniTone.Warning,
-        ServerType.Docker => OmniTone.Neutral,
-        _ => OmniTone.Neutral
+        ServerType.Normal => LyraTone.Accent,
+        ServerType.Build => LyraTone.Warning,
+        ServerType.Docker => LyraTone.Neutral,
+        _ => LyraTone.Neutral
     };
 }

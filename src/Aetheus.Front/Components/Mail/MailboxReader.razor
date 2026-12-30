@@ -2,54 +2,54 @@
 @* One message. The HTML arrives sanitized by the backend (no script, no event handler, no remote
    resource unless "Show images" fetched it through the backend); the document's own Content Security
    Policy, sent by the API with it, still refuses any remote resource or script that would slip through. *@
-<OmniCard Class="mailbox-reader">
+<LyraCard Class="mailbox-reader">
     <HeaderContent>
-        <OmniText Element="OmniTextElement.Strong" Class="omni-u-m-0 mailbox-reader-subject">@Subject</OmniText>
+        <LyraText Element="LyraTextElement.Strong" Class="lyra-u-m-0 mailbox-reader-subject">@Subject</LyraText>
     </HeaderContent>
     <ChildContent>
-        <OmniStack Gap="OmniSpacing.Medium">
+        <LyraStack Gap="LyraSpacing.Medium">
             @* Recette R3-52: one visible action (Répondre, grey: Écrire is the page's blue one), the others in the
                menu beside it; deleting sits there in red, no longer as a red button among the others. *@
-            <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Small" Align="OmniAlignment.Center" Class="mailbox-reader-actions">
-                <OmniButton Variant="OmniButtonVariant.Secondary" Disabled="@(!CanWrite)" OnClick="@(() => OnCompose.InvokeAsync(MailboxComposeMode.Reply))" Class="mailbox-reply"><Icon><OmniIcon Name="@MaterialIconMap.Resolve("undo")" /></Icon><ChildContent><span>@L["MailboxReply"]</span></ChildContent></OmniButton>
-                <OmniOverflowMenu Label="@L["MoreActions"]" Disabled="@(!CanWrite)" Class="mailbox-reader-more">
-                    <OmniMenuItem OnClick="@(() => OnCompose.InvokeAsync(MailboxComposeMode.ReplyAll))"><Icon><OmniIcon Name="@MaterialIconMap.Resolve("group")" /></Icon><ChildContent>@L["MailboxReplyAll"]</ChildContent></OmniMenuItem>
-                    <OmniMenuItem OnClick="@(() => OnCompose.InvokeAsync(MailboxComposeMode.Forward))"><Icon><OmniIcon Name="@MaterialIconMap.Resolve("arrow_forward")" /></Icon><ChildContent>@L["MailboxForward"]</ChildContent></OmniMenuItem>
-                    <OmniMenuItem OnClick="@(() => OnToggleRead.InvokeAsync())"><Icon><OmniIcon Name="@MaterialIconMap.Resolve(Message.IsRead ? "visibility_off" : "visibility")" /></Icon><ChildContent>@(Message.IsRead ? L["MailboxMarkUnread"] : L["MailboxMarkRead"])</ChildContent></OmniMenuItem>
-                    <OmniMenuItem Tone="OmniTone.Danger" OnClick="@(() => OnDelete.InvokeAsync())"><Icon><OmniIcon Name="OmniIconName.Delete" /></Icon><ChildContent>@L["Delete"]</ChildContent></OmniMenuItem>
-                </OmniOverflowMenu>
-            </OmniStack>
-            <OmniDescriptionList Columns="2">
-                <OmniDescriptionItem Term="@L["MailboxFrom"]">@Message.From</OmniDescriptionItem>
-                <OmniDescriptionItem Term="@L["Date"]">@Message.Date.ToString("g")</OmniDescriptionItem>
-                <OmniDescriptionItem Term="@L["MailboxTo"]">@Message.To</OmniDescriptionItem>
+            <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.Small" Align="LyraAlignment.Center" Class="mailbox-reader-actions">
+                <LyraButton Variant="LyraButtonVariant.Secondary" Disabled="@(!CanWrite)" OnClick="@(() => OnCompose.InvokeAsync(MailboxComposeMode.Reply))" Class="mailbox-reply"><Icon><LyraIcon Name="@MaterialIconMap.Resolve("undo")" /></Icon><ChildContent><span>@L["MailboxReply"]</span></ChildContent></LyraButton>
+                <LyraOverflowMenu Label="@L["MoreActions"]" Disabled="@(!CanWrite)" Class="mailbox-reader-more">
+                    <LyraMenuItem OnClick="@(() => OnCompose.InvokeAsync(MailboxComposeMode.ReplyAll))"><Icon><LyraIcon Name="@MaterialIconMap.Resolve("group")" /></Icon><ChildContent>@L["MailboxReplyAll"]</ChildContent></LyraMenuItem>
+                    <LyraMenuItem OnClick="@(() => OnCompose.InvokeAsync(MailboxComposeMode.Forward))"><Icon><LyraIcon Name="@MaterialIconMap.Resolve("arrow_forward")" /></Icon><ChildContent>@L["MailboxForward"]</ChildContent></LyraMenuItem>
+                    <LyraMenuItem OnClick="@(() => OnToggleRead.InvokeAsync())"><Icon><LyraIcon Name="@MaterialIconMap.Resolve(Message.IsRead ? "visibility_off" : "visibility")" /></Icon><ChildContent>@(Message.IsRead ? L["MailboxMarkUnread"] : L["MailboxMarkRead"])</ChildContent></LyraMenuItem>
+                    <LyraMenuItem Tone="LyraTone.Danger" OnClick="@(() => OnDelete.InvokeAsync())"><Icon><LyraIcon Name="LyraIconName.Delete" /></Icon><ChildContent>@L["Delete"]</ChildContent></LyraMenuItem>
+                </LyraOverflowMenu>
+            </LyraStack>
+            <LyraDescriptionList Columns="2">
+                <LyraDescriptionItem Term="@L["MailboxFrom"]">@Message.From</LyraDescriptionItem>
+                <LyraDescriptionItem Term="@L["Date"]">@Message.Date.ToString("g")</LyraDescriptionItem>
+                <LyraDescriptionItem Term="@L["MailboxTo"]">@Message.To</LyraDescriptionItem>
                 @if (!string.IsNullOrWhiteSpace(Message.Cc))
                 {
-                    <OmniDescriptionItem Term="@L["MailboxCc"]">@Message.Cc</OmniDescriptionItem>
+                    <LyraDescriptionItem Term="@L["MailboxCc"]">@Message.Cc</LyraDescriptionItem>
                 }
-            </OmniDescriptionList>
+            </LyraDescriptionList>
             @if (Message.BlockedRemoteImages > 0)
             {
-                <OmniAlert Severity="OmniSeverity.Info" Class="mailbox-images-blocked">
-                    <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Small" Align="OmniAlignment.Center" Wrap="true">
-                        <OmniText>@string.Format(L["MailboxImagesBlocked"], Message.BlockedRemoteImages)</OmniText>
-                        <OmniButton Variant="OmniButtonVariant.Secondary" Busy="@LoadingImages" OnClick="@(() => OnLoadImages.InvokeAsync())"><Icon><OmniIcon Name="@MaterialIconMap.Resolve("photo_library")" /></Icon><ChildContent><span>@L["MailboxLoadImages"]</span></ChildContent></OmniButton>
-                    </OmniStack>
-                </OmniAlert>
+                <LyraAlert Severity="LyraSeverity.Info" Class="mailbox-images-blocked">
+                    <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.Small" Align="LyraAlignment.Center" Wrap="true">
+                        <LyraText>@string.Format(L["MailboxImagesBlocked"], Message.BlockedRemoteImages)</LyraText>
+                        <LyraButton Variant="LyraButtonVariant.Secondary" Busy="@LoadingImages" OnClick="@(() => OnLoadImages.InvokeAsync())"><Icon><LyraIcon Name="@MaterialIconMap.Resolve("photo_library")" /></Icon><ChildContent><span>@L["MailboxLoadImages"]</span></ChildContent></LyraButton>
+                    </LyraStack>
+                </LyraAlert>
             }
             @if (Message.Attachments.Count > 0)
             {
-                <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Small" Align="OmniAlignment.Center" Wrap="true" Class="mailbox-attachments">
-                    <OmniText Element="OmniTextElement.Strong">@L["MailboxAttachments"]</OmniText>
+                <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.Small" Align="LyraAlignment.Center" Wrap="true" Class="mailbox-attachments">
+                    <LyraText Element="LyraTextElement.Strong">@L["MailboxAttachments"]</LyraText>
                     @foreach (var attachment in Message.Attachments)
                     {
-                        <OmniButton Variant="OmniButtonVariant.Secondary" Size="OmniControlSize.Small" OnClick="@(() => OnDownload.InvokeAsync(attachment))" title="@L["Download"]"><Icon><OmniIcon Name="OmniIconName.Download" /></Icon><ChildContent><span>@attachment.FileName</span></ChildContent></OmniButton>
+                        <LyraButton Variant="LyraButtonVariant.Secondary" Size="LyraControlSize.Small" OnClick="@(() => OnDownload.InvokeAsync(attachment))" title="@L["Download"]"><Icon><LyraIcon Name="LyraIconName.Download" /></Icon><ChildContent><span>@attachment.FileName</span></ChildContent></LyraButton>
                     }
-                </OmniStack>
+                </LyraStack>
             }
             @if (DocumentUrl is { } documentUrl)
             {
-                @* Custom Aetheus, no OE equivalent: a sandboxed frame without script, form or same-origin
+                @* Custom Aetheus, no LE equivalent: a sandboxed frame without script, form or same-origin
                    right, so the message can neither run code nor reach the page, its styles stay inside it,
                    and Blazor never re-creates a script from it (no MarkupString). The document comes from the
                    API by a single-use URL, under its own policy that applies the message's inline styles (a
@@ -62,6 +62,6 @@
             {
                 <pre class="mailbox-text">@Message.Text</pre>
             }
-        </OmniStack>
+        </LyraStack>
     </ChildContent>
-</OmniCard>
+</LyraCard>

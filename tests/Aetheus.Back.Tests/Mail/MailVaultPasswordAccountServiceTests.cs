@@ -19,7 +19,7 @@ namespace Aetheus.Back.Tests;
 /// already holds is refused (409) before anything is created, never overwritten.</summary>
 public sealed class MailVaultPasswordAccountServiceTests
 {
-    private const string Address = "wordmorrow@sonytumen.com";
+    private const string Address = "wordmorrow@example.org";
 
     private readonly IMailService _mail = Substitute.For<IMailService>();
     private readonly IVaultService _vaults = Substitute.For<IVaultService>();
@@ -120,7 +120,7 @@ public sealed class MailVaultPasswordAccountServiceTests
     {
         VaultHolds();
         _mail.CreateAccountAsync(3, Arg.Any<CreateMailAccountRequest>(), Arg.Any<CancellationToken>())
-            .Returns<MailAccountDto>(_ => throw new BadRequestException("Domain 'sonytumen.com' is not configured on this server."));
+            .Returns<MailAccountDto>(_ => throw new BadRequestException("Domain 'example.org' is not configured on this server."));
 
         await Assert.ThrowsAsync<BadRequestException>(() => _sut.CreateAsync(3, Request(), Ct));
 
@@ -187,7 +187,7 @@ public sealed class MailVaultPasswordAccountControllerTests
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private static readonly CreateMailAccountWithVaultPasswordRequest Request =
-        new() { Email = "wordmorrow@sonytumen.com", VaultId = 4 };
+        new() { Email = "wordmorrow@example.org", VaultId = 4 };
 
     private void Allow(ResourceType type, int id, bool allowed) =>
         _authz.HasPermissionAsync(Arg.Any<ClaimsPrincipal>(), type, id, Permission.Write, Arg.Any<CancellationToken>()).Returns(allowed);
@@ -245,7 +245,7 @@ public sealed class MailVaultPasswordAccountControllerTests
         permissions.HasPermissionAsync(Arg.Any<List<int>>(), Arg.Any<ResourceType>(), Arg.Any<int?>(), Permission.Write,
             Arg.Any<CancellationToken>()).Returns(true);
         using var cache = new MemoryCache(new MemoryCacheOptions());
-        var realAuthz = new ResourceAuthorizationService(permissions, cache, new AuthzCacheEvictor());
+        var realAuthz = new ResourceAuthorizationService(permissions, cache, new AuthzCacheEvictor(), new OrganizationSelection());
         var sut = new MailVaultPasswordAccountController(_service, realAuthz) { ControllerContext = _sut.ControllerContext };
 
         var result = await sut.Create(1, Request with { VaultId = 5 }, Ct);

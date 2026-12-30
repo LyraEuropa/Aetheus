@@ -22,7 +22,8 @@ internal static class AgentInstallFlags
         bool includePatchManagement,
         bool includeFirewallManagement,
         bool includeDocker,
-        bool includeHostReboot = false)
+        bool includeHostReboot = false,
+        bool includeHostSystemUpdate = false)
     {
         var flags = string.Empty;
         if (!includePipelineRunner) flags += " --no-pipeline-runner";
@@ -39,6 +40,9 @@ internal static class AgentInstallFlags
         // Recette R-8: host-reboot is an independent opt-in (argv-exact `systemctl reboot` grant), so Aetheus can
         // run the host reboots it schedules; never bundled with server-management.
         if (includeHostReboot) flags += " --enable-host-reboot";
+        // O-36 / D23-5: host-system-update is an independent opt-in (argv-exact start of the root update unit), never
+        // implied by host-reboot nor by a module. The wizard ticks it by default; the installer grants nothing unasked.
+        if (includeHostSystemUpdate) flags += " --enable-host-system-update";
         // --enable-docker (docker-group membership) is implied by server-management, so only add it
         // standalone when the operator wants container isolation WITHOUT the full server-admin posture.
         if (includeDocker && !includeServerManagement) flags += " --enable-docker";

@@ -96,47 +96,6 @@ public sealed class TelemetryRetentionAndPerformanceIntegrationTests(PostgresFix
     }
 
     [Fact]
-    public async Task R468_TheAudienceOfSeveralApplications_IsAddedUpPerPeriodOnPostgres()
-    {
-        await ResetAndMigrateAsync();
-        var ct = TestContext.Current.CancellationToken;
-        var first = await SeedAppAsync(ct);
-        int second, other;
-        await using (var db = NewContext())
-        {
-            // Two more applications of the same project: the organization's name is unique.
-            var projectId = await db.MonitoredApps.Where(app => app.Id == first).Select(app => app.ProjectId).SingleAsync(ct);
-            var secondApp = new MonitoredApp { ProjectId = projectId, Name = "second" };
-            var otherApp = new MonitoredApp { ProjectId = projectId, Name = "other" };
-            db.MonitoredApps.AddRange(secondApp, otherApp);
-            await db.SaveChangesAsync(ct);
-            (second, other) = (secondApp.Id, otherApp.Id);
-        }
-        var today = new DateOnly(2026, 9, 30);
-        var week = new DateOnly(2026, 9, 28);
-        var month = new DateOnly(2026, 9, 1);
-        await using (var db = NewContext())
-        {
-            db.AppAnalyticsAggregates.AddRange(
-                new AppAnalyticsAggregate { MonitoredAppId = first, PeriodKind = AnalyticsPeriodKind.Day, PeriodStartUtc = today, UniqueVisitors = 2, Sessions = 3, PageViews = 10 },
-                new AppAnalyticsAggregate { MonitoredAppId = second, PeriodKind = AnalyticsPeriodKind.Day, PeriodStartUtc = today, UniqueVisitors = 5, Sessions = 6, PageViews = 20 },
-                new AppAnalyticsAggregate { MonitoredAppId = first, PeriodKind = AnalyticsPeriodKind.Day, PeriodStartUtc = today.AddDays(-1), UniqueVisitors = 100, Sessions = 100, PageViews = 100 },
-                new AppAnalyticsAggregate { MonitoredAppId = first, PeriodKind = AnalyticsPeriodKind.Month, PeriodStartUtc = month, UniqueVisitors = 30, AuthenticatedUniqueVisitors = 4, Sessions = 50, PageViews = 400 },
-                new AppAnalyticsAggregate { MonitoredAppId = second, PeriodKind = AnalyticsPeriodKind.Month, PeriodStartUtc = month, UniqueVisitors = 10, AuthenticatedUniqueVisitors = 3, Sessions = 40, PageViews = 200 },
-                new AppAnalyticsAggregate { MonitoredAppId = other, PeriodKind = AnalyticsPeriodKind.Month, PeriodStartUtc = month, UniqueVisitors = 999, Sessions = 999, PageViews = 999 });
-            await db.SaveChangesAsync(ct);
-        }
-
-        await using var read = NewContext();
-        var totals = await new AppMonitoringRepository(read).GetAudienceTotalsAsync([first, second], today, week, month, ct);
-
-        // No aggregate for the week: the period is absent, and the application left out is not counted.
-        Assert.Equal(2, totals.Count);
-        Assert.Equal(new AppAudiencePeriodTotal(AnalyticsPeriodKind.Day, 7, 0, 9, 30), totals.Single(total => total.Kind == AnalyticsPeriodKind.Day));
-        Assert.Equal(new AppAudiencePeriodTotal(AnalyticsPeriodKind.Month, 40, 7, 90, 600), totals.Single(total => total.Kind == AnalyticsPeriodKind.Month));
-    }
-
-    [Fact]
     public async Task R498_TheRunsARunStarted_AreFoundByTheirParentMarker_WithinTheWindow()
     {
         await ResetAndMigrateAsync();

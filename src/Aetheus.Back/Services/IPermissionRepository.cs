@@ -25,6 +25,13 @@ public interface IPermissionRepository
     /// </summary>
     Task<bool> HasPermissionKeyAsync(List<int> roleIds, string permissionKey, int? resourceId, CancellationToken ct = default);
 
+    /// <summary>Every resource of the type <paramref name="organizationId"/> owns, its retired servers included: what a
+    /// list limited to that organization may show (each list applies its own filter on retired servers).</summary>
+    Task<List<int>> GetOrganizationResourceIdsAsync(ResourceType resourceType, int organizationId, CancellationToken ct = default);
+
+    /// <summary>The ids of every organization, for a site-wide Admin's choices.</summary>
+    Task<List<int>> GetAllOrganizationIdsAsync(CancellationToken ct = default);
+
     Task<List<int>?> GetAccessibleResourceIdsAsync(List<int> roleIds, ResourceType resourceType, Permission required, CancellationToken ct = default);
 
     /// <summary>
@@ -45,6 +52,13 @@ public interface IPermissionRepository
     /// it (Docker, or a resource without a project).
     /// </summary>
     Task<int?> GetResourceOrganizationIdAsync(ResourceType resourceType, int resourceId, CancellationToken ct = default);
+
+    /// <summary>The organization a moved server left, when <paramref name="serverId"/> is the row that keeps its history there
+    /// (<see cref="Data.Entities.Server.MovedAway"/>); null for any other server.</summary>
+    Task<int?> GetMovedAwayServerOrganizationIdAsync(int serverId, CancellationToken ct = default);
+
+    /// <summary>The rows that keep the history of the servers that left <paramref name="organizationIds"/>.</summary>
+    Task<int[]> GetMovedAwayServerIdsAsync(List<int> organizationIds, CancellationToken ct = default);
 
     /// <summary>The organization of the project, or null when the project does not exist.</summary>
     Task<int?> GetProjectOrganizationIdAsync(int projectId, CancellationToken ct = default);

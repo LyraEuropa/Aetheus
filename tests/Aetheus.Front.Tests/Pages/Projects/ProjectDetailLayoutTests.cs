@@ -38,7 +38,7 @@ public sealed class ProjectDetailLayoutTests : BunitContext
     }
 
     /// <summary>From a project page outside this layout (the standalone settings page) to a section, the router mounts
-    /// the layout inside the navigation event, before OE's breadcrumb service handles the same event and puts the route
+    /// the layout inside the navigation event, before LE's breadcrumb service handles the same event and puts the route
     /// fallback back. The loader already holds the project, so no load event follows: the fallback itself must carry
     /// the project's name, else the crumb stays a skeleton for good (PageRules, /projects/{Id}/environments).</summary>
     [Fact]
@@ -84,14 +84,14 @@ public sealed class ProjectDetailLayoutTests : BunitContext
         await cut.InvokeAsync(() => loader.EnsureLoadedAsync(42));
         cut.WaitForAssertion(() => Assert.Single(_handler.Requests, request => request.Url.Contains("api/notifications/me/subscriptions")));
 
-        cut.WaitForElement(".omni-overflow-menu__trigger").Click();
-        var labels = cut.FindAll(".omni-menu__item .omni-menu__label").Select(label => label.TextContent.Trim()).ToList();
+        cut.WaitForElement(".lyra-overflow-menu__trigger").Click();
+        var labels = cut.FindAll(".lyra-menu__item .lyra-menu__label").Select(label => label.TextContent.Trim()).ToList();
         // Recette R3-70: the project's settings entry reads Settings, not Edit.
         Assert.Equal(["Subscribe", "Settings"], labels);
 
-        cut.Find(".omni-overflow-menu__trigger").Click();
-        cut.Find(".omni-overflow-menu__trigger").Click();
-        Assert.Equal(2, cut.FindAll(".omni-menu__item").Count);
+        cut.Find(".lyra-overflow-menu__trigger").Click();
+        cut.Find(".lyra-overflow-menu__trigger").Click();
+        Assert.Equal(2, cut.FindAll(".lyra-menu__item").Count);
         Assert.Single(_handler.Requests, request => request.Url.Contains("api/notifications/me/subscriptions"));
     }
 
@@ -115,11 +115,11 @@ public sealed class ProjectDetailLayoutTests : BunitContext
         await cut.InvokeAsync(() => loader.EnsureLoadedAsync(42));
 
         // No header button (the header never holds a row of buttons): Settings lives in the menu only.
-        cut.WaitForElement(".omni-overflow-menu__trigger").Click();
-        cut.WaitForAssertion(() => Assert.Contains("Settings", cut.FindAll(".omni-menu__item .omni-menu__label").Select(label => label.TextContent.Trim())));
+        cut.WaitForElement(".lyra-overflow-menu__trigger").Click();
+        cut.WaitForAssertion(() => Assert.Contains("Settings", cut.FindAll(".lyra-menu__item .lyra-menu__label").Select(label => label.TextContent.Trim())));
         Assert.Empty(cut.FindAll("[data-testid='project-settings-button']"));
 
-        cut.FindAll(".omni-menu__item").First(item => item.TextContent.Trim() == "Settings").Click();
+        cut.FindAll(".lyra-menu__item").First(item => item.TextContent.Trim() == "Settings").Click();
         Assert.EndsWith("/projects/42/edit", Services.GetRequiredService<NavigationManager>().Uri, StringComparison.Ordinal);
     }
 
@@ -151,8 +151,8 @@ public sealed class ProjectDetailLayoutTests : BunitContext
         });
         // Settings is the only visible action of the header; Add is in the menu, before Settings.
         Assert.Empty(cut.FindAll("[data-testid='project-settings-button'] ~ button"));
-        cut.Find(".omni-overflow-menu__trigger").Click();
-        var entries = cut.WaitForElements(".omni-menu__item .omni-menu__label").Select(label => label.TextContent.Trim()).ToList();
+        cut.Find(".lyra-overflow-menu__trigger").Click();
+        var entries = cut.WaitForElements(".lyra-menu__item .lyra-menu__label").Select(label => label.TextContent.Trim()).ToList();
         Assert.Contains("AddMonitoredApp", entries);
         Assert.True(entries.IndexOf("AddMonitoredApp") < entries.IndexOf("Settings"));
     }

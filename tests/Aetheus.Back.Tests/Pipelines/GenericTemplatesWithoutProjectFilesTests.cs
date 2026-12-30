@@ -144,7 +144,10 @@ public sealed class GenericTemplatesWithoutProjectFilesTests
         var commands = resolved.Variables[variable];
         Assert.NotEmpty(commands);
         Assert.Contains("dotnet", commands, StringComparison.Ordinal);
-        Assert.DoesNotContain("aetheus", commands, StringComparison.OrdinalIgnoreCase);
+        // "##aetheus[" is the prefix of the platform's logging commands (PIPE-28 publishes the gate status), not its repository.
+        Assert.DoesNotContain(
+            "aetheus", commands.Replace("##aetheus[setvariable name=", string.Empty, StringComparison.Ordinal),
+            StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain(".pipeline/", commands, StringComparison.Ordinal);
         Assert.DoesNotContain("deploy/scripts/", commands, StringComparison.Ordinal);
         // A $(NAME) reference of the pipeline syntax in the default would be substituted before the shell

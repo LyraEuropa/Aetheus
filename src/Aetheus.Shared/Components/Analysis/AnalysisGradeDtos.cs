@@ -50,6 +50,10 @@ public sealed record AnalysisGradeMeasureDto
     /// is not tied to one kind of evidence or the pipeline holds no such step.</summary>
     [StringLength(300)] public string? ProducerStep { get; init; }
 
+    /// <summary>Why nobody observed this measure, when the run said it; null when it did not, or for an observed
+    /// one.</summary>
+    public AnalysisMeasureMissingCause? MissingCause { get; init; }
+
     /// <summary>Why the pipeline's grading validator rejected this rule (or the whole <c>analysis_grading</c>
     /// block, under the key <c>analysis_grading</c>): such a measure is graded F, observed, so the grade and the
     /// gate say why instead of going silent. Null for a rule that was graded.</summary>
@@ -115,6 +119,22 @@ public sealed record AnalysisGradeSummaryDto
     /// A or has no letter. Like <see cref="Findings"/>, set on the project grade only and never written to a snapshot.</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<AnalysisGradeReasonDto>? Reasons { get; init; }
+
+    /// <summary>The quality settings the run was graded with (PLAN-004): every value in force, the level it comes from with
+    /// its version, and the rules that decided instead. Frozen by the run's first graded report, the later ones reuse it.
+    /// Null on a snapshot written before it existed, and on the grade of a run tree or of a project.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<EffectiveQualitySetting>? Settings { get; init; }
+
+    /// <summary>The fingerprint of <see cref="Settings"/>, without the rules: two runs with the same one were graded with the
+    /// same values from the same versions.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    [StringLength(64)] public string? SettingsHash { get; init; }
+
+    /// <summary>How a stored snapshot writes the rules that decide: each one once, with the settings it decides. Reading the
+    /// snapshot puts them back in <see cref="EffectiveQualitySetting.DecidedBy"/>, so a served grade has none here.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<StoredQualityDecidingRule>? DecidingRules { get; init; }
 }
 
 /// <summary>What a reason of a grade below A says (R-24): a grade below A is never produced without one.</summary>
@@ -149,7 +169,12 @@ public enum AnalysisGradeReasonKind
     OpenFindings = 7,
 
     /// <summary>The run's own gate grade, when no domain explains it.</summary>
-    RunGrade = 8
+    RunGrade = 8,
+
+    /// <summary>A part of the candidate did not run, so its grade is capped (user decision 2026-12-21):
+    /// <see cref="AnalysisGradeReasonDto.Grade"/> the best letter it could have,
+    /// <see cref="AnalysisGradeReasonDto.Detail"/> why, a <c>GradeCapReasons</c> code or a free text.</summary>
+    GradeCapped = 9
 }
 
 /// <summary>One reason a grade is below A, in structured form; the front writes the sentence.</summary>

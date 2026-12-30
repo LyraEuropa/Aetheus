@@ -38,7 +38,7 @@ public sealed class ServerRebootSchedulerTests : IDisposable
         var options = new DbContextOptionsBuilder<AppDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
         _db = new AppDbContext(options);
         var repository = new ServerRebootRepository(_db);
-        _scheduler = new ServerRebootScheduler(repository, _tasks, _audit, _clock, _events, _logger);
+        _scheduler = new ServerRebootScheduler(repository, _tasks, _audit, _clock, _events, Substitute.For<IUnexecutableTaskRefuser>(), RebootCutDouble.For(_db, _clock), _logger);
         _service = new ServerRebootScheduleService(repository, _audit, _clock);
     }
 
@@ -63,7 +63,8 @@ public sealed class ServerRebootSchedulerTests : IDisposable
                 {
                     Collected = true,
                     RebootRequired = rebootRequired,
-                    CollectedAtUtc = Start.UtcDateTime
+                    CollectedAtUtc = Start.UtcDateTime,
+                    ReceivedAtUtc = Start.UtcDateTime
                 })
         };
         _db.Servers.Add(server);
@@ -112,7 +113,7 @@ public sealed class ServerRebootSchedulerTests : IDisposable
         var schedule = await ScheduleAsync(serverId);
         Assert.Equal("1", env[ServerRebootOrder.ScheduleVersionEnvVar]);
         Assert.Equal(new DateTime(2026, 11, 7, 1, 5, 0, DateTimeKind.Utc), DateTime.Parse(env[ServerRebootOrder.OccurrenceEnvVar]).ToUniversalTime());
-        Assert.Equal(new DateTime(2026, 11, 7, 2, 5, 0, DateTimeKind.Utc), DateTime.Parse(env[ServerRebootOrder.NotAfterEnvVar]).ToUniversalTime());
+        Assert.Equal(new DateTime(2026, 11, 7, 5, 5, 0, DateTimeKind.Utc), DateTime.Parse(env[ServerRebootOrder.NotAfterEnvVar]).ToUniversalTime());
         Assert.Equal(RebootScheduleOutcome.Ordered, schedule.LastOutcome);
         Assert.Equal(order.Id, schedule.LastTaskId);
         await _tasks.Received(1).NotifyTaskQueuedAsync(Arg.Is<ServerTask>(task => task.Id == order.Id), null, Arg.Any<CancellationToken>());
@@ -166,7 +167,7 @@ public sealed class ServerRebootSchedulerTests : IDisposable
         _clock.SetUtcNow(new DateTimeOffset(2026, 11, 7, 1, 5, 30, TimeSpan.Zero));
         await _scheduler.RunOnceAsync(Ct);
 
-        _clock.SetUtcNow(new DateTimeOffset(2026, 11, 7, 2, 6, 0, TimeSpan.Zero));
+        _clock.SetUtcNow(new DateTimeOffset(2026, 11, 7, 5, 6, 0, TimeSpan.Zero));
         await _scheduler.RunOnceAsync(Ct);
         await _scheduler.RunOnceAsync(Ct);
 
@@ -178,8 +179,9 @@ public sealed class ServerRebootSchedulerTests : IDisposable
         await _audit.Received(1).LogAsync("ServerRebootSkipped", "ServerReboot", serverId, Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
+    // User decision of 2026-12-21, which replaces option A of O-31: the reboot happens at every occurrence.
     [Fact]
-    public async Task O31_a_host_that_does_not_ask_for_a_reboot_is_not_rebooted_and_the_skip_says_why()
+    public async Task A_host_that_does_not_ask_for_a_reboot_is_rebooted_all_the_same_and_once()
     {
         var serverId = await SeedScheduleAsync(rebootRequired: false);
         _clock.SetUtcNow(new DateTimeOffset(2026, 11, 7, 1, 5, 30, TimeSpan.Zero));
@@ -187,18 +189,12 @@ public sealed class ServerRebootSchedulerTests : IDisposable
         await _scheduler.RunOnceAsync(Ct);
         await _scheduler.RunOnceAsync(Ct);
 
-        Assert.Empty(await OrdersAsync(serverId));
-        var skipped = await ScheduleAsync(serverId);
-        Assert.Equal(RebootScheduleOutcome.Skipped, skipped.LastOutcome);
-        Assert.Equal(RebootSkipReason.NotRequired, skipped.SkipReason);
-        // Settled once: the second pass finds the occurrence handled and audits nothing more.
-        await _audit.Received(1).LogAsync("ServerRebootSkipped", "ServerReboot", serverId,
-            Arg.Is<string>(detail => detail.Contains(nameof(RebootSkipReason.NotRequired), StringComparison.Ordinal)),
-            Arg.Any<CancellationToken>());
+        Assert.Single(await OrdersAsync(serverId));
+        Assert.Equal(RebootScheduleOutcome.Ordered, (await ScheduleAsync(serverId)).LastOutcome);
     }
 
     [Fact]
-    public async Task O31_a_host_whose_agent_never_said_is_not_rebooted_on_a_guess()
+    public async Task A_host_whose_agent_never_sent_a_reading_is_not_rebooted_on_a_guess()
     {
         var serverId = await SeedScheduleAsync(rebootRequired: null);
         _clock.SetUtcNow(new DateTimeOffset(2026, 11, 7, 1, 5, 30, TimeSpan.Zero));
@@ -206,7 +202,7 @@ public sealed class ServerRebootSchedulerTests : IDisposable
         await _scheduler.RunOnceAsync(Ct);
 
         Assert.Empty(await OrdersAsync(serverId));
-        Assert.Equal(RebootSkipReason.NeedUnknown, (await ScheduleAsync(serverId)).SkipReason);
+        Assert.Equal(ServerRebootOrder.PackageCheckMissingDetail, (await ScheduleAsync(serverId)).OutcomeDetail);
     }
 
     [Fact]
@@ -226,7 +222,7 @@ public sealed class ServerRebootSchedulerTests : IDisposable
     public async Task An_occurrence_aetheus_did_not_see_in_time_is_skipped_as_missed()
     {
         var serverId = await SeedScheduleAsync();
-        _clock.SetUtcNow(new DateTimeOffset(2026, 11, 7, 3, 0, 0, TimeSpan.Zero));
+        _clock.SetUtcNow(new DateTimeOffset(2026, 11, 7, 6, 0, 0, TimeSpan.Zero));
 
         await _scheduler.RunOnceAsync(Ct);
 
@@ -236,40 +232,30 @@ public sealed class ServerRebootSchedulerTests : IDisposable
         Assert.Equal(RebootSkipReason.Missed, skipped.SkipReason);
     }
 
-    /// <summary>O-31 verifier: NotRequired is the normal nightly outcome once the 02:05 schedule is on, so it logs at
-    /// Information (zero warn lines at run time); the other skip reasons are real anomalies and stay Warning.</summary>
+    /// <summary>Every skip is an anomaly since the reboot happens at every occurrence: a warning, never silent.</summary>
     [Theory]
-    [InlineData(nameof(RebootSkipReason.NotRequired), LogLevel.Information)]
-    [InlineData(nameof(RebootSkipReason.NeedUnknown), LogLevel.Warning)]
-    [InlineData(nameof(RebootSkipReason.Missed), LogLevel.Warning)]
-    [InlineData(nameof(RebootSkipReason.ServerBusy), LogLevel.Warning)]
-    public async Task O31_the_skip_log_level_follows_the_reason(string reasonName, LogLevel expected)
+    [InlineData(nameof(RebootSkipReason.PackageCheckMissing))]
+    [InlineData(nameof(RebootSkipReason.Missed))]
+    [InlineData(nameof(RebootSkipReason.ServerBusy))]
+    public async Task A_skip_is_logged_as_a_warning_with_its_reason(string reasonName)
     {
         var reason = Enum.Parse<RebootSkipReason>(reasonName);
-        var serverId = await SeedScheduleAsync(rebootRequired: reason switch
+        var serverId = await SeedScheduleAsync(rebootRequired: reason == RebootSkipReason.PackageCheckMissing ? null : true);
+        if (reason != RebootSkipReason.Missed)
         {
-            RebootSkipReason.NotRequired => false,
-            RebootSkipReason.NeedUnknown => null,
-            _ => true
-        });
-        if (reason == RebootSkipReason.ServerBusy)
-        {
-            await SeedRunningTaskAsync(serverId, "Build - nightly");
+            if (reason == RebootSkipReason.ServerBusy)
+                await SeedRunningTaskAsync(serverId, "Build - nightly");
             _clock.SetUtcNow(new DateTimeOffset(2026, 11, 7, 1, 5, 30, TimeSpan.Zero));
             await _scheduler.RunOnceAsync(Ct);
         }
 
-        _clock.SetUtcNow(reason is RebootSkipReason.Missed or RebootSkipReason.ServerBusy
-            ? new DateTimeOffset(2026, 11, 7, 2, 6, 0, TimeSpan.Zero)
-            : new DateTimeOffset(2026, 11, 7, 1, 5, 30, TimeSpan.Zero));
+        _clock.SetUtcNow(new DateTimeOffset(2026, 11, 7, 5, 6, 0, TimeSpan.Zero));
         await _scheduler.RunOnceAsync(Ct);
 
         Assert.Equal(reason, (await ScheduleAsync(serverId)).SkipReason);
         var skip = Assert.Single(_logger.Entries, entry => entry.Message.Contains("skipped", StringComparison.Ordinal));
-        Assert.Equal(expected, skip.Level);
+        Assert.Equal(LogLevel.Warning, skip.Level);
         Assert.Contains(reasonName, skip.Message, StringComparison.Ordinal);
-        if (reason == RebootSkipReason.NotRequired)
-            Assert.DoesNotContain(_logger.Entries, entry => entry.Level >= LogLevel.Warning);
     }
 
     [Fact]
@@ -339,7 +325,7 @@ public sealed class ServerRebootSchedulerTests : IDisposable
         await SeedRunningTaskAsync(serverId, "Deploy - web");
         Assert.Equal(RebootOrderRefusal.ServerBusy, (await _service.ConfirmOrderAsync(serverId, taskId, Ct)).Refusal);
 
-        _clock.SetUtcNow(new DateTimeOffset(2026, 11, 7, 2, 6, 0, TimeSpan.Zero));
+        _clock.SetUtcNow(new DateTimeOffset(2026, 11, 7, 5, 6, 0, TimeSpan.Zero));
         Assert.Equal(RebootOrderRefusal.Expired, (await _service.ConfirmOrderAsync(serverId, taskId, Ct)).Refusal);
     }
 
@@ -374,8 +360,8 @@ public sealed class ServerRebootSchedulerTests : IDisposable
     {
         var server = new Server
         {
-            Name = "DESKTOP-G3DN2PK",
-            Hostname = "DESKTOP-G3DN2PK",
+            Name = "WORKSTATION-01",
+            Hostname = "WORKSTATION-01",
             OrganizationId = 1,
             Status = ServerStatus.Online,
             OsType = osType,

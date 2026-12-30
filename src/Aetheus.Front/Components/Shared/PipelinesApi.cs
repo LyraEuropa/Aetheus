@@ -84,6 +84,24 @@ public sealed class PipelinesApi(HttpClient http) : ApiClientBase(http)
             QueryHelpers.AddQueryString("api/pipelines", query), JsonOptions.Web) ?? new();
     }
 
+    /// <summary>The pipelines the project itself owns. <see cref="GetPipelinesAsync"/> filtered on a project also lists those
+    /// of its environments and servers: the server refuses them for a release of the project, a <c>pipeline:</c> reference
+    /// never resolves to them, and one may carry the name of a pipeline of the project. Every page is read, so theirs
+    /// never push one of the project's out.</summary>
+    public async Task<List<PipelineDto>> GetProjectOwnedPipelinesAsync(int projectId, string? search = null)
+    {
+        var owned = new List<PipelineDto>();
+        var page = 1;
+        PaginatedResult<PipelineDto> result;
+        do
+        {
+            result = await GetPipelinesAsync(page, PaginationDefaults.MaximumPageSize, search, projectId: projectId);
+            owned.AddRange(result.Items.Where(pipeline => pipeline.ProjectId == projectId));
+        }
+        while (page++ < result.TotalPages);
+        return owned;
+    }
+
 
     public async Task<PipelineDependencyGroupsDto> GetPipelineDependencyGroupsAsync(
         int? serverId = null, int? projectId = null, CancellationToken ct = default)

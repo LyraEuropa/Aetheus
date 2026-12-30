@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: EUPL-1.2
 using System.Reflection;
 using Bunit;
+using LyraEuropa.Blazor.Components;
 using Microsoft.Extensions.DependencyInjection;
-using OmniEurope.Blazor.Components;
 
 namespace Aetheus.Front.Tests.Shared;
 
@@ -230,7 +230,7 @@ public class ReleasesListTests : BunitContext
             > releaseGetsBeforeSync);
         cut.WaitForAssertion(() => Assert.Contains("1.2.0", cut.Markup, StringComparison.Ordinal));
         Assert.Contains(Services.Toasts(), message =>
-            message.Severity == OmniSeverity.Success
+            message.Severity == LyraSeverity.Success
             && message.Summary == "Synced"
             && message.Detail.Contains("ReleasesSynced", StringComparison.Ordinal));
     }
@@ -341,9 +341,9 @@ public class ReleasesListTests : BunitContext
             Filters =
             [
                 new GridFilterDescriptor(nameof(ReleaseDto.PublishedAt), "2026-09-01",
-                    OmniDataGridFilterOperator.GreaterThanOrEquals, OmniDataGridFilterOperator.LessThan, "2026-09-10"),
-                new GridFilterDescriptor(nameof(ReleaseDto.Status), $"Published{separator}Deployed", OmniDataGridFilterOperator.In),
-                new GridFilterDescriptor(nameof(ReleaseDto.SourcePipelineName), "build", OmniDataGridFilterOperator.In)
+                    LyraDataGridFilterOperator.GreaterThanOrEquals, LyraDataGridFilterOperator.LessThan, "2026-09-10"),
+                new GridFilterDescriptor(nameof(ReleaseDto.Status), $"Published{separator}Deployed", LyraDataGridFilterOperator.In),
+                new GridFilterDescriptor(nameof(ReleaseDto.SourcePipelineName), "build", LyraDataGridFilterOperator.In)
             ]
         }));
 

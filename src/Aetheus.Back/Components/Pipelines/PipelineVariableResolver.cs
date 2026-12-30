@@ -255,6 +255,7 @@ internal sealed class PipelineVariableResolver(
         stageVars["AGENT_OS"] = server.OsDescription ?? string.Empty;
         stageVars["AGENT_PLATFORM"] = OsTypeHelper.IsWindows(server.OsType, server.OsDescription) ? "Windows" : "Linux";
         stageVars["AGENT_ID"] = server.Id.ToString();
+        stageVars["AGENT_OPTIONAL_FUNCTIONS"] = PipelineOptionalFunctions.DeclaredBy(server.AgentCapabilitiesJson);
     }
 
     public async Task<Dictionary<string, string>> ResolveFullVariablesForRunAsync(

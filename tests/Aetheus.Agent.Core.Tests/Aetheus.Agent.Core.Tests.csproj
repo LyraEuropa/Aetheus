@@ -37,4 +37,14 @@
     <Compile Include="..\..\src\Aetheus.Agent.Windows\Executors\PowerShellSelection.cs" Link="AgentWindows\PowerShellSelection.cs" />
   </ItemGroup>
 
+  <PropertyGroup>
+    <!-- The namespace of the linked tests/Shared/RepositoryScan.cs. -->
+    <DefineConstants>$(DefineConstants);AETHEUS_AGENT_CORE_TESTS</DefineConstants>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Repository enumeration that fails on an empty scan, one file for the guards of several test projects. -->
+    <Compile Include="..\Shared\RepositoryScan.cs" Link="Shared\RepositoryScan.cs" />
+  </ItemGroup>
+
 </Project>

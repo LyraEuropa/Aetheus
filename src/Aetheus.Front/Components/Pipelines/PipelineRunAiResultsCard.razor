@@ -9,41 +9,41 @@
 {
     @* Recette R-25: the title sits in the card's own header band, the grid in its padded body; the old
        inline strong title ignored every block margin and touched the table. *@
-    <OmniCard>
+    <LyraCard>
         <HeaderContent>
-            <OmniHeading Level="OmniHeadingLevel.H5">
-                <OmniIcon Name="OmniIconName.Brain" Class="run-tile-icon" /> @L["AiRunResults"]
-            </OmniHeading>
+            <LyraHeading Level="LyraHeadingLevel.H5">
+                <LyraIcon Name="LyraIconName.Brain" Class="run-tile-icon" /> @L["AiRunResults"]
+            </LyraHeading>
         </HeaderContent>
         <ChildContent>
-        <OmniDataGrid Items="@Results" ExportTitle="@ExportContext.Title(L["AiRunResults"])" ExportFields="@ExportContext.Fields()" TItem="AiRunResultDto"
- Class="omni-u-w-100" ScrollMode="OmniDataGridScrollMode.Virtual" VirtualizationOverscanCount="3" MaxHeight="@AetheusGrid.ScrollMaxHeight">
+        <LyraDataGrid Items="@Results" ExportTitle="@ExportContext.Title(L["AiRunResults"])" ExportFields="@ExportContext.Fields()" TItem="AiRunResultDto"
+ Class="lyra-u-w-100" ScrollMode="LyraDataGridScrollMode.Virtual" VirtualizationOverscanCount="3" MaxHeight="@AetheusGrid.ScrollMaxHeight">
             <Columns>
-                <OmniDataGridColumn Class="omni-data-grid__cell--text" Frozen="true" TItem="AiRunResultDto" Property="ProfileName" Title="@L["AiRunnerProfile"]" Filterable="true" FilterType="OmniDataGridColumnFilterType.MultiSelect">
+                <LyraDataGridColumn Class="lyra-data-grid__cell--text" Frozen="true" TItem="AiRunResultDto" Property="ProfileName" Title="@L["AiRunnerProfile"]" Filterable="true" FilterType="LyraDataGridColumnFilterType.MultiSelect">
                     <Template Context="result">
                         @result.ProfileName
                         @if (result.SendsDataExternally)
                         {
-                            <OmniIcon Name="OmniIconName.CloudArrowUp" Class="omni-u-text-warning omni-u-ms-xs"
+                            <LyraIcon Name="LyraIconName.CloudArrowUp" Class="lyra-u-text-warning lyra-u-ms-xs"
                                         title="@L["ExternalData"]" />
                         }
                     </Template>
-                </OmniDataGridColumn>
-                <OmniDataGridColumn TItem="AiRunResultDto" Property="Verdict" Title="@L["Verdict"]" Width="6.875rem" Filterable="true" FilterType="OmniDataGridColumnFilterType.MultiSelect" FormatFilterValue="@VerdictText">
+                </LyraDataGridColumn>
+                <LyraDataGridColumn TItem="AiRunResultDto" Property="Verdict" Title="@L["Verdict"]" Width="6.875rem" Filterable="true" FilterType="LyraDataGridColumnFilterType.MultiSelect" FormatFilterValue="@VerdictText">
                     <Template Context="result">
-                        <OmniBadge Icon="@(BadgeIcon.ForState(result.Verdict == AiVerdict.Pass ? OmniTone.Success : result.Verdict == AiVerdict.Fail ? OmniTone.Danger : OmniTone.Accent))" Fill="OmniFill.Solid" Tone="@(result.Verdict == AiVerdict.Pass ? OmniTone.Success : result.Verdict == AiVerdict.Fail ? OmniTone.Danger : OmniTone.Accent)">@L.Localize(result.Verdict)</OmniBadge>
+                        <LyraBadge Icon="@(BadgeIcon.ForState(result.Verdict == AiVerdict.Pass ? LyraTone.Success : result.Verdict == AiVerdict.Fail ? LyraTone.Danger : LyraTone.Accent))" Fill="LyraFill.Solid" Tone="@(result.Verdict == AiVerdict.Pass ? LyraTone.Success : result.Verdict == AiVerdict.Fail ? LyraTone.Danger : LyraTone.Accent)">@L.Localize(result.Verdict)</LyraBadge>
                     </Template>
-                </OmniDataGridColumn>
-                <OmniDataGridColumn TItem="AiRunResultDto" Property="DurationMs" Title="@L["Duration"]" Width="6.875rem" Filterable="true" FilterType="OmniDataGridColumnFilterType.Number" FilterOperators="@GridFilterText.NumberOperators">
+                </LyraDataGridColumn>
+                <LyraDataGridColumn TItem="AiRunResultDto" Property="DurationMs" Title="@L["Duration"]" Width="6.875rem" Filterable="true" FilterType="LyraDataGridColumnFilterType.Number" FilterOperators="@GridFilterText.NumberOperators">
                 <Template Context="result">@DisplayFormatting.Duration(TimeSpan.FromMilliseconds(result.DurationMs))</Template>
-                </OmniDataGridColumn>
-                <OmniDataGridColumn TItem="AiRunResultDto" Title="@L["Actions"]" Width="4.375rem" Sortable="false">
+                </LyraDataGridColumn>
+                <LyraDataGridColumn TItem="AiRunResultDto" Title="@L["Actions"]" Width="4.375rem" Sortable="false">
                     <Template Context="result">
-                        <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@(() => OnView.InvokeAsync(result))" Label="@L["View"]" title="@L["View"]"><Icon><OmniIcon Name="OmniIconName.Eye" /></Icon></OmniButton>
+                        <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@(() => OnView.InvokeAsync(result))" Label="@L["View"]" title="@L["View"]"><Icon><LyraIcon Name="LyraIconName.Eye" /></Icon></LyraButton>
                     </Template>
-                </OmniDataGridColumn>
+                </LyraDataGridColumn>
             </Columns>
-        </OmniDataGrid>
+        </LyraDataGrid>
         </ChildContent>
-    </OmniCard>
+    </LyraCard>
 }

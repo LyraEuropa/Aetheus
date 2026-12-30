@@ -57,7 +57,7 @@ public sealed class AiTaskResultsTests : BunitContext
         Assert.Contains(cut.FindAll("[role=tab]"), tab => tab.TextContent.Contains("Diff", StringComparison.Ordinal));
     }
 
-    private ImmediateDialogService Dialog => (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+    private ImmediateDialogService Dialog => (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
 
     private int DefinitionReads => _handler.Requests.Count(request => request.Url.EndsWith("api/ai/tasks/7", StringComparison.Ordinal));
 

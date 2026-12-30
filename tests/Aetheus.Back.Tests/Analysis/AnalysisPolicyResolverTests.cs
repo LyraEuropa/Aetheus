@@ -14,7 +14,7 @@ public sealed class AnalysisPolicyResolverTests
         var organization = Policy(2, "quality.coverage.line", 80, organizationId: 10);
         var project = Policy(3, "quality.coverage.line", 85, organizationId: 10, projectId: 20);
 
-        var resolved = AnalysisPolicyResolver.Resolve(10, 20, [global, organization, project]);
+        var resolved = AnalysisPolicyResolver.Resolve(10, 20, [global, organization, project], QualitySettingsMerge.Merge([]));
         var coverage = Assert.Single(resolved, item => item.Policy.PolicyKey == "quality.coverage.line");
 
         Assert.Same(project, coverage.Policy);
@@ -32,7 +32,7 @@ public sealed class AnalysisPolicyResolverTests
         var project = Policy(3, "quality.coverage.line", 80, organizationId: 10, projectId: 20);
         project.Enabled = false;
 
-        var resolved = AnalysisPolicyResolver.Resolve(10, 20, [organization, project]);
+        var resolved = AnalysisPolicyResolver.Resolve(10, 20, [organization, project], QualitySettingsMerge.Merge([]));
         var coverage = Assert.Single(resolved, item => item.Policy.PolicyKey == "quality.coverage.line");
 
         Assert.Same(project, coverage.Policy);
@@ -46,7 +46,7 @@ public sealed class AnalysisPolicyResolverTests
     {
         var global = Policy(1, "custom.global", 1);
 
-        var resolved = AnalysisPolicyResolver.Resolve(10, null, [global]);
+        var resolved = AnalysisPolicyResolver.Resolve(10, null, [global], QualitySettingsMerge.Merge([]));
         var policy = Assert.Single(resolved, item => item.Policy.PolicyKey == "custom.global");
 
         Assert.Equal(AnalysisPolicyScope.Global, policy.Scope);
@@ -57,7 +57,7 @@ public sealed class AnalysisPolicyResolverTests
     [Fact]
     public void Resolve_ExposesVersionedSystemDefaults()
     {
-        var resolved = AnalysisPolicyResolver.Resolve(null, null, []);
+        var resolved = AnalysisPolicyResolver.Resolve(null, null, [], QualitySettingsMerge.Merge([]));
 
         Assert.NotEmpty(resolved);
         Assert.All(resolved, item =>
@@ -74,7 +74,7 @@ public sealed class AnalysisPolicyResolverTests
     {
         var global = Policy(1, "quality.coverage.line", 82);
 
-        var resolved = AnalysisPolicyResolver.Resolve(null, null, [global]);
+        var resolved = AnalysisPolicyResolver.Resolve(null, null, [global], QualitySettingsMerge.Merge([]));
         var coverage = Assert.Single(resolved, item => item.Policy.PolicyKey == "quality.coverage.line");
 
         Assert.Same(global, coverage.Policy);

@@ -27,40 +27,47 @@ internal static class ProjectProductionAddress
 
     public static async Task<PipelineRunDeployedAddressDto?> ReadAsync(AppDbContext db, int projectId, CancellationToken ct)
     {
-        var runs = await db.PipelineRuns.AsNoTracking()
+        // The filter on the resolved variables is the one of IX_PipelineRuns_PipelineId_StartedAt_PublicAddress: without that
+        // index every successful run of the project has its variables read to be tested.
+        var runIds = await db.PipelineRuns.AsNoTracking()
             .Where(run => run.Pipeline.ProjectId == projectId
                 && run.Status == PipelineStatus.Success
                 && run.ResolvedVariablesJson != null
                 && (run.ResolvedVariablesJson.Contains(BlueGreenOriginVariable) || run.ResolvedVariablesJson.Contains(PublicAppUrlVariable)))
-            .Include(run => run.StepRuns)
-            .OrderByDescending(run => run.StartedAt)
+            .OrderByDescending(run => run.StartedAt).ThenBy(run => run.Id)
             .Take(RunsInspected)
-            .AsSplitQuery()
+            .Select(run => run.Id)
             .ToListAsync(ct).ConfigureAwait(false);
-        if (runs.Count == 0) return null;
+        if (runIds.Count == 0) return null;
 
         var productionNames = await db.Environments.AsNoTracking()
             .Where(environment => environment.ProjectId == projectId && environment.Type == EnvironmentType.Production)
             .Select(environment => environment.Name)
             .ToListAsync(ct).ConfigureAwait(false);
         var accepted = new HashSet<string>([.. productionNames, .. ProductionEnvironmentNames], StringComparer.OrdinalIgnoreCase);
-        return Read(runs, accepted);
-    }
 
-    /// <summary>The address of the first run, newest first, that deployed to production; null when none did.</summary>
-    internal static PipelineRunDeployedAddressDto? Read(IEnumerable<PipelineRun> runsNewestFirst, IReadOnlySet<string> productionEnvironments)
-    {
-        foreach (var run in runsNewestFirst)
+        // One run at a time: a run carries its whole YAML snapshot, and the newest one nearly always answers.
+        foreach (var runId in runIds)
         {
-            var variables = PipelineRunHelpers.DeserializeResolvedVariables(run.ResolvedVariablesJson);
-            if (variables.TryGetValue(PipelineDeploymentTargetGuard.TargetVariable, out var target)
-                && string.Equals(target.Trim(), PipelineDeploymentTargetGuard.Local, StringComparison.OrdinalIgnoreCase))
-                continue;
-            var address = PipelineRunDeployedAddress.Read(
-                run, PipelineAdvisorySteps.ParseSnapshot(run.YamlSnapshot), variables,
-                environment => string.IsNullOrWhiteSpace(environment) || productionEnvironments.Contains(environment.Trim()));
-            if (address is not null) return address;
+            var run = await db.PipelineRuns.AsNoTracking()
+                .Where(candidate => candidate.Id == runId)
+                .Include(candidate => candidate.StepRuns)
+                .AsSplitQuery()
+                .FirstOrDefaultAsync(ct).ConfigureAwait(false);
+            if (run is not null && Read(run, accepted) is { } address) return address;
         }
         return null;
+    }
+
+    /// <summary>The address this run deployed to production; null when it deployed none.</summary>
+    private static PipelineRunDeployedAddressDto? Read(PipelineRun run, IReadOnlySet<string> productionEnvironments)
+    {
+        var variables = PipelineRunHelpers.DeserializeResolvedVariables(run.ResolvedVariablesJson);
+        if (variables.TryGetValue(PipelineDeploymentTargetGuard.TargetVariable, out var target)
+            && string.Equals(target.Trim(), PipelineDeploymentTargetGuard.Local, StringComparison.OrdinalIgnoreCase))
+            return null;
+        return PipelineRunDeployedAddress.Read(
+            run, PipelineAdvisorySteps.ParseSnapshot(run.YamlSnapshot), variables,
+            environment => string.IsNullOrWhiteSpace(environment) || productionEnvironments.Contains(environment.Trim()));
     }
 }

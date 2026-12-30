@@ -30,13 +30,13 @@ public sealed class ServerInteractiveControlsTests : E2ETestBase
     public async Task DockerImageEditor_UsesMonacoInsideTheScopedFrame()
     {
         await NavigateToAsync($"servers/{_serverId}/docker?tab=images");
-        var codeEditor = Page.Locator(".omni-code-editor--ready").First;
+        var codeEditor = Page.Locator(".lyra-code-editor--ready").First;
         await Expect(codeEditor).ToBeVisibleAsync(new() { Timeout = 10000 });
-        var frame = codeEditor.Locator("iframe.omni-code-editor-frame");
+        var frame = codeEditor.Locator("iframe.lyra-code-editor-frame");
         await Expect(frame).ToBeVisibleAsync(new() { Timeout = 10000 });
-        await Expect(Page.FrameLocator("iframe.omni-code-editor-frame").Locator(".monaco-editor").First)
+        await Expect(Page.FrameLocator("iframe.lyra-code-editor-frame").Locator(".monaco-editor").First)
             .ToBeVisibleAsync(new() { Timeout = 10000 });
-        var policyResponse = await Page.APIRequest.GetAsync($"{FrontendUrl}/omni-monaco-frame.html");
+        var policyResponse = await Page.APIRequest.GetAsync($"{FrontendUrl}/lyra-monaco-frame.html");
         Assert.That(policyResponse.Headers["content-security-policy"], Does.Contain("style-src-attr 'unsafe-inline'"));
         Assert.That(policyResponse.Headers["x-frame-options"], Is.EqualTo("SAMEORIGIN"));
     }
@@ -69,7 +69,7 @@ public sealed class ServerInteractiveControlsTests : E2ETestBase
             await Expect(pruneChecks.Nth(index)).Not.ToBeCheckedAsync();
         await Expect(pruneDialog.GetByRole(AriaRole.Button, new() { NameRegex = new Regex("Prune$") }))
             .ToBeDisabledAsync();
-        await pruneDialog.Locator(".omni-dialog__close").ClickAsync();
+        await pruneDialog.Locator(".lyra-dialog__close").ClickAsync();
         await Expect(pruneDialog).ToHaveCountAsync(0, new() { Timeout = 5000 });
 
         await Page.GetByRole(AriaRole.Tab)
@@ -97,7 +97,7 @@ public sealed class ServerInteractiveControlsTests : E2ETestBase
         await NavigateToAsync($"servers/{_serverId}/services");
         // Recette R3-41: an installed service row shows one action (Start or Stop); its logs sit in the
         // row's "More actions" menu, named after the service.
-        var rowMenu = Page.Locator("button.omni-overflow-menu__trigger[title^='More actions: ']").First;
+        var rowMenu = Page.Locator("button.lyra-overflow-menu__trigger[title^='More actions: ']").First;
         await Expect(rowMenu).ToBeVisibleAsync(new() { Timeout = 10000 });
         var taskIds = new List<int>();
         try

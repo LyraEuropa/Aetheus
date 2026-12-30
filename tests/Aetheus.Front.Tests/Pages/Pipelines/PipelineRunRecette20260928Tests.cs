@@ -106,7 +106,7 @@ public sealed class PipelineRunRecette20260928Tests : BunitContext
         var cut = RenderRun(2466, "artifacts");
 
         var grid = cut.WaitForElement(".run-artifacts-grid");
-        Assert.Null(grid.Closest(".omni-card"));
+        Assert.Null(grid.Closest(".lyra-card"));
         Assert.DoesNotContain("Artifacts (1)", cut.Markup, StringComparison.Ordinal);
     }
 
@@ -128,7 +128,7 @@ public sealed class PipelineRunRecette20260928Tests : BunitContext
 
         // Least covered first: Aetheus.Back (40 / 50, read from the paths) before Aetheus.Shared
         // (42 / 50, its package); opened, it lists its own two files, the least covered first.
-        cut.FindAll(".coverage-project-tree .omni-tree__toggle")[0].Click();
+        cut.FindAll(".coverage-project-tree .lyra-tree__toggle")[0].Click();
 
         var files = cut.FindAll(".coverage-project-tree [title]").Select(item => item.GetAttribute("title")).ToList();
         Assert.Equal(["src/Aetheus.Back/Components/A.cs", "src/Aetheus.Back/Components/B.cs"], files);

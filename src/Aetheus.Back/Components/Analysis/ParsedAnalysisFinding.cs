@@ -25,6 +25,11 @@ public sealed record ParsedAnalysisFinding
     /// any other finding.</summary>
     public string LegacyFingerprint { get; init; } = string.Empty;
 
+    /// <summary>The fingerprints a metric-rule finding had before its module's path was read with '/', one per stored
+    /// form of that path (<see cref="AnalysisThresholdFindings"/>): the first one stored is adopted, keeping its
+    /// decisions; another one left open is the same finding and is closed. Empty for any other finding.</summary>
+    public IReadOnlyList<string> FormerFingerprints { get; init; } = [];
+
     /// <summary>The fingerprints the same vulnerability would carry under its other identifiers (the GHSA of a CVE),
     /// to find a finding another scanner stored under an alias. Empty when the scanner gave no alias.</summary>
     public IReadOnlyList<string> AlternateFingerprints { get; init; } = [];

@@ -41,7 +41,7 @@ public sealed class TokenHashKeysTests : IDisposable
         _auth = new AuthService(
             new AuthRepository(_db, _clock), new ConfigurationBuilder().Build(), Substitute.For<IAuditService>(),
             new JwtOptions { SigningKey = SigningKey }, Keys,
-            Substitute.For<IMemoryCache>(), Substitute.For<IOrganizationService>(), Substitute.For<ITotpService>(), _clock,
+            Substitute.For<IMemoryCache>(), Substitute.For<ITotpService>(), _clock,
             Substitute.For<IHttpContextAccessor>(), Substitute.For<Aetheus.Back.Services.IAdminChangeNotifier>(),
             Substitute.For<Aetheus.Back.Services.DomainEvents.IDomainEventDispatcher>(), Substitute.For<ILogger<AuthService>>());
     }

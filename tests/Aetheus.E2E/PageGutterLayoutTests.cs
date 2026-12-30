@@ -20,12 +20,12 @@ public sealed class PageGutterLayoutTests : E2ETestBase
     {
         await Page.SetViewportSizeAsync(1280, 900);
         await NavigateToAsync("");
-        await Expect(Page.Locator(".omni-header .omni-app-menu__trigger")).ToBeVisibleAsync(new() { Timeout = 15000 });
+        await Expect(Page.Locator(".lyra-header .lyra-app-menu__trigger")).ToBeVisibleAsync(new() { Timeout = 15000 });
 
         var edges = await Page.EvaluateAsync<double[]>("""
             () => {
                 const content = document.querySelector('.app-body-wrapper').getBoundingClientRect();
-                const menu = document.querySelector('.omni-header .omni-app-menu__trigger').getBoundingClientRect();
+                const menu = document.querySelector('.lyra-header .lyra-app-menu__trigger').getBoundingClientRect();
                 const main = document.getElementById('main-content');
                 return [content.right, menu.right, main.offsetWidth - main.clientWidth];
             }

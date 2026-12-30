@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: EUPL-1.2
 using Aetheus.Front.Components.Projects.ProjectDetailSections;
 using Bunit;
-using OmniEurope.Blazor.Components;
+using LyraEuropa.Blazor.Components;
 
 namespace Aetheus.Front.Tests.Pages;
 
@@ -85,7 +85,7 @@ public class ProjectEditSectionTests : BunitContext
 
         // The submit button carries the localized "Save" text and the save icon.
         Assert.Contains(cut.FindAll("button"), b => b.TextContent.Contains("Save"));
-        Assert.Contains(cut.FindComponents<OmniIcon>(), icon => icon.Instance.Name == OmniIconName.Save);
+        Assert.Contains(cut.FindComponents<LyraIcon>(), icon => icon.Instance.Name == LyraIconName.Save);
     }
 
     [Fact]
@@ -102,7 +102,7 @@ public class ProjectEditSectionTests : BunitContext
             .Add(x => x.Project, project));
 
         // Deleting the project moved to the danger zone of the settings page (ProjectSettingsDangerZoneTests).
-        Assert.DoesNotContain(cut.FindAll("button.omni-button"), b => b.TextContent.Contains("Delete"));
+        Assert.DoesNotContain(cut.FindAll("button.lyra-button"), b => b.TextContent.Contains("Delete"));
     }
 
     [Fact]
@@ -149,7 +149,7 @@ public class ProjectEditSectionTests : BunitContext
 
         cut.WaitForAssertion(() =>
         {
-            var branchDropdown = Assert.Single(cut.FindComponents<OmniDropDown<string>>());
+            var branchDropdown = Assert.Single(cut.FindComponents<LyraDropDown<string>>());
             Assert.Equal(
                 ["main", "develop", "release/next"],
                 branchDropdown.Instance.Options.Select(option => option.Value));
@@ -207,7 +207,7 @@ public class ProjectEditSectionTests : BunitContext
 
         cut.WaitForAssertion(() =>
         {
-            Assert.Empty(cut.FindComponents<OmniDropDown<string>>());
+            Assert.Empty(cut.FindComponents<LyraDropDown<string>>());
             Assert.Contains("release/custom", cut.Markup);
         });
         Assert.DoesNotContain(
@@ -264,7 +264,7 @@ public class ProjectEditSectionTests : BunitContext
         {
             Assert.Contains("ProjectGitDefaultBranchMismatch", cut.Markup, StringComparison.Ordinal);
             Assert.Contains("develop", cut.Markup, StringComparison.Ordinal);
-            var branchDropdown = Assert.Single(cut.FindComponents<OmniDropDown<string>>());
+            var branchDropdown = Assert.Single(cut.FindComponents<LyraDropDown<string>>());
             Assert.Contains("main", branchDropdown.Instance.Options.Select(option => option.Value));
         });
     }

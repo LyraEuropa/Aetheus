@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: EUPL-1.2
 using System.Text.Json;
+using LyraEuropa.Blazor.Components;
 using Microsoft.AspNetCore.Components.Web;
-using OmniEurope.Blazor.Components;
 
 namespace Aetheus.Front.Components.Servers.ServerDetailSections;
 
@@ -20,7 +20,7 @@ public partial class DockerContainersTab : IDisposable
     [Inject] private BusyVeil Veil { get; set; } = default!;
     [Inject] private ApiClient Api { get; set; } = default!;
     [Inject] private NotifyHelper Toast { get; set; } = default!;
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private IJSRuntime JS { get; set; } = default!;
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
     [Inject] private PermissionService Permissions { get; set; } = default!;
@@ -40,7 +40,7 @@ public partial class DockerContainersTab : IDisposable
     [Parameter] public bool CanAdmin { get; set; }
 
     /// <summary>R-11: a container's environment often carries its secrets; reading it is a permission of
-    /// its own (an Organization Admin's by default).</summary>
+    /// its own (an Organization Admin's by default). A1206-2: inspecting it prints the same environment.</summary>
     private bool CanViewEnv => Permissions.Can(PermissionKeys.ServerDockerContainerEnvView, ServerId);
 
     private ServerTaskFollower? _follower;
@@ -56,7 +56,7 @@ public partial class DockerContainersTab : IDisposable
     private string _containerSearch = string.Empty;
 
     // Each heartbeat brings a new container list; containers that were not there read bold.
-    private OmniDataGrid<DockerContainerDto>? _grid;
+    private LyraDataGrid<DockerContainerDto>? _grid;
     private readonly LiveGridRows _liveRows = new();
 
     protected override void OnInitialized() => Tracker.OnChanged += OnTrackerChanged;
@@ -137,7 +137,7 @@ public partial class DockerContainersTab : IDisposable
     private string _browsePath = "/";
     private string? _browseContent;
 
-    private IReadOnlyList<OmniDataGridGroup> _containerGroups =
+    private IReadOnlyList<LyraDataGridGroup> _containerGroups =
     [
         new(nameof(DockerContainerDto.Project), false)
     ];
@@ -146,11 +146,11 @@ public partial class DockerContainersTab : IDisposable
     private bool _allContainerGroupsExpanded = true;
     private string? _bulkProject;
 
-    private IReadOnlyList<OmniOption<string>> BulkProjectOptions => FilteredContainers
+    private IReadOnlyList<LyraOption<string>> BulkProjectOptions => FilteredContainers
         .Select(container => container.Project ?? string.Empty)
         .Distinct(StringComparer.Ordinal)
         .OrderBy(project => project, StringComparer.Ordinal)
-        .Select(project => new OmniOption<string>(project,
+        .Select(project => new LyraOption<string>(project,
             string.IsNullOrEmpty(project) ? L["NoProject"].Value : project))
         .ToList();
 
@@ -300,7 +300,7 @@ public partial class DockerContainersTab : IDisposable
         var result = await Dialog.OpenAsync<DockerProjectDialog>(
             $"{L["ZoomProject"]}: {(string.IsNullOrEmpty(project) ? L["NoProject"] : project)}",
             new Dictionary<string, object?> { { "Server", Server }, { "Project", project } },
-            new OmniDialogOptions { Width = "90vw", Height = "85vh", Resizable = true, Draggable = true, AutoFocusFirstElement = false });
+            new LyraDialogOptions { Width = "90vw", Height = "85vh", Resizable = true, Draggable = true, AutoFocusFirstElement = false });
 
         if (result is DockerContainerAction action)
             await ProjectBulkActionAsync(project, action);
@@ -312,7 +312,7 @@ public partial class DockerContainersTab : IDisposable
         var confirmed = await Dialog.Confirm(
             string.Format(L["RemoveContainerConfirm"].Value, name),
             L["RemoveContainer"].Value,
-            new OmniConfirmOptions { Destructive = true, OkButtonText = L["Delete"].Value, CancelButtonText = L["GoBack"].Value });
+            new LyraConfirmOptions { Destructive = true, OkButtonText = L["Delete"].Value, CancelButtonText = L["GoBack"].Value });
         if (confirmed == true)
             await Veil.RunAsync(() => DockerActionAsync(containerId, DockerContainerAction.Remove));
     }
@@ -347,7 +347,7 @@ public partial class DockerContainersTab : IDisposable
                 { "CpuLimit", 0d },
                 { "MemoryLimitMb", (int)(container?.MemoryLimitMb ?? 0) }
             },
-            new OmniDialogOptions { Width = "32rem", AutoFocusFirstElement = false });
+            new LyraDialogOptions { Width = "32rem", AutoFocusFirstElement = false });
         if (result is not DockerResourceLimitsDialogResult limits) return;
 
         var request = new DockerResourceLimitsRequest
@@ -369,7 +369,7 @@ public partial class DockerContainersTab : IDisposable
         }
     }
 
-    private void OnContainerRowRender(OmniDataGridRowRenderArgs<DockerContainerDto> args)
+    private void OnContainerRowRender(LyraDataGridRowRenderArgs<DockerContainerDto> args)
     {
         var stateClass = args.Item.State switch
         {
@@ -393,13 +393,13 @@ public partial class DockerContainersTab : IDisposable
     }
 
     // Internal visibility allows direct tests of these pure functions through InternalsVisibleTo.
-    internal static OmniTone GetContainerBadge(string state) => state switch
+    internal static LyraTone GetContainerBadge(string state) => state switch
     {
-        "running" => OmniTone.Success,
-        "exited" => OmniTone.Danger,
-        "paused" => OmniTone.Warning,
-        "restarting" => OmniTone.Accent,
-        _ => OmniTone.Neutral
+        "running" => LyraTone.Success,
+        "exited" => LyraTone.Danger,
+        "paused" => LyraTone.Warning,
+        "restarting" => LyraTone.Accent,
+        _ => LyraTone.Neutral
     };
 
     internal static string GetMemoryBarClass(DockerContainerDto c)
@@ -414,9 +414,9 @@ public partial class DockerContainersTab : IDisposable
         };
     }
 
-    // Recette R3-35: clicking a container inspects it, when its Inspect button would be enabled (agent online).
-    private Task InspectFromRowAsync(DockerContainerDto container) =>
-        AgentOffline ? Task.CompletedTask : RequestInspectAsync(container.ContainerId);
+    // Recette R3-35: clicking a container inspects it, when its Inspect button would be offered (R-11 permission, agent online).
+    internal Task InspectFromRowAsync(DockerContainerDto container) =>
+        AgentOffline || !CanViewEnv ? Task.CompletedTask : RequestInspectAsync(container.ContainerId);
 
     private async Task RequestInspectAsync(string containerId)
     {

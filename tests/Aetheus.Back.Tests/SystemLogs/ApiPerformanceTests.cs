@@ -3,9 +3,9 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using Aetheus.Back.Components.SystemLogs;
+using LyraEuropa.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
-using OmniEurope.Diagnostics;
 
 namespace Aetheus.Back.Tests.SystemLogs;
 

@@ -4,7 +4,7 @@ namespace Aetheus.Front.Components.Shared;
 
 /// <summary>
 /// R-1, R-36: the veil of the content area, loading level 2 (level 1 is the boot splash, level 3 a <see cref="ZoneVeil"/>
-/// over one component; see docs/architecture/omnieurope-ui-customizations.md, "Niveaux de chargement"). <c>MainLayout</c> draws OE's <c>OmniPageVeil</c> (a constant colour, the
+/// over one component; see docs/architecture/lyraeuropa-ui-customizations.md, "Niveaux de chargement"). <c>MainLayout</c> draws LE's <c>LyraPageVeil</c> (a constant colour, the
 /// site's animated logo at its centre) over the page content while <see cref="IsBusy"/>: while an action runs
 /// through <see cref="RunAsync(Func{Task})"/>, or while a zone waits and holds it through <see cref="Hold"/>
 /// (<see cref="VeilHold"/>). The content stays mounted under the veil, the user cannot act on it and waits for the end.

@@ -132,9 +132,32 @@ public sealed class MachineRebootHeartbeatTests
     {
         var heartbeat = new ServerHeartbeatDto { MachineReboots = Reading(Daily()) };
 
-        Assert.True(MachineRebootRecorder.Record(_server, heartbeat));
-        Assert.False(MachineRebootRecorder.Record(_server, heartbeat));
-        Assert.True(MachineRebootRecorder.Record(_server, new ServerHeartbeatDto { MachineReboots = Reading(Daily("30 3 * * *")) }));
+        Assert.True(MachineRebootRecorder.Record(_server, heartbeat, Received));
+        Assert.False(MachineRebootRecorder.Record(_server, heartbeat, Received.AddMinutes(1)));
+        Assert.True(MachineRebootRecorder.Record(_server, new ServerHeartbeatDto { MachineReboots = Reading(Daily("30 3 * * *")) }, Received));
+    }
+
+    private static readonly DateTime Received = new(2026, 12, 22, 1, 0, 0, DateTimeKind.Utc);
+
+    /// <summary>The backend says when a reading reached it, on its own clock: once for a reading that is sent again, whatever the
+    /// agent's clock or the agent itself says.</summary>
+    [Theory]
+    [InlineData(-30)]
+    [InlineData(30)]
+    public void AReading_IsStampedWithTheMomentTheBackendFirstReceivedIt(int agentAheadMinutes)
+    {
+        ServerHeartbeatDto Beat(DateTime collected) => new()
+        {
+            MachineReboots = Reading(Daily()) with { CollectedAtUtc = collected, ReceivedAtUtc = collected.AddDays(1) }
+        };
+        var collected = Received.AddMinutes(agentAheadMinutes);
+
+        Assert.True(MachineRebootRecorder.Record(_server, Beat(collected), Received));
+        Assert.False(MachineRebootRecorder.Record(_server, Beat(collected), Received.AddMinutes(1)));
+        Assert.Equal(Received, MachineRebootRecorder.Read(_server.MachineRebootJson)!.ReceivedAtUtc);
+
+        Assert.True(MachineRebootRecorder.Record(_server, Beat(collected.AddMinutes(3)), Received.AddMinutes(3)));
+        Assert.Equal(Received.AddMinutes(3), MachineRebootRecorder.Read(_server.MachineRebootJson)!.ReceivedAtUtc);
     }
 
     [Theory]

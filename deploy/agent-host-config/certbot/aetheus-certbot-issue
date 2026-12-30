@@ -8,7 +8,7 @@ set -eu
 # certificate could be issued - docs.aetheus.sonytumen.com could never get one. Moving the web root
 # to the tree Apache is meant to read fixes that without loosening the agent directory, and the
 # challenge files are public, single-use and short-lived by design.
-ACME_WEBROOT=#{ACME_WEBROOT}#
+ACME_WEBROOT=#{ACME_WEBROOT_QUOTED}#
 ACME_CONF=/etc/apache2/conf-available/aetheus-acme-webroot.conf
 LIVE_DIR=/etc/letsencrypt/live
 SITES_AVAIL=/etc/apache2/sites-available

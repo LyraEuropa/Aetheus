@@ -3,7 +3,7 @@
 
 @if (Commits.Count == 0)
 {
-    <OmniText Tone="OmniTextTone.Muted">@L["GitGraphEmptyTitle"]</OmniText>
+    <LyraText Tone="LyraTextTone.Muted">@L["GitGraphEmptyTitle"]</LyraText>
 }
 else
 {
@@ -18,7 +18,7 @@ else
             @foreach (var n in _nodes)
             {
                 <circle cx="@N(n.X)" cy="@N(n.Y)" r="@NodeRadius" fill="@LaneColor(n.Col)"
-                        stroke="var(--omni-u-bg-muted)" stroke-width="1.5" />
+                        stroke="var(--lyra-color-surface-muted)" stroke-width="1.5" />
             }
         </svg>
         <div class="git-svg-rows">
@@ -30,10 +30,10 @@ else
                     @foreach (var r in n.Commit.RefNames)
                     {
                         var isTag = r.StartsWith("tag: ", StringComparison.Ordinal);
-                        <OmniBadge Icon="@(BadgeIcon.Of(isTag ? OmniIconName.Tag : OmniIconName.GitFork))" Fill="OmniFill.Solid" Tone="@(isTag ? OmniTone.Warning : OmniTone.Accent)"
+                        <LyraBadge Icon="@(BadgeIcon.Of(isTag ? LyraIconName.Tag : LyraIconName.GitFork))" Fill="LyraFill.Solid" Tone="@(isTag ? LyraTone.Warning : LyraTone.Accent)"
                                    Class="git-graph-ref-badge">
                             @(isTag ? r["tag: ".Length..] : r)
-                        </OmniBadge>
+                        </LyraBadge>
                     }
                     <span class="git-graph-subject" title="@CommitTitle(n.Commit.Message)">@CommitTitle(n.Commit.Message)</span>
                     <span class="git-graph-meta">@n.Commit.AuthorName · @RelativeTime.FormatAgo(L, n.Commit.AuthorDate, Clock)</span>

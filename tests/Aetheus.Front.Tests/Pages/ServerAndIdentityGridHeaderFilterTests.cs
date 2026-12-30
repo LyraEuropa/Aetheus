@@ -166,7 +166,7 @@ public sealed class ServerAndIdentityGridHeaderFilterTests : BunitContext
             {
                 Skip = 0,
                 Top = 25,
-                Filters = [new GridFilterDescriptor("IsActive", bool.FalseString, OmniDataGridFilterOperator.Equals)]
+                Filters = [new GridFilterDescriptor("IsActive", bool.FalseString, LyraDataGridFilterOperator.Equals)]
             }
         ])!);
 

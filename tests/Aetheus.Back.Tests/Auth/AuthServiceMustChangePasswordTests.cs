@@ -33,9 +33,6 @@ public class AuthServiceMustChangePasswordTests
             })
             .Build();
 
-        var orgRepo = Substitute.For<IOrganizationService>();
-        orgRepo.GetDefaultOrganizationIdAsync(Arg.Any<CancellationToken>()).Returns(1);
-
         // DB users exist so the config-fallback admin path is skipped.
         _repo.AnyUsersExistAsync(Arg.Any<CancellationToken>()).Returns(true);
 
@@ -45,7 +42,6 @@ public class AuthServiceMustChangePasswordTests
             Substitute.For<IAuditService>(),
             new JwtOptions { SigningKey = "aetheus-dev-key-minimum-32-bytes!!" }, new TokenHashKeys(new JwtOptions { SigningKey = "aetheus-dev-key-minimum-32-bytes!!" }),
             Substitute.For<IMemoryCache>(),
-            orgRepo,
             Substitute.For<ITotpService>(),
             TimeProvider.System,
             Substitute.For<IHttpContextAccessor>(),

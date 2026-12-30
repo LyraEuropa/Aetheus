@@ -10,6 +10,11 @@ public interface IRoleService
     /// those named in <paramref name="siteRoleNames"/> when given), holders counted in those organizations.</summary>
     Task<PaginatedResult<RoleDto>> GetRolesAsync(
         PaginationRequest request, IReadOnlyList<int> organizationIds, IReadOnlyList<string>? siteRoleNames, CancellationToken ct = default);
+
+    /// <summary>The roles named by <paramref name="roleIds"/>, among those of <paramref name="organizationId"/> and of every
+    /// organization, holders counted in that organization.</summary>
+    Task<PaginatedResult<RoleDto>> GetGivableRolesAsync(
+        PaginationRequest request, int organizationId, IReadOnlyList<int> roleIds, CancellationToken ct = default);
     Task<RoleDto?> GetRoleAsync(int id, CancellationToken ct = default);
 
     /// <summary>The role, holders counted in <paramref name="organizationIds"/> only when given.</summary>
@@ -29,7 +34,7 @@ public interface IRoleService
     Task<bool> DeleteRoleAsync(int id, CancellationToken ct = default);
     Task<List<ResourcePermissionDto>> GetPermissionsForRoleAsync(int roleId, CancellationToken ct = default);
     Task SetPermissionsForRoleAsync(int roleId, SetResourcePermissionsRequest request, CancellationToken ct = default);
-    Task<RoleDto?> CloneRoleAsync(int id, CancellationToken ct = default);
+    Task<RoleDto?> CloneRoleAsync(int id, CancellationToken ct = default, int? chosenOrganizationId = null);
 
     /// <summary>R-11: the role-wide named permissions of the role (404 when it does not exist).</summary>
     Task<List<string>> GetPermissionKeysForRoleAsync(int roleId, CancellationToken ct = default);

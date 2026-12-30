@@ -170,25 +170,25 @@ public partial class TaskListView : IAsyncDisposable
                 ? ServerName
                 : $"#{task.ServerId}";
 
-    internal static OmniTone GetTaskBadge(TaskExecutionStatus status) => status switch
+    internal static LyraTone GetTaskBadge(TaskExecutionStatus status) => status switch
     {
-        TaskExecutionStatus.Success => OmniTone.Success,
-        TaskExecutionStatus.Failed or TaskExecutionStatus.Timeout => OmniTone.Danger,
-        TaskExecutionStatus.Running => OmniTone.Accent,
-        TaskExecutionStatus.Cancelled => OmniTone.Warning,
-        _ => OmniTone.Neutral
+        TaskExecutionStatus.Success => LyraTone.Success,
+        TaskExecutionStatus.Failed or TaskExecutionStatus.Timeout => LyraTone.Danger,
+        TaskExecutionStatus.Running => LyraTone.Accent,
+        TaskExecutionStatus.Cancelled => LyraTone.Warning,
+        _ => LyraTone.Neutral
     };
 
-    internal static OmniTone GetFailureBadge(string failureCode) =>
-        failureCode == TaskFailureCodes.ToolError ? OmniTone.Warning : OmniTone.Danger;
+    internal static LyraTone GetFailureBadge(string failureCode) =>
+        failureCode == TaskFailureCodes.ToolError ? LyraTone.Warning : LyraTone.Danger;
 
-    internal static OmniIconName GetFailureIcon(string failureCode) => failureCode switch
+    internal static LyraIconName GetFailureIcon(string failureCode) => failureCode switch
     {
-        TaskFailureCodes.InfrastructureMismatch => OmniIconName.Wrench,
-        TaskFailureCodes.AgentIncompatible => OmniIconName.Download,
-        TaskFailureCodes.TestsFailed => OmniIconName.Flask,
-        TaskFailureCodes.BuildFailed => OmniIconName.Wrench,
-        _ => OmniIconName.Warning
+        TaskFailureCodes.InfrastructureMismatch => LyraIconName.Wrench,
+        TaskFailureCodes.AgentIncompatible => LyraIconName.Download,
+        TaskFailureCodes.TestsFailed => LyraIconName.Flask,
+        TaskFailureCodes.BuildFailed => LyraIconName.Wrench,
+        _ => LyraIconName.Warning
     };
 
     public async ValueTask DisposeAsync()

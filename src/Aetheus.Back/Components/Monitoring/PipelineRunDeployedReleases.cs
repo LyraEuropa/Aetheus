@@ -98,7 +98,7 @@ public static class PipelineRunDeployedReleases
         var releases = await db.Releases.AsNoTracking()
             .Where(release => projectIds.Contains(release.ProjectId) && versions.Contains(release.Version))
             .OrderByDescending(release => release.DetectedAt)
-            .Select(release => new { release.Id, release.ProjectId, release.Version, release.Status, release.CommitHash })
+            .Select(release => new { release.Id, release.ProjectId, release.Version, release.Status, release.CommitHash, release.Deployable, release.AssuranceGrade })
             .ToListAsync(ct).ConfigureAwait(false);
         // Newest first, like the advance-branch step: the first release of a (project, version) pair wins.
         var byKey = releases
@@ -113,7 +113,11 @@ public static class PipelineRunDeployedReleases
             result[run.Id] = Describe(
                 release.Id, release.Version, release.Status, release.CommitHash,
                 run.BranchName, run.CommitHash, includeAlreadyDeployed,
-                PipelineRunRepositoryLinks.Find(repositoryIds, run.RepositoryUrl));
+                PipelineRunRepositoryLinks.Find(repositoryIds, run.RepositoryUrl)) with
+            {
+                Deployable = release.Deployable,
+                AssuranceGrade = release.AssuranceGrade
+            };
         }
         return result;
     }

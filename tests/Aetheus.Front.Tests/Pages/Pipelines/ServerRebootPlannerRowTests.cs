@@ -80,7 +80,7 @@ public sealed class ServerRebootPlannerRowTests : BunitContext
         var cut = RenderInfo(Reboot(Schedule()));
 
         Assert.Equal("Every day at 02:05 (Europe/Paris)", Q(cut, "[data-testid='schedule-info-reboot-when']").TextContent.Trim());
-        Assert.Equal("Planned: next reboot on 08/11/2026 01:05 UTC", Q(cut, "[data-testid='schedule-info-reboot-outcome']").TextContent.Trim());
+        Assert.Equal("Planned: next reboot on 08/11/2026 02:05 (Europe/Paris)", Q(cut, "[data-testid='schedule-info-reboot-outcome']").TextContent.Trim());
         Assert.NotNull(Q(cut, "[data-testid='schedule-info-read-only']"));
     }
 
@@ -94,7 +94,7 @@ public sealed class ServerRebootPlannerRowTests : BunitContext
             OutcomeDetail = "Deploy - web"
         }));
 
-        Assert.Equal("Postponed since 07/11/2026 01:05 UTC: Deploy - web is running",
+        Assert.Equal("Postponed since 07/11/2026 02:05 (Europe/Paris), waiting for: Deploy - web",
             Q(cut, "[data-testid='schedule-info-reboot-outcome']").TextContent.Trim());
     }
 
@@ -109,7 +109,7 @@ public sealed class ServerRebootPlannerRowTests : BunitContext
             OutcomeDetail = "Build - nightly"
         }));
 
-        Assert.Equal("Skipped on 07/11/2026 02:06 UTC: Build - nightly was still running after 60 minutes of waiting",
+        Assert.Equal("Skipped on 07/11/2026 03:06 (Europe/Paris): after 4 hours of waiting, this was still running: Build - nightly",
             Q(cut, "[data-testid='schedule-info-reboot-outcome']").TextContent.Trim());
     }
 
@@ -118,12 +118,10 @@ public sealed class ServerRebootPlannerRowTests : BunitContext
     {
         var done = RenderInfo(Reboot(Schedule() with
         {
-            LastOutcome = RebootScheduleOutcome.Ordered,
-            LastOutcomeAtUtc = new DateTime(2026, 11, 7, 1, 5, 0, DateTimeKind.Utc),
-            LastTaskStatus = TaskExecutionStatus.Success,
-            LastTaskCompletedAtUtc = new DateTime(2026, 11, 7, 1, 6, 0, DateTimeKind.Utc)
+            LastOutcome = RebootScheduleOutcome.Rebooted,
+            LastOutcomeAtUtc = new DateTime(2026, 11, 7, 1, 6, 0, DateTimeKind.Utc)
         }));
-        Assert.Equal("Done on 07/11/2026 01:06 UTC", Q(done, "[data-testid='schedule-info-reboot-outcome']").TextContent.Trim());
+        Assert.Equal("Done on 07/11/2026 02:06 (Europe/Paris)", Q(done, "[data-testid='schedule-info-reboot-outcome']").TextContent.Trim());
 
         var refused = RenderInfo(Reboot(Schedule() with
         {
@@ -132,7 +130,7 @@ public sealed class ServerRebootPlannerRowTests : BunitContext
             LastTaskStatus = TaskExecutionStatus.Failed,
             LastTaskFailureReason = nameof(RebootOrderRefusal.ScheduleChanged)
         }));
-        Assert.Equal("Refused by the agent on 07/11/2026 01:05 UTC: the schedule changed since the order",
+        Assert.Equal("Refused by the agent on 07/11/2026 02:05 (Europe/Paris): the schedule changed since the order",
             Q(refused, "[data-testid='schedule-info-reboot-outcome']").TextContent.Trim());
     }
 
@@ -146,7 +144,7 @@ public sealed class ServerRebootPlannerRowTests : BunitContext
             LastTaskStatus = TaskExecutionStatus.Failed,
             LastTaskFailureReason = nameof(RebootOrderRefusal.PackagesInstalling)
         }));
-        Assert.Equal("Refused by the agent on 07/11/2026 01:05 UTC: packages were being installed on the host",
+        Assert.Equal("Refused by the agent on 07/11/2026 02:05 (Europe/Paris): packages were being installed on the host",
             Q(refused, "[data-testid='schedule-info-reboot-outcome']").TextContent.Trim());
     }
 
@@ -161,7 +159,7 @@ public sealed class ServerRebootPlannerRowTests : BunitContext
             OutcomeDetail = "dpkg was interrupted: /var/lib/dpkg/updates is not empty"
         }));
 
-        Assert.Equal("No reboot on 07/11/2026 01:05 UTC: dpkg was left half-done on the host (dpkg was interrupted: "
+        Assert.Equal("No reboot on 07/11/2026 02:05 (Europe/Paris): dpkg was left half-done on the host (dpkg was interrupted: "
             + "/var/lib/dpkg/updates is not empty); run 'dpkg --configure -a' on it",
             Q(cut, "[data-testid='schedule-info-reboot-outcome']").TextContent.Trim());
     }
@@ -176,7 +174,7 @@ public sealed class ServerRebootPlannerRowTests : BunitContext
             LastOutcomeAtUtc = new DateTime(2026, 11, 7, 2, 6, 0, DateTimeKind.Utc)
         }));
 
-        Assert.Equal("No reboot on 07/11/2026 02:06 UTC: the system updates did not end cleanly and no package check taken after "
+        Assert.Equal("No reboot on 07/11/2026 03:06 (Europe/Paris): the system updates did not end cleanly and no package check taken after "
             + "them said dpkg was clean", Q(cut, "[data-testid='schedule-info-reboot-outcome']").TextContent.Trim());
     }
 
@@ -190,7 +188,7 @@ public sealed class ServerRebootPlannerRowTests : BunitContext
             LastTaskStatus = TaskExecutionStatus.Failed,
             LastTaskFailureReason = nameof(RebootOrderRefusal.PackagesInterrupted)
         }));
-        Assert.Equal("Refused by the agent on 07/11/2026 01:05 UTC: dpkg was left half-done on the host",
+        Assert.Equal("Refused by the agent on 07/11/2026 02:05 (Europe/Paris): dpkg was left half-done on the host",
             Q(refused, "[data-testid='schedule-info-reboot-outcome']").TextContent.Trim());
     }
 
@@ -205,7 +203,7 @@ public sealed class ServerRebootPlannerRowTests : BunitContext
             OutcomeDetail = "/proc/locks could not be read"
         }));
 
-        Assert.Equal("No reboot on 07/11/2026 02:06 UTC: the agent could not read the host's package state "
+        Assert.Equal("No reboot on 07/11/2026 03:06 (Europe/Paris): the agent could not read the host's package state "
             + "(/proc/locks could not be read); a reboot never follows an unknown state, see why on the host",
             Q(cut, "[data-testid='schedule-info-reboot-outcome']").TextContent.Trim());
     }
@@ -220,8 +218,8 @@ public sealed class ServerRebootPlannerRowTests : BunitContext
             LastOutcomeAtUtc = new DateTime(2026, 11, 7, 2, 6, 0, DateTimeKind.Utc)
         }));
 
-        Assert.Equal("No reboot on 07/11/2026 02:06 UTC: the host asked for one, but its agent is too old to check the packages "
-            + "before a reboot (older than O-36); a reboot is never blind, update the agent",
+        Assert.Equal("No reboot on 07/11/2026 03:06 (Europe/Paris): the agent of this host sends no package check (older than O-36); "
+            + "a reboot is never blind, update the agent",
             Q(cut, "[data-testid='schedule-info-reboot-outcome']").TextContent.Trim());
     }
 
@@ -235,8 +233,8 @@ public sealed class ServerRebootPlannerRowTests : BunitContext
             OutcomeDetail = ServerRebootOrder.PackageCheckMissingDetail
         }));
 
-        Assert.Equal("Postponed since 07/11/2026 01:05 UTC: the host asks for a reboot, but its agent is too old to check the "
-            + "packages first (older than O-36); update the agent",
+        Assert.Equal("Postponed since 07/11/2026 02:05 (Europe/Paris): the agent of this host sends no package check (older than O-36); "
+            + "update the agent",
             Q(cut, "[data-testid='schedule-info-reboot-outcome']").TextContent.Trim());
     }
 
@@ -250,7 +248,7 @@ public sealed class ServerRebootPlannerRowTests : BunitContext
             LastTaskStatus = TaskExecutionStatus.Failed,
             LastTaskFailureReason = nameof(RebootOrderRefusal.PackageStateUnknown)
         }));
-        Assert.Equal("Refused by the agent on 07/11/2026 01:05 UTC: the agent could not read the host's package state",
+        Assert.Equal("Refused by the agent on 07/11/2026 02:05 (Europe/Paris): the agent could not read the host's package state",
             Q(refused, "[data-testid='schedule-info-reboot-outcome']").TextContent.Trim());
     }
 }

@@ -18,6 +18,7 @@ public sealed class ScannerOperationExecutor(
 {
     private readonly AetheusAgentOptions _options = options.Value;
     private readonly ScannerReportPublisher _reportPublisher = new(apiClient, timeProvider);
+    private readonly ScannerSlotAdmission _slotAdmission = new(ScannerResourceBudget.Shared, timeProvider);
     public override bool CanHandle(OperationKind kind) => kind == OperationKind.PipelineRunScanner;
     public override async Task<ExecutorResult> ExecuteAsync(
         OperationKind kind,
@@ -40,8 +41,33 @@ public sealed class ScannerOperationExecutor(
             return new ExecutorResult(-1, false);
         }
 
-        timeoutSeconds = Math.Max(1, timeoutSeconds);
         var startedAt = timeProvider.GetUtcNow().UtcDateTime;
+        var limits = ScannerTimeLimits.From(envVars, timeoutSeconds);
+        var slot = await _slotAdmission.AcquireAsync(
+            scanner, runId, envVars, limits.SlotWaitSeconds, onOutput, cancellationToken).ConfigureAwait(false);
+        if (slot.Reservation is null)
+            return await _reportPublisher.PublishFailureAsync(
+                scanner, runId, envVars, startedAt, AnalysisReportStatus.TimedOut, slot.Refusal!,
+                onOutput, cancellationToken).ConfigureAwait(false);
+
+        // Given back last, once the scan's containers, network and files are gone.
+        await using var reservation = slot.Reservation.ConfigureAwait(false);
+        return await ScanWithinLimitAsync(
+            scanner, runId, envVars, limits.ScanSecondsAfter(slot.Waited), startedAt, onOutput, cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    /// <summary>The scan itself, from its preparation to the publication of its report, within
+    /// <paramref name="timeoutSeconds"/> counted from the admission.</summary>
+    private async Task<ExecutorResult> ScanWithinLimitAsync(
+        ScannerManifestEntry scanner,
+        int runId,
+        IReadOnlyDictionary<string, string> envVars,
+        int timeoutSeconds,
+        DateTime startedAt,
+        Func<string, TaskLogLevel, Task> onOutput,
+        CancellationToken cancellationToken)
+    {
         using var operationTimeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         operationTimeout.CancelAfter(TimeSpan.FromSeconds(timeoutSeconds));
         var operationToken = operationTimeout.Token;
@@ -67,22 +93,14 @@ public sealed class ScannerOperationExecutor(
                 envVars,
                 startedAt,
                 AnalysisReportStatus.TimedOut,
-                $"Scanner timed out after {timeoutSeconds} seconds including resource admission and preparation.",
+                $"Scanner timed out after {timeoutSeconds} seconds of scan, preparation included, the wait for a scanner slot not counted.",
                 onOutput,
                 cancellationToken).ConfigureAwait(false);
         }
         finally
         {
-            try
-            {
-                await CleanupAsync(
-                    runId, scanRoot, resources.SourceProjection, resources.Egress, onOutput).ConfigureAwait(false);
-            }
-            finally
-            {
-                if (resources.ResourceReservation is not null)
-                    await resources.ResourceReservation.DisposeAsync().ConfigureAwait(false);
-            }
+            await CleanupAsync(
+                runId, scanRoot, resources.SourceProjection, resources.Egress, onOutput).ConfigureAwait(false);
         }
     }
 
@@ -90,7 +108,6 @@ public sealed class ScannerOperationExecutor(
         ScanInvocation invocation,
         ScannerExecutionResources resources)
     {
-        await AcquireResourceBudgetAsync(invocation, resources).ConfigureAwait(false);
         var configuredSourceDirectory = ScannerOperationSupport.ResolveSourceDirectory(
             _options.WorkDirectory, invocation.RunId, invocation.Environment);
         var workspaceFailure = await ValidateWorkspaceAsync(
@@ -141,27 +158,6 @@ public sealed class ScannerOperationExecutor(
         return process.Failure ?? await RunAndPublishAsync(
             invocation, process.Process!, sourceDirectory, reportPath, rulesDirectory,
             cacheDirectory, scannerVersion, effectiveEnvironment).ConfigureAwait(false);
-    }
-
-    private async Task AcquireResourceBudgetAsync(
-        ScanInvocation invocation,
-        ScannerExecutionResources resources)
-    {
-        await invocation.OnOutput(
-            $"Scanner resource request: memory={invocation.Scanner.Memory}, cpus={invocation.Scanner.Cpus}; " +
-            "candidate budget=6.5 Go/7CPU, at most one heavy scanner.",
-            TaskLogLevel.Info).ConfigureAwait(false);
-        var timer = Stopwatch.StartNew();
-        resources.ResourceReservation = await ScannerResourceBudget.Shared.AcquireAsync(
-            invocation.Scanner, invocation.CancellationToken).ConfigureAwait(false);
-        timer.Stop();
-        await invocation.OnOutput(
-            "##aetheus[pipelinemetric key=scanner.budget.wait;type=Duration;unit=s]" +
-            timer.Elapsed.TotalSeconds.ToString("0.######", CultureInfo.InvariantCulture),
-            TaskLogLevel.Info).ConfigureAwait(false);
-        await invocation.OnOutput(
-            $"Scanner resource budget admitted {invocation.Scanner.Key} after {timer.Elapsed.TotalSeconds:0.###}s.",
-            TaskLogLevel.Info).ConfigureAwait(false);
     }
 
     private async Task<string> AcquireSourceProjectionAsync(

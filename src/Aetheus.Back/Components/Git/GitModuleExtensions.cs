@@ -17,11 +17,13 @@ public static class GitModuleExtensions
         services.AddSingleton<CreditedGitRunner>();
         services.AddSingleton(sp => new ExternalGitEndpointGuard(sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<GitLightOptions>>().Value));
         services.AddScoped<IExternalRepoMirrorService, ExternalRepoMirrorService>();
+        services.AddSingleton<IExternalMirrorGate, ExternalMirrorGate>();
         services.AddScoped<IExternalMirrorRefresher, ExternalMirrorRefresher>();
         services.AddScoped<GitProcessRunner>();
         services.AddScoped<GitLightCliWriter>();
         services.AddScoped<IGitLightCliService, GitLightCliService>();
         services.AddScoped<GitBranchProtectionService>();
+        services.AddScoped<GitRepositoryCreator>();
         services.AddScoped<IGitLightService, GitLightService>();
         services.AddScoped<IGitDevelopBranchProvisioner, GitDevelopBranchProvisioner>();
         services.AddScoped<IGitCommitRecorder, GitCommitRecorder>();

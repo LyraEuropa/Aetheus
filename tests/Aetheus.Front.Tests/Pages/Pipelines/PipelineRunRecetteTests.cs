@@ -38,8 +38,8 @@ public sealed class PipelineRunRecetteTests : BunitContext
         {
             var tile = cut.Find(".run-id-tile");
             Assert.Contains("RunIdTile", tile.TextContent, StringComparison.Ordinal);
-            // R-28: an OmniFactTile, the run id then the pipeline name as the values of its two rows.
-            var values = tile.QuerySelectorAll(".omni-fact-tile__value").Select(value => value.TextContent.Trim()).ToList();
+            // R-28: an LyraFactTile, the run id then the pipeline name as the values of its two rows.
+            var values = tile.QuerySelectorAll(".lyra-fact-tile__value").Select(value => value.TextContent.Trim()).ToList();
             Assert.Equal(["2836", "aetheus-candidate"], values);
         });
     }
@@ -61,7 +61,7 @@ public sealed class PipelineRunRecetteTests : BunitContext
         var cut = Render<PipelineRun>(parameters => parameters.Add(component => component.RunId, 2836));
 
         cut.WaitForAssertion(() =>
-            Assert.StartsWith("#128 ", cut.Find(".omni-page-header__title").TextContent.Trim(), StringComparison.Ordinal));
+            Assert.StartsWith("#128 ", cut.Find(".lyra-page-header__title").TextContent.Trim(), StringComparison.Ordinal));
     }
 
     [Fact]
@@ -74,13 +74,13 @@ public sealed class PipelineRunRecetteTests : BunitContext
         cut.WaitForAssertion(() =>
         {
             // R-25: the title is in the card's own header band, apart from the body that holds the grid.
-            var header = cut.Find(".omni-card > .omni-card__header");
+            var header = cut.Find(".lyra-card > .lyra-card__header");
             Assert.Contains("AiRunResults", header.TextContent, StringComparison.Ordinal);
-            Assert.NotNull(cut.Find(".omni-card > .omni-card__body .omni-data-grid, .omni-card > .omni-card__body [role='grid'], .omni-card > .omni-card__body table"));
-            Assert.Empty(cut.FindAll(".omni-card > .omni-card__body > strong"));
+            Assert.NotNull(cut.Find(".lyra-card > .lyra-card__body .lyra-data-grid, .lyra-card > .lyra-card__body [role='grid'], .lyra-card > .lyra-card__body table"));
+            Assert.Empty(cut.FindAll(".lyra-card > .lyra-card__body > strong"));
             // R-26: the only row action is the main action of the zone, so the primary (blue) variant.
             var eye = cut.Find("button[title='View']");
-            Assert.Contains("omni-button--primary", eye.ClassName, StringComparison.Ordinal);
+            Assert.Contains("lyra-button--primary", eye.ClassName, StringComparison.Ordinal);
             // The duration reads like everywhere else.
             Assert.Contains("2min", cut.Markup, StringComparison.Ordinal);
         });

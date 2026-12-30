@@ -65,7 +65,7 @@ public sealed class PipelineSetupWizardTests : BunitContext
         await ChooseArchitectureAsync(cut, "application", sameProject: false);
         await cut.InvokeAsync(wizard.Instance.NextStep);
         await cut.InvokeAsync(wizard.Instance.NextStep);
-        await cut.Find(".omni-wizard__actions button.omni-wizard__finish")
+        await cut.Find(".lyra-wizard__actions button.lyra-wizard__finish")
             .ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
 
         cut.WaitForAssertion(() => Assert.Equal(7, _handler.RequestDetails.Count(request =>
@@ -186,19 +186,19 @@ public sealed class PipelineSetupWizardTests : BunitContext
 
         // A blocking finding informs, it does not lock the wizard: writing the adapter after wiring
         // the pipelines is a legitimate order of work.
-        Assert.False(cut.Find(".omni-wizard__actions button.omni-wizard__finish").HasAttribute("disabled"));
+        Assert.False(cut.Find(".lyra-wizard__actions button.lyra-wizard__finish").HasAttribute("disabled"));
 
         // Recette R-18 (user decision 2026-11-09, replacing R2-24): no rule between the summary and what is left to do; each
         // card of the to-do block is still told apart from the one before it.
         var recap = cut.Find("[data-testid='setup-recap']");
-        var order = recap.Children.Select(child => child.ClassList.Contains("omni-divider") ? "divider" : child.GetAttribute("data-testid")).ToList();
+        var order = recap.Children.Select(child => child.ClassList.Contains("lyra-divider") ? "divider" : child.GetAttribute("data-testid")).ToList();
         // ADR-057: the production pipeline is selected, and the repository of this project could not be read.
         Assert.Equal(["setup-summary", "setup-readiness", "setup-production-unreadable"], order);
         var readiness = cut.Find("[data-testid='setup-readiness']");
-        var cards = readiness.Children.Where(child => child.ClassList.Contains("omni-card")).ToList();
+        var cards = readiness.Children.Where(child => child.ClassList.Contains("lyra-card")).ToList();
         Assert.True(cards.Count >= 2, "the blocking finding is a second card after the to-do card");
-        Assert.All(cards.Skip(1), card => Assert.Contains("omni-divider", card.PreviousElementSibling!.ClassName, StringComparison.Ordinal));
-        Assert.All(cut.FindAll("[data-testid='setup-recap'] .omni-divider"), divider => Assert.Equal("separator", divider.GetAttribute("role")));
+        Assert.All(cards.Skip(1), card => Assert.Contains("lyra-divider", card.PreviousElementSibling!.ClassName, StringComparison.Ordinal));
+        Assert.All(cut.FindAll("[data-testid='setup-recap'] .lyra-divider"), divider => Assert.Equal("separator", divider.GetAttribute("role")));
     }
 
     [Fact]
@@ -238,7 +238,7 @@ public sealed class PipelineSetupWizardTests : BunitContext
         // R2-19: no sentence about files that were not checked, and the repository is created, not described.
         Assert.DoesNotContain("PipelineSetupReadinessFilesNotChecked", cut.Markup, StringComparison.Ordinal);
         // R2-17: the creation waits for the repository, and the one alert says so.
-        Assert.True(cut.Find(".omni-wizard__actions button.omni-wizard__finish").HasAttribute("disabled"));
+        Assert.True(cut.Find(".lyra-wizard__actions button.lyra-wizard__finish").HasAttribute("disabled"));
         Assert.Single(cut.FindAll("[data-testid='setup-blocked']"));
     }
 
@@ -308,7 +308,7 @@ public sealed class PipelineSetupWizardTests : BunitContext
         var wizard = cut.FindComponent<WizardDialog>();
 
         // Inside the Project step's body, in the wizard.
-        Assert.Single(cut.FindAll(".omni-wizard [data-testid='setup-start-from']"));
+        Assert.Single(cut.FindAll(".lyra-wizard [data-testid='setup-start-from']"));
         Assert.Equal(4, wizard.Instance.Steps.Count);
         Assert.NotEmpty(cut.FindAll("#oe-formfield-pages-pipelines-pipelinesetupwizardstep-2"));
 
@@ -316,7 +316,7 @@ public sealed class PipelineSetupWizardTests : BunitContext
         await SelectStartFromAsync(cut, copy: true);
         Assert.Same(wizard.Instance, cut.FindComponent<WizardDialog>().Instance);
         Assert.Equal(["Project", "PipelineCopyStepPipelines", "WizardStepSummary"], wizard.Instance.Steps.Select(step => step.Title));
-        Assert.Single(cut.FindAll(".omni-wizard [data-testid='setup-start-from']"));
+        Assert.Single(cut.FindAll(".lyra-wizard [data-testid='setup-start-from']"));
         Assert.NotEmpty(cut.FindAll("#pipeline-copy-source"));
         Assert.Empty(cut.FindAll("#oe-formfield-pages-pipelines-pipelinesetupwizardstep-2"));
         Assert.Equal(7, cut.FindComponent<PipelineProjectCopyStep>().Instance.Flow.TargetProjectId);
@@ -328,7 +328,7 @@ public sealed class PipelineSetupWizardTests : BunitContext
         // Past the Project step, the choice is gone; going back brings it back, still changeable.
         await cut.InvokeAsync(wizard.Instance.NextStep);
         Assert.Empty(cut.FindAll("[data-testid='setup-start-from']"));
-        await cut.Find("button.omni-wizard__previous").ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
+        await cut.Find("button.lyra-wizard__previous").ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
         Assert.Single(cut.FindAll("[data-testid='setup-start-from']"));
         await SelectStartFromAsync(cut, copy: true);
         Assert.Equal(3, wizard.Instance.Steps.Count);
@@ -437,7 +437,7 @@ public sealed class PipelineSetupWizardTests : BunitContext
         cut.WaitForAssertion(() => Assert.Contains(_handler.RequestDetails, request =>
             request.Url.EndsWith("api/pipelines/setup/readiness", StringComparison.OrdinalIgnoreCase)));
 
-        await cut.Find(".omni-wizard__actions button.omni-wizard__finish")
+        await cut.Find(".lyra-wizard__actions button.lyra-wizard__finish")
             .ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
 
         cut.WaitForAssertion(() => Assert.Equal(2, _handler.RequestDetails.Count(request =>
@@ -478,7 +478,7 @@ public sealed class PipelineSetupWizardTests : BunitContext
 
         cut.WaitForAssertion(() => Assert.Single(cut.FindAll("[data-testid='setup-provisioned-created']")));
 
-        Assert.False(cut.Find(".omni-wizard__actions button.omni-wizard__finish").HasAttribute("disabled"));
+        Assert.False(cut.Find(".lyra-wizard__actions button.lyra-wizard__finish").HasAttribute("disabled"));
         Assert.Empty(cut.FindAll("[data-testid='setup-provisioned-open']"));
         Assert.Empty(cut.FindAll("[data-testid='setup-blocked']"));
     }
@@ -509,7 +509,7 @@ public sealed class PipelineSetupWizardTests : BunitContext
         var cut = Render<PipelineSetupWizard>();
 
         cut.WaitForAssertion(() => Assert.Single(cut.FindAll("[data-testid='setup-blocked']")));
-        Assert.True(cut.Find(".omni-wizard__actions button.omni-wizard__finish").HasAttribute("disabled"));
+        Assert.True(cut.Find(".lyra-wizard__actions button.lyra-wizard__finish").HasAttribute("disabled"));
         Assert.Contains("PipelineSetupRecapElementsToCreate", cut.Find("[data-testid='setup-todo-elements-state']").TextContent, StringComparison.Ordinal);
     }
 
@@ -527,7 +527,7 @@ public sealed class PipelineSetupWizardTests : BunitContext
 
         cut.WaitForAssertion(() => Assert.Single(cut.FindAll("[data-testid='setup-pipelines-list']")));
         var list = cut.Find("[data-testid='setup-pipelines-list']");
-        // The OE collapsible group is a native disclosure; it must be one, and it must start closed.
+        // The LE collapsible group is a native disclosure; it must be one, and it must start closed.
         var disclosure = list.TagName == "DETAILS" ? list : list.QuerySelector("details");
         Assert.NotNull(disclosure);
         Assert.False(disclosure.HasAttribute("open"), "the pipelines list must start folded");
@@ -535,7 +535,7 @@ public sealed class PipelineSetupWizardTests : BunitContext
     }
 
     /// <summary>R2-24: the summary is one block per subject, each a card of its own, the lines of the first one
-    /// told apart by OE's description list; no alert stacks on them when nothing blocks.</summary>
+    /// told apart by LE's description list; no alert stacks on them when nothing blocks.</summary>
     [Fact]
     public void Wizard_SummaryStep_IsOneBlockPerSubject_WithoutStackedAlerts()
     {
@@ -559,15 +559,15 @@ public sealed class PipelineSetupWizardTests : BunitContext
         var cut = Render<PipelineSetupWizard>();
 
         cut.WaitForAssertion(() => Assert.Single(cut.FindAll("[data-testid='setup-checks']")));
-        var blocks = cut.FindAll("[data-testid='setup-recap'] > .omni-card, [data-testid='setup-recap'] > .pipeline-setup-readiness > .omni-card");
+        var blocks = cut.FindAll("[data-testid='setup-recap'] > .lyra-card, [data-testid='setup-recap'] > .pipeline-setup-readiness > .lyra-card");
         Assert.Equal(["setup-summary", "setup-todo", "setup-checks"], blocks.Select(block => block.GetAttribute("data-testid")));
-        // The first block: project, type and pipelines, one line each, in OE's description list.
+        // The first block: project, type and pipelines, one line each, in LE's description list.
         var summary = cut.Find("[data-testid='setup-summary']");
-        Assert.Equal(3, summary.QuerySelectorAll("dl > .omni-description-list__item").Length);
+        Assert.Equal(3, summary.QuerySelectorAll("dl > .lyra-description-list__item").Length);
         Assert.Contains("Atlas", summary.TextContent, StringComparison.Ordinal);
         // A finding that does not stop the creation is a row, not an alert, and the creation can go on.
-        Assert.Empty(cut.FindAll(".omni-alert"));
-        Assert.False(cut.Find(".omni-wizard__actions button.omni-wizard__finish").HasAttribute("disabled"));
+        Assert.Empty(cut.FindAll(".lyra-alert"));
+        Assert.False(cut.Find(".lyra-wizard__actions button.lyra-wizard__finish").HasAttribute("disabled"));
     }
 
     private async Task<CreatePipelineRequest[]> FinishWizardAsync(
@@ -587,7 +587,7 @@ public sealed class PipelineSetupWizardTests : BunitContext
         await ChooseArchitectureAsync(cut, "application", sameProject: false);
         await cut.InvokeAsync(wizard.Instance.NextStep);
         await cut.InvokeAsync(wizard.Instance.NextStep);
-        await cut.Find(".omni-wizard__actions button.omni-wizard__finish")
+        await cut.Find(".lyra-wizard__actions button.lyra-wizard__finish")
             .ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
         // Without a template chosen the wizard creates the complete default set of seven pipelines.
         var expected = templateId is null ? 7 : 1;

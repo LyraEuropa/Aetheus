@@ -12,7 +12,9 @@ namespace Aetheus.Agent.Core.Services;
 /// process ends on purpose. A start that finds an exit record reports it; a start that finds only the
 /// running marker reports <see cref="AgentExitKinds.Unclean"/> (the previous process had no chance to
 /// write one); a start that finds neither is a first install and reports nothing. The report is kept on
-/// disk until the backend confirms it, so a crash before the first heartbeat does not lose it.
+/// disk until the backend confirms it, so a crash before the first heartbeat does not lose it. A process that ends before its
+/// report was sent hands the host boot it had to compare with on to the next one: a reboot of the host is said however many
+/// processes end before one of them reaches the backend.
 /// </summary>
 internal sealed class AgentExitJournal(
     IOptions<AetheusAgentOptions> options,
@@ -27,13 +29,13 @@ internal sealed class AgentExitJournal(
     private readonly Lock _gate = new();
     private readonly string _workDirectory = options.Value.WorkDirectory;
     private bool _started;
-    private bool _exitRecorded;
+    private ExitRecord? _recordedExit;
     private AgentExitReportDto? _pending;
 
     internal string RunningPath => Path.Combine(_workDirectory, RunningFileName);
     internal string LastExitPath => Path.Combine(_workDirectory, LastExitFileName);
 
-    /// <summary>The previous process's host boot id and exit, as stored on disk.</summary>
+    /// <summary>The previous process's exit as stored on disk, with the last host boot the backend knows of.</summary>
     private sealed record ExitRecord(string Kind, string? Reason, DateTime? OccurredAtUtc, string? BootId);
 
     private sealed record RunningRecord(DateTime StartedAtUtc, string? BootId);
@@ -55,10 +57,12 @@ internal sealed class AgentExitJournal(
             if (_pending is null)
                 return;
             _pending = null;
-            // This process already wrote its own exit: that file is not the one just reported.
-            if (_exitRecorded)
-                return;
-            TryDelete(LastExitPath);
+            // This process already wrote its own exit: that file is not the one just reported. What came before it is known by
+            // the backend now, so the next process compares with this boot.
+            if (_recordedExit is { } recorded)
+                TryWrite(LastExitPath, recorded with { BootId = readBootId() });
+            else
+                TryDelete(LastExitPath);
         }
     }
 
@@ -66,12 +70,13 @@ internal sealed class AgentExitJournal(
     {
         lock (_gate)
         {
-            if (_exitRecorded)
+            if (_recordedExit is not null)
                 return;
-            _exitRecorded = true;
-            var record = new ExitRecord(
-                kind, Truncate(reason), timeProvider.GetUtcNow().UtcDateTime, readBootId());
-            TryWrite(LastExitPath, record);
+            // The record about to be replaced may hold a report the backend never got.
+            EnsureStarted();
+            var bootId = _pending is { } unsent ? unsent.PreviousBootId : readBootId();
+            _recordedExit = new ExitRecord(kind, Truncate(reason), timeProvider.GetUtcNow().UtcDateTime, bootId);
+            TryWrite(LastExitPath, _recordedExit);
         }
     }
 

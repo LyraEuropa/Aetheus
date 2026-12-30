@@ -23,12 +23,12 @@ public sealed class PipelineOwnershipDialogsTests : BunitContext
     public PipelineOwnershipDialogsTests()
     {
         _handler = BunitTestHelper.RegisterServices(this, authenticated: true, isAdmin: true);
-        Services.AddSingleton<OmniDialogService>(sp => new SpyDialogService(
+        Services.AddSingleton<LyraDialogService>(sp => new SpyDialogService(
             sp.GetRequiredService<NavigationManager>(), sp.GetRequiredService<IJSRuntime>()));
         _handler.SetJsonResponse(HttpMethod.Get, "api/pipelines/ownership/candidates", Candidates);
     }
 
-    private SpyDialogService Spy() => (SpyDialogService)Services.GetRequiredService<OmniDialogService>();
+    private SpyDialogService Spy() => (SpyDialogService)Services.GetRequiredService<LyraDialogService>();
 
     private static PipelineOwnerTransferResultDto Result(bool preview, bool holdsAdmin) => new()
     {
@@ -52,7 +52,7 @@ public sealed class PipelineOwnershipDialogsTests : BunitContext
             .Add(c => c.Scope, new PipelineOwnerTransferRequest { PipelineId = 10 })
             .Add(c => c.DefaultOwner, defaultOwner));
 
-    /// <summary>Recette R-116: while the preview is read, OE's busy veil lies over the zone it will fill; no loader is added.</summary>
+    /// <summary>Recette R-116: while the preview is read, LE's busy veil lies over the zone it will fill; no loader is added.</summary>
     [Fact]
     public void TransferDialog_WhileThePreviewIsRead_TheZoneIsVeiled_AndNoLoaderIsAdded()
     {
@@ -275,7 +275,7 @@ public sealed class PipelineOwnershipDialogsTests : BunitContext
         await _handler.WhenRequestedAsync(r => r.Url.Contains("ownership/preview", StringComparison.Ordinal), 1, "preview 1");
 
         // Not awaited: the handler waits on the second preview, released below.
-        var change = cut.InvokeAsync(() => cut.FindComponent<OmniDropDown<string>>().Instance.ValueChanged.InvokeAsync("ops"));
+        var change = cut.InvokeAsync(() => cut.FindComponent<LyraDropDown<string>>().Instance.ValueChanged.InvokeAsync("ops"));
         await _handler.WhenRequestedAsync(r => r.Url.Contains("ownership/preview", StringComparison.Ordinal), 2, "preview 2");
         second.SetResult(Result(preview: true, holdsAdmin: false));
         await cut.WhenRenderedAsync(() => Assert.Contains("PipelineOwnerLacksServerAdminTitle", cut.Markup));

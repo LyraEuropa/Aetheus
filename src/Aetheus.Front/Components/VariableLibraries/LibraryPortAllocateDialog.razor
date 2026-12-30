@@ -1,66 +1,66 @@
 @* SPDX-License-Identifier: EUPL-1.2 *@
 @namespace Aetheus.Front.Components.VariableLibraries
 @* Allocate free ports with PORT_ keys so the pipeline preflight guard can recognize them. *@
-<OmniStack Gap="OmniSpacing.Large">
-    <OmniText Element="OmniTextElement.Paragraph">@L["PortAllocateLibraryHint"]</OmniText>
+<LyraStack Gap="LyraSpacing.Large">
+    <LyraText Element="LyraTextElement.Paragraph">@L["PortAllocateLibraryHint"]</LyraText>
 
     @if (_blocker is not null)
     {
-        <OmniAlert Severity="OmniSeverity.Warning"><Icon><OmniIcon Name="OmniIconName.Warning" /></Icon><ChildContent>@_blocker</ChildContent></OmniAlert>
+        <LyraAlert Severity="LyraSeverity.Warning"><Icon><LyraIcon Name="LyraIconName.Warning" /></Icon><ChildContent>@_blocker</ChildContent></LyraAlert>
     }
     else
     {
-        <OmniStack Gap="OmniSpacing.Small">
-            <OmniFormField Label="@L["Server"]" For="alloc-server" Required="true" Class="omni-u-w-100">
-                <OmniDropDown Id="alloc-server" name="alloc-server" TValue="int?" Options="@(_servers.ToOptions(item => (int?)item.ServerId, item => item.ServerName))" @bind-Value="_serverId" AllowEmpty="true" Placeholder="@L["Server"]" Class="w-100" />
-            </OmniFormField>
+        <LyraStack Gap="LyraSpacing.Small">
+            <LyraFormField Label="@L["Server"]" For="alloc-server" Required="true" Class="lyra-u-w-100">
+                <LyraDropDown Id="alloc-server" name="alloc-server" TValue="int?" Options="@(_servers.ToOptions(item => (int?)item.ServerId, item => item.ServerName))" @bind-Value="_serverId" AllowEmpty="true" Placeholder="@L["Server"]" Class="w-100" />
+            </LyraFormField>
 
-            <OmniFormField Label="@L["PortAllocatePreset"]" For="alloc-preset" Class="omni-u-w-100">
-                <OmniDropDown Id="alloc-preset" name="alloc-preset" TValue="string" Options="@(Presets.ToOptions(item => item, item => PresetLabel(item)))" @bind-Value="_preset"
+            <LyraFormField Label="@L["PortAllocatePreset"]" For="alloc-preset" Class="lyra-u-w-100">
+                <LyraDropDown Id="alloc-preset" name="alloc-preset" TValue="string" Options="@(Presets.ToOptions(item => item, item => PresetLabel(item)))" @bind-Value="_preset"
                     @bind-Value:after="ApplyPreset" Class="w-100" />
-            </OmniFormField>
+            </LyraFormField>
 
-            <OmniFormField Label="@L["PortAllocateKeys"]" For="alloc-keys" Required="true" Class="omni-u-w-100">
-                <OmniTextArea Id="alloc-keys" @bind-Value="_keysInput" Rows="4" Class="w-100" />
-            </OmniFormField>
-        </OmniStack>
+            <LyraFormField Label="@L["PortAllocateKeys"]" For="alloc-keys" Required="true" Class="lyra-u-w-100">
+                <LyraTextArea Id="alloc-keys" @bind-Value="_keysInput" Rows="4" Class="w-100" />
+            </LyraFormField>
+        </LyraStack>
 
         @if (_created.Count == 0)
         {
             var (toCreate, toFill, taken) = KeyPlan();
-            <OmniStack Gap="OmniSpacing.XSmall">
+            <LyraStack Gap="LyraSpacing.XSmall">
                 @if (toCreate.Count > 0)
                 {
-                    <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="omni-u-m-0">@string.Format(L["PortAllocateKeysWillBeCreated"].Value, string.Join(", ", toCreate))</OmniText>
+                    <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted" Class="lyra-u-m-0">@string.Format(L["PortAllocateKeysWillBeCreated"].Value, string.Join(", ", toCreate))</LyraText>
                 }
                 @if (toFill.Count > 0)
                 {
-                    <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="omni-u-m-0">@string.Format(L["PortAllocateKeysWillBeFilled"].Value, string.Join(", ", toFill))</OmniText>
+                    <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted" Class="lyra-u-m-0">@string.Format(L["PortAllocateKeysWillBeFilled"].Value, string.Join(", ", toFill))</LyraText>
                 }
                 @if (taken.Count > 0)
                 {
-                    <OmniAlert Severity="OmniSeverity.Warning"><Icon><OmniIcon Name="OmniIconName.Warning" /></Icon><ChildContent>@string.Format(L["PortAllocateKeysHaveValue"].Value, string.Join(", ", taken))</ChildContent></OmniAlert>
+                    <LyraAlert Severity="LyraSeverity.Warning"><Icon><LyraIcon Name="LyraIconName.Warning" /></Icon><ChildContent>@string.Format(L["PortAllocateKeysHaveValue"].Value, string.Join(", ", taken))</ChildContent></LyraAlert>
                 }
-            </OmniStack>
+            </LyraStack>
         }
 
         @if (_created.Count > 0)
         {
-            <OmniStack Gap="OmniSpacing.XSmall">
+            <LyraStack Gap="LyraSpacing.XSmall">
                 @foreach (var entry in _created)
                 {
-                    <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-m-0">@entry.Key = @entry.Value</OmniText>
+                    <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-m-0">@entry.Key = @entry.Value</LyraText>
                 }
-            </OmniStack>
+            </LyraStack>
         }
     }
 
     @if (_error is not null)
     {
-        <OmniAlert Severity="OmniSeverity.Danger"><Icon><OmniIcon name="OmniIconName.Error" /></Icon><ChildContent>@_error</ChildContent></OmniAlert>
+        <LyraAlert Severity="LyraSeverity.Danger"><Icon><LyraIcon name="LyraIconName.Error" /></Icon><ChildContent>@_error</ChildContent></LyraAlert>
     }
 
     <DialogFooter OnCancel="@(() => Dialog.Close(_created.Count > 0))">
-        <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@AllocateAsync" Disabled="@(_blocker is not null || _serverId is null || HasTakenKeys)" Class="@(_busy ? "btn-busy" : null)" Busy="@(_busy)"><Icon><OmniIcon name="OmniIconName.Archive" /></Icon><ChildContent><span>@L["PortAllocate"]</span></ChildContent></OmniButton>
+        <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@AllocateAsync" Disabled="@(_blocker is not null || _serverId is null || HasTakenKeys)" Class="@(_busy ? "btn-busy" : null)" Busy="@(_busy)"><Icon><LyraIcon name="LyraIconName.Archive" /></Icon><ChildContent><span>@L["PortAllocate"]</span></ChildContent></LyraButton>
     </DialogFooter>
-</OmniStack>
+</LyraStack>

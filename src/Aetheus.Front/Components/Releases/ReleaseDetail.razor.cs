@@ -15,7 +15,7 @@ public partial class ReleaseDetail : IAsyncDisposable
     [Inject] private HubConnectionFactory HubFactory { get; set; } = default!;
     [Inject] private ILogger<ReleaseDetail> Logger { get; set; } = default!;
     [Inject] private PermissionService Permissions { get; set; } = default!;
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private NotifyHelper Toast { get; set; } = default!;
     [Inject] private BreadcrumbService Breadcrumb { get; set; } = default!;
     [Inject] private ClipboardService Clipboard { get; set; } = default!;
@@ -188,7 +188,7 @@ public partial class ReleaseDetail : IAsyncDisposable
     private async Task RollbackAsync()
     {
         if (_release is null || _rollbackPreview is not { CanRollback: true, TargetVersion: { } targetVersion }) return;
-        var pipelines = await Api.Pipelines.GetPipelinesAsync(pageSize: 100, projectId: _release.ProjectId);
+        var pipelines = await Api.Pipelines.GetProjectOwnedPipelinesAsync(_release.ProjectId);
         var request = await Dialog.OpenAsync<RollbackReleaseDialog>(L["Rollback"].Value,
             new Dictionary<string, object?>
             {
@@ -196,8 +196,8 @@ public partial class ReleaseDetail : IAsyncDisposable
                 ["TargetVersion"] = targetVersion,
                 ["DeploymentAge"] = RelativeTime.FormatAgo(L, _release.PublishedAt ?? _release.DetectedAt, Clock),
                 ["ProjectId"] = _release.ProjectId,
-                ["Pipelines"] = pipelines.Items
-            }, new OmniDialogOptions { Width = "520px", AutoFocusFirstElement = false });
+                ["Pipelines"] = pipelines
+            }, new LyraDialogOptions { Width = "520px", AutoFocusFirstElement = false });
         if (request is not RollbackReleaseRequest rollbackRequest) return;
         if (await Api.Projects.RollbackReleaseAsync(_release.Id, rollbackRequest) is not null)
             Toast.Success("RollbackQueued", ReleaseHelper.ShortVersion(_release.Version));
@@ -217,7 +217,7 @@ public partial class ReleaseDetail : IAsyncDisposable
             {
                 ["Version"] = _release.Version,
                 ["CurrentStatus"] = _release.Status
-            }, new OmniDialogOptions { Width = "520px", AutoFocusFirstElement = false });
+            }, new LyraDialogOptions { Width = "520px", AutoFocusFirstElement = false });
         if (answer is not RestoreReleaseStatusRequest request) return;
         var outcome = await Api.Projects.RestoreReleaseStatusAsync(_release.Id, request);
         if (outcome.Value is { } restored)
@@ -422,12 +422,12 @@ public partial class ReleaseDetail : IAsyncDisposable
         return entries;
     }
 
-    private static OmniTone GetChangelogBadge(string? type) => type switch
+    private static LyraTone GetChangelogBadge(string? type) => type switch
     {
-        "feat" => OmniTone.Success,
-        "fix" => OmniTone.Danger,
-        "perf" => OmniTone.Warning,
-        "docs" => OmniTone.Accent,
-        _ => OmniTone.Neutral
+        "feat" => LyraTone.Success,
+        "fix" => LyraTone.Danger,
+        "perf" => LyraTone.Warning,
+        "docs" => LyraTone.Accent,
+        _ => LyraTone.Neutral
     };
 }

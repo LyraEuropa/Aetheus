@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: EUPL-1.2
+using Aetheus.Back.Components.Servers;
 using Aetheus.Back.Data.Entities;
 using Aetheus.Back.Hubs;
 using Aetheus.Back.Services.DomainEvents;
@@ -56,11 +57,12 @@ public sealed class PipelineStageDispatchPlanner(
     IPipelineResourceLockRepository? resourceLocks = null,
     AgentRestartRegistry? restartRegistry = null,
     IPipelineRunRebootHoldRepository? rebootHolds = null,
-    IPipelineRebootWindowPlacement? rebootPlacement = null) : IPipelineStageDispatchPlanner
+    IPipelineRebootWindowPlacement? rebootPlacement = null,
+    IServerRebootProgressReader? rebootProgress = null) : IPipelineStageDispatchPlanner
 {
     private readonly PipelineEnvironmentLockGate? _environmentLocks =
         resourceLocks is null ? null : new PipelineEnvironmentLockGate(repo, resourceLocks);
-    private readonly PipelineReadyStageServerSelector _serverSelector = new(repo, dispatchServers, logger, rebootPlacement);
+    private readonly PipelineReadyStageServerSelector _serverSelector = new(repo, dispatchServers, logger, rebootPlacement, rebootProgress);
     private readonly PipelineStageApprovalGate _approvals = new(repo, pipelineHub, domainEvents, timeProvider);
     private readonly PipelineDeploymentGradeGate _gradeGate = new(repo);
 
@@ -462,8 +464,9 @@ public sealed class PipelineStageDispatchPlanner(
         public bool RunEnded { get; set; }
         public int? AffinityServerId { get; set; } = affinityServerId;
 
-        /// <summary>What this pass already asked about runners, shared by its ready stages.</summary>
-        public PipelineReadyStageServerSelector.Pass ServerPass { get; } = new();
+        /// <summary>What this pass already knows about runners, shared by its ready stages. A run in hand with its pipeline says
+        /// by itself whether that pipeline is an external import; without one the selector asks.</summary>
+        public PipelineReadyStageServerSelector.Pass ServerPass { get; } = new() { ExternalImport = loadedRun?.Pipeline?.IsExternalImport };
 
         /// <summary>The inserts already queued when the pass began creating tasks.</summary>
         public UnsavedInsertsMark QueuedBeforePass { get; init; }
@@ -621,7 +624,7 @@ public sealed class PipelineStageDispatchPlanner(
                 ? new(true, false, false, false, [], [], Settled: true)
                 : new(true, false, false, false, [], [], RunEnded: true);
 
-        var firstStage = PipelineWorkspaceRunnerStage.For(flattenedStages);
+        var firstStage = PipelineWorkspaceRunnerStage.For(definition, resolvedVars);
         var configuredTargets = firstStage is not null
             ? await repo.FindCandidateTargetServerIdsAsync(
                 firstStage.Pool, firstStage.Environment, firstStage.Agent,
@@ -635,12 +638,17 @@ public sealed class PipelineStageDispatchPlanner(
                 runId, stageName);
             return new(true, false, true, false, [], []);
         }
+        var disabled = await repo.FindDisabledRunnerCandidatesAsync(
+            firstStage?.Pool, firstStage?.Environment, firstStage?.Agent,
+            firstStage is null ? OsType.Unknown : OsTypeHelper.Parse(RunnerDemands.EffectiveOs(firstStage.Os, firstStage.Demands)),
+            organizationId, projectId, ct).ConfigureAwait(false);
         return new(
             true,
             false,
             false,
             true,
-            [$"System stage '{stageName}': no online pipeline runner is available."],
+            [PipelineDisabledRunnerReason.Append(
+                $"System stage '{stageName}': no online pipeline runner is available.", disabled)],
             stageSteps);
     }
 
@@ -654,8 +662,10 @@ public sealed class PipelineStageDispatchPlanner(
             return false;
         if (state.AnyTaskCreated)
         {
-            // Something moved: whatever the run was waiting for is over, so the reason must go with it.
-            await repo.SetRunWaitingReasonAsync(runId, null, ct).ConfigureAwait(false);
+            // Something moved: whatever the run was waiting for is over, so the reason must go with it. Except a sibling
+            // stage held for the reboot of its runner (D21-28): no completion wakes it when the reboot ends, only the
+            // recovery pass does, and it finds the run by that reason.
+            await repo.SetRunWaitingReasonAsync(runId, ServerRebootProgress.JoinWaits(state.WaitingReasons), ct).ConfigureAwait(false);
             await repo.SaveChangesAsync(ct).ConfigureAwait(false);
             return false;
         }

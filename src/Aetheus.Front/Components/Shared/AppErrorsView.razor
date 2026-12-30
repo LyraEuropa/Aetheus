@@ -4,41 +4,41 @@
    events so the view covers every matching error group (ADR-021); export through the same grid
    contract with source context. *@
 @* R-14: the failure alert and the grid are separated by this stack's gap, not by a margin of their own. *@
-<OmniStack>
+<LyraStack>
 @if (_loadFailed)
 {
-    <OmniAlert Severity="OmniSeverity.Danger">
-        <OmniStack Orientation="OmniOrientation.Horizontal" Align="OmniAlignment.Center" Gap="OmniSpacing.Small">
-            <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-m-0">@L["LoadFailed"]</OmniText>
-            <OmniButton Variant="OmniButtonVariant.Secondary" OnClick="@RetryAsync"><Icon><OmniIcon Name="OmniIconName.Refresh" /></Icon><ChildContent><span>@L["Retry"]</span></ChildContent></OmniButton>
-        </OmniStack>
-    </OmniAlert>
+    <LyraAlert Severity="LyraSeverity.Danger">
+        <LyraStack Orientation="LyraOrientation.Horizontal" Align="LyraAlignment.Center" Gap="LyraSpacing.Small">
+            <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-m-0">@L["LoadFailed"]</LyraText>
+            <LyraButton Variant="LyraButtonVariant.Secondary" OnClick="@RetryAsync"><Icon><LyraIcon Name="LyraIconName.Refresh" /></Icon><ChildContent><span>@L["Retry"]</span></ChildContent></LyraButton>
+        </LyraStack>
+    </LyraAlert>
 }
 @* A failed call is not "no errors yet": the alert above says so and the grid stays empty. *@
 <AetheusDataGrid @ref="_grid" TItem="AppErrorEventDto" Data="@_errors" Count="@_total" IsLoading="@_loading"
                  LoadData="@LoadDataAsync" PageSize="@PageSize" Virtualize="@AetheusGrid.RemoteVirtualization"
-                 VirtualData="@(() => new OmniDataGridResult<AppErrorEventDto>(_errors, _total))"
+                 VirtualData="@(() => new LyraDataGridResult<AppErrorEventDto>(_errors, _total))"
                  FullHeight="true" RowClick="@OpenErrorAsync"
                  EmptyText="@(_loadFailed ? string.Empty : L["NoErrorsYet"].Value)"
                  ShowFooterBar="true" ExportTitle="@ExportTitle"
                  ExportFields="@ExportFields" ExportFileName="@ExportFileName" ExportLoad="@LoadExportPageAsync"
                  OnExportError="@OnExportFailed">
     <Columns>
-        <OmniDataGridColumn Frozen="true" TItem="AppErrorEventDto" Property="ExceptionType" Title="@L["ErrorType"]" Width="220px" Filterable="true" FilterType="OmniDataGridColumnFilterType.MultiSelect" FilterValues="@_exceptionTypes" FilterSearchable="true" />
-        <OmniDataGridColumn TItem="AppErrorEventDto" Property="Message" Truncate="true" Title="@L["Message"]" Filterable="true" ExportValue="@MessageExport">
+        <LyraDataGridColumn Frozen="true" TItem="AppErrorEventDto" Property="ExceptionType" Title="@L["ErrorType"]" Width="220px" Filterable="true" FilterType="LyraDataGridColumnFilterType.MultiSelect" FilterValues="@_exceptionTypes" FilterSearchable="true" />
+        <LyraDataGridColumn TItem="AppErrorEventDto" Property="Message" Truncate="true" Title="@L["Message"]" Filterable="true" ExportValue="@MessageExport">
             <Template Context="e">
                 <span title="@e.Message">@e.Message</span>
                 @if (!string.IsNullOrEmpty(e.TopFrame))
                 {
-                    <div class="omni-u-text-muted app-error-top-frame">@e.TopFrame</div>
+                    <div class="lyra-u-text-muted app-error-top-frame">@e.TopFrame</div>
                 }
             </Template>
-        </OmniDataGridColumn>
-        <OmniDataGridColumn TItem="AppErrorEventDto" Property="OccurrenceCount" Title="@L["Occurrences"]" Width="120px" Filterable="true" FilterType="OmniDataGridColumnFilterType.Number" FilterOperators="@GridFilterText.NumberOperators" >
-            <Template Context="e"><CountBadge Value="@e.OccurrenceCount" Variant="OmniTone.Danger" /></Template>
-        </OmniDataGridColumn>
-        <OmniDataGridColumn TItem="AppErrorEventDto" Property="FirstSeenAt" Title="@L["FirstSeen"]" Width="150px" FormatString="{0:g}" Filterable="true" FilterType="OmniDataGridColumnFilterType.DateRange" FilterIncludesTime="true" />
-        <OmniDataGridColumn TItem="AppErrorEventDto" Property="LastSeenAt" Title="@L["LastSeen"]" Width="150px" FormatString="{0:g}" Filterable="true" FilterType="OmniDataGridColumnFilterType.DateRange" FilterIncludesTime="true" />
+        </LyraDataGridColumn>
+        <LyraDataGridColumn TItem="AppErrorEventDto" Property="OccurrenceCount" Title="@L["Occurrences"]" Width="120px" Filterable="true" FilterType="LyraDataGridColumnFilterType.Number" FilterOperators="@GridFilterText.NumberOperators" >
+            <Template Context="e"><CountBadge Value="@e.OccurrenceCount" Variant="LyraTone.Danger" /></Template>
+        </LyraDataGridColumn>
+        <LyraDataGridColumn TItem="AppErrorEventDto" Property="FirstSeenAt" Title="@L["FirstSeen"]" Width="150px" FormatString="{0:g}" Filterable="true" FilterType="LyraDataGridColumnFilterType.DateRange" FilterIncludesTime="true" />
+        <LyraDataGridColumn TItem="AppErrorEventDto" Property="LastSeenAt" Title="@L["LastSeen"]" Width="150px" FormatString="{0:g}" Filterable="true" FilterType="LyraDataGridColumnFilterType.DateRange" FilterIncludesTime="true" />
     </Columns>
 </AetheusDataGrid>
-</OmniStack>
+</LyraStack>

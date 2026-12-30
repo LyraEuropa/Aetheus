@@ -3,10 +3,12 @@ using Aetheus.Back.Components.Audit;
 using Aetheus.Back.Components.Git;
 using Aetheus.Back.Data.Entities;
 using Aetheus.Back.Exceptions;
+using Aetheus.Back.Services;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using NSubstitute;
 
@@ -51,6 +53,7 @@ public class GitLightServiceTests
             new Microsoft.Extensions.Caching.Memory.MemoryCache(
                 new Microsoft.Extensions.Caching.Memory.MemoryCacheOptions()),
             new GitBranchProtectionService(_lightRepoMock, _cliMock, _auditMock, options),
+            Creator(_lightRepoMock, _gitRepoMock, _cliMock, _auditMock, options),
             Substitute.For<IGitBranchMovedAnnouncer>(),
             Substitute.For<ILogger<GitLightService>>(),
             TimeProvider.System);
@@ -269,40 +272,56 @@ public class GitLightServiceTests
             TestContext.Current.CancellationToken);
     }
 
+    /// <summary>The database refuses after the folder was made: the folder goes, or the next attempt would be refused.</summary>
     [Fact]
-    public async Task DeleteRepositoryAsync_NotFound_ReturnsFalse()
+    public async Task CreateRepositoryAsync_RowsRefused_LeavesNoFolderBehind()
     {
-        _lightRepoMock.FindByIdAsync(99, TestContext.Current.CancellationToken)
-            .Returns((GitInternalRepo?)null);
+        var root = Directory.CreateTempSubdirectory("zz-dt29-").FullName;
+        var options = Options.Create(new GitLightOptions { RepositoriesPath = root });
+        var folder = Path.Combine(root, "1", "zz-dt29.git");
+        _lightRepoMock.ProjectExistsAsync(1, Arg.Any<CancellationToken>()).Returns(true);
+        _cliMock.InitBareRepoAsync(folder, "main", Arg.Any<CancellationToken>()).Returns(_ =>
+        {
+            Directory.CreateDirectory(folder);
+            return Task.CompletedTask;
+        });
+        _lightRepoMock.AddAsync(Arg.Any<GitInternalRepo>(), Arg.Any<CancellationToken>()).Returns(Task.FromException(new InvalidOperationException("refused")));
 
-        var result = await _sut.DeleteRepositoryAsync(99, ct: TestContext.Current.CancellationToken);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Creator(_lightRepoMock, _gitRepoMock, _cliMock, _auditMock, options)
+            .CreateAsync(new CreateGitLightRepoRequest { ProjectId = 1, Name = "zz-dt29" }, isConfiguration: false, adoptFolder: false, TestContext.Current.CancellationToken));
 
-        Assert.False(result);
+        Assert.False(Directory.Exists(folder));
+        Directory.Delete(root, recursive: true);
     }
 
-    [Fact]
-    public async Task DeleteRepositoryAsync_Found_DeletesRepoAndConnection()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task CreateRepository_OnAFolderAlreadyThere_IsForTheSeedsOnly(bool seed)
     {
-        var entity = new GitInternalRepo
-        {
-            Id = 1,
-            ProjectId = 1,
-            Slug = "test",
-            GitConnectionId = 10
-        };
-        _lightRepoMock.FindByIdAsync(1, TestContext.Current.CancellationToken).Returns(entity);
-        _cliMock.DeleteRepoAsync(Arg.Any<string>(), TestContext.Current.CancellationToken).Returns(Task.CompletedTask);
-        _gitRepoMock.FindConnectionAsync(10, TestContext.Current.CancellationToken)
-            .Returns(new GitConnection { Id = 10 });
-        _gitRepoMock.RemoveConnectionAsync(Arg.Any<GitConnection>(), TestContext.Current.CancellationToken)
-            .Returns(Task.CompletedTask);
-        _lightRepoMock.RemoveAsync(entity, TestContext.Current.CancellationToken).Returns(Task.CompletedTask);
+        var root = Directory.CreateTempSubdirectory("zz-dt29-").FullName;
+        var options = Options.Create(new GitLightOptions { RepositoriesPath = root });
+        var folder = Directory.CreateDirectory(Path.Combine(root, "1", "zz-dt29.git")).FullName;
+        _lightRepoMock.ProjectExistsAsync(1, Arg.Any<CancellationToken>()).Returns(true);
+        var creation = Creator(_lightRepoMock, _gitRepoMock, _cliMock, _auditMock, options)
+            .CreateAsync(new CreateGitLightRepoRequest { ProjectId = 1, Name = "zz-dt29" }, isConfiguration: false, adoptFolder: seed, TestContext.Current.CancellationToken);
 
-        var result = await _sut.DeleteRepositoryAsync(1, ct: TestContext.Current.CancellationToken);
+        if (seed) Assert.Equal("zz-dt29", (await creation).Slug);
+        else Assert.Contains("1/zz-dt29.git", (await Assert.ThrowsAsync<ConflictException>(() => creation)).Message, StringComparison.Ordinal);
 
-        Assert.True(result);
-        await _cliMock.Received(1).DeleteRepoAsync(Arg.Any<string>(), TestContext.Current.CancellationToken);
-        await _gitRepoMock.Received(1).RemoveConnectionAsync(Arg.Any<GitConnection>(), TestContext.Current.CancellationToken);
+        Assert.True(Directory.Exists(folder));
+        await _cliMock.Received(seed ? 1 : 0).InitBareRepoAsync(folder, "main", Arg.Any<CancellationToken>());
+        Directory.Delete(root, recursive: true);
+    }
+
+    internal static GitRepositoryCreator Creator(
+        IGitLightRepository repositories, IGitRepository connections, IGitLightCliService cli, IAuditService audit, IOptions<GitLightOptions> options) =>
+        new(repositories, connections, cli, new OpenGate(), Substitute.For<IDbTransactionScope>(), audit, options, NullLogger<GitRepositoryCreator>.Instance);
+
+    /// <summary>Nothing else holds the project.</summary>
+    private sealed class OpenGate : IExternalMirrorGate
+    {
+        public Task<T> RunAsync<T>(int projectId, Func<CancellationToken, Task<T>> operation, CancellationToken ct = default) => operation(ct);
     }
 
     [Fact]
@@ -602,6 +621,8 @@ public class GitLightServiceTests
             new GitBranchProtectionService(
                 _lightRepoMock, _cliMock, _auditMock,
                 Options.Create(new GitLightOptions { RepositoriesPath = "/tmp/test-repos" })),
+            Creator(_lightRepoMock, _gitRepoMock, _cliMock, _auditMock,
+                Options.Create(new GitLightOptions { RepositoriesPath = "/tmp/test-repos" })),
             Substitute.For<IGitBranchMovedAnnouncer>(),
             Substitute.For<ILogger<GitLightService>>(),
             TimeProvider.System);
@@ -636,6 +657,7 @@ public class GitLightServiceTests
                 new Microsoft.Extensions.Caching.Memory.MemoryCacheOptions()),
             new GitBranchProtectionService(
                 _lightRepoMock, _cliMock, _auditMock, options),
+            Creator(_lightRepoMock, _gitRepoMock, _cliMock, _auditMock, options),
             Substitute.For<IGitBranchMovedAnnouncer>(),
             Substitute.For<ILogger<GitLightService>>(),
             TimeProvider.System);

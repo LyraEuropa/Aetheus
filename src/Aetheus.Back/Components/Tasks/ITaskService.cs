@@ -35,6 +35,7 @@ public interface ITaskService : ITaskServerReader
         int? take = null,
         string? agentSessionId = null,
         bool excludeBuildWork = false,
+        IReadOnlyCollection<int>? heldTaskIds = null,
         CancellationToken ct = default);
     Task<bool> ReleaseAssignedTaskAsync(int id, AgentTaskLeaseRequest lease, CancellationToken ct = default);
     Task<bool> StartTaskAsync(int id, CancellationToken ct = default);

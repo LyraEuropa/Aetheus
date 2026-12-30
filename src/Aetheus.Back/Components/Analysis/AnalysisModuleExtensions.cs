@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: EUPL-1.2
+using Aetheus.Back.Components.Analysis.Quality;
+
 namespace Aetheus.Back.Components.Analysis;
 
 public static class AnalysisModuleExtensions
@@ -29,6 +31,11 @@ public static class AnalysisModuleExtensions
         services.AddScoped<IAnalysisFindingDecisionService, AnalysisFindingDecisionService>();
         services.AddScoped<Aetheus.Back.Components.Analysis.IProjectAnalysisGradeReader, ProjectAnalysisGradeRepository>();
         services.AddScoped<AnalysisPolicyEngine>();
+        // The adjustable quality settings (PLAN-004).
+        services.AddScoped<IQualitySettingsRepository, QualitySettingsRepository>();
+        services.AddScoped<IQualitySettingsService, QualitySettingsService>();
+        services.AddScoped<IQualityDecidingRuleSource, StoredQualityDecidingRuleSource>();
+        services.AddScoped<IRunQualitySettingsReader, RunQualitySettingsReader>();
         // The vulnerability watch (lower layer) announces each matching pass; the findings of its matches are
         // published here, through reports that belong to no run.
         services.AddScoped<CveWatchReportRepository>();

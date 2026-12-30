@@ -6,7 +6,7 @@ public partial class LogEntryDialog : ComponentBase
 {
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
     [Inject] private ClipboardService Clipboard { get; set; } = default!;
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
 
     [Parameter] public string Message { get; set; } = string.Empty;
     [Parameter] public string? Exception { get; set; }
@@ -16,7 +16,7 @@ public partial class LogEntryDialog : ComponentBase
 
     /// <summary>Recette R3-35: the exact entry a log grid row was clicked on, in this dialog, opened the
     /// way the system log opens it.</summary>
-    internal static Task OpenAsync(OmniDialogService dialog, IStringLocalizer<AppStrings> l,
+    internal static Task OpenAsync(LyraDialogService dialog, IStringLocalizer<AppStrings> l,
         string message, string? details = null, string? detailsTitle = null) =>
         dialog.OpenAsync<LogEntryDialog>(l["Message"],
             new Dictionary<string, object?>
@@ -25,7 +25,7 @@ public partial class LogEntryDialog : ComponentBase
                 [nameof(Exception)] = details ?? string.Empty,
                 [nameof(DetailsTitle)] = detailsTitle
             },
-            new OmniDialogOptions { Width = "700px", CloseDialogOnOverlayClick = true, AutoFocusFirstElement = false });
+            new LyraDialogOptions { Width = "700px", CloseDialogOnOverlayClick = true, AutoFocusFirstElement = false });
 
     private Task CopyAsync()
     {

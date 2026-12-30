@@ -113,11 +113,11 @@ public sealed class PipelineSetupCommandsTests : BunitContext
             Assert.Contains("atlas-deploy-prod", cut.Markup, StringComparison.Ordinal);
             Assert.DoesNotContain("PipelineSetupNotice", cut.Markup, StringComparison.Ordinal);
             Assert.Empty(cut.FindAll("[data-testid^='setup-notice-']"));
-            Assert.Empty(cut.FindAll(".omni-alert"));
-            Assert.False(cut.Find(".omni-wizard__actions button.omni-wizard__finish").HasAttribute("disabled"));
+            Assert.Empty(cut.FindAll(".lyra-alert"));
+            Assert.False(cut.Find(".lyra-wizard__actions button.lyra-wizard__finish").HasAttribute("disabled"));
         });
 
-        await cut.Find(".omni-wizard__actions button.omni-wizard__finish").ClickAsync(new MouseEventArgs());
+        await cut.Find(".lyra-wizard__actions button.lyra-wizard__finish").ClickAsync(new MouseEventArgs());
         cut.WaitForAssertion(() => Assert.Equal(7, Created().Length));
         var byName = Created().ToDictionary(request => request.Name);
         Assert.Contains("atlas-deploy-prod", byName.Keys);

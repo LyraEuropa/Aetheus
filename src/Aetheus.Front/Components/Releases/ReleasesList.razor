@@ -10,23 +10,23 @@
         @if (_canAdminProject)
         {
             @* Sync stays the main action; fixing the next version, an administrator's choice, is in the menu. *@
-            <OmniSplitButton Variant="OmniButtonVariant.Primary" Text="" Label="@L["SyncReleases"]" OnClick="@SyncReleases" Disabled="@(!_canWrite)" Busy="@(_syncing)" title="@L["SyncReleases"]">
-                <Icon><OmniIcon Name="OmniIconName.Sync" /></Icon>
+            <LyraSplitButton Variant="LyraButtonVariant.Primary" Text="" Label="@L["SyncReleases"]" OnClick="@SyncReleases" Disabled="@(!_canWrite)" Busy="@(_syncing)" title="@L["SyncReleases"]">
+                <Icon><LyraIcon Name="LyraIconName.Sync" /></Icon>
                 <ChildContent>
-                    <OmniMenuItem OnClick="@SetNextVersion"><Icon><OmniIcon Name="OmniIconName.Tag" /></Icon><ChildContent>@L["SetNextVersion"]</ChildContent></OmniMenuItem>
+                    <LyraMenuItem OnClick="@SetNextVersion"><Icon><LyraIcon Name="LyraIconName.Tag" /></Icon><ChildContent>@L["SetNextVersion"]</ChildContent></LyraMenuItem>
                 </ChildContent>
-            </OmniSplitButton>
+            </LyraSplitButton>
         }
         else
         {
-            <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@SyncReleases" Disabled="@(!_canWrite)" Class="@(_syncing ? "btn-busy" : null)" Busy="@(_syncing)" Label="@L["SyncReleases"]" title="@L["SyncReleases"]"><Icon><OmniIcon Name="OmniIconName.Sync" /></Icon></OmniButton>
+            <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@SyncReleases" Disabled="@(!_canWrite)" Class="@(_syncing ? "btn-busy" : null)" Busy="@(_syncing)" Label="@L["SyncReleases"]" title="@L["SyncReleases"]"><Icon><LyraIcon Name="LyraIconName.Sync" /></Icon></LyraButton>
         }
     </SectionContent>
 }
 <AetheusDataGrid @ref="_grid" TItem="ReleaseDto" Data="@_releases"
     Count="@_totalCount" IsLoading="@_loading" LoadData="@OnLoadData" ExportRead="@ReadExportAsync" PageSize="20"
     Virtualize="@AetheusGrid.RemoteVirtualization"
-    VirtualData="@(() => new OmniDataGridResult<ReleaseDto>(_releases, _totalCount))"
+    VirtualData="@(() => new LyraDataGridResult<ReleaseDto>(_releases, _totalCount))"
     RowClick="@(r => Nav.NavigateTo($"/releases/{r.Id}"))"
     EmptyText="@L["NoReleasesFound"]" FullHeight="true" class="pipeline-list-grid"
     GroupBy="@(IsGlobal ? ProjectGroups.Key : null)" GroupLabel="@ProjectGroups.Label(L)">
@@ -34,40 +34,40 @@
         <EmptyState Icon="new_releases" Title="@L["NoReleasesFound"]" Description="@L["EmptyReleasesHint"]" />
     </EmptyTemplate>
     <Columns>
-        <OmniDataGridColumn Frozen="true" TItem="ReleaseDto" Property="Version" Groupable="false" Title="@L["Version"]" Filterable="true" >
+        <LyraDataGridColumn Frozen="true" TItem="ReleaseDto" Property="Version" Groupable="false" Title="@L["Version"]" Filterable="true" >
             <Template Context="r">
-                <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Small" Align="OmniAlignment.Center">
+                <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.Small" Align="LyraAlignment.Center">
                     <ShortId Value="@r.Version" Href="@($"/releases/{r.Id}")" Copyable="false" Class="release-version" />
-                </OmniStack>
+                </LyraStack>
             </Template>
-        </OmniDataGridColumn>
+        </LyraDataGridColumn>
         @if (!IsProjectScope)
         {
-            <OmniDataGridColumn TItem="ReleaseDto" Property="ProjectName" Title="@L["Project"]" Filterable="true" FilterType="OmniDataGridColumnFilterType.MultiSelect" FilterValues="@_filterValues.ProjectNames" FilterSearchable="true" >
+            <LyraDataGridColumn TItem="ReleaseDto" Property="ProjectName" Title="@L["Project"]" Filterable="true" FilterType="LyraDataGridColumnFilterType.MultiSelect" FilterValues="@_filterValues.ProjectNames" FilterSearchable="true" >
                 <Template Context="rel"><EntityNameLink Kind="EntityNameKind.Project" Id="rel.ProjectId" Name="@rel.ProjectName" /></Template>
-            </OmniDataGridColumn>
+            </LyraDataGridColumn>
         }
-        <OmniDataGridColumn TItem="ReleaseDto" Property="BranchName" Groupable="false" Title="@L["Branch"]" Filterable="true" />
-        <OmniDataGridColumn TItem="ReleaseDto" Property="Status" Groupable="false" Title="@L["Status"]" Width="130px" Filterable="true" FilterType="OmniDataGridColumnFilterType.MultiSelect" FormatFilterValue="@StatusText" >
+        <LyraDataGridColumn TItem="ReleaseDto" Property="BranchName" Groupable="false" Title="@L["Branch"]" Filterable="true" />
+        <LyraDataGridColumn TItem="ReleaseDto" Property="Status" Groupable="false" Title="@L["Status"]" Width="130px" Filterable="true" FilterType="LyraDataGridColumnFilterType.MultiSelect" FormatFilterValue="@StatusText" >
             <Template Context="r">
                 <ReleaseStatusBadge Status="@r.Status" />
             </Template>
-        </OmniDataGridColumn>
-        <OmniDataGridColumn TItem="ReleaseDto" Property="AssuranceGrade" Groupable="false" Title="@L["AssuranceGrade"]" Width="130px" Filterable="true" FilterType="OmniDataGridColumnFilterType.MultiSelect" FormatFilterValue="@GradeText" >
+        </LyraDataGridColumn>
+        <LyraDataGridColumn TItem="ReleaseDto" Property="AssuranceGrade" Groupable="false" Title="@L["AssuranceGrade"]" Width="130px" Filterable="true" FilterType="LyraDataGridColumnFilterType.MultiSelect" FormatFilterValue="@GradeText" >
             <Template Context="r">
                 @if (r.AssuranceGrade is { } grade)
                 {
-                    <GradeBadge Value="@grade" Title="@L["AssuranceGrade"]" />
+                    <GradeBadge Value="@grade" Title="@GradeReasonText.Tooltip(L, r)" />
                 }
                 else
                 {
                     @* R-59: "Not qualified" is a state, so a text badge with its icon. *@
-                    <OmniBadge Icon="@(BadgeIcon.ForState(OmniTone.Neutral))" Fill="OmniFill.Solid" Tone="OmniTone.Neutral"
-                               title="@L["ReleaseNotQualifiedHint"]" data-testid="release-not-qualified">@L["ReleaseNotQualified"]</OmniBadge>
+                    <LyraBadge Icon="@(BadgeIcon.ForState(LyraTone.Neutral))" Fill="LyraFill.Solid" Tone="LyraTone.Neutral"
+                               title="@L["ReleaseNotQualifiedHint"]" data-testid="release-not-qualified">@L["ReleaseNotQualified"]</LyraBadge>
                 }
             </Template>
-        </OmniDataGridColumn>
-        <OmniDataGridColumn TItem="ReleaseDto" Property="PublishedAt" Groupable="false" Title="@L["ReleaseDate"]" Width="160px" SortOrder="OmniDataGridSortOrder.Descending" Filterable="true" >
+        </LyraDataGridColumn>
+        <LyraDataGridColumn TItem="ReleaseDto" Property="PublishedAt" Groupable="false" Title="@L["ReleaseDate"]" Width="160px" SortOrder="LyraDataGridSortOrder.Descending" Filterable="true" >
             <Template Context="r">
                 @if (r.PublishedAt.HasValue)
                 {
@@ -75,11 +75,11 @@
                 }
                 else
                 {
-                    <span class="omni-u-text-muted">-</span>
+                    <span class="lyra-u-text-muted">-</span>
                 }
             </Template>
-        </OmniDataGridColumn>
-        <OmniDataGridColumn Class="omni-data-grid__cell--text" TItem="ReleaseDto" Property="SourcePipelineName" Groupable="false" Title="@L["Pipeline"]" Filterable="true" FilterType="OmniDataGridColumnFilterType.MultiSelect" FilterValues="@_filterValues.SourcePipelineNames" FilterSearchable="true" >
+        </LyraDataGridColumn>
+        <LyraDataGridColumn Class="lyra-data-grid__cell--text" TItem="ReleaseDto" Property="SourcePipelineName" Groupable="false" Title="@L["Pipeline"]" Filterable="true" FilterType="LyraDataGridColumnFilterType.MultiSelect" FilterValues="@_filterValues.SourcePipelineNames" FilterSearchable="true" >
             <Template Context="r">
                 @if (r.SourcePipelineId.HasValue && !string.IsNullOrWhiteSpace(r.SourcePipelineName))
                 {
@@ -89,11 +89,11 @@
                 }
                 else
                 {
-                    <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="omni-u-text-muted omni-u-m-0">-</OmniText>
+                    <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted" Class="lyra-u-text-muted lyra-u-m-0">-</LyraText>
                 }
             </Template>
-        </OmniDataGridColumn>
-        <OmniDataGridColumn TItem="ReleaseDto" Title="@L["Artifact"]" Groupable="false" ExportValue="@ArtifactExport" Width="140px" Sortable="false" Filterable="false" >
+        </LyraDataGridColumn>
+        <LyraDataGridColumn TItem="ReleaseDto" Title="@L["Artifact"]" Groupable="false" ExportValue="@ArtifactExport" Width="140px" Sortable="false" Filterable="false" >
             <Template Context="r">
                 @* One line per release. A single artifact keeps its name; several read as a count
                    that opens the release, which lists them. *@
@@ -106,48 +106,48 @@
                     <a href="/releases/@r.Id" class="pipeline-name-link" @onclick:stopPropagation="true" @onkeydown:stopPropagation="true">@string.Format(L["ArtifactsCount"], r.Artifacts.Count)</a>
                 }
             </Template>
-        </OmniDataGridColumn>
+        </LyraDataGridColumn>
         @if (!IsServerScope)
         {
-            <OmniDataGridColumn TItem="ReleaseDto" Title="" Groupable="false" Width="200px" Sortable="false" TextAlign="OmniAlignment.End" Filterable="false" >
+            <LyraDataGridColumn TItem="ReleaseDto" Title="" Groupable="false" Width="200px" Sortable="false" TextAlign="LyraAlignment.End" Filterable="false" >
                 <Template Context="r">
                     <span @onclick:stopPropagation="true" @onkeydown:stopPropagation="true">
                     @if (r.Status == ReleaseStatus.Detected)
                     {
-                        <OmniButton Variant="OmniButtonVariant.Secondary" OnClick="@(() => TriggerBuild(r))" Disabled="@(!_canWrite)" Label="@L["TriggerBuild"]" title="@L["TriggerBuild"]"><Icon><OmniIcon Name="OmniIconName.RocketLaunch" /></Icon></OmniButton>
+                        <LyraButton Variant="LyraButtonVariant.Secondary" OnClick="@(() => TriggerBuild(r))" Disabled="@(!_canWrite)" Label="@L["TriggerBuild"]" title="@L["TriggerBuild"]"><Icon><LyraIcon Name="LyraIconName.RocketLaunch" /></Icon></LyraButton>
                     }
                     else if (r.Status == ReleaseStatus.Published)
                     {
-                        <OmniButton Variant="OmniButtonVariant.Secondary" OnClick="@(() => PromoteRelease(r))" Disabled="@(!_canWrite)" Label="@L["Promote"]" title="@L["Promote"]"><Icon><OmniIcon Name="OmniIconName.Upgrade" /></Icon></OmniButton>
-                        <OmniButton Variant="OmniButtonVariant.Danger" OnClick="@(() => RollbackRelease(r))" Disabled="@(!Permissions.Can(PermissionKeys.ReleaseRollback, r.Id))" Label="@L["Rollback"]" title="@L["Rollback"]"><Icon><OmniIcon Name="OmniIconName.ArrowUUpLeft" /></Icon></OmniButton>
+                        <LyraButton Variant="LyraButtonVariant.Secondary" OnClick="@(() => PromoteRelease(r))" Disabled="@(!_canWrite)" Label="@L["Promote"]" title="@L["Promote"]"><Icon><LyraIcon Name="LyraIconName.Upgrade" /></Icon></LyraButton>
+                        <LyraButton Variant="LyraButtonVariant.Danger" OnClick="@(() => RollbackRelease(r))" Disabled="@(!Permissions.Can(PermissionKeys.ReleaseRollback, r.Id))" Label="@L["Rollback"]" title="@L["Rollback"]"><Icon><LyraIcon Name="LyraIconName.ArrowUUpLeft" /></Icon></LyraButton>
                     }
                     else if (r.Status == ReleaseStatus.Archived)
                     {
                         @* Decision D2: the archived release kept its commit; run a complete pipeline from it. *@
-                        <OmniButton Variant="OmniButtonVariant.Secondary" OnClick="@(() => RelaunchFromCommit(r))" Disabled="@(!_canWrite || !ReleaseRelaunch.CanRelaunch(r.Status, r.CommitHash))" Label="@L["RelaunchFromCommit"]" title="@(ReleaseRelaunch.CanRelaunch(r.Status, r.CommitHash) ? L["RelaunchFromCommit"] : L["RelaunchFromCommitUnavailable"])"><Icon><OmniIcon Name="OmniIconName.Play" /></Icon></OmniButton>
+                        <LyraButton Variant="LyraButtonVariant.Secondary" OnClick="@(() => RelaunchFromCommit(r))" Disabled="@(!_canWrite || !ReleaseRelaunch.CanRelaunch(r.Status, r.CommitHash))" Label="@L["RelaunchFromCommit"]" title="@(ReleaseRelaunch.CanRelaunch(r.Status, r.CommitHash) ? L["RelaunchFromCommit"] : L["RelaunchFromCommitUnavailable"])"><Icon><LyraIcon Name="LyraIconName.Play" /></Icon></LyraButton>
                     }
                     @* STD-BTN detection 11: the status action (and Rollback) visible, the other actions in the menu. *@
                     @if (r.RevertPipelineId is not null || ReleaseRedeploy.IsOffered(r.Status) || r.PipelineRunId.HasValue)
                     {
-                        <OmniOverflowMenu Label="@L["MoreActions"]">
+                        <LyraOverflowMenu Label="@L["MoreActions"]">
                             @if (r.RevertPipelineId is not null)
                             {
-                                <OmniMenuItem Tone="OmniTone.Danger" OnClick="@(() => RollbackToPreviousColour(r))" Disabled="@(!_canWrite)" title="@L["RevertToPrevious"]"><Icon><OmniIcon Name="OmniIconName.ArrowUUpLeft" /></Icon><ChildContent>@L["RevertToPrevious"]</ChildContent></OmniMenuItem>
+                                <LyraMenuItem Tone="LyraTone.Danger" OnClick="@(() => RollbackToPreviousColour(r))" Disabled="@(!_canWrite)" title="@L["RevertToPrevious"]"><Icon><LyraIcon Name="LyraIconName.ArrowUUpLeft" /></Icon><ChildContent>@L["RevertToPrevious"]</ChildContent></LyraMenuItem>
                             }
                             @* R-72: any release whose artifact is kept can be deployed again; without one the entry says why. *@
                             @if (ReleaseRedeploy.IsOffered(r.Status))
                             {
-                                <OmniMenuItem OnClick="@(() => RedeployRelease(r))" Disabled="@(!_canWrite || !ReleaseRedeploy.CanRedeploy(r))" title="@RedeployTitle(r)"><Icon><OmniIcon Name="OmniIconName.Reset" /></Icon><ChildContent>@L["Redeploy"]</ChildContent></OmniMenuItem>
+                                <LyraMenuItem OnClick="@(() => RedeployRelease(r))" Disabled="@(!_canWrite || !ReleaseRedeploy.CanRedeploy(r))" title="@RedeployTitle(r)"><Icon><LyraIcon Name="LyraIconName.Reset" /></Icon><ChildContent>@L["Redeploy"]</ChildContent></LyraMenuItem>
                             }
                             @if (r.PipelineRunId.HasValue)
                             {
-                                <OmniMenuItem OnClick="@(() => Nav.NavigateTo($"/pipelines/runs/{r.PipelineRunId}"))" title="@L["ViewRun"]"><Icon><OmniIcon Name="OmniIconName.Eye" /></Icon><ChildContent>@L["ViewRun"]</ChildContent></OmniMenuItem>
+                                <LyraMenuItem OnClick="@(() => Nav.NavigateTo($"/pipelines/runs/{r.PipelineRunId}"))" title="@L["ViewRun"]"><Icon><LyraIcon Name="LyraIconName.Eye" /></Icon><ChildContent>@L["ViewRun"]</ChildContent></LyraMenuItem>
                             }
-                        </OmniOverflowMenu>
+                        </LyraOverflowMenu>
                     }
                     </span>
                 </Template>
-            </OmniDataGridColumn>
+            </LyraDataGridColumn>
         }
     </Columns>
 </AetheusDataGrid>

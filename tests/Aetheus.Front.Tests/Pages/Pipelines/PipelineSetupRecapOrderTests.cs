@@ -91,7 +91,7 @@ public sealed class PipelineSetupRecapOrderTests : BunitContext
         var cut = await RenderPanelAsync();
 
         var row = cut.Find("#setup-production-strategy").ParentElement!;
-        Assert.NotNull(row.QuerySelector(".pipeline-info-tip, [data-testid='pipeline-info-tip'], .omni-tooltip"));
+        Assert.NotNull(row.QuerySelector(".pipeline-info-tip, [data-testid='pipeline-info-tip'], .lyra-tooltip"));
     }
 
     [Fact]

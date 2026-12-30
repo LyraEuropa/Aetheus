@@ -19,12 +19,12 @@ public class ServerSetupDialogValidationTests : BunitContext
     public ServerSetupDialogValidationTests()
     {
         BunitTestHelper.RegisterServices(this);
-        Services.AddSingleton<OmniDialogService>(sp => new SpyDialogService(
+        Services.AddSingleton<LyraDialogService>(sp => new SpyDialogService(
             sp.GetRequiredService<NavigationManager>(),
             sp.GetRequiredService<IJSRuntime>()));
     }
 
-    private SpyDialogService Spy() => (SpyDialogService)Services.GetRequiredService<OmniDialogService>();
+    private SpyDialogService Spy() => (SpyDialogService)Services.GetRequiredService<LyraDialogService>();
 
     private IRenderedComponent<ServerSetupDialog> RenderDialog(ServerSetupKind kind, ServerSetupDialogModel model)
     {

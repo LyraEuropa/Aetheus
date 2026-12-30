@@ -26,7 +26,7 @@ internal static class DeliveryTemplateCatalog
             ["application-candidate"] = (
                 "Reusable build-once candidate orchestration with production baseline, QA and immutable release.",
                 "Application Delivery",
-                ["application-candidate-v1.yaml", "application-candidate-v2.yaml", "application-candidate-v3.yaml", "application-candidate-v4.yaml", "application-candidate-v5.yaml", "application-candidate-v6.yaml", "application-candidate-v7.yaml", "application-candidate-v8.yaml", "application-candidate-v9.yaml"]),
+                ["application-candidate-v1.yaml", "application-candidate-v2.yaml", "application-candidate-v3.yaml", "application-candidate-v4.yaml", "application-candidate-v5.yaml", "application-candidate-v6.yaml", "application-candidate-v7.yaml", "application-candidate-v8.yaml", "application-candidate-v9.yaml", "application-candidate-v10.yaml"]),
             ["application-promotion"] = (
                 "Reusable promotion orchestration deploying and verifying an already-qualified candidate.",
                 "Application Delivery",

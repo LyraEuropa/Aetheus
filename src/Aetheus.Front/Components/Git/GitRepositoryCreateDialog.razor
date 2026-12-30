@@ -1,29 +1,29 @@
 @* SPDX-License-Identifier: EUPL-1.2 *@
 
-<OmniTemplateForm TModel="CreateGitLightRepoRequest" Model="@_request" OnValidSubmit="@Submit">
-    <OmniDataAnnotationsValidator Localizer="@L" />
-    <OmniStack Gap="OmniSpacing.Small">
-        <OmniFormField Label="@L["Name"]" Class="omni-u-w-100" For="Name">
-            <OmniTextBox @bind-Value="_request.Name"
+<LyraTemplateForm TModel="CreateGitLightRepoRequest" Model="@_request" OnValidSubmit="@Submit">
+    <LyraDataAnnotationsValidator Localizer="@L" />
+    <LyraStack Gap="LyraSpacing.Small">
+        <LyraFormField Label="@L["Name"]" Class="lyra-u-w-100" For="Name">
+            <LyraTextBox @bind-Value="_request.Name"
 
-                Id="Name" Class="omni-u-w-100" />
-        </OmniFormField>
+                Id="Name" Class="lyra-u-w-100" />
+        </LyraFormField>
         <ValidationMessage For="@(() => _request.Name)" />
 
-        <OmniFormField Label="@L["Description"]" Class="omni-u-w-100" For="Description">
-            <OmniTextArea @bind-Value="_request.Description"
+        <LyraFormField Label="@L["Description"]" Class="lyra-u-w-100" For="Description">
+            <LyraTextArea @bind-Value="_request.Description"
 
-                Id="Description" Rows="3" Class="omni-u-w-100" />
-        </OmniFormField>
+                Id="Description" Rows="3" Class="lyra-u-w-100" />
+        </LyraFormField>
 
-        <OmniFormField Label="@L["DefaultBranch"]" Class="omni-u-w-100" For="DefaultBranch">
-            <OmniTextBox @bind-Value="_request.DefaultBranch"
+        <LyraFormField Label="@L["DefaultBranch"]" Class="lyra-u-w-100" For="DefaultBranch">
+            <LyraTextBox @bind-Value="_request.DefaultBranch"
 
-                Id="DefaultBranch" Placeholder="main" Class="omni-u-w-100" />
-        </OmniFormField>
+                Id="DefaultBranch" Placeholder="main" Class="lyra-u-w-100" />
+        </LyraFormField>
 
         <DialogFooter OnCancel="@Cancel">
-            <OmniButton Variant="OmniButtonVariant.Primary" ButtonType="OmniButtonType.Submit" Class="@(_submitting ? "btn-busy" : null)" Busy="@(_submitting)"><Icon><OmniIcon Name="OmniIconName.Add" /></Icon><ChildContent><span>@L["Create"]</span></ChildContent></OmniButton>
+            <LyraButton Variant="LyraButtonVariant.Primary" ButtonType="LyraButtonType.Submit" Class="@(_submitting ? "btn-busy" : null)" Busy="@(_submitting)"><Icon><LyraIcon Name="LyraIconName.Add" /></Icon><ChildContent><span>@L["Create"]</span></ChildContent></LyraButton>
         </DialogFooter>
-    </OmniStack>
-</OmniTemplateForm>
+    </LyraStack>
+</LyraTemplateForm>

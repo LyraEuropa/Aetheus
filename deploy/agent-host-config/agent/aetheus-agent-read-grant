@@ -90,7 +90,11 @@ change_open_file() {
             echo "$NAME: could not grant $AGENT access to $2" >&2
         fi
     else
-        setfacl -x "u:$AGENT" /proc/self/fd/3 2>/dev/null || true
+        # The grant also added a mask, which goes with it unless another account is named there.
+        if setfacl -x "u:$AGENT" /proc/self/fd/3 2>/dev/null \
+            && ! getfacl -cp /proc/self/fd/3 2>/dev/null | grep -Eq '^(default:|(user|group):[^:])'; then
+            setfacl -b /proc/self/fd/3 2>/dev/null || true
+        fi
     fi
     exit 0
 }

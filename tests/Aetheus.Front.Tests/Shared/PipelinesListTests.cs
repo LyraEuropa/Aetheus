@@ -101,7 +101,7 @@ public class PipelinesListTests : BunitContext
 
         cut.WaitForState(() => cut.FindComponents<PipelineDependencyGrid>().Count == 1);
         Assert.Equal(["release"], cut.FindComponent<PipelineDependencyGrid>().Instance.Items.Select(item => item.Name));
-        var childrenToggle = cut.FindComponents<OmniEurope.Blazor.Components.OmniCheckBox<bool>>()
+        var childrenToggle = cut.FindComponents<LyraEuropa.Blazor.Components.LyraCheckBox<bool>>()
             .Single(box => box.Markup.Contains("PipelinesWithChildren", StringComparison.Ordinal));
         Assert.True(childrenToggle.Instance.Value);
         Assert.DoesNotContain("ClearFilters", cut.Markup, StringComparison.Ordinal);
@@ -212,15 +212,15 @@ public class PipelinesListTests : BunitContext
         var host = _host!;
 
         var create = host.WaitForElement(".pipeline-list-new-button");
-        Assert.Contains("omni-button--primary", create.ClassName, StringComparison.Ordinal);
+        Assert.Contains("lyra-button--primary", create.ClassName, StringComparison.Ordinal);
         Assert.DoesNotContain(host.FindAll("button"), button =>
             button.TextContent.Contains("Import", StringComparison.Ordinal)
-            && !button.ClassList.Contains("omni-menu__item"));
+            && !button.ClassList.Contains("lyra-menu__item"));
 
-        host.Find(".omni-overflow-menu__trigger").Click();
+        host.Find(".lyra-overflow-menu__trigger").Click();
 
         // Import, then the picking of the rows of the list (a writer may pick them to update or delete).
-        var items = host.FindAll(".omni-overflow-menu__popup .omni-menu__item");
+        var items = host.FindAll(".lyra-overflow-menu__popup .lyra-menu__item");
         Assert.Equal(2, items.Count);
         Assert.Contains("Import", items[0].TextContent, StringComparison.Ordinal);
         Assert.Contains("FleetSelectAll", items[1].TextContent, StringComparison.Ordinal);
@@ -592,7 +592,7 @@ public class PipelinesListTests : BunitContext
         Assert.Equal(2, _handler.Requests.Count(request => request.Url.Contains("api/pipelines/dependencies")));
         // Any render while the reload is in flight - a run event, a toast - showed the loader.
         cut.Render();
-        Assert.Empty(cut.FindAll(".aetheus-loader.omni-logo-loader--large"));
+        Assert.Empty(cut.FindAll(".aetheus-loader.lyra-logo-loader--large"));
         Assert.Contains("Build", cut.Markup, StringComparison.Ordinal);
 
         pending.SetResult(Groups(leaves: [new PipelineDependencyDto { Id = 7, Name = "Build" }]));
@@ -639,6 +639,27 @@ public class PipelinesListTests : BunitContext
     }
 
     [Fact]
+    public void RecentRuns_NotFinished_AreAllListed_BeyondTwenty()
+    {
+        _handler.SetJsonResponse("api/pipelines/dependencies", Groups());
+        _handler.SetJsonResponse("api/pipelines/runs/recent", Enumerable.Range(1, 23)
+            .Select(id => new PipelineRunDto
+            {
+                Id = id,
+                PipelineId = 1,
+                PipelineName = "CI",
+                Status = PipelineStatus.WaitingForApproval,
+                StartedAt = new DateTime(2026, 1, 1).AddMinutes(-id)
+            })
+            .ToList());
+
+        var cut = RenderList();
+        OpenRunsTab(cut);
+
+        cut.WaitForAssertion(() => Assert.Equal(23, cut.FindComponent<PipelineRunsGrid>().Instance.Items.Count));
+    }
+
+    [Fact]
     public async Task ClearFilters_ResetsSearchAndTrigger()
     {
         _handler.SetJsonResponse("api/pipelines/dependencies", Groups());
@@ -679,7 +700,7 @@ public class PipelinesListTests : BunitContext
     /// <summary>The view switch sits in the page header (the host's outlet), not in the
     /// list.</summary>
     private IReadOnlyList<AngleSharp.Dom.IElement> ViewItems() =>
-        _host!.FindAll(".pipeline-view-switch .omni-select-bar__item");
+        _host!.FindAll(".pipeline-view-switch .lyra-select-bar__item");
 
     [Fact]
     public async Task R2100_LeavingThePageWhileItLoads_DoesNotUseTheDisposedLiveLifetime()

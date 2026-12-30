@@ -16,7 +16,7 @@ public sealed class NotificationChannelEditDialogBehaviorTests : BunitContext
     public NotificationChannelEditDialogBehaviorTests()
     {
         _handler = BunitTestHelper.RegisterServices(this);
-        Services.AddSingleton<OmniDialogService>(sp => new SpyDialogService(
+        Services.AddSingleton<LyraDialogService>(sp => new SpyDialogService(
             sp.GetRequiredService<Microsoft.AspNetCore.Components.NavigationManager>(),
             sp.GetRequiredService<IJSRuntime>()));
     }
@@ -90,7 +90,7 @@ public sealed class NotificationChannelEditDialogBehaviorTests : BunitContext
         Assert.Equal(false, Spy.LastResult);
     }
 
-    private SpyDialogService Spy => (SpyDialogService)Services.GetRequiredService<OmniDialogService>();
+    private SpyDialogService Spy => (SpyDialogService)Services.GetRequiredService<LyraDialogService>();
     private static object Model(NotificationChannelEditDialog instance) => typeof(NotificationChannelEditDialog)
         .GetField("_model", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(instance)!;
     private static void Set(object model, string property, object? value) => model.GetType().GetProperty(property)!.SetValue(model, value);

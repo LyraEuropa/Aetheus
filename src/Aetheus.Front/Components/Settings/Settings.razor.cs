@@ -17,7 +17,7 @@ public partial class Settings : IDisposable
     [Inject] private BreadcrumbService Breadcrumb { get; set; } = default!;
     [Inject] private IConfiguration Configuration { get; set; } = default!;
     [Inject] private ApiClient Api { get; set; } = default!;
-    [Inject] private OmniAppearanceState Appearance { get; set; } = default!;
+    [Inject] private LyraAppearanceState Appearance { get; set; } = default!;
     [Inject] private IUserPreferences Preferences { get; set; } = default!;
 
     private string _displayName = string.Empty;
@@ -105,7 +105,7 @@ public partial class Settings : IDisposable
         _language = activeCulture.StartsWith("fr", StringComparison.OrdinalIgnoreCase) ? "fr-FR" : "en";
     }
 
-    // OE selects a tab by its key: each tab's Key is its path segment in TabNames.
+    // LE selects a tab by its key: each tab's Key is its path segment in TabNames.
     private async Task OnTabChange(string? key)
     {
         var index = Array.FindIndex(TabNames, name => name.Equals(key, StringComparison.Ordinal));

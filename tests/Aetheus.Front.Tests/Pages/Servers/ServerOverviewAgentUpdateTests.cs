@@ -64,7 +64,7 @@ public class ServerOverviewAgentUpdateTests : BunitContext
 
         var button = UpdateButton(cut);
         Assert.NotNull(button);
-        Assert.Contains("omni-button--primary", button.ClassList);
+        Assert.Contains("lyra-button--primary", button.ClassList);
         Assert.Equal("UpdateAgent", button.GetAttribute("title"));
         Assert.NotNull(button.QuerySelector("svg"));
     }
@@ -98,7 +98,7 @@ public class ServerOverviewAgentUpdateTests : BunitContext
     [Fact]
     public void TheClick_ConfirmsWithBothVersions_ThenQueuesTheUpdate()
     {
-        var dialog = (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+        var dialog = (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
         dialog.ConfirmResult = true;
         var cut = RenderOverview(Server(AgentCompatibilityStatus.UpdateRequired));
 
@@ -113,7 +113,7 @@ public class ServerOverviewAgentUpdateTests : BunitContext
     [Fact]
     public async Task ADeclinedConfirmation_QueuesNothing()
     {
-        var dialog = (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+        var dialog = (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
         dialog.ConfirmResult = false;
         var cut = RenderOverview(Server(AgentCompatibilityStatus.UpdateRequired));
 
@@ -132,7 +132,7 @@ public class ServerOverviewAgentUpdateTests : BunitContext
 
     private IRenderedComponent<ServerOverviewSection> ConfirmUpdate(ServerDetailDto server)
     {
-        var dialog = (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+        var dialog = (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
         dialog.ConfirmResult = true;
         var cut = RenderOverview(server);
         UpdateButton(cut)!.Click();

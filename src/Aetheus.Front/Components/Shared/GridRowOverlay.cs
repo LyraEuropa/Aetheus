@@ -34,8 +34,8 @@ internal sealed class GridRowOverlay<TItem> where TItem : notnull
     /// else on top; a window that is not virtualized keeps its page size. The total moves only for a row this
     /// window proves present or added, so a change the window cannot see never counts twice.
     /// </summary>
-    public OmniDataGridResult<TItem> Apply(
-        OmniDataGridResult<TItem> held, int skip, int pageSize, bool virtualized, Func<TItem, object?> keyOf)
+    public LyraDataGridResult<TItem> Apply(
+        LyraDataGridResult<TItem> held, int skip, int pageSize, bool virtualized, Func<TItem, object?> keyOf)
     {
         if (_changes.Count == 0) return held;
         var rows = held.Items.ToList();
@@ -61,7 +61,7 @@ internal sealed class GridRowOverlay<TItem> where TItem : notnull
         }
 
         if (!virtualized && pageSize > 0 && rows.Count > pageSize) rows.RemoveRange(pageSize, rows.Count - pageSize);
-        return new OmniDataGridResult<TItem>(rows, total);
+        return new LyraDataGridResult<TItem>(rows, total);
     }
 
     private static int InsertionIndex(List<TItem> rows, Change change)

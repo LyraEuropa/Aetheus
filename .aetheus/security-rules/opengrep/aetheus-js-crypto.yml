@@ -206,7 +206,7 @@ rules:
               # messages of its own peer, not of another page: event.origin is empty or meaningless
               # there (Atlas finding 2121, an RTCDataChannel). Only a window-like receiver is held to it.
               # The receiver is recognised by its last name (`socket`, `this._socket`, `channel.port1`, `ws`,
-              # `this.ws`; R-21, the CDP and BiDi WebSockets of OE and Atlas) or by being constructed in place
+              # `this.ws`; R-21, the CDP and BiDi WebSockets of LE and Atlas) or by being constructed in place
               # (`new WebSocket(url).onmessage`).
               - metavariable-regex:
                   metavariable: $W

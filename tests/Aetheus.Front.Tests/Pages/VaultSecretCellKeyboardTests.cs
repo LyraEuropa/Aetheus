@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: EUPL-1.2
 using Aetheus.Front.Tests.TestDoubles;
 using Bunit;
+using LyraEuropa.Blazor.Components;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
-using OmniEurope.Blazor.Components;
 using HelpCenterPage = Aetheus.Front.Components.Help.HelpCenter;
 using ProjectsPage = Aetheus.Front.Components.Projects.Projects;
 
@@ -28,7 +28,7 @@ public sealed class VaultSecretCellKeyboardTests : BunitContext
         });
     }
 
-    private ImmediateDialogService Dialog => (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+    private ImmediateDialogService Dialog => (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
 
     [Theory]
     [InlineData("Enter", 1)]

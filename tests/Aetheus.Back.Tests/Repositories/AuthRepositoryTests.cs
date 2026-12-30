@@ -51,17 +51,17 @@ public class AuthRepositoryTests : IDisposable
     [Fact]
     public async Task FindServerByHostnameAsync_Found()
     {
-        _db.Servers.Add(new Server { Name = "srv", Hostname = "srv.local" });
+        _db.Servers.Add(new Server { Name = "srv", Hostname = "srv.local", OrganizationId = 1 });
         await _db.SaveChangesAsync(cancellationToken: TestContext.Current.CancellationToken);
 
-        var result = await _repo.FindServerByHostnameAsync("srv.local", ct: TestContext.Current.CancellationToken);
+        var result = await _repo.FindServerByHostnameAsync(1, "srv.local", ct: TestContext.Current.CancellationToken);
         Assert.NotNull(result);
     }
 
     [Fact]
     public async Task FindServerByHostnameAsync_NotFound()
     {
-        Assert.Null(await _repo.FindServerByHostnameAsync("notexist", ct: TestContext.Current.CancellationToken));
+        Assert.Null(await _repo.FindServerByHostnameAsync(1, "notexist", ct: TestContext.Current.CancellationToken));
     }
 
     [Fact]

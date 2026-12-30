@@ -25,6 +25,7 @@ public static class PipelineRunListRows
         PipelineName = r.Pipeline != null ? r.Pipeline.Name : string.Empty,
         BuildNumber = r.BuildNumber,
         Status = r.Status,
+        ResultRefused = r.ResultRefused,
         RunToEnd = r.RunToEnd,
         ProjectedWarningsJson = r.WarningsJson,
         // Only an active run can still be waiting. A finished run keeps the column (it is the last
@@ -99,6 +100,7 @@ public static class PipelineRunListRows
         PipelineName = r.Pipeline != null ? r.Pipeline.Name : string.Empty,
         BuildNumber = r.BuildNumber,
         Status = r.Status,
+        ResultRefused = r.ResultRefused,
         RunToEnd = r.RunToEnd,
         ProjectedWarningsJson = r.WarningsJson,
         WaitingReason = r.Status == PipelineStatus.Running || r.Status == PipelineStatus.Pending

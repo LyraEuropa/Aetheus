@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: EUPL-1.2
 using Aetheus.Front.Components.Shared;
 using Bunit;
+using LyraEuropa.Blazor.Components;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
-using OmniEurope.Blazor.Components;
 
 namespace Aetheus.Front.Tests.Shared;
 
@@ -11,12 +11,12 @@ namespace Aetheus.Front.Tests.Shared;
 /// carrying the total, whose dialog lists every reader as a link.</summary>
 public sealed class ResourceUsageSummaryTests : BunitContext
 {
-    private readonly IRenderedComponent<OmniComponentsHost> _host;
+    private readonly IRenderedComponent<LyraComponentsHost> _host;
 
     public ResourceUsageSummaryTests()
     {
         BunitTestHelper.RegisterServices(this);
-        _host = Render<OmniComponentsHost>(p => p.Add(h => h.OverlayService, Services.GetRequiredService<OmniOverlayService>()));
+        _host = Render<LyraComponentsHost>(p => p.Add(h => h.OverlayService, Services.GetRequiredService<LyraOverlayService>()));
     }
 
     private static ResourceUsageUserDto Pipeline(int id, string name) =>
@@ -40,7 +40,7 @@ public sealed class ResourceUsageSummaryTests : BunitContext
     {
         var cut = RenderSummary(Pipeline(10, "deploy-prod"), Pipeline(11, "release-fast"));
 
-        Assert.Equal("2", cut.Find("button.omni-badge").TextContent.Trim());
+        Assert.Equal("2", cut.Find("button.lyra-badge").TextContent.Trim());
         Assert.False(string.IsNullOrWhiteSpace(cut.Find("button").GetAttribute("aria-label")));
         Assert.DoesNotContain("deploy-prod", cut.Markup, StringComparison.Ordinal);
         Assert.DoesNotContain("release-fast", cut.Markup, StringComparison.Ordinal);
@@ -54,12 +54,12 @@ public sealed class ResourceUsageSummaryTests : BunitContext
 
         cut.Find("button").Click();
 
-        _host.WaitForAssertion(() => Assert.NotEmpty(_host.FindAll(".omni-dialog")));
-        Assert.Equal("ResourceUsageDialogTitle", _host.Find(".omni-dialog__title").TextContent);
-        var links = _host.FindAll(".omni-dialog a");
+        _host.WaitForAssertion(() => Assert.NotEmpty(_host.FindAll(".lyra-dialog")));
+        Assert.Equal("ResourceUsageDialogTitle", _host.Find(".lyra-dialog__title").TextContent);
+        var links = _host.FindAll(".lyra-dialog a");
         Assert.Equal(["/pipelines/10", "/pipelines/11", "/pipelines/12"], links.Select(l => l.GetAttribute("href")));
         Assert.Equal(["deploy-prod", "release-fast", "nightly"], links.Select(l => l.TextContent.Trim()));
-        Assert.NotEmpty(_host.FindAll(".omni-dialog__close"));
+        Assert.NotEmpty(_host.FindAll(".lyra-dialog__close"));
     }
 
     [Fact]
@@ -67,11 +67,11 @@ public sealed class ResourceUsageSummaryTests : BunitContext
     {
         var cut = RenderSummary(Pipeline(10, "deploy-prod"), Pipeline(11, "release-fast"));
         cut.Find("button").Click();
-        _host.WaitForAssertion(() => Assert.NotEmpty(_host.FindAll(".omni-dialog a")));
+        _host.WaitForAssertion(() => Assert.NotEmpty(_host.FindAll(".lyra-dialog a")));
 
-        _host.FindAll(".omni-dialog a")[1].Click();
+        _host.FindAll(".lyra-dialog a")[1].Click();
 
-        _host.WaitForAssertion(() => Assert.Empty(_host.FindAll(".omni-dialog")));
+        _host.WaitForAssertion(() => Assert.Empty(_host.FindAll(".lyra-dialog")));
     }
 
     [Fact]

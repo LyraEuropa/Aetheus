@@ -51,10 +51,11 @@ public interface IAiTaskService
     Task<string?> FindPipelineProfileProblemAsync(string? profileName, int organizationId, CancellationToken ct);
 
     Task<PaginatedResult<AiRunResultDto>> GetResultsAsync(
-        int? definitionId, int? pipelineRunId, PaginationRequest request, CancellationToken ct);
+        int? definitionId, int? pipelineRunId, PaginationRequest request, CancellationToken ct,
+        int? organizationId = null);
     Task<AiRunResultDto> PublishResultAsync(PublishAiRunResultRequest request, CancellationToken ct);
     Task<AiRunResultDto?> GetResultAsync(int id, CancellationToken ct);
-    Task<AiConsumptionDto> GetConsumptionAsync(int? projectId, CancellationToken ct);
+    Task<AiConsumptionDto> GetConsumptionAsync(int? projectId, CancellationToken ct, int? organizationId = null);
 }
 
 public sealed record AiExecutionSpec(

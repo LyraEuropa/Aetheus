@@ -15,14 +15,20 @@ public interface IGitLightService
         CancellationToken ct = default);
 
     Task<GitLightRepoDto?> GetRepositoryAsync(int id, CancellationToken ct = default);
+
+    /// <summary>Creates a hosted repository. Refused (409) when the project has one of that name, or when the server's disk still
+    /// holds the folder of a former one, whose history it would take over.</summary>
     Task<GitLightRepoDto> CreateRepositoryAsync(CreateGitLightRepoRequest request, CancellationToken ct = default);
+
+    /// <summary>The same for the seeds alone, on a folder that may be there: a database made again beside the folders of the
+    /// former one finds its own seeded repository, and the seed then writes what it expects in it.</summary>
+    Task<GitLightRepoDto> CreateSeedRepositoryAsync(CreateGitLightRepoRequest request, CancellationToken ct = default);
 
     /// <summary>Creates the repository of a project's system configuration files (ADR-057), flagged so that no
     /// pipeline definition, workspace or push trigger takes it for the project's source.</summary>
     Task<GitLightRepoDto> CreateConfigurationRepositoryAsync(CreateGitLightRepoRequest request, CancellationToken ct = default);
     Task EnsureRepositoryInitializedAsync(int id, CancellationToken ct = default);
     Task<GitLightRepoDto?> UpdateRepositoryAsync(int id, UpdateGitLightRepoRequest request, CancellationToken ct = default);
-    Task<bool> DeleteRepositoryAsync(int id, CancellationToken ct = default);
 
     // Commits
     Task<PaginatedResult<GitLightCommitDto>> GetCommitsAsync(int repoId, string? refName, int page, int pageSize, string? search = null, CancellationToken ct = default, GitCommitLogFilter? filter = null);

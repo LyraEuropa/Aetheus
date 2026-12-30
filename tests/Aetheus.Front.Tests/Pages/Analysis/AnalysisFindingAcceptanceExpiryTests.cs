@@ -66,16 +66,16 @@ public sealed class AnalysisFindingAcceptanceExpiryTests : BunitContext
     public void AcceptingACveWatchFinding_OffersThe30_90_And180DayLengths_With90Preselected_AndNoFreeDate()
     {
         var cut = RenderFinding("cve-watch");
-        Assert.NotEmpty(cut.FindAll(".analysis-decision-details .omni-date-time-picker, .analysis-decision-details [type='datetime-local']"));
+        Assert.NotEmpty(cut.FindAll(".analysis-decision-details .lyra-date-time-picker, .analysis-decision-details [type='datetime-local']"));
 
         cut.Find("[data-testid='analysis-decision-Accepted']").Click();
 
         // The server derives the date: the bar only offers the three lengths, the middle one (90 days) is selected.
-        var choices = cut.FindAll(".analysis-decision-details .omni-select-bar [role='radio']");
+        var choices = cut.FindAll(".analysis-decision-details .lyra-select-bar [role='radio']");
         Assert.Equal(3, choices.Count);
         Assert.Equal(["false", "true", "false"], choices.Select(choice => choice.GetAttribute("aria-checked")));
-        Assert.Empty(cut.FindAll(".analysis-decision-details .omni-date-time-picker, .analysis-decision-details [type='datetime-local']"));
-        Assert.Equal(2, cut.FindAll(".analysis-decision-details .omni-form-field").Count);
+        Assert.Empty(cut.FindAll(".analysis-decision-details .lyra-date-time-picker, .analysis-decision-details [type='datetime-local']"));
+        Assert.Equal(2, cut.FindAll(".analysis-decision-details .lyra-form-field").Count);
     }
 
     [Fact]
@@ -86,7 +86,7 @@ public sealed class AnalysisFindingAcceptanceExpiryTests : BunitContext
         cut.Find("textarea").Input("Risk accepted until the vendor ships a fix.");
         cut.Find("[data-testid='analysis-decision-Accepted']").Click();
 
-        cut.FindAll(".analysis-decision-details .omni-select-bar [role='radio']")[2].Click();
+        cut.FindAll(".analysis-decision-details .lyra-select-bar [role='radio']")[2].Click();
         cut.Find(".analysis-decision-form form").Submit();
 
         cut.WaitForAssertion(() =>
@@ -121,8 +121,8 @@ public sealed class AnalysisFindingAcceptanceExpiryTests : BunitContext
 
         cut.Find("[data-testid='analysis-decision-Accepted']").Click();
 
-        Assert.Empty(cut.FindAll(".analysis-decision-details .omni-select-bar"));
-        Assert.NotEmpty(cut.FindAll(".analysis-decision-details .omni-date-time-picker, .analysis-decision-details [type='datetime-local']"));
+        Assert.Empty(cut.FindAll(".analysis-decision-details .lyra-select-bar"));
+        Assert.NotEmpty(cut.FindAll(".analysis-decision-details .lyra-date-time-picker, .analysis-decision-details [type='datetime-local']"));
     }
 
     [Fact]
@@ -132,8 +132,8 @@ public sealed class AnalysisFindingAcceptanceExpiryTests : BunitContext
 
         cut.Find("[data-testid='analysis-decision-FalsePositive']").Click();
 
-        Assert.Empty(cut.FindAll(".analysis-decision-details .omni-select-bar"));
-        Assert.NotEmpty(cut.FindAll(".analysis-decision-details .omni-date-time-picker, .analysis-decision-details [type='datetime-local']"));
+        Assert.Empty(cut.FindAll(".analysis-decision-details .lyra-select-bar"));
+        Assert.NotEmpty(cut.FindAll(".analysis-decision-details .lyra-date-time-picker, .analysis-decision-details [type='datetime-local']"));
     }
 
     [Fact]

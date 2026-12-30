@@ -44,12 +44,13 @@ public class OwnerTypeSelectorTests : BunitContext
     }
 
     [Fact]
-    public void Renders_GlobalKind_ByDefault()
+    public void Renders_GlobalKind_ForAResourceSavedWithoutOwner()
     {
         var cut = Render<OwnerTypeSelector>(p => p
-            .Add(x => x.Projects, MakeProjects()));
+            .Add(x => x.Projects, MakeProjects())
+            .Add(x => x.SavedOwnerless, true));
 
-        // Global kind is the default with no owner parameters bound, and it loads neither
+        // Global kind is inferred with no owner parameters bound, and it loads neither
         // environments nor project-servers (those are project-scoped fetches).
         var kindField = typeof(OwnerTypeSelector)
             .GetField("_kind", Priv)!;
@@ -187,9 +188,9 @@ public class OwnerTypeSelectorTests : BunitContext
             .GetField("_kind", Priv)!
             .GetValue(cut.Instance)!;
         Assert.Equal(OwnerTypeSelector.OwnerKind.Project, kind);
-        Assert.Single(cut.FindAll(".omni-drop-down"));
+        Assert.Single(cut.FindAll(".lyra-drop-down"));
 
-        cut.Find(".omni-drop-down").Change("1");
+        cut.Find(".lyra-drop-down").Change("1");
         Assert.Equal(2, projectId);
     }
 
@@ -345,7 +346,8 @@ public class OwnerTypeSelectorTests : BunitContext
     public void LateArrivingProjectId_StillInfersProjectKind()
     {
         var cut = Render<OwnerTypeSelector>(p => p
-            .Add(x => x.Projects, MakeProjects()));
+            .Add(x => x.Projects, MakeProjects())
+            .Add(x => x.SavedOwnerless, true));
         Assert.Equal(OwnerTypeSelector.OwnerKind.Global, ReadKind(cut.Instance));
 
         cut.Render(p => p
@@ -476,8 +478,8 @@ public class OwnerTypeSelectorTests : BunitContext
         Assert.Equal(2, ProjectDropDown(cut).Instance.Value);
     }
 
-    private static IRenderedComponent<OmniEurope.Blazor.Components.OmniDropDown<int?>> ProjectDropDown(IRenderedComponent<OwnerTypeSelector> cut)
-        => cut.FindComponents<OmniEurope.Blazor.Components.OmniDropDown<int?>>().Single(d => d.Instance.Id == "owner-project");
+    private static IRenderedComponent<LyraEuropa.Blazor.Components.LyraDropDown<int?>> ProjectDropDown(IRenderedComponent<OwnerTypeSelector> cut)
+        => cut.FindComponents<LyraEuropa.Blazor.Components.LyraDropDown<int?>>().Single(d => d.Instance.Id == "owner-project");
 
     private static int? ReadSelectedProjectId(OwnerTypeSelector instance)
         => (int?)typeof(OwnerTypeSelector).GetField("_selectedProjectId", Priv)!.GetValue(instance);

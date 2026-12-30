@@ -14,20 +14,30 @@ internal static class AnalysisGradeProducerSteps
         IEnumerable<PipelineStageDefinition> stages,
         PipelineAnalysisGradeRuleDefinition rule)
     {
-        ArgumentNullException.ThrowIfNull(stages);
-        ArgumentNullException.ThrowIfNull(rule);
-        if (!PipelineAnalysisGateRuleValidator.TryParseEnum<AnalysisCategory>(rule.Category, out var parsed)
-            || parsed is not { } category)
-            return null;
-        var readsAMetric = !string.IsNullOrWhiteSpace(rule.Metric);
-        var names = stages
-            .SelectMany(stage => stage.Steps)
-            .Where(step => !string.IsNullOrWhiteSpace(step.Name) && Produces(step, category, readsAMetric))
-            .Select(step => step.Name)
+        var names = Producers(stages, rule)
+            .Select(producer => producer.Step.Name)
+            .Where(name => !string.IsNullOrWhiteSpace(name))
             .Distinct(StringComparer.Ordinal)
             .Take(MaxNamed)
             .ToList();
         return names.Count == 0 ? null : string.Join(", ", names);
+    }
+
+    /// <summary>The steps that publish the evidence the rule reads, each with its stage; empty when the rule has no
+    /// category.</summary>
+    public static IEnumerable<(PipelineStageDefinition Stage, PipelineStepDefinition Step)> Producers(
+        IEnumerable<PipelineStageDefinition> stages,
+        PipelineAnalysisGradeRuleDefinition rule)
+    {
+        ArgumentNullException.ThrowIfNull(stages);
+        ArgumentNullException.ThrowIfNull(rule);
+        if (!PipelineAnalysisGateRuleValidator.TryParseEnum<AnalysisCategory>(rule.Category, out var parsed)
+            || parsed is not { } category)
+            return [];
+        var readsAMetric = !string.IsNullOrWhiteSpace(rule.Metric);
+        return stages
+            .SelectMany(stage => stage.Steps.Select(step => (Stage: stage, Step: step)))
+            .Where(item => Produces(item.Step, category, readsAMetric));
     }
 
     private static bool Produces(PipelineStepDefinition step, AnalysisCategory category, bool readsAMetric) =>
@@ -38,9 +48,8 @@ internal static class AnalysisGradeProducerSteps
             "complexity" => category is AnalysisCategory.CodeQuality or AnalysisCategory.Architecture,
             // A lint step publishes findings only: it never produces the value of a metric.
             "lint" => !readsAMetric
-                && category == (string.Equals(step.AnalysisCategory?.Trim(), "accessibility", StringComparison.OrdinalIgnoreCase)
-                    ? AnalysisCategory.Accessibility
-                    : AnalysisCategory.CodeQuality),
+                && LintAnalysisCategories.TryParse(step.AnalysisCategory, out var published)
+                && category == published,
             // A scanner publishes findings; the only metrics it publishes are the duplication of the clone detector and
             // the JavaScript and TypeScript complexity of eslint-complexity.
             "scanner" => (!readsAMetric || category == AnalysisCategory.Duplication

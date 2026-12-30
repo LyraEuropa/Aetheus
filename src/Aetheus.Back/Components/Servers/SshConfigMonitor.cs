@@ -79,16 +79,7 @@ internal sealed class SshConfigMonitor(
         var message = string.Join("; ", alerts.Select(a => a.Message));
         logger.LogWarning("SSH configuration changed on server {ServerId} ({ServerName}): {Changes}",
             server.Id, server.Name, message);
-        await alertHub.Clients.Group(HubGroups.Alerts).SendAsync("AlertTriggered", new AlertTriggeredDto
-        {
-            RuleName = "Sec-Audit",
-            ServerId = server.Id,
-            ServerName = server.Name,
-            Metric = Metric,
-            Severity = severity,
-            Message = message,
-            TriggeredAt = now
-        }, ct).ConfigureAwait(false);
+        await alertHub.SendServerAlertAsync(server, "Sec-Audit", Metric, severity, message, now, ct).ConfigureAwait(false);
         if (domainEvents is not null)
         {
             await domainEvents.DispatchAsync(

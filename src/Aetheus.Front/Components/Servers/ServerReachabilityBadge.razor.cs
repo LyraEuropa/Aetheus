@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: EUPL-1.2
-using OmniEurope.Blazor.Components;
+using LyraEuropa.Blazor.Components;
 
 namespace Aetheus.Front.Components.Servers;
 
@@ -26,18 +26,18 @@ public partial class ServerReachabilityBadge
             ? Server.ExternalProbe
             : ServerReachability.NotProbed;
 
-    private OmniIconName StatusIcon => Effective switch
+    private LyraIconName StatusIcon => Effective switch
     {
-        ServerReachability.HostReachable => OmniIconName.PlugsConnected,
-        ServerReachability.HostUnreachable => OmniIconName.Offline,
-        _ => OmniIconName.Question
+        ServerReachability.HostReachable => LyraIconName.PlugsConnected,
+        ServerReachability.HostUnreachable => LyraIconName.Offline,
+        _ => LyraIconName.Question
     };
 
-    private OmniTone Tone => Effective switch
+    private LyraTone Tone => Effective switch
     {
-        ServerReachability.HostReachable => OmniTone.Warning,
-        ServerReachability.HostUnreachable => OmniTone.Danger,
-        _ => OmniTone.Neutral
+        ServerReachability.HostReachable => LyraTone.Warning,
+        ServerReachability.HostUnreachable => LyraTone.Danger,
+        _ => LyraTone.Neutral
     };
 
     /// <summary>The full sentence (what the case means), then where and when the probe ran.</summary>

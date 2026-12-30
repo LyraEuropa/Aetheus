@@ -36,7 +36,8 @@ public sealed class PipelineNameOwnedByAnotherProjectTests : IDisposable
             repository, Substitute.For<IPipelineGitService>(), Substitute.For<IAuditService>(),
             NullLogger<PipelineService>.Instance, Substitute.For<IEntityChangeNotifier>(),
             Substitute.For<IHttpContextAccessor>(), TimeProvider.System,
-            new PipelineTemplateResolver(repository), Substitute.For<IOrganizationRepository>());
+            new PipelineTemplateResolver(repository), Substitute.For<IOrganizationRepository>(),
+            Substitute.For<IPipelineDeletionGuardRepository>());
     }
 
     public void Dispose() => _db.Dispose();

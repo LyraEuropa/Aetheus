@@ -4,10 +4,10 @@ using System.Reflection;
 using Aetheus.Front.Components.Plugins;
 using Aetheus.Front.Tests.TestDoubles;
 using Bunit;
+using LyraEuropa.Blazor.Components;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.JSInterop;
-using OmniEurope.Blazor.Components;
 
 namespace Aetheus.Front.Tests.Pages.Plugins;
 
@@ -20,12 +20,12 @@ public class PluginRegisterDialogTests : BunitContext
     public PluginRegisterDialogTests() => _handler = BunitTestHelper.RegisterServices(this, isAdmin: true);
 
     private void RegisterSpyDialog() =>
-        Services.AddSingleton<OmniDialogService>(sp => new SpyDialogService(
+        Services.AddSingleton<LyraDialogService>(sp => new SpyDialogService(
             sp.GetRequiredService<NavigationManager>(),
             sp.GetRequiredService<IJSRuntime>()));
 
-    private SpyDialogService Spy() => (SpyDialogService)Services.GetRequiredService<OmniDialogService>();
-    private OmniOverlayService Notifications => Services.GetRequiredService<OmniOverlayService>();
+    private SpyDialogService Spy() => (SpyDialogService)Services.GetRequiredService<LyraDialogService>();
+    private LyraOverlayService Notifications => Services.GetRequiredService<LyraOverlayService>();
 
     private static void SetModel(PluginRegisterDialog instance, string name, string version)
     {
@@ -66,7 +66,7 @@ public class PluginRegisterDialogTests : BunitContext
         await InvokeSubmit(cut);
 
         Assert.Contains(_handler.Requests, r => r.Method == "POST" && r.Url.Contains("api/plugins"));
-        Assert.Contains(Notifications.Toasts(), m => m.Severity == OmniSeverity.Success);
+        Assert.Contains(Notifications.Toasts(), m => m.Severity == LyraSeverity.Success);
         Assert.True(Spy().Closed);
         var registered = Assert.IsType<PluginRegistrationDto>(Spy().LastResult);
         Assert.Equal(9, registered.Id);
@@ -83,8 +83,8 @@ public class PluginRegisterDialogTests : BunitContext
         await InvokeSubmit(cut);
 
         Assert.Contains(_handler.Requests, r => r.Method == "POST" && r.Url.Contains("api/plugins"));
-        Assert.Contains(Notifications.Toasts(), m => m.Severity == OmniSeverity.Danger);
-        Assert.DoesNotContain(Notifications.Toasts(), m => m.Severity == OmniSeverity.Success);
+        Assert.Contains(Notifications.Toasts(), m => m.Severity == LyraSeverity.Danger);
+        Assert.DoesNotContain(Notifications.Toasts(), m => m.Severity == LyraSeverity.Success);
         Assert.False(Spy().Closed);
     }
 }

@@ -105,6 +105,29 @@ public sealed class QualityGatePolicyEditorPresetTests : BunitContext
         Assert.NotEqual(recommendedBody, strictBody);
     }
 
+    /// <summary>REG-27b and REG-27c: one value per measure, whatever the preset; only the
+    /// verdict differs, except for the coverage, which never blocks unless a user says so.</summary>
+    [Theory]
+    [InlineData("QualityGateRecommended", AnalysisGateBehavior.Warn)]
+    [InlineData("QualityGateStrict", AnalysisGateBehavior.Block)]
+    public void EachPresetSendsThePlatformThresholds(string button, AnalysisGateBehavior behavior)
+    {
+        StubBatchAndReload();
+        var cut = RenderEditor();
+
+        cut.FindMenuItem(button)!.Click();
+
+        cut.WaitForAssertion(() => Assert.Contains(_handler.Requests, r => r.Method == "POST"));
+        var body = _handler.RequestDetails.Last(r => r.Method == "POST").Body!;
+        var options = new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web);
+        options.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter());
+        var rules = System.Text.Json.JsonSerializer.Deserialize<ApplyAnalysisPolicyBatchRequest>(body, options)!.Items;
+        Assert.Equal(
+            [("quality.coverage.line", 85, AnalysisGateBehavior.Warn), ("quality.duplication.percentage", 3, behavior),
+                ("quality.complexity.maximum", 15, behavior)],
+            rules.Select(rule => (rule.Policy.PolicyKey, rule.Policy.Threshold, rule.Policy.Behavior)));
+    }
+
     [Fact]
     public void ApplyingAPresetReloadsTheListFromTheServer()
     {

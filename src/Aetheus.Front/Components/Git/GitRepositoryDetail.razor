@@ -9,55 +9,55 @@
 }
 else if (_repo is null)
 {
-    <OmniAlert Severity="OmniSeverity.Warning">@L["NotFound"]</OmniAlert>
+    <LyraAlert Severity="LyraSeverity.Warning">@L["NotFound"]</LyraAlert>
 }
 else
 {
-    <OmniPageHeader Title="@_repo.Name" ShowBack="true" BackHref="@LocalReturnUrl.Validated(ReturnUrl)" Subtitle="@Breadcrumb.Subtitle()">
-        <Icon><OmniIcon Name="@MaterialIconMap.Resolve("commit")" /></Icon>
+    <LyraPageHeader Title="@_repo.Name" ShowBack="true" BackHref="@LocalReturnUrl.Validated(ReturnUrl)" Subtitle="@Breadcrumb.Subtitle()">
+        <Icon><LyraIcon Name="@MaterialIconMap.Resolve("commit")" /></Icon>
         <Badges>
             @if (_repo.IsEmpty)
             {
-                <OmniBadge Icon="@(BadgeIcon.For(OmniTone.Warning))" Fill="OmniFill.Solid" Tone="OmniTone.Warning">@L["Empty"]</OmniBadge>
+                <LyraBadge Icon="@(BadgeIcon.For(LyraTone.Warning))" Fill="LyraFill.Solid" Tone="LyraTone.Warning">@L["Empty"]</LyraBadge>
             }
             @if (_repo.IsConfiguration)
             {
-                <OmniBadge Icon="@(BadgeIcon.For(OmniTone.Accent))" Fill="OmniFill.Tonal" Tone="OmniTone.Accent" data-testid="git-repo-configuration-badge">@L["GitRepoConfigurationBadge"]</OmniBadge>
+                <LyraBadge Icon="@(BadgeIcon.For(LyraTone.Accent))" Fill="LyraFill.Tonal" Tone="LyraTone.Accent" data-testid="git-repo-configuration-badge">@L["GitRepoConfigurationBadge"]</LyraBadge>
             }
         </Badges>
         <ActionsContent>
             @* Default-branch ZIP download is secondary to repository browsing. *@
-            <OmniButton Variant="OmniButtonVariant.Secondary" OnClick="@DownloadArchiveAsync" Busy="@_downloadingArchive" Disabled="@_repo.IsEmpty" Label="@L["DownloadZip"]" title="@L["DownloadZip"]"><Icon><OmniIcon Name="OmniIconName.Download" /></Icon><ChildContent><span>@L["DownloadZip"]</span></ChildContent></OmniButton>
+            <LyraButton Variant="LyraButtonVariant.Secondary" OnClick="@DownloadArchiveAsync" Busy="@_downloadingArchive" Disabled="@_repo.IsEmpty" Label="@L["DownloadZip"]" title="@L["DownloadZip"]"><Icon><LyraIcon Name="LyraIconName.Download" /></Icon><ChildContent><span>@L["DownloadZip"]</span></ChildContent></LyraButton>
             @* ADR-057: the project's configuration repository is the one flagged here; designating another one moves it. *@
             @if (!_repo.IsAdditionalSource)
             {
-                <OmniOverflowMenu Label="@L["MoreActions"]">
-                    <OmniMenuItem Disabled="@(!_canWrite)" OnClick="@ToggleConfigurationAsync" data-testid="git-repo-configuration-toggle">
-                        <Icon><OmniIcon Name="OmniIconName.Settings" /></Icon>
+                <LyraOverflowMenu Label="@L["MoreActions"]">
+                    <LyraMenuItem Disabled="@(!_canWrite)" OnClick="@ToggleConfigurationAsync" data-testid="git-repo-configuration-toggle">
+                        <Icon><LyraIcon Name="LyraIconName.Settings" /></Icon>
                         <ChildContent>@(_repo.IsConfiguration ? L["GitRepoConfigurationRelease"] : L["GitRepoConfigurationDesignate"])</ChildContent>
-                    </OmniMenuItem>
-                </OmniOverflowMenu>
+                    </LyraMenuItem>
+                </LyraOverflowMenu>
             }
         </ActionsContent>
-    </OmniPageHeader>
-    <OmniStack>
+    </LyraPageHeader>
+    <LyraStack>
     @if (!string.IsNullOrEmpty(_repo.Description))
     {
-        <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-text-muted">@_repo.Description</OmniText>
+        <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-text-muted">@_repo.Description</LyraText>
     }
     @if (_repo.IsEmpty && PushCommands is { } pushCommands)
     {
-        <OmniAlert Severity="OmniSeverity.Info" Title="@L["GitRepoPushTitle"]" data-testid="git-repo-push-help">
-            <OmniStack Gap="OmniSpacing.Medium">
-                <OmniText>@L["GitRepoPushHint"]</OmniText>
-                <OmniCodeBlock Code="@pushCommands" Language="bash" />
-            </OmniStack>
-        </OmniAlert>
+        <LyraAlert Severity="LyraSeverity.Info" Title="@L["GitRepoPushTitle"]" data-testid="git-repo-push-help">
+            <LyraStack Gap="LyraSpacing.Medium">
+                <LyraText>@L["GitRepoPushHint"]</LyraText>
+                <LyraCodeBlock Code="@pushCommands" Language="bash" />
+            </LyraStack>
+        </LyraAlert>
     }
     @if (!string.IsNullOrEmpty(_repo.CloneUrl))
     {
         @* The read-only clone field owns copy feedback; only a refused copy adds a warning toast. *@
-        <OmniTextBox Value="@_repo.CloneUrl" ReadOnly="true" ShowCopy="true" CopyIconOnly="true" OnCopy="@OnCloneUrlCopied"
+        <LyraTextBox Value="@_repo.CloneUrl" ReadOnly="true" ShowCopy="true" CopyIconOnly="true" OnCopy="@OnCloneUrlCopied"
                      Class="clone-url-input" aria-label="@L["CloneUrl"]" ValueExpression="@(() => _repo.CloneUrl)"/>
     }
 
@@ -65,14 +65,14 @@ else
        go with it instead of holding back the rows of the next one (FRONT-003). *@
     <UrlSyncedTabs @key="Id" Slugs="@TabSlugs" @bind-SelectedIndex="_selectedTab">
         <Tabs>
-            <OmniTabsItem Key="commits" Title="@L["Commits"]"><Icon><OmniIcon Name="@MaterialIconMap.Resolve(("history"))" /></Icon><ChildContent>
+            <LyraTabsItem Key="commits" Title="@L["Commits"]"><Icon><LyraIcon Name="@MaterialIconMap.Resolve(("history"))" /></Icon><ChildContent>
                 @if (_commits.Error)
                 {
-                    <OmniStack Orientation="OmniOrientation.Horizontal" Align="OmniAlignment.Center" Gap="OmniSpacing.Small" Class="omni-u-mt-sm">
-                        <OmniAlert Severity="OmniSeverity.Danger"
-                            Class="omni-u-m-0 omni-u-grow">@L["LoadFailed"]</OmniAlert>
-                        <OmniButton Variant="OmniButtonVariant.Secondary" OnClick="@LoadCommits"><Icon><OmniIcon Name="OmniIconName.Refresh" /></Icon><ChildContent><span>@L["Retry"]</span></ChildContent></OmniButton>
-                    </OmniStack>
+                    <LyraStack Orientation="LyraOrientation.Horizontal" Align="LyraAlignment.Center" Gap="LyraSpacing.Small" Class="lyra-u-mt-sm">
+                        <LyraAlert Severity="LyraSeverity.Danger"
+                            Class="lyra-u-m-0 lyra-u-grow">@L["LoadFailed"]</LyraAlert>
+                        <LyraButton Variant="LyraButtonVariant.Secondary" OnClick="@LoadCommits"><Icon><LyraIcon Name="LyraIconName.Refresh" /></Icon><ChildContent><span>@L["Retry"]</span></ChildContent></LyraButton>
+                    </LyraStack>
                 }
                 else
                 {
@@ -84,7 +84,7 @@ else
                        in OnInitializedAsync via LoadCommits). *@
                     <AetheusDataGrid @ref="_grids.Commits" FullHeight="true" TItem="GitLightCommitDto" Data="@_commits.Items"
                         Count="@_commits.TotalCount" IsLoading="@_commits.Loading" LoadData="@OnLoadCommits" ExportRead="@(args => Exports.CommitsAsync(Id, args))" ExportName="@L["Commits"]"
-                        Virtualize="@AetheusGrid.RemoteVirtualization" VirtualData="@(() => new OmniDataGridResult<GitLightCommitDto>(_commits.Items, _commits.TotalCount))"
+                        Virtualize="@AetheusGrid.RemoteVirtualization" VirtualData="@(() => new LyraDataGridResult<GitLightCommitDto>(_commits.Items, _commits.TotalCount))"
                         AutoLoad="false" EmptyText="@L["NoCommitsFound"]"
                         RowClick="@(c => Nav.NavigateTo($"/git-repositories/{Id}/commits/{c.Sha}"))">
                         @* Commit paging preserves Git's topological revision order and maps
@@ -92,241 +92,241 @@ else
                            the committer date, Branch identifies the traversed source ref and
                            search links initialize the visible Message filter. *@
                         <Columns>
-                            <OmniDataGridColumn Frozen="true" TItem="GitLightCommitDto" Property="ShortSha" Title="@L["Commit"]" Width="100px" Sortable="false" Filterable="false" >
+                            <LyraDataGridColumn Frozen="true" TItem="GitLightCommitDto" Property="ShortSha" Title="@L["Commit"]" Width="100px" Sortable="false" Filterable="false" >
                                 <Template Context="c">
-                                    <a href="@($"/git-repositories/{Id}/commits/{c.Sha}")" class="omni-link" @onclick:stopPropagation="true" @onkeydown:stopPropagation="true"><code>@c.ShortSha</code></a>
+                                    <a href="@($"/git-repositories/{Id}/commits/{c.Sha}")" class="lyra-link" @onclick:stopPropagation="true" @onkeydown:stopPropagation="true"><code>@c.ShortSha</code></a>
                                 </Template>
-                            </OmniDataGridColumn>
-                            <OmniDataGridColumn TItem="GitLightCommitDto" Property="Message" Truncate="true" Title="@L["Message"]" Width="auto" Sortable="false" Filterable="true" FilterOperators="@GitRepositoryGrids.MessageOperators" DefaultFilterValue="@CommitSearch" />
-                            <OmniDataGridColumn TItem="GitLightCommitDto" Property="SourceRef" Title="@L["Branch"]" Width="160px" Sortable="false" Filterable="true" FilterType="OmniDataGridColumnFilterType.MultiSelect" FilterValues="@_grids.Values.CommitBranches" FilterSearchable="true" >
+                            </LyraDataGridColumn>
+                            <LyraDataGridColumn TItem="GitLightCommitDto" Property="Message" Truncate="true" Title="@L["Message"]" Width="auto" Sortable="false" Filterable="true" FilterOperators="@GitRepositoryGrids.MessageOperators" DefaultFilterValue="@CommitSearch" />
+                            <LyraDataGridColumn TItem="GitLightCommitDto" Property="SourceRef" Title="@L["Branch"]" Width="160px" Sortable="false" Filterable="true" FilterType="LyraDataGridColumnFilterType.MultiSelect" FilterValues="@_grids.Values.CommitBranches" FilterSearchable="true" >
                                 <Template Context="c">
                                     @if (!string.IsNullOrEmpty(c.SourceRef))
                                     {
-                                        <OmniBadge Icon="@(BadgeIcon.Of(OmniIconName.GitFork))" Fill="OmniFill.Solid" Tone="OmniTone.Accent">@c.SourceRef</OmniBadge>
+                                        <LyraBadge Icon="@(BadgeIcon.Of(LyraIconName.GitFork))" Fill="LyraFill.Solid" Tone="LyraTone.Accent">@c.SourceRef</LyraBadge>
                                     }
                                 </Template>
-                            </OmniDataGridColumn>
-                            <OmniDataGridColumn TItem="GitLightCommitDto" Property="AuthorName" Title="@L["Author"]" Sortable="false" Filterable="true" FilterType="OmniDataGridColumnFilterType.MultiSelect" FilterValues="@_grids.Values.CommitAuthors" FilterSearchable="true" />
-                            <OmniDataGridColumn TItem="GitLightCommitDto" Property="CommitDate" Title="@L["Date"]" FormatString="{0:g}" Width="160px" Sortable="false" Filterable="true" FilterType="OmniDataGridColumnFilterType.DateRange" FilterIncludesTime="true" />
+                            </LyraDataGridColumn>
+                            <LyraDataGridColumn TItem="GitLightCommitDto" Property="AuthorName" Title="@L["Author"]" Sortable="false" Filterable="true" FilterType="LyraDataGridColumnFilterType.MultiSelect" FilterValues="@_grids.Values.CommitAuthors" FilterSearchable="true" />
+                            <LyraDataGridColumn TItem="GitLightCommitDto" Property="CommitDate" Title="@L["Date"]" FormatString="{0:g}" Width="160px" Sortable="false" Filterable="true" FilterType="LyraDataGridColumnFilterType.DateRange" FilterIncludesTime="true" />
                         </Columns>
                     </AetheusDataGrid>
                 }
-            </ChildContent></OmniTabsItem>
+            </ChildContent></LyraTabsItem>
 
-            <OmniTabsItem Key="branches" Title="@L["Branches"]"><Icon><OmniIcon Name="@MaterialIconMap.Resolve(("account_tree"))" /></Icon><ChildContent>
-                <OmniStack Orientation="OmniOrientation.Horizontal" Align="OmniAlignment.Center" Gap="OmniSpacing.Small" Class="omni-u-mb-sm">
-                    <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@ShowCreateBranchDialog" Disabled="@(!_canWrite)" title="@(!_canWrite ? L["InsufficientPermissions"] : "")"><Icon><OmniIcon Name="OmniIconName.Add" /></Icon><ChildContent><span>@L["Create"]</span></ChildContent></OmniButton>
-                </OmniStack>
+            <LyraTabsItem Key="branches" Title="@L["Branches"]"><Icon><LyraIcon Name="@MaterialIconMap.Resolve(("account_tree"))" /></Icon><ChildContent>
+                <LyraStack Orientation="LyraOrientation.Horizontal" Align="LyraAlignment.Center" Gap="LyraSpacing.Small" Class="lyra-u-mb-sm">
+                    <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@ShowCreateBranchDialog" Disabled="@(!_canWrite)" title="@(!_canWrite ? L["InsufficientPermissions"] : "")"><Icon><LyraIcon Name="LyraIconName.Add" /></Icon><ChildContent><span>@L["Create"]</span></ChildContent></LyraButton>
+                </LyraStack>
                 @if (_branchPage.Error)
                 {
-                    <OmniAlert Severity="OmniSeverity.Danger">
-                        @L["LoadFailed"] <OmniButton Variant="OmniButtonVariant.Secondary" OnClick="@ReloadBranchesAsync"><Icon><OmniIcon Name="OmniIconName.Refresh" /></Icon><ChildContent><span>@L["Retry"]</span></ChildContent></OmniButton>
-                    </OmniAlert>
+                    <LyraAlert Severity="LyraSeverity.Danger">
+                        @L["LoadFailed"] <LyraButton Variant="LyraButtonVariant.Secondary" OnClick="@ReloadBranchesAsync"><Icon><LyraIcon Name="LyraIconName.Refresh" /></Icon><ChildContent><span>@L["Retry"]</span></ChildContent></LyraButton>
+                    </LyraAlert>
                 }
                 <AetheusDataGrid @ref="_grids.Branches" FullHeight="true" TItem="GitLightBranchDto" KeyProperty="Name" Data="@_branchRows"
                     Count="@_branchPage.TotalCount" IsLoading="@_branchPage.Loading"
                     LoadData="@OnLoadBranches" ExportRead="@(args => Exports.BranchesAsync(Id, BranchSearch, args))" ExportName="@L["Branches"]" AutoLoad="false" EmptyText="@L["NoBranchesFound"]"
-                    Virtualize="@AetheusGrid.RemoteVirtualization" VirtualData="@(() => new OmniDataGridResult<GitLightBranchDto>(_branchRows, _branchPage.TotalCount))">
+                    Virtualize="@AetheusGrid.RemoteVirtualization" VirtualData="@(() => new LyraDataGridResult<GitLightBranchDto>(_branchRows, _branchPage.TotalCount))">
                     <Columns>
-                        <OmniDataGridColumn Class="omni-data-grid__cell--text" Frozen="true" TItem="GitLightBranchDto" Property="Name" Title="@L["Name"]" Filterable="true" >
+                        <LyraDataGridColumn Class="lyra-data-grid__cell--text" Frozen="true" TItem="GitLightBranchDto" Property="Name" Title="@L["Name"]" Filterable="true" >
                             <Template Context="b">
-                                <OmniStack Orientation="OmniOrientation.Horizontal" Align="OmniAlignment.Center" Gap="OmniSpacing.Small">
-                                    <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-m-0">@b.Name</OmniText>
+                                <LyraStack Orientation="LyraOrientation.Horizontal" Align="LyraAlignment.Center" Gap="LyraSpacing.Small">
+                                    <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-m-0">@b.Name</LyraText>
                                     @if (b.IsDefault)
                                     {
-                                        <OmniBadge Icon="@(BadgeIcon.Of(OmniIconName.Star))" Fill="OmniFill.Solid" Tone="OmniTone.Accent">@L["Default"]</OmniBadge>
+                                        <LyraBadge Icon="@(BadgeIcon.Of(LyraIconName.Star))" Fill="LyraFill.Solid" Tone="LyraTone.Accent">@L["Default"]</LyraBadge>
                                     }
                                     @if (IsBranchProtected(b.Name))
                                     {
-                                        <OmniIcon Name="OmniIconName.Lock" Class="omni-u-text-warning" />
+                                        <LyraIcon Name="LyraIconName.Lock" Class="lyra-u-text-warning" />
                                     }
-                                </OmniStack>
+                                </LyraStack>
                             </Template>
-                        </OmniDataGridColumn>
-                        <OmniDataGridColumn TItem="GitLightBranchDto" Property="LastCommitSha" Title="@L["LastCommit"]" Width="100px" Filterable="true" >
+                        </LyraDataGridColumn>
+                        <LyraDataGridColumn TItem="GitLightBranchDto" Property="LastCommitSha" Title="@L["LastCommit"]" Width="100px" Filterable="true" >
                             <Template Context="b">
                                 @if (!string.IsNullOrEmpty(b.LastCommitSha)) { <ShortId Value="@b.LastCommitSha" Href="@($"/git-repositories/{Id}/commits/{Uri.EscapeDataString(b.LastCommitSha)}")" Copyable="false" Class="text-mono" /> }
                             </Template>
-                        </OmniDataGridColumn>
-                        <OmniDataGridColumn TItem="GitLightBranchDto" Property="LastCommitDate" Title="@L["Date"]" FormatString="{0:g}" Width="160px" Filterable="true" FilterType="OmniDataGridColumnFilterType.DateRange" FilterIncludesTime="true" />
-                        <OmniDataGridColumn TItem="GitLightBranchDto" Title="" Width="110px" Sortable="false" TextAlign="OmniAlignment.End" Filterable="false" >
+                        </LyraDataGridColumn>
+                        <LyraDataGridColumn TItem="GitLightBranchDto" Property="LastCommitDate" Title="@L["Date"]" FormatString="{0:g}" Width="160px" Filterable="true" FilterType="LyraDataGridColumnFilterType.DateRange" FilterIncludesTime="true" />
+                        <LyraDataGridColumn TItem="GitLightBranchDto" Title="" Width="110px" Sortable="false" TextAlign="LyraAlignment.End" Filterable="false" >
                             <Template Context="b">
                                 @if (!b.IsDefault)
                                 {
                                     <GitDefaultBranchButton RepositoryId="@Id" Branch="@b" CanWrite="@_canWrite" Changed="@LoadData" />
-                                    <OmniButton Variant="OmniButtonVariant.Danger" OnClick="@(() => DeleteBranch(b))" Disabled="@(!_canWrite)" title="@L["Delete"]" Label="@L["Delete"]"><Icon><OmniIcon Name="OmniIconName.Delete" /></Icon></OmniButton>
+                                    <LyraButton Variant="LyraButtonVariant.Danger" OnClick="@(() => DeleteBranch(b))" Disabled="@(!_canWrite)" title="@L["Delete"]" Label="@L["Delete"]"><Icon><LyraIcon Name="LyraIconName.Delete" /></Icon></LyraButton>
                                 }
                             </Template>
-                        </OmniDataGridColumn>
+                        </LyraDataGridColumn>
                     </Columns>
                 </AetheusDataGrid>
-            </ChildContent></OmniTabsItem>
+            </ChildContent></LyraTabsItem>
 
-            <OmniTabsItem Key="tags" Title="@L["Tags"]"><Icon><OmniIcon Name="@MaterialIconMap.Resolve(("label"))" /></Icon><ChildContent>
-                <OmniStack Orientation="OmniOrientation.Horizontal" Align="OmniAlignment.Center" Gap="OmniSpacing.Small" Class="omni-u-mb-sm">
-                    <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@ShowCreateTagDialog" Disabled="@(!_canWrite)" title="@(!_canWrite ? L["InsufficientPermissions"] : "")"><Icon><OmniIcon Name="OmniIconName.Add" /></Icon><ChildContent><span>@L["Create"]</span></ChildContent></OmniButton>
-                </OmniStack>
+            <LyraTabsItem Key="tags" Title="@L["Tags"]"><Icon><LyraIcon Name="@MaterialIconMap.Resolve(("label"))" /></Icon><ChildContent>
+                <LyraStack Orientation="LyraOrientation.Horizontal" Align="LyraAlignment.Center" Gap="LyraSpacing.Small" Class="lyra-u-mb-sm">
+                    <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@ShowCreateTagDialog" Disabled="@(!_canWrite)" title="@(!_canWrite ? L["InsufficientPermissions"] : "")"><Icon><LyraIcon Name="LyraIconName.Add" /></Icon><ChildContent><span>@L["Create"]</span></ChildContent></LyraButton>
+                </LyraStack>
                 @if (_tagPage.Error)
                 {
-                    <OmniAlert Severity="OmniSeverity.Danger">
-                        @L["LoadFailed"] <OmniButton Variant="OmniButtonVariant.Secondary" OnClick="@ReloadTagsAsync"><Icon><OmniIcon Name="OmniIconName.Refresh" /></Icon><ChildContent><span>@L["Retry"]</span></ChildContent></OmniButton>
-                    </OmniAlert>
+                    <LyraAlert Severity="LyraSeverity.Danger">
+                        @L["LoadFailed"] <LyraButton Variant="LyraButtonVariant.Secondary" OnClick="@ReloadTagsAsync"><Icon><LyraIcon Name="LyraIconName.Refresh" /></Icon><ChildContent><span>@L["Retry"]</span></ChildContent></LyraButton>
+                    </LyraAlert>
                 }
                 <AetheusDataGrid @ref="_grids.Tags" FullHeight="true" TItem="GitLightTagDto" KeyProperty="Name" Data="@_tags"
                     Count="@_tagPage.TotalCount" IsLoading="@_tagPage.Loading"
                     LoadData="@OnLoadTags" ExportRead="@(args => Exports.TagsAsync(Id, args))" ExportName="@L["Tags"]" AutoLoad="false" EmptyText="@L["NoTagsFound"]"
-                    Virtualize="@AetheusGrid.RemoteVirtualization" VirtualData="@(() => new OmniDataGridResult<GitLightTagDto>(_tags, _tagPage.TotalCount))">
+                    Virtualize="@AetheusGrid.RemoteVirtualization" VirtualData="@(() => new LyraDataGridResult<GitLightTagDto>(_tags, _tagPage.TotalCount))">
                     <Columns>
-                        <OmniDataGridColumn Frozen="true" TItem="GitLightTagDto" Property="Name" Title="@L["Name"]" Filterable="true" />
-                        <OmniDataGridColumn TItem="GitLightTagDto" Property="Sha" Title="@L["Commit"]" Width="100px" Filterable="true" >
+                        <LyraDataGridColumn Frozen="true" TItem="GitLightTagDto" Property="Name" Title="@L["Name"]" Filterable="true" />
+                        <LyraDataGridColumn TItem="GitLightTagDto" Property="Sha" Title="@L["Commit"]" Width="100px" Filterable="true" >
                             <Template Context="t">
                                 <ShortId Value="@t.Sha" Href="@($"/git-repositories/{Id}/commits/{Uri.EscapeDataString(t.Sha)}")" Copyable="false" Class="text-mono" />
                             </Template>
-                        </OmniDataGridColumn>
-                        <OmniDataGridColumn TItem="GitLightTagDto" Property="Message" Truncate="true" Title="@L["Message"]" Width="auto" Filterable="true" />
-                        <OmniDataGridColumn TItem="GitLightTagDto" Property="TaggerDate" Title="@L["Date"]" FormatString="{0:g}" Width="160px" Filterable="true" FilterType="OmniDataGridColumnFilterType.DateRange" FilterIncludesTime="true" />
-                        <OmniDataGridColumn TItem="GitLightTagDto" Title="" Width="80px" Sortable="false" TextAlign="OmniAlignment.End" Filterable="false" >
+                        </LyraDataGridColumn>
+                        <LyraDataGridColumn TItem="GitLightTagDto" Property="Message" Truncate="true" Title="@L["Message"]" Width="auto" Filterable="true" />
+                        <LyraDataGridColumn TItem="GitLightTagDto" Property="TaggerDate" Title="@L["Date"]" FormatString="{0:g}" Width="160px" Filterable="true" FilterType="LyraDataGridColumnFilterType.DateRange" FilterIncludesTime="true" />
+                        <LyraDataGridColumn TItem="GitLightTagDto" Title="" Width="80px" Sortable="false" TextAlign="LyraAlignment.End" Filterable="false" >
                             <Template Context="t">
-                                <OmniButton Variant="OmniButtonVariant.Danger" OnClick="@(() => DeleteTag(t))" Disabled="@(!_canWrite)" title="@L["Delete"]" Label="@L["Delete"]"><Icon><OmniIcon Name="OmniIconName.Delete" /></Icon></OmniButton>
+                                <LyraButton Variant="LyraButtonVariant.Danger" OnClick="@(() => DeleteTag(t))" Disabled="@(!_canWrite)" title="@L["Delete"]" Label="@L["Delete"]"><Icon><LyraIcon Name="LyraIconName.Delete" /></Icon></LyraButton>
                             </Template>
-                        </OmniDataGridColumn>
+                        </LyraDataGridColumn>
                     </Columns>
                 </AetheusDataGrid>
-            </ChildContent></OmniTabsItem>
+            </ChildContent></LyraTabsItem>
 
-            <OmniTabsItem Key="files" Title="@L["Files"]"><Icon><OmniIcon Name="@MaterialIconMap.Resolve(("folder_open"))" /></Icon><ChildContent>
+            <LyraTabsItem Key="files" Title="@L["Files"]"><Icon><LyraIcon Name="@MaterialIconMap.Resolve(("folder_open"))" /></Icon><ChildContent>
                 @if (_treeError)
                 {
-                    <OmniAlert Severity="OmniSeverity.Danger">
-                        @L["LoadFailed"] <OmniButton Variant="OmniButtonVariant.Secondary" OnClick="@LoadTree"><Icon><OmniIcon Name="OmniIconName.Refresh" /></Icon><ChildContent><span>@L["Retry"]</span></ChildContent></OmniButton>
-                    </OmniAlert>
+                    <LyraAlert Severity="LyraSeverity.Danger">
+                        @L["LoadFailed"] <LyraButton Variant="LyraButtonVariant.Secondary" OnClick="@LoadTree"><Icon><LyraIcon Name="LyraIconName.Refresh" /></Icon><ChildContent><span>@L["Retry"]</span></ChildContent></LyraButton>
+                    </LyraAlert>
                 }
                 else
                 {
-                    <OmniStack Orientation="OmniOrientation.Horizontal" Align="OmniAlignment.Center" Gap="OmniSpacing.Small" Class="omni-u-mb-sm">
-                        <OmniDropDown aria-label="@L["Branch"]" TValue="string" Options="@((_branches.Select(b => b.Name)).ToOptions(item => (string)item, item => item))" @bind-Value="_treeRef"
+                    <LyraStack Orientation="LyraOrientation.Horizontal" Align="LyraAlignment.Center" Gap="LyraSpacing.Small" Class="lyra-u-mb-sm">
+                        <LyraDropDown aria-label="@L["Branch"]" TValue="string" Options="@((_branches.Select(b => b.Name)).ToOptions(item => (string)item, item => item))" @bind-Value="_treeRef"
                             @bind-Value:after="LoadTree" Placeholder="@_repo.DefaultBranch" AllowEmpty="false" />
                         @if (!string.IsNullOrEmpty(_treePath))
                         {
-                        <OmniBreadcrumb>
-                            <OmniBreadcrumbItem>/</OmniBreadcrumbItem>
+                        <LyraBreadcrumb>
+                            <LyraBreadcrumbItem>/</LyraBreadcrumbItem>
                             @foreach (var segment in _treePath.Split('/'))
                             {
-                                <OmniBreadcrumbItem>@segment</OmniBreadcrumbItem>
+                                <LyraBreadcrumbItem>@segment</LyraBreadcrumbItem>
                             }
-                        </OmniBreadcrumb>
-                            <OmniButton Variant="OmniButtonVariant.Secondary" OnClick="@NavigateUp" title="@L["Back"]" Label="@L["Back"]"><Icon><OmniIcon Name="OmniIconName.ArrowLeft" /></Icon></OmniButton>
+                        </LyraBreadcrumb>
+                            <LyraButton Variant="LyraButtonVariant.Secondary" OnClick="@NavigateUp" title="@L["Back"]" Label="@L["Back"]"><Icon><LyraIcon Name="LyraIconName.ArrowLeft" /></Icon></LyraButton>
                         }
-                    </OmniStack>
+                    </LyraStack>
 
                     @if (_blobContent is not null)
                     {
-                        <OmniCard Class="omni-u-p-lg">
-                            <OmniStack Orientation="OmniOrientation.Horizontal" Align="OmniAlignment.Center" Gap="OmniSpacing.Small" Class="omni-u-mb-sm">
-                                <OmniIcon Name="OmniIconName.Document" />
-                                <OmniText Element="OmniTextElement.Strong" Class="omni-u-m-0">@_blobContent.Path</OmniText>
-                                <NumberBadge Fill="OmniFill.Solid" Tone="OmniTone.Neutral">@GitRepositoryViewHelpers.FormatSize(_blobContent.Size)</NumberBadge>
+                        <LyraCard Class="lyra-u-p-lg">
+                            <LyraStack Orientation="LyraOrientation.Horizontal" Align="LyraAlignment.Center" Gap="LyraSpacing.Small" Class="lyra-u-mb-sm">
+                                <LyraIcon Name="LyraIconName.Document" />
+                                <LyraText Element="LyraTextElement.Strong" Class="lyra-u-m-0">@_blobContent.Path</LyraText>
+                                <NumberBadge Fill="LyraFill.Solid" Tone="LyraTone.Neutral">@GitRepositoryViewHelpers.FormatSize(_blobContent.Size)</NumberBadge>
                                 <div class="pipeline-list-spacer"></div>
                                 @if (!_blobContent.IsBinary)
                                 {
-                                    <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@ToggleBlame" title="@L["Blame"]"><Icon><OmniIcon Name="OmniIconName.UserFocus" /></Icon><ChildContent><span>@(_blameLines is not null ? L["Code"] : L["Blame"])</span></ChildContent></OmniButton>
+                                    <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@ToggleBlame" title="@L["Blame"]"><Icon><LyraIcon Name="LyraIconName.UserFocus" /></Icon><ChildContent><span>@(_blameLines is not null ? L["Code"] : L["Blame"])</span></ChildContent></LyraButton>
                                 }
-                                <OmniButton Variant="OmniButtonVariant.Secondary" OnClick="@CloseBlobAsync" title="@L["Back"]" Label="@L["Back"]"><Icon><OmniIcon Name="OmniIconName.ArrowLeft" /></Icon></OmniButton>
-                            </OmniStack>
+                                <LyraButton Variant="LyraButtonVariant.Secondary" OnClick="@CloseBlobAsync" title="@L["Back"]" Label="@L["Back"]"><Icon><LyraIcon Name="LyraIconName.ArrowLeft" /></Icon></LyraButton>
+                            </LyraStack>
                             @if (_blameLines is not null)
                             {
-                                <OmniCodeBlock Code="@_blameFormatted" Title="@L["Blame"]" Class="blame-view code-block-bounded" />
+                                <LyraCodeBlock Code="@_blameFormatted" Title="@L["Blame"]" Class="blame-view code-block-bounded" />
                             }
                             else if (_blobContent.IsBinary)
                             {
-                                <OmniAlert Severity="OmniSeverity.Info">@L["BinaryFile"]</OmniAlert>
+                                <LyraAlert Severity="LyraSeverity.Info">@L["BinaryFile"]</LyraAlert>
                             }
                             else
                             {
                                 <div id="@_monacoElementId" class="monaco-viewer-container" aria-label="@L["Code"]"></div>
                             }
-                        </OmniCard>
+                        </LyraCard>
                     }
                     else
                     {
                         <AetheusDataGrid @ref="_grids.Tree" FullHeight="true" TItem="GitLightTreeEntryDto" Data="@_treeEntries"
                             Count="@_treeTotalCount" IsLoading="@_treeLoading"
                             LoadData="@OnLoadTree" ExportRead="@(args => Exports.TreeAsync(Id, _treeRef, _treePath, args))" ExportName="@L["Files"]" AutoLoad="false" EmptyText="@L["NoFilesFound"]"
-                            Virtualize="@AetheusGrid.RemoteVirtualization" VirtualData="@(() => new OmniDataGridResult<GitLightTreeEntryDto>(_treeEntries, _treeTotalCount))">
+                            Virtualize="@AetheusGrid.RemoteVirtualization" VirtualData="@(() => new LyraDataGridResult<GitLightTreeEntryDto>(_treeEntries, _treeTotalCount))">
                             <Columns>
-                                <OmniDataGridColumn Class="omni-data-grid__cell--text" Frozen="true" TItem="GitLightTreeEntryDto" Property="Name" Title="@L["Name"]" Filterable="true" >
+                                <LyraDataGridColumn Class="lyra-data-grid__cell--text" Frozen="true" TItem="GitLightTreeEntryDto" Property="Name" Title="@L["Name"]" Filterable="true" >
                                     <Template Context="e">
-                                        <OmniStack Orientation="OmniOrientation.Horizontal" Align="OmniAlignment.Center" Gap="OmniSpacing.Small">
-                                            <OmniIcon Name="@MaterialIconMap.Resolve(e.Type == GitTreeEntryType.Tree ? "folder" : "description")" Class="@(e.Type == GitTreeEntryType.Tree ? "omni-u-text-warning" : "omni-u-text-muted")" />
-                                            <a href="javascript:void(0)" class="omni-link" @onclick="@(() => NavigateToEntry(e))" @onclick:preventDefault>@e.Name</a>
-                                        </OmniStack>
+                                        <LyraStack Orientation="LyraOrientation.Horizontal" Align="LyraAlignment.Center" Gap="LyraSpacing.Small">
+                                            <LyraIcon Name="@MaterialIconMap.Resolve(e.Type == GitTreeEntryType.Tree ? "folder" : "description")" Class="@(e.Type == GitTreeEntryType.Tree ? "lyra-u-text-warning" : "lyra-u-text-muted")" />
+                                            <a href="javascript:void(0)" class="lyra-link" @onclick="@(() => NavigateToEntry(e))" @onclick:preventDefault>@e.Name</a>
+                                        </LyraStack>
                                     </Template>
-                                </OmniDataGridColumn>
-                                <OmniDataGridColumn TItem="GitLightTreeEntryDto" Property="Size" Title="@L["Size"]" Width="100px" Filterable="true" FilterType="OmniDataGridColumnFilterType.Number" FilterOperators="@GridFilterText.NumberOperators" >
+                                </LyraDataGridColumn>
+                                <LyraDataGridColumn TItem="GitLightTreeEntryDto" Property="Size" Title="@L["Size"]" Width="100px" Filterable="true" FilterType="LyraDataGridColumnFilterType.Number" FilterOperators="@GridFilterText.NumberOperators" >
                                     <Template Context="e">
                                         @if (e.Size.HasValue)
                                         {
                                             @GitRepositoryViewHelpers.FormatSize(e.Size.Value)
                                         }
                                     </Template>
-                                </OmniDataGridColumn>
+                                </LyraDataGridColumn>
                             </Columns>
                         </AetheusDataGrid>
                     }
                 }
-            </ChildContent></OmniTabsItem>
+            </ChildContent></LyraTabsItem>
 
-            <OmniTabsItem Key="pulls" Title="@L["PullRequests"]"><Icon><OmniIcon Name="@MaterialIconMap.Resolve(("merge_type"))" /></Icon><ChildContent>
-                <OmniStack Orientation="OmniOrientation.Horizontal" Align="OmniAlignment.Center" Gap="OmniSpacing.Small" Class="omni-u-mb-sm">
-                    <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@ShowCreatePrDialog" Disabled="@(!_canWrite)" title="@(!_canWrite ? L["InsufficientPermissions"] : "")"><Icon><OmniIcon Name="OmniIconName.Add" /></Icon><ChildContent><span>@L["Create"]</span></ChildContent></OmniButton>
-                </OmniStack>
+            <LyraTabsItem Key="pulls" Title="@L["PullRequests"]"><Icon><LyraIcon Name="@MaterialIconMap.Resolve(("merge_type"))" /></Icon><ChildContent>
+                <LyraStack Orientation="LyraOrientation.Horizontal" Align="LyraAlignment.Center" Gap="LyraSpacing.Small" Class="lyra-u-mb-sm">
+                    <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@ShowCreatePrDialog" Disabled="@(!_canWrite)" title="@(!_canWrite ? L["InsufficientPermissions"] : "")"><Icon><LyraIcon Name="LyraIconName.Add" /></Icon><ChildContent><span>@L["Create"]</span></ChildContent></LyraButton>
+                </LyraStack>
                 @if (_pullRequests.Error)
                 {
-                    <OmniAlert Severity="OmniSeverity.Danger">
-                        @L["LoadFailed"] <OmniButton Variant="OmniButtonVariant.Secondary" OnClick="@ReloadPrsAsync"><Icon><OmniIcon Name="OmniIconName.Refresh" /></Icon><ChildContent><span>@L["Retry"]</span></ChildContent></OmniButton>
-                    </OmniAlert>
+                    <LyraAlert Severity="LyraSeverity.Danger">
+                        @L["LoadFailed"] <LyraButton Variant="LyraButtonVariant.Secondary" OnClick="@ReloadPrsAsync"><Icon><LyraIcon Name="LyraIconName.Refresh" /></Icon><ChildContent><span>@L["Retry"]</span></ChildContent></LyraButton>
+                    </LyraAlert>
                 }
                 <AetheusDataGrid @ref="_grids.PullRequests" FullHeight="true" TItem="InternalPullRequestDto" Data="@_pullRequests.Items"
                     Count="@_pullRequests.TotalCount" IsLoading="@_pullRequests.Loading" LoadData="@OnLoadPrs" ExportRead="@(args => Exports.PullRequestsAsync(Id, args))" ExportName="@L["PullRequests"]"
-                    Virtualize="@AetheusGrid.RemoteVirtualization" VirtualData="@(() => new OmniDataGridResult<InternalPullRequestDto>(_pullRequests.Items, _pullRequests.TotalCount))"
+                    Virtualize="@AetheusGrid.RemoteVirtualization" VirtualData="@(() => new LyraDataGridResult<InternalPullRequestDto>(_pullRequests.Items, _pullRequests.TotalCount))"
                     EmptyText="@L["NoPullRequestsFound"]">
                     <Columns>
-                        <OmniDataGridColumn Frozen="true" TItem="InternalPullRequestDto" Property="Number" Title="#" Width="60px" Filterable="true" FilterType="OmniDataGridColumnFilterType.Number" FilterOperators="@GridFilterText.NumberOperators" />
-                        <OmniDataGridColumn TItem="InternalPullRequestDto" Property="Title" Truncate="true" Title="@L["Title"]" Width="auto" Filterable="true" />
-                        <OmniDataGridColumn TItem="InternalPullRequestDto" Property="SourceBranch" Title="@L["Source"]" Width="140px" Filterable="true" >
+                        <LyraDataGridColumn Frozen="true" TItem="InternalPullRequestDto" Property="Number" Title="#" Width="60px" Filterable="true" FilterType="LyraDataGridColumnFilterType.Number" FilterOperators="@GridFilterText.NumberOperators" />
+                        <LyraDataGridColumn TItem="InternalPullRequestDto" Property="Title" Truncate="true" Title="@L["Title"]" Width="auto" Filterable="true" />
+                        <LyraDataGridColumn TItem="InternalPullRequestDto" Property="SourceBranch" Title="@L["Source"]" Width="140px" Filterable="true" >
                             <Template Context="pr">
-                                <OmniBadge Icon="@(BadgeIcon.Of(OmniIconName.GitFork))" Fill="OmniFill.Solid" Tone="OmniTone.Accent">@pr.SourceBranch</OmniBadge>
-                                <OmniIcon Name="OmniIconName.ArrowRight" Class="omni-u-text-muted" />
-                                <OmniBadge Icon="@(BadgeIcon.Of(OmniIconName.GitFork))" Fill="OmniFill.Solid" Tone="OmniTone.Neutral">@pr.TargetBranch</OmniBadge>
+                                <LyraBadge Icon="@(BadgeIcon.Of(LyraIconName.GitFork))" Fill="LyraFill.Solid" Tone="LyraTone.Accent">@pr.SourceBranch</LyraBadge>
+                                <LyraIcon Name="LyraIconName.ArrowRight" Class="lyra-u-text-muted" />
+                                <LyraBadge Icon="@(BadgeIcon.Of(LyraIconName.GitFork))" Fill="LyraFill.Solid" Tone="LyraTone.Neutral">@pr.TargetBranch</LyraBadge>
                             </Template>
-                        </OmniDataGridColumn>
-                        <OmniDataGridColumn TItem="InternalPullRequestDto" Property="AuthorLogin" Title="@L["Author"]" Width="120px" Filterable="true" FilterType="OmniDataGridColumnFilterType.MultiSelect" FilterValues="@_grids.Values.PullRequestAuthors" FilterSearchable="true" />
-                        <OmniDataGridColumn TItem="InternalPullRequestDto" Property="Status" Title="@L["Status"]" Width="100px" Filterable="true" FilterType="OmniDataGridColumnFilterType.MultiSelect" FormatFilterValue="@_grids.PrStatusText(L)" >
+                        </LyraDataGridColumn>
+                        <LyraDataGridColumn TItem="InternalPullRequestDto" Property="AuthorLogin" Title="@L["Author"]" Width="120px" Filterable="true" FilterType="LyraDataGridColumnFilterType.MultiSelect" FilterValues="@_grids.Values.PullRequestAuthors" FilterSearchable="true" />
+                        <LyraDataGridColumn TItem="InternalPullRequestDto" Property="Status" Title="@L["Status"]" Width="100px" Filterable="true" FilterType="LyraDataGridColumnFilterType.MultiSelect" FormatFilterValue="@_grids.PrStatusText(L)" >
                             <Template Context="pr">
-                                <OmniBadge Icon="@(BadgeIcon.ForState(GetPrStatusBadge(pr.Status)))" Fill="OmniFill.Solid" Tone="@GetPrStatusBadge(pr.Status)">@L.Localize(pr.Status)</OmniBadge>
+                                <LyraBadge Icon="@(BadgeIcon.ForState(GetPrStatusBadge(pr.Status)))" Fill="LyraFill.Solid" Tone="@GetPrStatusBadge(pr.Status)">@L.Localize(pr.Status)</LyraBadge>
                             </Template>
-                        </OmniDataGridColumn>
-                        <OmniDataGridColumn TItem="InternalPullRequestDto" Property="CreatedAt" Title="@L["Created"]" FormatString="{0:g}" Width="160px" Filterable="true" FilterType="OmniDataGridColumnFilterType.DateRange" FilterIncludesTime="true" />
-                        <OmniDataGridColumn TItem="InternalPullRequestDto" Title="" Width="150px" Sortable="false" TextAlign="OmniAlignment.End" Filterable="false" >
+                        </LyraDataGridColumn>
+                        <LyraDataGridColumn TItem="InternalPullRequestDto" Property="CreatedAt" Title="@L["Created"]" FormatString="{0:g}" Width="160px" Filterable="true" FilterType="LyraDataGridColumnFilterType.DateRange" FilterIncludesTime="true" />
+                        <LyraDataGridColumn TItem="InternalPullRequestDto" Title="" Width="150px" Sortable="false" TextAlign="LyraAlignment.End" Filterable="false" >
                             <Template Context="pr">
                                 @if (pr.Status == PullRequestStatus.Open)
                                 {
                                     @* Merge is the row's primary action. *@
-                                    <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@(() => MergePr(pr))" Disabled="@(!_canWrite)" title="@L["Merge"]" Label="@L["Merge"]"><Icon><OmniIcon Name="OmniIconName.GitMerge" /></Icon></OmniButton>
-                                    <OmniButton Variant="OmniButtonVariant.Danger" OnClick="@(() => ClosePr(pr))" Disabled="@(!_canWrite)" title="@L["Close"]" Label="@L["Close"]"><Icon><OmniIcon Name="OmniIconName.Close" /></Icon></OmniButton>
+                                    <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@(() => MergePr(pr))" Disabled="@(!_canWrite)" title="@L["Merge"]" Label="@L["Merge"]"><Icon><LyraIcon Name="LyraIconName.GitMerge" /></Icon></LyraButton>
+                                    <LyraButton Variant="LyraButtonVariant.Danger" OnClick="@(() => ClosePr(pr))" Disabled="@(!_canWrite)" title="@L["Close"]" Label="@L["Close"]"><Icon><LyraIcon Name="LyraIconName.Close" /></Icon></LyraButton>
                                 }
                             </Template>
-                        </OmniDataGridColumn>
+                        </LyraDataGridColumn>
                     </Columns>
                 </AetheusDataGrid>
-            </ChildContent></OmniTabsItem>
+            </ChildContent></LyraTabsItem>
 
-            <OmniTabsItem Key="graph" Title="@L["Graph"]"><Icon><OmniIcon Name="@MaterialIconMap.Resolve(("timeline"))" /></Icon><ChildContent>
+            <LyraTabsItem Key="graph" Title="@L["Graph"]"><Icon><LyraIcon Name="@MaterialIconMap.Resolve(("timeline"))" /></Icon><ChildContent>
                 @if (_graphError)
                 {
-                    <OmniAlert Severity="OmniSeverity.Danger">
-                        @L["LoadFailed"] <OmniButton Variant="OmniButtonVariant.Secondary" OnClick="@LoadGraph"><Icon><OmniIcon Name="OmniIconName.Refresh" /></Icon><ChildContent><span>@L["Retry"]</span></ChildContent></OmniButton>
-                    </OmniAlert>
+                    <LyraAlert Severity="LyraSeverity.Danger">
+                        @L["LoadFailed"] <LyraButton Variant="LyraButtonVariant.Secondary" OnClick="@LoadGraph"><Icon><LyraIcon Name="LyraIconName.Refresh" /></Icon><ChildContent><span>@L["Retry"]</span></ChildContent></LyraButton>
+                    </LyraAlert>
                 }
                 else if (_graphLoading && _graphCommits.Count == 0)
                 {
@@ -342,64 +342,64 @@ else
                         <Aetheus.Front.Components.Git.GitCommitGraph Commits="@_graphCommits" RepoId="@Id" />
                     </div>
                 }
-            </ChildContent></OmniTabsItem>
+            </ChildContent></LyraTabsItem>
 
             @if (!string.IsNullOrEmpty(_readmeHtml))
             {
-                <OmniTabsItem Key="readme" Title="@L["Readme"]"><Icon><OmniIcon Name="@MaterialIconMap.Resolve(("description"))" /></Icon><ChildContent>
+                <LyraTabsItem Key="readme" Title="@L["Readme"]"><Icon><LyraIcon Name="@MaterialIconMap.Resolve(("description"))" /></Icon><ChildContent>
                     @* nosemgrep: aetheus.razor.markupstring-dynamic - Markdig pipeline with DisableHtml, raw HTML is dropped *@
                     <div class="readme-rendered">@((MarkupString)_readmeHtml)</div>
-                </ChildContent></OmniTabsItem>
+                </ChildContent></LyraTabsItem>
             }
 
-            <OmniTabsItem Key="protection" Title="@L["BranchProtection"]"><Icon><OmniIcon Name="@MaterialIconMap.Resolve(("security"))" /></Icon><ChildContent>
-                <OmniStack Orientation="OmniOrientation.Horizontal" Align="OmniAlignment.Center" Gap="OmniSpacing.Small" Class="omni-u-mb-sm">
-                    <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@ShowAddProtectionRuleDialog" Disabled="@(!_canWrite)" title="@(!_canWrite ? L["InsufficientPermissions"] : "")"><Icon><OmniIcon Name="OmniIconName.Add" /></Icon><ChildContent><span>@L["Add"]</span></ChildContent></OmniButton>
-                </OmniStack>
+            <LyraTabsItem Key="protection" Title="@L["BranchProtection"]"><Icon><LyraIcon Name="@MaterialIconMap.Resolve(("security"))" /></Icon><ChildContent>
+                <LyraStack Orientation="LyraOrientation.Horizontal" Align="LyraAlignment.Center" Gap="LyraSpacing.Small" Class="lyra-u-mb-sm">
+                    <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@ShowAddProtectionRuleDialog" Disabled="@(!_canWrite)" title="@(!_canWrite ? L["InsufficientPermissions"] : "")"><Icon><LyraIcon Name="LyraIconName.Add" /></Icon><ChildContent><span>@L["Add"]</span></ChildContent></LyraButton>
+                </LyraStack>
                 @if (_protectionPage.Error)
                 {
-                    <OmniAlert Severity="OmniSeverity.Danger">
-                        @L["LoadFailed"] <OmniButton Variant="OmniButtonVariant.Secondary" OnClick="@ReloadProtectionRulesAsync"><Icon><OmniIcon Name="OmniIconName.Refresh" /></Icon><ChildContent><span>@L["Retry"]</span></ChildContent></OmniButton>
-                    </OmniAlert>
+                    <LyraAlert Severity="LyraSeverity.Danger">
+                        @L["LoadFailed"] <LyraButton Variant="LyraButtonVariant.Secondary" OnClick="@ReloadProtectionRulesAsync"><Icon><LyraIcon Name="LyraIconName.Refresh" /></Icon><ChildContent><span>@L["Retry"]</span></ChildContent></LyraButton>
+                    </LyraAlert>
                 }
                 <AetheusDataGrid @ref="_grids.Protection" FullHeight="true" TItem="BranchProtectionRuleDto" Data="@_protectionRows"
                     Count="@_protectionPage.TotalCount" IsLoading="@_protectionPage.Loading"
                     LoadData="@OnLoadProtectionRules" ExportRead="@(args => Exports.ProtectionRulesAsync(Id, args))" ExportName="@L["BranchProtection"]" AutoLoad="false" EmptyText="@L["NoRulesFound"]"
-                    Virtualize="@AetheusGrid.RemoteVirtualization" VirtualData="@(() => new OmniDataGridResult<BranchProtectionRuleDto>(_protectionRows, _protectionPage.TotalCount))">
+                    Virtualize="@AetheusGrid.RemoteVirtualization" VirtualData="@(() => new LyraDataGridResult<BranchProtectionRuleDto>(_protectionRows, _protectionPage.TotalCount))">
                     <Columns>
-                        <OmniDataGridColumn Frozen="true" TItem="BranchProtectionRuleDto" Property="Pattern" Title="@L["Pattern"]" Width="auto" Filterable="true" />
-                        <OmniDataGridColumn TItem="BranchProtectionRuleDto" Property="PreventDeletion" Title="@L["PreventDeletion"]" Width="140px" Filterable="true" FilterType="OmniDataGridColumnFilterType.Select" FilterValues="@GridFilterText.Booleans" FormatFilterValue="@_grids.YesNoText(L)" >
+                        <LyraDataGridColumn Frozen="true" TItem="BranchProtectionRuleDto" Property="Pattern" Title="@L["Pattern"]" Width="auto" Filterable="true" />
+                        <LyraDataGridColumn TItem="BranchProtectionRuleDto" Property="PreventDeletion" Title="@L["PreventDeletion"]" Width="140px" Filterable="true" FilterType="LyraDataGridColumnFilterType.Select" FilterValues="@GridFilterText.Booleans" FormatFilterValue="@_grids.YesNoText(L)" >
                             <Template Context="r">
-                                <OmniSwitch Value="@r.PreventDeletion" ValueChanged="@((bool v) => UpdateProtectionRule(r, preventDeletion: v))"
+                                <LyraSwitch Value="@r.PreventDeletion" ValueChanged="@((bool v) => UpdateProtectionRule(r, preventDeletion: v))"
                                     ValueExpression="@(() => r.PreventDeletion)" Disabled="@(!_canWrite)"
                                     aria-label="@($"{L["PreventDeletion"]}: {r.Pattern}")" />
                             </Template>
-                        </OmniDataGridColumn>
-                        <OmniDataGridColumn TItem="BranchProtectionRuleDto" Property="PreventForcePush" Title="@L["PreventForcePush"]" Width="150px" Filterable="true" FilterType="OmniDataGridColumnFilterType.Select" FilterValues="@GridFilterText.Booleans" FormatFilterValue="@_grids.YesNoText(L)" >
+                        </LyraDataGridColumn>
+                        <LyraDataGridColumn TItem="BranchProtectionRuleDto" Property="PreventForcePush" Title="@L["PreventForcePush"]" Width="150px" Filterable="true" FilterType="LyraDataGridColumnFilterType.Select" FilterValues="@GridFilterText.Booleans" FormatFilterValue="@_grids.YesNoText(L)" >
                             <Template Context="r">
-                                <OmniSwitch Value="@r.PreventForcePush" ValueChanged="@((bool v) => UpdateProtectionRule(r, preventForcePush: v))"
+                                <LyraSwitch Value="@r.PreventForcePush" ValueChanged="@((bool v) => UpdateProtectionRule(r, preventForcePush: v))"
                                     ValueExpression="@(() => r.PreventForcePush)" Disabled="@(!_canWrite)"
                                     aria-label="@($"{L["PreventForcePush"]}: {r.Pattern}")" />
                             </Template>
-                        </OmniDataGridColumn>
+                        </LyraDataGridColumn>
                         @* Branch-movement permissions are enforced both by direct-push
                            authorization and pipeline branch advancement. *@
-                        <OmniDataGridColumn TItem="BranchProtectionRuleDto" Property="ProtectionLevel" Title="@L["BranchProtectionLevel"]" Width="240px" Filterable="true" FilterType="OmniDataGridColumnFilterType.MultiSelect" FormatFilterValue="@_grids.ProtectionLevelText(L)" >
+                        <LyraDataGridColumn TItem="BranchProtectionRuleDto" Property="ProtectionLevel" Title="@L["BranchProtectionLevel"]" Width="240px" Filterable="true" FilterType="LyraDataGridColumnFilterType.MultiSelect" FormatFilterValue="@_grids.ProtectionLevelText(L)" >
                             <Template Context="r">
-                                <OmniDropDown TValue="BranchProtectionLevel" Value="@r.ProtectionLevel" ValueChanged="@((BranchProtectionLevel v) => UpdateProtectionRule(r, protectionLevel: v))"
+                                <LyraDropDown TValue="BranchProtectionLevel" Value="@r.ProtectionLevel" ValueChanged="@((BranchProtectionLevel v) => UpdateProtectionRule(r, protectionLevel: v))"
                                     ValueExpression="@(() => r.ProtectionLevel)" Options="@_grids.ProtectionLevels(L)" Disabled="@(!_canWrite)"
                                     Label="@($"{L["BranchProtectionLevel"]}: {r.Pattern}")" />
                             </Template>
-                        </OmniDataGridColumn>
-                        <OmniDataGridColumn TItem="BranchProtectionRuleDto" Title="" Width="80px" Sortable="false" TextAlign="OmniAlignment.End" Filterable="false" >
+                        </LyraDataGridColumn>
+                        <LyraDataGridColumn TItem="BranchProtectionRuleDto" Title="" Width="80px" Sortable="false" TextAlign="LyraAlignment.End" Filterable="false" >
                             <Template Context="r">
-                                <OmniButton Variant="OmniButtonVariant.Danger" OnClick="@(() => DeleteProtectionRule(r))" Disabled="@(!_canWrite)" title="@L["Delete"]" Label="@L["Delete"]"><Icon><OmniIcon Name="OmniIconName.Delete" /></Icon></OmniButton>
+                                <LyraButton Variant="LyraButtonVariant.Danger" OnClick="@(() => DeleteProtectionRule(r))" Disabled="@(!_canWrite)" title="@L["Delete"]" Label="@L["Delete"]"><Icon><LyraIcon Name="LyraIconName.Delete" /></Icon></LyraButton>
                             </Template>
-                        </OmniDataGridColumn>
+                        </LyraDataGridColumn>
                     </Columns>
                 </AetheusDataGrid>
-            </ChildContent></OmniTabsItem>
+            </ChildContent></LyraTabsItem>
         </Tabs>
     </UrlSyncedTabs>
-    </OmniStack>
+    </LyraStack>
 }

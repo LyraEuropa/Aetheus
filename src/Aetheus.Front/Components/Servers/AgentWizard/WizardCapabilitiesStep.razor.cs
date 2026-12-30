@@ -17,6 +17,8 @@ public partial class WizardCapabilitiesStep
     [Parameter] public EventCallback<bool> IncludeFirewallManagementChanged { get; set; }
     [Parameter] public bool IncludeHostReboot { get; set; }
     [Parameter] public EventCallback<bool> IncludeHostRebootChanged { get; set; }
+    [Parameter] public bool IncludeHostSystemUpdate { get; set; }
+    [Parameter] public EventCallback<bool> IncludeHostSystemUpdateChanged { get; set; }
     [Parameter] public bool IncludeDocker { get; set; }
     [Parameter] public EventCallback<bool> IncludeDockerChanged { get; set; }
     [Parameter] public bool DevModeInsecureTls { get; set; }
@@ -37,5 +39,5 @@ public partial class WizardCapabilitiesStep
 
     // No actionable module selected → the agent has no role (blocked when leaving this step). A
     // deployment-only host (just a deploy target, no CI/CD runner, no server admin) is a valid role.
-    private bool NoActionableModule => !IncludePipelineRunner && !IncludeServerManagement && !IncludeDeploymentAgent && !IncludePatchManagement && !IncludeFirewallManagement && !IncludeHostReboot;
+    private bool NoActionableModule => !IncludePipelineRunner && !IncludeServerManagement && !IncludeDeploymentAgent && !IncludePatchManagement && !IncludeFirewallManagement && !IncludeHostReboot && !IncludeHostSystemUpdate;
 }

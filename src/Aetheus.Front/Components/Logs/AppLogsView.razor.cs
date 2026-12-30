@@ -9,7 +9,7 @@ public partial class AppLogsView : IAsyncDisposable
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
     [Inject] private HubConnectionFactory HubFactory { get; set; } = default!;
     [Inject] private NotifyHelper Toast { get; set; } = default!;
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
 
     [Parameter] public int AppId { get; set; }
 
@@ -123,10 +123,10 @@ public partial class AppLogsView : IAsyncDisposable
     /// <summary> The pages of an export, read from the API with the sort and the column filters of
     /// the grid, without touching the rows it shows (the grid's load replaces them). A failed page
     /// fails the export: no file, <see cref="OnExportFailed"/> says so. </summary>
-    private async Task<OmniDataGridResult<AppLogEntryDto>> LoadExportPageAsync(OmniDataGridLoadRequest request)
+    private async Task<LyraDataGridResult<AppLogEntryDto>> LoadExportPageAsync(LyraDataGridLoadRequest request)
     {
         var result = await ReadAsync(AppId, request.ToGridLoadArgs());
-        return new OmniDataGridResult<AppLogEntryDto>(result.Items, result.TotalCount);
+        return new LyraDataGridResult<AppLogEntryDto>(result.Items, result.TotalCount);
     }
 
     private Task<PaginatedResult<AppLogEntryDto>> ReadAsync(int appId, GridLoadArgs args)
@@ -160,10 +160,10 @@ public partial class AppLogsView : IAsyncDisposable
 
     private string ExportTitle => AppTelemetryMarkdownExport.Title(L["LogsExportTitle"], AppId, AppName);
 
-    private IReadOnlyList<OmniTableExportField> ExportFields =>
+    private IReadOnlyList<LyraTableExportField> ExportFields =>
         AppTelemetryMarkdownExport.LogsFields(AppId, AppName, HistoryHours, key => L[key].Value);
 
-    /// <summary><c>aetheus-logs</c>, then OE's generation time and the extension.</summary>
+    /// <summary><c>aetheus-logs</c>, then LE's generation time and the extension.</summary>
     private string ExportFileName => ExportFileNames.Stem(AppName, $"app-{AppId}", "logs");
 
     /// <summary>A page that could not be read: no file was produced, the toast says so. Any other
@@ -175,14 +175,14 @@ public partial class AppLogsView : IAsyncDisposable
         Toast.Error("LogsExportFailed");
     }
 
-    private static OmniTone SeverityBadge(int severityNumber) => severityNumber switch
+    private static LyraTone SeverityBadge(int severityNumber) => severityNumber switch
     {
-        >= 21 => OmniTone.Danger,   // FATAL
-        >= 17 => OmniTone.Danger,   // ERROR
-        >= 13 => OmniTone.Warning,  // WARN
-        >= 9 => OmniTone.Accent,      // INFO
-        >= 5 => OmniTone.Neutral,     // DEBUG
-        _ => OmniTone.Neutral     // TRACE / unspecified
+        >= 21 => LyraTone.Danger,   // FATAL
+        >= 17 => LyraTone.Danger,   // ERROR
+        >= 13 => LyraTone.Warning,  // WARN
+        >= 9 => LyraTone.Accent,      // INFO
+        >= 5 => LyraTone.Neutral,     // DEBUG
+        _ => LyraTone.Neutral     // TRACE / unspecified
     };
 
     private string SeverityLabel(AppLogEntryDto entry) => AppTelemetryMarkdownExport.SeverityLabel(entry, Text);

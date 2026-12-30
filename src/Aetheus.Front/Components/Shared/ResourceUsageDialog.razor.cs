@@ -3,7 +3,7 @@ namespace Aetheus.Front.Components.Shared;
 
 public partial class ResourceUsageDialog
 {
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
 
     [Parameter] public IReadOnlyList<ResourceUsageUserDto> Users { get; set; } = [];

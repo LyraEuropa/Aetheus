@@ -41,8 +41,8 @@ public abstract record AgentPoolMutationRequest
 
 public sealed record CreateAgentPoolRequest : AgentPoolMutationRequest
 {
-    /// <summary>The organization the pool goes to (R-12); without it, the one organization where the caller may
-    /// create a pool, or the default organization for a site Admin.</summary>
+    /// <summary>The organization the pool goes to (R-12); without it, the one chosen for
+    /// the site, else the only one where the caller may create a pool; with several, the request is refused.</summary>
     [Range(1, int.MaxValue)]
     public int? OrganizationId { get; init; }
 }

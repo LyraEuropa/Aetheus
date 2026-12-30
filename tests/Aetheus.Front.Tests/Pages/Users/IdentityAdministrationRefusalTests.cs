@@ -27,7 +27,7 @@ public sealed class IdentityAdministrationRefusalTests : BunitContext
     {
         _handler = BunitTestHelper.RegisterServices(this, isAdmin: true);
         BunitTestHelper.UseImmediateDialogs(this);
-        _dialog = (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+        _dialog = (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
         _handler.SetPaginatedJsonResponse("api/roles", new[] { new RoleDto { Id = 1, Name = RoleNames.Admin } });
         _handler.SetJsonResponse("api/users/1/effective-permissions", new UserPermissionSummaryDto());
         _handler.SetJsonResponse("api/users", new PaginatedResult<UserDto> { Items = [], TotalCount = 0 });
@@ -46,7 +46,8 @@ public sealed class IdentityAdministrationRefusalTests : BunitContext
 
     private static OrganizationDetailDto Organization(params OrganizationMemberDto[] members) => new(
         Id: 1, Name: "Acme", Slug: "acme", Description: "", CreatedAt: DateTime.UtcNow, UpdatedAt: DateTime.UtcNow,
-        Members: [.. members], Projects: []);
+        Members: [.. members], Projects: [])
+    { ChangeableLevels = Enum.GetValues<OrganizationRole>() };
 
     private static OrganizationMemberDto Member(int id, string name, OrganizationRole role) =>
         new(id, id * 10, name, $"{name}@example.org", role, DateTime.UtcNow);
@@ -59,8 +60,8 @@ public sealed class IdentityAdministrationRefusalTests : BunitContext
     private void AssertRefusedWith(string resourceKey)
     {
         Assert.Contains(Services.Toasts(), toast =>
-            toast.Severity == OmniSeverity.Warning && toast.Summary == "SaveRefused" && toast.Detail == resourceKey);
-        Assert.DoesNotContain(Services.Toasts(), toast => toast.Severity == OmniSeverity.Danger);
+            toast.Severity == LyraSeverity.Warning && toast.Summary == "SaveRefused" && toast.Detail == resourceKey);
+        Assert.DoesNotContain(Services.Toasts(), toast => toast.Severity == LyraSeverity.Danger);
         Assert.DoesNotContain(_handler.RequestsSnapshot(), request => request.Url.Contains("api/client-errors", StringComparison.Ordinal));
     }
 
@@ -95,7 +96,7 @@ public sealed class IdentityAdministrationRefusalTests : BunitContext
         await cut.FindAll("button").First(button => button.TextContent.Contains("Delete", StringComparison.Ordinal)).ClickAsync(new());
 
         cut.WaitForAssertion(() => Assert.EndsWith("/users", CurrentUri, StringComparison.Ordinal));
-        Assert.Contains(Services.Toasts(), toast => toast.Severity == OmniSeverity.Success);
+        Assert.Contains(Services.Toasts(), toast => toast.Severity == LyraSeverity.Success);
     }
 
     /// <summary>Before O-21 the Roles tab kept the organization roles read when the page opened: a membership added on the
@@ -124,7 +125,7 @@ public sealed class IdentityAdministrationRefusalTests : BunitContext
 
         // The server now holds the membership the add gives.
         _handler.SetJsonResponse(HttpMethod.Get, "api/users/1", Account(reader));
-        var picker = cut.FindComponents<OmniDropDown<int?>>().Single(dropdown => dropdown.Instance.Id == "oe-formfield-pages-users-useredit-1");
+        var picker = cut.FindComponents<LyraDropDown<int?>>().Single(dropdown => dropdown.Instance.Id == "oe-formfield-pages-users-useredit-1");
         await cut.InvokeAsync(() => picker.Instance.ValueChanged.InvokeAsync(10));
         cut.WaitForAssertion(() => Assert.DoesNotContain(cut.FindAll("button"), button => button.TextContent.Contains("AddToOrganization", StringComparison.Ordinal) && button.HasAttribute("disabled")));
         await cut.FindAll("button").First(button => button.TextContent.Contains("AddToOrganization", StringComparison.Ordinal)).ClickAsync(new());
@@ -165,7 +166,7 @@ public sealed class IdentityAdministrationRefusalTests : BunitContext
             _handler.SetJsonResponse(HttpMethod.Get, "api/users/1", Account(BetaReader));
         else
             _handler.SetResponse(HttpMethod.Get, "api/users/1", reReadStatus);
-        var picker = cut.FindComponents<OmniDropDown<int?>>().Single(dropdown => dropdown.Instance.Id == "oe-formfield-pages-users-useredit-1");
+        var picker = cut.FindComponents<LyraDropDown<int?>>().Single(dropdown => dropdown.Instance.Id == "oe-formfield-pages-users-useredit-1");
         await cut.InvokeAsync(() => picker.Instance.ValueChanged.InvokeAsync(10));
         cut.WaitForAssertion(() => Assert.DoesNotContain(cut.FindAll("button"), button => button.TextContent.Contains("AddToOrganization", StringComparison.Ordinal) && button.HasAttribute("disabled")));
         await cut.FindAll("button").First(button => button.TextContent.Contains("AddToOrganization", StringComparison.Ordinal)).ClickAsync(new());
@@ -194,7 +195,7 @@ public sealed class IdentityAdministrationRefusalTests : BunitContext
     public async Task AFailedReReadAfterAMembershipChange_IsReadAgainAtTheNextRoleSave_ThenTheRolesSave()
     {
         var cut = await AddToBetaAsync(HttpStatusCode.InternalServerError);
-        Assert.DoesNotContain(Services.Toasts(), toast => toast.Severity == OmniSeverity.Danger);
+        Assert.DoesNotContain(Services.Toasts(), toast => toast.Severity == LyraSeverity.Danger);
         _handler.SetJsonResponse(HttpMethod.Get, "api/users/1", Account(BetaReader));
         _handler.SetJsonResponse(HttpMethod.Put, "api/users/1", Account(BetaReader) with { Roles = [RoleNames.Admin] });
 
@@ -255,21 +256,21 @@ public sealed class IdentityAdministrationRefusalTests : BunitContext
         Refuse(HttpMethod.Put, "api/organizations/1/members/8", HttpStatusCode.Forbidden,
             "Only an organization's full administrator gives or takes the Owner level (Organization Admin).",
             OrganizationErrorCodes.OwnerLevelNeedsFullAdministration);
-        var bob = cut.FindComponents<OmniDropDown<OrganizationRole>>()
+        var bob = cut.FindComponents<LyraDropDown<OrganizationRole>>()
             .Single(dropdown => dropdown.Instance.Value == OrganizationRole.Member && dropdown.Instance.Id is null);
 
         await cut.InvokeAsync(() => bob.Instance.ValueChanged.InvokeAsync(OrganizationRole.Owner));
 
         cut.WaitForAssertion(() => AssertRefusedWith("OrganizationOwnerLevelNeedsFullAdministration"));
         Assert.Equal(OrganizationRole.Member, bob.Instance.Value);
-        Assert.Equal(1, cut.FindComponents<OmniDropDown<OrganizationRole>>().Count(dropdown => dropdown.Instance.Value == OrganizationRole.Owner));
+        Assert.Equal(1, cut.FindComponents<LyraDropDown<OrganizationRole>>().Count(dropdown => dropdown.Instance.Value == OrganizationRole.Owner));
     }
 
     [Fact]
     public async Task DemotingTheLastOwner_IsARefusal_NotAClientError()
     {
         var cut = RenderMembers(Member(7, "alice", OrganizationRole.Owner));
-        var alice = cut.FindComponents<OmniDropDown<OrganizationRole>>().Single(dropdown => dropdown.Instance.Value == OrganizationRole.Owner);
+        var alice = cut.FindComponents<LyraDropDown<OrganizationRole>>().Single(dropdown => dropdown.Instance.Value == OrganizationRole.Owner);
 
         await cut.InvokeAsync(() => alice.Instance.ValueChanged.InvokeAsync(OrganizationRole.Member));
 
@@ -282,7 +283,7 @@ public sealed class IdentityAdministrationRefusalTests : BunitContext
     {
         var cut = RenderMembers(Member(7, "alice", OrganizationRole.Owner));
         Refuse(HttpMethod.Post, "api/organizations/1/members", HttpStatusCode.Conflict, "User 'bob' is already a member of 'Acme'.", "");
-        var picker = cut.FindComponent<OmniAutocomplete<int?>>();
+        var picker = cut.FindComponent<LyraAutocomplete<int?>>();
         await cut.InvokeAsync(() => picker.Instance.ValueChanged.InvokeAsync(80));
 
         await cut.FindAll("button").First(button => button.GetAttribute("title") == "AddMember").ClickAsync(new());
@@ -320,8 +321,8 @@ public sealed class IdentityAdministrationRefusalTests : BunitContext
 
         Assert.Equal("Organization name 'Acme' already exists.", typeof(OrganizationDialog).GetField("_error", PrivateInstance)!.GetValue(cut.Instance));
         cut.Render();
-        Assert.Contains("already exists.", cut.Find(".omni-alert").TextContent, StringComparison.Ordinal);
-        Assert.DoesNotContain(Services.Toasts(), toast => toast.Severity == OmniSeverity.Danger);
+        Assert.Contains("already exists.", cut.Find(".lyra-alert").TextContent, StringComparison.Ordinal);
+        Assert.DoesNotContain(Services.Toasts(), toast => toast.Severity == LyraSeverity.Danger);
         Assert.DoesNotContain(_handler.RequestsSnapshot(), request => request.Url.Contains("api/client-errors", StringComparison.Ordinal));
     }
 }

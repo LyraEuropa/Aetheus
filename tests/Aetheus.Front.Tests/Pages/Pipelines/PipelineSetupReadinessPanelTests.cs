@@ -224,7 +224,7 @@ public sealed class PipelineSetupReadinessPanelTests : BunitContext
             }));
 
         // Three findings, one alert: the adapter finding is a row with a tooltip, not an alert.
-        Assert.Single(blocked.FindAll(".omni-alert"));
+        Assert.Single(blocked.FindAll(".lyra-alert"));
         Assert.Single(blocked.FindAll("[data-testid='setup-blocked']"));
         Assert.Contains("PipelineSetupRecapActions", blocked.Find("[data-testid='setup-todo-state']").TextContent, StringComparison.Ordinal);
 
@@ -233,7 +233,7 @@ public sealed class PipelineSetupReadinessPanelTests : BunitContext
             .Add(panel => panel.GateCreation, true)
             .Add(panel => panel.Readiness, Missing(PipelineSetupReadinessKind.EmptyBranch, "main")));
 
-        Assert.Empty(ready.FindAll(".omni-alert"));
+        Assert.Empty(ready.FindAll(".lyra-alert"));
         Assert.Empty(ready.FindAll("[data-testid='setup-readiness-check']"));
         Assert.Contains("PipelineSetupRecapAllReady", ready.Find("[data-testid='setup-todo-state']").TextContent, StringComparison.Ordinal);
     }
@@ -260,7 +260,7 @@ public sealed class PipelineSetupReadinessPanelTests : BunitContext
         // R-31: once created, the user lands on the repository page (how to push), which leads back to the summary.
         const string summary = "/pipelines/setup?projectId=4&step=summary";
         BunitTestHelper.UseImmediateDialogs(this);
-        var dialog = (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+        var dialog = (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
         dialog.OpenResult = 8; // the dialog hands back the id of the repository it created
         var nav = Services.GetRequiredService<Bunit.TestDoubles.BunitNavigationManager>();
 
@@ -284,7 +284,7 @@ public sealed class PipelineSetupReadinessPanelTests : BunitContext
     public void NoRepository_ForAnExternalApplication_OffersToAttachTheExternalRepository_NeverToCreateAnEmptyOne()
     {
         BunitTestHelper.UseImmediateDialogs(this);
-        var dialog = (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+        var dialog = (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
         var nav = Services.GetRequiredService<Bunit.TestDoubles.BunitNavigationManager>();
 
         var cut = Render<PipelineSetupReadinessPanel>(parameters => parameters
@@ -303,7 +303,7 @@ public sealed class PipelineSetupReadinessPanelTests : BunitContext
     public void NoRepository_ACancelledDialog_StaysOnThePage()
     {
         BunitTestHelper.UseImmediateDialogs(this);
-        var dialog = (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+        var dialog = (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
         dialog.OpenResult = false;
         var nav = Services.GetRequiredService<Bunit.TestDoubles.BunitNavigationManager>();
         var before = nav.Uri;
@@ -368,8 +368,8 @@ public sealed class PipelineSetupReadinessPanelTests : BunitContext
 
         Assert.NotNull(repositoryButton);
         Assert.NotNull(provisionButton);
-        Assert.Contains("omni-button--primary", repositoryButton.ClassList);
-        Assert.Contains("omni-button--primary", provisionButton.ClassList);
+        Assert.Contains("lyra-button--primary", repositoryButton.ClassList);
+        Assert.Contains("lyra-button--primary", provisionButton.ClassList);
         // One grid holds the two lines and the list: same parent, in this order.
         var grid = repository.ParentElement!;
         Assert.Contains("pipeline-setup-todo", grid.ClassList);
@@ -447,7 +447,7 @@ public sealed class PipelineSetupReadinessPanelTests : BunitContext
     public void AnEmptyValue_OpensTheFillDialog_AndRechecksAfterIt()
     {
         BunitTestHelper.UseImmediateDialogs(this);
-        var dialog = (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+        var dialog = (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
         dialog.OpenResult = true;
         var rechecked = 0;
         var cut = Render<PipelineSetupReadinessPanel>(parameters => parameters

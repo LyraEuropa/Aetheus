@@ -42,7 +42,10 @@ public class OrganizationDetailDeepTests : BunitContext
                 CreatedAt: DateTime.UtcNow)).ToList(),
             Projects: Enumerable.Range(1, projectCount).Select(p => new OrganizationProjectDto(
                 Id: p, Name: $"Project-{p}", Status: ProjectStatus.Active)).ToList()
-        );
+        )
+        {
+            ChangeableLevels = Enum.GetValues<OrganizationRole>()
+        };
 
     private void SetupForId(int id, OrganizationDetailDto? org = null)
     {
@@ -99,10 +102,10 @@ public class OrganizationDetailDeepTests : BunitContext
             Id: 9, UserId: 101, Username: "user101", Email: null, Role: OrganizationRole.Member, CreatedAt: DateTime.UtcNow));
         Services.GetRequiredService<Bunit.TestDoubles.BunitNavigationManager>().NavigateTo("/admin/organizations/2?tab=members");
         var cut = Render<OrganizationDetail>(p => p.Add(x => x.Id, 2));
-        cut.WaitForAssertion(() => Assert.Single(cut.FindComponents<OmniAutocomplete<int?>>()));
+        cut.WaitForAssertion(() => Assert.Single(cut.FindComponents<LyraAutocomplete<int?>>()));
         Assert.DoesNotContain(_handler.Requests, request => request.Url.Contains("pageSize=100", StringComparison.Ordinal));
 
-        var picker = cut.FindComponent<OmniAutocomplete<int?>>();
+        var picker = cut.FindComponent<LyraAutocomplete<int?>>();
         var options = await cut.InvokeAsync(() => picker.Instance.Search!("user101", CancellationToken.None));
         Assert.Equal("user101", Assert.Single(options).Text);
         await cut.InvokeAsync(() => picker.Instance.ValueChanged.InvokeAsync(101));

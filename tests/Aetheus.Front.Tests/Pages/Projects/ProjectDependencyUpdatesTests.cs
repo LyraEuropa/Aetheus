@@ -121,10 +121,10 @@ public sealed class ProjectDependencyUpdatesTests : BunitContext
         _handler.SetPaginatedJsonResponse("api/git/repos", new List<GitLightRepoDto>());
         var cut = Render<ProjectEditSection>(p => p.Add(x => x.Project, new ProjectDetailDto { Id = 4, Name = "Atlas", DefaultBranch = "main" }));
         // The dependency updates switch comes first; the migration gate switch (R-13) follows it.
-        cut.WaitForAssertion(() => Assert.Equal(2, cut.FindComponents<OmniSwitch<bool>>().Count));
-        Assert.True(cut.FindComponents<OmniSwitch<bool>>()[0].Instance.Value);
+        cut.WaitForAssertion(() => Assert.Equal(2, cut.FindComponents<LyraSwitch<bool>>().Count));
+        Assert.True(cut.FindComponents<LyraSwitch<bool>>()[0].Instance.Value);
 
-        cut.InvokeAsync(() => cut.FindComponents<OmniSwitch<bool>>()[0].Instance.ValueChanged.InvokeAsync(false));
+        cut.InvokeAsync(() => cut.FindComponents<LyraSwitch<bool>>()[0].Instance.ValueChanged.InvokeAsync(false));
 
         cut.WaitForAssertion(() => Assert.Contains(_handler.RequestDetails, request => request.Method == HttpMethod.Put.Method
             && request.Url.EndsWith("api/projects/4/dependency-updates/settings", StringComparison.OrdinalIgnoreCase)
@@ -142,8 +142,8 @@ public sealed class ProjectDependencyUpdatesTests : BunitContext
         var cut = Render<ProjectEditSection>(p => p
             .Add(x => x.Project, new ProjectDetailDto { Id = 4, Name = "Atlas", DefaultBranch = "main", MigrationGateEnabled = false })
             .Add(x => x.OnMigrationGateChanged, () => changed++));
-        cut.WaitForAssertion(() => Assert.Equal(2, cut.FindComponents<OmniSwitch<bool>>().Count));
-        var gate = cut.FindComponents<OmniSwitch<bool>>()[1];
+        cut.WaitForAssertion(() => Assert.Equal(2, cut.FindComponents<LyraSwitch<bool>>().Count));
+        var gate = cut.FindComponents<LyraSwitch<bool>>()[1];
         Assert.False(gate.Instance.Value);
 
         cut.InvokeAsync(() => gate.Instance.ValueChanged.InvokeAsync(true));
@@ -152,7 +152,7 @@ public sealed class ProjectDependencyUpdatesTests : BunitContext
             && request.Url.EndsWith("api/projects/4/migration-gate", StringComparison.OrdinalIgnoreCase)
             && (request.Body ?? string.Empty).Contains("\"enabled\":true", StringComparison.OrdinalIgnoreCase)));
         cut.WaitForAssertion(() => Assert.Equal(1, changed));
-        Assert.True(cut.FindComponents<OmniSwitch<bool>>()[1].Instance.Value);
+        Assert.True(cut.FindComponents<LyraSwitch<bool>>()[1].Instance.Value);
     }
 
     [Fact]
@@ -164,13 +164,13 @@ public sealed class ProjectDependencyUpdatesTests : BunitContext
         var cut = Render<ProjectEditSection>(p => p
             .Add(x => x.Project, new ProjectDetailDto { Id = 4, Name = "Atlas", DefaultBranch = "main", MigrationGateEnabled = false })
             .Add(x => x.OnMigrationGateChanged, () => changed++));
-        cut.WaitForAssertion(() => Assert.Equal(2, cut.FindComponents<OmniSwitch<bool>>().Count));
+        cut.WaitForAssertion(() => Assert.Equal(2, cut.FindComponents<LyraSwitch<bool>>().Count));
 
-        cut.InvokeAsync(() => cut.FindComponents<OmniSwitch<bool>>()[1].Instance.ValueChanged.InvokeAsync(true));
+        cut.InvokeAsync(() => cut.FindComponents<LyraSwitch<bool>>()[1].Instance.ValueChanged.InvokeAsync(true));
 
         cut.WaitForAssertion(() => Assert.Contains(_handler.RequestDetails, request => request.Method == HttpMethod.Put.Method
             && request.Url.EndsWith("api/projects/4/migration-gate", StringComparison.OrdinalIgnoreCase)));
-        Assert.False(cut.FindComponents<OmniSwitch<bool>>()[1].Instance.Value);
+        Assert.False(cut.FindComponents<LyraSwitch<bool>>()[1].Instance.Value);
         Assert.Equal(0, changed);
     }
 }

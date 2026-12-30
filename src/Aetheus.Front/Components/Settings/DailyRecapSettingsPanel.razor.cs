@@ -12,7 +12,7 @@ public partial class DailyRecapSettingsPanel
 
     private DailyRecapSettingsDto? _settings;
     private EditModel _model = null!; // set first thing in OnInitializedAsync, once the localizer is injected
-    private List<OmniOption<DailyRecapLanguage>> _languages = [];
+    private List<LyraOption<DailyRecapLanguage>> _languages = [];
     private DailyRecapSendResultDto? _sendResult;
     private DailyRecapPreviewDto? _preview;
     private ElementReference _previewHost;
@@ -22,11 +22,11 @@ public partial class DailyRecapSettingsPanel
     private bool _sending;
     private bool _previewLoading;
 
-    private OmniSeverity LastSeverity => _settings switch
+    private LyraSeverity LastSeverity => _settings switch
     {
-        { LastSentAt: null } => OmniSeverity.Info,
-        { LastError: not null } => OmniSeverity.Warning,
-        _ => OmniSeverity.Success
+        { LastSentAt: null } => LyraSeverity.Info,
+        { LastError: not null } => LyraSeverity.Warning,
+        _ => LyraSeverity.Success
     };
 
     private string LastText
@@ -60,7 +60,7 @@ public partial class DailyRecapSettingsPanel
     {
         _model = new EditModel(L);
         _languages = Enum.GetValues<DailyRecapLanguage>()
-            .Select(language => new OmniOption<DailyRecapLanguage>(language, L.Localize(language)))
+            .Select(language => new LyraOption<DailyRecapLanguage>(language, L.Localize(language)))
             .ToList();
         try
         {
@@ -129,7 +129,7 @@ public partial class DailyRecapSettingsPanel
             }
             else
             {
-                Toast.Notify(OmniSeverity.Danger, "Error", outcome.ErrorMessage ?? L["SaveFailed"].Value);
+                Toast.Notify(LyraSeverity.Danger, "Error", outcome.ErrorMessage ?? L["SaveFailed"].Value);
             }
         }
         finally
@@ -172,11 +172,11 @@ public partial class DailyRecapSettingsPanel
         {
             _preview = await Api.Settings.GetDailyRecapPreviewAsync();
             _previewPending = _preview is not null;
-            if (_preview is null) Toast.Notify(OmniSeverity.Danger, "Error", L["LoadFailed"].Value);
+            if (_preview is null) Toast.Notify(LyraSeverity.Danger, "Error", L["LoadFailed"].Value);
         }
         catch (HttpRequestException)
         {
-            Toast.Notify(OmniSeverity.Danger, "Error", L["LoadFailed"].Value);
+            Toast.Notify(LyraSeverity.Danger, "Error", L["LoadFailed"].Value);
         }
         finally
         {
@@ -184,11 +184,11 @@ public partial class DailyRecapSettingsPanel
         }
     }
 
-    private static OmniSeverity SendSeverity(DailyRecapSendResultDto result) => result.Status switch
+    private static LyraSeverity SendSeverity(DailyRecapSendResultDto result) => result.Status switch
     {
-        DailyRecapSendStatus.Sent => OmniSeverity.Success,
-        DailyRecapSendStatus.NotConfigured => OmniSeverity.Warning,
-        _ => OmniSeverity.Danger
+        DailyRecapSendStatus.Sent => LyraSeverity.Success,
+        DailyRecapSendStatus.NotConfigured => LyraSeverity.Warning,
+        _ => LyraSeverity.Danger
     };
 
     private string SendTitle(DailyRecapSendResultDto result) => result.Status == DailyRecapSendStatus.Sent
@@ -227,7 +227,7 @@ public partial class DailyRecapSettingsPanel
         public bool Included { get; set; }
     }
 
-    /// <summary>The messages are read through the localizer: OE shows a validation message as it is.</summary>
+    /// <summary>The messages are read through the localizer: LE shows a validation message as it is.</summary>
     private sealed class EditModel(IStringLocalizer localizer) : IValidatableObject
     {
         public bool Enabled { get; set; } = true;

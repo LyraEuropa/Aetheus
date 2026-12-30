@@ -9,7 +9,8 @@ public sealed class PackageFeedEditDialogTests : BunitContext
     private const string UpstreamBoxId = "oe-pages-packagefeeds-packagefeededitdialog-3";
 
     public PackageFeedEditDialogTests()
-        => BunitTestHelper.RegisterServices(this, isAdmin: true);
+        => BunitTestHelper.RegisterServices(this, isAdmin: true)
+            .SetPaginatedJsonResponse("api/projects", new List<ProjectDto>());
 
     [Fact]
     public void CreationDialog_OffersOnlyImplementedFeedTypesAndExplainsTheBoundary()
@@ -23,8 +24,8 @@ public sealed class PackageFeedEditDialogTests : BunitContext
     public async Task ChoosingAType_PrefillsItsPublicRegistry_AndATypeWithoutOneKeepsTheUrl()
     {
         var cut = Render<PackageFeedEditDialog>();
-        var type = cut.FindComponent<OmniDropDown<PackageFeedType>>();
-        string? Upstream() => cut.FindComponents<OmniTextBox>().Single(box => box.Instance.Id == UpstreamBoxId).Instance.Value;
+        var type = cut.FindComponent<LyraDropDown<PackageFeedType>>();
+        string? Upstream() => cut.FindComponents<LyraTextBox>().Single(box => box.Instance.Id == UpstreamBoxId).Instance.Value;
 
         await cut.InvokeAsync(() => type.Instance.ValueChanged.InvokeAsync(PackageFeedType.Npm));
         Assert.Equal(PackageRegistryDefaults.Npm, Upstream());

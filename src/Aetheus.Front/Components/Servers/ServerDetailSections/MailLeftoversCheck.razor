@@ -3,57 +3,57 @@
    after an uninstall or a reinstall: packages (configuration files left, rc, included), directories, the
    Aetheus marker and the mail ports still listening. While it runs, the page veil is held (R-1). *@
 <VeilHold Busy="@Busy" />
-<OmniCard Class="mail-leftovers">
-    <OmniStack Gap="OmniSpacing.Medium">
-        <OmniStack Orientation="OmniOrientation.Horizontal" Wrap="true" Align="OmniAlignment.Center" Gap="OmniSpacing.Small">
-            <OmniHeading Level="OmniHeadingLevel.H5" Class="omni-u-m-0">@L["MailLeftoversTitle"]</OmniHeading>
+<LyraCard Class="mail-leftovers">
+    <LyraStack Gap="LyraSpacing.Medium">
+        <LyraStack Orientation="LyraOrientation.Horizontal" Wrap="true" Align="LyraAlignment.Center" Gap="LyraSpacing.Small">
+            <LyraHeading Level="LyraHeadingLevel.H5" Class="lyra-u-m-0">@L["MailLeftoversTitle"]</LyraHeading>
             @if (AgentCanCheck)
             {
-                <OmniButton Variant="OmniButtonVariant.Secondary" OnClick="@CheckAsync" Disabled="@AgentOffline" Busy="@Busy" Class="mail-leftovers-check">
-                    <Icon><OmniIcon Name="OmniIconName.ListChecks" /></Icon><ChildContent><span>@L["MailLeftoversCheck"]</span></ChildContent>
-                </OmniButton>
+                <LyraButton Variant="LyraButtonVariant.Secondary" OnClick="@CheckAsync" Disabled="@AgentOffline" Busy="@Busy" Class="mail-leftovers-check">
+                    <Icon><LyraIcon Name="LyraIconName.ListChecks" /></Icon><ChildContent><span>@L["MailLeftoversCheck"]</span></ChildContent>
+                </LyraButton>
             }
-        </OmniStack>
-        <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-m-0">@L["MailLeftoversIntro"]</OmniText>
+        </LyraStack>
+        <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-m-0">@L["MailLeftoversIntro"]</LyraText>
         @if (!AgentCanCheck)
         {
-            <OmniAlert Severity="OmniSeverity.Warning" Class="mail-leftovers-agent-old">@L["MailLeftoversNeedsAgentUpdate"]</OmniAlert>
+            <LyraAlert Severity="LyraSeverity.Warning" Class="mail-leftovers-agent-old">@L["MailLeftoversNeedsAgentUpdate"]</LyraAlert>
         }
         else if (AgentOffline)
         {
-            <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Danger" Class="omni-u-m-0">@L["AgentOfflineActionBlocked"]</OmniText>
+            <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Danger" Class="lyra-u-m-0">@L["AgentOfflineActionBlocked"]</LyraText>
         }
         @if (_failure is { } failure)
         {
-            <OmniAlert Severity="OmniSeverity.Danger" Class="mail-leftovers-failed">
-                <OmniText Element="OmniTextElement.Strong">@L["MailLeftoversIncomplete"]</OmniText>
-                <OmniText Element="OmniTextElement.Paragraph" Class="task-output-error">@failure</OmniText>
-            </OmniAlert>
+            <LyraAlert Severity="LyraSeverity.Danger" Class="mail-leftovers-failed">
+                <LyraText Element="LyraTextElement.Strong">@L["MailLeftoversIncomplete"]</LyraText>
+                <LyraText Element="LyraTextElement.Paragraph" Class="task-output-error">@failure</LyraText>
+            </LyraAlert>
         }
         else if (_report is { IsClean: true })
         {
-            <OmniAlert Severity="OmniSeverity.Success" Class="mail-leftovers-clean">@L["MailLeftoversClean"]</OmniAlert>
+            <LyraAlert Severity="LyraSeverity.Success" Class="mail-leftovers-clean">@L["MailLeftoversClean"]</LyraAlert>
         }
         else if (_report is { } report)
         {
-            <OmniAlert Severity="OmniSeverity.Warning" Title="@L["MailLeftoversFound"]" Class="mail-leftovers-found">
-                <OmniStack Gap="OmniSpacing.Small">
+            <LyraAlert Severity="LyraSeverity.Warning" Title="@L["MailLeftoversFound"]" Class="mail-leftovers-found">
+                <LyraStack Gap="LyraSpacing.Small">
                     @foreach (var group in Groups(report))
                     {
-                        <OmniStack Gap="OmniSpacing.XSmall" Class="mail-leftovers-group" data-kind="@group.Kind">
-                            <OmniText Element="OmniTextElement.Strong" Class="omni-u-m-0">@L[GroupTitleKey(group.Kind)]</OmniText>
+                        <LyraStack Gap="LyraSpacing.XSmall" Class="mail-leftovers-group" data-kind="@group.Kind">
+                            <LyraText Element="LyraTextElement.Strong" Class="lyra-u-m-0">@L[GroupTitleKey(group.Kind)]</LyraText>
                             @foreach (var item in group.Items)
                             {
-                                <OmniText Element="OmniTextElement.Small" Class="omni-u-m-0 mail-leftover">@ItemText(item)</OmniText>
+                                <LyraText Element="LyraTextElement.Small" Class="lyra-u-m-0 mail-leftover">@ItemText(item)</LyraText>
                             }
-                        </OmniStack>
+                        </LyraStack>
                     }
-                </OmniStack>
-            </OmniAlert>
+                </LyraStack>
+            </LyraAlert>
         }
         @if (_taskId is { } taskId)
         {
-            <OmniLink Href="@($"/tasks/{taskId}")">@L["ServerTaskOpen", taskId]</OmniLink>
+            <LyraLink Href="@($"/tasks/{taskId}")">@L["ServerTaskOpen", taskId]</LyraLink>
         }
-    </OmniStack>
-</OmniCard>
+    </LyraStack>
+</LyraCard>

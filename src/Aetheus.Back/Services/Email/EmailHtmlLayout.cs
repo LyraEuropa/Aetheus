@@ -5,9 +5,9 @@ namespace Aetheus.Back.Services.Email;
 
 /// <summary>
 /// The HTML fragments the notification and daily recap mails give their templates as block variables
-/// (recette R1-75): OmniMailRenderer lays out the mail, these write the parts only Aetheus knows (status
+/// (recette R1-75): LyraMailRenderer lays out the mail, these write the parts only Aetheus knows (status
 /// badges, tiles, rows). Each look is written on its element with the declarations the mail's block
-/// allow-list keeps: colour, background colour, size, weight, padding, width. No border: OmniEurope.Blazor
+/// allow-list keeps: colour, background colour, size, weight, padding, width. No border: LyraEuropa.Blazor
 /// 1.8.2 drops every border declaration of a fragment (measured), so each cell keeps the thin rule the mail
 /// draws around table cells, and a banner is a padded block rather than a cell.
 /// </summary>

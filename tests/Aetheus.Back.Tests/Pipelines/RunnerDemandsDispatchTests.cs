@@ -42,7 +42,7 @@ public sealed class RunnerDemandsDispatchTests : IDisposable
     private async Task SeedFleetAsync(bool linuxOnline, bool windowsOnline, bool linuxDocker = true, bool windowsDocker = false)
     {
         _db.Servers.Add(Runner(LinuxId, "vps-linux", OsType.Linux, linuxOnline, linuxDocker));
-        _db.Servers.Add(Runner(WindowsId, "DESKTOP-G3DN2PK", OsType.Windows, windowsOnline, windowsDocker));
+        _db.Servers.Add(Runner(WindowsId, "WORKSTATION-01", OsType.Windows, windowsOnline, windowsDocker));
         await _db.SaveChangesAsync(Ct);
     }
 
@@ -156,13 +156,13 @@ public sealed class RunnerDemandsDispatchTests : IDisposable
 
         Assert.NotNull(refusal);
         Assert.Contains("demands 'docker'", refusal, StringComparison.Ordinal);
-        Assert.Contains("DESKTOP-G3DN2PK", refusal, StringComparison.Ordinal);
+        Assert.Contains("WORKSTATION-01", refusal, StringComparison.Ordinal);
     }
 
     [Fact]
     public async Task NoRunnerOfTheDemandedSystem_IsUnmatchedWithTheDemandInTheReason()
     {
-        _db.Servers.Add(Runner(WindowsId, "DESKTOP-G3DN2PK", OsType.Windows, online: true, docker: false));
+        _db.Servers.Add(Runner(WindowsId, "WORKSTATION-01", OsType.Windows, online: true, docker: false));
         await _db.SaveChangesAsync(Ct);
 
         var resolution = await ResolveAsync(Stage(null, RunnerDemands.PosixShell));

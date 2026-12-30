@@ -25,6 +25,9 @@ public sealed class PipelineRebootWindowGuardTests : IDisposable
     private static readonly DateTime Reboot = new(2026, 12, 14, 1, 5, 0, DateTimeKind.Utc);
     private const int PipelineId = 7;
 
+    // A reboot the machine decides by itself at 02:05 Paris (a host cron): since D21-28 the only kind that holds a launch.
+    private const string Nightly = "5 2 * * *";
+
     private readonly AppDbContext _db;
     private readonly FakeTimeProvider _clock = new(Now);
     private readonly PipelineRebootWindowGuard _guard;
@@ -84,7 +87,7 @@ public sealed class PipelineRebootWindowGuardTests : IDisposable
             MachineRebootJson = machineCron is null ? null : JsonSerializer.Serialize(new MachineRebootDataDto
             {
                 Collected = true,
-                Entries = [new MachineRebootEntryDto { Source = MachineRebootSource.Cron, CronExpression = machineCron, TimeZoneId = "Europe/Paris", Detail = "/etc/crontab" }]
+                Entries = [.. machineCron.Split('|').Select(cron => new MachineRebootEntryDto { Source = MachineRebootSource.Cron, CronExpression = cron, TimeZoneId = "Europe/Paris", Detail = "/etc/crontab" })]
             })
         };
         shape?.Invoke(server);
@@ -103,14 +106,14 @@ public sealed class PipelineRebootWindowGuardTests : IDisposable
     public async Task ARunWhoseExpectedDurationOverlapsTheNightlyReboot_IsHeldUntilTheWindowEnds()
     {
         await SeedLastSuccessAsync(95);
-        var vps = await SeedServerAsync("build-host-01.example", aetheusReboot: true);
+        var vps = await SeedServerAsync("build-host-01.example", machineCron: Nightly);
 
         // 00:00 UTC + 95 minutes = 01:35 UTC, past 01:05.
         var hold = await _guard.FindHoldAsync(PipelineId, [Set(vps)], Reboot.AddMinutes(-65), Ct);
 
         Assert.NotNull(hold);
         Assert.Equal(Reboot.AddMinutes(15), hold.UntilUtc);
-        Assert.Equal(RebootWindowSource.Aetheus, hold.Window.Source);
+        Assert.Equal(RebootWindowSource.Machine, hold.Window.Source);
         Assert.Equal(95, hold.ExpectedMinutes);
         Assert.Contains("build-host-01.example", hold.Describe(), StringComparison.Ordinal);
         Assert.Contains(PipelineRebootWindowHold.WaitMarker, hold.Describe(), StringComparison.Ordinal);
@@ -120,7 +123,7 @@ public sealed class PipelineRebootWindowGuardTests : IDisposable
     public async Task ALaunchInsideTheWindow_IsHeld_ANightlyNeverStartsThere()
     {
         await SeedLastSuccessAsync(95);
-        var vps = await SeedServerAsync("build-host-01.example", aetheusReboot: true);
+        var vps = await SeedServerAsync("build-host-01.example", machineCron: Nightly);
 
         var hold = await _guard.FindHoldAsync(PipelineId, [Set(vps)], Reboot.AddMinutes(3), Ct);
 
@@ -132,7 +135,7 @@ public sealed class PipelineRebootWindowGuardTests : IDisposable
     public async Task ARunThatEndsBeforeTheWindow_OrStartsAfterIt_IsNotHeld()
     {
         await SeedLastSuccessAsync(95);
-        var vps = await SeedServerAsync("build-host-01.example", aetheusReboot: true);
+        var vps = await SeedServerAsync("build-host-01.example", machineCron: Nightly);
 
         Assert.Null(await _guard.FindHoldAsync(PipelineId, [Set(vps)], Reboot.AddMinutes(-96), Ct));
         Assert.Null(await _guard.FindHoldAsync(PipelineId, [Set(vps)], Reboot.AddMinutes(15), Ct));
@@ -142,7 +145,7 @@ public sealed class PipelineRebootWindowGuardTests : IDisposable
     public async Task ASelectorWithAServerOutOfAnyWindow_IsNotHeld()
     {
         await SeedLastSuccessAsync(95);
-        var vps = await SeedServerAsync("build-host-01.example", aetheusReboot: true);
+        var vps = await SeedServerAsync("build-host-01.example", machineCron: Nightly);
         var spare = await SeedServerAsync("spare-01");
 
         Assert.Null(await _guard.FindHoldAsync(PipelineId, [Set(vps, spare)], Reboot.AddMinutes(-30), Ct));
@@ -160,7 +163,7 @@ public sealed class PipelineRebootWindowGuardTests : IDisposable
     public async Task AnAlternativeThatCannotTakeTheStageNow_DoesNotLiftTheHold(string why)
     {
         await SeedLastSuccessAsync(95);
-        var vps = await SeedServerAsync("build-host-01.example", aetheusReboot: true);
+        var vps = await SeedServerAsync("build-host-01.example", machineCron: Nightly);
         var pc = await SeedServerAsync("pc-windows", shape: server =>
         {
             switch (why)
@@ -182,7 +185,7 @@ public sealed class PipelineRebootWindowGuardTests : IDisposable
     public async Task AContainerStage_IsNotHeld_WhenAContainersOnlyRunnerIsOutOfAnyWindow()
     {
         await SeedLastSuccessAsync(95);
-        var vps = await SeedServerAsync("build-host-01.example", aetheusReboot: true);
+        var vps = await SeedServerAsync("build-host-01.example", machineCron: Nightly);
         var pc = await SeedServerAsync("pc-windows", shape: server =>
         {
             server.RequireContainerIsolation = true;
@@ -210,10 +213,10 @@ public sealed class PipelineRebootWindowGuardTests : IDisposable
     }
 
     [Fact]
-    public async Task AMachineManagedReboot_HoldsToo()
+    public async Task AMachineManagedReboot_HoldsTheLaunch()
     {
         await SeedLastSuccessAsync(95);
-        var host = await SeedServerAsync("host-01", machineCron: "5 2 * * *");
+        var host = await SeedServerAsync("host-01", machineCron: Nightly);
 
         var hold = await _guard.FindHoldAsync(PipelineId, [Set(host)], Reboot.AddMinutes(-30), Ct);
 
@@ -222,12 +225,25 @@ public sealed class PipelineRebootWindowGuardTests : IDisposable
         Assert.Contains("machine-managed", hold.Describe(), StringComparison.Ordinal);
     }
 
+    // D21-28 (lexaidos-nightly of 2026-12-20, held 2 h 20 from 23:00 for a reboot skipped at 01:05): the nightly
+    // reboot Aetheus schedules waits for the steps that run, so it never holds a launch; it holds stages only while it
+    // happens (ServerRebootProgressTests).
+    [Fact]
+    public async Task AnAetheusScheduledReboot_NeverHoldsALaunch_HoursAhead()
+    {
+        await SeedLastSuccessAsync(294);
+        var vps = await SeedServerAsync("build-host-01.example", aetheusReboot: true);
+
+        Assert.Null(await _guard.FindHoldAsync(PipelineId, [Set(vps)], Reboot.AddMinutes(-125), Ct));
+        Assert.Null(await _guard.FindHoldAsync(PipelineId, [Set(vps)], Reboot.AddMinutes(3), Ct));
+    }
+
     [Fact]
     public async Task BackToBackWindows_MoveTheStartPastBoth()
     {
-        // The machine reboots at 02:15 Paris, Aetheus at 02:05: a 20-minute run is clear only after 01:30 UTC.
+        // The machine reboots at 02:15 Paris and at 02:05: a 20-minute run is clear only after 01:30 UTC.
         await SeedLastSuccessAsync(20);
-        var vps = await SeedServerAsync("build-host-01.example", aetheusReboot: true, machineCron: "15 2 * * *");
+        var vps = await SeedServerAsync("build-host-01.example", machineCron: Nightly + "|15 2 * * *");
 
         var hold = await _guard.FindHoldAsync(PipelineId, [Set(vps)], Reboot.AddMinutes(-10), Ct);
 
@@ -238,7 +254,7 @@ public sealed class PipelineRebootWindowGuardTests : IDisposable
     [Fact]
     public async Task APipelineThatNeverRan_UsesThePlannersDefaultDuration()
     {
-        var vps = await SeedServerAsync("build-host-01.example", aetheusReboot: true);
+        var vps = await SeedServerAsync("build-host-01.example", machineCron: Nightly);
 
         // 60 minutes by default: from 00:10 UTC it reaches 01:10, inside the window.
         var hold = await _guard.FindHoldAsync(PipelineId, [Set(vps)], Reboot.AddMinutes(-55), Ct);
@@ -269,7 +285,7 @@ public sealed class PipelineRebootWindowGuardTests : IDisposable
     public async Task AStageWithNoSelector_IsJudgedOnEveryRunnerOfItsOrganization_AndHeldWhenTheyAreAllInAWindow()
     {
         await SeedLastSuccessAsync(95);
-        var vps = await SeedServerAsync("build-host-01.example", aetheusReboot: true);
+        var vps = await SeedServerAsync("build-host-01.example", machineCron: Nightly);
         await MakeRunnerAsync(vps, OsType.Linux);
 
         var candidates = await NoSelectorCandidatesAsync();
@@ -284,7 +300,7 @@ public sealed class PipelineRebootWindowGuardTests : IDisposable
     public async Task AStageWithNoSelector_WithARunnerOutOfAnyWindow_IsNotHeld_LikeAnyOtherSelector()
     {
         await SeedLastSuccessAsync(95);
-        var vps = await SeedServerAsync("build-host-01.example", aetheusReboot: true);
+        var vps = await SeedServerAsync("build-host-01.example", machineCron: Nightly);
         var pc = await SeedServerAsync("pc-windows");
         await MakeRunnerAsync(vps, OsType.Linux);
         await MakeRunnerAsync(pc, OsType.Windows);
@@ -301,7 +317,7 @@ public sealed class PipelineRebootWindowGuardTests : IDisposable
         // No pipeline runner in the organization: the set is empty because nothing can run the stage, not because the
         // stage has no selector. There is no server, so no window; the run waits for a runner either way.
         await SeedLastSuccessAsync(95);
-        await SeedServerAsync("build-host-01.example", aetheusReboot: true, runner: false);
+        await SeedServerAsync("build-host-01.example", machineCron: Nightly, runner: false);
 
         var candidates = await NoSelectorCandidatesAsync();
 
@@ -311,10 +327,10 @@ public sealed class PipelineRebootWindowGuardTests : IDisposable
 
     // ---------------------------------------------------------------- a cancelled held run
 
-    private async Task<int> SeedHeldRunAsync()
+    private async Task<int> SeedHeldRunAsync(RebootWindowSource source = RebootWindowSource.Machine)
     {
         var hold = new PipelineRebootWindowHold(Reboot.AddMinutes(15),
-            new RebootWindow(1, "build-host-01.example", RebootWindowSource.Aetheus, Reboot, Reboot.AddMinutes(15)), 95);
+            new RebootWindow(1, "build-host-01.example", source, Reboot, Reboot.AddMinutes(15)), 95);
         if (!await _db.Pipelines.AnyAsync(pipeline => pipeline.Id == PipelineId, Ct))
             _db.Pipelines.Add(new Pipeline { Id = PipelineId, Name = "aetheus-nightly", YamlDefinition = "name: aetheus-nightly" });
         var run = new PipelineRun
@@ -422,5 +438,21 @@ public sealed class PipelineRebootWindowGuardTests : IDisposable
         _clock.SetUtcNow(new DateTimeOffset(until.AddMinutes(1), TimeSpan.Zero));
         Assert.Null(await holds.FindActiveHoldAsync(runId, nextPassRun, Ct));
         Assert.Null(await holds.FindActiveHoldAsync(runId, null, Ct));
+    }
+
+    // D21-28: a launch hold stored for an Aetheus-scheduled reboot before the decision (hours ahead) no longer keeps the run
+    // waiting once the new version runs; a machine-managed hold still does.
+    [Fact]
+    public async Task AHoldStoredForAnAetheusScheduledReboot_IsNoLongerHonoured_AMachineOneStillIs()
+    {
+        var holds = new PipelineRunRebootHoldRepository(_db, _clock);
+        var aetheusHeld = await SeedHeldRunAsync(RebootWindowSource.Aetheus);
+        var machineHeld = await SeedHeldRunAsync(RebootWindowSource.Machine);
+        var aetheusRun = await _db.PipelineRuns.AsNoTracking().SingleAsync(run => run.Id == aetheusHeld, Ct);
+
+        Assert.True(aetheusRun.HeldUntilUtc > Now.UtcDateTime);
+        Assert.Null(await holds.FindActiveHoldAsync(aetheusHeld, null, Ct));
+        Assert.Null(await holds.FindActiveHoldAsync(aetheusHeld, aetheusRun, Ct));
+        Assert.NotNull(await holds.FindActiveHoldAsync(machineHeld, null, Ct));
     }
 }

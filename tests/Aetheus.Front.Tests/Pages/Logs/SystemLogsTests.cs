@@ -41,7 +41,7 @@ public class SystemLogsTests : BunitContext
     {
         var cut = Render<SystemLogs>();
 
-        Assert.Single(cut.FindAll(".omni-tabs.system-logs-tabs"));
+        Assert.Single(cut.FindAll(".lyra-tabs.system-logs-tabs"));
     }
 
     [Theory]
@@ -56,9 +56,9 @@ public class SystemLogsTests : BunitContext
     {
         var method = typeof(SystemLogs).GetMethod("GetBadgeStyle", BindingFlags.NonPublic | BindingFlags.Static)!;
         var style = method.Invoke(null, [level]);
-        // The mapper must return a defined OmniTone for every level (incl. the "Unknown" fallback).
-        Assert.IsType<OmniTone>(style);
-        Assert.True(Enum.IsDefined((OmniTone)style!));
+        // The mapper must return a defined LyraTone for every level (incl. the "Unknown" fallback).
+        Assert.IsType<LyraTone>(style);
+        Assert.True(Enum.IsDefined((LyraTone)style!));
     }
 
     /// <summary>The grid reads the log from the API itself, newest first, with no "Load more" row;

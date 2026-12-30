@@ -67,16 +67,7 @@ public interface IAppMonitoringRepository
         IReadOnlyCollection<int> appIds,
         DateTime activeAfterUtc,
         CancellationToken ct = default);
-    Task<long> GetTelemetryStorageBytesAsync(CancellationToken ct = default);
-
-    /// <summary>The audience aggregates of the current day, week and month, added up over the given
-    /// applications; one entry per period that has any.</summary>
-    Task<List<AppAudiencePeriodTotal>> GetAudienceTotalsAsync(
-        IReadOnlyCollection<int> appIds,
-        DateOnly todayUtc,
-        DateOnly weekStartUtc,
-        DateOnly monthStartUtc,
-        CancellationToken ct = default);
+    Task<long?> GetTelemetryStorageBytesAsync(CancellationToken ct = default);
 
     Task AddAppAsync(MonitoredApp app, CancellationToken ct = default);
     Task RemoveAppAsync(MonitoredApp app, CancellationToken ct = default);
@@ -128,6 +119,9 @@ public interface IAppMonitoringRepository
 
     /// <summary>The first enabled application of the project, tracked, to set the telemetry request on; null when none.</summary>
     Task<MonitoredApp?> GetFirstEnabledAppForUpdateAsync(int projectId, CancellationToken ct = default);
+
+    /// <summary>The project's applications whose name is exactly <paramref name="name"/>, tracked.</summary>
+    Task<List<MonitoredApp>> GetAppsNamedForUpdateAsync(int projectId, string name, CancellationToken ct = default);
 
     /// <summary>True when an enabled application of the project was configured for telemetry by the wizard.</summary>
     Task<bool> HasTelemetrySetupRequestedAsync(int projectId, CancellationToken ct = default);

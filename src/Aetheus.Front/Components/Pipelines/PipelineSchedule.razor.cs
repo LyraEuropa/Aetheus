@@ -17,7 +17,7 @@ public partial class PipelineSchedule : IDisposable
 
     [Inject] private BusyVeil Veil { get; set; } = default!;
     [Inject] private NotifyHelper Notify { get; set; } = default!;
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private ActiveOrganizationService Organizations { get; set; } = default!;
     [Inject] private TimeProvider Clock { get; set; } = default!;
     [Inject] private IUserPreferences Preferences { get; set; } = default!;
@@ -143,7 +143,7 @@ public partial class PipelineSchedule : IDisposable
     private async Task LoadAsync()
     {
         var version = ++_loadVersion;
-        if (Organizations.Active is not { } organization) return;
+        if (Organizations.OnlyOne is not { } organization) return;
         var now = NowUtc;
         // R-43: from the start of the week (or of the night in progress) so the calendar draws from this plan.
         var (from, to) = SchedulePlanWindow.For(now, Zone, WindowDays, CultureInfo.CurrentCulture.DateTimeFormat.FirstDayOfWeek);
@@ -182,7 +182,7 @@ public partial class PipelineSchedule : IDisposable
     /// The page's plan, tiles and cards stay as they are; a refusal is said in the page's alert.</summary>
     private async Task<SchedulePlanDto?> LoadRangeAsync(DateTime from, DateTime to, CancellationToken ct)
     {
-        if (Organizations.Active is not { } organization) return null;
+        if (Organizations.OnlyOne is not { } organization) return null;
         ScheduleCall<SchedulePlanDto> call;
         try
         {
@@ -246,8 +246,8 @@ public partial class PipelineSchedule : IDisposable
             return;
         }
 
-        if (stored && undo is not null) Notify.Notify(OmniSeverity.Success, "ScheduleSaved", detail, "Undo", undo);
-        else if (stored) Notify.Notify(OmniSeverity.Success, "ScheduleSaved", detail);
+        if (stored && undo is not null) Notify.Notify(LyraSeverity.Success, "ScheduleSaved", detail, "Undo", undo);
+        else if (stored) Notify.Notify(LyraSeverity.Success, "ScheduleSaved", detail);
         else Notify.Error("Error", "SaveFailed");
     }
 
@@ -273,7 +273,7 @@ public partial class PipelineSchedule : IDisposable
         var confirmed = await Dialog.Confirm(
             string.Format(L["ScheduleSourceChangeConfirm"].Value, task.PipelineName, oldBranch, choice.Branch),
             L["ScheduleSourceChangeTitle"].Value,
-            new OmniConfirmOptions { OkButtonText = L["ScheduleSourceChangeAction"].Value, CancelButtonText = L["GoBack"].Value });
+            new LyraConfirmOptions { OkButtonText = L["ScheduleSourceChangeAction"].Value, CancelButtonText = L["GoBack"].Value });
         if (confirmed != true) return;
 
         ScheduleCall<PipelineDto>? call = null;
@@ -293,18 +293,18 @@ public partial class PipelineSchedule : IDisposable
 
         if (call is { IsSuccess: true })
         {
-            Notify.Notify(OmniSeverity.Success, "ScheduleSourceChanged",
+            Notify.Notify(LyraSeverity.Success, "ScheduleSourceChanged",
                 string.Format(L["ScheduleSourceChangedDetail"].Value, task.PipelineName, choice.Branch));
             return;
         }
 
-        Notify.Notify(OmniSeverity.Danger, "ScheduleSourceChangeFailed",
+        Notify.Notify(LyraSeverity.Danger, "ScheduleSourceChangeFailed",
             call?.Message ?? string.Format(L["ScheduleSourceChangeFailedDetail"].Value, task.PipelineName, choice.Branch));
     }
 
     private async Task OpenDialogAsync(ScheduledTaskDto? item)
     {
-        if (Organizations.Active is not { } organization) return;
+        if (Organizations.OnlyOne is not { } organization) return;
         var result = await Dialog.OpenAsync<PipelineScheduleDialog>(
             L[item is null ? "SchedulePipelineTitle" : item.AfterPipelineName is null ? "ScheduleEditFrequency" : "ScheduleFixedTime"].Value,
             new Dictionary<string, object?>
@@ -315,7 +315,7 @@ public partial class PipelineSchedule : IDisposable
                 ["WindowDays"] = WindowDays,
                 ["OnUndo"] = (Func<PipelineScheduleDialogResult, Task>)UndoSavedAsync
             },
-            new OmniDialogOptions { Width = "620px", CloseDialogOnOverlayClick = false, AutoFocusFirstElement = false });
+            new LyraDialogOptions { Width = "620px", CloseDialogOnOverlayClick = false, AutoFocusFirstElement = false });
         // The dialog wrote the schedule and said so itself (toast with "Undo"); the page only reads the plan again,
         // also after a refusal the reader chose to reload.
         if (result is PipelineScheduleDialogResult) await LoadAsync();
@@ -335,11 +335,11 @@ public partial class PipelineSchedule : IDisposable
     /// itself; the page reads the plan again once it saved, or after a refusal the reader chose to reload.</summary>
     private async Task OpenAfterDialogAsync(ScheduledTaskDto item)
     {
-        if (Organizations.Active is not { } organization) return;
+        if (Organizations.OnlyOne is not { } organization) return;
         var result = await Dialog.OpenAsync<PipelineScheduleAfterDialog>(
             L["ScheduleStartAfterTitle"].Value,
             new Dictionary<string, object?> { ["Item"] = item, ["OrganizationId"] = organization.Id },
-            new OmniDialogOptions { Width = "560px", CloseDialogOnOverlayClick = false, AutoFocusFirstElement = false });
+            new LyraDialogOptions { Width = "560px", CloseDialogOnOverlayClick = false, AutoFocusFirstElement = false });
         if (result is PipelineScheduleDialogResult) await LoadAsync();
     }
 
@@ -391,9 +391,9 @@ public partial class PipelineSchedule : IDisposable
 
         // The toast says what was written, with "Undo" when the previous value can be written back.
         if (undo is null)
-            Notify.Notify(OmniSeverity.Success, "ScheduleSaved", detail);
+            Notify.Notify(LyraSeverity.Success, "ScheduleSaved", detail);
         else
-            Notify.Notify(OmniSeverity.Success, "ScheduleSaved", detail, "Undo", () => UndoAsync(pipelineId, pipelineName, undo));
+            Notify.Notify(LyraSeverity.Success, "ScheduleSaved", detail, "Undo", () => UndoAsync(pipelineId, pipelineName, undo));
         if (call.Value!.OwnerInactive)
             Notify.Warning("PipelineOwnerInactive", "PipelineOwnerInactiveHint", call.Value.OwnerUsername ?? L["PipelineOwnerMissing"].Value);
     }

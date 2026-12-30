@@ -23,14 +23,14 @@ three-second timeout, sampling, and never blocks a request on network I/O.
 | --- | --- | --- |
 | .NET 11 | 1.21.x | required (the package targets `net11.0` only since 2026-11-27) |
 
-## Request performance (measured by OmniEurope.Diagnostics)
+## Request performance (measured by LyraEuropa.Diagnostics)
 
 When telemetry is enabled, the package also exports how long each route takes to answer. The
-measurement is the collector of the `OmniEurope.Diagnostics` package (nuget.org, EUPL-1.2), which
+measurement is the collector of the `LyraEuropa.Diagnostics` package (nuget.org, EUPL-1.2), which
 listens to the ASP.NET Core `http.server.request.duration` instrument and keeps the requests of its
 window in memory (2 MiB at most, grouped by route template in lower case: no concrete path, identifier
 or query value). The window is 24 hours unless the host chose another, through
-`OmniPerformance:Window` or by registering the collector itself before `AddAetheusTelemetry`. This
+`LyraPerformance:Window` or by registering the collector itself before `AddAetheusTelemetry`. This
 package exports five gauges on the meter `Aetheus.Telemetry.Performance`, one series per `http.route`
 (without its leading slash) and `http.request.method`:
 
@@ -51,19 +51,120 @@ writes nothing, and a reader keeps each route's newest point.
 
 Aetheus shows them in the Performance tab of the application's Supervision. The window restarts with
 the process. Health probes and static assets are not measured. A host that wants the figures without
-the export uses `OmniEurope.Diagnostics` directly (`AddOmniPerformance` for its page, or
-`AddOmniPerformanceCollector` and `RequestPerformanceRecorder.Summarize()` for a page of its own); with the
+the export uses `LyraEuropa.Diagnostics` directly (`AddLyraPerformance` for its page, or
+`AddLyraPerformanceCollector` and `RequestPerformanceRecorder.Summarize()` for a page of its own); with the
 export enabled too, both read the same collector.
 
-The per-route timings have their own switch, `EnablePerformance` (on by default; environment variable
-`AETHEUS_TELEMETRY_PERFORMANCE_ENABLED`, which has the final say). Off, this package registers no collector
-and exports none of the six gauges above, while the other metrics, the traces and the logs are still sent;
-the Performance tab of the application then stays empty. Use it for an application whose routes must not
-leave the process, or that measures them otherwise:
+## What is sent, with response times on or off
+
+The response times have their own switch, `EnablePerformance` (on by default; environment variable
+`AETHEUS_TELEMETRY_PERFORMANCE_ENABLED`, which has the final say):
 
 ```json
 { "Aetheus": { "Telemetry": { "EnablePerformance": false } } }
 ```
+
+Off, no duration of a route, a page or an endpoint leaves through metrics, traces or ASP.NET Core's own request
+logs; the Performance tab of the application stays empty. Errors, logs, health and runtime metrics keep working.
+Off does **not** hide the routes themselves: see below where they still appear.
+
+### Metrics
+
+| Instruments | On | Off |
+| --- | --- | --- |
+| `aetheus.http.server.request.*` (the six gauges above) | sent | not measured |
+| `http.server.request.duration` (by route) | sent | **not sent** |
+| `aspnetcore.components.handle_event.duration`, `.update_parameters.duration`, `.render_diff.duration` (by component, pages included) | sent | **not sent** |
+| `aspnetcore.rate_limiting.request.time_in_queue`, `.request_lease.duration` (by policy) | sent | **not sent** |
+| `http.server.active_requests` | sent | sent |
+| `aspnetcore.routing.match_attempts` (a count **by route**), `aspnetcore.components.navigate` (a count **by route**) | sent | sent |
+| `aspnetcore.rate_limiting.requests`, `.active_request_leases`, `.queued_requests` | sent | sent |
+| `aspnetcore.diagnostics.exceptions`, `aspnetcore.authorization.attempts`, `aspnetcore.memory_pool.*` | sent | sent |
+| `aspnetcore.components.render_diff.size`, `aspnetcore.components.circuit.*`, `signalr.server.*` | sent | sent |
+| `kestrel.*` (connections and TLS handshakes, their durations included; no route) | sent | sent |
+| `http.client.*`, `dns.lookup.duration` (outgoing calls, by host; with `EnableHttpClientTracing`) | sent | sent |
+| `dotnet.*` (with `EnableRuntimeMetrics`), `aetheus.db.*` (when enabled), and the meters the host adds | sent | sent |
+
+An instrument appears only once the application records it.
+
+A view of the host that renames a response time does not let it out: the package recognises it by its meter and its
+unit (`s`), which a view does not change. So, off, every duration in seconds of the meters
+`Microsoft.AspNetCore.Hosting`, `.Components`, `.Components.Lifecycle` and `.RateLimiting` stays home, one added by a
+later .NET included.
+
+### Sign-in instruments, whatever the settings
+
+A reader of the metrics must not learn that a right password or code was among refused attempts. Of the
+`Microsoft.AspNetCore.Identity` and `Microsoft.AspNetCore.Authentication` meters, only these are sent:
+`aspnetcore.identity.user.create.duration`, `aspnetcore.identity.user.delete.duration`,
+`aspnetcore.identity.sign_in.sign_outs`, `aspnetcore.identity.sign_in.two_factor_clients_forgotten`,
+`aspnetcore.authentication.challenges` and `aspnetcore.authentication.forbids`. Never sent, among others:
+`aspnetcore.identity.user.check_password_attempts`, `.verify_token_attempts`, `.generated_tokens`,
+`.update.duration` (its `update_type` says whether a failure was counted or cleared),
+`aspnetcore.identity.sign_in.authenticate.duration`, `.check_password_attempts`, `.sign_ins`,
+`.two_factor_clients_remembered`, and `aspnetcore.authentication.authenticate.duration`, `.sign_ins`, `.sign_outs`
+(a right password of a two-factor account reads the "remember this device" cookie, signs in or signs out the
+external cookie). An instrument added to these two meters by a later .NET, or renamed by a view of the host, is not sent
+until this package lists it.
+
+These instruments are removed from what this package exports; an exporter the host adds still receives them.
+
+What this does not cover: the request metrics and traces still carry the status code of each route, so a sign-in
+route that answers differently on success (a redirect) still says so; with logs on, ASP.NET Core and the
+application may log a sign-in at `Information`.
+
+### Traces and logs
+
+| | On | Off |
+| --- | --- | --- |
+| Request, outgoing call and host activity spans | sampled (`TraceSampleRatio`) | **not sent**, except the failed ones |
+| Failed spans (error status or `exception` event), which feed the error list | sent with their duration | sent **without duration**: their start, their end and their events are at the same instant |
+| Logs (opt-in) | sent | sent, except the four categories below, from `Warning` only |
+
+The categories held back below `Warning` are `Microsoft.AspNetCore.Hosting.Diagnostics` ("Request finished ... ms"),
+`Microsoft.AspNetCore.Routing.EndpointMiddleware` ("Executing" then "Executed endpoint"),
+`Microsoft.AspNetCore.Mvc` (actions and Razor Pages, with their milliseconds) and
+`Microsoft.AspNetCore.HttpLogging`. They are held back by the exporter of this package, whatever the host puts in front
+of the OpenTelemetry log provider. No logger filter is added: the levels the host sets are kept (a category set to
+`None` or `Error` stays so), and the console, another OpenTelemetry log exporter of the host or a provider that wraps
+the one of OpenTelemetry still receive these logs. A wrapper that counts or limits what is sent counts them too; a
+host that wants them out of its count sets their level itself, under `Logging:OpenTelemetry:LogLevel`.
+
+The duration of a failed span is removed from the message sent to Aetheus, never from the span: a trace exporter of
+the host receives the real times. That message is sent uncompressed, whatever `OTEL_EXPORTER_OTLP_COMPRESSION` says.
+Its batches follow `BatchExportActivityProcessorOptions`; `OtlpExporterOptions.BatchExportProcessorOptions` is not read
+with response times off. If the package cannot read it, it is not sent, and a warning (category `Aetheus.Telemetry.Traces`, once an hour at
+most) says so.
+
+No message carries a duration, but with logs on the duration of a **failed** request can still be deduced: its span
+keeps its real start (unless it has events: it is then placed at the last one), and ASP.NET Core's log of the unhandled
+exception, whose text depends on `UseExceptionHandler`, leaves with its own time and the same trace id. With traces
+alone, failed child spans keep their own start too, which gives a lower bound. For a successful request, only the
+application's and its libraries' logs (HttpClient and EF Core log their own milliseconds) can give or hint at a
+duration. To avoid the first and the last, turn logs off (`EnableLogs` to `false`); a deployment by Aetheus sets `AETHEUS_TELEMETRY_LOGS_ENABLED=true`, which applies
+unless the application's configuration sets `EnableLogs`.
+
+Where routes still appear with response times off: the two route counts above, the name, `http.route` and
+`url.path` of a failed request's span, and the `RequestPath` scope of the logs. Other logs are sent as the
+application writes them, with their timestamps: a duration the application (or a library such as a request logger)
+logs itself is not removed. A host that must not send any of it turns logs off.
+
+## Upgrading from 1.4.0
+
+- With `EnablePerformance` off, 1.4.0 still sent `http.server.request.duration` by route and the request traces.
+  1.4.1 sends neither (see "What is sent").
+- Whatever the settings, the sign-in instruments that tell the result of a password or code check are no longer sent.
+
+## Upgrading from 1.3.x
+
+Since 1.4.0 the collector is the one of `LyraEuropa.Diagnostics` 1.0.0 or later, formerly `OmniEurope.Diagnostics`.
+
+- A host that registers the collector or a performance page itself moves to `LyraEuropa.Diagnostics` in the same
+  change (`AddLyraPerformanceCollector`, `AddLyraPerformance`). Left on `OmniEurope.Diagnostics`, it runs a second
+  collector beside the one of this package and keeps the requests twice.
+- The window setting is `LyraPerformance:Window`. `OmniPerformance:Window` (and `OmniPerformance__Window`) is still
+  read; the new name wins when both are set.
+- The metrics, the meter name and the `Aetheus` configuration keys do not change.
 
 ## Database size (PostgreSQL)
 

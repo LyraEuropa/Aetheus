@@ -40,7 +40,7 @@ public sealed class PackageRegistryAdminTests : BunitContext
         cut.WaitForAssertion(() => Assert.Contains("Aetheus.Telemetry", cut.Markup));
         var tabs = cut.FindAll("[role=tab]").Select(tab => tab.TextContent.Trim()).ToList();
         Assert.Equal(["All", "NuGet", "npm", "Maven", "PackageRegistryAddresses"], tabs);
-        Assert.Empty(cut.FindAll(".omni-card"));
+        Assert.Empty(cut.FindAll(".lyra-card"));
         Assert.Empty(cut.FindAll("[aria-label=Search]"));
         Assert.DoesNotContain("/api/packages/nuget/v3/index.json", cut.Markup);
     }
@@ -85,7 +85,7 @@ public sealed class PackageRegistryAdminTests : BunitContext
         var cut = Render<PackageRegistryAdmin>();
 
         cut.WaitForAssertion(() => Assert.Contains("Aetheus.Telemetry", cut.Markup));
-        var headers = cut.FindAll(".omni-data-grid__title").Select(title => title.TextContent.Trim()).ToList();
+        var headers = cut.FindAll(".lyra-data-grid__title").Select(title => title.TextContent.Trim()).ToList();
         Assert.Contains("Name", headers);
         Assert.Contains("Version", headers);
         Assert.DoesNotContain("Versions", headers);
@@ -107,8 +107,8 @@ public sealed class PackageRegistryAdminTests : BunitContext
         cut.WaitForAssertion(() => Assert.Contains("Aetheus.Telemetry", cut.Markup));
         var buttons = cut.FindAll("td button[title=ViewDetails]");
         var button = Assert.Single(buttons);
-        Assert.Contains("omni-button--primary", button.ClassName);
-        Assert.Contains("omni-data-grid__column--align-center", button.Closest("td")!.ClassName);
+        Assert.Contains("lyra-button--primary", button.ClassName);
+        Assert.Contains("lyra-data-grid__column--align-center", button.Closest("td")!.ClassName);
     }
 
     // R1-19: the type badge carries the brand mark and colour class.
@@ -120,8 +120,8 @@ public sealed class PackageRegistryAdminTests : BunitContext
     {
         var cut = Render<PackageRegistryKindBadge>(parameters => parameters.Add(badge => badge.Kind, kind));
 
-        Assert.Contains($"package-kind-badge--{slug}", cut.Find(".omni-badge").ClassName);
-        Assert.NotEmpty(cut.FindAll(".omni-badge svg path"));
+        Assert.Contains($"package-kind-badge--{slug}", cut.Find(".lyra-badge").ClassName);
+        Assert.NotEmpty(cut.FindAll(".lyra-badge svg path"));
         Assert.Contains(kind.ToString(), cut.Markup);
     }
 

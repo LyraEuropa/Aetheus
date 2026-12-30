@@ -37,13 +37,13 @@ public class LoginTests : BunitContext
         // One autofill field name only: "username email" is not a valid token list, so browsers read it as
         // no hint at all (autocomplete IDL ""), and password managers miss the sign-in field.
         Assert.Equal("username", field.GetAttribute("autocomplete"));
-        // The label names the field and carries OE's required mark.
+        // The label names the field and carries LE's required mark.
         Assert.Equal("LoginEmail*", cut.Find("label[for='Email']").TextContent.Trim());
         Assert.Empty(cut.FindAll("input#Username"));
     }
 
     /// <summary> The demo account sits in two read-only fields under the "Public demo" title, each
-    /// with OE's Copy button welded to its end, outside the sign-in form. </summary>
+    /// with LE's Copy button welded to its end, outside the sign-in form. </summary>
     [Fact]
     public void PublicDemo_ShowsTheAccountInTwoReadOnlyCopyableFields()
     {
@@ -59,8 +59,8 @@ public class LoginTests : BunitContext
             Assert.True(input.HasAttribute("readonly"));
             Assert.Equal(value, input.GetAttribute("value"));
             Assert.NotNull(box.QuerySelector($"label[for='{id}']"));
-            var copy = Assert.Single(input.Closest(".omni-text-box-field--copy")!.QuerySelectorAll("button"));
-            Assert.Contains("omni-text-box-field__copy", copy.ClassList);
+            var copy = Assert.Single(input.Closest(".lyra-text-box-field--copy")!.QuerySelectorAll("button"));
+            Assert.Contains("lyra-text-box-field__copy", copy.ClassList);
         }
         Assert.Null(box.Closest("form"));
     }
@@ -70,12 +70,12 @@ public class LoginTests : BunitContext
     [InlineData("public-demo-password", "aetheus-demo", false)]
     public void PublicDemo_CopyButton_PutsTheValueOnTheClipboard_AndOnlyARefusedCopyToasts(string id, string value, bool accepted)
     {
-        var clipboard = JSInterop.SetupModule("./_content/OmniEurope.Blazor/omniInterop.js");
+        var clipboard = JSInterop.SetupModule("./_content/LyraEuropa.Blazor/lyraInterop.js");
         clipboard.Setup<bool>("copyText", _ => true).SetResult(accepted);
         _handler.SetJsonResponse("api/auth/public-demo", new PublicDemoInfoDto { Enabled = true });
         var cut = Render<Login>();
 
-        cut.WaitForElement($"input#{id}").Closest(".omni-text-box-field--copy")!.QuerySelector("button")!.Click();
+        cut.WaitForElement($"input#{id}").Closest(".lyra-text-box-field--copy")!.QuerySelector("button")!.Click();
 
         Assert.Equal(value, Assert.Single(clipboard.Invocations["copyText"]).Arguments[0]);
         cut.WaitForAssertion(() =>
@@ -96,7 +96,7 @@ public class LoginTests : BunitContext
 
         var fill = cut.WaitForElement(".public-demo-account button.public-demo-fill");
         Assert.Contains("PublicDemoFillForm", fill.TextContent, StringComparison.Ordinal);
-        Assert.Contains("omni-button--primary", fill.ClassList);
+        Assert.Contains("lyra-button--primary", fill.ClassList);
         fill.Click();
 
         Assert.Equal("admin@aetheus.local", cut.Find("form input#Email").GetAttribute("value"));
@@ -189,22 +189,22 @@ public class LoginTests : BunitContext
         // Login is the only form action button apart from password reveal; forgotten password is a
         // link.
         var actions = cut.Find("form").QuerySelectorAll("button")
-            .Where(button => button.Closest(".omni-password") is null)
+            .Where(button => button.Closest(".lyra-password") is null)
             .ToList();
         var login = Assert.Single(actions);
         Assert.Equal("submit", login.GetAttribute("type"));
-        Assert.Contains("omni-button--primary", login.ClassList);
+        Assert.Contains("lyra-button--primary", login.ClassList);
 
-        var link = cut.Find(".omni-login-shell .omni-card__footer a.login-forgot-link");
+        var link = cut.Find(".lyra-login-shell .lyra-card__footer a.login-forgot-link");
         Assert.Equal("ForgotPassword", link.TextContent.Trim());
         Assert.Contains("forgot=true", link.GetAttribute("href"), StringComparison.OrdinalIgnoreCase);
         Assert.Equal("false", link.GetAttribute("aria-expanded"));
         Assert.Empty(cut.FindAll("#login-forgot-hint"));
     }
 
-    /// <summary> The form's action sits at the end of its row, like every card action. OE 1.4.0's
+    /// <summary> The form's action sits at the end of its row, like every card action. LE 1.4.0's
     /// sign-in shell has no actions slot (its footer is a block for the links), and the submit
-    /// button must stay inside the form, so the row is OE's end-justified stack, with no local
+    /// button must stay inside the form, so the row is LE's end-justified stack, with no local
     /// alignment rule. </summary>
     [Fact]
     public void LoginAction_IsAtTheEndOfItsRow_InsideTheForm()
@@ -214,12 +214,12 @@ public class LoginTests : BunitContext
 
         var login = cut.Find("form button[type='submit']");
         var row = login.ParentElement!;
-        Assert.Contains("omni-stack--horizontal", row.ClassList);
-        Assert.Contains("omni-stack--justify-end", row.ClassList);
+        Assert.Contains("lyra-stack--horizontal", row.ClassList);
+        Assert.Contains("lyra-stack--justify-end", row.ClassList);
         var last = row.Children.Last();
         Assert.Equal("BUTTON", last.TagName);
         Assert.Equal("submit", last.GetAttribute("type"));
-        Assert.Null(login.Closest(".omni-card__footer"));
+        Assert.Null(login.Closest(".lyra-card__footer"));
     }
 
     [Fact]
@@ -331,7 +331,7 @@ public class LoginTests : BunitContext
 
         cut.Find("input#Email").Input("admin@aetheus.local");
         cut.Find("input#Password").Input("secret");
-        cut.Find("input.omni-checkbox").Change(true);
+        cut.Find("input.lyra-checkbox").Change(true);
         cut.Find("form").Submit();
 
         cut.WaitForAssertion(() => Assert.Contains(

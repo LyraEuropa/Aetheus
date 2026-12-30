@@ -9,7 +9,7 @@ public abstract class RealtimeAdminGridPageBase<T> : ComponentBase, IAsyncDispos
     [Inject] protected NavigationManager Nav { get; set; } = default!;
     [Inject] protected AuthStateProvider Auth { get; set; } = default!;
     [Inject] protected IStringLocalizer<AppStrings> L { get; set; } = default!;
-    [Inject] protected OmniDialogService Dialog { get; set; } = default!;
+    [Inject] protected LyraDialogService Dialog { get; set; } = default!;
     [Inject] protected BreadcrumbService Breadcrumb { get; set; } = default!;
     [Inject] protected HubConnectionFactory HubFactory { get; set; } = default!;
     [Inject] protected UiActions Ui { get; set; } = default!;

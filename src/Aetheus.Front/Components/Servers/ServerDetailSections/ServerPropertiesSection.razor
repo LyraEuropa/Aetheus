@@ -1,69 +1,81 @@
 @* SPDX-License-Identifier: EUPL-1.2 *@
-<OmniStack Orientation="OmniOrientation.Vertical" Gap="OmniSpacing.Medium">
-<OmniCard>
-    <OmniStack Orientation="OmniOrientation.Vertical" Gap="OmniSpacing.Medium">
-        <OmniRow Gap="OmniSpacing.Large">
-            <OmniColumn Span="4"><OmniText Element="OmniTextElement.Paragraph" Class="omni-u-text-muted">@L["ServerId"]</OmniText></OmniColumn>
-            <OmniColumn Span="8"><OmniText Element="OmniTextElement.Paragraph">@Server.Id</OmniText></OmniColumn>
-        </OmniRow>
-        <OmniRow Gap="OmniSpacing.Large">
-            <OmniColumn Span="4"><OmniText Element="OmniTextElement.Paragraph" Class="omni-u-text-muted">@L["Name"]</OmniText></OmniColumn>
-            <OmniColumn Span="8"><OmniText Element="OmniTextElement.Paragraph">@Server.Name</OmniText></OmniColumn>
-        </OmniRow>
-        <OmniRow Gap="OmniSpacing.Large">
-            <OmniColumn Span="4"><OmniText Element="OmniTextElement.Paragraph" Class="omni-u-text-muted">@L["Hostname"]</OmniText></OmniColumn>
-            <OmniColumn Span="8"><OmniText Element="OmniTextElement.Paragraph">@Server.Hostname</OmniText></OmniColumn>
-        </OmniRow>
-        <OmniRow Gap="OmniSpacing.Large">
-            <OmniColumn Span="4"><OmniText Element="OmniTextElement.Paragraph" Class="omni-u-text-muted">@L["IpAddress"]</OmniText></OmniColumn>
-            <OmniColumn Span="8"><OmniText Element="OmniTextElement.Paragraph">@Server.IpAddress</OmniText></OmniColumn>
-        </OmniRow>
-        <OmniRow Gap="OmniSpacing.Large">
-            <OmniColumn Span="4"><OmniText Element="OmniTextElement.Paragraph" Class="omni-u-text-muted">@L["OperatingSystem"]</OmniText></OmniColumn>
-            <OmniColumn Span="8"><OmniText Element="OmniTextElement.Paragraph">@Server.OsDescription</OmniText></OmniColumn>
-        </OmniRow>
-        <OmniRow Gap="OmniSpacing.Large">
-            <OmniColumn Span="4"><OmniText Element="OmniTextElement.Paragraph" Class="omni-u-text-muted">@L["AgentVersion"]</OmniText></OmniColumn>
-            <OmniColumn Span="8"><OmniText Element="OmniTextElement.Paragraph">@(string.IsNullOrWhiteSpace(Server.AgentVersion) ? "-" : $"v{Server.AgentVersion}")</OmniText></OmniColumn>
-        </OmniRow>
-        <OmniRow Gap="OmniSpacing.Large">
-            <OmniColumn Span="4"><OmniText Element="OmniTextElement.Paragraph" Class="omni-u-text-muted">@L["Type"]</OmniText></OmniColumn>
-            <OmniColumn Span="8">
-                <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.XSmall" Align="OmniAlignment.Center">
-                    <OmniIcon Name="@MaterialIconMap.Resolve(ServerTypeHelper.GetIcon(Server.Type))" Class="icon-sm" />
-                    <OmniBadge Icon="@(BadgeIcon.For(ServerTypeHelper.GetBadgeStyle(Server.Type)))" Fill="OmniFill.Solid" Tone="@ServerTypeHelper.GetBadgeStyle(Server.Type)">@L.Localize(Server.Type)</OmniBadge>
-                </OmniStack>
-            </OmniColumn>
-        </OmniRow>
-        <OmniRow Gap="OmniSpacing.Large">
-            <OmniColumn Span="4"><OmniText Element="OmniTextElement.Paragraph" Class="omni-u-text-muted">@L["Status"]</OmniText></OmniColumn>
-            <OmniColumn Span="8">
-                <OmniBadge Icon="@(BadgeIcon.ForState(Server.Status == ServerStatus.Online ? OmniTone.Success : OmniTone.Danger))" Fill="OmniFill.Solid" Tone="@(Server.Status == ServerStatus.Online ? OmniTone.Success : OmniTone.Danger)">@L.Localize(Server.Status)</OmniBadge>
-            </OmniColumn>
-        </OmniRow>
-        <OmniRow Gap="OmniSpacing.Large">
-            <OmniColumn Span="4"><OmniText Element="OmniTextElement.Paragraph" Class="omni-u-text-muted">@L["Created"]</OmniText></OmniColumn>
-            <OmniColumn Span="8"><OmniText Element="OmniTextElement.Paragraph">@Server.CreatedAt.ToString("g")</OmniText></OmniColumn>
-        </OmniRow>
-        <OmniRow Gap="OmniSpacing.Large">
-            <OmniColumn Span="4"><OmniText Element="OmniTextElement.Paragraph" Class="omni-u-text-muted">@L["LastHeartbeat"]</OmniText></OmniColumn>
-            <OmniColumn Span="8"><OmniText Element="OmniTextElement.Paragraph">@Server.LastHeartbeat.ToString("g")</OmniText></OmniColumn>
-        </OmniRow>
-        @if (Server.Tags.Count > 0)
+@implements IDisposable
+<LyraStack Orientation="LyraOrientation.Vertical" Gap="LyraSpacing.Medium">
+@if (CanWrite)
+{
+    <ServerIdentityForm Server="@Server" />
+}
+<LyraCard>
+    <LyraStack Orientation="LyraOrientation.Vertical" Gap="LyraSpacing.Medium">
+        <LyraRow Gap="LyraSpacing.Large">
+            <LyraColumn Span="4"><LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-text-muted">@L["ServerId"]</LyraText></LyraColumn>
+            <LyraColumn Span="8"><LyraText Element="LyraTextElement.Paragraph">@Server.Id</LyraText></LyraColumn>
+        </LyraRow>
+        @if (!CanWrite)
         {
-            <OmniRow Gap="OmniSpacing.Large">
-                <OmniColumn Span="4"><OmniText Element="OmniTextElement.Paragraph" Class="omni-u-text-muted">@L["Tags"]</OmniText></OmniColumn>
-                <OmniColumn Span="8">
-                    <OmniRow Gap="OmniSpacing.XSmall">
+            <LyraRow Gap="LyraSpacing.Large">
+                <LyraColumn Span="4"><LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-text-muted">@L["Name"]</LyraText></LyraColumn>
+                <LyraColumn Span="8"><LyraText Element="LyraTextElement.Paragraph">@Server.Name</LyraText></LyraColumn>
+            </LyraRow>
+        }
+        <LyraRow Gap="LyraSpacing.Large">
+            <LyraColumn Span="4"><LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-text-muted">@L["Hostname"]</LyraText></LyraColumn>
+            <LyraColumn Span="8"><LyraText Element="LyraTextElement.Paragraph">@Server.Hostname</LyraText></LyraColumn>
+        </LyraRow>
+        <LyraRow Gap="LyraSpacing.Large">
+            <LyraColumn Span="4"><LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-text-muted">@L["IpAddress"]</LyraText></LyraColumn>
+            <LyraColumn Span="8"><LyraText Element="LyraTextElement.Paragraph">@Server.IpAddress</LyraText></LyraColumn>
+        </LyraRow>
+        <LyraRow Gap="LyraSpacing.Large">
+            <LyraColumn Span="4"><LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-text-muted">@L["OperatingSystem"]</LyraText></LyraColumn>
+            <LyraColumn Span="8"><LyraText Element="LyraTextElement.Paragraph">@Server.OsDescription</LyraText></LyraColumn>
+        </LyraRow>
+        <LyraRow Gap="LyraSpacing.Large">
+            <LyraColumn Span="4"><LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-text-muted">@L["AgentVersion"]</LyraText></LyraColumn>
+            <LyraColumn Span="8"><LyraText Element="LyraTextElement.Paragraph">@(string.IsNullOrWhiteSpace(Server.AgentVersion) ? "-" : $"v{Server.AgentVersion}")</LyraText></LyraColumn>
+        </LyraRow>
+        @if (!CanWrite)
+        {
+            <LyraRow Gap="LyraSpacing.Large" Align="LyraAlignment.Center">
+                <LyraColumn Span="4"><LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-text-muted">@L["Type"]</LyraText></LyraColumn>
+                <LyraColumn Span="8">
+                    <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.XSmall" Align="LyraAlignment.Center">
+                        <LyraIcon Name="@MaterialIconMap.Resolve(ServerTypeHelper.GetIcon(Server.Type))" Class="icon-sm" />
+                        <LyraBadge Icon="@(BadgeIcon.For(ServerTypeHelper.GetBadgeStyle(Server.Type)))" Fill="LyraFill.Solid" Tone="@ServerTypeHelper.GetBadgeStyle(Server.Type)">@L.Localize(Server.Type)</LyraBadge>
+                    </LyraStack>
+                </LyraColumn>
+            </LyraRow>
+        }
+        @* ORG25-8: a row whose value is a badge centres the label on it. *@
+        <LyraRow Gap="LyraSpacing.Large" Align="LyraAlignment.Center">
+            <LyraColumn Span="4"><LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-text-muted">@L["Status"]</LyraText></LyraColumn>
+            <LyraColumn Span="8">
+                <LyraBadge Icon="@(BadgeIcon.ForState(Server.Status == ServerStatus.Online ? LyraTone.Success : LyraTone.Danger))" Fill="LyraFill.Solid" Tone="@(Server.Status == ServerStatus.Online ? LyraTone.Success : LyraTone.Danger)">@L.Localize(Server.Status)</LyraBadge>
+            </LyraColumn>
+        </LyraRow>
+        <LyraRow Gap="LyraSpacing.Large">
+            <LyraColumn Span="4"><LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-text-muted">@L["Created"]</LyraText></LyraColumn>
+            <LyraColumn Span="8"><LyraText Element="LyraTextElement.Paragraph">@Server.CreatedAt.ToString("g")</LyraText></LyraColumn>
+        </LyraRow>
+        <LyraRow Gap="LyraSpacing.Large">
+            <LyraColumn Span="4"><LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-text-muted">@L["LastHeartbeat"]</LyraText></LyraColumn>
+            <LyraColumn Span="8"><LyraText Element="LyraTextElement.Paragraph">@Server.LastHeartbeat.ToString("g")</LyraText></LyraColumn>
+        </LyraRow>
+        @if (!CanWrite && Server.Tags.Count > 0)
+        {
+            <LyraRow Gap="LyraSpacing.Large" Align="LyraAlignment.Center">
+                <LyraColumn Span="4"><LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-text-muted">@L["Tags"]</LyraText></LyraColumn>
+                <LyraColumn Span="8">
+                    <LyraRow Gap="LyraSpacing.XSmall">
                         @foreach (var tag in Server.Tags)
                         {
-                            <OmniBadge Icon="@(BadgeIcon.For(OmniTone.Neutral))" Fill="OmniFill.Solid" Tone="OmniTone.Neutral">@tag</OmniBadge>
+                            <LyraBadge Icon="@(BadgeIcon.For(LyraTone.Neutral))" Fill="LyraFill.Solid" Tone="LyraTone.Neutral">@tag</LyraBadge>
                         }
-                    </OmniRow>
-                </OmniColumn>
-            </OmniRow>
+                    </LyraRow>
+                </LyraColumn>
+            </LyraRow>
         }
-    </OmniStack>
-</OmniCard>
+    </LyraStack>
+</LyraCard>
 <ServerRebootScheduleCard @ref="_rebootCard" ServerId="@Server.Id" ServerName="@Server.Name" WindowsServer="@(OsTypeHelper.FromDescription(Server.OsDescription) == OsType.Windows)" />
-</OmniStack>
+</LyraStack>

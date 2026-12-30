@@ -21,6 +21,8 @@ internal static class PipelineDefinitionValidator
         ValidateWebhookFilters(definition, errors, warnings);
         PipelineAfterTriggerValidator.Validate(definition, errors, warnings);
         ValidateReleaseNumber(definition, errors);
+        foreach (var error in PipelineQualitySettings.Read(definition.QualitySettings, null, definition.Name).Errors)
+            errors.Add(error);
         if (definition.Stages.Count == 0)
             errors.Add("Pipeline must have at least one stage.");
     }
@@ -149,8 +151,11 @@ internal static class PipelineDefinitionValidator
                 ValidateLegacyStage(stage, errors, warnings);
         }
         foreach (var stage in YamlParsingHelper.FlattenJobs(definition))
+        {
+            PipelineDeploymentStages.ValidateChangesHost(stage, errors);
             foreach (var step in stage.Steps)
                 ValidateArtifactsStep(errors, step, stage, $"stage '{stage.Name}'");
+        }
         // O-34: a pinned OS without os_reason, an orphan os_reason, host shell steps naming no shell. Warnings here,
         // as for the inline-logic notes below: refusing them would stop every project whose pipelines predate the rule
         // (the generic templates pin os: linux by default) until each is converted. Once every project is converted
@@ -591,9 +596,14 @@ internal static class PipelineDefinitionValidator
         string context)
     {
         if (!string.Equals(step.Type, "trigger", StringComparison.OrdinalIgnoreCase))
+        {
+            if (step.SkipWithoutAgent is not null)
+                errors.Add($"Step '{step.Name}' in {context} sets skip_without_agent, which only a type: trigger step takes.");
             return;
+        }
         if (string.IsNullOrWhiteSpace(step.Pipeline))
             errors.Add($"Step '{step.Name}' in {context} requires a pipeline name.");
+        PipelineTriggerAgentWait.Validate(errors, step, context);
         if (step.InheritSource && !string.IsNullOrWhiteSpace(step.SourceBranch))
             errors.Add($"Step '{step.Name}' in {context} source_branch requires inherit_source: false.");
         if (step.InheritSource && !string.IsNullOrWhiteSpace(step.SourceCommit))

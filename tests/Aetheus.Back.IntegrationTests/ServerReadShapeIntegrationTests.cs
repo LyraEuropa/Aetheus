@@ -68,6 +68,55 @@ public sealed class ServerReadShapeIntegrationTests(PostgresFixture fixture) : I
         Assert.DoesNotContain("OutputVariablesJson", projection, StringComparison.Ordinal);
         Assert.Equal(seeded.ChildRunId, Assert.Single(all.Single(run => run.Id == seeded.RootRunId).Steps).TriggeredRunId);
     }
+
+    /// <summary>D23-1: the pipelines list and the project page read twenty runs; a run still in progress or waiting for an
+    /// approval is among them, first, however long ago it started, and the rest are the most recently finished.</summary>
+    [Fact]
+    public async Task D231_PipelineRecentRuns_HoldEveryRunNotFinished_First_ThenTheMostRecentlyFinished()
+    {
+        await fixture.ResetAsync();
+        var seeded = await SeedAsync();
+        var now = DateTime.UtcNow;
+        PipelineRun Run(PipelineStatus status, DateTime startedAt, DateTime? completedAt = null) => new()
+        {
+            PipelineId = seeded.PipelineId,
+            Status = status,
+            StartedAt = startedAt,
+            CompletedAt = completedAt
+        };
+        var waiting = Run(PipelineStatus.WaitingForApproval, now.AddDays(-9));
+        var running = Run(PipelineStatus.Running, now.AddDays(-8));
+        var pending = Run(PipelineStatus.Pending, now.AddDays(-7));
+        var longButJustFinished = Run(PipelineStatus.Failed, now.AddDays(-6), now);
+        await using (var seed = Measured(new CommandRecorder()))
+        {
+            seed.PipelineRuns.AddRange(waiting, running, pending, longButJustFinished);
+            seed.PipelineRuns.AddRange(Enumerable.Range(1, 25).Select(index =>
+                Run(PipelineStatus.Success, now.AddMinutes(-index), now.AddMinutes(-index).AddSeconds(30))));
+            await seed.SaveChangesAsync(Ct);
+        }
+        var recorder = new CommandRecorder();
+        await using var db = Measured(recorder);
+        var repository = PipelineRepositoryOver(db);
+
+        var listed = await repository.GetRecentRunsAsync([seeded.PipelineId], seeded.ProjectId, ct: Ct);
+        var statements = recorder.Take(asList: true);
+        var two = await repository.GetRecentRunsAsync([seeded.PipelineId], seeded.ProjectId, ct: Ct, take: 2);
+
+        Assert.Equal(RecentRunsPage.Default, listed.Count);
+        Assert.Equal([pending.Id, running.Id, waiting.Id, longButJustFinished.Id], listed.Take(4).Select(run => run.Id));
+        var finishedAt = listed.Skip(3).Select(run => run.CompletedAt!.Value).ToList();
+        Assert.Equal(finishedAt.OrderByDescending(date => date), finishedAt);
+        // More runs in progress than the page: all of them, and nothing else.
+        Assert.Equal([pending.Id, running.Id, waiting.Id], two.Select(run => run.Id));
+        // The two reads that choose the runs are bounded and read ids only.
+        Assert.All(statements.Take(2), sql =>
+        {
+            Assert.Contains("LIMIT", sql, StringComparison.Ordinal);
+            Assert.DoesNotContain("YamlSnapshot", sql, StringComparison.Ordinal);
+        });
+    }
+
     [Fact]
     public async Task R481_ProjectsList_ReadsTheNewestCommitAsTopOneLookups_NotANumberingOfEveryCommit()
     {

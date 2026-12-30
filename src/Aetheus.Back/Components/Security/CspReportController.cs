@@ -87,7 +87,7 @@ public sealed partial class CspReportController(ILogger<CspReportController> log
     /// Firefox names the code an extension evaluates in its content-script sandbox "sandbox eval code";
     /// the same extension, injecting through a blob, leaves its marker as the sample: a random flag set
     /// on <c>self</c> before its own function runs. Production reports of 2026-10-19 and 2026-10-21 (R1-10)
-    /// carried exactly these two shapes; neither Aetheus nor OE evaluates code or builds a script blob.
+    /// carried exactly these two shapes; neither Aetheus nor LE evaluates code or builds a script blob.
     /// </summary>
     private static bool FromExtensionSandbox(CspReportBody report) =>
         string.Equals(report.SourceFile, "sandbox eval code", StringComparison.Ordinal)

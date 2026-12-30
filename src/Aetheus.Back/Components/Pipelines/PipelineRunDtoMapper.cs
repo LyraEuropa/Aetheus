@@ -99,6 +99,7 @@ public static class PipelineRunDtoMapper
             PipelineName = r.Pipeline?.Name ?? string.Empty,
             BuildNumber = r.BuildNumber,
             Status = r.Status,
+            ResultRefused = r.ResultRefused,
             RunToEnd = r.RunToEnd,
             GateOverrideBy = r.GateOverrideBy,
             GateOverrideAt = r.GateOverrideAt,
@@ -155,7 +156,7 @@ public static class PipelineRunDtoMapper
             IsAdvisory = PipelineRunScheduler.IsAdvisory(advisoryKeys, s.StageName, s.StepName, s.MatrixLeg),
             IsRejected = s.Status == TaskExecutionStatus.Success
                 && !PipelineRunScheduler.IsAdvisory(advisoryKeys, s.StageName, s.StepName, s.MatrixLeg)
-                && PipelineControlVerdict.RejectsResult(DeserializeResolvedVariables(s.OutputVariablesJson)),
+                && PipelineControlVerdict.RefusesResult(DeserializeResolvedVariables(s.OutputVariablesJson)),
             MatrixLeg = s.MatrixLeg,
             TaskId = s.TaskId,
             IsSystem = s.IsSystem,

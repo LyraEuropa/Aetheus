@@ -14,7 +14,7 @@ public partial class NotificationsInbox : IDisposable
     [Inject] private NotifyHelper Toast { get; set; } = default!;
     [Inject] private BreadcrumbService Breadcrumb { get; set; } = default!;
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private NavigationManager Nav { get; set; } = default!;
 
     private void OpenOptions() => Nav.NavigateTo("/settings/notifications");

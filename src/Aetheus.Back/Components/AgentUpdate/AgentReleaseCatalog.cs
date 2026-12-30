@@ -272,7 +272,8 @@ internal sealed class AgentReleaseCatalog : BackgroundService, IAgentReleaseCata
         {
             if (adopted is not null && !adopted.IsSurpassedBy(candidate))
                 break;
-            var directory = Path.Combine(_cache.Location, candidate.Manifest.SoftwareVersion);
+            // A directory of its own for each extraction: it is served only once it is complete.
+            var directory = Path.Combine(_cache.Location, $"{candidate.Manifest.SoftwareVersion}-{Guid.NewGuid():N}");
             if (await CheckAsync(
                     store,
                     candidate.Artifact,
@@ -430,7 +431,7 @@ internal sealed class AgentReleaseCatalog : BackgroundService, IAgentReleaseCata
         {
             // The new release is served whether or not its retention was recorded (the next refresh
             // retries it), so the previous cache is no longer needed either way.
-            if (previous is not null && previous.Directory != directory)
+            if (previous is not null)
                 _cache.Delete(previous.Directory);
         }
     }

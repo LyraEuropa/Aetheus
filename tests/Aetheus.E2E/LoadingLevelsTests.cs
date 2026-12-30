@@ -23,7 +23,7 @@ public sealed class LoadingLevelsTests : E2ETestBase
             const owner = el => el.closest('#app-splash') ? 'splash'
                 : el.closest('.site-content-veil') ? 'content'
                 : el.closest('.zone-veil-host') ? 'zone'
-                : el.closest('.aetheus-loader, .omni-logo-loader') ? 'loader'
+                : el.closest('.aetheus-loader, .lyra-logo-loader') ? 'loader'
                 : 'other';
             const effectiveOpacity = el => {
                 let opacity = 1;
@@ -36,7 +36,7 @@ public sealed class LoadingLevelsTests : E2ETestBase
             };
             const tick = () => {
                 const planes = [];
-                for (const el of document.querySelectorAll('svg.app-splash-logo, svg.aetheus-loader-logo, .omni-logo-loader')) {
+                for (const el of document.querySelectorAll('svg.app-splash-logo, svg.aetheus-loader-logo, .lyra-logo-loader')) {
                     const rect = el.getBoundingClientRect();
                     const opacity = effectiveOpacity(el);
                     if (rect.width === 0 || rect.height === 0 || opacity < 0.05) continue;
@@ -135,7 +135,7 @@ public sealed class LoadingLevelsTests : E2ETestBase
         Assert.That(splash, Is.Not.Empty, "The splash was never drawn: nothing was proved. " + timeline);
         Assert.That(content, Is.Not.Empty, "The content-area veil was never drawn (level 2): the slow read proved nothing. " + timeline);
         Assert.That(drawn.SelectMany(s => s.Planes).Where(p => p.Owner is "loader" or "other"), Is.Empty,
-            "A logo outside the three levels was drawn (AetheusLoader / OmniLogoLoader). " + timeline);
+            "A logo outside the three levels was drawn (AetheusLoader / LyraLogoLoader). " + timeline);
 
         // Same size at both levels, same place (the middle of the window) from the splash to the content veil.
         // The size is read on planes that are fully drawn (the splash plane scales in from 80 % over its first 0.4 s,

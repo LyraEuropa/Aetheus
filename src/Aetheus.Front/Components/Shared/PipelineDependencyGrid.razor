@@ -1,13 +1,13 @@
 @* SPDX-License-Identifier: EUPL-1.2 *@
 @inject GridExportContext ExportContext
 @namespace Aetheus.Front.Components.Shared
-<OmniDataGrid Items="@DisplayItems" ExportTitle="@ExportContext.Title()" ExportFields="@ExportContext.Fields()" TItem="PipelineDependencyDto"
+<LyraDataGrid Items="@DisplayItems" ExportTitle="@ExportContext.Title()" ExportFields="@ExportContext.Fields()" TItem="PipelineDependencyDto"
     MaxHeight="@(FillHeight ? null : AetheusGrid.ScrollMaxHeight)"
-    ScrollMode="@(Virtualize ? OmniDataGridScrollMode.Virtual : OmniDataGridScrollMode.All)" VirtualizationOverscanCount="3" FillAvailableHeight="@FillHeight"
-    ExpandMode="OmniDataGridRowMode.Single" RowRender="@OnRowRender" OnRowClick="@(args => OnRowClick(args.Item))"
+    ScrollMode="@(Virtualize ? LyraDataGridScrollMode.Virtual : LyraDataGridScrollMode.All)" VirtualizationOverscanCount="3" FillAvailableHeight="@FillHeight"
+    ExpandMode="LyraDataGridRowMode.Single" RowRender="@OnRowRender" OnRowClick="@(args => OnRowClick(args.Item))"
     KeyOf="@(pipeline => pipeline.Id)" @bind-ExpandedKeys="_expandedKeys" Class="@GridCssClass"
     AllowGrouping="@GroupByProject" @bind-Groups="_groups" GroupLabel="@ProjectGroupLabel"
-    SelectionMode="@(Selectable ? OmniDataGridSelectionMode.Multiple : OmniDataGridSelectionMode.None)"
+    SelectionMode="@(Selectable ? LyraDataGridSelectionMode.Multiple : LyraDataGridSelectionMode.None)"
     Value="@Selected" ValueChanged="@SelectedChanged">
     <DetailTemplate Context="pipeline">
         @* One list, and only a row that launches other pipelines expands; its detail is those
@@ -15,10 +15,10 @@
         <div class="pipeline-dependency-details">
             <div class="pipeline-relation-header">
                 <span class="pipeline-relation-header-icon" aria-hidden="true">
-                    <OmniIcon Name="@MaterialIconMap.Resolve("account_tree")" />
+                    <LyraIcon Name="@MaterialIconMap.Resolve("account_tree")" />
                 </span>
-                <OmniText Element="OmniTextElement.Strong" Class="omni-u-m-0">@L["ChildPipelines"]</OmniText>
-                <CountBadge Value="@pipeline.References.Count" Variant="OmniTone.Neutral" />
+                <LyraText Element="LyraTextElement.Strong" Class="lyra-u-m-0">@L["ChildPipelines"]</LyraText>
+                <CountBadge Value="@pipeline.References.Count" Variant="LyraTone.Neutral" />
             </div>
             <ol class="pipeline-relation-list pipeline-relation-list-execution">
                 @for (var index = 0; index < pipeline.References.Count; index++)
@@ -30,7 +30,7 @@
                             <a href="@PipelineHref(relation.Id.Value)" class="pipeline-relation-card">
                                 <span class="pipeline-relation-marker" aria-hidden="true">@((index + 1).ToString())</span>
                                 <span class="pipeline-relation-name">@relation.Name</span>
-                                <OmniIcon Name="OmniIconName.ArrowRight" Class="pipeline-relation-open" />
+                                <LyraIcon Name="LyraIconName.ArrowRight" Class="pipeline-relation-open" />
                             </a>
                         }
                         else
@@ -46,28 +46,28 @@
         </div>
     </DetailTemplate>
     <Columns>
-        <OmniDataGridColumn Class="omni-data-grid__cell--text" Frozen="true" TItem="PipelineDependencyDto" Property="Name" Title="@L["Pipeline"]" Filterable="true" Groupable="false">
+        <LyraDataGridColumn Class="lyra-data-grid__cell--text" Frozen="true" TItem="PipelineDependencyDto" Property="Name" Title="@L["Pipeline"]" Filterable="true" Groupable="false">
             <Template Context="pipeline">
                 <a href="@PipelineHref(pipeline.Id)" class="pipeline-name-link" @onclick:stopPropagation="true" @onkeydown:stopPropagation="true">@pipeline.Name</a>
                 @* R-11: a pipeline imported from the external repository cannot be edited in Aetheus. *@
                 @if (pipeline.ExternalImportCommit is { } importedCommit)
                 {
-                    <OmniTooltip Text="@L["ExternalPipelineImportedTooltip", DisplayFormatting.ShortSha(importedCommit)]">
-                        <OmniBadge Icon="@(BadgeIcon.Of(OmniIconName.Lock))" Fill="OmniFill.Tonal" Tone="OmniTone.Info">@L["ReadOnly"]</OmniBadge>
-                    </OmniTooltip>
+                    <LyraTooltip Text="@L["ExternalPipelineImportedTooltip", DisplayFormatting.ShortSha(importedCommit)]">
+                        <LyraBadge Icon="@(BadgeIcon.Of(LyraIconName.Lock))" Fill="LyraFill.Tonal" Tone="LyraTone.Info">@L["ReadOnly"]</LyraBadge>
+                    </LyraTooltip>
                 }
                 <PipelineOwnerBadge OwnerUsername="@pipeline.OwnerUsername" OwnerInactive="@pipeline.OwnerInactive" />
             </Template>
-        </OmniDataGridColumn>
-        <OmniDataGridColumn TItem="PipelineDependencyDto" Property="ProjectName" Key="@ProjectColumn" Title="@L["Project"]" Filterable="true"
-            FilterType="OmniDataGridColumnFilterType.MultiSelect" FilterSearchable="true"
+        </LyraDataGridColumn>
+        <LyraDataGridColumn TItem="PipelineDependencyDto" Property="ProjectName" Key="@ProjectColumn" Title="@L["Project"]" Filterable="true"
+            FilterType="LyraDataGridColumnFilterType.MultiSelect" FilterSearchable="true"
             Visible="@GroupByProject" Class="pipeline-project-column" HeaderClass="pipeline-project-column">
             <Template Context="pipeline">
                 <span class="pipeline-project-context"><EntityNameLink Kind="EntityNameKind.Project" Id="pipeline.ProjectId" Name="@(pipeline.ProjectName ?? L["Unassigned"])" /></span>
             </Template>
-        </OmniDataGridColumn>
+        </LyraDataGridColumn>
         @* O-24: sorted on the latest run's status (failures first), then its start. *@
-        <OmniDataGridColumn TItem="PipelineDependencyDto" Title="@L["RecentRunsColumn"]" Width="8rem" Key="@RecentRunsColumn"
+        <LyraDataGridColumn TItem="PipelineDependencyDto" Title="@L["RecentRunsColumn"]" Width="8rem" Key="@RecentRunsColumn"
             Sortable="true" SortValue="@RecentRunsSortValue" Filterable="false" Groupable="false">
             <Template Context="pipeline">
                 <div class="pipeline-run-history-cell">
@@ -78,11 +78,11 @@
                     }
                 </div>
             </Template>
-        </OmniDataGridColumn>
+        </LyraDataGridColumn>
         @* R-33: the date of the latest run sits next to the history, readable without hover (the tooltip adds
            how long ago); a pipeline that never ran says so. *@
-        <OmniDataGridColumn TItem="PipelineDependencyDto" Title="@L["LastRun"]" Width="9rem" Key="@LastRunColumn" Value="@LastRunValue" Groupable="false"
-            Sortable="true" Filterable="true" FilterType="OmniDataGridColumnFilterType.DateRange" FilterIncludesTime="true">
+        <LyraDataGridColumn TItem="PipelineDependencyDto" Title="@L["LastRun"]" Width="9rem" Key="@LastRunColumn" Value="@LastRunValue" Groupable="false"
+            Sortable="true" Filterable="true" FilterType="LyraDataGridColumnFilterType.DateRange" FilterIncludesTime="true">
             <Template Context="pipeline">
                 @if (pipeline.RecentRuns.FirstOrDefault() is { } lastRun)
                 {
@@ -90,13 +90,13 @@
                 }
                 else
                 {
-                    <OmniText Tone="OmniTextTone.Muted" Class="pipeline-last-run pipeline-last-run-never" data-testid="pipeline-last-run-never">@L["PipelineNeverRun"]</OmniText>
+                    <LyraText Tone="LyraTextTone.Muted" Class="pipeline-last-run pipeline-last-run-never" data-testid="pipeline-last-run-never">@L["PipelineNeverRun"]</LyraText>
                 }
             </Template>
-        </OmniDataGridColumn>
+        </LyraDataGridColumn>
         @* O-24: how long the latest run lasted, without its approval waits; "in progress" while it runs, empty
            when the pipeline never ran. *@
-        <OmniDataGridColumn TItem="PipelineDependencyDto" Title="@L["Duration"]" Width="7rem" Key="@DurationColumn"
+        <LyraDataGridColumn TItem="PipelineDependencyDto" Title="@L["Duration"]" Width="7rem" Key="@DurationColumn"
             Sortable="true" SortValue="@DurationSortValue" Filterable="false" Groupable="false" ExportValue="@DurationExportValue">
             <Template Context="pipeline">
                 @if (DurationText(pipeline) is { } duration)
@@ -104,15 +104,15 @@
                     <span class="pipeline-last-run-duration" data-testid="pipeline-last-run-duration">@duration</span>
                 }
             </Template>
-        </OmniDataGridColumn>
-        <OmniDataGridColumn TItem="PipelineDependencyDto" Property="TriggerType" Title="@L["Trigger"]" Width="8rem" Filterable="true"
-            FilterType="OmniDataGridColumnFilterType.MultiSelect" FormatFilterValue="@TriggerText"
+        </LyraDataGridColumn>
+        <LyraDataGridColumn TItem="PipelineDependencyDto" Property="TriggerType" Title="@L["Trigger"]" Width="8rem" Filterable="true"
+            FilterType="LyraDataGridColumnFilterType.MultiSelect" FormatFilterValue="@TriggerText"
             Class="pipeline-secondary-column" HeaderClass="pipeline-secondary-column">
             <Template Context="pipeline">@L.Localize(pipeline.TriggerType)</Template>
-        </OmniDataGridColumn>
+        </LyraDataGridColumn>
         @* The model column filters on the model name the cell shows (or "autonomous"). *@
-        <OmniDataGridColumn TItem="PipelineDependencyDto" Key="@TemplateColumn" Value="@TemplateValue" Title="@L["Template"]" Width="11rem"
-            Sortable="false" Filterable="true" FilterType="OmniDataGridColumnFilterType.MultiSelect" FilterSearchable="true"
+        <LyraDataGridColumn TItem="PipelineDependencyDto" Key="@TemplateColumn" Value="@TemplateValue" Title="@L["Template"]" Width="11rem"
+            Sortable="false" Filterable="true" FilterType="LyraDataGridColumnFilterType.MultiSelect" FilterSearchable="true"
             Visible="@FleetAvailable">
             <Template Context="pipeline">
                 @if (FleetItem(pipeline.Id) is { } fleetItem)
@@ -128,15 +128,15 @@
                     }
                     else
                     {
-                        <OmniBadge Icon="@(BadgeIcon.Of(OmniIconName.Robot))" Fill="OmniFill.Solid" Tone="OmniTone.Neutral">@L["AutonomousPipeline"]</OmniBadge>
+                        <LyraBadge Icon="@(BadgeIcon.Of(LyraIconName.Robot))" Fill="LyraFill.Solid" Tone="LyraTone.Neutral">@L["AutonomousPipeline"]</LyraBadge>
                     }
                 }
             </Template>
-        </OmniDataGridColumn>
+        </LyraDataGridColumn>
         @* The status column filters on the catalogue statuses of the summary chips, with the same
            rules (PipelineCatalogView), a row passing when it matches any chosen status. *@
-        <OmniDataGridColumn TItem="PipelineDependencyDto" Key="@StatusColumn" Title="@L["Status"]" Width="9rem"
-            Sortable="false" Filterable="true" FilterType="OmniDataGridColumnFilterType.MultiSelect"
+        <LyraDataGridColumn TItem="PipelineDependencyDto" Key="@StatusColumn" Title="@L["Status"]" Width="9rem"
+            Sortable="false" Filterable="true" FilterType="LyraDataGridColumnFilterType.MultiSelect"
             FilterValues="@StatusCandidates" FormatFilterValue="@StatusText" FilterPredicate="@StatusPredicate"
             Visible="@FleetAvailable">
             <Template Context="pipeline">
@@ -149,7 +149,7 @@
                     else
                     {
                         <span class="pipeline-template-status" title="@TemplateStatusTitle(fleetItem)">
-                            <OmniBadge Icon="@(BadgeIcon.ForState(FreshnessStyle(fleetItem.Freshness)))" Fill="OmniFill.Solid" Tone="@FreshnessStyle(fleetItem.Freshness)">@FreshnessText(fleetItem.Freshness)</OmniBadge>
+                            <LyraBadge Icon="@(BadgeIcon.ForState(FreshnessStyle(fleetItem.Freshness)))" Fill="LyraFill.Solid" Tone="@FreshnessStyle(fleetItem.Freshness)">@FreshnessText(fleetItem.Freshness)</LyraBadge>
                             @if (fleetItem.PinnedVersion is { } pinnedVersion)
                             {
                                 <span>@($"v{pinnedVersion}")</span>
@@ -158,35 +158,35 @@
                     }
                 }
             </Template>
-        </OmniDataGridColumn>
-        <OmniDataGridColumn TItem="PipelineDependencyDto" Title="@L["Actions"]" Sortable="false" Groupable="false" TextAlign="OmniAlignment.End"
+        </LyraDataGridColumn>
+        <LyraDataGridColumn TItem="PipelineDependencyDto" Title="@L["Actions"]" Sortable="false" Groupable="false" TextAlign="LyraAlignment.End"
             Class="pipeline-actions-column" HeaderClass="pipeline-actions-column">
             <Template Context="pipeline">
                 @* Keep Run and the favourite star directly available while secondary actions use
                    the row menu; Run uses the product's blue STD-BTN exception and the star remains
                    a ghost icon. *@
-                <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Small" Justify="OmniJustification.End" Class="pipeline-row-actions" @onclick:stopPropagation="true" @onkeydown:stopPropagation="true">
-                    <OmniButton Variant="OmniButtonVariant.Ghost" OnClick="@(() => SetFavorite(pipeline.Id, !IsFavorite(pipeline.Id)))" Disabled="@PendingFavoritePipelineIds.Contains(pipeline.Id)" Class="@(IsFavorite(pipeline.Id) ? "pipeline-favorite-button active" : "pipeline-favorite-button")" title="@(IsFavorite(pipeline.Id) ? L["RemovePipelineFromFavorites"] : L["AddPipelineToFavorites"])" Label="@(IsFavorite(pipeline.Id) ? L["RemovePipelineFromFavorites"] : L["AddPipelineToFavorites"])"><Icon><OmniIcon Name="@MaterialIconMap.Resolve((IsFavorite(pipeline.Id) ? "star" : "star_border"))" /></Icon></OmniButton>
-                    <OmniSplitButton Text="@L["Run"]" OnClick="@(() => RunAsync(pipeline.Id, null))" Busy="@IsLaunching(pipeline.Id)" Class="@(IsLaunching(pipeline.Id) ? "btn-busy" : null)"
-                        aria-label="@L["RunPipelineAction"]" title="@L["RunPipelineAction"]" Disabled="@(!CanWrite)" Variant="OmniButtonVariant.Primary"><Icon><OmniIcon Name="OmniIconName.Play" /></Icon><ChildContent>
-                        <OmniMenuItem OnClick="@(() => RunAsync(pipeline.Id, "options"))">@L["RunWithOptions"]</OmniMenuItem>
-                    </ChildContent></OmniSplitButton>
-                    <OmniOverflowMenu Label="@L["MoreActions"]">
+                <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.Small" Justify="LyraJustification.End" Class="pipeline-row-actions" @onclick:stopPropagation="true" @onkeydown:stopPropagation="true">
+                    <LyraButton Variant="LyraButtonVariant.Ghost" OnClick="@(() => SetFavorite(pipeline.Id, !IsFavorite(pipeline.Id)))" Disabled="@PendingFavoritePipelineIds.Contains(pipeline.Id)" Class="@(IsFavorite(pipeline.Id) ? "pipeline-favorite-button active" : "pipeline-favorite-button")" title="@(IsFavorite(pipeline.Id) ? L["RemovePipelineFromFavorites"] : L["AddPipelineToFavorites"])" Label="@(IsFavorite(pipeline.Id) ? L["RemovePipelineFromFavorites"] : L["AddPipelineToFavorites"])"><Icon><LyraIcon Name="@MaterialIconMap.Resolve((IsFavorite(pipeline.Id) ? "star" : "star_border"))" /></Icon></LyraButton>
+                    <LyraSplitButton Text="@L["Run"]" OnClick="@(() => RunAsync(pipeline.Id, null))" Busy="@IsLaunching(pipeline.Id)" Class="@(IsLaunching(pipeline.Id) ? "btn-busy" : null)"
+                        aria-label="@L["RunPipelineAction"]" title="@L["RunPipelineAction"]" Disabled="@(!CanWrite)" Variant="LyraButtonVariant.Primary"><Icon><LyraIcon Name="LyraIconName.Play" /></Icon><ChildContent>
+                        <LyraMenuItem OnClick="@(() => RunAsync(pipeline.Id, "options"))">@L["RunWithOptions"]</LyraMenuItem>
+                    </ChildContent></LyraSplitButton>
+                    <LyraOverflowMenu Label="@L["MoreActions"]">
                         @if (pipeline.ExternalImportCommit is null)
                         {
-                            <OmniMenuItem OnClick="@(() => EditPipeline(pipeline.Id))" Disabled="@(!CanWrite)" title="@(CanWrite ? null : L["InsufficientPermissions"].Value)"><Icon><OmniIcon Name="OmniIconName.Edit" /></Icon><ChildContent>@L["Edit"]</ChildContent></OmniMenuItem>
+                            <LyraMenuItem OnClick="@(() => EditPipeline(pipeline.Id))" Disabled="@(!CanWrite)" title="@(CanWrite ? null : L["InsufficientPermissions"].Value)"><Icon><LyraIcon Name="LyraIconName.Edit" /></Icon><ChildContent>@L["Edit"]</ChildContent></LyraMenuItem>
                         }
                         else if (pipeline.ProjectId is { } importedProjectId)
                         {
-                            <OmniMenuItem OnClick="@(() => SynchronizeAsync(pipeline, importedProjectId))" Disabled="@(!CanWrite)" title="@(CanWrite ? L["ExternalPipelineSynchronizeHint"].Value : L["InsufficientPermissions"].Value)"><Icon><OmniIcon Name="OmniIconName.Sync" /></Icon><ChildContent>@L["ExternalPipelineSynchronize"]</ChildContent></OmniMenuItem>
+                            <LyraMenuItem OnClick="@(() => SynchronizeAsync(pipeline, importedProjectId))" Disabled="@(!CanWrite)" title="@(CanWrite ? L["ExternalPipelineSynchronizeHint"].Value : L["InsufficientPermissions"].Value)"><Icon><LyraIcon Name="LyraIconName.Sync" /></Icon><ChildContent>@L["ExternalPipelineSynchronize"]</ChildContent></LyraMenuItem>
                         }
                         @if (FleetItem(pipeline.Id) is { Freshness: PipelineFleetFreshness.Outdated, LatestVersion: { } latestVersion })
                         {
-                            <OmniMenuItem OnClick="@(() => UpdatePipelineTemplate(pipeline.Id, latestVersion))" Disabled="@(!CanWrite)" title="@TemplateStatusTitle(FleetItem(pipeline.Id)!)"><Icon><OmniIcon Name="OmniIconName.Download" /></Icon><ChildContent>@L["Update"]</ChildContent></OmniMenuItem>
+                            <LyraMenuItem OnClick="@(() => UpdatePipelineTemplate(pipeline.Id, latestVersion))" Disabled="@(!CanWrite)" title="@TemplateStatusTitle(FleetItem(pipeline.Id)!)"><Icon><LyraIcon Name="LyraIconName.Download" /></Icon><ChildContent>@L["Update"]</ChildContent></LyraMenuItem>
                         }
-                    </OmniOverflowMenu>
-                </OmniStack>
+                    </LyraOverflowMenu>
+                </LyraStack>
             </Template>
-        </OmniDataGridColumn>
+        </LyraDataGridColumn>
     </Columns>
-</OmniDataGrid>
+</LyraDataGrid>

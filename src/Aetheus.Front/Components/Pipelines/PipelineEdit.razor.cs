@@ -12,7 +12,7 @@ public partial class PipelineEdit : IAsyncDisposable
     [Inject] private HubConnectionFactory HubFactory { get; set; } = default!;
     [Inject] private NavigationManager Nav { get; set; } = default!;
     [Inject] private NotifyHelper Toast { get; set; } = default!;
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private IJSRuntime Js { get; set; } = default!;
     [Inject] private PipelineRunGate RunGate { get; set; } = default!;
     [Inject] private PipelineRunDialogCoordinator RunDialogs { get; set; } = default!;
@@ -391,6 +391,10 @@ public partial class PipelineEdit : IAsyncDisposable
         }
     }
 
+    // Kept after its tab is left: Monaco's Ctrl+S saves from another one.
+    private OwnerTypeSelector? _owner;
+    private bool? SavedOwnerless => _pipeline is null ? null : _pipeline is { ProjectId: null, EnvironmentId: null, ProjectServerId: null };
+
     private async Task OnSubmit()
     {
         // FRONT-008: Monaco's Ctrl+S and the Settings tab's Save call this outside the form's validity-gated
@@ -398,6 +402,11 @@ public partial class PipelineEdit : IAsyncDisposable
         if (!_model.IsValid())
         {
             Toast.Error("ValidationError", "PipelineFormInvalid");
+            return;
+        }
+        if (_owner?.Validate() == false)
+        {
+            Toast.Error("ValidationError", "OwnerProjectRequired");
             return;
         }
         if (!_isNew && !await ConfirmSaveAsync()) return;
@@ -470,7 +479,7 @@ public partial class PipelineEdit : IAsyncDisposable
         }
 
         if (outcome.ErrorMessage is { } refusal)
-            Toast.Notify(OmniSeverity.Danger, "Error", refusal);
+            Toast.Notify(LyraSeverity.Danger, "Error", refusal);
         else
             Toast.Error("Error", "SaveFailed");
     }
@@ -676,12 +685,12 @@ public partial class PipelineEdit : IAsyncDisposable
         if (result is null) return;
         await Dialog.OpenAsync<DryRunResultDialog>(L["DryRunResult"].Value,
             new Dictionary<string, object?> { { "Result", result } },
-            new OmniDialogOptions { Width = "800px", Height = "600px", AutoFocusFirstElement = false });
+            new LyraDialogOptions { Width = "800px", Height = "600px", AutoFocusFirstElement = false });
     }
     private async Task OnDelete()
     {
         var confirmed = await Dialog.Confirm(L["DeletePipelineConfirm"].Value, L["DeletePipeline"].Value,
-            new OmniConfirmOptions { Destructive = true, OkButtonText = L["Delete"].Value, CancelButtonText = L["GoBack"].Value });
+            new LyraConfirmOptions { Destructive = true, OkButtonText = L["Delete"].Value, CancelButtonText = L["GoBack"].Value });
         if (confirmed != true || _deleting) return;
         // R-34: the live connections stop before the pipeline goes. Deleting it raises events for its
         // runs, and each one reloaded this page from a pipeline that no longer exists, leaving the page

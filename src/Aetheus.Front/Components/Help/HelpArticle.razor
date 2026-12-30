@@ -10,25 +10,25 @@
 else
 {
     @* The header carries the back action (R-117) and, when the article names a page, Open as its one main action (R-109). *@
-    <OmniPageHeader Title="@_article.Title" ShowBack="true" Subtitle="@Breadcrumb.Subtitle()" Icon="@MaterialIconMap.HeaderIcon(_article.Icon)">
+    <LyraPageHeader Title="@_article.Title" ShowBack="true" Subtitle="@Breadcrumb.Subtitle()" Icon="@MaterialIconMap.HeaderIcon(_article.Icon)">
         <ActionsContent>
             @if (_pageRoute is not null)
             {
-                <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@(() => Nav.NavigateTo(_pageRoute))" title="@L["GoToPage"]" Label="@L["Open"]"><Icon><OmniIcon Name="OmniIconName.OpenExternal" /></Icon><ChildContent><span>@L["Open"]</span></ChildContent></OmniButton>
+                <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@(() => Nav.NavigateTo(_pageRoute))" title="@L["GoToPage"]" Label="@L["Open"]"><Icon><LyraIcon Name="LyraIconName.OpenExternal" /></Icon><ChildContent><span>@L["Open"]</span></ChildContent></LyraButton>
             }
         </ActionsContent>
-    </OmniPageHeader>
+    </LyraPageHeader>
 
-    <OmniStack Gap="OmniSpacing.ExtraLarge">
-        <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-text-muted">@_article.Description</OmniText>
+    <LyraStack Gap="LyraSpacing.ExtraLarge">
+        <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-text-muted">@_article.Description</LyraText>
 
         @foreach (var helpSection in _article.Sections)
         {
-            <OmniCard>
-                <OmniHeading Level="OmniHeadingLevel.H5" Class="omni-u-mb-sm">@helpSection.Title</OmniHeading>
+            <LyraCard>
+                <LyraHeading Level="LyraHeadingLevel.H5" Class="lyra-u-mb-sm">@helpSection.Title</LyraHeading>
                 @* nosemgrep: aetheus.razor.markupstring-dynamic - RenderContent renders Markdown with raw HTML disabled *@
                 <div class="markdown-content help-section-content">@((MarkupString)RenderContent(helpSection.Content))</div>
-            </OmniCard>
+            </LyraCard>
         }
-    </OmniStack>
+    </LyraStack>
 }

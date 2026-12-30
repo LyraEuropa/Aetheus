@@ -126,9 +126,11 @@ public partial class PipelineDefinitionPeek
         try
         {
             // Resolve by name within the same project, then fetch the full definition (list DTO may omit YAML).
-            var page = await Api.Pipelines.GetPipelinesAsync(pageSize: 100, search: name, projectId: ProjectId);
+            var candidates = ProjectId is { } projectId
+                ? await Api.Pipelines.GetProjectOwnedPipelinesAsync(projectId, name)
+                : (await Api.Pipelines.GetPipelinesAsync(pageSize: 100, search: name)).Items;
             if (generation != _requestGeneration) return;
-            var match = page.Items.FirstOrDefault(p =>
+            var match = candidates.FirstOrDefault(p =>
                 string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase));
             if (match is not null)
             {

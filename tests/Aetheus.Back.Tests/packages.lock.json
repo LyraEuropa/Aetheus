@@ -106,6 +106,17 @@
           "System.Diagnostics.EventLog": "6.0.0"
         }
       },
+      "LyraEuropa.Diagnostics.Core": {
+        "type": "Transitive",
+        "resolved": "1.0.0",
+        "contentHash": "vPN6oOi0hXwxChV5tO0FBwP+SJqoq4ePh8gvU5iSWzKD5lazCSP3hZ3EzezKSaRmHwxnQYJOMKwjOO2cCo+zcA==",
+        "dependencies": {
+          "Microsoft.AspNetCore.Components.Web": "11.0.1",
+          "Microsoft.Extensions.Diagnostics": "11.0.1",
+          "Microsoft.Extensions.Localization": "11.0.1",
+          "Microsoft.Extensions.Options.ConfigurationExtensions": "11.0.1"
+        }
+      },
       "Microsoft.ApplicationInsights": {
         "type": "Transitive",
         "resolved": "2.23.0",
@@ -608,17 +619,6 @@
         "resolved": "8.0.1",
         "contentHash": "ZuN1TdmVn9+U+BRD6H/Puk0SfFFt8G3Xt/JFRscFNmVqSIPGC5/uWGpyMKV4Hd/1SOo7QLm3c/Sb+or+p6bFIw=="
       },
-      "OmniEurope.Diagnostics.Core": {
-        "type": "Transitive",
-        "resolved": "1.2.1",
-        "contentHash": "gtKe7BOIrsEQeA/vXNRseipfMZVq4JcRCTehCnPmD8VE27cfNn8Le0ba/ya6jFkbP1Sl5o6+RZhLLGfO5+qwWQ==",
-        "dependencies": {
-          "Microsoft.AspNetCore.Components.Web": "11.0.0",
-          "Microsoft.Extensions.Diagnostics": "11.0.0",
-          "Microsoft.Extensions.Localization": "11.0.0",
-          "Microsoft.Extensions.Options.ConfigurationExtensions": "11.0.0"
-        }
-      },
       "OpenTelemetry.Api": {
         "type": "Transitive",
         "resolved": "1.21.0",
@@ -754,14 +754,14 @@
           "Microsoft.CodeAnalysis.CSharp": "[5.12.0, )",
           "Microsoft.Extensions.Http": "[11.0.1, )",
           "Microsoft.Extensions.Http.Resilience": "[11.1.0, )",
-          "YamlDotNet": "[18.1.1, )"
+          "YamlDotNet": "[18.1.2, )"
         }
       },
       "aetheus.back": {
         "type": "Project",
         "dependencies": {
           "Aetheus.Shared": "[1.8.0, )",
-          "Aetheus.Telemetry": "[1.3.2, )",
+          "Aetheus.Telemetry": "[1.4.0, )",
           "Asp.Versioning.Http": "[10.2.3, )",
           "Asp.Versioning.Mvc": "[10.2.1, )",
           "BCrypt.Net-Next": "[4.2.1, )",
@@ -769,6 +769,8 @@
           "DnsClient": "[1.8.0, )",
           "Google.Protobuf": "[3.37.0, )",
           "HtmlSanitizer": "[11.0.90, )",
+          "LyraEuropa.Blazor": "[1.0.0, )",
+          "LyraEuropa.Diagnostics": "[1.0.0, )",
           "MailKit": "[5.1.0, )",
           "Microsoft.AspNetCore.Authentication.JwtBearer": "[11.0.1, )",
           "Microsoft.AspNetCore.OpenApi": "[11.0.1, )",
@@ -778,10 +780,8 @@
           "Npgsql.EntityFrameworkCore.PostgreSQL": "[11.0.0, )",
           "NuGet.Packaging": "[8.0.1, )",
           "NuGet.Versioning": "[8.0.1, )",
-          "OmniEurope.Blazor": "[1.15.5, )",
-          "OmniEurope.Diagnostics": "[1.2.1, )",
           "Otp.NET": "[1.4.1, )",
-          "YamlDotNet": "[18.1.1, )"
+          "YamlDotNet": "[18.1.2, )"
         }
       },
       "aetheus.shared": {
@@ -790,7 +790,7 @@
       "aetheus.telemetry": {
         "type": "Project",
         "dependencies": {
-          "OmniEurope.Diagnostics": "[1.2.1, )",
+          "LyraEuropa.Diagnostics": "[1.0.0, )",
           "OpenTelemetry": "[1.21.0, )",
           "OpenTelemetry.Exporter.OpenTelemetryProtocol": "[1.21.0, )",
           "OpenTelemetry.Extensions.Hosting": "[1.21.0, )",
@@ -855,6 +855,26 @@
         "dependencies": {
           "AngleSharp": "1.11.1",
           "AngleSharp.Css": "1.6.0"
+        }
+      },
+      "LyraEuropa.Blazor": {
+        "type": "CentralTransitive",
+        "requested": "[1.0.0, )",
+        "resolved": "1.0.0",
+        "contentHash": "N9vrEGwfx+q+RBhb44Ve0yG3gaW7Bsqq6ISu/UViJy+1SUzyOYdinyDmHVnDnPWA4AiVIjUK/mjl6ZuSN3S9XA==",
+        "dependencies": {
+          "HtmlSanitizer": "11.0.90",
+          "Microsoft.AspNetCore.Components.Web": "11.0.1",
+          "Microsoft.Extensions.Localization": "11.0.1"
+        }
+      },
+      "LyraEuropa.Diagnostics": {
+        "type": "CentralTransitive",
+        "requested": "[1.0.0, )",
+        "resolved": "1.0.0",
+        "contentHash": "LdEiaCC1QUBmxKVyCESdsdBYEe7CryUhoxvaULkIEoR7oTipbbUGxW8BiLHqS3Zt1tT/gvb5JjSzQDkVu5prZw==",
+        "dependencies": {
+          "LyraEuropa.Diagnostics.Core": "1.0.0"
         }
       },
       "MailKit": {
@@ -1017,26 +1037,6 @@
         "resolved": "8.0.1",
         "contentHash": "wZgNkIgvMznTQ4LCD9CA8+XjvovmvgoqNzAGpacj8jX5MLRFHnrbtIht87dbecGgQLt/uCZ2FjT4hMSVuFpUcA=="
       },
-      "OmniEurope.Blazor": {
-        "type": "CentralTransitive",
-        "requested": "[1.15.5, )",
-        "resolved": "1.15.5",
-        "contentHash": "HJSvk1vIlbfirm9fr5dNIl788HY6dk7yXkHN1q+m5A0ZqEHq4BL+4toEM96t4wNfjgXu4XvfoM3/oc+yzFGMJw==",
-        "dependencies": {
-          "HtmlSanitizer": "11.0.88",
-          "Microsoft.AspNetCore.Components.Web": "11.0.1",
-          "Microsoft.Extensions.Localization": "11.0.1"
-        }
-      },
-      "OmniEurope.Diagnostics": {
-        "type": "CentralTransitive",
-        "requested": "[1.2.1, )",
-        "resolved": "1.2.1",
-        "contentHash": "Vj5W8X14ekTipiGe7t7AQkGIjVdl+9T1uEIC39WIuxTeaaBmnGpAlhNew0CKuD1m0N3v7AkNTkeJXkIyrvvP0Q==",
-        "dependencies": {
-          "OmniEurope.Diagnostics.Core": "1.2.1"
-        }
-      },
       "OpenTelemetry": {
         "type": "CentralTransitive",
         "requested": "[1.21.0, )",
@@ -1108,9 +1108,9 @@
       },
       "YamlDotNet": {
         "type": "CentralTransitive",
-        "requested": "[18.1.1, )",
-        "resolved": "18.1.1",
-        "contentHash": "K/mJp2XLo+4WXQqCIQmY1wBg5rUOq/sNcVUqF5jukMswYKVVzOPMVMDTBfTCOvyLIk9CXSVemJBaIMu2aDHQIg=="
+        "requested": "[18.1.2, )",
+        "resolved": "18.1.2",
+        "contentHash": "tICOyA2dfHxfaz1zYUQuos988sMUk/EMjmZ+BR97Y0I6vdjwSdAsIiZM5ev8abxYc+8Sbej1mYCYT2J3sjJ98w=="
       }
     }
   }

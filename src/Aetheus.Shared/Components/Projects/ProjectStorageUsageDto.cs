@@ -22,4 +22,10 @@ public sealed record ProjectStorageReportDto
     /// <summary>When the database size measurement used was taken; null when the fixed estimates were used.</summary>
     public DateTime? MeasuredAt { get; init; }
     public List<ProjectStorageUsageDto> Projects { get; init; } = [];
+    /// <summary>A space rewrite is running: the tables are not read, the figures are those computed at
+    /// <see cref="ComputedAt"/>, before it.</summary>
+    public bool RewriteRunning { get; init; }
+    /// <summary>When the figures were computed; null when they are unavailable for now (a rewrite is running and none
+    /// were computed since the server restarted), <see cref="Projects"/> being then empty.</summary>
+    public DateTime? ComputedAt { get; init; }
 }

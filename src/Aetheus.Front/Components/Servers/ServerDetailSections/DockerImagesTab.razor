@@ -2,62 +2,62 @@
 @inject GridExportContext ExportContext
 @* Images tab of the Docker section: the inventory grid plus the two write paths that only ever
    touch images (pull, build). Markup moved verbatim from the parent. *@
-<OmniStack>
-<OmniStack Orientation="OmniOrientation.Horizontal" Wrap="true" Align="OmniAlignment.Center" Gap="OmniSpacing.Small">
-    <CountBadge Value="@FilteredImages.Count" Variant="OmniTone.Accent" />
-    <OmniTextBox aria-label="@L["FilterImages"]" @bind-Value="_imageSearch" Placeholder="@L["FilterImages"]" Class="docker-search" />
+<LyraStack>
+<LyraStack Orientation="LyraOrientation.Horizontal" Wrap="true" Align="LyraAlignment.Center" Gap="LyraSpacing.Small">
+    <CountBadge Value="@FilteredImages.Count" Variant="LyraTone.Accent" />
+    <LyraTextBox aria-label="@L["FilterImages"]" @bind-Value="_imageSearch" Placeholder="@L["FilterImages"]" Class="docker-search" />
     <div class="flex-spacer"></div>
-    <OmniTextBox aria-label="@L["ImageNamePlaceholder"]" @bind-Value="_pullImageName" Placeholder="@L["ImageNamePlaceholder"]" maxlength="200" />
-    <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@PullImageAsync" Disabled="@(AgentOffline || string.IsNullOrWhiteSpace(_pullImageName))" Class="@(_imagePulling ? "btn-busy" : null)" Busy="@(_imagePulling)"><Icon><OmniIcon Name="OmniIconName.Download" /></Icon><ChildContent><span>@L["DockerPull"]</span></ChildContent></OmniButton>
-</OmniStack>
+    <LyraTextBox aria-label="@L["ImageNamePlaceholder"]" @bind-Value="_pullImageName" Placeholder="@L["ImageNamePlaceholder"]" maxlength="200" />
+    <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@PullImageAsync" Disabled="@(AgentOffline || string.IsNullOrWhiteSpace(_pullImageName))" Class="@(_imagePulling ? "btn-busy" : null)" Busy="@(_imagePulling)"><Icon><LyraIcon Name="LyraIconName.Download" /></Icon><ChildContent><span>@L["DockerPull"]</span></ChildContent></LyraButton>
+</LyraStack>
 <ServerTaskFollower @ref="_follower" ServerId="@ServerId" NamePrefix="Docker" SettleOnHeartbeat="true" AdoptRunning="false" />
-<OmniDataGrid @ref="_grid" ExportTitle="@ExportContext.Title(L["DockerImages"])" ExportFields="@ExportContext.Fields()" Items="@FilteredImages" TItem="DockerImageDto" KeyOf="@(row => row.ImageId)" NewRowHighlight="@(TimeSpan.FromSeconds(5))"
+<LyraDataGrid @ref="_grid" ExportTitle="@ExportContext.Title(L["DockerImages"])" ExportFields="@ExportContext.Fields()" Items="@FilteredImages" TItem="DockerImageDto" KeyOf="@(row => row.ImageId)" NewRowHighlight="@(TimeSpan.FromSeconds(5))"
     AllowGrouping="true" ShowGroupPanel="true" @bind-Groups="_imageGroups"
-    AllGroupsExpanded="@_allImageGroupsExpanded" ScrollMode="OmniDataGridScrollMode.Virtual" VirtualizationOverscanCount="3" FillAvailableHeight="true">
+    AllGroupsExpanded="@_allImageGroupsExpanded" ScrollMode="LyraDataGridScrollMode.Virtual" VirtualizationOverscanCount="3" FillAvailableHeight="true">
     <Columns>
-        <OmniDataGridColumn Frozen="true" TItem="DockerImageDto" Property="Project" Title="@L["Project"]" Filterable="true" FilterType="OmniDataGridColumnFilterType.MultiSelect" FilterSearchable="true" />
-        <OmniDataGridColumn TItem="DockerImageDto" Property="Repository" Title="@L["Repository"]" Filterable="true" />
-        <OmniDataGridColumn TItem="DockerImageDto" Property="Tag" Title="@L["Tag"]" Width="7.5rem" Filterable="true" />
-        <OmniDataGridColumn TItem="DockerImageDto" Property="Size" Title="@L["Size"]" Width="6.25rem" Filterable="true"><Template Context="img">@DisplayFormatting.DockerSize(img.Size)</Template></OmniDataGridColumn>
-        <OmniDataGridColumn TItem="DockerImageDto" Property="Created" Title="@L["Created"]" Width="10rem" Sortable="false" Filterable="true">
+        <LyraDataGridColumn Frozen="true" TItem="DockerImageDto" Property="Project" Title="@L["Project"]" Filterable="true" FilterType="LyraDataGridColumnFilterType.MultiSelect" FilterSearchable="true" />
+        <LyraDataGridColumn TItem="DockerImageDto" Property="Repository" Title="@L["Repository"]" Filterable="true" />
+        <LyraDataGridColumn TItem="DockerImageDto" Property="Tag" Title="@L["Tag"]" Width="7.5rem" Filterable="true" />
+        <LyraDataGridColumn TItem="DockerImageDto" Property="Size" Title="@L["Size"]" Width="6.25rem" Filterable="true"><Template Context="img">@DisplayFormatting.DockerSize(img.Size)</Template></LyraDataGridColumn>
+        <LyraDataGridColumn TItem="DockerImageDto" Property="Created" Title="@L["Created"]" Width="10rem" Sortable="false" Filterable="true">
             <Template Context="img">
                 @img.Created.ToString("g")
             </Template>
-        </OmniDataGridColumn>
-        <OmniDataGridColumn TItem="DockerImageDto" Title="@L["ID"]" Width="8.75rem" Sortable="false">
+        </LyraDataGridColumn>
+        <LyraDataGridColumn TItem="DockerImageDto" Title="@L["ID"]" Width="8.75rem" Sortable="false">
             <Template Context="img">
                 <span title="@img.ImageId">
-                    <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-m-0">@img.ImageId[..Math.Min(12, img.ImageId.Length)]</OmniText>
+                    <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-m-0">@img.ImageId[..Math.Min(12, img.ImageId.Length)]</LyraText>
                 </span>
             </Template>
-        </OmniDataGridColumn>
-        <OmniDataGridColumn TItem="DockerImageDto" Title="@L["Actions"]" Sortable="false" Filterable="false">
+        </LyraDataGridColumn>
+        <LyraDataGridColumn TItem="DockerImageDto" Title="@L["Actions"]" Sortable="false" Filterable="false">
             <Template Context="img">
                 @if (CanAdmin)
                 {
-                    <OmniButton Variant="OmniButtonVariant.Danger" Disabled="@AgentOffline" OnClick="@(() => ConfirmRemoveImageAsync(img))" title="@L["Delete"]" Label="@L["Delete"]"><Icon><OmniIcon Name="OmniIconName.Delete" /></Icon></OmniButton>
+                    <LyraButton Variant="LyraButtonVariant.Danger" Disabled="@AgentOffline" OnClick="@(() => ConfirmRemoveImageAsync(img))" title="@L["Delete"]" Label="@L["Delete"]"><Icon><LyraIcon Name="LyraIconName.Delete" /></Icon></LyraButton>
                 }
             </Template>
-        </OmniDataGridColumn>
+        </LyraDataGridColumn>
     </Columns>
-</OmniDataGrid>
+</LyraDataGrid>
 
 @if (CanAdmin)
 {
-    <OmniCard>
-        <OmniText Element="OmniTextElement.Title" Class="omni-u-mb-sm">@L["DockerBuildImage"]</OmniText>
-        <OmniStack Gap="OmniSpacing.Small">
-            <OmniStack Orientation="OmniOrientation.Horizontal" Align="OmniAlignment.Center" Gap="OmniSpacing.Small">
-                <OmniLabel For="docker-build-tag">@L["Tag"]</OmniLabel>
-                <OmniTextBox Id="docker-build-tag" @bind-Value="_buildImageTag" Placeholder="@L["BuildTagPlaceholder"]" maxlength="200" />
-            </OmniStack>
-            <OmniCodeEditor @bind-Value="_buildDockerfileContent" Language="dockerfile" Height="18rem"
+    <LyraCard>
+        <LyraText Element="LyraTextElement.Title" Class="lyra-u-mb-sm">@L["DockerBuildImage"]</LyraText>
+        <LyraStack Gap="LyraSpacing.Small">
+            <LyraStack Orientation="LyraOrientation.Horizontal" Align="LyraAlignment.Center" Gap="LyraSpacing.Small">
+                <LyraLabel For="docker-build-tag">@L["Tag"]</LyraLabel>
+                <LyraTextBox Id="docker-build-tag" @bind-Value="_buildImageTag" Placeholder="@L["BuildTagPlaceholder"]" maxlength="200" />
+            </LyraStack>
+            <LyraCodeEditor @bind-Value="_buildDockerfileContent" Language="dockerfile" Height="18rem"
                             InteropModulePath="@EditorModules.Frame"
                             Label="@L["DockerfilePlaceholder"]" />
-            <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Small" Justify="OmniJustification.End">
-                <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@BuildImageAsync" Disabled="@(AgentOffline || string.IsNullOrWhiteSpace(_buildImageTag) || string.IsNullOrWhiteSpace(_buildDockerfileContent))" Class="@(_buildingImage ? "btn-busy" : null)" Busy="@(_buildingImage)"><Icon><OmniIcon Name="OmniIconName.Wrench" /></Icon><ChildContent><span>@L["DockerBuild"]</span></ChildContent></OmniButton>
-            </OmniStack>
-        </OmniStack>
-    </OmniCard>
+            <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.Small" Justify="LyraJustification.End">
+                <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@BuildImageAsync" Disabled="@(AgentOffline || string.IsNullOrWhiteSpace(_buildImageTag) || string.IsNullOrWhiteSpace(_buildDockerfileContent))" Class="@(_buildingImage ? "btn-busy" : null)" Busy="@(_buildingImage)"><Icon><LyraIcon Name="LyraIconName.Wrench" /></Icon><ChildContent><span>@L["DockerBuild"]</span></ChildContent></LyraButton>
+            </LyraStack>
+        </LyraStack>
+    </LyraCard>
 }
-</OmniStack>
+</LyraStack>

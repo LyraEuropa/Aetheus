@@ -32,8 +32,8 @@ public class ServersTests : E2ETestBase
         var toolsMenu = Page.Locator("button[title='Tools']");
         await Expect(toolsMenu).ToBeVisibleAsync(new() { Timeout = 10000 });
 
-        // The data grid renders one `.omni-data-grid__title` per column header.
-        var headers = Page.Locator(".omni-data-grid__title");
+        // The data grid renders one `.lyra-data-grid__title` per column header.
+        var headers = Page.Locator(".lyra-data-grid__title");
         await Expect(headers.First).ToBeVisibleAsync(new() { Timeout = 10000 });
         var count = await headers.CountAsync();
         Assert.That(count, Is.GreaterThanOrEqualTo(5), "Servers grid should have at least 5 columns");
@@ -41,14 +41,14 @@ public class ServersTests : E2ETestBase
         // A healthy fleet shows no counter in the header (only what needs attention), so no "n total" badge.
 
         // The Name header filter reaches the API as a column filter and narrows the rows.
-        var nameHeader = grid.Locator("th[data-omni-col='Name']");
-        await nameHeader.Locator(".omni-data-grid__filter-menu-toggle").ClickAsync();
+        var nameHeader = grid.Locator("th[data-lyra-col='Name']");
+        await nameHeader.Locator(".lyra-data-grid__filter-menu-toggle").ClickAsync();
         var nameResponse = Page.WaitForResponseAsync(response =>
             response.Request.Method == "GET"
             && response.Url.Contains("/api/servers?", StringComparison.OrdinalIgnoreCase)
             && Uri.UnescapeDataString(response.Url).Contains("Filters[0].Field=Name", StringComparison.Ordinal));
-        await nameHeader.Locator("input.omni-data-grid__filter").First.FillAsync("web-01");
-        await Expect(nameHeader.Locator(".omni-data-grid__filter-apply")).ToHaveCountAsync(0);
+        await nameHeader.Locator("input.lyra-data-grid__filter").First.FillAsync("web-01");
+        await Expect(nameHeader.Locator(".lyra-data-grid__filter-apply")).ToHaveCountAsync(0);
         var filteredResponse = await nameResponse.WaitAsync(TimeSpan.FromSeconds(10));
         Assert.That(filteredResponse.Ok, Is.True, $"Server column filter returned HTTP {filteredResponse.Status}.");
         await Expect(grid.Locator("a.server-name-link").Filter(new() { HasText = "web-01" }))
@@ -57,15 +57,15 @@ public class ServersTests : E2ETestBase
             .ToHaveCountAsync(0);
 
         // The reset cross beside the header lifts the filter.
-        await nameHeader.Locator(".omni-data-grid__filter-reset").ClickAsync();
+        await nameHeader.Locator(".lyra-data-grid__filter-reset").ClickAsync();
         await Expect(grid.Locator("a.server-name-link").Filter(new() { HasText = "build-01" }))
             .ToBeVisibleAsync(new() { Timeout = 5000 });
 
         // The Type column is a checkable list of the server types.
-        var typeHeader = grid.Locator("th[data-omni-col='Type']");
-        await typeHeader.Locator(".omni-data-grid__filter-menu-toggle").ClickAsync();
-        await typeHeader.Locator(".omni-multi-select__option", new() { HasText = "Build" })
-            .Locator("input.omni-multi-select__checkbox").CheckAsync();
+        var typeHeader = grid.Locator("th[data-lyra-col='Type']");
+        await typeHeader.Locator(".lyra-data-grid__filter-menu-toggle").ClickAsync();
+        await typeHeader.Locator(".lyra-multi-select__option", new() { HasText = "Build" })
+            .Locator("input.lyra-multi-select__checkbox").CheckAsync();
         await Expect(grid.Locator("a.server-name-link").Filter(new() { HasText = "build-01" }))
             .ToBeVisibleAsync(new() { Timeout = 5000 });
         await Expect(grid.Locator("a.server-name-link").Filter(new() { HasText = "web-01" }))

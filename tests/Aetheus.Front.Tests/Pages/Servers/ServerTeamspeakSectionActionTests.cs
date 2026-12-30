@@ -19,9 +19,9 @@ public sealed class ServerTeamspeakSectionActionTests : BunitContext
 
     public ServerTeamspeakSectionActionTests()
     {
-        _handler = BunitTestHelper.RegisterServices(this);
+        _handler = BunitTestHelper.RegisterServices(this, isAdmin: true);
         BunitTestHelper.UseImmediateDialogs(this);
-        _dialog = (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+        _dialog = (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
     }
 
     private static ServerDetailDto Server(bool installed = true, bool running = true) => new()
@@ -80,15 +80,15 @@ public sealed class ServerTeamspeakSectionActionTests : BunitContext
         var cut = RenderSection();
 
         // Recette R-29: the bar is the page header now; the status row keeps only the badges.
-        Assert.Empty(cut.Find(".omni-row").QuerySelectorAll("button"));
-        var barButtons = cut.FindAll(".test-outlet > .omni-button");
+        Assert.Empty(cut.Find(".lyra-row").QuerySelectorAll("button"));
+        var barButtons = cut.FindAll(".test-outlet > .lyra-button");
         var restart = Assert.Single(barButtons);
         Assert.Contains("Restart", restart.TextContent, StringComparison.Ordinal);
-        Assert.Contains("omni-button--primary", restart.ClassName, StringComparison.Ordinal);
-        Assert.Single(cut.FindAll(".test-outlet > .omni-overflow-menu"));
+        Assert.Contains("lyra-button--primary", restart.ClassName, StringComparison.Ordinal);
+        Assert.Single(cut.FindAll(".test-outlet > .lyra-overflow-menu"));
 
-        cut.Find(".test-outlet > .omni-overflow-menu .omni-overflow-menu__trigger").Click();
-        var entries = cut.FindAll(".omni-overflow-menu__popup .omni-menu__item").Select(e => e.TextContent.Trim()).ToList();
+        cut.Find(".test-outlet > .lyra-overflow-menu .lyra-overflow-menu__trigger").Click();
+        var entries = cut.FindAll(".lyra-overflow-menu__popup .lyra-menu__item").Select(e => e.TextContent.Trim()).ToList();
         string[] expected =
             ["Start", "Stop", "EditServer", "Send", "CopyCredentials", "GracefulRestart", "TeamspeakStats", "Snapshot",
              "SnapshotDeploy", "Groups", "TeamspeakTokens", "TeamspeakComplaints", "Connect"];
@@ -100,12 +100,12 @@ public sealed class ServerTeamspeakSectionActionTests : BunitContext
     {
         var cut = RenderSection();
 
-        cut.Find(".test-outlet > .omni-overflow-menu .omni-overflow-menu__trigger").Click();
-        var items = cut.FindAll(".omni-overflow-menu__popup .omni-menu__item");
+        cut.Find(".test-outlet > .lyra-overflow-menu .lyra-overflow-menu__trigger").Click();
+        var items = cut.FindAll(".lyra-overflow-menu__popup .lyra-menu__item");
         var stop = items.Single(e => e.TextContent.Trim() == "Stop");
-        Assert.Contains("omni-menu__item--danger", stop.ClassName, StringComparison.Ordinal);
+        Assert.Contains("lyra-menu__item--danger", stop.ClassName, StringComparison.Ordinal);
         var start = items.Single(e => e.TextContent.Trim() == "Start");
-        Assert.DoesNotContain("omni-menu__item--danger", start.ClassName, StringComparison.Ordinal);
+        Assert.DoesNotContain("lyra-menu__item--danger", start.ClassName, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -132,13 +132,13 @@ public sealed class ServerTeamspeakSectionActionTests : BunitContext
         _handler.SetPaginatedJsonResponse($"api/servers/{server.Id}/teamspeak/bans", Array.Empty<TeamspeakBanDto>());
         var cut = this.RenderWithPageHeader<ServerTeamspeakSection>(p => p.Add(x => x.Server, server).Add(x => x.ServerId, server.Id));
 
-        cut.WaitForState(() => cut.FindAll("tbody .omni-overflow-menu__trigger").Count > 0);
-        var cell = cut.Find("tbody .omni-overflow-menu__trigger").ParentElement!.ParentElement!;
-        Assert.Single(cell.QuerySelectorAll(".omni-button[title='ClientInfo']"));
-        Assert.Empty(cell.QuerySelectorAll(".omni-button[title='Kick'], .omni-button[title='Ban'], .omni-button[title='Move'], .omni-button[title='Poke']"));
+        cut.WaitForState(() => cut.FindAll("tbody .lyra-overflow-menu__trigger").Count > 0);
+        var cell = cut.Find("tbody .lyra-overflow-menu__trigger").ParentElement!.ParentElement!;
+        Assert.Single(cell.QuerySelectorAll(".lyra-button[title='ClientInfo']"));
+        Assert.Empty(cell.QuerySelectorAll(".lyra-button[title='Kick'], .lyra-button[title='Ban'], .lyra-button[title='Move'], .lyra-button[title='Poke']"));
 
-        cut.Find("tbody .omni-overflow-menu__trigger").Click();
-        var items = cut.FindAll(".omni-overflow-menu__popup .omni-menu__item");
+        cut.Find("tbody .lyra-overflow-menu__trigger").Click();
+        var items = cut.FindAll(".lyra-overflow-menu__popup .lyra-menu__item");
         Assert.Equal(["Move", "Poke", "Kick", "Ban"], items.Select(i => i.TextContent.Trim()).ToArray());
         Assert.All(items.Where(i => i.TextContent.Trim() is "Kick" or "Ban"),
             i => Assert.Contains("danger", i.ClassName, StringComparison.OrdinalIgnoreCase));

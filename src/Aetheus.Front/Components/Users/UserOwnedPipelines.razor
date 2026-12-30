@@ -1,7 +1,7 @@
 @* SPDX-License-Identifier: EUPL-1.2 *@
 @inject GridExportContext ExportContext
 @* The pipelines whose chained runs are authorized against this user, and the bulk transfer. *@
-<OmniCard Class="iam-detail-card">
+<LyraCard Class="iam-detail-card">
     @if (_loading)
     {
         <ZoneVeil />
@@ -9,35 +9,35 @@
     else
     {
         @* R-14: the hint row and the grid are separated by this stack's gap, not by margins. *@
-        <OmniStack>
-        <OmniStack Orientation="OmniOrientation.Horizontal" Wrap="true" Align="OmniAlignment.Center" Gap="OmniSpacing.Small">
-            <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-m-0 omni-u-text-muted">@L["OwnedPipelinesHint"]</OmniText>
+        <LyraStack>
+        <LyraStack Orientation="LyraOrientation.Horizontal" Wrap="true" Align="LyraAlignment.Center" Gap="LyraSpacing.Small">
+            <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-m-0 lyra-u-text-muted">@L["OwnedPipelinesHint"]</LyraText>
             @if (_owned.Count > 0)
             {
-                <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@OnTransferAsync"><Icon><OmniIcon Name="OmniIconName.UserPlus" /></Icon><ChildContent><span>@L["TransferPipelinesTo"]</span></ChildContent></OmniButton>
+                <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@OnTransferAsync"><Icon><LyraIcon Name="LyraIconName.UserPlus" /></Icon><ChildContent><span>@L["TransferPipelinesTo"]</span></ChildContent></LyraButton>
             }
-        </OmniStack>
+        </LyraStack>
         @if (_owned.Count == 0)
         {
-            <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-text-muted">@L["NoOwnedPipelines"]</OmniText>
+            <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-text-muted">@L["NoOwnedPipelines"]</LyraText>
         }
         else
         {
-            <OmniDataGrid FillAvailableHeight="true" TItem="PipelineOwnershipDto" ExportTitle="@ExportContext.Title(L["OwnedPipelines"])" ExportFields="@ExportContext.Fields()" Items="@_owned"
-                OnRowClick="@(args => Nav.NavigateTo($"/pipelines/{args.Item.PipelineId}?tab=settings"))" Class="aetheus-clickable-rows" ScrollMode="OmniDataGridScrollMode.Virtual" VirtualizationOverscanCount="3">
+            <LyraDataGrid FillAvailableHeight="true" TItem="PipelineOwnershipDto" ExportTitle="@ExportContext.Title(L["OwnedPipelines"])" ExportFields="@ExportContext.Fields()" Items="@_owned"
+                OnRowClick="@(args => Nav.NavigateTo($"/pipelines/{args.Item.PipelineId}?tab=settings"))" Class="aetheus-clickable-rows" ScrollMode="LyraDataGridScrollMode.Virtual" VirtualizationOverscanCount="3">
                 <Columns>
-                    <OmniDataGridColumn Class="omni-data-grid__cell--text" Frozen="true" TItem="PipelineOwnershipDto" Property="PipelineName" Title="@L["Pipeline"]" Filterable="true">
+                    <LyraDataGridColumn Class="lyra-data-grid__cell--text" Frozen="true" TItem="PipelineOwnershipDto" Property="PipelineName" Title="@L["Pipeline"]" Filterable="true">
                         <Template Context="p">
-                            <span @onclick:stopPropagation="true" @onkeydown:stopPropagation="true"><OmniLink Href="@($"/pipelines/{p.PipelineId}?tab=settings")">@p.PipelineName</OmniLink></span>
+                            <span @onclick:stopPropagation="true" @onkeydown:stopPropagation="true"><LyraLink Href="@($"/pipelines/{p.PipelineId}?tab=settings")">@p.PipelineName</LyraLink></span>
                             <PipelineOwnerBadge OwnerUsername="@p.OwnerUsername" OwnerInactive="@p.OwnerInactive" />
                         </Template>
-                    </OmniDataGridColumn>
-                    <OmniDataGridColumn TItem="PipelineOwnershipDto" Property="ProjectName" Title="@L["Project"]" Filterable="true" FilterType="OmniDataGridColumnFilterType.MultiSelect" FilterSearchable="true" >
+                    </LyraDataGridColumn>
+                    <LyraDataGridColumn TItem="PipelineOwnershipDto" Property="ProjectName" Title="@L["Project"]" Filterable="true" FilterType="LyraDataGridColumnFilterType.MultiSelect" FilterSearchable="true" >
                         <Template Context="p"><EntityNameLink Kind="EntityNameKind.Project" Id="p.ProjectId" Name="@p.ProjectName" /></Template>
-                    </OmniDataGridColumn>
+                    </LyraDataGridColumn>
                 </Columns>
-            </OmniDataGrid>
+            </LyraDataGrid>
         }
-        </OmniStack>
+        </LyraStack>
     }
-</OmniCard>
+</LyraCard>

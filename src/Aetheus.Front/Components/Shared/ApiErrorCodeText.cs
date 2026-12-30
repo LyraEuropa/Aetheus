@@ -28,6 +28,12 @@ internal static class ApiErrorCodeText
         [ServerSystemUpdateErrorCodes.NotGranted] = "ServerSystemUpdateNotGranted",
         [ServerSystemUpdateErrorCodes.ServerBusy] = "ServerSystemUpdateServerBusy",
         [ServerSystemUpdateErrorCodes.PackagesBusy] = "ServerSystemUpdatePackagesBusy",
+        // ORG25-3: a server that cannot go to another organization.
+        [ServerMoveRefusalCodes.InUse] = "ServerMoveInUse",
+        [ServerMoveRefusalCodes.AlreadyMoved] = "ServerMoveAlreadyMoved",
+        [ServerMoveRefusalCodes.SameOrganization] = "ServerMoveSameOrganization",
+        // A29-7: a validation pipeline whose packages still have their artifacts.
+        [PipelineErrorCodes.PackagesStillKept] = "PipelinePackagesStillKept",
     };
 
     public static string? Describe(string? code, IStringLocalizer<AppStrings> localizer) =>

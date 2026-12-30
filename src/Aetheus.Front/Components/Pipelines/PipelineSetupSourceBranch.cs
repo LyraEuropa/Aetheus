@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: EUPL-1.2
-using OmniEurope.Blazor.Components;
+using LyraEuropa.Blazor.Components;
 
 namespace Aetheus.Front.Components.Pipelines;
 
@@ -40,10 +40,10 @@ internal sealed class PipelineSetupSourceBranch(ApiClient api, Action changed)
 
     /// <summary>The repository's branches, and the chosen one when it is not among them (the default branch of a repository
     /// that could not be listed).</summary>
-    public IReadOnlyList<OmniOption<string>> Options =>
+    public IReadOnlyList<LyraOption<string>> Options =>
     [
         .. _branches.Concat(Chosen is { } chosen && !_branches.Contains(chosen) ? [chosen] : [])
-            .Select(name => new OmniOption<string>(name, name))
+            .Select(name => new LyraOption<string>(name, name))
     ];
 
     /// <summary>Completes once the repository's branches that are being read are: the creation waits on it, so asked while

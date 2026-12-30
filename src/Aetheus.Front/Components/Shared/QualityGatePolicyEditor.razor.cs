@@ -23,9 +23,10 @@ public partial class QualityGatePolicyEditor
           type: analysis-gate
           analysis_scope: quality
           analysis_preset: recommended
+          analysis_minimum_coverage: 95
           analysis_rules:
-            - key: quality.coverage.line
-              minimum: 82
+            - key: quality.duplication.percentage
+              maximum: 4
           analysis_grading:
             version: 1
             minimum_grade: C
@@ -36,7 +37,6 @@ public partial class QualityGatePolicyEditor
                 metric: coverage.line.percent
                 category: coverage
                 direction: higher-is-better
-                a: 75
                 b: 65
                 c: 55
                 d: 40
@@ -437,14 +437,15 @@ public partial class QualityGatePolicyEditor
     private static bool HasCompleteMetric(UpsertAnalysisPolicyRequest rule) =>
         string.IsNullOrWhiteSpace(rule.MetricKey) || (rule.Operator.HasValue && rule.Threshold.HasValue);
 
+    /// <summary>The coverage warns in both presets: a low coverage lowers the grade and stops no delivery.</summary>
     private static List<UpsertAnalysisPolicyRequest> Preset(bool strict) =>
     [
         MetricPreset("quality.coverage.line", "Line coverage", "coverage.line.percent",
-            AnalysisPolicyOperator.LessThan, strict ? 85 : 75, strict),
+            AnalysisPolicyOperator.LessThan, AnalysisQualityThresholds.MinimumLineCoverage, strict: false),
         MetricPreset("quality.duplication.percentage", "Duplication", "duplication.percentage",
-            AnalysisPolicyOperator.GreaterThan, strict ? 3 : 5, strict),
+            AnalysisPolicyOperator.GreaterThan, AnalysisQualityThresholds.MaximumDuplication, strict),
         MetricPreset("quality.complexity.maximum", "Maximum complexity", "complexity.cyclomatic.maximum",
-            AnalysisPolicyOperator.GreaterThan, strict ? 15 : 25, strict)
+            AnalysisPolicyOperator.GreaterThan, AnalysisQualityThresholds.MaximumComplexity, strict)
         // No cycles rule (ADR-056): a group of cycles is a finding of its own, handled like any finding.
     ];
 
@@ -515,7 +516,7 @@ public partial class QualityGatePolicyEditor
         public List<UpsertAnalysisPolicyRequest> Rules { get; init; } = [];
     }
 
-    private sealed class PolicyFormModel
+    private sealed class PolicyFormModel : IAnalysisPolicyRules, IAnalysisPolicyRulesTarget
     {
         public QualityGateRuleKind Kind { get; set; }
         [Required, StringLength(200, MinimumLength = 3)] public string Name { get; set; } = string.Empty;
@@ -534,45 +535,28 @@ public partial class QualityGatePolicyEditor
         [Range(-10_000, 10_000)] public int Priority { get; set; }
         public bool Enabled { get; set; } = true;
 
-        public UpsertAnalysisPolicyRequest ToRequest() => new()
+        /// <summary>The rule as typed, without the criteria of the other kind: a finding rule sends no metric, a metric
+        /// rule no finding filter.</summary>
+        public UpsertAnalysisPolicyRequest ToRequest() => this.ToUpsertRequest() with
         {
-            PolicyKey = PolicyKey,
-            Name = Name,
-            Category = Category,
-            ScannerKey = ScannerKey,
             RuleId = Kind == QualityGateRuleKind.Finding ? RuleId : null,
             SeverityThreshold = Kind == QualityGateRuleKind.Finding ? SeverityThreshold : null,
             NewFindingsOnly = Kind == QualityGateRuleKind.Finding && NewFindingsOnly,
             MetricKey = Kind == QualityGateRuleKind.Metric ? MetricKey : null,
             Operator = Kind == QualityGateRuleKind.Metric ? Operator : null,
-            Threshold = Kind == QualityGateRuleKind.Metric ? Threshold : null,
-            BranchPattern = BranchPattern,
-            EnvironmentPattern = EnvironmentPattern,
-            Behavior = Behavior,
-            Priority = Priority,
-            Enabled = Enabled
+            Threshold = Kind == QualityGateRuleKind.Metric ? Threshold : null
         };
 
-        public static PolicyFormModel From(AnalysisPolicyDto policy) => new()
+        public static PolicyFormModel From(AnalysisPolicyDto policy)
         {
-            Kind = string.IsNullOrWhiteSpace(policy.MetricKey)
-                ? QualityGateRuleKind.Finding
-                : QualityGateRuleKind.Metric,
-            PolicyKey = policy.PolicyKey,
-            Name = policy.Name,
-            Category = policy.Category,
-            ScannerKey = policy.ScannerKey,
-            RuleId = policy.RuleId,
-            SeverityThreshold = policy.SeverityThreshold,
-            NewFindingsOnly = policy.NewFindingsOnly,
-            MetricKey = policy.MetricKey,
-            Operator = policy.Operator,
-            Threshold = policy.Threshold,
-            BranchPattern = policy.BranchPattern,
-            EnvironmentPattern = policy.EnvironmentPattern,
-            Behavior = policy.Behavior,
-            Priority = policy.Priority,
-            Enabled = policy.Enabled
-        };
+            var form = new PolicyFormModel
+            {
+                Kind = string.IsNullOrWhiteSpace(policy.MetricKey)
+                    ? QualityGateRuleKind.Finding
+                    : QualityGateRuleKind.Metric
+            };
+            policy.CopyRulesTo(form);
+            return form;
+        }
     }
 }

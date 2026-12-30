@@ -388,16 +388,16 @@ public sealed class RunQaIntegrationSuiteFunctionTests : IDisposable
         Assert.All(expected, root => Assert.True(Directory.Exists(root)));
     }
 
-    /// <summary>QA run 1278: the backend references the OmniEurope.Blazor package, so the manifest names
+    /// <summary>QA run 1278: the backend references the LyraEuropa.Blazor package, so the manifest names
     /// the CI runner's NuGet cache. That root is rebased onto the same package in this host's cache.</summary>
     [Fact]
     public async Task APackageContentRoot_IsRebasedOntoThisHostsNuGetCache()
     {
         const string Manifest = "manifest.json";
         var cache = Directory.CreateDirectory(Path.Combine(_harness.Root, "host-cache")).FullName;
-        var package = Directory.CreateDirectory(Path.Combine(cache, "omnieurope.blazor", "1.8.1", "staticwebassets")).FullName;
+        var package = Directory.CreateDirectory(Path.Combine(cache, "lyraeuropa.blazor", "1.8.1", "staticwebassets")).FullName;
         PackageRoot(".", cache);
-        _harness.Write("ws/" + Manifest, """{"ContentRoots":["/tmp/ci-source/src/Aetheus.Back/wwwroot/","/var/lib/aetheus-agent/.nuget/packages/omnieurope.blazor/1.8.1/staticwebassets/"]}""");
+        _harness.Write("ws/" + Manifest, """{"ContentRoots":["/tmp/ci-source/src/Aetheus.Back/wwwroot/","/var/lib/aetheus-agent/.nuget/packages/lyraeuropa.blazor/1.8.1/staticwebassets/"]}""");
         _parameters["static_web_assets_manifest"] = Manifest;
         _parameters["static_web_assets_project"] = "src/Aetheus.Back";
         _trx = FailedTestNamesTests.Trx(("A", "Passed"));
@@ -416,13 +416,13 @@ public sealed class RunQaIntegrationSuiteFunctionTests : IDisposable
     {
         const string Manifest = "manifest.json";
         PackageRoot(".", Directory.CreateDirectory(Path.Combine(_harness.Root, "host-cache")).FullName);
-        _harness.Write("ws/" + Manifest, """{"ContentRoots":["/ci/.nuget/packages/omnieurope.blazor/1.8.1/staticwebassets/"]}""");
+        _harness.Write("ws/" + Manifest, """{"ContentRoots":["/ci/.nuget/packages/lyraeuropa.blazor/1.8.1/staticwebassets/"]}""");
         _parameters["static_web_assets_manifest"] = Manifest;
         _parameters["static_web_assets_project"] = "src/Aetheus.Back";
 
         var (result, _) = await RunAsync();
 
-        Assert.Contains("Static web assets package content root is not in this host's NuGet cache: /ci/.nuget/packages/omnieurope.blazor/1.8.1/staticwebassets/",
+        Assert.Contains("Static web assets package content root is not in this host's NuGet cache: /ci/.nuget/packages/lyraeuropa.blazor/1.8.1/staticwebassets/",
             result.FailureReason, StringComparison.Ordinal);
         Assert.Empty(_dotnet);
     }
@@ -432,9 +432,9 @@ public sealed class RunQaIntegrationSuiteFunctionTests : IDisposable
     {
         const string Manifest = "manifest.json";
         var cache = Path.Combine(_harness.Root, "nuget-packages");
-        var package = Directory.CreateDirectory(Path.Combine(cache, "omnieurope.blazor", "1.8.1", "staticwebassets")).FullName;
+        var package = Directory.CreateDirectory(Path.Combine(cache, "lyraeuropa.blazor", "1.8.1", "staticwebassets")).FullName;
         _env["NUGET_PACKAGES"] = cache;
-        _harness.Write("ws/" + Manifest, """{"ContentRoots":["/ci/.nuget/packages/omnieurope.blazor/1.8.1/staticwebassets/"]}""");
+        _harness.Write("ws/" + Manifest, """{"ContentRoots":["/ci/.nuget/packages/lyraeuropa.blazor/1.8.1/staticwebassets/"]}""");
         _parameters["static_web_assets_manifest"] = Manifest;
         _parameters["static_web_assets_project"] = "src/Aetheus.Back";
         _trx = FailedTestNamesTests.Trx(("A", "Passed"));

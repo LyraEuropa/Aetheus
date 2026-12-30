@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: EUPL-1.2
-using OmniEurope.Blazor.Components;
+using LyraEuropa.Blazor.Components;
 
 namespace Aetheus.Back.Components.Notifications.MailTemplates;
 
@@ -16,11 +16,11 @@ public sealed class MailTemplateRenderer(IMailTemplateRepository repository, ILo
         return MailRecipientStyle.FromPreferences(language, appearance, fallback);
     }
 
-    public Task<OmniMailRenderResult> RenderAsync(
+    public Task<LyraMailRenderResult> RenderAsync(
         MailTemplateKind kind, MailTemplateData data, MailRecipientStyle style, CancellationToken ct = default) =>
         RenderAsync(kind, data, style, null, ct);
 
-    public async Task<OmniMailRenderResult> RenderAsync(
+    public async Task<LyraMailRenderResult> RenderAsync(
         MailTemplateKind kind, MailTemplateData data, MailRecipientStyle style, int? organizationId, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(data);
@@ -44,8 +44,8 @@ public sealed class MailTemplateRenderer(IMailTemplateRepository repository, ILo
     /// Renders a subject and a body of the kind, stored or not (the test of a draft uses it too): the values as
     /// text or link variables, the blocks as block variables. A name in both throws <see cref="ArgumentException"/>.
     /// </summary>
-    internal static OmniMailRenderResult Render(string subject, string body, MailTemplateData data, MailRecipientStyle style) =>
-        OmniMailRenderer.Render(body, data.Values, new OmniMailRenderOptions
+    internal static LyraMailRenderResult Render(string subject, string body, MailTemplateData data, MailRecipientStyle style) =>
+        LyraMailRenderer.Render(MailTemplateClassNames.Current(body), data.Values, new LyraMailRenderOptions
         {
             Subject = subject,
             Theme = style.Theme,

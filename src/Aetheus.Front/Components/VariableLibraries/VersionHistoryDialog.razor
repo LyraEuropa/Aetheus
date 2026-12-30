@@ -1,42 +1,42 @@
 @* SPDX-License-Identifier: EUPL-1.2 *@
 @* R-1: the page veil is held while a version is being restored; the dialog's content stays mounted. *@
 <VeilHold Busy="@_restoring" />
-<OmniStack data-testid="version-history-zone">
+<LyraStack data-testid="version-history-zone">
 @if (_loadFailed)
 {
-    <OmniAlert Severity="OmniSeverity.Danger">
-        <OmniStack Orientation="OmniOrientation.Horizontal" Align="OmniAlignment.Center" Gap="OmniSpacing.Small">
-            <OmniText Element="OmniTextElement.Paragraph">@L["LoadFailed"]</OmniText>
-            <OmniButton Variant="OmniButtonVariant.Secondary" OnClick="@RetryAsync"><Icon><OmniIcon Name="OmniIconName.Refresh" /></Icon><ChildContent><span>@L["Retry"]</span></ChildContent></OmniButton>
-        </OmniStack>
-    </OmniAlert>
+    <LyraAlert Severity="LyraSeverity.Danger">
+        <LyraStack Orientation="LyraOrientation.Horizontal" Align="LyraAlignment.Center" Gap="LyraSpacing.Small">
+            <LyraText Element="LyraTextElement.Paragraph">@L["LoadFailed"]</LyraText>
+            <LyraButton Variant="LyraButtonVariant.Secondary" OnClick="@RetryAsync"><Icon><LyraIcon Name="LyraIconName.Refresh" /></Icon><ChildContent><span>@L["Retry"]</span></ChildContent></LyraButton>
+        </LyraStack>
+    </LyraAlert>
 }
 @* No change-type column (the version number already orders the changes), the date in local time,
    and each version but the current one can be restored. *@
 <AetheusDataGrid @ref="_grid" Data="@_versions" Count="@_totalCount" TItem="VariableEntryVersionDto"
                 IsLoading="@_loading" LoadData="@LoadDataAsync" ExportRead="@ReadExportAsync" PageSize="25"
                 Virtualize="@AetheusGrid.RemoteVirtualization"
-                VirtualData="@(() => new OmniDataGridResult<VariableEntryVersionDto>(_versions, _totalCount))">
+                VirtualData="@(() => new LyraDataGridResult<VariableEntryVersionDto>(_versions, _totalCount))">
     <Columns>
-        <OmniDataGridColumn Frozen="true" TItem="VariableEntryVersionDto" Property="Version" Title="#" Width="4.5rem" Filterable="false" />
-        <OmniDataGridColumn TItem="VariableEntryVersionDto" Property="Key" Title="@L["Key"]" Filterable="true" />
-        <OmniDataGridColumn TItem="VariableEntryVersionDto" Property="Value" Truncate="true" Title="@L["Value"]" Filterable="true" />
-        <OmniDataGridColumn TItem="VariableEntryVersionDto" Property="ChangedAt" Value="@LocalChangedAt" Title="@L["Date"]" Width="10rem" Filterable="true" FilterType="OmniDataGridColumnFilterType.DateRange" FilterIncludesTime="true">
+        <LyraDataGridColumn Frozen="true" TItem="VariableEntryVersionDto" Property="Version" Title="#" Width="4.5rem" Filterable="false" />
+        <LyraDataGridColumn TItem="VariableEntryVersionDto" Property="Key" Title="@L["Key"]" Filterable="true" />
+        <LyraDataGridColumn TItem="VariableEntryVersionDto" Property="Value" Truncate="true" Title="@L["Value"]" Filterable="true" />
+        <LyraDataGridColumn TItem="VariableEntryVersionDto" Property="ChangedAt" Value="@LocalChangedAt" Title="@L["Date"]" Width="10rem" Filterable="true" FilterType="LyraDataGridColumnFilterType.DateRange" FilterIncludesTime="true">
             <Template Context="v">
                 @* Versions written before the date was recorded have none (0001-01-01): nothing rather than year 1. *@
                 @(v.ChangedAt.Year > 2000 ? v.ChangedAt.ToLocalTime().ToString("g", System.Globalization.CultureInfo.CurrentCulture) : string.Empty)
             </Template>
-        </OmniDataGridColumn>
-        <OmniDataGridColumn TItem="VariableEntryVersionDto" Title="@L["Actions"]" Width="5rem" Sortable="false" Filterable="false">
+        </LyraDataGridColumn>
+        <LyraDataGridColumn TItem="VariableEntryVersionDto" Title="@L["Actions"]" Width="5rem" Sortable="false" Filterable="false">
             <Template Context="v">
                 @if (v.Version != _currentVersion && v.ChangeType != ChangeType.Deleted)
                 {
-                    <OmniButton Variant="OmniButtonVariant.Danger" OnClick="@(() => RestoreAsync(v))" Class="@(_restoring ? "btn-busy" : null)"
-                                title="@L["RestoreVersion"]" Label="@L["RestoreVersion"]"><Icon><OmniIcon Name="OmniIconName.ArrowUUpLeft" /></Icon></OmniButton>
+                    <LyraButton Variant="LyraButtonVariant.Danger" OnClick="@(() => RestoreAsync(v))" Class="@(_restoring ? "btn-busy" : null)"
+                                title="@L["RestoreVersion"]" Label="@L["RestoreVersion"]"><Icon><LyraIcon Name="LyraIconName.ArrowUUpLeft" /></Icon></LyraButton>
                 }
             </Template>
-        </OmniDataGridColumn>
+        </LyraDataGridColumn>
     </Columns>
 </AetheusDataGrid>
 <DialogFooter CancelText="@L["Close"]" OnCancel="@Close" />
-</OmniStack>
+</LyraStack>

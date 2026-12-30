@@ -7,7 +7,7 @@ public partial class ProjectDeletionPendingPanel
 {
     [Parameter, EditorRequired] public int ProjectId { get; set; }
 
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
 
     private Task RelaunchAsync() => ProjectDeleteDialog.OpenAsync(Dialog, L, ProjectId);

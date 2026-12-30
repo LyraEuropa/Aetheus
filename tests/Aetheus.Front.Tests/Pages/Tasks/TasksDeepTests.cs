@@ -34,13 +34,13 @@ public class TasksDeepTests : BunitContext
     // === GetTaskBadge (static) ===
 
     [Theory]
-    [InlineData(TaskExecutionStatus.Success, OmniTone.Success)]
-    [InlineData(TaskExecutionStatus.Failed, OmniTone.Danger)]
-    [InlineData(TaskExecutionStatus.Timeout, OmniTone.Danger)]
-    [InlineData(TaskExecutionStatus.Running, OmniTone.Accent)]
-    [InlineData(TaskExecutionStatus.Cancelled, OmniTone.Warning)]
-    [InlineData(TaskExecutionStatus.Pending, OmniTone.Neutral)]
-    public void GetTaskBadge_ReturnsExpected(TaskExecutionStatus status, OmniTone expected)
+    [InlineData(TaskExecutionStatus.Success, LyraTone.Success)]
+    [InlineData(TaskExecutionStatus.Failed, LyraTone.Danger)]
+    [InlineData(TaskExecutionStatus.Timeout, LyraTone.Danger)]
+    [InlineData(TaskExecutionStatus.Running, LyraTone.Accent)]
+    [InlineData(TaskExecutionStatus.Cancelled, LyraTone.Warning)]
+    [InlineData(TaskExecutionStatus.Pending, LyraTone.Neutral)]
+    public void GetTaskBadge_ReturnsExpected(TaskExecutionStatus status, LyraTone expected)
     {
         Assert.Equal(expected, TaskListView.GetTaskBadge(status));
     }
@@ -73,7 +73,7 @@ public class TasksDeepTests : BunitContext
         cut.WaitForState(() => cut.Markup.Contains("Build"));
 
         Assert.Empty(cut.FindAll(".task-list-toolbar"));
-        Assert.Empty(cut.FindComponents<OmniDropDown<TaskExecutionStatus?>>());
+        Assert.Empty(cut.FindComponents<LyraDropDown<TaskExecutionStatus?>>());
         Assert.DoesNotContain("SearchTasks", cut.Markup);
         Assert.DoesNotContain("AllStatuses", cut.Markup);
         Assert.Null(typeof(TaskListView).GetField("_search", Priv));
@@ -117,8 +117,8 @@ public class TasksDeepTests : BunitContext
         {
             Filters =
             [
-                new GridFilterDescriptor(nameof(ServerTaskDto.Name), "deploy", OmniDataGridFilterOperator.Contains),
-                new GridFilterDescriptor(nameof(ServerTaskDto.Status), "Failed", OmniDataGridFilterOperator.In)
+                new GridFilterDescriptor(nameof(ServerTaskDto.Name), "deploy", LyraDataGridFilterOperator.Contains),
+                new GridFilterDescriptor(nameof(ServerTaskDto.Status), "Failed", LyraDataGridFilterOperator.In)
             ]
         }));
 
@@ -149,11 +149,11 @@ public class TasksDeepTests : BunitContext
         {
             Filters =
             [
-                new GridFilterDescriptor(nameof(ServerTaskDto.ServerName), $"web-1{separator}db-1", OmniDataGridFilterOperator.In),
-                new GridFilterDescriptor(nameof(ServerTaskDto.Executor), "Docker", OmniDataGridFilterOperator.In),
-                new GridFilterDescriptor(nameof(ServerTaskDto.Status), $"Failed{separator}Timeout", OmniDataGridFilterOperator.In),
+                new GridFilterDescriptor(nameof(ServerTaskDto.ServerName), $"web-1{separator}db-1", LyraDataGridFilterOperator.In),
+                new GridFilterDescriptor(nameof(ServerTaskDto.Executor), "Docker", LyraDataGridFilterOperator.In),
+                new GridFilterDescriptor(nameof(ServerTaskDto.Status), $"Failed{separator}Timeout", LyraDataGridFilterOperator.In),
                 new GridFilterDescriptor(nameof(ServerTaskDto.CreatedAt), "2026-09-01T08:00:00Z",
-                    OmniDataGridFilterOperator.GreaterThanOrEquals, OmniDataGridFilterOperator.LessThan, "2026-09-01T12:00:00Z")
+                    LyraDataGridFilterOperator.GreaterThanOrEquals, LyraDataGridFilterOperator.LessThan, "2026-09-01T12:00:00Z")
             ]
         }));
 

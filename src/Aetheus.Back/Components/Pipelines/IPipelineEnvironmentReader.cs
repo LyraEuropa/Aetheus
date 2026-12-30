@@ -15,6 +15,10 @@ public interface IPipelineEnvironmentReader
     /// never one of another project. Loaded with its servers and checks.</summary>
     Task<Data.Entities.Environment?> FindEnvironmentByNameAsync(string name, int? projectId, CancellationToken ct = default);
 
+    /// <summary>The project's own environments called <c>prod</c> or <c>production</c>, whatever the case; a shared
+    /// environment of that name is not the project's production.</summary>
+    Task<List<Data.Entities.Environment>> FindProductionEnvironmentsAsync(int projectId, CancellationToken ct = default);
+
     Task<List<EnvironmentCheck>> GetEnvironmentChecksAsync(int environmentId, CancellationToken ct = default);
 
     /// <summary>The production server the setup wizard recorded for <paramref name="projectId"/>: the entry

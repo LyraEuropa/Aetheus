@@ -290,7 +290,10 @@ internal sealed class PipelineSchedulePlanService(
             ChosenBranchMissing = candidate?.ChosenMissing ?? false,
             AfterPipelineName = after?.Pipeline.Trim(),
             AfterProjectName = after is null ? null : PipelineAfterTriggers.ProjectOf(after, row.ProjectName),
-            AfterSuccessOnly = after is not null && PipelineAfterTriggers.SuccessOnly(after)
+            AfterSuccessOnly = after is not null && PipelineAfterTriggers.SuccessOnly(after),
+            AfterNotAfter = after?.NotAfter?.Trim(),
+            AfterNotBefore = after?.NotBefore?.Trim(),
+            AfterTimeZone = after?.TimeZone?.Trim()
         };
     }
 }

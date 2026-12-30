@@ -90,6 +90,10 @@ public class GitSmartHttpService(
             : await GitReceivePackRefParser.ReadCommandPreludeAsync(requestBody, ct).ConfigureAwait(false);
         if (!isUploadPack)
             await EnsureNoDirectPushToPullRequestBranchAsync(projectId, slug, receivePrelude, ct).ConfigureAwait(false);
+        var push = isUploadPack ? null : requestBody as GitSmartHttpRequestBody.BoundedReadStream;
+        // An announced size over the limit is refused before git starts.
+        if (push is { DeclaresTooMuch: true })
+            return RefusePush(slug, receivePrelude, push.MaximumBytes);
 
         var process = Process.Start(psi);
         if (process is null) return null;
@@ -99,7 +103,10 @@ public class GitSmartHttpService(
         // returned GitProcessOutputStream (disposed when the response finishes). The buffered and
         // error/cancel paths dispose it explicitly below.
         var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        timeoutCts.CancelAfter(BackendRuntimeDefaults.GitLongRunningTimeout);
+        // A push first has to cross the network: its own bound, then the usual one once git has everything.
+        timeoutCts.CancelAfter(isUploadPack
+            ? BackendRuntimeDefaults.GitLongRunningTimeout
+            : BackendRuntimeDefaults.GitPushTransferTimeout);
         var token = timeoutCts.Token;
 
         try
@@ -111,9 +118,24 @@ public class GitSmartHttpService(
                 requestedUpdates = await GitReceivePackRefParser.CopyAndExtractUpdatedRefsAsync(
                     prelude, process.StandardInput.BaseStream, token).ConfigureAwait(false);
             }
-            await requestBody.CopyToAsync(process.StandardInput.BaseStream, token).ConfigureAwait(false);
+            try
+            {
+                await requestBody.CopyToAsync(process.StandardInput.BaseStream, token).ConfigureAwait(false);
+            }
+            catch (GitRequestTooLargeException) when (push is not null)
+            {
+                // A chunked push announces no size, so the limit is met while git is reading. Ending its input,
+                // not killing it, lets git fail on the truncated pack and delete its quarantine folder.
+                await EndInputAndWaitAsync(process, token).ConfigureAwait(false);
+                var refusal = RefusePush(slug, receivePrelude, push.MaximumBytes);
+                process.Dispose();
+                timeoutCts.Dispose();
+                return refusal;
+            }
             await process.StandardInput.BaseStream.FlushAsync(token).ConfigureAwait(false);
             process.StandardInput.Close();
+            if (!isUploadPack)
+                timeoutCts.CancelAfter(BackendRuntimeDefaults.GitLongRunningTimeout);
 
             // S-TECH-GP9S: upload-pack is read-only (clone/fetch) with no post-step, so stream its
             // output straight to the HTTP response instead of buffering the whole packfile in memory.
@@ -153,7 +175,8 @@ public class GitSmartHttpService(
             var contentType = $"application/x-{service}-result";
             process.Dispose();
             timeoutCts.Dispose();
-            return new GitSmartHttpResponse(contentType, ms, acceptedUpdates);
+            var nothingPushed = GitReceivePackRefParser.ParseCommands(receivePrelude).Count == 0;
+            return new GitSmartHttpResponse(contentType, ms, acceptedUpdates, nothingPushed);
         }
         catch (OperationCanceledException)
         {
@@ -171,6 +194,23 @@ public class GitSmartHttpService(
             timeoutCts.Dispose();
             throw;
         }
+    }
+
+    private static async Task EndInputAndWaitAsync(Process process, CancellationToken ct)
+    {
+        process.StandardInput.Close();
+        // Both outputs are read while git ends, so a full pipe cannot hold it.
+        await Task.WhenAll(
+            process.StandardOutput.BaseStream.CopyToAsync(Stream.Null, ct),
+            process.StandardError.BaseStream.CopyToAsync(Stream.Null, ct)).ConfigureAwait(false);
+        await process.WaitForExitAsync(ct).ConfigureAwait(false);
+    }
+
+    private GitSmartHttpResponse RefusePush(string slug, byte[] prelude, long maximumBytes)
+    {
+        logger.LogInformation("Refused a push to {Slug}: larger than {MaximumBytes} bytes", slug, maximumBytes);
+        return new GitSmartHttpResponse(
+            "application/x-git-receive-pack-result", GitPushRefusal.Create(prelude, maximumBytes), [], NothingPushed: true);
     }
 
     /// <summary>

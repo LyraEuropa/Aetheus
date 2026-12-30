@@ -326,7 +326,7 @@ public sealed class PipelineSetupBrowserTestsTests : BunitContext
         if (atCreation is not null)
             _handler.SetJsonResponse(HttpMethod.Post, "api/pipelines/setup/readiness",
                 new PipelineSetupReadinessDto { RepositoryInspected = true, InspectedBranch = "develop", Detection = atCreation });
-        await cut.Find(".omni-wizard__actions button.omni-wizard__finish").ClickAsync(new MouseEventArgs());
+        await cut.Find(".lyra-wizard__actions button.lyra-wizard__finish").ClickAsync(new MouseEventArgs());
         var expected = extended ? 8 : 7;
         cut.WaitForAssertion(() => Assert.Equal(expected, Created().Length));
         return Created();

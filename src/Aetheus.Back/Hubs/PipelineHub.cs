@@ -33,6 +33,8 @@ public class PipelineHub(
         }
         if (accessibleIds.Count == 0)
         {
+            // The organization chosen for the site may own nothing yet (ORG25-1): nothing to follow is not a refusal.
+            if (authz.SelectedOrganizationId is not null) return;
             // A user without a readable pipeline is an expected case; HubRefusalLogFilter logs it at information level (R-2).
             throw new HubException("Access denied.");
         }

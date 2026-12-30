@@ -47,6 +47,25 @@ public class ReleaseAssuranceVerdictReaderTests
         Assert.Equal(2, verdict.BlockingTestCount);
     }
 
+    /// <summary>PIPE-28: a suite with failures is an F that is not deployable, whatever the letter an older candidate template
+    /// or agent sealed, and whichever step published the failure (here the second run of the same suite).</summary>
+    [Fact]
+    public async Task PIPE28_FailedTests_AreAnFThatIsNotDeployable_AndNamed()
+    {
+        Outputs(
+            """{"CANDIDATE_ASSURANCE_GRADE":"A","CANDIDATE_DEPLOYABLE":"true","UNIT_TEST_GATE_STATUS":"0"}""",
+            """{"UNIT_TEST_GATE_STATUS":"1","UNIT_TEST_FAILED_TESTS":"Ats.LogoTests.Moves"}""");
+
+        var verdict = await ReleaseAssuranceVerdictReader.ReadAsync(_repo, 42, TestContext.Current.CancellationToken);
+
+        Assert.Equal(AnalysisGrade.F, verdict!.Grade);
+        Assert.False(verdict.Deployable);
+        Assert.Equal(1, verdict.BlockingTestCount);
+        var reason = Assert.Single(verdict.Reasons!, reason => reason.Kind == AnalysisGradeReasonKind.FailedTests);
+        Assert.Equal("unit", reason.Subject);
+        Assert.Equal("Ats.LogoTests.Moves", reason.Detail);
+    }
+
     [Fact]
     public async Task TheFirstStepToPublishAVariable_Wins()
     {
@@ -149,5 +168,22 @@ public class ReleaseAssuranceVerdictReaderTests
         var verdict = await ReleaseAssuranceVerdictReader.ReadAsync(_repo, 42, TestContext.Current.CancellationToken);
 
         Assert.Equal(AnalysisGradeReasonKind.SealWithoutDetail, Assert.Single(verdict!.Reasons!).Kind);
+    }
+
+    /// <summary>User decision 2026-12-21: the candidate capped at B because its Windows CI was skipped publishes the cap and
+    /// its reason on the skipped step; the release keeps them, it does not say that it kept no detail.</summary>
+    [Fact]
+    public async Task AGradeCap_IsTheReasonOfTheB()
+    {
+        Outputs(
+            """{"CANDIDATE_GRADE_CAP":"B","CANDIDATE_GRADE_CAP_REASON":"windows-ci-skipped-without-agent"}""",
+            """{"CANDIDATE_ASSURANCE_GRADE":"B","CANDIDATE_DEPLOYABLE":"true"}""");
+
+        var verdict = await ReleaseAssuranceVerdictReader.ReadAsync(_repo, 42, TestContext.Current.CancellationToken);
+
+        var reason = Assert.Single(verdict!.Reasons!);
+        Assert.Equal("GradeCapped", reason.Kind.ToString());
+        Assert.Equal(AnalysisGrade.B, reason.Grade);
+        Assert.Equal("windows-ci-skipped-without-agent", reason.Detail);
     }
 }

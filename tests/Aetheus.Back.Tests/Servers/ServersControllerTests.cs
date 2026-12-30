@@ -30,7 +30,7 @@ public class ServersControllerTests
     {
         _sut = new ServersController(_serviceMock, _retirementMock, _heartbeatMock, _servicesMock,
             _agentContactMock, _diagnosticMock,
-            _agentUpdateMock, _authzMock, _authServiceMock, _time,
+            _agentUpdateMock, _authzMock, Substitute.For<ITaskLogGuard>(), _authServiceMock, _time,
             Substitute.For<ILogger<ServersController>>());
         _sut.ControllerContext = new ControllerContext
         {
@@ -395,7 +395,7 @@ public class ServersControllerTests
     {
         _authzMock.HasPermissionAsync(Arg.Any<ClaimsPrincipal>(), ResourceType.Server, 1, Permission.Read, Arg.Any<CancellationToken>())
             .Returns(true);
-        _serviceMock.GetServerLogsAsync(1, Arg.Any<PaginationRequest>(), Arg.Any<CancellationToken>())
+        _serviceMock.GetServerLogsAsync(1, Arg.Any<PaginationRequest>(), Arg.Any<TaskLogReader>(), Arg.Any<CancellationToken>())
             .Returns(new PaginatedResult<TaskLogDto>());
 
         var result = await _sut.GetServerLogs(1, new PaginationRequest(), TestContext.Current.CancellationToken);

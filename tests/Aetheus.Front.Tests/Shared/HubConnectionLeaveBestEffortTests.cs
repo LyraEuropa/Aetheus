@@ -30,6 +30,26 @@ public sealed class HubConnectionLeaveBestEffortTests
         Assert.Contains("LeaveAllServers", line.Message, StringComparison.Ordinal);
     }
 
+    /// <summary>A call on a connection still opening waits for the end of its start: the page left meanwhile
+    /// disposed it only once the server had answered or timed out (two minutes).</summary>
+    [Fact]
+    public async Task Leave_WhileTheConnectionOpens_DoesNotWaitForItsStart()
+    {
+        var log = new RecordingLogger();
+        using var loggers = log.AsFactory();
+        var auth = new AuthStateProvider(new FakeJsRuntime(), Microsoft.Extensions.Logging.Abstractions.NullLogger<AuthStateProvider>.Instance);
+        var hubs = new HeldTransportHubConnectionFactory(auth, loggers);
+        var hub = hubs.Create("servers");
+        var start = hub.StartAsync(TestContext.Current.CancellationToken);
+        await HangGuard.AwaitAsync(hubs.WhenOpeningAsync(), "the connection opening");
+
+        await hub.LeaveBestEffortAsync("LeaveAllServers");
+
+        Assert.False(start.IsCompleted);
+        await hub.DisposeAsync();
+        await Assert.ThrowsAsync<AggregateException>(() => start);
+    }
+
     [Fact]
     public async Task Leave_ThatFailsWithAGenuineBug_Propagates()
     {

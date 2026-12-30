@@ -58,6 +58,12 @@ internal sealed class TaskLogConfiguration : IEntityTypeConfiguration<TaskLog>
     {
         builder.HasIndex(e => new { e.TaskId, e.Timestamp });
         builder.HasIndex(e => e.Timestamp);
+        // The lines a reader sees, for the count of a server's log (D23-7b): the filter is the condition of
+        // ServerRepository.GetLogsPagedAsync as EF Core writes it, so the count never opens the table. Few distinct keys:
+        // the index deduplicates them to about 8 bytes a line. Level also answers the count of one level.
+        builder.HasIndex(e => new { e.TaskId, e.Level })
+            .HasDatabaseName("IX_TaskLogs_TaskId_Level_Lines")
+            .HasFilter("\"Message\" NOT LIKE '##aetheus[%'");
         builder.HasOne(e => e.Task)
                .WithMany(t => t.Logs)
                .HasForeignKey(e => e.TaskId)

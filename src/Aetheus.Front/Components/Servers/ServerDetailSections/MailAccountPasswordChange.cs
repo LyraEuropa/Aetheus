@@ -12,7 +12,7 @@ namespace Aetheus.Front.Components.Servers.ServerDetailSections;
 /// vault and the key only.
 /// </summary>
 internal sealed class MailAccountPasswordChange(
-    ApiClient api, OmniDialogService dialog, NotifyHelper toast, IStringLocalizer<AppStrings> l, ILogger logger)
+    ApiClient api, LyraDialogService dialog, NotifyHelper toast, IStringLocalizer<AppStrings> l, ILogger logger)
 {
     /// <summary>The vaults the caller writes, for the "generate" choice; none when they cannot be read.</summary>
     internal async Task<IReadOnlyList<VaultDto>> ReadWritableVaultsAsync(int serverId)
@@ -42,7 +42,7 @@ internal sealed class MailAccountPasswordChange(
                 { "ServerId", serverId },
                 { "WritableVaults", vaults }
             },
-            new OmniDialogOptions { Width = "32rem", AutoFocusFirstElement = false }) as MailDialogModel;
+            new LyraDialogOptions { Width = "32rem", AutoFocusFirstElement = false }) as MailDialogModel;
         if (result is null) return;
 
         follower?.Expect($"{l["ChangePassword"]} {account.Email}");

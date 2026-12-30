@@ -1,26 +1,26 @@
 // SPDX-License-Identifier: EUPL-1.2
 using Bunit;
+using LyraEuropa.Blazor.Components;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Rendering;
 using Microsoft.Extensions.DependencyInjection;
-using OmniEurope.Blazor.Components;
 
 namespace Aetheus.Front.Tests;
 
 /// <summary> AppDialogs opens a component with its parameters through the real <see
-/// cref="OmniOverlayService"/>, shown by a real <see cref="OmniComponentsHost"/>; the component,
+/// cref="LyraOverlayService"/>, shown by a real <see cref="LyraComponentsHost"/>; the component,
 /// injecting the same scoped AppDialogs, reports the outcome with <see cref="AppDialogs.Close"/>.
 /// </summary>
 public sealed class AppDialogsTests : BunitContext
 {
-    private readonly IRenderedComponent<OmniComponentsHost> _host;
+    private readonly IRenderedComponent<LyraComponentsHost> _host;
     private readonly AppDialogs _dialogs;
 
     public AppDialogsTests()
     {
         BunitTestHelper.RegisterServices(this);
-        var overlay = Services.GetRequiredService<OmniOverlayService>();
-        _host = Render<OmniComponentsHost>(parameters => parameters.Add(host => host.OverlayService, overlay));
+        var overlay = Services.GetRequiredService<LyraOverlayService>();
+        _host = Render<LyraComponentsHost>(parameters => parameters.Add(host => host.OverlayService, overlay));
         _dialogs = Services.GetRequiredService<AppDialogs>();
     }
 
@@ -36,8 +36,8 @@ public sealed class AppDialogsTests : BunitContext
     {
         _ = _dialogs.OpenAsync<Probe>("Edit server", ProbeParameters("web-01", 3));
 
-        _host.WaitForAssertion(() => Assert.Equal("web-01/3", _host.Find(".omni-dialog .probe-text").TextContent));
-        Assert.Equal("Edit server", _host.Find(".omni-dialog__title").TextContent);
+        _host.WaitForAssertion(() => Assert.Equal("web-01/3", _host.Find(".lyra-dialog .probe-text").TextContent));
+        Assert.Equal("Edit server", _host.Find(".lyra-dialog__title").TextContent);
     }
 
     [Fact]
@@ -45,19 +45,19 @@ public sealed class AppDialogsTests : BunitContext
     {
         _ = _dialogs.OpenAsync<Probe>("Edit server", ProbeParameters("web-01", 3));
 
-        _host.WaitForAssertion(() => Assert.Single(_host.FindComponents<OmniDialog>()));
-        Assert.Equal(OmniDialogInitialFocus.Panel, _host.FindComponent<OmniDialog>().Instance.InitialFocus);
+        _host.WaitForAssertion(() => Assert.Single(_host.FindComponents<LyraDialog>()));
+        Assert.Equal(LyraDialogInitialFocus.Panel, _host.FindComponent<LyraDialog>().Instance.InitialFocus);
     }
 
     [Fact]
     public void Alert_PutsTheFocusOnThePanel()
     {
-        var service = new OmniDialogService(_dialogs, Services.GetRequiredService<OmniOverlayService>());
+        var service = new LyraDialogService(_dialogs, Services.GetRequiredService<LyraOverlayService>());
 
         _ = service.Alert("The export is ready.", "Export");
 
-        _host.WaitForAssertion(() => Assert.Single(_host.FindComponents<OmniDialog>()));
-        Assert.Equal(OmniDialogInitialFocus.Panel, _host.FindComponent<OmniDialog>().Instance.InitialFocus);
+        _host.WaitForAssertion(() => Assert.Single(_host.FindComponents<LyraDialog>()));
+        Assert.Equal(LyraDialogInitialFocus.Panel, _host.FindComponent<LyraDialog>().Instance.InitialFocus);
     }
 
     [Theory]
@@ -72,8 +72,8 @@ public sealed class AppDialogsTests : BunitContext
 
         _ = _dialogs.OpenAsync<Probe>("Title", ProbeParameters("x", 1), options);
 
-        _host.WaitForAssertion(() => Assert.Single(_host.FindAll(".omni-dialog__content > .aetheus-dialog")));
-        var wrapper = _host.Find(".omni-dialog__content > .aetheus-dialog");
+        _host.WaitForAssertion(() => Assert.Single(_host.FindAll(".lyra-dialog__content > .aetheus-dialog")));
+        var wrapper = _host.Find(".lyra-dialog__content > .aetheus-dialog");
         Assert.Contains(expectedClass, wrapper.ClassList);
         Assert.Single(wrapper.QuerySelectorAll(".probe-text"));
     }
@@ -86,7 +86,7 @@ public sealed class AppDialogsTests : BunitContext
             Architecture.RepositoryScan.Root, "src", "Aetheus.Front", "wwwroot", "css", "app.css"));
 
         foreach (var width in new[] { AppDialogWidth.Narrow, AppDialogWidth.Wide, AppDialogWidth.ExtraWide })
-            Assert.Contains($".omni-dialog:has(.{AppDialogs.WidthClass(width)})", css, StringComparison.Ordinal);
+            Assert.Contains($".lyra-dialog:has(.{AppDialogs.WidthClass(width)})", css, StringComparison.Ordinal);
         Assert.DoesNotContain($".{AppDialogs.WidthClass(AppDialogWidth.Default)}", css, StringComparison.Ordinal);
     }
 
@@ -95,10 +95,10 @@ public sealed class AppDialogsTests : BunitContext
     {
         var outcome = _dialogs.OpenAsync<Probe>("Title", ProbeParameters("x", 1, result: "saved"));
 
-        _host.WaitForElement(".omni-dialog .probe-close").Click();
+        _host.WaitForElement(".lyra-dialog .probe-close").Click();
 
         Assert.Equal("saved", await outcome);
-        _host.WaitForAssertion(() => Assert.Empty(_host.FindAll(".omni-dialog")));
+        _host.WaitForAssertion(() => Assert.Empty(_host.FindAll(".lyra-dialog")));
     }
 
     [Fact]
@@ -106,7 +106,7 @@ public sealed class AppDialogsTests : BunitContext
     {
         var outcome = _dialogs.OpenAsync<Probe>("Title", ProbeParameters("x", 1, result: "saved"));
 
-        _host.WaitForElement(".omni-dialog__close").Click();
+        _host.WaitForElement(".lyra-dialog__close").Click();
 
         Assert.Null(await outcome);
     }
@@ -116,7 +116,7 @@ public sealed class AppDialogsTests : BunitContext
     {
         var outcome = _dialogs.OpenAsync<Probe, bool?>("Title", ProbeParameters("x", 1, result: true));
 
-        _host.WaitForElement(".omni-dialog .probe-close").Click();
+        _host.WaitForElement(".lyra-dialog .probe-close").Click();
 
         Assert.True(await outcome);
     }
@@ -126,7 +126,7 @@ public sealed class AppDialogsTests : BunitContext
     {
         var outcome = _dialogs.OpenAsync<Probe, bool?>("Title", ProbeParameters("x", 1, result: true));
 
-        _host.WaitForElement(".omni-dialog__close").Click();
+        _host.WaitForElement(".lyra-dialog__close").Click();
 
         Assert.Null(await outcome);
     }
@@ -136,7 +136,7 @@ public sealed class AppDialogsTests : BunitContext
     {
         var outcome = _dialogs.OpenAsync<Probe, int>("Title", ProbeParameters("x", 1, result: "not a number"));
 
-        _host.WaitForElement(".omni-dialog .probe-close").Click();
+        _host.WaitForElement(".lyra-dialog .probe-close").Click();
 
         Assert.Equal(0, await outcome);
     }
@@ -148,14 +148,14 @@ public sealed class AppDialogsTests : BunitContext
         // names the verb.
         var answer = _dialogs.ConfirmAsync("Delete server", "Delete web-01?", "Delete", "Cancel", destructive: true);
 
-        var action = _host.WaitForElement("button.omni-confirm__action");
-        Assert.Contains("omni-button--danger", action.ClassList);
+        var action = _host.WaitForElement("button.lyra-confirm__action");
+        Assert.Contains("lyra-button--danger", action.ClassList);
         Assert.Equal("Delete", action.TextContent.Trim());
-        var cancel = _host.Find("button.omni-confirm__cancel");
-        Assert.Contains("omni-button--secondary", cancel.ClassList);
+        var cancel = _host.Find("button.lyra-confirm__cancel");
+        Assert.Contains("lyra-button--secondary", cancel.ClassList);
         Assert.Equal("Cancel", cancel.TextContent.Trim());
-        Assert.Contains(_host.FindComponents<OmniIcon>(), icon => icon.Instance.Name == OmniIconName.Delete);
-        Assert.Equal("Delete web-01?", _host.Find(".omni-confirm__message").TextContent);
+        Assert.Contains(_host.FindComponents<LyraIcon>(), icon => icon.Instance.Name == LyraIconName.Delete);
+        Assert.Equal("Delete web-01?", _host.Find(".lyra-confirm__message").TextContent);
         action.Click();
 
         Assert.True(await answer);
@@ -164,17 +164,17 @@ public sealed class AppDialogsTests : BunitContext
     [Fact]
     public void R2029_ConfirmAsync_Destructive_IsANeutralDialog_WhoseOnlyWarningIsTheMarkBeforeTheTitle()
     {
-        // Use OE warning marks and destructive button colour without application tinting of dialog
+        // Use LE warning marks and destructive button colour without application tinting of dialog
         // headers or footers.
         _ = _dialogs.ConfirmAsync("Uninstall", "Uninstall nginx?", "Uninstall", destructive: true);
 
-        var dialog = _host.WaitForElement(".omni-dialog");
-        Assert.Contains("omni-dialog--intent-warning", dialog.ClassList);
-        Assert.Single(dialog.QuerySelectorAll(".omni-dialog__header > .omni-dialog__intent"));
-        Assert.Contains("omni-button--danger", _host.Find("button.omni-confirm__action").ClassList);
+        var dialog = _host.WaitForElement(".lyra-dialog");
+        Assert.Contains("lyra-dialog--intent-warning", dialog.ClassList);
+        Assert.Single(dialog.QuerySelectorAll(".lyra-dialog__header > .lyra-dialog__intent"));
+        Assert.Contains("lyra-button--danger", _host.Find("button.lyra-confirm__action").ClassList);
         var css = File.ReadAllText(Path.Combine(
             Architecture.RepositoryScan.Root, "src", "Aetheus.Front", "wwwroot", "css", "app.css"));
-        Assert.DoesNotContain("var(--omni-dialog-band)", css, StringComparison.Ordinal);
+        Assert.DoesNotContain("var(--lyra-dialog-band)", css, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -196,12 +196,12 @@ public sealed class AppDialogsTests : BunitContext
     {
         var answer = _dialogs.ConfirmAsync("Promote", "Promote v1.2.3?", "Promote");
 
-        var action = _host.WaitForElement("button.omni-confirm__action");
-        Assert.Contains("omni-button--primary", action.ClassList);
+        var action = _host.WaitForElement("button.lyra-confirm__action");
+        Assert.Contains("lyra-button--primary", action.ClassList);
         Assert.Equal("Promote", action.TextContent.Trim());
         // The test localizer answers the key: "GoBack" is the localized "Revenir".
-        Assert.Equal("GoBack", _host.Find("button.omni-confirm__cancel").TextContent.Trim());
-        _host.Find("button.omni-confirm__cancel").Click();
+        Assert.Equal("GoBack", _host.Find("button.lyra-confirm__cancel").TextContent.Trim());
+        _host.Find("button.lyra-confirm__cancel").Click();
 
         Assert.False(await answer);
     }
@@ -212,11 +212,11 @@ public sealed class AppDialogsTests : BunitContext
         // The historical default, kept so a click beside a form does not throw its input away.
         var outcome = _dialogs.OpenAsync<Probe>("Title", ProbeParameters("x", 1, result: "saved"));
 
-        _host.WaitForElement(".omni-overlay").Click();
+        _host.WaitForElement(".lyra-overlay").Click();
 
         Assert.False(outcome.IsCompleted);
-        Assert.Single(_host.FindAll(".omni-dialog"));
-        Assert.Equal("dialog", _host.Find(".omni-dialog").GetAttribute("role"));
+        Assert.Single(_host.FindAll(".lyra-dialog"));
+        Assert.Equal("dialog", _host.Find(".lyra-dialog").GetAttribute("role"));
     }
 
     [Fact]
@@ -224,7 +224,7 @@ public sealed class AppDialogsTests : BunitContext
     {
         var outcome = _dialogs.OpenAsync<Probe>("Title", ProbeParameters("x", 1, result: "saved"));
 
-        _host.WaitForElement(".omni-dialog").KeyDown(new Microsoft.AspNetCore.Components.Web.KeyboardEventArgs { Key = "Escape" });
+        _host.WaitForElement(".lyra-dialog").KeyDown(new Microsoft.AspNetCore.Components.Web.KeyboardEventArgs { Key = "Escape" });
 
         Assert.Null(await outcome);
     }
@@ -237,10 +237,10 @@ public sealed class AppDialogsTests : BunitContext
             ProbeParameters("x", 1, result: "saved"),
             new AppDialogOptions { CloseOnBackdropClick = true });
 
-        _host.WaitForElement(".omni-overlay").Click();
+        _host.WaitForElement(".lyra-overlay").Click();
 
         Assert.Null(await outcome);
-        _host.WaitForAssertion(() => Assert.Empty(_host.FindAll(".omni-dialog")));
+        _host.WaitForAssertion(() => Assert.Empty(_host.FindAll(".lyra-dialog")));
     }
 
     [Fact]
@@ -251,28 +251,28 @@ public sealed class AppDialogsTests : BunitContext
             ProbeParameters("x", 1, result: "saved"),
             new AppDialogOptions { Dismissible = false, CloseOnBackdropClick = true });
 
-        var dialog = _host.WaitForElement(".omni-dialog");
+        var dialog = _host.WaitForElement(".lyra-dialog");
         Assert.Equal("alertdialog", dialog.GetAttribute("role"));
-        Assert.Empty(_host.FindAll(".omni-dialog__close"));
+        Assert.Empty(_host.FindAll(".lyra-dialog__close"));
 
         dialog.KeyDown(new Microsoft.AspNetCore.Components.Web.KeyboardEventArgs { Key = "Escape" });
-        _host.Find(".omni-overlay").Click();
+        _host.Find(".lyra-overlay").Click();
         Assert.False(outcome.IsCompleted);
-        Assert.Single(_host.FindAll(".omni-dialog"));
+        Assert.Single(_host.FindAll(".lyra-dialog"));
 
-        _host.Find(".omni-dialog .probe-close").Click();
+        _host.Find(".lyra-dialog .probe-close").Click();
         Assert.Equal("saved", await outcome);
     }
 
     [Fact]
     public void CompatibilityFacade_PreservesDialogHeightDismissalDragAndResizeOptions()
     {
-        var service = Services.GetRequiredService<OmniDialogService>();
+        var service = Services.GetRequiredService<LyraDialogService>();
 
         _ = service.OpenAsync<Probe>(
             "Terminal",
             ProbeParameters("x", 1),
-            new OmniDialogOptions
+            new LyraDialogOptions
             {
                 Width = "90vw",
                 Height = "85vh",
@@ -282,10 +282,10 @@ public sealed class AppDialogsTests : BunitContext
                 Resizable = true
             });
 
-        var dialog = _host.WaitForElement(".omni-dialog");
-        Assert.Contains("omni-dialog--draggable", dialog.ClassList);
-        Assert.Contains("omni-dialog--resizable", dialog.ClassList);
-        Assert.Empty(_host.FindAll(".omni-dialog__close"));
+        var dialog = _host.WaitForElement(".lyra-dialog");
+        Assert.Contains("lyra-dialog--draggable", dialog.ClassList);
+        Assert.Contains("lyra-dialog--resizable", dialog.ClassList);
+        Assert.Empty(_host.FindAll(".lyra-dialog__close"));
         var wrapper = _host.Find(".aetheus-dialog");
         Assert.Contains("aetheus-dialog--extra-wide", wrapper.ClassList);
         Assert.Contains("aetheus-dialog--height-85vh", wrapper.ClassList);

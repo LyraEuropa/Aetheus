@@ -10,6 +10,7 @@ namespace Aetheus.Back.Components.Pipelines;
 [ApiController]
 [Route("api/pipelines/setup")]
 [Authorize]
+[NotOrganizationScoped("About one project or pipeline, answered by the rights on it.")]
 [ProducesResponseType(StatusCodes.Status200OK)]
 [ProducesResponseType(StatusCodes.Status400BadRequest)]
 public class PipelineSetupController(

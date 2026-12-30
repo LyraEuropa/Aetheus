@@ -45,10 +45,10 @@ public sealed class MailStackPurgeServiceTests : IDisposable
 
     private async Task SeedStackAsync(int helperVersion = 3)
     {
-        _db.MailStates.Add(new MailState { ServerId = ServerId, Hostname = "mx.sonytumen.com", HelperVersion = helperVersion });
-        var domain = new MailDomain { ServerId = ServerId, Name = "sonytumen.com" };
-        domain.Accounts.Add(new MailAccount { Email = "admin@sonytumen.com", QuotaMb = 1024 });
-        domain.Aliases.Add(new MailAlias { SourceEmail = "info@sonytumen.com", DestinationEmail = "admin@sonytumen.com" });
+        _db.MailStates.Add(new MailState { ServerId = ServerId, Hostname = "mx.example.org", HelperVersion = helperVersion });
+        var domain = new MailDomain { ServerId = ServerId, Name = "example.org" };
+        domain.Accounts.Add(new MailAccount { Email = "admin@example.org", QuotaMb = 1024 });
+        domain.Aliases.Add(new MailAlias { SourceEmail = "info@example.org", DestinationEmail = "admin@example.org" });
         _db.MailDomains.Add(domain);
         _db.MailDomains.Add(new MailDomain { ServerId = 99, Name = "other.test" });
         await _db.SaveChangesAsync(Ct);
@@ -61,7 +61,7 @@ public sealed class MailStackPurgeServiceTests : IDisposable
     {
         await SeedStackAsync();
 
-        var queued = await _sut.PurgeAsync(ServerId, new MailPurgeRequest { Confirmation = " SonyTumen.com " }, Ct);
+        var queued = await _sut.PurgeAsync(ServerId, new MailPurgeRequest { Confirmation = " Example.org " }, Ct);
 
         var task = await _db.Tasks.SingleAsync(Ct);
         Assert.Equal(queued.TaskId, task.Id);
@@ -72,7 +72,7 @@ public sealed class MailStackPurgeServiceTests : IDisposable
         Assert.False(await _db.MailAliases.AnyAsync(Ct));
         // Another server's mail is not this purge's business.
         Assert.True(await _db.MailDomains.AnyAsync(d => d.ServerId == 99, Ct));
-        await _audit.Received(1).LogAsync("MailPurge", "Mail", ServerId, "SonyTumen.com", Arg.Any<CancellationToken>());
+        await _audit.Received(1).LogAsync("MailPurge", "Mail", ServerId, "Example.org", Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -80,7 +80,7 @@ public sealed class MailStackPurgeServiceTests : IDisposable
     {
         await SeedStackAsync();
 
-        await _sut.PurgeAsync(ServerId, new MailPurgeRequest { Confirmation = "mx.sonytumen.com" }, Ct);
+        await _sut.PurgeAsync(ServerId, new MailPurgeRequest { Confirmation = "mx.example.org" }, Ct);
 
         Assert.True(await AnyPurgeTaskAsync());
     }
@@ -105,7 +105,7 @@ public sealed class MailStackPurgeServiceTests : IDisposable
         await SeedStackAsync(helperVersion: 2);
 
         await Assert.ThrowsAsync<BadRequestException>(() =>
-            _sut.PurgeAsync(ServerId, new MailPurgeRequest { Confirmation = "sonytumen.com" }, Ct));
+            _sut.PurgeAsync(ServerId, new MailPurgeRequest { Confirmation = "example.org" }, Ct));
 
         Assert.False(await AnyPurgeTaskAsync());
     }
@@ -118,7 +118,7 @@ public sealed class MailStackPurgeServiceTests : IDisposable
             .Returns(new Server { Id = ServerId, Name = "mx", Hostname = "mx", MailSetupAvailable = false });
 
         await Assert.ThrowsAsync<BadRequestException>(() =>
-            _sut.PurgeAsync(ServerId, new MailPurgeRequest { Confirmation = "sonytumen.com" }, Ct));
+            _sut.PurgeAsync(ServerId, new MailPurgeRequest { Confirmation = "example.org" }, Ct));
 
         Assert.False(await AnyPurgeTaskAsync());
     }
@@ -134,7 +134,7 @@ public sealed class MailStackPurgeServiceTests : IDisposable
         await _db.SaveChangesAsync(Ct);
 
         await Assert.ThrowsAsync<ConflictException>(() =>
-            _sut.PurgeAsync(ServerId, new MailPurgeRequest { Confirmation = "sonytumen.com" }, Ct));
+            _sut.PurgeAsync(ServerId, new MailPurgeRequest { Confirmation = "example.org" }, Ct));
 
         Assert.Equal(1, await _db.Tasks.CountAsync(Ct));
         Assert.True(await _db.MailDomains.AnyAsync(d => d.ServerId == ServerId, Ct));
@@ -144,10 +144,10 @@ public sealed class MailStackPurgeServiceTests : IDisposable
     public async Task AFinishedSetup_DoesNotBlockThePurge()
     {
         await SeedStackAsync();
-        _db.Tasks.Add(new ServerTask { ServerId = ServerId, Name = "setup", Operation = OperationKind.MailSetup, Command = "sonytumen.com", Status = TaskExecutionStatus.Failed });
+        _db.Tasks.Add(new ServerTask { ServerId = ServerId, Name = "setup", Operation = OperationKind.MailSetup, Command = "example.org", Status = TaskExecutionStatus.Failed });
         await _db.SaveChangesAsync(Ct);
 
-        await _sut.PurgeAsync(ServerId, new MailPurgeRequest { Confirmation = "sonytumen.com" }, Ct);
+        await _sut.PurgeAsync(ServerId, new MailPurgeRequest { Confirmation = "example.org" }, Ct);
 
         Assert.True(await AnyPurgeTaskAsync());
     }

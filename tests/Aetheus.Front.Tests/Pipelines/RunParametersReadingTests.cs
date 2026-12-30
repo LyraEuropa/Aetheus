@@ -3,9 +3,9 @@ using System.Net;
 using System.Text.Json;
 using Aetheus.Front.Components.Pipelines;
 using Bunit;
+using LyraEuropa.Blazor.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
-using OmniEurope.Blazor.Components;
 using Polly.CircuitBreaker;
 using Polly.Timeout;
 
@@ -71,7 +71,7 @@ public sealed class RunParametersReadingTests : BunitContext
 
         Assert.Null(declared);
         var toast = Assert.Single(Services.Toasts());
-        Assert.Equal(OmniSeverity.Danger, toast.Severity);
+        Assert.Equal(LyraSeverity.Danger, toast.Severity);
         Assert.Equal(key, toast.Detail);
     }
 
@@ -85,7 +85,7 @@ public sealed class RunParametersReadingTests : BunitContext
 
         Assert.Null(declared);
         var toast = Assert.Single(Services.Toasts());
-        Assert.Equal(OmniSeverity.Danger, toast.Severity);
+        Assert.Equal(LyraSeverity.Danger, toast.Severity);
         Assert.Contains("Invalid pipeline YAML at line 4", toast.Detail, StringComparison.Ordinal);
     }
 
@@ -98,7 +98,7 @@ public sealed class RunParametersReadingTests : BunitContext
 
         Assert.Null(declared);
         var toast = Assert.Single(Services.Toasts());
-        Assert.Equal(OmniSeverity.Danger, toast.Severity);
+        Assert.Equal(LyraSeverity.Danger, toast.Severity);
         Assert.Equal("RunParametersServerUnreachable", toast.Detail);
     }
 
@@ -157,7 +157,7 @@ public sealed class RunParametersReadingTests : BunitContext
         RunParametersReading.NotifyUnreachable(Toast, Localizer);
 
         var toast = Assert.Single(Services.Toasts());
-        Assert.Equal(OmniSeverity.Danger, toast.Severity);
+        Assert.Equal(LyraSeverity.Danger, toast.Severity);
         Assert.Equal("RunParametersServerUnreachable", toast.Detail);
     }
 

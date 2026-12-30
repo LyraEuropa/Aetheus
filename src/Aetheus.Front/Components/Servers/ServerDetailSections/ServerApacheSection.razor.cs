@@ -19,7 +19,7 @@ public partial class ServerApacheSection : ServerActionSectionBase, IDisposable
     private System.Threading.Timer? _followTimer;
     private System.Threading.Timer? _configTimeoutTimer;
 
-    // Config editor - the form now lives in ApacheConfigEditorDialog (OmniDialogService). The
+    // Config editor - the form now lives in ApacheConfigEditorDialog (LyraDialogService). The
     // shared model bridges the SignalR-pushed config text (HandleTaskCompleted) into the open
     // dialog. Non-null while a config-editor dialog is open so SignalR pushes can reach it.
     private ApacheConfigEditorModel? _configEditor;
@@ -37,9 +37,9 @@ public partial class ServerApacheSection : ServerActionSectionBase, IDisposable
         EssentialModules.Contains(module.Name.Replace("_module", ""));
 
     // Each heartbeat brings new Apache data; sites and modules that were not there read bold.
-    private OmniDataGrid<ApacheVirtualHostGroup>? _enabledGrid;
-    private OmniDataGrid<ApacheVirtualHostGroup>? _disabledGrid;
-    private OmniDataGrid<ApacheModuleDto>? _modulesGrid;
+    private LyraDataGrid<ApacheVirtualHostGroup>? _enabledGrid;
+    private LyraDataGrid<ApacheVirtualHostGroup>? _disabledGrid;
+    private LyraDataGrid<ApacheModuleDto>? _modulesGrid;
     private readonly LiveGridRows _enabledRows = new();
     private readonly LiveGridRows _disabledRows = new();
     private readonly LiveGridRows _moduleRows = new();
@@ -165,7 +165,7 @@ public partial class ServerApacheSection : ServerActionSectionBase, IDisposable
     // Recette R-12: deleting a disabled site's file is destructive, so it is confirmed (red verb, "Revenir").
     private Task ConfirmDeleteSite(string file) =>
         ShowDestructiveConfirm(L["ApacheDeleteSiteTitle"], string.Format(L["ApacheDeleteSiteConfirm"], file),
-            () => ExecuteActionAsync(ApacheAction.DeleteSite, file), L["Delete"].Value, OmniIconName.Delete);
+            () => ExecuteActionAsync(ApacheAction.DeleteSite, file), L["Delete"].Value, LyraIconName.Delete);
 
     internal async Task FetchLogsAsync()
     {
@@ -239,7 +239,7 @@ public partial class ServerApacheSection : ServerActionSectionBase, IDisposable
         var result = await Dialog.OpenAsync<ApacheConfigEditorDialog>(
             $"{L["EditConfig"]} - {siteName}",
             new Dictionary<string, object?> { { "Model", model } },
-            new OmniDialogOptions { Width = "50rem", CloseDialogOnOverlayClick = true, AutoFocusFirstElement = false });
+            new LyraDialogOptions { Width = "50rem", CloseDialogOnOverlayClick = true, AutoFocusFirstElement = false });
 
         CancelConfigTimeout();
         if (ReferenceEquals(_configEditor, model))
@@ -340,8 +340,8 @@ public partial class ServerApacheSection : ServerActionSectionBase, IDisposable
         }
     }
 
-    internal static OmniTone GetStatusBadge(bool isRunning) =>
-        isRunning ? OmniTone.Success : OmniTone.Danger;
+    internal static LyraTone GetStatusBadge(bool isRunning) =>
+        isRunning ? LyraTone.Success : LyraTone.Danger;
 
     private void ToggleFollow()
     {

@@ -76,7 +76,10 @@ public sealed class TeamspeakServerQueryOperationExecutor(ITeamspeakQueryClient 
             return new ExecutorResult(-1, false);
         }
 
-        await onOutput(reply, TaskLogLevel.Info).ConfigureAwait(false);
+        // A1206-3: no secret leaves the server in a log line, except the one the command was sent to fetch: the
+        // backend masks that one as it stores it and gives it to an administrator only.
+        var shown = TeamspeakQueryCommands.AnswersWithTheRequestedSecret(queryCommand) ? reply : TeamspeakSecretText.Mask(reply);
+        await onOutput(shown, TaskLogLevel.Info).ConfigureAwait(false);
 
         // TS3 ServerQuery answers every line of the script (login, use, the command, quit) with an
         // `error id=N msg=…` line; id=0 is success. A failed login or a rejected command returns a

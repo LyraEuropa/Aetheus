@@ -39,11 +39,13 @@ public sealed class AlertOccurrenceService(
         var throttled = false;
         try
         {
-            var lastNotified = await repo.GetLastNotifiedAsync(
-                entity.RuleName, entity.ServerId, entity.Metric, entity.Subject,
-                entity.TriggeredAt - NotificationInterval, ct).ConfigureAwait(false);
+            var lastNotified = occurrence.WithoutNotification
+                ? null
+                : await repo.GetLastNotifiedAsync(
+                    entity.RuleName, entity.ServerId, entity.Metric, entity.Subject,
+                    entity.TriggeredAt - NotificationInterval, ct).ConfigureAwait(false);
             throttled = lastNotified is not null && !Rises(lastNotified, entity);
-            entity.NotifiedAt = throttled ? null : entity.TriggeredAt;
+            entity.NotifiedAt = throttled || occurrence.WithoutNotification ? null : entity.TriggeredAt;
             await repo.AddAsync(entity, ct).ConfigureAwait(false);
             if (throttled && lastNotified is not null)
             {

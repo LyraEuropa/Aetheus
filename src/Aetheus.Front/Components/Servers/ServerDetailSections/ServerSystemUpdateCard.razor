@@ -2,21 +2,25 @@
 @* R15-8: "Mettre à jour le serveur", Linux servers only (the overview does not place it for a Windows server). The same
    package update as the nightly one (O-36), ordered now; it never reboots. The button is disabled, with its reason, without
    the system upgrade permission (server.system.upgrade), without the agent's update grant, or while the agent is offline. *@
-<OmniCard Class="server-system-update-card">
-    <OmniStack>
-        <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Small" Align="OmniAlignment.Center" Wrap="true">
-            <OmniIcon Name="OmniIconName.Download" Class="omni-u-text-muted" />
-            <OmniText Element="OmniTextElement.Strong" Class="omni-u-m-0 flex-1">@L["ServerSystemUpdateTitle"]</OmniText>
-            <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@AskAsync" Disabled="@(DisabledReason is not null)" Busy="@Busy"
+<LyraCard Class="server-system-update-card">
+    <LyraStack>
+        <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.Small" Align="LyraAlignment.Center" Wrap="true">
+            <LyraIcon Name="LyraIconName.Download" Class="lyra-u-text-muted" />
+            <LyraText Element="LyraTextElement.Strong" Class="lyra-u-m-0 flex-1">@L["ServerSystemUpdateTitle"]</LyraText>
+            <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@AskAsync" Disabled="@(DisabledReason is not null)" Busy="@Busy"
                         Class="server-system-update-button" title="@(DisabledReason ?? L["ServerSystemUpdateButton"])">
-                <Icon><OmniIcon Name="OmniIconName.Download" /></Icon><ChildContent><span>@L["ServerSystemUpdateButton"]</span></ChildContent>
-            </OmniButton>
-        </OmniStack>
-        <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="omni-u-m-0">@L["ServerSystemUpdateHint"]</OmniText>
+                <Icon><LyraIcon Name="LyraIconName.Download" /></Icon><ChildContent><span>@L["ServerSystemUpdateButton"]</span></ChildContent>
+            </LyraButton>
+        </LyraStack>
+        <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted" Class="lyra-u-m-0">@L["ServerSystemUpdateHint"]</LyraText>
         @if (DisabledReason is { } reason)
         {
-            <OmniText Element="OmniTextElement.Small" Class="omni-u-m-0 server-system-update-disabled">@reason</OmniText>
+            <LyraText Element="LyraTextElement.Small" Class="lyra-u-m-0 server-system-update-disabled">@reason</LyraText>
+        }
+        @if (OffersAgentWizard)
+        {
+            <LyraLink Href="/servers/add-agent" Class="server-system-update-wizard-link">@L["ServerSystemUpdateOpenAgentWizard"]</LyraLink>
         }
         <ServerTaskFollower @ref="_follower" ServerId="@Server.Id" NamePrefix="@ServerTaskNames.SystemUpdateOnDemand" />
-    </OmniStack>
-</OmniCard>
+    </LyraStack>
+</LyraCard>

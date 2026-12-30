@@ -48,7 +48,7 @@ public partial class PackageFeedsAdmin : Aetheus.Front.Components.Shared.Realtim
     private async Task OpenCreateAsync()
     {
         var result = await Dialog.OpenAsync<PackageFeedEditDialog>(L["Create"],
-            [], new OmniDialogOptions { Width = "620px", CloseDialogOnOverlayClick = true, AutoFocusFirstElement = false });
+            [], new LyraDialogOptions { Width = "620px", CloseDialogOnOverlayClick = true, AutoFocusFirstElement = false });
         // The dialog answers no row: the list is read again behind the rows, quietly (R-10, no bar).
         if (result is true) await ReadBehindRowsAsync();
     }
@@ -57,7 +57,7 @@ public partial class PackageFeedsAdmin : Aetheus.Front.Components.Shared.Realtim
     {
         await Dialog.OpenAsync<PackageFeedPackagesDialog>(feed.Name,
             new Dictionary<string, object?> { ["FeedId"] = feed.Id },
-            new OmniDialogOptions { Width = "760px", CloseDialogOnOverlayClick = true, AutoFocusFirstElement = false });
+            new LyraDialogOptions { Width = "760px", CloseDialogOnOverlayClick = true, AutoFocusFirstElement = false });
         await ReadBehindRowsAsync(); // package count may have changed: read again behind the rows, quietly
     }
 
@@ -65,7 +65,7 @@ public partial class PackageFeedsAdmin : Aetheus.Front.Components.Shared.Realtim
     {
         var confirmed = await Dialog.Confirm(
             string.Format(L["DeletePackageFeedConfirm"], feed.Name), L["Delete"].Value,
-            new OmniConfirmOptions { Destructive = true, OkButtonText = L["Delete"].Value, CancelButtonText = L["GoBack"].Value });
+            new LyraConfirmOptions { Destructive = true, OkButtonText = L["Delete"].Value, CancelButtonText = L["GoBack"].Value });
         if (confirmed != true) return;
 
         await Veil.RunAsync(() => Ui.RunAsync(

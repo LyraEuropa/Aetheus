@@ -64,7 +64,7 @@ public sealed class ProjectDataRetentionSectionTests : BunitContext
     }
 
     [Fact]
-    public void TheSavedSendInterval_IsStatedInItsFieldLabel_WithThePackageThatAppliesIt()
+    public void TheSavedSendInterval_IsStatedUnderItsField_AndTheLabelStaysOnOneLine()
     {
         Services.AddSingleton<Microsoft.Extensions.Localization.IStringLocalizer<Aetheus.Front.Resources.AppStrings>>(
             Aetheus.Front.Tests.TestDoubles.ResxLocalizer.French());
@@ -72,13 +72,37 @@ public sealed class ProjectDataRetentionSectionTests : BunitContext
 
         var cut = RenderSection();
 
-        cut.WaitForAssertion(() => Assert.Contains("Envoi de la télémétrie (minutes) - actuel : Envoi toutes les 5 min (profil Standard) : un point toutes les 5 minutes",
-            cut.Find("label[for=project-data-retention-export]").TextContent));
+        // The label once held this sentence too: on two lines, it pushed its field 34 px below its neighbours.
+        cut.WaitForAssertion(() => Assert.Equal("Actuel : Envoi toutes les 5 min (profil Standard) : un point toutes les 5 minutes",
+            cut.Find("#project-data-retention-export-field #project-data-retention-export-current").TextContent.Trim()));
+        Assert.Equal("Envoi de la télémétrie (minutes)", cut.Find("label[for=project-data-retention-export]").TextContent.Trim());
         Assert.Empty(cut.FindAll("#project-data-retention-export-field-description"));
         var help = cut.Find("#project-data-retention-export-field-help-content").TextContent;
         Assert.Contains("relit ce réglage toutes les 15 minutes", help);
         // R-27: the compatibility sentence about older Aetheus.Telemetry versions is gone.
         Assert.DoesNotContain("version antérieure", help);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AValueOutOfRange_IsRefusedWithTheNameShownOnScreen(bool french)
+    {
+        var strings = french ? TestDoubles.ResxLocalizer.French() : TestDoubles.ResxLocalizer.English();
+        Services.AddSingleton<Microsoft.Extensions.Localization.IStringLocalizer<Aetheus.Front.Resources.AppStrings>>(strings);
+        _handler.SetJsonResponse("api/projects/7/data-retention", Retention(DataRetentionProfile.Standard));
+        var cut = RenderSection();
+        cut.WaitForAssertion(() => Assert.NotNull(cut.Find("#project-data-retention-export")));
+
+        foreach (var field in new[] { "export", "telemetry", "aggregates", "analysis", "logs", "budget" })
+        {
+            cut.Find($"#project-data-retention-{field}").Change("99999999");
+
+            var label = cut.Find($"label[for=project-data-retention-{field}]").TextContent.Trim();
+            cut.WaitForAssertion(() => Assert.Contains(cut.FindAll(".validation-message"), message => message.TextContent.Contains(label, StringComparison.Ordinal)));
+        }
+
+        Assert.All(cut.FindAll(".validation-message"), message => Assert.DoesNotMatch("Retention|IntervalMinutes|Megabytes", message.TextContent));
     }
 
     [Fact]

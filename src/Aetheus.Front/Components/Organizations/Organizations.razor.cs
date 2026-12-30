@@ -10,7 +10,7 @@ public partial class Organizations : IAsyncDisposable
     [Inject] private AuthStateProvider Auth { get; set; } = default!;
     [Inject] private NavigationManager Nav { get; set; } = default!;
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private BreadcrumbService Breadcrumb { get; set; } = default!;
     [Inject] private HubConnectionFactory HubFactory { get; set; } = default!;
     [Inject] private NotifyHelper Notify { get; set; } = default!;
@@ -104,7 +104,7 @@ public partial class Organizations : IAsyncDisposable
         // Creation stays a lightweight dialog; on success go straight to the new org's detail page.
         var result = await Dialog.OpenAsync<OrganizationDialog>(L["NewOrganization"],
             new Dictionary<string, object?>(),
-            new OmniDialogOptions { Width = "560px", CloseDialogOnOverlayClick = false, AutoFocusFirstElement = false });
+            new LyraDialogOptions { Width = "560px", CloseDialogOnOverlayClick = false, AutoFocusFirstElement = false });
         if (result is OrganizationDto created)
             Nav.NavigateTo($"/admin/organizations/{created.Id}");
     }
@@ -117,7 +117,7 @@ public partial class Organizations : IAsyncDisposable
         var confirmed = await Dialog.Confirm(
             string.Format(L["ConfirmDeleteOrganization"], org.Name),
             L["Delete"],
-            new OmniConfirmOptions { Destructive = true, OkButtonText = L["Delete"], CancelButtonText = L["GoBack"] });
+            new LyraConfirmOptions { Destructive = true, OkButtonText = L["Delete"], CancelButtonText = L["GoBack"] });
         if (confirmed != true) return;
         await Veil.RunAsync(async () =>
         {

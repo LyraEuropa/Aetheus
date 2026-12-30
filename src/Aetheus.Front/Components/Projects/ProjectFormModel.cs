@@ -4,7 +4,7 @@ namespace Aetheus.Front.Components.Projects;
 
 internal sealed class ProjectFormModel
 {
-    public static List<OmniOption<ProjectStatus>> BuildStatusOptions(IStringLocalizer<AppStrings> localizer) =>
+    public static List<LyraOption<ProjectStatus>> BuildStatusOptions(IStringLocalizer<AppStrings> localizer) =>
     [
         new(ProjectStatus.Active, localizer["Active"].Value),
         new(ProjectStatus.Archived, localizer["Archived"].Value)
@@ -44,8 +44,10 @@ internal sealed class ProjectFormModel
         ReleaseNumberingPattern = project.ReleaseNumberingPattern ?? string.Empty
     };
 
-    public CreateProjectRequest ToCreateRequest() => new()
+    /// <param name="organizationId">The organization the project goes to, null when the user has none to name.</param>
+    public CreateProjectRequest ToCreateRequest(int? organizationId) => new()
     {
+        OrganizationId = organizationId,
         Name = Name,
         Description = Description,
         RepositoryUrl = Nullify(RepositoryUrl),

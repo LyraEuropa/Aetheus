@@ -221,19 +221,19 @@ public class PipelineRunTests : BunitContext
         var logs = cut.Markup.IndexOf("Logs", overview, StringComparison.Ordinal);
         var gate = cut.Markup.IndexOf("AnalysisGateTab", logs, StringComparison.Ordinal);
         Assert.True(overview >= 0 && overview < logs && logs < gate);
-        Assert.DoesNotContain("AnalysisFindingsReport", cut.Find(".omni-tabs__viewport").TextContent);
+        Assert.DoesNotContain("AnalysisFindingsReport", cut.Find(".lyra-tabs__viewport").TextContent);
         var gateTile = cut.Find(".run-overview-tiles > .analysis-run-gate-tile");
         Assert.Contains("AnalysisGateOverview", gateTile.TextContent);
         // R-28: the findings are a row of the fact tile, its term then its count.
-        var findings = Assert.Single(gateTile.QuerySelectorAll(".omni-fact-tile__row"), row => row.TextContent.Contains("AnalysisGateFindings", StringComparison.Ordinal));
-        Assert.Equal("1", findings.QuerySelector(".omni-fact-tile__value")!.TextContent.Trim());
-        // The tile is itself the link to the Gate tab (OmniFactTile.Href), a direct child of the tile grid.
+        var findings = Assert.Single(gateTile.QuerySelectorAll(".lyra-fact-tile__row"), row => row.TextContent.Contains("AnalysisGateFindings", StringComparison.Ordinal));
+        Assert.Equal("1", findings.QuerySelector(".lyra-fact-tile__value")!.TextContent.Trim());
+        // The tile is itself the link to the Gate tab (LyraFactTile.Href), a direct child of the tile grid.
         Assert.Contains("tab=gate", gateTile.GetAttribute("href"), StringComparison.Ordinal);
         Follow(cut, gateTile);
         // The gate heading and findings establish that the requested tab opened.
         cut.WaitForState(() => cut.Markup.Contains("analysis-run-gate-page", StringComparison.Ordinal));
         // R-14: the tab starts at the page gap, its card carries no margin of its own.
-        Assert.DoesNotContain("omni-u-mt-", cut.Find(".analysis-run-gate-page").ClassName, StringComparison.Ordinal);
+        Assert.DoesNotContain("lyra-u-mt-", cut.Find(".analysis-run-gate-page").ClassName, StringComparison.Ordinal);
         Assert.Contains("/analysis/findings/17", cut.Markup);
         // Title and location on one line each, path:line, the message on hover.
         Assert.EndsWith("Untrusted input reaches a command sink.", cut.Find(".analysis-finding-grid-title").GetAttribute("title"), StringComparison.Ordinal);
@@ -262,7 +262,7 @@ public class PipelineRunTests : BunitContext
 
         cut.WaitForState(() => cut.Markup.Contains("running-quality", StringComparison.Ordinal));
         Assert.Empty(cut.FindAll(".analysis-run-gate-tile"));
-        Assert.DoesNotContain("AnalysisGateTab", cut.Find(".omni-tabs__viewport").TextContent);
+        Assert.DoesNotContain("AnalysisGateTab", cut.Find(".lyra-tabs__viewport").TextContent);
         Assert.DoesNotContain(_handler.Requests, request => request.Url.Contains("api/analysis/runs/703/result", StringComparison.Ordinal));
     }
 
@@ -315,17 +315,17 @@ public class PipelineRunTests : BunitContext
 
         Assert.DoesNotContain("run-params-grid", cut.Markup, StringComparison.Ordinal);
         // R-61: the tile has the short title and shows three numbers (parameters, libraries, vaults), no names.
-        var tileRows = cut.Find(".run-parameters-tile").QuerySelectorAll(".omni-fact-tile__row");
+        var tileRows = cut.Find(".run-parameters-tile").QuerySelectorAll(".lyra-fact-tile__row");
         Assert.Equal(3, tileRows.Length);
-        Assert.Contains("RunParametersTile", cut.Find(".run-parameters-tile .omni-fact-tile__title").TextContent, StringComparison.Ordinal);
-        Assert.Equal(["2", "0", "0"], tileRows.Select(row => row.QuerySelector(".omni-fact-tile__value")!.TextContent.Trim()).ToArray());
+        Assert.Contains("RunParametersTile", cut.Find(".run-parameters-tile .lyra-fact-tile__title").TextContent, StringComparison.Ordinal);
+        Assert.Equal(["2", "0", "0"], tileRows.Select(row => row.QuerySelector(".lyra-fact-tile__value")!.TextContent.Trim()).ToArray());
 
-        // The tile opens a dialog, so it is a button (OmniFactTile.OnClick), a direct child of the tile grid.
+        // The tile opens a dialog, so it is a button (LyraFactTile.OnClick), a direct child of the tile grid.
         var tile = cut.Find(".run-overview-tiles > .run-parameters-tile");
         Assert.Equal("button", tile.TagName.ToLowerInvariant());
-        Assert.Contains("omni-fact-tile--action", tile.ClassName, StringComparison.Ordinal);
+        Assert.Contains("lyra-fact-tile--action", tile.ClassName, StringComparison.Ordinal);
 
-        var dialog = Services.GetRequiredService<OmniDialogService>();
+        var dialog = Services.GetRequiredService<LyraDialogService>();
         var opened = false;
         dialog.OnOpen += (_, _, _, _) => opened = true;
         await cut.InvokeAsync(() => tile.Click());
@@ -392,7 +392,7 @@ public class PipelineRunTests : BunitContext
         cut.WaitForState(() => cut.FindAll(".run-deployed-tile").Count == 1 && cut.FindAll("a[href='/releases/9']").Count == 1);
 
         var release = cut.Find("a[href='/releases/9']");
-        var rows = release.QuerySelectorAll(".omni-fact-tile__row");
+        var rows = release.QuerySelectorAll(".lyra-fact-tile__row");
         var row = Assert.Single(rows);
         Assert.DoesNotContain("1.6.0-rc.1+build.42", release.TextContent, StringComparison.Ordinal);
         Assert.Contains(full, row.GetAttribute("title"), StringComparison.Ordinal);
@@ -453,8 +453,8 @@ public class PipelineRunTests : BunitContext
         {
             var tile = cut.Find(".analysis-run-gate-tile");
             Assert.Contains("AnalysisGateStatusWarning", tile.TextContent);
-            var findings = Assert.Single(tile.QuerySelectorAll(".omni-fact-tile__row"), row => row.TextContent.Contains("AnalysisGateFindings", StringComparison.Ordinal));
-            Assert.Equal("4", findings.QuerySelector(".omni-fact-tile__value")!.TextContent.Trim());
+            var findings = Assert.Single(tile.QuerySelectorAll(".lyra-fact-tile__row"), row => row.TextContent.Contains("AnalysisGateFindings", StringComparison.Ordinal));
+            Assert.Equal("4", findings.QuerySelector(".lyra-fact-tile__value")!.TextContent.Trim());
         });
     }
 
@@ -503,12 +503,12 @@ public class PipelineRunTests : BunitContext
         });
 
         var cut = Render<PipelineRun>(parameters => parameters.Add(component => component.RunId, 714));
-        cut.WaitForState(() => cut.FindAll(".omni-tile-grid.run-overview-tiles").Count == 1);
+        cut.WaitForState(() => cut.FindAll(".lyra-tile-grid.run-overview-tiles").Count == 1);
 
-        // Every tile is an OE fact tile (R-28) sitting directly in the grid: no wrapper element around a tile.
+        // Every tile is an LE fact tile (R-28) sitting directly in the grid: no wrapper element around a tile.
         var tiles = cut.FindAll(".run-overview-tiles > *").ToList();
         Assert.NotEmpty(tiles);
-        Assert.All(tiles, tile => Assert.Contains("omni-fact-tile", tile.ClassName, StringComparison.Ordinal));
+        Assert.All(tiles, tile => Assert.Contains("lyra-fact-tile", tile.ClassName, StringComparison.Ordinal));
         Assert.Empty(cut.FindAll(".run-tile-link"));
         Assert.Empty(cut.FindAll(".run-overview-tiles [role='button']"));
 
@@ -664,7 +664,7 @@ public class PipelineRunTests : BunitContext
         // The header title is the run identity: it has to follow the parameter change, not just the
         // body. "child-ci" appears in the run card before the header re-renders, so wait on the title.
         cut.WaitForAssertion(
-            () => Assert.Contains("#4 PipelineRun", cut.Find(".omni-page-header__title").TextContent, StringComparison.Ordinal));
+            () => Assert.Contains("#4 PipelineRun", cut.Find(".lyra-page-header__title").TextContent, StringComparison.Ordinal));
         Assert.Contains("child-ci", cut.Markup);
         Assert.DoesNotContain("parent-release", cut.Markup);
     }
@@ -894,21 +894,21 @@ public class PipelineRunTests : BunitContext
     }
 
     [Theory]
-    [InlineData(PipelineStatus.Success, OmniTone.Success)]
-    [InlineData(PipelineStatus.Failed, OmniTone.Danger)]
-    [InlineData(PipelineStatus.Running, OmniTone.Accent)]
-    public void GetRunBadge_ReturnsExpectedStyle(PipelineStatus status, OmniTone expected)
+    [InlineData(PipelineStatus.Success, LyraTone.Success)]
+    [InlineData(PipelineStatus.Failed, LyraTone.Danger)]
+    [InlineData(PipelineStatus.Running, LyraTone.Accent)]
+    public void GetRunBadge_ReturnsExpectedStyle(PipelineStatus status, LyraTone expected)
     {
         var result = PipelineRunFormatting.GetRunBadge(status);
         Assert.Equal(expected, result);
     }
 
     [Theory]
-    [InlineData(TaskExecutionStatus.Success, OmniTone.Success)]
-    [InlineData(TaskExecutionStatus.Failed, OmniTone.Danger)]
-    [InlineData(TaskExecutionStatus.Running, OmniTone.Accent)]
-    [InlineData(TaskExecutionStatus.Pending, OmniTone.Neutral)]
-    public void GetStepBadge_ReturnsExpectedStyle(TaskExecutionStatus status, OmniTone expected)
+    [InlineData(TaskExecutionStatus.Success, LyraTone.Success)]
+    [InlineData(TaskExecutionStatus.Failed, LyraTone.Danger)]
+    [InlineData(TaskExecutionStatus.Running, LyraTone.Accent)]
+    [InlineData(TaskExecutionStatus.Pending, LyraTone.Neutral)]
+    public void GetStepBadge_ReturnsExpectedStyle(TaskExecutionStatus status, LyraTone expected)
     {
         var result = PipelineRunFormatting.GetStepBadge(status);
         Assert.Equal(expected, result);

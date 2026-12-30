@@ -12,6 +12,7 @@ public partial class Logs : IAsyncDisposable
     [Inject] private AuthStateProvider Auth { get; set; } = default!;
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
     [Inject] private BreadcrumbService Breadcrumb { get; set; } = default!;
+    [Inject] private NotifyHelper Toast { get; set; } = default!;
 
     private HubConnection? _hubConnection;
     // The start of _hubConnection, shared by every StartWatching call that arrives while it is pending.
@@ -46,7 +47,18 @@ public partial class Logs : IAsyncDisposable
         }
 
         ResetWatchState(nextWatchId);
-        await hub.InvokeAsync("JoinTaskGroup", nextWatchId);
+        try
+        {
+            await hub.InvokeAsync("JoinTaskGroup", nextWatchId);
+        }
+        catch (Microsoft.AspNetCore.SignalR.HubException ex)
+        {
+            // Unknown task, or a log the user may not read (A1206-2): nothing is watched, and the page says so.
+            Logger.LogRealtimeUnavailable(ex, "Logs.StartWatching");
+            if (_currentWatchId == nextWatchId) _currentWatchId = null;
+            Toast.Error("Error", "TaskLogUnavailable");
+            return;
+        }
         var snapshot = await Api.Monitoring.GetTaskLogsAsync(nextWatchId);
         if (_currentWatchId != nextWatchId) return;
 
@@ -95,7 +107,7 @@ public partial class Logs : IAsyncDisposable
                     await created.InvokeAsync("JoinTaskGroup", watchId);
             }));
 
-            _hubStart = created.StartAsync();
+            _hubStart = StartHubAsync(created);
         }
 
         var hub = _hubConnection;
@@ -104,6 +116,14 @@ public partial class Logs : IAsyncDisposable
         // Left while starting: DisposeAsync took the connection; disposing it again is a no-op.
         await hub.DisposeAsync();
         return null;
+    }
+
+    // Left while starting: the start DisposeAsync cancelled belongs to no page any more. A failure on the
+    // open page still fails the click that asked for the live lines.
+    private async Task StartHubAsync(HubConnection hub)
+    {
+        try { await hub.StartAsync(); }
+        catch (Exception ex) when (!Owns(hub) && ExpectedFailures.IsRealtime(ex)) { Logger.LogRealtimeUnavailable(ex, "Logs.StartHubAsync"); }
     }
 
     private bool Owns(HubConnection hub) => !_disposed && ReferenceEquals(_hubConnection, hub);

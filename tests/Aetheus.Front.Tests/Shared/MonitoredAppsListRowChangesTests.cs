@@ -18,7 +18,7 @@ public sealed class MonitoredAppsListRowChangesTests : BunitContext
     {
         _handler = BunitTestHelper.RegisterServices(this);
         BunitTestHelper.UseImmediateDialogs(this);
-        _dialogs = (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+        _dialogs = (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
         _dialogs.ConfirmResult = true;
         _handler.SetJsonResponse(HttpMethod.Get, AppsUrl, Apps(App(1, "toto-qa"), App(2, "toto-prod")));
         _handler.SetJsonResponse("api/appmonitoring/apps/1/samples", new List<AppHealthSampleDto>());
@@ -68,7 +68,7 @@ public sealed class MonitoredAppsListRowChangesTests : BunitContext
         await cut.FindAll("button[title='Delete']")[1].ClickAsync(new());
 
         Assert.Contains("toto-prod", cut.Markup, StringComparison.Ordinal);
-        Assert.Contains(Services.Toasts(), toast => toast.Severity == OmniSeverity.Danger && toast.Detail == "DeleteFailed");
+        Assert.Contains(Services.Toasts(), toast => toast.Severity == LyraSeverity.Danger && toast.Detail == "DeleteFailed");
         Assert.Equal(readsBefore, AppsReads());
     }
 

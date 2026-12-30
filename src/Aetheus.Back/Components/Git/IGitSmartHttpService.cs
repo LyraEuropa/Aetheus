@@ -22,4 +22,7 @@ public interface IGitSmartHttpService
     Task<bool> IsRunActiveAsync(int runId, CancellationToken ct = default);
 }
 
-public sealed record GitSmartHttpResponse(string ContentType, Stream Body, IReadOnlyList<GitRefUpdate> UpdatedRefs);
+/// <param name="NothingPushed">A push that carried no ref command (the request git sends first to test the access of a
+/// large push) or that was refused: nothing to record nor to announce.</param>
+public sealed record GitSmartHttpResponse(
+    string ContentType, Stream Body, IReadOnlyList<GitRefUpdate> UpdatedRefs, bool NothingPushed = false);

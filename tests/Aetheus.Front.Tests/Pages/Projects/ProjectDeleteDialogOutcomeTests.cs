@@ -24,11 +24,11 @@ public sealed class ProjectDeleteDialogOutcomeTests : BunitContext
     public ProjectDeleteDialogOutcomeTests()
     {
         _handler = BunitTestHelper.RegisterServices(this);
-        Services.AddSingleton<OmniDialogService>(sp => new SpyDialogService(
+        Services.AddSingleton<LyraDialogService>(sp => new SpyDialogService(
             sp.GetRequiredService<NavigationManager>(), sp.GetRequiredService<IJSRuntime>()));
     }
 
-    private SpyDialogService Spy() => (SpyDialogService)Services.GetRequiredService<OmniDialogService>();
+    private SpyDialogService Spy() => (SpyDialogService)Services.GetRequiredService<LyraDialogService>();
 
     private string Location => Services.GetRequiredService<Bunit.TestDoubles.BunitNavigationManager>().Uri;
 
@@ -141,7 +141,7 @@ public sealed class ProjectDeleteDialogOutcomeTests : BunitContext
         var delete = _handler.RequestsSnapshot().Single(request => request.Method == "DELETE");
         Assert.Contains("serverTaskIds=41", delete.Url, StringComparison.Ordinal);
         Assert.Contains("serverTaskIds=42", delete.Url, StringComparison.Ordinal);
-        Assert.DoesNotContain(Services.Toasts(), toast => toast.Severity == OmniEurope.Blazor.Components.OmniSeverity.Danger);
+        Assert.DoesNotContain(Services.Toasts(), toast => toast.Severity == LyraEuropa.Blazor.Components.LyraSeverity.Danger);
     }
 
     [Fact]
@@ -161,7 +161,7 @@ public sealed class ProjectDeleteDialogOutcomeTests : BunitContext
         ConfirmAndDelete(cut);
 
         cut.WaitForAssertion(() => Assert.Contains(Services.Toasts(), toast =>
-            toast.Severity == OmniEurope.Blazor.Components.OmniSeverity.Danger
+            toast.Severity == LyraEuropa.Blazor.Components.LyraSeverity.Danger
             && toast.Summary == "ProjectDeletionRequestRefusedTitle" && toast.Detail == "ProjectDeletionAlreadyInProgress"));
         Assert.False(Spy().Closed);
         Assert.DoesNotContain("/projects", Location, StringComparison.Ordinal);
@@ -179,9 +179,9 @@ public sealed class ProjectDeleteDialogOutcomeTests : BunitContext
         ConfirmAndDelete(cut);
 
         cut.WaitForAssertion(() => Assert.Contains(Services.Toasts(), toast =>
-            toast.Severity == OmniEurope.Blazor.Components.OmniSeverity.Danger && toast.Detail == "The database is unavailable."));
+            toast.Severity == LyraEuropa.Blazor.Components.LyraSeverity.Danger && toast.Detail == "The database is unavailable."));
         // Said once: the global error toast stays silent for this request.
-        Assert.Single(Services.Toasts(), toast => toast.Severity == OmniEurope.Blazor.Components.OmniSeverity.Danger);
+        Assert.Single(Services.Toasts(), toast => toast.Severity == LyraEuropa.Blazor.Components.LyraSeverity.Danger);
         Assert.False(Spy().Closed);
     }
 

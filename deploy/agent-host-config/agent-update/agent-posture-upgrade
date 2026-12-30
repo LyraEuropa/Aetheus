@@ -9,8 +9,11 @@ server_url_file="/etc/aetheus-agent-update-url"
 posture_file="/etc/aetheus-agent-posture-version"
 install_dir="/opt/aetheus-agent"
 work_dir="/var/lib/aetheus-agent"
+AGENT_USER="aetheus-agent"
+AGENT_GROUP="aetheus-agent"
 upgrade_dir=""
 rollback_ready=0
+service_enabled=0
 outcome="failed"
 phase="claim"
 target_version="unknown"
@@ -29,39 +32,202 @@ enable_firewall_manage=0
 enable_mail_setup=0
 enable_teamspeak_setup=0
 
-write_result() {
-    result_tmp="$result_file.tmp.$$"
-    printf '%s\t%s\t%s\t%s\t%s\t%s\n' \
-        "$outcome" "$target_version" "$target_sha" "$target_commit" "$phase" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
-        > "$result_tmp"
-    chown root:root "$result_tmp"
-    chmod 644 "$result_tmp"
-    mv -f -- "$result_tmp" "$result_file"
+# The request, its state and the result live in work_dir, and most of install_dir is the agent's: the agent account can
+# change any name there at any moment, so root never opens one itself (see install-agent-linux.sh, "Work in the folders the
+# agent account writes to"). The functions up to the next marker are the same there, word for word (test-enforced).
+# Runs a command with the rights of the agent account, away from the terminal of root. The account may be missing (a first
+# install, a host half removed): nobody can then act in its folders, and the command runs as it is.
+as_agent() {
+    if id "$AGENT_USER" >/dev/null 2>&1; then
+        (cd / && setsid -w runuser -u "$AGENT_USER" -- "$@")
+    else
+        (cd / && "$@")
+    fi
 }
 
+# Writes stdin at $1 with mode $2, as the agent account, through a new file renamed over whatever is there.
+write_as_agent() {
+    # shellcheck disable=SC2016 # expanded by the inner shell
+    as_agent sh -c 'new="$(mktemp "$1.XXXXXX")" && { cat > "$new" && chmod "$2" "$new" && mv -fT -- "$new" "$1" || { rm -f -- "$new"; exit 1; }; }' _ "$1" "$2"
+}
+
+# Takes the folder $1 back for root, so that the agent account can no longer add, replace or remove an entry of it, not
+# even from a process that has it open. Refuses anything but a real folder. The folder holding $1 must already be out of
+# the agent's reach, or sticky; for a folder of the host write "$1/.", which follows a link an administrator made.
+take_dir_back() {
+    if [ -L "$1" ] || [ ! -d "$1" ]; then return 1; fi
+    chown -h root "$1" || return 1
+    if [ -L "$1" ] || [ ! -d "$1" ]; then return 1; fi
+    chmod go-w "$1"
+}
+
+# Prints the start of the file $1, a name the agent account writes, read with its rights: $2 blocks of 64 KiB, or all of it
+# without $2. The file is opened without waiting: a pipe left under that name reads as empty or fails, root never hangs.
+read_as_agent() {
+    as_agent dd if="$1" bs=64K ${2:+count="$2"} iflag=nonblock,fullblock status=none
+}
+
+# Copies the installed agent from $1 into $2, an empty folder only root can enter: folders and regular files with their
+# modes, without what the agent writes for itself. Links are left out. A copy that succeeds is whole.
+# When $1 is root's and no account can rename or replace its entries, root takes those that are root's alone itself, with
+# their owner: the installer, its templates, a file an administrator put there. The agent account can change the rest while
+# it is read, so its own rights read it, and the copy is the agent's.
+# The process that reads for root belongs to the agent account, which can alter what it sends. Root therefore names each
+# entry it asks for and accepts those names alone, once each, as folders and regular files: a name root took itself, one it
+# left out, any other, a path that leaves the folder or a link makes the whole copy fail. Nothing read that way is ever
+# root's: whoever runs or trusts a file of the copy as root must first check that root owns it (paths_others_can_change).
+copy_installed_agent() {
+    _cia_from="$1"
+    _cia_to="$2"
+    _cia_work="$(mktemp -d "$_cia_to/.copying.XXXXXX")" || return 1
+    mkdir "$_cia_work/asked" "$_cia_work/read" || return 1
+    _cia_rooted=0
+    if [ -z "$(find "$_cia_from" -maxdepth 0 \( ! -user "$(id -u)" -o -perm -o+w -o -perm -g+w ! -perm -1000 \) -print)" ]; then
+        _cia_rooted=1
+    fi
+    set --
+    for _cia_entry in "$_cia_from"/* "$_cia_from"/.[!.]* "$_cia_from"/..?*; do
+        if [ -L "$_cia_entry" ] || { [ ! -d "$_cia_entry" ] && [ ! -f "$_cia_entry" ]; }; then continue; fi
+        _cia_name="${_cia_entry##*/}"
+        case "$_cia_name" in
+            appsettings.json|data|plugins|teamspeak|.aetheus-upgrade-staging) continue ;;
+        esac
+        if [ "$_cia_rooted" -eq 1 ] && _cia_others="$(find "$_cia_entry" \( ! -user "$(id -u)" -o -perm -g+w -o -perm -o+w \
+            -o ! -type d ! -type f -o -type f ! -links 1 \) -print)" && [ -z "$_cia_others" ]; then
+            cp -a -- "$_cia_entry" "$_cia_to/$_cia_name" || return 1
+            continue
+        fi
+        # A server URL the agent account can write is never kept.
+        [ "$_cia_name" != .aetheus-server-url ] || continue
+        : > "$_cia_work/asked/$_cia_name" || return 1
+        set -- "$@" "./$_cia_name"
+    done
+    if [ "$#" -gt 0 ]; then
+        # Both commands run even when the first one failed: together they name everything that cannot be read.
+        _cia_listed=1
+        # shellcheck disable=SC2016 # expanded by the inner shell
+        as_agent sh -c 'cd "$1" && shift && exec find "$@" \( -type d -o -type f \) -print0' _ "$_cia_from" "$@" > "$_cia_work/list" \
+            || _cia_listed=0
+        # A pipeline only reports its last command: the reader says on its own that it read everything.
+        { as_agent tar -C "$_cia_from" --no-recursion --hard-dereference --null -cf - -T - < "$_cia_work/list" \
+            && : > "$_cia_work/all-read"; } \
+            | LC_ALL=C tar -C "$_cia_work/read" --no-same-owner --same-permissions -xvf - > "$_cia_work/received" || return 1
+        if [ "$_cia_listed" -eq 0 ] || [ ! -e "$_cia_work/all-read" ]; then
+            printf '%s\n' "$AGENT_USER cannot read everything in $_cia_from (see above): the copy would not be whole." >&2
+            return 1
+        fi
+        accept_what_was_read || return 1
+        chmod -R u+rwX,go-w,ug-s,-t "$_cia_work/read" || return 1
+        if id "$AGENT_USER" >/dev/null 2>&1; then
+            chown -hR "$AGENT_USER:$AGENT_GROUP" "$_cia_work/read" || return 1
+        fi
+        for _cia_entry in "$@"; do
+            mv -T -- "$_cia_work/read/${_cia_entry#./}" "$_cia_to/${_cia_entry#./}" || return 1
+        done
+    fi
+    rm -rf -- "$_cia_work"
+}
+
+# Whether what copy_installed_agent received is what it asked for. tar prints one line per entry, a line break in a name
+# escaped: each starts with "./", names something, never climbs and comes once.
+accept_what_was_read() {
+    _awr_refused="$(sed 's|/$||' "$_cia_work/received" | LC_ALL=C sort | uniq -d | head -n 1)"
+    [ -n "$_awr_refused" ] || _awr_refused="$(grep -vE '^\./[^/]' "$_cia_work/received" | head -n 1)"
+    [ -n "$_awr_refused" ] || _awr_refused="$(grep -E '/\.\.(/|$)' "$_cia_work/received" | head -n 1)"
+    # The whole path of the first one, after "./": never empty, even when the name starts with a line break.
+    [ -n "$_awr_refused" ] || _awr_refused="$(find "$_cia_work/read" -mindepth 1 \( ! -type d ! -type f -o -type f ! -links 1 \) \
+        -printf './%P' -quit)"
+    if [ -z "$_awr_refused" ]; then
+        for _awr_entry in "$_cia_work/read"/* "$_cia_work/read"/.[!.]* "$_cia_work/read"/..?*; do
+            [ -e "$_awr_entry" ] || continue
+            if [ ! -e "$_cia_work/asked/${_awr_entry##*/}" ] || [ -e "$_cia_to/${_awr_entry##*/}" ]; then _awr_refused="${_awr_entry##*/}"; fi
+        done
+        for _awr_entry in "$_cia_work/asked"/* "$_cia_work/asked"/.[!.]* "$_cia_work/asked"/..?*; do
+            [ -e "$_awr_entry" ] || continue
+            [ -e "$_cia_work/read/${_awr_entry##*/}" ] || _awr_refused="${_awr_entry##*/} (missing)"
+        done
+    fi
+    [ -n "$_awr_refused" ] || return 0
+    # The agent account chose that name: no control character reaches the terminal or the journal.
+    _awr_refused="$(printf '%s' "$_awr_refused" | LC_ALL=C tr -d '\000-\037\177')"
+    printf '%s\n' "What the process of $AGENT_USER returned from $_cia_from is not what root asked for: $_awr_refused. Copy refused." >&2
+    return 1
+}
+# --- End of the functions shared with the installer ---
+
+write_result() {
+    printf '%s\t%s\t%s\t%s\t%s\t%s\n' \
+        "$outcome" "$target_version" "$target_sha" "$target_commit" "$phase" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+        | write_as_agent "$result_file" 644
+}
+
+# Leaves the service enabled or disabled as the update found it, whatever the installer of the new version did: an agent that
+# started at boot still does, and one an administrator disabled stays disabled.
+restore_service_enablement() {
+    if [ "$service_enabled" -eq 1 ]; then
+        systemctl enable aetheus-agent || printf '%s\n' "The agent could not be enabled again: it will not start at the next boot." >&2
+    elif systemctl is-enabled --quiet aetheus-agent; then
+        systemctl disable aetheus-agent || printf '%s\n' "The agent could not be disabled again: it will start at the next boot." >&2
+    fi
+}
+
+# Puts back what copy_installed_agent saved. Called in a condition, where set -e does nothing: each step that could lose a
+# file is checked. Everything is first copied next to the installed files, and only then does each entry replace the one of
+# the same name, so nothing is removed before what replaces it is there. What was not saved (a file created since, a link,
+# what the agent writes for itself) is left alone; only the entries this update added are removed. Fails when the previous
+# files could not be put back: the caller then keeps the saved copy.
 restore_previous_agent() {
     [ "$rollback_ready" -eq 1 ] || return 0
-    find "$install_dir" -mindepth 1 -maxdepth 1 ! -name appsettings.json \
-        -exec rm -rf -- {} +
-    cp -a "$rollback"/. "$install_dir"/
-    # Same ownership as the installer's own_install_dir: the installer and its templates keep the owner
-    # cp -a restored (root's on a hardened host), the folder stays root's, group-writable and sticky.
-    find "$install_dir" -mindepth 1 -maxdepth 1 ! -name install-agent-linux.sh ! -name agent-host-config \
-        -exec chown -R aetheus-agent:aetheus-agent {} +
+    # First, whatever happens to the files.
+    restore_service_enablement
+    take_dir_back "$install_dir/." || return 1
+    files_back=1
+    # Room for the copy: the archive and its content are no longer needed.
+    rm -rf -- "$upgrade_dir/agent.tar.gz" "$upgrade_dir/payload"
+    rm -rf -- "$install_dir/.aetheus-agent-previous"
+    if mkdir "$install_dir/.aetheus-agent-previous" \
+        && cp -a "$rollback"/. "$install_dir"/.aetheus-agent-previous/; then
+        for entry in "$upgrade_dir/added"/* "$upgrade_dir/added"/.[!.]* "$upgrade_dir/added"/..?*; do
+            [ -e "$entry" ] || continue
+            rm -rf -- "${install_dir:?}/${entry##*/}"
+        done
+        for entry in "$install_dir/.aetheus-agent-previous"/* "$install_dir/.aetheus-agent-previous"/.[!.]* \
+            "$install_dir/.aetheus-agent-previous"/..?*; do
+            [ -e "$entry" ] || continue
+            rm -rf -- "${install_dir:?}/${entry##*/}" && mv -T -- "$entry" "$install_dir/${entry##*/}" || files_back=0
+        done
+    else
+        files_back=0
+    fi
+    rm -rf -- "$install_dir/.aetheus-agent-previous"
+    # The saved copy holds the owners: root's for what was root's alone (the installer and its templates on a hardened
+    # host), the agent's for the rest. The folder stays root's, group-writable and sticky, and is given back last.
     chown root:aetheus-agent "$install_dir"
     chmod 1775 "$install_dir"
     # The restored agent expects the posture version it was installed with: leaving the version the failed
     # install wrote would make an older agent refuse every later UI update.
-    if [ -f "$upgrade_dir/posture.previous" ]; then
-        cp -f -- "$upgrade_dir/posture.previous" "$posture_file"
-        chown root:root "$posture_file"
-        chmod 644 "$posture_file"
-    elif [ -f "$upgrade_dir/posture.absent" ]; then
-        rm -f -- "$posture_file"
+    if [ "$files_back" -eq 1 ]; then
+        if [ -f "$upgrade_dir/posture.previous" ]; then
+            cp -f -- "$upgrade_dir/posture.previous" "$posture_file"
+            chown root:root "$posture_file"
+            chmod 644 "$posture_file"
+        elif [ -f "$upgrade_dir/posture.absent" ]; then
+            rm -f -- "$posture_file"
+        fi
     fi
     rm -f -- "$work_dir/.agent-update-pending"
     systemctl daemon-reload
-    systemctl start aetheus-agent
+    systemctl start aetheus-agent || printf '%s\n' "The previous agent did not start (see its journal)." >&2
+    [ "$files_back" -eq 1 ]
+}
+
+# Keeps the saved copy a rollback could not put back. The /var/tmp of this unit is private: systemd empties it at the end.
+keep_saved_files() {
+    if kept_dir="$(mktemp -d /var/lib/aetheus-agent-previous.XXXXXX)" && cp -a "$rollback"/. "$kept_dir"/; then
+        printf '%s\n' "The previous agent was not put back: its files are kept in $kept_dir." >&2
+    else
+        printf '%s\n' "The previous agent was not put back, and its files could not be kept in /var/lib either (disk full?)." >&2
+    fi
 }
 
 cleanup() {
@@ -72,9 +238,11 @@ finish() {
     exit_code="$?"
     trap - EXIT HUP INT TERM
     if [ "$outcome" != success ]; then
-        restore_previous_agent || true
+        if ! restore_previous_agent; then
+            keep_saved_files
+        fi
         if [ -f "$running_file" ]; then
-            mv -f -- "$running_file" "$failed_request_file"
+            as_agent mv -fT -- "$running_file" "$failed_request_file" || true
         fi
         write_result || true
     fi
@@ -130,10 +298,12 @@ release_version_valid() {
 [ -f "$request_file" ] || exit 0
 trap finish EXIT HUP INT TERM
 [ ! -e "$running_file" ] || exit 9
-mv -- "$request_file" "$running_file"
+as_agent mv -T -- "$request_file" "$running_file"
 
 tab="$(printf '\t')"
-IFS="$tab" read -r target_version archive_name archive_size target_sha target_commit enable_capabilities extra < "$running_file"
+IFS="$tab" read -r target_version archive_name archive_size target_sha target_commit enable_capabilities extra <<REQUEST
+$(read_as_agent "$running_file" 1 | head -n 1)
+REQUEST
 release_version_valid "$target_version" || { phase="invalid-version"; exit 10; }
 [ "$archive_name" = "aetheus-agent-linux-x64-v$target_version.tar.gz" ] || { phase="invalid-archive-name"; exit 11; }
 case "$archive_size" in ''|*[!0-9]*) phase="invalid-archive-size"; exit 12 ;; esac
@@ -202,22 +372,33 @@ curl -fSL --proto "$download_protocol" --proto-redir =https --retry 5 --retry-al
 [ "$(stat -c %s "$archive")" = "$archive_size" ] || { phase="size-mismatch"; exit 17; }
 [ "$(sha256sum "$archive" | cut -d ' ' -f1)" = "$(printf '%s' "$target_sha" | tr 'A-F' 'a-f')" ] \
     || { phase="sha256-mismatch"; exit 18; }
-if tar -tzf "$archive" | grep -Eq '(^/|(^|/)\.\.(/|$))'; then
+phase="extract"
+tar -tzf "$archive" > "$upgrade_dir/listing"
+if grep -Eq '(^/|(^|/)\.\.(/|$))' "$upgrade_dir/listing"; then
     phase="unsafe-archive"; exit 19
 fi
-phase="extract"
 tar -xzf "$archive" -C "$payload"
 test -f "$payload/install-agent-linux.sh"
 test -f "$payload/Aetheus.Agent.Linux.dll" || test -f "$payload/Aetheus.Agent.Linux"
 
-# Preserve a last-known-good binary tree independently from the agent-owned staging area.
-find "$install_dir" -mindepth 1 -maxdepth 1 ! -name appsettings.json \
-    -exec cp -a {} "$rollback/" \;
+# Preserve a last-known-good binary tree independently from the agent-owned staging area. A copy that is not whole stops
+# the update here, before anything is touched: the rollback puts back this copy only.
+phase="backup"
+copy_installed_agent "$install_dir" "$rollback"
+# The names this update brings and the host did not have: what a rollback removes.
+mkdir "$upgrade_dir/added"
+for entry in "$payload"/* "$payload"/.[!.]* "$payload"/..?*; do
+    [ -e "$entry" ] || continue
+    name="${entry##*/}"
+    case "$name" in appsettings.json|data|plugins|teamspeak) continue ;; esac
+    [ -e "$install_dir/$name" ] || [ -L "$install_dir/$name" ] || : > "$upgrade_dir/added/$name"
+done
 if [ -f "$posture_file" ]; then
     cp -p -- "$posture_file" "$upgrade_dir/posture.previous"
 else
     : > "$upgrade_dir/posture.absent"
 fi
+if systemctl is-enabled --quiet aetheus-agent; then service_enabled=1; fi
 rollback_ready=1
 
 phase="install"
@@ -238,6 +419,7 @@ set -- --upgrade --yes
 sh "$payload/install-agent-linux.sh" "$@"
 phase="service-health"
 systemctl is-active --quiet aetheus-agent
+restore_service_enablement
 outcome="success"
 phase="complete"
 write_result

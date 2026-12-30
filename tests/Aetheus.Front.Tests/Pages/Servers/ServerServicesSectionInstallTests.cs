@@ -2,9 +2,9 @@
 using Aetheus.Front.Components.Servers.ServerDetailSections;
 using Aetheus.Front.Tests.TestDoubles;
 using Bunit;
+using LyraEuropa.Blazor.Components;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
-using OmniEurope.Blazor.Components;
 
 namespace Aetheus.Front.Tests.Pages.Servers;
 
@@ -20,8 +20,8 @@ public sealed class ServerServicesSectionInstallTests : BunitContext
         BunitTestHelper.UseImmediateDialogs(this);
     }
 
-    private ImmediateDialogService Dialog => (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
-    private OmniOverlayService Toasts => Services.GetRequiredService<OmniOverlayService>();
+    private ImmediateDialogService Dialog => (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
+    private LyraOverlayService Toasts => Services.GetRequiredService<LyraOverlayService>();
 
     private IRenderedComponent<ServerServicesSection> RenderSection(ServerStatus status, Action? changed = null) =>
         Render<ServerServicesSection>(p => p
@@ -46,7 +46,7 @@ public sealed class ServerServicesSectionInstallTests : BunitContext
         cut.InvokeAsync(() => pick(cut.FindComponents<ManageableServiceGrid>().Select(grid => grid.Instance).First(grid => pick(grid).HasDelegate))
             .InvokeAsync(service));
 
-    private OmniSeverity LastToast => Assert.Single(Toasts.Toasts()).Severity;
+    private LyraSeverity LastToast => Assert.Single(Toasts.Toasts()).Severity;
 
     [Fact]
     public async Task AConfirmedInstall_QueuesTheTask()
@@ -58,7 +58,7 @@ public sealed class ServerServicesSectionInstallTests : BunitContext
         await InvokeAsync(cut, grid => grid.OnInstall, "redis");
 
         Assert.Contains(_handler.RequestDetails, r => r.Url.Contains("services/install", StringComparison.Ordinal) && r.Body!.Contains("redis", StringComparison.Ordinal));
-        Assert.Equal(OmniSeverity.Success, LastToast);
+        Assert.Equal(LyraSeverity.Success, LastToast);
     }
 
     [Fact]
@@ -70,13 +70,13 @@ public sealed class ServerServicesSectionInstallTests : BunitContext
 
         await InvokeAsync(cut, grid => grid.OnInstall, "redis");
 
-        Assert.Equal(OmniSeverity.Danger, LastToast);
+        Assert.Equal(LyraSeverity.Danger, LastToast);
     }
 
     [Theory]
-    [InlineData(true, OmniSeverity.Success, 1)]
-    [InlineData(false, OmniSeverity.Danger, 0)]
-    public async Task TeamSpeak_InstallsThroughItsModule(bool accepted, OmniSeverity severity, int changes)
+    [InlineData(true, LyraSeverity.Success, 1)]
+    [InlineData(false, LyraSeverity.Danger, 0)]
+    public async Task TeamSpeak_InstallsThroughItsModule(bool accepted, LyraSeverity severity, int changes)
     {
         Dialog.ConfirmResult = true;
         _handler.SetResponse("api/servers/21/teamspeak/setup",
@@ -111,13 +111,13 @@ public sealed class ServerServicesSectionInstallTests : BunitContext
         await InvokeAsync(cut, grid => grid.OnInstall, "redis");
 
         Assert.Null(Dialog.LastConfirmMessage);
-        Assert.Equal(OmniSeverity.Danger, LastToast);
+        Assert.Equal(LyraSeverity.Danger, LastToast);
     }
 
     [Theory]
-    [InlineData(true, OmniSeverity.Success)]
-    [InlineData(false, OmniSeverity.Danger)]
-    public async Task AConfirmedUninstall_ReportsWhetherItWasQueued(bool accepted, OmniSeverity severity)
+    [InlineData(true, LyraSeverity.Success)]
+    [InlineData(false, LyraSeverity.Danger)]
+    public async Task AConfirmedUninstall_ReportsWhetherItWasQueued(bool accepted, LyraSeverity severity)
     {
         Dialog.ConfirmResult = true;
         if (accepted) _handler.SetJsonResponse("api/servers/21/services/uninstall", new ServiceTaskResponse { TaskId = 78 });

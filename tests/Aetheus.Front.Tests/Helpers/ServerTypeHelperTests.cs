@@ -20,10 +20,10 @@ public class ServerTypeHelperTests
     }
 
     [Theory]
-    [InlineData(ServerType.Normal, OmniTone.Accent)]
-    [InlineData(ServerType.Build, OmniTone.Warning)]
-    [InlineData(ServerType.Docker, OmniTone.Neutral)]
-    public void GetBadgeStyle_ReturnsExpectedStyle(ServerType type, OmniTone expected)
+    [InlineData(ServerType.Normal, LyraTone.Accent)]
+    [InlineData(ServerType.Build, LyraTone.Warning)]
+    [InlineData(ServerType.Docker, LyraTone.Neutral)]
+    public void GetBadgeStyle_ReturnsExpectedStyle(ServerType type, LyraTone expected)
     {
         Assert.Equal(expected, ServerTypeHelper.GetBadgeStyle(type));
     }
@@ -31,6 +31,6 @@ public class ServerTypeHelperTests
     [Fact]
     public void GetBadgeStyle_UnknownType_ReturnsLight()
     {
-        Assert.Equal(OmniTone.Neutral, ServerTypeHelper.GetBadgeStyle((ServerType)999));
+        Assert.Equal(LyraTone.Neutral, ServerTypeHelper.GetBadgeStyle((ServerType)999));
     }
 }

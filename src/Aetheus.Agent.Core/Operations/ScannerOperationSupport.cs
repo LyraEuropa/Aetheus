@@ -145,7 +145,6 @@ internal sealed class ScannerExecutionResources
 {
     public RestrictedScannerEgress? Egress { get; set; }
     public ScannerSourceProjectionLease? SourceProjection { get; set; }
-    public IAsyncDisposable? ResourceReservation { get; set; }
 }
 
 internal sealed record ProcessCreation(ProcessStartInfo? Process, ExecutorResult? Failure);

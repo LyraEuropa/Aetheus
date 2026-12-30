@@ -35,6 +35,24 @@ public sealed class SupervisionProjectsTests : BunitContext
     private void Summary(params MonitoredAppStatusDto[] applications) =>
         _handler.SetJsonResponse("api/appmonitoring/summary", new AppMonitoringSummaryDto { Applications = [.. applications] });
 
+    [Theory]
+    [InlineData(true, "ProjectStorageKept")]
+    [InlineData(false, "ProjectStorageUnavailable")]
+    public void D22_DuringARewrite_TheGridSaysWhatTheStorageFiguresAre(bool kept, string message)
+    {
+        _handler.SetJsonResponse("api/appmonitoring/summary", new AppMonitoringSummaryDto());
+        _handler.SetJsonResponse("api/data-storage/projects", new ProjectStorageReportDto
+        {
+            RewriteRunning = true,
+            ComputedAt = kept ? DateTime.UtcNow.AddMinutes(-3) : null,
+            Projects = kept ? [Usage(1, "Atlas", 10, 5)] : []
+        });
+
+        var cut = Render<Supervision>();
+
+        cut.WaitForAssertion(() => Assert.Equal(message, cut.Find("[data-testid=supervision-storage-kept]").TextContent.Trim()));
+    }
+
     [Fact]
     public void R167_OneGrid_ListsEveryProject_ItsApplicationsGroupedUnderIt_AndItsStorageOnce()
     {
@@ -93,16 +111,6 @@ public sealed class SupervisionProjectsTests : BunitContext
     }
 
     [Fact]
-    public void R167_TheReclaimLink_StaysAboveTheGrid_ForAnAdministratorOnly()
-    {
-        var admin = Render<SupervisionProjectsGrid>(parameters => parameters.Add(grid => grid.ShowReclaimLink, true));
-        Assert.Equal("#reclaim-space", admin.Find("[data-testid=reclaim-space-link]").GetAttribute("href"));
-
-        var other = Render<SupervisionProjectsGrid>();
-        Assert.Empty(other.FindAll("[data-testid=reclaim-space-link]"));
-    }
-
-    [Fact]
     public void R167_AFailedStorageRead_KeepsTheApplications_AndSaysTheStorageIsMissing()
     {
         _handler.SetResponse(HttpMethod.Get, "api/data-storage/projects", HttpStatusCode.InternalServerError);
@@ -125,7 +133,7 @@ public sealed class SupervisionProjectsTests : BunitContext
             .Add(grid => grid.Applications, Read())
             .Add(grid => grid.Storage, storage));
 
-        cut.Find("td[data-omni-control='expand'] button[aria-expanded]").Click();
+        cut.Find("td[data-lyra-control='expand'] button[aria-expanded]").Click();
         cut.WaitForAssertion(() => Assert.Single(cut.FindAll("[data-testid=supervision-project-tables]")));
 
         cut.Render(parameters => parameters.Add(grid => grid.Applications, Read()));
@@ -134,10 +142,10 @@ public sealed class SupervisionProjectsTests : BunitContext
     }
 
     [Theory]
-    [InlineData(5, OmniTone.Neutral)]
-    [InlineData(80, OmniTone.Warning)]
-    [InlineData(100, OmniTone.Danger)]
-    public void TheShare_TurnsOrangeAt80PercentAndRedAtTheBudget(int percent, OmniTone expected)
+    [InlineData(5, LyraTone.Neutral)]
+    [InlineData(80, LyraTone.Warning)]
+    [InlineData(100, LyraTone.Danger)]
+    public void TheShare_TurnsOrangeAt80PercentAndRedAtTheBudget(int percent, LyraTone expected)
     {
         Assert.Equal(expected, SupervisionProjectsGrid.ShareTone(percent));
     }

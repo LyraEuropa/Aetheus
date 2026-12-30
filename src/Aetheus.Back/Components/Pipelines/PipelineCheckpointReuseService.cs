@@ -16,7 +16,9 @@ namespace Aetheus.Back.Components.Pipelines;
 /// </summary>
 public interface IPipelineCheckpointReuseService
 {
-    /// <summary>Adopts a verified checkpoint into <paramref name="stepRun"/>.</summary>
+    /// <summary>Adopts a verified checkpoint into <paramref name="stepRun"/>. <paramref name="variables"/> are the ones the
+    /// step hands the child: a checkpoint that ran without the payload of a skipped Windows CI is replayed when that CI did
+    /// run this time.</summary>
     /// <returns><c>true</c> when the checkpoint was reused and the step is already complete; <c>false</c>
     /// when the caller must launch the child run normally.</returns>
     Task<bool> TryReuseCheckpointAsync(
@@ -25,6 +27,7 @@ public interface IPipelineCheckpointReuseService
         string targetName,
         PipelineRunPreparation preparation,
         IReadOnlyDictionary<string, string> expectedParameters,
+        IReadOnlyDictionary<string, string> variables,
         PipelineStepRun stepRun,
         DateTime now,
         CancellationToken ct);
@@ -58,6 +61,9 @@ public sealed class PipelineCheckpointReuseService(
         new("aetheus-security", DeliveryTemplateNames.Security, "APPLICATION_SECURITY_PIPELINE", "AETHEUS_CHECKPOINT_SECURITY_RUN_ID")
     ];
 
+    /// <summary>What application-candidate@10 hands its security when its Windows CI was skipped for lack of agent.</summary>
+    private const string WindowsCiSkippedVariable = "APPLICATION_WINDOWS_CI_SKIPPED";
+
     private sealed record CheckpointRole(
         string LegacyPipelineName, string TemplateName, string PipelineVariable, string CheckpointVariable);
 
@@ -72,6 +78,7 @@ public sealed class PipelineCheckpointReuseService(
         string targetName,
         PipelineRunPreparation preparation,
         IReadOnlyDictionary<string, string> expectedParameters,
+        IReadOnlyDictionary<string, string> variables,
         PipelineStepRun stepRun,
         DateTime now,
         CancellationToken ct)
@@ -87,6 +94,7 @@ public sealed class PipelineCheckpointReuseService(
         var checkpoint = await GetSuccessfulCheckpointAsync(
             sourceParentRunId, currentParent, target, targetName, ct).ConfigureAwait(false);
         if (checkpoint is null) return false;
+        if (LacksWindowsCi(checkpoint, variables)) return false;
         if (!await CheckpointDefinitionMatchesAsync(
                 checkpoint, preparation, expectedParameters, ct).ConfigureAwait(false))
             return false;
@@ -113,6 +121,7 @@ public sealed class PipelineCheckpointReuseService(
         if (source is null) return null;
         var items = new List<PipelineCheckpointResumeItemDto>();
         var sourceVariables = DeserializeResolvedVariables(source.ResolvedVariablesJson);
+        var windowsCiWillRun = await WindowsCiWillRunAsync(source, ct).ConfigureAwait(false);
         foreach (var role in ResumableRoles)
         {
             var pipelineName = sourceVariables.TryGetValue(role.PipelineVariable, out var named)
@@ -132,29 +141,56 @@ public sealed class PipelineCheckpointReuseService(
             }
             var child = await repo.GetRunDetailAsync(runId, ct).ConfigureAwait(false);
             var artifacts = await artifactRepo.GetByRunAsync(runId, ct).ConfigureAwait(false);
-            var tasks = child?.StepRuns.Select(step => step.Task).OfType<ServerTask>().ToList() ?? [];
-            var hasCapturedContracts = tasks.Count > 0
-                && tasks.All(task =>
-                    !string.IsNullOrWhiteSpace(task.AssignedAgentVersion)
-                    && (task.Operation != OperationKind.PipelineRunScanner
-                        || !string.IsNullOrWhiteSpace(task.AssignedScannerManifestSha256)));
-            var candidate = child?.Status == PipelineStatus.Success
+            var candidate = child is { Status: PipelineStatus.Success, ResultRefused: false }
                 && artifacts.Count > 0
                 && artifacts.All(artifact => artifact.Sha256 is { Length: 64 } hash && hash.All(Uri.IsHexDigit))
-                && hasCapturedContracts;
+                && HasCapturedContracts(child);
+            var lacksWindowsCi = candidate && windowsCiWillRun && RanWithoutWindowsCi(child!);
             items.Add(new PipelineCheckpointResumeItemDto
             {
                 PipelineName = pipelineName,
                 RunId = runId,
                 RunNumber = child?.BuildNumber,
-                ReuseCandidate = candidate,
-                Reason = candidate
-                    ? "Candidate for reuse; all contracts and bytes will be revalidated atomically at launch."
-                    : "Incomplete or non-success checkpoint; the pipeline will be replayed."
+                ReuseCandidate = candidate && !lacksWindowsCi,
+                Reason = (candidate, lacksWindowsCi) switch
+                {
+                    (true, true) => "The checkpoint ran without the skipped Windows CI and a Windows agent is online now; the pipeline will be replayed.",
+                    (true, false) => "Candidate for reuse; all contracts and bytes will be revalidated atomically at launch.",
+                    _ => "Incomplete or non-success checkpoint; the pipeline will be replayed."
+                }
             });
         }
         return new PipelineCheckpointResumePreviewDto { SourceRunId = sourceRunId, Items = items };
     }
+
+    /// <summary>For the preview, whether every agent task of the child recorded the agent (and scanner manifest) it ran on;
+    /// a child without any agent task has nothing to compare.</summary>
+    private static bool HasCapturedContracts(PipelineRun child)
+    {
+        var tasks = child.StepRuns.Select(step => step.Task).OfType<ServerTask>().ToList();
+        return tasks.Count > 0
+            && tasks.All(task =>
+                !string.IsNullOrWhiteSpace(task.AssignedAgentVersion)
+                && (task.Operation != OperationKind.PipelineRunScanner
+                    || !string.IsNullOrWhiteSpace(task.AssignedScannerManifestSha256)));
+    }
+
+    /// <summary>User decision 2026-12-21: whether the checkpoint was told that the Windows CI had been skipped (a security
+    /// run then does not check the desktop .NET runtime) while the child to launch now is not.</summary>
+    private static bool LacksWindowsCi(PipelineRun checkpoint, IReadOnlyDictionary<string, string> variables) =>
+        RanWithoutWindowsCi(checkpoint) && !IsTrue(variables.GetValueOrDefault(WindowsCiSkippedVariable));
+
+    private static bool RanWithoutWindowsCi(PipelineRun checkpoint) =>
+        IsTrue(DeserializeResolvedVariables(checkpoint.ResolvedVariablesJson).GetValueOrDefault(WindowsCiSkippedVariable));
+
+    /// <summary>For the preview, whether the resumed run is to launch its Windows CI, so that <see cref="LacksWindowsCi"/>
+    /// will refuse a checkpoint that ran without it: an agent the skip would look for is online now, and the variables the
+    /// resume replays do not say again that it is skipped.</summary>
+    private async Task<bool> WindowsCiWillRunAsync(PipelineRun source, CancellationToken ct) =>
+        !IsTrue(DeserializeResolvedVariables(source.AdditionalVariablesJson).GetValueOrDefault(WindowsCiSkippedVariable))
+        && await PipelineTriggerAgentWait.HasOnlineAgentAsync(repo, source, OsType.Windows, ct).ConfigureAwait(false);
+
+    private static bool IsTrue(string? value) => string.Equals(value?.Trim(), "true", StringComparison.OrdinalIgnoreCase);
 
     private static bool TryGetResumeSourceRunId(PipelineRun currentParent, out int sourceParentRunId)
     {
@@ -192,7 +228,7 @@ public sealed class PipelineCheckpointReuseService(
         if (childId is not { } checkpointRunId) return null;
         var checkpoint = await repo.GetRunDetailAsync(checkpointRunId, ct).ConfigureAwait(false);
         return checkpoint is not null
-            && checkpoint.Status == PipelineStatus.Success
+            && checkpoint is { Status: PipelineStatus.Success, ResultRefused: false }
             && checkpoint.PipelineId == target.Id
             && string.Equals(checkpoint.CommitHash, currentParent.CommitHash, StringComparison.OrdinalIgnoreCase)
             ? checkpoint

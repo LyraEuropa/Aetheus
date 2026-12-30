@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: EUPL-1.2
+using LyraEuropa.Diagnostics;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
-using OmniEurope.Diagnostics;
 
 namespace Aetheus.Telemetry.Tests;
 
@@ -110,7 +110,7 @@ public sealed class AetheusTelemetryBuilderExtensionsTests : IDisposable
         services.AddSingleton<IConfiguration>(Configuration());
         Func<string, bool> apiOnly = route => route.StartsWith("/api/", StringComparison.Ordinal);
 
-        services.AddOmniPerformanceCollector(options => options.RouteFilter = apiOnly);
+        services.AddLyraPerformanceCollector(options => options.RouteFilter = apiOnly);
         services.AddAetheusTelemetry(ValidConfiguration());
 
         using var provider = services.BuildServiceProvider();
@@ -121,16 +121,33 @@ public sealed class AetheusTelemetryBuilderExtensionsTests : IDisposable
     }
 
     [Fact]
-    public void TheOmniPerformanceWindowSetting_WinsOverThe24HourDefault()
+    public void TheLyraPerformanceWindowSetting_WinsOverThe24HourDefault()
     {
         Environment.SetEnvironmentVariable("AETHEUS_TELEMETRY_ENABLED", "true");
         var services = new ServiceCollection();
-        services.AddSingleton<IConfiguration>(Configuration(("OmniPerformance:Window", "02:00:00")));
+        services.AddSingleton<IConfiguration>(Configuration(("LyraPerformance:Window", "02:00:00")));
 
         services.AddAetheusTelemetry(ValidConfiguration());
 
         using var provider = services.BuildServiceProvider();
         Assert.Equal(TimeSpan.FromHours(2), provider.GetRequiredService<IOptions<PerformanceOptions>>().Value.Window);
+    }
+
+    [Theory]
+    [InlineData(null, 2)]
+    [InlineData("03:00:00", 3)]
+    public void TheFormerPerformanceSection_IsStillRead_AndTheNewOneWins(string? current, int hours)
+    {
+        Environment.SetEnvironmentVariable("AETHEUS_TELEMETRY_ENABLED", "true");
+        var services = new ServiceCollection();
+        services.AddSingleton<IConfiguration>(current is null
+            ? Configuration(("OmniPerformance:Window", "02:00:00"))
+            : Configuration(("OmniPerformance:Window", "02:00:00"), ("LyraPerformance:Window", current)));
+
+        services.AddAetheusTelemetry(ValidConfiguration());
+
+        using var provider = services.BuildServiceProvider();
+        Assert.Equal(TimeSpan.FromHours(hours), provider.GetRequiredService<IOptions<PerformanceOptions>>().Value.Window);
     }
 
     [Fact]

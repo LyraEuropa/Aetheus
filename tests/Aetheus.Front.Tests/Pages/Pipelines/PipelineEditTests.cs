@@ -4,13 +4,13 @@ using Aetheus.Front.Layout;
 using Aetheus.Front.Tests.Services;
 using Aetheus.Front.Tests.TestDoubles;
 using Bunit;
+using LyraEuropa.Blazor.Components;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
-using OmniEurope.Blazor.Components;
 
 namespace Aetheus.Front.Tests.Pages;
 
@@ -33,7 +33,7 @@ public class PipelineEditTests : BunitContext
 
     private readonly BunitTestHelper.TestHandler _handler;
 
-    private const string RunButton = ".omni-page-header__pinned button.omni-button";
+    private const string RunButton = ".lyra-page-header__pinned button.lyra-button";
 
     private void OpenTab(string tab, int id = 5) =>
         Services.GetRequiredService<NavigationManager>().NavigateTo($"/pipelines/{id}?tab={tab}");
@@ -56,7 +56,7 @@ public class PipelineEditTests : BunitContext
         cut.FindMenuItem(label) ?? throw new InvalidOperationException($"No menu entry {label}.");
 
     private static bool ShowsBadge(IRenderedComponent<PipelineEdit> cut, string text) =>
-        cut.FindAll(".omni-badge").Any(badge => badge.TextContent.Trim() == text);
+        cut.FindAll(".lyra-badge").Any(badge => badge.TextContent.Trim() == text);
 
     private static bool IsBusy(AngleSharp.Dom.IElement button) =>
         button.ClassList.Contains("btn-busy") || button.GetAttribute("aria-busy") == "true";
@@ -79,6 +79,10 @@ public class PipelineEditTests : BunitContext
         public override HubConnection Create(string hubPath, IRetryPolicy? retryPolicy = null) =>
             hubs[hubPath] = new SilentHubConnection(refuseJoin: false);
     }
+
+    /// <summary>The template picker of a new pipeline: the form also has the project the pipeline belongs to.</summary>
+    private static LyraDropDown<int?> TemplatePicker(IRenderedComponent<PipelineEdit> cut) =>
+        cut.FindComponents<LyraDropDown<int?>>().Single(drop => drop.Instance.Placeholder == "SelectTemplate").Instance;
 
     private void SetupNewPipelineMocks()
     {
@@ -137,16 +141,16 @@ public class PipelineEditTests : BunitContext
         SetupNewPipelineMocks(); // the edit tab the menu entry opens loads the editor's name lists
         SetupEditPipelineMocks();
         var cut = Render<PipelineEdit>(p => p.Add(x => x.Id, 5));
-        var trigger = cut.WaitForElement(".omni-page-header__menu .omni-overflow-menu__trigger");
+        var trigger = cut.WaitForElement(".lyra-page-header__menu .lyra-overflow-menu__trigger");
 
-        var headerButtons = cut.FindAll(".omni-page-header__pinned > .omni-button");
+        var headerButtons = cut.FindAll(".lyra-page-header__pinned > .lyra-button");
         Assert.DoesNotContain(headerButtons, button => button.TextContent.Contains("Edit", StringComparison.Ordinal));
         Assert.Single(headerButtons);
-        Assert.Empty(cut.FindAll(".omni-page-header .omni-split-button"));
+        Assert.Empty(cut.FindAll(".lyra-page-header .lyra-split-button"));
         Assert.Empty(cut.FindComponents<MonacoEditor>());
 
         trigger.Click();
-        var items = cut.FindAll(".omni-overflow-menu__popup .omni-menu__item");
+        var items = cut.FindAll(".lyra-overflow-menu__popup .lyra-menu__item");
         Assert.Contains("Edit", items[0].TextContent, StringComparison.Ordinal);
         // The variant of Run that the split button carried is an entry of the menu.
         Assert.Contains(items, item => item.TextContent.Contains("RunWithOptions", StringComparison.Ordinal));
@@ -154,7 +158,7 @@ public class PipelineEditTests : BunitContext
         items[0].Click();
         // The Edit tab is now the one shown: its editor is on the page.
         Assert.NotEmpty(cut.FindComponents<MonacoEditor>());
-        Assert.Empty(cut.FindAll(".omni-overflow-menu__popup"));
+        Assert.Empty(cut.FindAll(".lyra-overflow-menu__popup"));
     }
 
     [Fact]
@@ -165,7 +169,7 @@ public class PipelineEditTests : BunitContext
         var cut = Render<PipelineEdit>(p => p.Add(x => x.Id, 5));
         cut.WaitForState(() => cut.FindAll(".pipeline-runs-summary-card").Count == 4);
 
-        Assert.All(cut.FindAll(".pipeline-runs-summary-card .omni-card__body"), body =>
+        Assert.All(cut.FindAll(".pipeline-runs-summary-card .lyra-card__body"), body =>
         {
             var children = body.Children;
             Assert.Equal(2, children.Length);
@@ -191,16 +195,16 @@ public class PipelineEditTests : BunitContext
             TotalCount = 2
         });
         var cut = Render<PipelineEdit>(p => p.Add(x => x.Id, 5));
-        // The tile is itself the link (OmniCard.Href), a direct child of the OE tile grid: no wrapper.
+        // The tile is itself the link (LyraCard.Href), a direct child of the LE tile grid: no wrapper.
         cut.WaitForState(() => cut.FindAll("a.pipeline-runs-summary-card").Count == 2);
 
         var links = cut.FindAll("a.pipeline-runs-summary-card").Select(link => link.GetAttribute("href")).ToList();
         Assert.Equal(["/pipelines/runs/31?tab=gate", "/pipelines/runs/21"], links);
-        Assert.All(cut.FindAll("a.pipeline-runs-summary-card"), link => Assert.Contains("omni-card--action", link.ClassName, StringComparison.Ordinal));
-        Assert.Equal(4, cut.FindAll(".omni-tile-grid.pipeline-runs-summary > .pipeline-runs-summary-card").Count);
+        Assert.All(cut.FindAll("a.pipeline-runs-summary-card"), link => Assert.Contains("lyra-card--action", link.ClassName, StringComparison.Ordinal));
+        Assert.Equal(4, cut.FindAll(".lyra-tile-grid.pipeline-runs-summary > .pipeline-runs-summary-card").Count);
         Assert.Equal(4, cut.FindAll(".pipeline-runs-summary-card").Count);
         // Page rule 3.page-scroll-with-grid at 375: the four tiles sit in one scrolling row, not two rows above the grid.
-        Assert.Single(cut.FindAll(".omni-tile-grid.pipeline-runs-summary.tiles-scroll-row"));
+        Assert.Single(cut.FindAll(".lyra-tile-grid.pipeline-runs-summary.tiles-scroll-row"));
     }
 
     [Fact]
@@ -247,7 +251,7 @@ public class PipelineEditTests : BunitContext
         });
 
         var cut = Render<PipelineEdit>(parameters => parameters.Add(component => component.Id, 5));
-        var overflowTrigger = cut.WaitForElement(".omni-page-header__menu .omni-overflow-menu__trigger");
+        var overflowTrigger = cut.WaitForElement(".lyra-page-header__menu .lyra-overflow-menu__trigger");
 
         // The secondary header actions now live in the overflow menu, which renders its items only
         // while it is open - so the action must be absent before the trigger is clicked.
@@ -257,7 +261,7 @@ public class PipelineEditTests : BunitContext
         cut.WaitForAssertion(
             () => Assert.Contains(
                 "UpdatePipelineTemplate",
-                cut.Find(".omni-overflow-menu__popup").InnerHtml,
+                cut.Find(".lyra-overflow-menu__popup").InnerHtml,
                 StringComparison.Ordinal));
     }
 
@@ -275,7 +279,7 @@ public class PipelineEditTests : BunitContext
             Freshness = PipelineFleetFreshness.Outdated
         });
         var cut = Render<PipelineEdit>(parameters => parameters.Add(component => component.Id, 5));
-        cut.WaitForElement(".omni-overflow-menu__trigger");
+        cut.WaitForElement(".lyra-overflow-menu__trigger");
         var navigation = Services.GetRequiredService<Bunit.TestDoubles.BunitNavigationManager>();
 
         cut.WaitForAssertion(() => Assert.NotNull(cut.FindMenuItem("UpdatePipelineTemplate")));
@@ -492,7 +496,7 @@ public class PipelineEditTests : BunitContext
             .Add(component => component.SubmitIcon, "check"));
 
         Assert.Contains("ApplyTemplateParameters", cut.Markup, StringComparison.Ordinal);
-        Assert.Contains(cut.FindComponents<OmniIcon>(), icon => icon.Instance.Name == OmniIconName.Check);
+        Assert.Contains(cut.FindComponents<LyraIcon>(), icon => icon.Instance.Name == LyraIconName.Check);
     }
 
     [Fact]
@@ -555,7 +559,7 @@ public class PipelineEditTests : BunitContext
         cut.WaitForElement("#oe-formfield-pages-pipelines-pipelineedit-6");
 
         // The settings tab offers the repository's branches and keeps the pipeline's own branch selected.
-        var branches = cut.FindComponents<OmniDropDown<string>>().Single(drop => drop.Instance.Id == "oe-formfield-pages-pipelines-pipelineedit-6");
+        var branches = cut.FindComponents<LyraDropDown<string>>().Single(drop => drop.Instance.Id == "oe-formfield-pages-pipelines-pipelineedit-6");
         Assert.Equal("release/2026.07", branches.Instance.Value);
         Assert.Equal(["main", "release/2026.07"], branches.Instance.Options.Select(option => option.Value).ToArray());
     }
@@ -582,7 +586,7 @@ public class PipelineEditTests : BunitContext
         var cut = Render<PipelineEdit>(p => p.Add(x => x.Id, 5));
         cut.WaitForElement("#oe-formfield-pages-pipelines-pipelineedit-6");
 
-        var branches = cut.FindComponents<OmniDropDown<string>>().Single(drop => drop.Instance.Id == "oe-formfield-pages-pipelines-pipelineedit-6");
+        var branches = cut.FindComponents<LyraDropDown<string>>().Single(drop => drop.Instance.Id == "oe-formfield-pages-pipelines-pipelineedit-6");
         Assert.Equal("codex/sync-11ad", branches.Instance.Value);
         var stale = Assert.Single(branches.Instance.Options, option => option.Value == "codex/sync-11ad");
         Assert.Contains("SourceBranchNotFoundOption", stale.Text, StringComparison.Ordinal);
@@ -593,8 +597,11 @@ public class PipelineEditTests : BunitContext
     public async Task Submit_NewPipeline_NavigatesToCreated()
     {
         SetupNewPipelineMocks();
+        _handler.SetPaginatedJsonResponse("api/projects", new List<ProjectDto> { new() { Id = 1, Name = "Alpha", Tags = [] } });
         _handler.SetJsonResponse("api/pipelines", new PipelineDto { Id = 10, Name = "new" });
         var nav = Services.GetRequiredService<Bunit.TestDoubles.BunitNavigationManager>();
+        // The new pipeline belongs to the project it is created from (ORG25-2: an owner is required).
+        nav.NavigateTo("pipelines/new?projectId=1");
 
         var cut = Render<PipelineEdit>(p => p.Add(x => x.Id, null));
         // Name is [Required]; type it so the template form validates and OnSubmit actually runs.
@@ -685,7 +692,7 @@ public class PipelineEditTests : BunitContext
         OpenTab("settings");
         var cut = Render<PipelineEdit>(p => p.Add(x => x.Id, 5));
         cut.WaitForElement("#oe-formfield-pages-pipelines-pipelineedit-6");
-        Assert.Equal("release", cut.FindComponents<OmniDropDown<string>>()
+        Assert.Equal("release", cut.FindComponents<LyraDropDown<string>>()
             .Single(drop => drop.Instance.Id == "oe-formfield-pages-pipelines-pipelineedit-6").Instance.Value);
 
         cut.Render(p => p.Add(x => x.Id, 6));
@@ -750,17 +757,17 @@ public class PipelineEditTests : BunitContext
             YamlContent = "name: basic-ci\nstages: []"
         });
         var cut = Render<PipelineEdit>(p => p.Add(x => x.Id, null));
-        var picker = cut.WaitForComponent<OmniDropDown<int?>>();
-        await cut.InvokeAsync(() => picker.Instance.ValueChanged.InvokeAsync(42));
+        cut.WaitForAssertion(() => TemplatePicker(cut));
+        await cut.InvokeAsync(() => TemplatePicker(cut).ValueChanged.InvokeAsync(42));
         cut.WaitForAssertion(() => Assert.Contains("Basic CI", Editor(cut).Value));
-        Assert.Equal(42, picker.Instance.Value);
+        Assert.Equal(42, TemplatePicker(cut).Value);
 
         cut.Render(p => p.Add(x => x.Id, 5));
         cut.WaitForState(() => cut.Markup.Contains("Deploy Prod"));
         cut.Render(p => p.Add(x => x.Id, null));
 
         // Back on a new pipeline: no template is selected and the editor holds the starter definition.
-        cut.WaitForAssertion(() => Assert.Null(cut.FindComponent<OmniDropDown<int?>>().Instance.Value));
+        cut.WaitForAssertion(() => Assert.Null(TemplatePicker(cut).Value));
         Assert.DoesNotContain("Basic CI", Editor(cut).Value);
     }
 
@@ -880,13 +887,13 @@ public class PipelineEditTests : BunitContext
     }
 
     [Theory]
-    [InlineData(PipelineStatus.Success, OmniTone.Success)]
-    [InlineData(PipelineStatus.Failed, OmniTone.Danger)]
-    [InlineData(PipelineStatus.Running, OmniTone.Accent)]
+    [InlineData(PipelineStatus.Success, LyraTone.Success)]
+    [InlineData(PipelineStatus.Failed, LyraTone.Danger)]
+    [InlineData(PipelineStatus.Running, LyraTone.Accent)]
     // Partial runs use amber and cancelled runs use neutral grey.
-    [InlineData(PipelineStatus.Cancelled, OmniTone.Warning)]
-    [InlineData(PipelineStatus.Partial, OmniTone.Warning)]
-    public void GetRunBadge_ReturnsValue(PipelineStatus status, OmniTone expected)
+    [InlineData(PipelineStatus.Cancelled, LyraTone.Warning)]
+    [InlineData(PipelineStatus.Partial, LyraTone.Warning)]
+    public void GetRunBadge_ReturnsValue(PipelineStatus status, LyraTone expected)
     {
         var result = PipelineRunPresentation.Badge(status);
         Assert.Equal(expected, result);
@@ -902,7 +909,7 @@ public class PipelineEditTests : BunitContext
         var cut = Render<PipelineEdit>(p => p.Add(x => x.Id, 5));
         cut.WaitForState(() => cut.Markup.Contains("Deploy Prod"));
 
-        var dialog = Services.GetRequiredService<OmniDialogService>();
+        var dialog = Services.GetRequiredService<LyraDialogService>();
         var saveButton = ButtonLabelled(cut, "SaveSettings");
         var submit = ClickAsync(saveButton);
         await cut.InvokeAsync(() => dialog.Close(new Aetheus.Front.Components.Pipelines.PipelineSaveDecision("main")));
@@ -922,7 +929,7 @@ public class PipelineEditTests : BunitContext
         OpenTab("settings");
         var cut = Render<PipelineEdit>(p => p.Add(x => x.Id, 5));
         cut.WaitForState(() => cut.Markup.Contains("Deploy Prod"));
-        var dialog = Services.GetRequiredService<OmniDialogService>();
+        var dialog = Services.GetRequiredService<LyraDialogService>();
 
         var submit = ClickAsync(ButtonLabelled(cut, "SaveSettings"));
         await cut.InvokeAsync(() => dialog.Close(new PipelineSaveDecision("main", "reviewed-hash")));
@@ -950,7 +957,7 @@ public class PipelineEditTests : BunitContext
         });
 
         var submit = ClickAsync(ButtonLabelled(cut, "SaveSettings"));
-        await cut.InvokeAsync(() => Services.GetRequiredService<OmniDialogService>().Close(new PipelineSaveDecision("main")));
+        await cut.InvokeAsync(() => Services.GetRequiredService<LyraDialogService>().Close(new PipelineSaveDecision("main")));
         await putReceived.Task.WaitAsync(BunitTestHelper.AsyncRenderWait, Xunit.TestContext.Current.CancellationToken);
 
         // No render is forced here: the markup is the page's own last render, the one the user sees.
@@ -992,7 +999,7 @@ public class PipelineEditTests : BunitContext
         Assert.True(PipelineReads() > readsBefore);
         Assert.Empty(cut.FindAll(".pipeline-changed-elsewhere"));
 
-        var branches = cut.FindComponents<OmniDropDown<string>>().Single(drop => drop.Instance.Id == "oe-formfield-pages-pipelines-pipelineedit-6");
+        var branches = cut.FindComponents<LyraDropDown<string>>().Single(drop => drop.Instance.Id == "oe-formfield-pages-pipelines-pipelineedit-6");
         await cut.InvokeAsync(() => branches.Instance.ValueChanged.InvokeAsync("main"));
         await cut.InvokeAsync(() => HubHandlerInvoker.InvokeAsync(hubs["entities"], "EntityChanged", ResourceType.Pipeline, 5, "Updated"));
 
@@ -1021,7 +1028,7 @@ public class PipelineEditTests : BunitContext
         if (!stoppedBeforeTheReviewDialog)
         {
             // Without the guard the save review dialog opens; confirm it so the test ends on the PUT it sends.
-            var dialog = Services.GetRequiredService<OmniDialogService>();
+            var dialog = Services.GetRequiredService<LyraDialogService>();
             await cut.InvokeAsync(() => dialog.Close(new PipelineSaveDecision("main")));
         }
         await save;
@@ -1070,9 +1077,9 @@ public class PipelineEditTests : BunitContext
             && request.Url.Contains("api/pipelines/5/runs", StringComparison.Ordinal)) > runLoadsBefore);
         // The pending notice (Info) is dismissed once the launch answers; the answer is a Success naming the run.
         Assert.Contains(Services.Toasts(),
-            notification => notification.Severity == OmniSeverity.Success);
+            notification => notification.Severity == LyraSeverity.Success);
         Assert.DoesNotContain(Services.Toasts(),
-            notification => notification.Severity == OmniSeverity.Info);
+            notification => notification.Severity == LyraSeverity.Info);
     }
 
     [Fact]
@@ -1122,12 +1129,12 @@ public class PipelineEditTests : BunitContext
         cut.WaitForState(() => cut.Markup.Contains("Deploy Prod"));
 
         var nav = Services.GetRequiredService<Bunit.TestDoubles.BunitNavigationManager>();
-        var dialog = Services.GetRequiredService<OmniDialogService>();
+        var dialog = Services.GetRequiredService<LyraDialogService>();
 
         // Delete awaits a confirmation dialog that never resolves on its own: start it un-awaited,
         // confirm it (Close(true)), then await. The confirmed path deletes the pipeline and routes back.
-        await ClickAsync(cut.WaitForElement(".omni-page-header__menu .omni-overflow-menu__trigger"));
-        var delete = cut.FindAll(".omni-overflow-menu__popup .omni-menu__item")
+        await ClickAsync(cut.WaitForElement(".lyra-page-header__menu .lyra-overflow-menu__trigger"));
+        var delete = cut.FindAll(".lyra-overflow-menu__popup .lyra-menu__item")
             .Single(item => item.TextContent.Trim() == "Delete");
         var task = ClickAsync(delete);
         await cut.InvokeAsync(() => dialog.Close(true));
@@ -1149,15 +1156,15 @@ public class PipelineEditTests : BunitContext
         cut.WaitForState(() => cut.Markup.Contains("Deploy Prod"));
         cut.WaitForAssertion(() => Assert.True(hubs.ContainsKey("entities")));
         var nav = Services.GetRequiredService<Bunit.TestDoubles.BunitNavigationManager>();
-        var dialog = Services.GetRequiredService<OmniDialogService>();
+        var dialog = Services.GetRequiredService<LyraDialogService>();
 
-        await ClickAsync(cut.WaitForElement(".omni-page-header__menu .omni-overflow-menu__trigger"));
-        var task = ClickAsync(cut.FindAll(".omni-overflow-menu__popup .omni-menu__item").Single(item => item.TextContent.Trim() == "Delete"));
+        await ClickAsync(cut.WaitForElement(".lyra-page-header__menu .lyra-overflow-menu__trigger"));
+        var task = ClickAsync(cut.FindAll(".lyra-overflow-menu__popup .lyra-menu__item").Single(item => item.TextContent.Trim() == "Delete"));
         await cut.InvokeAsync(() => dialog.Close(true));
         await task;
 
         Assert.EndsWith("/pipelines", nav.Uri);
-        Assert.Contains(Services.Toasts(), notification => notification.Severity == OmniSeverity.Success);
+        Assert.Contains(Services.Toasts(), notification => notification.Severity == LyraSeverity.Success);
         // The pipeline is gone: the hub's update event for it finds nothing to reload.
         _handler.SetResponse("api/pipelines/5", System.Net.HttpStatusCode.NotFound);
         var readsBefore = _handler.Requests.Count(request => request.Method == "GET" && request.Url.Contains("api/pipelines/5", StringComparison.Ordinal));
@@ -1166,7 +1173,7 @@ public class PipelineEditTests : BunitContext
         Assert.Empty(cut.FindAll("[data-testid='pipeline-not-found']"));
     }
 
-    /// <summary>R-98: while the deletion runs, OE's veil lies over the page, its content still mounted, then the list opens.</summary>
+    /// <summary>R-98: while the deletion runs, LE's veil lies over the page, its content still mounted, then the list opens.</summary>
     [Fact]
     public async Task R98_WhileTheDeletionRuns_ThePageIsVeiled_ThenTheListOpens()
     {
@@ -1176,11 +1183,11 @@ public class PipelineEditTests : BunitContext
         var cut = Render<PipelineEdit>(p => p.Add(x => x.Id, 5));
         cut.WaitForState(() => cut.Markup.Contains("Deploy Prod"));
         var nav = Services.GetRequiredService<Bunit.TestDoubles.BunitNavigationManager>();
-        var dialog = Services.GetRequiredService<OmniDialogService>();
+        var dialog = Services.GetRequiredService<LyraDialogService>();
         Assert.False(Services.GetRequiredService<BusyVeil>().IsBusy);
 
-        await ClickAsync(cut.WaitForElement(".omni-page-header__menu .omni-overflow-menu__trigger"));
-        var task = ClickAsync(cut.FindAll(".omni-overflow-menu__popup .omni-menu__item").Single(item => item.TextContent.Trim() == "Delete"));
+        await ClickAsync(cut.WaitForElement(".lyra-page-header__menu .lyra-overflow-menu__trigger"));
+        var task = ClickAsync(cut.FindAll(".lyra-overflow-menu__popup .lyra-menu__item").Single(item => item.TextContent.Trim() == "Delete"));
         await cut.InvokeAsync(() => dialog.Close(true));
 
         cut.WaitForAssertion(() =>
@@ -1211,15 +1218,15 @@ public class PipelineEditTests : BunitContext
         cut.WaitForAssertion(() => Assert.True(hubs.ContainsKey("entities")));
         var nav = Services.GetRequiredService<Bunit.TestDoubles.BunitNavigationManager>();
         var uriBefore = nav.Uri;
-        var dialog = Services.GetRequiredService<OmniDialogService>();
+        var dialog = Services.GetRequiredService<LyraDialogService>();
 
-        await ClickAsync(cut.WaitForElement(".omni-page-header__menu .omni-overflow-menu__trigger"));
-        var task = ClickAsync(cut.FindAll(".omni-overflow-menu__popup .omni-menu__item").Single(item => item.TextContent.Trim() == "Delete"));
+        await ClickAsync(cut.WaitForElement(".lyra-page-header__menu .lyra-overflow-menu__trigger"));
+        var task = ClickAsync(cut.FindAll(".lyra-overflow-menu__popup .lyra-menu__item").Single(item => item.TextContent.Trim() == "Delete"));
         await cut.InvokeAsync(() => dialog.Close(true));
         await task;
 
         Assert.Equal(uriBefore, nav.Uri);
-        Assert.Contains(Services.Toasts(), notification => notification.Severity == OmniSeverity.Danger);
+        Assert.Contains(Services.Toasts(), notification => notification.Severity == LyraSeverity.Danger);
         Assert.Contains("Deploy Prod", cut.Markup, StringComparison.Ordinal);
         // The connections were restarted: the page keeps following the pipeline.
         Assert.True(hubs["entities"].Starts >= 1);
@@ -1239,7 +1246,7 @@ public class PipelineEditTests : BunitContext
         cut.WaitForElement("[data-testid='pipeline-not-found']");
         Assert.Contains("PipelineNotFound", cut.Markup, StringComparison.Ordinal);
         Assert.Equal("/pipelines", cut.Find("[data-testid='pipeline-not-found-back']").GetAttribute("href"));
-        Assert.Empty(cut.FindAll(".omni-page-header__menu"));
+        Assert.Empty(cut.FindAll(".lyra-page-header__menu"));
     }
 
     /// <summary>A pipeline of another organization (the API answers 403, the route check only knows the
@@ -1259,7 +1266,7 @@ public class PipelineEditTests : BunitContext
         cut.WaitForElement("[data-testid='pipeline-forbidden']");
         Assert.Contains("AccessDenied", cut.Markup, StringComparison.Ordinal);
         Assert.Empty(cut.FindAll("[data-testid='pipeline-not-found']"));
-        Assert.Empty(cut.FindAll(".omni-page-header__menu"));
+        Assert.Empty(cut.FindAll(".lyra-page-header__menu"));
     }
 
     /// <summary>R-34: a pipeline deleted from another session while its page is open ends on the same state.</summary>
@@ -1311,10 +1318,10 @@ public class PipelineEditTests : BunitContext
         _handler.SetJsonResponse("api/variable-libraries", new PaginatedResult<VariableLibraryDto> { Items = [], TotalCount = 0 });
 
         var cut = Render<PipelineEdit>(p => p.Add(x => x.Id, null));
-        var picker = cut.WaitForComponent<OmniDropDown<int?>>();
+        cut.WaitForAssertion(() => TemplatePicker(cut));
 
         // The new-pipeline form loads the available templates for its template-picker dropdown.
-        Assert.Equal(["Basic CI", "Docker Deploy"], picker.Instance.Options.Select(option => option.Text).ToArray());
+        Assert.Equal(["Basic CI", "Docker Deploy"], TemplatePicker(cut).Options.Select(option => option.Text).ToArray());
     }
 
     [Fact]
@@ -1456,7 +1463,7 @@ public class PipelineEditTests : BunitContext
         _handler.SetJsonResponse("api/pipelines/5", Stored(storedDescription));
 
         var save = cut.InvokeAsync(() => cut.FindComponent<MonacoEditor>().Instance.OnSave.InvokeAsync());
-        await cut.InvokeAsync(() => Services.GetRequiredService<OmniDialogService>().Close(new PipelineSaveDecision("main")));
+        await cut.InvokeAsync(() => Services.GetRequiredService<LyraDialogService>().Close(new PipelineSaveDecision("main")));
         await putReceived.Task.WaitAsync(BunitTestHelper.AsyncRenderWait, Xunit.TestContext.Current.CancellationToken);
         await cut.InvokeAsync(() => HubHandlerInvoker.InvokeAsync(hubs["entities"], "EntityChanged", ResourceType.Pipeline, 5, "Updated"));
         saveResponse.SetResult(Stored("edited here"));

@@ -8,7 +8,7 @@ namespace Aetheus.Front.Tests.Pages.Servers;
 
 /// <summary>
 /// Template-branch margin coverage for ServerCronSection.razor and CronJobDialog.razor.
-/// The create/edit form now lives in CronJobDialog (a OmniDialogService dialog rendered in a
+/// The create/edit form now lives in CronJobDialog (a LyraDialogService dialog rendered in a
 /// SEPARATE host) - so the dialog form/validation branches are exercised by rendering
 /// CronJobDialog DIRECTLY (hardened rule #4: in-render-tree, no separate-host hang).
 /// The section's own confirm panel + job rows are exercised against the section markup.
@@ -79,7 +79,7 @@ public class ServerCronSectionTemplateMarginTests : BunitContext
     }
 
     // Dialog Save closes the dialog with a CronJobSaveRequest carrying the form values
-    // (hardened rule #4: capture the close result via OmniDialogService.OnClose, no hang).
+    // (hardened rule #4: capture the close result via LyraDialogService.OnClose, no hang).
     [Fact]
     public void CronJobDialog_RendersPrefilledForm_SaveWired()
     {
@@ -92,7 +92,7 @@ public class ServerCronSectionTemplateMarginTests : BunitContext
         // The extracted dialog renders the edit form prefilled with the job's values.
         Assert.Contains("0 2 * * *", cut.Markup);
         Assert.Contains("/bin/backup", cut.Markup);
-        // Save is present and clickable (closes the dialog via OmniDialogService in the real flow).
+        // Save is present and clickable (closes the dialog via LyraDialogService in the real flow).
         cut.FindAll("button").First(b => b.TextContent.Contains("Save")).Click();
     }
 

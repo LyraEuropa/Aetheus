@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: EUPL-1.2
 using System.ComponentModel.DataAnnotations;
+using System.Globalization;
+using System.Security.Claims;
 using Aetheus.Shared.Components.Organizations;
 namespace Aetheus.Back.Components.Organizations;
 
@@ -32,6 +34,7 @@ public class OrganizationsController(
     /// any authenticated user; empty for one administering none.
     /// </summary>
     [HttpGet("administered")]
+    [NotOrganizationScoped("What the organization is chosen from.")]
     public async Task<ActionResult<List<AdministeredOrganizationDto>>> GetAdministeredOrganizations(CancellationToken ct)
     {
         var keysByOrganization = new Dictionary<int, List<string>>();
@@ -61,6 +64,7 @@ public class OrganizationsController(
     /// class-level [Authorize], must NOT carry an Admin role requirement.
     /// </summary>
     [HttpGet("me")]
+    [NotOrganizationScoped("What the organization is chosen from.")]
     public async Task<ActionResult<List<MyOrganizationDto>>> GetMyOrganizations(CancellationToken ct)
     {
         var username = User.Identity?.Name;
@@ -78,6 +82,8 @@ public class OrganizationsController(
         if (org is null) return NotFound();
         // RBAC audit, finding 7: as when adding a member (S2), only a site Admin reads members' e-mails;
         // a member's address is not disclosed to the Organization Admins of every organization it joins.
+        // The levels the page offers are those the server accepts from this caller.
+        org = org with { ChangeableLevels = await grants.GetChangeableLevelsAsync(User, id, ct) };
         return Ok(User.IsInRole(RoleNames.Admin)
             ? org
             : org with { Members = org.Members.Select(member => member with { Email = null }).ToList() });
@@ -114,7 +120,8 @@ public class OrganizationsController(
     }
 
     /// <summary>Adds a member, which gives the role its level maps to (R-45). A site Admin or one of
-    /// the holders of org.members.manage for the organization (R-10, R-11).</summary>
+    /// the holders of org.members.manage for the organization (R-10, R-11), at a level whose rights it holds itself or
+    /// that gives none beyond belonging.</summary>
     [HttpPost("{id:int}/members")]
     public async Task<ActionResult<OrganizationMemberDto>> AddMember(int id, [FromBody] AddOrganizationMemberRequest request, CancellationToken ct)
     {
@@ -124,9 +131,10 @@ public class OrganizationsController(
         // global user ids, and never reads back the e-mail of the user it found.
         if (!siteAdmin && request.UserId is not null)
             return BadRequest("An Organization Admin adds a member by exact username or e-mail address.");
-        // O-21: the Owner level gives the Organization Admin role; only a caller holding as much gives it.
-        if (request.Role == OrganizationRole.Owner && !await AdministrationScope.HoldsFullAdministrationAsync(authz, User, id, ct))
-            return AdministrationScope.OwnerLevelRefused();
+        // O-21, AET-1: the level gives its role; only a caller holding as much gives it, or a second account would obtain
+        // for it the rights it lacks.
+        if (!(await grants.GetChangeableLevelsAsync(User, id, ct)).Contains(request.Role))
+            return request.Role == OrganizationRole.Owner ? AdministrationScope.OwnerLevelRefused() : AdministrationScope.RoleRightsRefused();
         var member = await service.AddMemberAsync(id, request, ct);
         return Ok(siteAdmin ? member : member with { Email = null });
     }
@@ -150,14 +158,22 @@ public class OrganizationsController(
     }
 
     /// <summary>O-21: what the caller may change on a member of the organization, asked by the service about the member it
-    /// writes (under the owners lock when an Owner is demoted or removed): the Owner level needs full administration, and a
-    /// removal takes no role carrying rights the caller lacks.</summary>
+    /// writes, under the owners lock: a level is given or taken by a caller holding the rights it gives (or when it gives none
+    /// beyond belonging), a removal takes no role carrying rights the caller lacks, and the caller gives itself no level
+    /// carrying more than it holds.</summary>
     private MemberChangeAuthority CallerAuthority(int organizationId)
     {
         var caller = User;
         return new MemberChangeAuthority(
-            token => AdministrationScope.HoldsFullAdministrationAsync(authz, caller, organizationId, token),
+            MayChangeAsync,
+            (userId, level, token) => string.Equals(
+                caller.FindFirstValue(ClaimTypes.NameIdentifier), userId.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal)
+                ? grants.HoldsMembershipLevelAsync(caller, organizationId, level, token)
+                : MayChangeAsync(level, token),
             (userId, token) => grants.HoldsRolesOfAsync(caller, organizationId, userId, token));
+
+        async Task<bool> MayChangeAsync(OrganizationRole level, CancellationToken token) =>
+            (await grants.GetChangeableLevelsAsync(caller, organizationId, token)).Contains(level);
     }
 
     [HttpPut("{id:int}/projects")]

@@ -1,57 +1,67 @@
 @* SPDX-License-Identifier: EUPL-1.2 *@
 @inject GridExportContext ExportContext
 @inherits ServerActionSectionBase
+@implements IDisposable
 @using Microsoft.AspNetCore.Components.Sections
 
 <AgentOfflineNotice Server="@Server" />
 
 @* Recette R-29: the page's main action sits in the page header, on the title line. *@
 <SectionContent SectionName="@PageHeaderActions.SectionName">
-    <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@(() => OpenCreateDialog())" Disabled="@(AgentOffline || !Cron.IsInstalled || ActionBusy)" Label="@L["Create"]" title="@L["Create"]"><Icon><OmniIcon Name="OmniIconName.Add" /></Icon><ChildContent><span>@L["Create"]</span></ChildContent></OmniButton>
+    @if (CanSaveJobs)
+    {
+    <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@(() => OpenCreateDialog())" Disabled="@(AgentOffline || !Cron.IsInstalled || ActionBusy)" Label="@L["Create"]" title="@L["Create"]"><Icon><LyraIcon Name="LyraIconName.Add" /></Icon><ChildContent><span>@L["Create"]</span></ChildContent></LyraButton>
+    }
 </SectionContent>
 
 @* --- Status bar --- *@
-<OmniRow Gap="OmniSpacing.Small" Align="OmniAlignment.Center" Class="omni-u-mb-lg">
-    <OmniBadge Icon="@(BadgeIcon.ForState(Cron.IsInstalled ? OmniTone.Success : OmniTone.Neutral))" Fill="OmniFill.Solid" Tone="@(Cron.IsInstalled ? OmniTone.Success : OmniTone.Neutral)">@(Cron.IsInstalled ? L["Installed"] : L["NotInstalled"])</OmniBadge>
-    <NumberBadge Fill="OmniFill.Solid" Tone="OmniTone.Accent">@string.Format(L["CronJobCount"], Cron.Jobs.Count)</NumberBadge>
-</OmniRow>
+<LyraRow Gap="LyraSpacing.Small" Align="LyraAlignment.Center" Class="lyra-u-mb-lg">
+    <LyraBadge Icon="@(BadgeIcon.ForState(Cron.IsInstalled ? LyraTone.Success : LyraTone.Neutral))" Fill="LyraFill.Solid" Tone="@(Cron.IsInstalled ? LyraTone.Success : LyraTone.Neutral)">@(Cron.IsInstalled ? L["Installed"] : L["NotInstalled"])</LyraBadge>
+    <NumberBadge Fill="LyraFill.Solid" Tone="LyraTone.Accent">@string.Format(L["CronJobCount"], Cron.Jobs.Count)</NumberBadge>
+</LyraRow>
 
 <ServerTaskFollower @ref="_follower" AdoptedTitle="@AdoptedTitle" ServerId="@ServerId" NamePrefix="Cron" />
 
-<OmniTabs>
-        <OmniTabsItem Title="@L["CronJobs"]"><Icon><OmniIcon Name="@MaterialIconMap.Resolve("schedule")" /></Icon><ChildContent>
-            <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Small" Align="OmniAlignment.Center" Class="omni-u-mb-sm">
-                <CountBadge Value="@FilteredJobs.Count" Variant="OmniTone.Accent" />
-                <OmniTextBox aria-label="@L["FilterCronJobs"]" @bind-Value="_jobSearch" Placeholder="@L["FilterCronJobs"]" />
-            </OmniStack>
-            <OmniDataGrid @ref="_grid" ExportTitle="@ExportContext.Title(L["CronJobs"])" ExportFields="@ExportContext.Fields()" Items="@FilteredJobs" TItem="CronJobDto" KeyOf="@(row => row.Id)" NewRowHighlight="@(TimeSpan.FromSeconds(5))"
-                AllowGrouping="true" ShowGroupPanel="true" ScrollMode="OmniDataGridScrollMode.Virtual" VirtualizationOverscanCount="3" FillAvailableHeight="true"
+<LyraTabs>
+        <LyraTabsItem Title="@L["CronJobs"]"><Icon><LyraIcon Name="@MaterialIconMap.Resolve("schedule")" /></Icon><ChildContent>
+            <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.Small" Align="LyraAlignment.Center" Class="lyra-u-mb-sm">
+                <CountBadge Value="@FilteredJobs.Count" Variant="LyraTone.Accent" />
+                <LyraTextBox aria-label="@L["FilterCronJobs"]" @bind-Value="_jobSearch" Placeholder="@L["FilterCronJobs"]" />
+            </LyraStack>
+            <LyraDataGrid @ref="_grid" ExportTitle="@ExportContext.Title(L["CronJobs"])" ExportFields="@ExportContext.Fields()" Items="@FilteredJobs" TItem="CronJobDto" KeyOf="@(row => row.Id)" NewRowHighlight="@(TimeSpan.FromSeconds(5))"
+                AllowGrouping="true" ShowGroupPanel="true" ScrollMode="LyraDataGridScrollMode.Virtual" VirtualizationOverscanCount="3" FillAvailableHeight="true"
                 OnRowClick="@(args => OpenFromRowAsync(args.Item))">
                 <Columns>
-                    <OmniDataGridColumn Frozen="true" TItem="CronJobDto" Property="User" Title="@L["User"]" Width="8.75rem" Filterable="true" FilterType="OmniDataGridColumnFilterType.MultiSelect" />
-                    <OmniDataGridColumn TItem="CronJobDto" Property="Schedule" Title="@L["Schedule"]" Width="10rem" Filterable="true">
+                    <LyraDataGridColumn Frozen="true" TItem="CronJobDto" Property="User" Title="@L["User"]" Width="8.75rem" Filterable="true" FilterType="LyraDataGridColumnFilterType.MultiSelect" />
+                    <LyraDataGridColumn TItem="CronJobDto" Property="Schedule" Title="@L["Schedule"]" Width="10rem" Filterable="true">
                         <Template Context="j">
                             <code>@j.Schedule</code>
                         </Template>
-                    </OmniDataGridColumn>
-                    <OmniDataGridColumn TItem="CronJobDto" Property="Command" Truncate="true" Title="@L["Command"]" Filterable="true">
+                    </LyraDataGridColumn>
+                    <LyraDataGridColumn TItem="CronJobDto" Property="Command" Truncate="true" Title="@L["Command"]" Filterable="true">
                         <Template Context="j">
                             <code>@j.Command</code>
                         </Template>
-                    </OmniDataGridColumn>
-                    <OmniDataGridColumn TItem="CronJobDto" Property="Source" Title="@L["Source"]" Width="11.25rem" Filterable="true" FilterType="OmniDataGridColumnFilterType.MultiSelect" FilterSearchable="true" />
-                    <OmniDataGridColumn TItem="CronJobDto" Title="@L["Actions"]" Width="10rem" Sortable="false" Filterable="false">
+                    </LyraDataGridColumn>
+                    <LyraDataGridColumn TItem="CronJobDto" Property="Source" Title="@L["Source"]" Width="11.25rem" Filterable="true" FilterType="LyraDataGridColumnFilterType.MultiSelect" FilterSearchable="true" />
+                    <LyraDataGridColumn TItem="CronJobDto" Title="@L["Actions"]" Width="10rem" Sortable="false" Filterable="false">
                         <Template Context="j">
                             <span @onclick:stopPropagation="true" @onkeydown:stopPropagation="true">
-                            <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.XSmall">
-                                <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@(() => OpenEditDialog(j))" Label="@L["Edit"]" title="@L["Edit"]" Disabled="@(AgentOffline || j.IsSystem)"><Icon><OmniIcon Name="OmniIconName.Edit" /></Icon></OmniButton>
-                                <OmniButton Variant="OmniButtonVariant.Danger" OnClick="@(() => ShowDestructiveConfirm(L["DeleteCronJob"], string.Format(L["ConfirmDeleteCronJob"], j.Id),
-                                        () => DeleteJobAsync(j), L["Delete"].Value))" Label="@L["Delete"]" title="@L["Delete"]" Disabled="@(AgentOffline || j.IsSystem)"><Icon><OmniIcon Name="OmniIconName.Delete" /></Icon></OmniButton>
-                            </OmniStack>
+                            <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.XSmall">
+                                @if (CanSaveJobs)
+                                {
+                                <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@(() => OpenEditDialog(j))" Label="@L["Edit"]" title="@L["Edit"]" Disabled="@(AgentOffline || j.IsSystem)"><Icon><LyraIcon Name="LyraIconName.Edit" /></Icon></LyraButton>
+                                }
+                                @if (CanDeleteJobs)
+                                {
+                                <LyraButton Variant="LyraButtonVariant.Danger" OnClick="@(() => ShowDestructiveConfirm(L["DeleteCronJob"], string.Format(L["ConfirmDeleteCronJob"], j.Id),
+                                        () => DeleteJobAsync(j), L["Delete"].Value))" Label="@L["Delete"]" title="@L["Delete"]" Disabled="@(AgentOffline || j.IsSystem)"><Icon><LyraIcon Name="LyraIconName.Delete" /></Icon></LyraButton>
+                                }
+                            </LyraStack>
                             </span>
                         </Template>
-                    </OmniDataGridColumn>
+                    </LyraDataGridColumn>
                 </Columns>
-            </OmniDataGrid>
-        </ChildContent></OmniTabsItem>
-</OmniTabs>
+            </LyraDataGrid>
+        </ChildContent></LyraTabsItem>
+</LyraTabs>

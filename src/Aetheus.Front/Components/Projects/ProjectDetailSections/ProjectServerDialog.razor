@@ -1,44 +1,44 @@
 @* SPDX-License-Identifier: EUPL-1.2 *@
 
-<OmniStack Gap="OmniSpacing.Small" Class="omni-u-p-sm">
+<LyraStack Gap="LyraSpacing.Small" Class="lyra-u-p-sm">
     @if (!_editMode)
     {
-        <OmniFormField Label="@L["Type"]" For="oe-formfield-pages-projects-projectdetailsections-projectserverdialog-1">
-            <OmniDropDown Id="oe-formfield-pages-projects-projectdetailsections-projectserverdialog-1" TValue="ProjectServerType" Options="@(_serverTypes.ToOptions(item => (ProjectServerType)item, item => L.Localize(item)))" Value="@Type"
+        <LyraFormField Label="@L["Type"]" For="oe-formfield-pages-projects-projectdetailsections-projectserverdialog-1">
+            <LyraDropDown Id="oe-formfield-pages-projects-projectdetailsections-projectserverdialog-1" TValue="ProjectServerType" Options="@(_serverTypes.ToOptions(item => (ProjectServerType)item, item => L.Localize(item)))" Value="@Type"
                             ValueChanged="@((ProjectServerType type) => OnTypeChanged(type))" ValueExpression="@(() => Type)" />
-        </OmniFormField>
+        </LyraFormField>
 
         @if (Type == ProjectServerType.AgentServer)
         {
-            <OmniFormField Label="@L["AgentServer"]" For="oe-formfield-pages-projects-projectdetailsections-projectserverdialog-2">
-                <OmniDropDown Id="oe-formfield-pages-projects-projectdetailsections-projectserverdialog-2" TValue="int?" Options="@(AgentServers.ToOptions(item => (int?)item.Id, item => item.Name))" Value="@ServerId"
+            <LyraFormField Label="@L["AgentServer"]" For="oe-formfield-pages-projects-projectdetailsections-projectserverdialog-2">
+                <LyraDropDown Id="oe-formfield-pages-projects-projectdetailsections-projectserverdialog-2" TValue="int?" Options="@(AgentServers.ToOptions(item => (int?)item.Id, item => item.Name))" Value="@ServerId"
                                 Placeholder="@L["SelectServer"]"
                                 ValueChanged="@((int? id) => OnAgentServerSelected(id))" ValueExpression="@(() => ServerId)" />
-            </OmniFormField>
+            </LyraFormField>
         }
     }
 
-    <OmniFormField For="oe-pages-projects-projectdetailsections-projectserverdialog-3"><LabelContent>@L["DisplayName"]</LabelContent><ChildContent>
-        <OmniTextBox @bind-Value="DisplayName" maxlength="200" Id="oe-pages-projects-projectdetailsections-projectserverdialog-3" />
-    </ChildContent></OmniFormField>
+    <LyraFormField For="oe-pages-projects-projectdetailsections-projectserverdialog-3"><LabelContent>@L["DisplayName"]</LabelContent><ChildContent>
+        <LyraTextBox @bind-Value="DisplayName" maxlength="200" Id="oe-pages-projects-projectdetailsections-projectserverdialog-3" />
+    </ChildContent></LyraFormField>
 
-    <OmniRow Gap="OmniSpacing.Large">
-        <OmniColumn Span="12" MediumSpan="8">
-            <OmniFormField For="oe-pages-projects-projectdetailsections-projectserverdialog-4" Class="omni-u-w-100"><LabelContent>@L["Host"]</LabelContent><ChildContent>
-                <OmniTextBox @bind-Value="Host" maxlength="500" Id="oe-pages-projects-projectdetailsections-projectserverdialog-4" />
-            </ChildContent></OmniFormField>
-        </OmniColumn>
-        <OmniColumn Span="12" MediumSpan="4">
-            <OmniFormField For="oe-pages-projects-projectdetailsections-projectserverdialog-numeric-1"><LabelContent>@L["Port"]</LabelContent><ChildContent><OmniNumeric TValue="int?" @bind-Value="Port" Minimum="1" Maximum="65535" Id="oe-pages-projects-projectdetailsections-projectserverdialog-numeric-1" /></ChildContent></OmniFormField>
-        </OmniColumn>
-    </OmniRow>
+    <LyraRow Gap="LyraSpacing.Large">
+        <LyraColumn Span="12" MediumSpan="8">
+            <LyraFormField For="oe-pages-projects-projectdetailsections-projectserverdialog-4" Class="lyra-u-w-100"><LabelContent>@L["Host"]</LabelContent><ChildContent>
+                <LyraTextBox @bind-Value="Host" maxlength="500" Id="oe-pages-projects-projectdetailsections-projectserverdialog-4" />
+            </ChildContent></LyraFormField>
+        </LyraColumn>
+        <LyraColumn Span="12" MediumSpan="4">
+            <LyraFormField For="oe-pages-projects-projectdetailsections-projectserverdialog-numeric-1"><LabelContent>@L["Port"]</LabelContent><ChildContent><LyraNumeric TValue="int?" @bind-Value="Port" Minimum="1" Maximum="65535" Id="oe-pages-projects-projectdetailsections-projectserverdialog-numeric-1" /></ChildContent></LyraFormField>
+        </LyraColumn>
+    </LyraRow>
 
-    <OmniFormField For="oe-pages-projects-projectdetailsections-projectserverdialog-6"><LabelContent>@L["Notes"]</LabelContent><ChildContent>
-        <OmniTextArea @bind-Value="Notes" MaxLength="2000" Rows="2" Id="oe-pages-projects-projectdetailsections-projectserverdialog-6" />
-    </ChildContent></OmniFormField>
+    <LyraFormField For="oe-pages-projects-projectdetailsections-projectserverdialog-6"><LabelContent>@L["Notes"]</LabelContent><ChildContent>
+        <LyraTextArea @bind-Value="Notes" MaxLength="2000" Rows="2" Id="oe-pages-projects-projectdetailsections-projectserverdialog-6" />
+    </ChildContent></LyraFormField>
 
-    <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Small" Justify="OmniJustification.End">
-        <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@OnSubmit" Class="@(Saving ? "btn-busy" : null)" Busy="@(Saving)"><Icon><OmniIcon Name="@MaterialIconMap.Resolve((_editMode ? "save" : "add"))" /></Icon><ChildContent><span>@(_editMode ? L["Save"] : L["Add"])</span></ChildContent></OmniButton>
-        <OmniButton Variant="OmniButtonVariant.Secondary" OnClick="@OnCancel"><Icon><OmniIcon Name="OmniIconName.Close" /></Icon><ChildContent><span>@L["GoBack"]</span></ChildContent></OmniButton>
-    </OmniStack>
-</OmniStack>
+    <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.Small" Justify="LyraJustification.End">
+        <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@OnSubmit" Class="@(Saving ? "btn-busy" : null)" Busy="@(Saving)"><Icon><LyraIcon Name="@MaterialIconMap.Resolve((_editMode ? "save" : "add"))" /></Icon><ChildContent><span>@(_editMode ? L["Save"] : L["Add"])</span></ChildContent></LyraButton>
+        <LyraButton Variant="LyraButtonVariant.Secondary" OnClick="@OnCancel"><Icon><LyraIcon Name="LyraIconName.Close" /></Icon><ChildContent><span>@L["GoBack"]</span></ChildContent></LyraButton>
+    </LyraStack>
+</LyraStack>

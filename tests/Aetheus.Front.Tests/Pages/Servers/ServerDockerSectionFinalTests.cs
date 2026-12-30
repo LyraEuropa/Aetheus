@@ -131,15 +131,15 @@ public class ServerDockerSectionFinalTests : BunitContext
     // === GetContainerBadge ===
 
     [Theory]
-    [InlineData("running", OmniTone.Success)]
-    [InlineData("exited", OmniTone.Danger)]
-    [InlineData("paused", OmniTone.Warning)]
-    [InlineData("restarting", OmniTone.Accent)]
-    [InlineData("created", OmniTone.Neutral)]
-    public void GetContainerBadge_ReturnsExpected(string state, OmniTone expected)
+    [InlineData("running", LyraTone.Success)]
+    [InlineData("exited", LyraTone.Danger)]
+    [InlineData("paused", LyraTone.Warning)]
+    [InlineData("restarting", LyraTone.Accent)]
+    [InlineData("created", LyraTone.Neutral)]
+    public void GetContainerBadge_ReturnsExpected(string state, LyraTone expected)
     {
         var method = typeof(DockerContainersTab).GetMethod("GetContainerBadge", PrivStatic)!;
-        var result = (OmniTone)method.Invoke(null, [state])!;
+        var result = (LyraTone)method.Invoke(null, [state])!;
         Assert.Equal(expected, result);
     }
 
@@ -304,7 +304,7 @@ public class ServerDockerSectionFinalTests : BunitContext
     {
         var cut = Render<DockerPruneDialog>();
 
-        cut.Find("input.omni-checkbox").Change(false);
+        cut.Find("input.lyra-checkbox").Change(false);
 
         var model = cut.Instance.Model;
         Assert.False(model.Containers);
@@ -320,7 +320,7 @@ public class ServerDockerSectionFinalTests : BunitContext
     {
         var cut = RenderSection();
         var tab = cut.FindComponent<DockerContainersTab>();
-        var dialog = (Aetheus.Front.Tests.TestDoubles.ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+        var dialog = (Aetheus.Front.Tests.TestDoubles.ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
         var method = typeof(DockerContainersTab).GetMethod("OpenProjectZoom", Priv)!;
         await cut.InvokeAsync(() => (Task)method.Invoke(tab.Instance, ["webapp"])!);
 
@@ -333,7 +333,7 @@ public class ServerDockerSectionFinalTests : BunitContext
     {
         var cut = RenderSection();
         var tab = cut.FindComponent<DockerContainersTab>();
-        var dialog = (Aetheus.Front.Tests.TestDoubles.ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+        var dialog = (Aetheus.Front.Tests.TestDoubles.ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
         dialog.OpenResult = DockerContainerAction.Restart;
         var method = typeof(DockerContainersTab).GetMethod("OpenProjectZoom", Priv)!;
         await cut.InvokeAsync(() => (Task)method.Invoke(tab.Instance, ["webapp"])!);
@@ -434,7 +434,7 @@ public class ServerDockerSectionFinalTests : BunitContext
     {
         var cut = RenderSection();
         var tab = cut.FindComponent<DockerContainersTab>();
-        var dialog = (Aetheus.Front.Tests.TestDoubles.ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+        var dialog = (Aetheus.Front.Tests.TestDoubles.ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
         var method = typeof(DockerContainersTab).GetMethod("OpenResourceLimitsDialog", Priv)!;
         await cut.InvokeAsync(() => (Task)method.Invoke(tab.Instance, ["aaaaaaaaaaaa1111"])!);
 
@@ -466,7 +466,7 @@ public class ServerDockerSectionFinalTests : BunitContext
         var method = typeof(DockerContainersTab).GetMethod("ConfirmRemoveContainerAsync", Priv)!;
         await cut.InvokeAsync(async () => await (Task)method.Invoke(tab.Instance, ["cccccccccccc3333", "redis"])!);
 
-        var dialog = (Aetheus.Front.Tests.TestDoubles.ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+        var dialog = (Aetheus.Front.Tests.TestDoubles.ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
         Assert.Equal("RemoveContainer", dialog.LastTitle);
         Assert.Equal("RemoveContainerConfirm", dialog.LastConfirmMessage);
     }
@@ -478,7 +478,7 @@ public class ServerDockerSectionFinalTests : BunitContext
         var cut = Render<DockerImagesTab>(p => p
             .Add(x => x.ServerId, server.Id)
             .Add(x => x.Images, server.Docker.Images));
-        var dialog = (Aetheus.Front.Tests.TestDoubles.ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+        var dialog = (Aetheus.Front.Tests.TestDoubles.ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
         dialog.ConfirmResult = false;
         var image = server.Docker.Images[0];
         var method = typeof(DockerImagesTab).GetMethod("ConfirmRemoveImageAsync", Priv)!;

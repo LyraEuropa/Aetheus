@@ -92,11 +92,11 @@ public class ServerPatchSectionTests : BunitContext
             .Add(c => c.Server, LinuxServer())
             .Add(c => c.PatchManagementAvailable, true));
 
-        Assert.Empty(cut.FindAll(".omni-stack > .omni-icon"));
+        Assert.Empty(cut.FindAll(".lyra-stack > .lyra-icon"));
         // Recette R-29: Apply and its menu sit in the page header, nothing else.
         var header = cut.Find(".test-outlet");
         Assert.Contains("PatchApply", header.TextContent, StringComparison.Ordinal);
-        Assert.DoesNotContain(header.Children, child => child.ClassList.Contains("omni-icon"));
+        Assert.DoesNotContain(header.Children, child => child.ClassList.Contains("lyra-icon"));
     }
 
     // R1-5: the hint no longer asks for a command on the host; a button opens the component dialog.
@@ -110,7 +110,7 @@ public class ServerPatchSectionTests : BunitContext
             .Add(c => c.ServerId, 1)
             .Add(c => c.Server, LinuxServer())
             .Add(c => c.PatchManagementAvailable, false));
-        var dialogs = Services.GetRequiredService<OmniDialogService>();
+        var dialogs = Services.GetRequiredService<LyraDialogService>();
         string? openedTitle = null;
         dialogs.OnOpen += (title, _, _, _) => openedTitle = title;
 

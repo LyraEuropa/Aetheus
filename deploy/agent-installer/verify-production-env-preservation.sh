@@ -1,8 +1,8 @@
 #!/bin/sh
 # SPDX-License-Identifier: EUPL-1.2
 # Behavioral proof for the production secret-zero guard. Runs only in a disposable local
-# filesystem (normally an Ubuntu container); it extracts and executes the installer function
-# itself so the proof cannot silently diverge from production code.
+# filesystem (normally an Ubuntu container); it extracts and executes the installer functions
+# themselves so the proof cannot silently diverge from production code.
 set -eu
 
 INSTALLER="${1:-/src/deploy/agent-installer/install-agent-linux.sh}"
@@ -21,6 +21,9 @@ log_error() { printf '[ERROR] %s\n' "$1" >&2; }
 
 FUNCTIONS_FILE="$TEST_ROOT/installer-function.sh"
 sed -n '/^preserve_production_environment() {$/,/^}$/p' "$INSTALLER" > "$FUNCTIONS_FILE"
+# What it calls: the block of functions for the folders the agent account writes to, then its own two helpers.
+sed -n '/^# --- Work in the folders the agent account writes to ---$/,/^# --- End of the work in the folders/p' "$INSTALLER" >> "$FUNCTIONS_FILE"
+sed -n '/^own_production_state_dir() {$/,/^}$/p; /^copy_production_environment() {$/,/^}$/p' "$INSTALLER" >> "$FUNCTIONS_FILE"
 grep -q '^preserve_production_environment() {$' "$FUNCTIONS_FILE"
 # shellcheck disable=SC1090
 . "$FUNCTIONS_FILE"

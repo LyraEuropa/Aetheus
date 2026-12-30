@@ -24,7 +24,7 @@ public sealed class GitRepositoryDetailActionsTests : BunitContext
     {
         _handler = BunitTestHelper.RegisterServices(this);
         BunitTestHelper.UseImmediateDialogs(this);
-        _dialog = (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+        _dialog = (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
         _handler.SetJsonResponse("api/git/repos/1/branches", new PaginatedResult<GitLightBranchDto>
         {
             Items = [new GitLightBranchDto { Name = "main" }],

@@ -502,18 +502,18 @@ public partial class ServerTaskFollower
         _ => "ServerTaskFailed"
     };
 
-    private OmniSeverity Severity => _state switch
+    private LyraSeverity Severity => _state switch
     {
-        ServerTaskFollowState.Succeeded => OmniSeverity.Success,
-        ServerTaskFollowState.Failed => OmniSeverity.Danger,
-        _ => OmniSeverity.Info
+        ServerTaskFollowState.Succeeded => LyraSeverity.Success,
+        ServerTaskFollowState.Failed => LyraSeverity.Danger,
+        _ => LyraSeverity.Info
     };
 
-    private OmniIconName Icon => _state switch
+    private LyraIconName Icon => _state switch
     {
-        ServerTaskFollowState.Succeeded => OmniIconName.CheckCircle,
-        ServerTaskFollowState.Failed => OmniIconName.Error,
-        _ => OmniIconName.Hourglass
+        ServerTaskFollowState.Succeeded => LyraIconName.CheckCircle,
+        ServerTaskFollowState.Failed => LyraIconName.Error,
+        _ => LyraIconName.Hourglass
     };
 
     public void Dispose()

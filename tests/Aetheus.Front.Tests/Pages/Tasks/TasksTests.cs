@@ -75,14 +75,14 @@ public class TasksTests : BunitContext
 
     // Status-badge styling now lives on the shared TaskListView component used by both task views.
     [Theory]
-    [InlineData(TaskExecutionStatus.Success, OmniTone.Success)]
-    [InlineData(TaskExecutionStatus.Failed, OmniTone.Danger)]
-    [InlineData(TaskExecutionStatus.Timeout, OmniTone.Danger)]
-    [InlineData(TaskExecutionStatus.Running, OmniTone.Accent)]
-    [InlineData(TaskExecutionStatus.Cancelled, OmniTone.Warning)]
-    [InlineData(TaskExecutionStatus.Pending, OmniTone.Neutral)]
-    [InlineData(TaskExecutionStatus.Assigned, OmniTone.Neutral)]
-    public void GetTaskBadge_ReturnsExpectedStyle(TaskExecutionStatus status, OmniTone expected)
+    [InlineData(TaskExecutionStatus.Success, LyraTone.Success)]
+    [InlineData(TaskExecutionStatus.Failed, LyraTone.Danger)]
+    [InlineData(TaskExecutionStatus.Timeout, LyraTone.Danger)]
+    [InlineData(TaskExecutionStatus.Running, LyraTone.Accent)]
+    [InlineData(TaskExecutionStatus.Cancelled, LyraTone.Warning)]
+    [InlineData(TaskExecutionStatus.Pending, LyraTone.Neutral)]
+    [InlineData(TaskExecutionStatus.Assigned, LyraTone.Neutral)]
+    public void GetTaskBadge_ReturnsExpectedStyle(TaskExecutionStatus status, LyraTone expected)
     {
         var result = TaskListView.GetTaskBadge(status);
         Assert.Equal(expected, result);

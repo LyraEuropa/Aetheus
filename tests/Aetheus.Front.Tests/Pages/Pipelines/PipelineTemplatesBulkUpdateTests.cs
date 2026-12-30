@@ -2,8 +2,8 @@
 using Aetheus.Front.Components.Pipelines;
 using Aetheus.Front.Tests.TestDoubles;
 using Bunit;
+using LyraEuropa.Blazor.Components;
 using Microsoft.Extensions.DependencyInjection;
-using OmniEurope.Blazor.Components;
 
 namespace Aetheus.Front.Tests.Pages;
 
@@ -19,7 +19,7 @@ public sealed class PipelineTemplatesBulkUpdateTests : BunitContext
         BunitTestHelper.UseImmediateDialogs(this);
     }
 
-    private ImmediateDialogService Dialog => (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+    private ImmediateDialogService Dialog => (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
 
     [Fact]
     public void Hidden_RendersNoButton()
@@ -59,7 +59,7 @@ public sealed class PipelineTemplatesBulkUpdateTests : BunitContext
         // The test localizer returns the key: the title is the result line, the body names the two left untouched.
         Assert.Contains("UpdateAllPipelinesResult", result.TextContent, StringComparison.Ordinal);
         Assert.Equal(2, result.TextContent.Split("UpdateAllPipelinesItem").Length - 1);
-        Assert.Equal(OmniSeverity.Warning, cut.FindComponent<OmniAlert>().Instance.Severity);
+        Assert.Equal(LyraSeverity.Warning, cut.FindComponent<LyraAlert>().Instance.Severity);
     }
 
     [Fact]
@@ -111,7 +111,7 @@ public sealed class PipelineTemplatesBulkUpdateTests : BunitContext
         cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("[data-testid=update-all-pipelines-error]")));
         var error = cut.Find("[data-testid=update-all-pipelines-error]");
         Assert.Contains("UpdateAllPipelinesFailed", error.TextContent, StringComparison.Ordinal);
-        Assert.Equal(OmniSeverity.Danger, cut.FindComponent<OmniAlert>().Instance.Severity);
+        Assert.Equal(LyraSeverity.Danger, cut.FindComponent<LyraAlert>().Instance.Severity);
         // The failure is not followed by a contradicting "nothing to update".
         Assert.Empty(cut.FindAll("[data-testid=update-all-pipelines-result]"));
         Assert.Equal(1, updated);
@@ -195,7 +195,7 @@ public sealed class PipelineTemplatesBulkUpdateTests : BunitContext
         // The test localizer returns the key: each of the two pipelines is one listed line (the outcome text is the
         // enum's resource, checked by the resource guard tests).
         Assert.Equal(2, result.Split("UpdateAllPipelinesItem").Length - 1);
-        Assert.Equal(OmniSeverity.Warning, cut.FindComponent<OmniAlert>().Instance.Severity);
+        Assert.Equal(LyraSeverity.Warning, cut.FindComponent<LyraAlert>().Instance.Severity);
     }
 
     [Fact]
@@ -209,7 +209,7 @@ public sealed class PipelineTemplatesBulkUpdateTests : BunitContext
         var warning = cut.Find("[data-testid=outdated-template-pipelines]");
         Assert.Contains("OutdatedTemplatePipelinesTitle", warning.TextContent, StringComparison.Ordinal);
         Assert.Equal(2, warning.TextContent.Split("OutdatedTemplatePipelineItem").Length - 1);
-        Assert.Equal(OmniSeverity.Warning, cut.FindComponent<OmniAlert>().Instance.Severity);
+        Assert.Equal(LyraSeverity.Warning, cut.FindComponent<LyraAlert>().Instance.Severity);
         Assert.Empty(cut.FindAll("[data-testid=update-all-pipelines]"));
     }
 

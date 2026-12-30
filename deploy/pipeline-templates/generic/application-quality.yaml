@@ -47,12 +47,23 @@ parameters:
     advanced: true
     description: The system of the agent every stage runs on. windows runs the quality on a Windows agent, its POSIX commands in Git for Windows' bash and its duplication measure in a Linux container of the agent's Docker (ADR-065). any (the default, O-34) names no system, so each stage goes to an online agent that can take it, Linux or Windows, by the fair choice, and a stage that needs Docker goes to an agent that reports it.
     description_fr: Le système de l'agent sur lequel tournent toutes les étapes. windows lance la qualité sur un agent Windows, ses commandes POSIX dans le bash de Git pour Windows et sa mesure de duplication dans un conteneur Linux du Docker de l'agent (ADR-065). any (le défaut, O-34) ne nomme aucun système, donc chaque étape va à un agent en ligne qui peut la faire, Linux ou Windows, par le choix équitable, et une étape qui demande Docker va à un agent qui l'annonce.
+  - name: minimumCoverage
+    display_name: Minimum line coverage (%)
+    display_name_fr: Couverture minimale des lignes (%)
+    type: number
+    default: "85"
+    advanced: true
+    description: The minimum of line coverage. The coverage is an A from this value, and a finding opens under it. 85 for an application with an interface; a package without interface declares this parameter again in its pipeline with 95 as its default.
+    description_fr: La couverture minimale des lignes. La couverture vaut A à partir de cette valeur, et un constat s'ouvre en dessous. 85 pour une application avec interface ; un paquet sans interface redéclare ce paramètre dans son pipeline avec 95 par défaut.
 variables:
   # O-16: the run's agent system, kept for the project pipelines that read it.
   APPLICATION_AGENT_OS: "${{ parameters.agentOs }}"
   APPLICATION_CI_PIPELINE: application-ci
   APPLICATION_QUALITY_COVERAGE_REPORT: "false"
   APPLICATION_QUALITY_LINT_REPORT: "false"
+  # ADR-067: true when the restored payload carries the build warnings its CI read (application-ci, stage Build warnings).
+  # agent-too-old when its agent had no function to read them: the grade then says so beside the missing measure.
+  APPLICATION_QUALITY_BUILD_WARNINGS_REPORT: "false"
   # Published by the Find JavaScript scope stage. APPLICATION_NODE_PROJECT is true for an npm project (package.json and
   # package-lock.json at the root, no .NET project): the pinned Node.js and its npm are then resolved for this agent's
   # system (ensure-node-runtime: linux-x64 archive or win-x64 zip, each checked against its SHA-256) and put first on the
@@ -64,8 +75,16 @@ variables:
   APPLICATION_JAVASCRIPT_COMPLEXITY_NEEDED: "false"
   # Published by the Find pinned SDK stage.
   APPLICATION_DOTNET_SDK_NEEDED: "false"
+  # User decision 2026-12-21, as application-ci (D18-24f): the solution the default re-measures when the CI sealed no
+  # coverage, a .sln, .slnx or .slnf (the <App>.Linux.slnf of a desktop application, which leaves out its Windows-only
+  # projects). Empty: the solutions found at the root, else within three levels, as before.
+  APPLICATION_SOLUTION_FILE: ""
   # Recette R-35: a test project is a project file that names a test SDK or framework, unless it declares
   # <IsTestProject>false</IsTestProject> (a BenchmarkDotNet executable, say): that one is built, never run as tests.
+  # XML comments are no declaration: project_text prints a project file without them (one line or several; a CDATA section
+  # is text, no markup), and every reading of a project file below goes through it. A comment that is never closed hides
+  # nothing: the file is read as it is written, with a warning. A package id names a test framework whatever its letter
+  # case (Microsoft.Playwright.NUnit). CI, quality and QA carry the same two functions, so they find the same projects.
   # O-26 (tests once per commit): when the restored payload carries the coverage the CI default measured while it ran
   # the tests (.pipeline-artifacts/test-evidence/coverage.cobertura.xml, sealed in the payload of this very commit, see
   # application-ci.yaml), that coverage is published and the tests are not run a second time: the measure is the same
@@ -75,7 +94,7 @@ variables:
   # coverage without valid line totals (lines-valid above 0, lines-covered not above it, read from the report's root
   # element): dotnet-coverage writes one when none of the measured modules was loaded by the tests it watched ("No code
   # coverage data available. Profiler was not initialized."), and the platform refuses to publish it ("Coverage report
-  # is empty, malformed or has invalid line totals": OE packages, runs 5415, 5417 and 5419 of 2026-12-17, whose CI ran
+  # is empty, malformed or has invalid line totals": LE packages, runs 5415, 5417 and 5419 of 2026-12-17, whose CI ran
   # on the Windows agent). It is named in a warning and the tests run here under coverage.
   # D18-wc18: a solution that targets Windows (a project with a net*-windows target framework, or UseMaui, UseWPF or
   # UseWindowsForms true) builds on a Windows agent only (NETSDK1100, NETSDK1147: oe-diagnostics-quality 5428). Off
@@ -101,6 +120,13 @@ variables:
   # ERROR so the run page's failed-step card shows them (recette R-72); the exit code is the runner's own. In its awk
   # program, show 1 is a Microsoft.Testing.Platform block ("failed Name (3ms)", message indented, ends at the first stack
   # frame or unindented line) and show 2 a VSTest block ("  Failed Name [3 ms]", ends at its stack trace).
+  # PIPE-28 (user decision 2026-12-28): a failed test no longer fails this step. named_failures reads the names of the
+  # failed tests in the runner's own lines (its arguments: the exit code and the log); with at least one name the failure is
+  # a result: the names go to .pipeline-test-results/failed-tests.txt, published with UNIT_TEST_GATE_STATUS=1, and the run ends
+  # Success, graded F, never deployed on its own. Without a name it is no test result and still fails the step: a build
+  # that does not compile, a runner that crashed or was aborted, an exit code of Microsoft.Testing.Platform other than 2
+  # (2 is "at least one test failed"; 3, 7 and the like are an aborted session, a killed host or a broken setup), or of
+  # VSTest other than 1 (its only code for failed tests; 137 and the like are a killed process).
   APPLICATION_QUALITY_COMMANDS: |
     # Default quality of a .NET repository (see the comments above): the coverage the CI measured, else the tests of
     # every solution run with line coverage collected by Microsoft's dotnet-coverage, merged into the Cobertura report
@@ -136,26 +162,80 @@ variables:
     DOTNET_ROOT="$(dirname "$(readlink -f "$(command -v "$DOTNET")")")"
     PATH="$DOTNET_ROOT:$PATH"
     export DOTNET_ROOT PATH
-    SOLUTIONS="$(find . -maxdepth 1 \( -name '*.sln' -o -name '*.slnx' \) | sort)"
-    if test -z "$SOLUTIONS"; then
-      SOLUTIONS="$(find . -maxdepth 3 \( -name '*.sln' -o -name '*.slnx' \) -not -path './.pipeline-artifacts/*' -not -path '*/node_modules/*' | sort)"
+    if test -n "${APPLICATION_SOLUTION_FILE:-}"; then
+      case "$APPLICATION_SOLUTION_FILE" in
+        *.sln|*.slnx|*.slnf) ;;
+        *) echo "APPLICATION_SOLUTION_FILE ($APPLICATION_SOLUTION_FILE) is no .sln, .slnx or .slnf file." >&2; exit 1 ;;
+      esac
+      if ! test -f "$APPLICATION_SOLUTION_FILE"; then echo "APPLICATION_SOLUTION_FILE ($APPLICATION_SOLUTION_FILE) names no file of the repository." >&2; exit 1; fi
+      SOLUTIONS="$APPLICATION_SOLUTION_FILE"
+    else
+      SOLUTIONS="$(find . -maxdepth 1 \( -name '*.sln' -o -name '*.slnx' \) | sort)"
+      if test -z "$SOLUTIONS"; then
+        SOLUTIONS="$(find . -maxdepth 3 \( -name '*.sln' -o -name '*.slnx' \) -not -path './.pipeline-artifacts/*' -not -path '*/node_modules/*' | sort)"
+      fi
     fi
     if test -z "$SOLUTIONS"; then
-      echo "No solution (*.sln or *.slnx) within three levels of the repository: set APPLICATION_QUALITY_COMMANDS in this pipeline." >&2
+      echo "No solution (*.sln or *.slnx) within three levels of the repository: set APPLICATION_SOLUTION_FILE or APPLICATION_QUALITY_COMMANDS in this pipeline." >&2
       exit 1
     fi
+    # The projects of a solution, relative to its directory, as application-ci reads them: dotnet sln does not read a
+    # solution filter (*.slnf), so its "projects" array is read from the file, brought back to the filter's directory.
+    solution_projects() {
+      case "$1" in
+        *.slnf)
+          BASE="$(sed -n 's/.*"path"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$1" | head -n 1 | tr '\\' '/')"
+          BASE="$(dirname "$BASE")"
+          sed -n '/"projects"/,/\]/p' "$1" | grep -o '"[^"]*proj"' | tr -d '"' | tr '\\' '/' | tr -s '/' | while IFS= read -r ENTRY; do
+            if test "$BASE" = .; then echo "$ENTRY"; else echo "$BASE/$ENTRY"; fi
+          done ;;
+        *) "$DOTNET" sln "$1" list | tail -n +3 | tr '\\' '/' | tr -d '\r' ;;
+      esac
+    }
+    project_text() {
+      awk '{ text = text $0 "\n" }
+        END {
+          rest = text
+          while (1) {
+            c = index(rest, "<!--"); d = index(rest, "<![CDATA["); if (!c && !d) break
+            s = (c && (!d || c < d)) ? c : d; body = substr(rest, s + (s == c ? 4 : 9)); e = index(body, s == c ? "-->" : "]]>")
+            if (!e) { print "WARNING: " FILENAME " holds an XML comment or CDATA section that is never closed: it is read as it is written." | "cat 1>&2"; printf "%s", text; exit }
+            kept = kept substr(rest, 1, s - 1)
+            if (s != c) { inside = substr(body, 1, e - 1); gsub(/</, " ", inside); kept = kept inside }
+            rest = substr(body, e + 3)
+          }
+          printf "%s", kept rest
+        }' "$1"
+    }
+    is_test_project() {
+      TEXT="$(project_text "$1")"
+      printf '%s\n' "$TEXT" | grep -E 'Microsoft\.NET\.Test\.Sdk|Microsoft\.Testing\.Platform|xunit|nunit|MSTest|TUnit|IsTestProject' >/dev/null \
+        || printf '%s\n' "$TEXT" | grep -iE "(Include|Sdk)[[:space:]]*=[[:space:]]*[\"']([^\"']*[^[:alnum:]\"'])?(Microsoft\.NET\.Test\.Sdk|Microsoft\.Testing\.|xunit|nunit|MSTest|TUnit)" >/dev/null \
+        || return 1
+      ! printf '%s\n' "$TEXT" | grep -iE '<IsTestProject>[[:space:]]*false' >/dev/null
+    }
     RAW=.pipeline-quality/raw
     TOOLS="$PWD/.pipeline-quality/tools"
     rm -rf "$RAW" "$TOOLS"
     mkdir -p "$RAW"
+    FAILED_LIST="$PWD/.pipeline-test-results/failed-tests.txt"
+    rm -f "$FAILED_LIST"
     "$DOTNET" tool install dotnet-coverage --version 18.12.0 --tool-path "$TOOLS"
     TEST_RUNNER=vstest
     if grep -qs 'Microsoft.Testing.Platform' global.json; then TEST_RUNNER=mtp; fi
+    named_failures() {
+      if test "$TEST_RUNNER" = mtp && test "$1" -ne 2; then return 0; fi
+      if test "$TEST_RUNNER" != mtp && test "$1" -ne 1; then return 0; fi
+      if grep -qE 'Test Run Aborted|test run was aborted|[Tt]est host process crashed' "$2"; then return 0; fi
+      awk '{ sub(/\r$/, none) }
+        /^(failed|error|timeout|canceled) .* \([0-9]+[a-z]+( [0-9]+[a-z]+)*\)$/ { sub(/^[a-z]+ /, none); sub(/ \([^()]*\)$/, none); print; next }
+        /^  Failed [^ ].* \[(< )?[0-9]+ [a-z]+( [0-9]+ [a-z]+)*\]$/ { sub(/^  Failed /, none); sub(/ \[[^][]*\]$/, none); print }' "$2" | LC_ALL=C sort -u
+    }
     run_tests() {
       TEST_LOG="$(mktemp)"
       TEST_RC="$TEST_LOG.rc"
       { if "$@"; then echo 0 > "$TEST_RC"; else echo "$?" > "$TEST_RC"; fi; } | tee "$TEST_LOG"
-      TEST_STATUS="$(cat "$TEST_RC")"
+      TEST_STATUS="$(cat "$TEST_RC")"; NAMES=
       if test "$TEST_STATUS" -ne 0; then
         echo "ERROR The tests that failed (repeated from the run above):" >&2
         awk '
@@ -167,14 +247,16 @@ variables:
           show && NF { print "ERROR " $0 }
           END { if (count > 20) print "ERROR " (count - 20) " more failed test(s) are not repeated here: see the run above." }
         ' "$TEST_LOG" >&2
+        NAMES="$(named_failures "$TEST_STATUS" "$TEST_LOG")"
       fi
       rm -f "$TEST_LOG" "$TEST_RC"
       return "$TEST_STATUS"
     }
     printf '%s\n' "$SOLUTIONS" | while IFS= read -r SOLUTION; do
       echo ">>> $SOLUTION"
-      WINDOWS_PROJECTS="$("$DOTNET" sln "$SOLUTION" list | tail -n +3 | tr '\\' '/' | tr -d '\r' | while IFS= read -r PROJECT; do
-        ! grep -qsE '<TargetFrameworks?>[^<]*-windows|<Use(Maui|WPF|WindowsForms)>[[:space:]]*true' "$(dirname "$SOLUTION")/$PROJECT" || printf '%s ' "$PROJECT"; done)"
+      WINDOWS_PROJECTS="$(solution_projects "$SOLUTION" | while IFS= read -r PROJECT; do
+        F="$(dirname "$SOLUTION")/$PROJECT"; test -f "$F" || continue
+        ! project_text "$F" | grep -E '<TargetFrameworks?>[^<]*-windows|<Use(Maui|WPF|WindowsForms)>[[:space:]]*true' >/dev/null || printf '%s ' "$PROJECT"; done)"
       case "$(uname -s)" in
         MINGW*|MSYS*|CYGWIN*) ;;
         *) if test -n "$WINDOWS_PROJECTS"; then
@@ -186,8 +268,17 @@ variables:
       "$DOTNET" build "$SOLUTION" --configuration Release --no-restore
       # POSIX sh, no pipefail: the status is sort's, 0 on an empty list (the no-match of grep never reaches
       # it); the empty list is judged just below.
-      TEST_PROJECTS="$(grep -rlE 'Microsoft\.NET\.Test\.Sdk|Microsoft\.Testing\.Platform|xunit|nunit|MSTest|TUnit|IsTestProject' \
-        --include='*.csproj' --include='*.fsproj' --include='*.vbproj' "$(dirname "$SOLUTION")" | while IFS= read -r F; do grep -qiE '<IsTestProject>[[:space:]]*false' "$F" || echo "$F"; done | sort)"
+      case "$SOLUTION" in
+        *.slnf)
+          # A solution filter tests only its own projects: the directory also holds the ones it leaves out.
+          TEST_PROJECTS="$(solution_projects "$SOLUTION" | while IFS= read -r F; do
+            F="$(dirname "$SOLUTION")/$F"
+            if test -f "$F" && is_test_project "$F"; then echo "$F"; fi
+          done | sort)" ;;
+        *)
+          TEST_PROJECTS="$(grep -rliE 'Microsoft\.NET\.Test\.Sdk|Microsoft\.Testing\.|xunit|nunit|MSTest|TUnit|IsTestProject' \
+            --include='*.csproj' --include='*.fsproj' --include='*.vbproj' "$(dirname "$SOLUTION")" | while IFS= read -r F; do if is_test_project "$F"; then echo "$F"; fi; done | sort)" ;;
+      esac
       if test -z "$TEST_PROJECTS"; then
         echo "WARNING: $SOLUTION holds no test project: it was built and nothing was tested." >&2
         continue
@@ -195,7 +286,7 @@ variables:
       SETTINGS="$RAW/settings.xml"
       MODULES="$RAW/modules.xml"
       SOLUTION_DIRECTORY="$(dirname "$SOLUTION")"
-      "$DOTNET" sln "$SOLUTION" list | tail -n +3 | tr '\\' '/' | tr -d '\r' | while IFS= read -r PROJECT; do
+      solution_projects "$SOLUTION" | while IFS= read -r PROJECT; do
         PROPERTIES="$("$DOTNET" msbuild "$SOLUTION_DIRECTORY/$PROJECT" -nologo -p:Configuration=Release \
           -getProperty:IsTestProject -getProperty:IsTestingPlatformApplication -getProperty:AssemblyName | tr -d ' \r\n')"
         case "$PROPERTIES" in
@@ -219,7 +310,7 @@ variables:
       } > "$SETTINGS"
       TESTED=0
       for PROJECT in $TEST_PROJECTS; do
-        if grep -qE 'Microsoft\.Playwright|Selenium\.WebDriver' "$PROJECT"; then
+        if project_text "$PROJECT" | grep -iE 'Microsoft\.Playwright|Selenium\.WebDriver' >/dev/null; then
           echo "WARNING: $PROJECT is a browser end-to-end test project: it needs a running application, so it was built and not run." >&2
           continue
         fi
@@ -236,7 +327,9 @@ variables:
         if test "$TEST_RUNNER" = mtp && test "$TEST_STATUS" -eq 8; then
           echo "WARNING: $PROJECT ran no test." >&2
         elif test "$TEST_STATUS" -ne 0; then
-          exit "$TEST_STATUS"
+          test -n "$NAMES" || { echo "ERROR $PROJECT: the test command ended with code $TEST_STATUS and no failed test explains it: this is no test result." >&2; exit "$TEST_STATUS"; }
+          echo "ERROR $PROJECT: tests failed; the quality goes on and its run is graded F." >&2
+          mkdir -p "$(dirname "$FAILED_LIST")"; printf '%s\n' "$NAMES" >> "$FAILED_LIST"
         fi
       done
       if test "$TESTED" -eq 0; then
@@ -249,6 +342,7 @@ variables:
       echo "WARNING: no coverage report was produced; the grade shows the coverage as absent." >&2
     fi
     rm -rf "$RAW" "$TOOLS"
+    if test -s "$FAILED_LIST"; then echo "##aetheus[setvariable name=UNIT_TEST_GATE_STATUS]1"; fi
 
 stages:
   - name: Checkout
@@ -451,6 +545,7 @@ stages:
         outputs:
           - APPLICATION_QUALITY_COVERAGE_REPORT
           - APPLICATION_QUALITY_LINT_REPORT
+          - APPLICATION_QUALITY_BUILD_WARNINGS_REPORT
         shell: |
           set -eu
           mkdir -p .pipeline-quality
@@ -472,6 +567,15 @@ stages:
           present() { if test -s "$1"; then echo true; else echo false; fi; }
           echo "##aetheus[setvariable name=APPLICATION_QUALITY_COVERAGE_REPORT]$(present .pipeline-quality/coverage.cobertura.xml)"
           echo "##aetheus[setvariable name=APPLICATION_QUALITY_LINT_REPORT]$(present .pipeline-quality/lint.sarif)"
+          BUILD_WARNINGS="$(present .pipeline-artifacts/build-evidence/build-warnings.sarif)"
+          if test "$BUILD_WARNINGS" = true; then :
+          elif grep -qx agent-too-old .pipeline-artifacts/build-evidence/build-warnings-not-measured.txt 2>/dev/null; then
+            BUILD_WARNINGS=agent-too-old
+            echo "WARNING: build warnings not measured, the agent that ran the CI is too old: update it." >&2
+          else
+            echo "WARNING: the CI payload carries no report of its build warnings: they are not measured." >&2
+          fi
+          echo "##aetheus[setvariable name=APPLICATION_QUALITY_BUILD_WARNINGS_REPORT]$BUILD_WARNINGS"
         timeout_seconds: 7200
       # APPLICATION_QUALITY_COMMANDS runs in Git for Windows' sh, so the default .NET quality above and a project's own
       # POSIX commands run unchanged on a Windows agent.
@@ -481,6 +585,7 @@ stages:
         outputs:
           - APPLICATION_QUALITY_COVERAGE_REPORT
           - APPLICATION_QUALITY_LINT_REPORT
+          - APPLICATION_QUALITY_BUILD_WARNINGS_REPORT
         shell: |
           $ErrorActionPreference = 'Stop'
           $bash = Join-Path $env:ProgramFiles 'Git\bin\bash.exe'
@@ -505,6 +610,15 @@ stages:
           present() { if test -s "$1"; then echo true; else echo false; fi; }
           echo "##aetheus[setvariable name=APPLICATION_QUALITY_COVERAGE_REPORT]$(present .pipeline-quality/coverage.cobertura.xml)"
           echo "##aetheus[setvariable name=APPLICATION_QUALITY_LINT_REPORT]$(present .pipeline-quality/lint.sarif)"
+          BUILD_WARNINGS="$(present .pipeline-artifacts/build-evidence/build-warnings.sarif)"
+          if test "$BUILD_WARNINGS" = true; then :
+          elif grep -qx agent-too-old .pipeline-artifacts/build-evidence/build-warnings-not-measured.txt 2>/dev/null; then
+            BUILD_WARNINGS=agent-too-old
+            echo "WARNING: build warnings not measured, the agent that ran the CI is too old: update it." >&2
+          else
+            echo "WARNING: the CI payload carries no report of its build warnings: they are not measured." >&2
+          fi
+          echo "##aetheus[setvariable name=APPLICATION_QUALITY_BUILD_WARNINGS_REPORT]$BUILD_WARNINGS"
           '@)
           $ErrorActionPreference = 'Continue'
           & $bash -eu ($script -replace '\\', '/')
@@ -512,6 +626,21 @@ stages:
           Remove-Item -LiteralPath $script -Force
           exit $status
         timeout_seconds: 7200
+
+  # PIPE-28: the tests that failed while the coverage was measured here, by name. An absent list publishes nothing.
+  - name: Failed tests
+    group: Quality
+    execution_role: build
+    os: "${{ parameters.agentOs }}"
+    depends_on: [Quality]
+    steps:
+      - name: Name the failed tests
+        type: aetheus
+        function: publish-failed-tests
+        with:
+          variable: UNIT_TEST_FAILED_TESTS
+          sources: .pipeline-test-results/failed-tests.txt
+        timeout_seconds: 60
 
   - name: Publish coverage
     group: Quality
@@ -540,11 +669,70 @@ stages:
           - ".pipeline-quality/lint.sarif"
         timeout_seconds: 300
 
-  - name: Measure complexity
+  # ADR-067: the warnings of the project's own build, read by its CI on this very commit and sealed in the payload. An empty
+  # log is a measure (no warning); without a log the stage is skipped and the grade lists the measure as missing.
+  # This run's agent may be older than the CI's: it would refuse the category, so the first step says it is too old, in the log
+  # and in the variable the grade reads the reason from, and nothing is published. The same capability tells both, the
+  # category and the function having come to the agent together.
+  - name: Publish build warnings
     group: Quality
     execution_role: build
     os: "${{ parameters.agentOs }}"
     depends_on: [Publish lint]
+    condition: "eq(variables['APPLICATION_QUALITY_BUILD_WARNINGS_REPORT'], 'true')"
+    steps:
+      - name: Check that this agent publishes the build warnings
+        condition: "ne(variables['AGENT_PLATFORM'], 'Windows')"
+        working_directory: "$(WORKSPACE)"
+        outputs:
+          - APPLICATION_QUALITY_BUILD_WARNINGS_REPORT
+        shell: |
+          set -eu
+          case ",$(AGENT_OPTIONAL_FUNCTIONS)," in
+            *,collect-build-warnings,*) echo "This agent publishes the build warnings." ;;
+            *)
+              echo "WARNING: build warnings not measured, this agent is too old: update it." >&2
+              echo "##aetheus[setvariable name=APPLICATION_QUALITY_BUILD_WARNINGS_REPORT]agent-too-old" ;;
+          esac
+        timeout_seconds: 60
+      - name: Check that this agent publishes the build warnings (Windows)
+        condition: "eq(variables['AGENT_PLATFORM'], 'Windows')"
+        working_directory: "$(WORKSPACE)"
+        outputs:
+          - APPLICATION_QUALITY_BUILD_WARNINGS_REPORT
+        shell: |
+          $ErrorActionPreference = 'Stop'
+          $bash = Join-Path $env:ProgramFiles 'Git\bin\bash.exe'
+          if (-not (Test-Path -LiteralPath $bash)) { throw 'Git for Windows is not installed on this agent: the Windows steps of this template run their POSIX commands in its bash (ADR-064).' }
+          $script = Join-Path ([System.IO.Path]::GetTempPath()) ('pipeline-step-' + [guid]::NewGuid().ToString('N') + '.sh')
+          [System.IO.File]::WriteAllText($script, @'
+          set -eu
+          case ",$(AGENT_OPTIONAL_FUNCTIONS)," in
+            *,collect-build-warnings,*) echo "This agent publishes the build warnings." ;;
+            *)
+              echo "WARNING: build warnings not measured, this agent is too old: update it." >&2
+              echo "##aetheus[setvariable name=APPLICATION_QUALITY_BUILD_WARNINGS_REPORT]agent-too-old" ;;
+          esac
+          '@)
+          $ErrorActionPreference = 'Continue'
+          & $bash -eu ($script -replace '\\', '/')
+          $status = $LASTEXITCODE
+          Remove-Item -LiteralPath $script -Force
+          exit $status
+        timeout_seconds: 60
+      - name: Publish the build warnings
+        condition: "contains(variables['AGENT_OPTIONAL_FUNCTIONS'], 'collect-build-warnings')"
+        type: lint
+        analysis_category: build-warnings
+        target_files:
+          - ".pipeline-artifacts/build-evidence/build-warnings.sarif"
+        timeout_seconds: 300
+
+  - name: Measure complexity
+    group: Quality
+    execution_role: build
+    os: "${{ parameters.agentOs }}"
+    depends_on: [Publish build warnings]
     condition: "eq(variables['HAS_DOTNET'], 'true')"
     steps:
       - name: Publish complexity and architecture evidence
@@ -833,6 +1021,8 @@ stages:
         type: analysis-gate
         analysis_scope: quality
         analysis_preset: recommended
+        # One value for the finding and for the A of the coverage: the minimumCoverage parameter.
+        analysis_minimum_coverage: "${{ parameters.minimumCoverage }}"
         analysis_grading:
           version: 1
           minimum_grade: F
@@ -850,12 +1040,23 @@ stages:
               c: 3
               d: 5
               e: 10
+            # ADR-067 (user decision 2026-12-26): one warning of the build costs the A, whatever it is. B up to 5, C up to
+            # 20, D beyond and never worse (the last threshold is open): an error already fails the CI. Every one is
+            # a medium finding.
+            - key: grade.build.warnings
+              domain: code-quality
+              severity: medium
+              category: build-warnings
+              direction: lower-is-better
+              a: 0
+              b: 5
+              c: 20
             - key: grade.coverage.line
               domain: reliability
               metric: coverage.line.percent
               category: coverage
               direction: higher-is-better
-              a: 75
+              # No a: the A starts at the minimum of coverage (analysis_minimum_coverage, 85 by default).
               b: 65
               c: 55
               d: 40
@@ -865,7 +1066,7 @@ stages:
               metric: duplication.percentage
               category: duplication
               direction: lower-is-better
-              a: 3
+              # No a: the A ends at the maximum of AnalysisQualityThresholds (3 %).
               b: 5
               c: 8
               d: 12
@@ -875,7 +1076,7 @@ stages:
               metric: complexity.cyclomatic.maximum
               category: code-quality
               direction: lower-is-better
-              a: 15
+              # No a: the A ends at the maximum of AnalysisQualityThresholds (15).
               b: 20
               c: 25
               d: 35

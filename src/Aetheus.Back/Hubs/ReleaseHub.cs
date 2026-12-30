@@ -27,7 +27,11 @@ public class ReleaseHub(IResourceAuthorizationService authz) : Hub
             return;
         }
         if (accessibleIds.Count == 0)
+        {
+            // The organization chosen for the site may own nothing yet (ORG25-1): nothing to follow is not a refusal.
+            if (authz.SelectedOrganizationId is not null) return;
             throw new HubException("Access denied.");
+        }
         foreach (var id in accessibleIds)
             await Groups.AddToGroupAsync(Context.ConnectionId, $"project-releases-{id}").ConfigureAwait(false);
     }

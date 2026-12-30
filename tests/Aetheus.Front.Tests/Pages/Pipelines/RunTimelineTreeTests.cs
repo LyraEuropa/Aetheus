@@ -331,7 +331,7 @@ public class RunTimelineTreeTests : BunitContext
         var marker = Assert.Single(cut.FindAll(".run-tl-prev-dur"));
         Assert.Contains("StepUsualDuration", marker.TextContent);
         // The duration includes a compact approximate baseline.
-        Assert.Null(marker.QuerySelector(".omni-icon"));
+        Assert.Null(marker.QuerySelector(".lyra-icon"));
         Assert.Equal("test", marker.Closest(".run-tl-row")!.QuerySelector(".run-tl-name")!.TextContent);
         var liveDurations = cut.FindComponents<PipelineRunLiveDuration>()
             .Where(component => component.Instance.IsRunning)
@@ -422,7 +422,7 @@ public class RunTimelineTreeTests : BunitContext
 
         var chip = Assert.Single(cut.FindAll(".run-tl-skipped"));
         Assert.Equal("eq(variables['AETHEUS_PROFILE'], 'full')", chip.GetAttribute("title"));
-        var badges = cut.FindAll(".run-tl-step .omni-badge");
+        var badges = cut.FindAll(".run-tl-step .lyra-badge");
         Assert.Equal(3, badges.Count);
         Assert.All(badges, badge =>
         {
@@ -449,7 +449,7 @@ public class RunTimelineTreeTests : BunitContext
 
         var cut = Render<RunTimelineTree>(p => p.Add(x => x.Run, run));
 
-        var badges = cut.FindAll(".run-tl-step .omni-badge");
+        var badges = cut.FindAll(".run-tl-step .lyra-badge");
         Assert.Equal("Skipped", badges[0].TextContent.Trim());
         Assert.Equal("Enum_TaskExecutionStatus_Cancelled", badges[1].TextContent.Trim());
         Assert.Null(badges[1].GetAttribute("title"));

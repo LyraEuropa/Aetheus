@@ -17,6 +17,8 @@ public partial class ProjectEdit
     internal ProjectModel _model = new();
     private bool _isNew => Id is null or 0;
     internal bool _saving;
+    private int? _organizationId;
+    private bool _organizationMissing;
     private int? _previousId = int.MinValue;
 
     protected override void OnParametersSet()
@@ -50,6 +52,8 @@ public partial class ProjectEdit
 
     internal async Task OnSubmit()
     {
+        _organizationMissing = Organizations.MustBeNamed(_organizationId);
+        if (_organizationMissing) return;
         _saving = true;
         var tags = _model.TagsRaw
             .Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
@@ -63,8 +67,7 @@ public partial class ProjectEdit
                 RepositoryUrl = string.IsNullOrWhiteSpace(_model.RepositoryUrl) ? null : _model.RepositoryUrl,
                 DefaultBranch = string.IsNullOrWhiteSpace(_model.DefaultBranch) ? null : _model.DefaultBranch,
                 Tags = tags,
-                // ADR-059: the project belongs to the organization the user is working in.
-                OrganizationId = Organizations.Active?.Id
+                OrganizationId = _organizationId
             }),
             successKey: "ProjectCreated",
             successTitleKey: "Created",

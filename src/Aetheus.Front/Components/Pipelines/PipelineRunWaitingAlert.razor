@@ -4,23 +4,23 @@
    records why it could not dispatch, here and in every triggered child. *@
 @if (Waits.Count > 0)
 {
-<OmniAlert Severity="OmniSeverity.Info" Title="@L["RunWaitingTitle"]">
+<LyraAlert Severity="LyraSeverity.Info" Title="@L["RunWaitingTitle"]">
         @foreach (var wait in Waits)
         {
             <div>
                 @if (wait.Source is { Length: > 0 } source)
                 {
-                    <OmniBadge Icon="@(BadgeIcon.For(OmniTone.Neutral))" Fill="OmniFill.Solid" Tone="OmniTone.Neutral" Class="omni-u-me-sm">@source</OmniBadge>
+                    <LyraBadge Icon="@(BadgeIcon.For(LyraTone.Neutral))" Fill="LyraFill.Solid" Tone="LyraTone.Neutral" Class="lyra-u-me-sm">@source</LyraBadge>
                 }
                 @Describe(wait.Reason)
                 @if (wait.Since is { } since)
                 {
-                    <span class="omni-u-text-muted omni-u-ms-sm">
+                    <span class="lyra-u-text-muted lyra-u-ms-sm">
                         @L["RunWaitingSince"]
                         <PipelineRunLiveDuration StartedAt="since" CompletedAt="null" IsRunning="true" />
                     </span>
                 }
             </div>
         }
-</OmniAlert>
+</LyraAlert>
 }

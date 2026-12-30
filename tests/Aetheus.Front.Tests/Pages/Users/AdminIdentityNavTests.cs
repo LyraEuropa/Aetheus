@@ -5,7 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Aetheus.Front.Tests.Pages.Users;
 
-/// <summary>R-7: Users, Organizations and Roles are three OE tabs, each tab a route; the search field of
+/// <summary>R-7: Users, Organizations and Roles are three LE tabs, each tab a route; the search field of
 /// the old bar is gone (each grid filters itself).</summary>
 public class AdminIdentityNavTests : BunitContext
 {

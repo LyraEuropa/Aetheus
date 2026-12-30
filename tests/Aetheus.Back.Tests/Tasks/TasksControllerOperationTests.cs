@@ -72,6 +72,15 @@ public sealed class TasksControllerOperationTests
         Assert.Equal(31, Assert.IsType<ServerTaskDto>(created.Value).Id);
     }
 
+    // A1206-1: the generic endpoint asks for a cron job what its own endpoint asks: Server Admin to save a
+    // command, Server Write to delete a job (a deletion carries no command).
+    [Fact]
+    public void ACronSave_RequiresServerAdmin_AndACronDeleteServerWrite()
+    {
+        Assert.Equal(new OperationPermission(Permission.Admin), OperationKindPermissions.For(OperationKind.CronSave));
+        Assert.Equal(new OperationPermission(Permission.Write), OperationKindPermissions.For(OperationKind.CronDelete));
+    }
+
     [Fact]
     public async Task AFirewallKind_WithWriteButWithoutTheFirewallKey_IsForbidden()
     {

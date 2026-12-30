@@ -22,7 +22,12 @@ public record OrganizationDetailDto(
     DateTime UpdatedAt,
     List<OrganizationMemberDto> Members,
     List<OrganizationProjectDto> Projects,
-    bool AutoCreateDevelopBranch = false);
+    bool AutoCreateDevelopBranch = false)
+{
+    /// <summary>The membership levels the reader of this detail may give to someone else or take from a member there: the
+    /// server refuses the others (403), so the page offers none of them. Empty until the server says so.</summary>
+    public IReadOnlyList<OrganizationRole> ChangeableLevels { get; init; } = [];
+}
 
 public record OrganizationMemberDto(
     int Id,

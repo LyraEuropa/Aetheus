@@ -9,7 +9,7 @@ public partial class SystemLogRulesDialog : ComponentBase, IDisposable
 {
     [Inject] private ApiClient Api { get; set; } = default!;
     [Inject] private ActiveOrganizationService Organizations { get; set; } = default!;
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private NotifyHelper Toast { get; set; } = default!;
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
 
@@ -30,7 +30,7 @@ public partial class SystemLogRulesDialog : ComponentBase, IDisposable
     {
         _model.Pattern = InitialPattern;
         _model.Category = InitialCategory;
-        _organizationId = Organizations.Active?.Id;
+        _organizationId = Organizations.OnlyOne?.Id;
         Organizations.Changed += OnOrganizationChanged;
         if (_organizationId is not null)
             await LoadAsync();
@@ -39,7 +39,7 @@ public partial class SystemLogRulesDialog : ComponentBase, IDisposable
     /// <summary>R-34: the organization chosen in the dialog itself (or switched elsewhere) loads its rules.</summary>
     private void OnOrganizationChanged() => _ = InvokeAsync(async () =>
     {
-        _organizationId = Organizations.Active?.Id;
+        _organizationId = Organizations.OnlyOne?.Id;
         _rules = [];
         if (_organizationId is not null)
             await LoadAsync();

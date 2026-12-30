@@ -54,7 +54,7 @@ public sealed class TelemetrySendIntervalNoteTests : BunitContext
 
         cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("[data-testid=telemetry-send-interval-observation]")));
         var observation = cut.Find("[data-testid=telemetry-send-interval-observation]");
-        Assert.Contains("omni-alert", observation.ClassName ?? string.Empty);
+        Assert.Contains("lyra-alert", observation.ClassName ?? string.Empty);
         Assert.Contains("Intervalle observé : un point par minute.", observation.TextContent);
         Assert.Contains("Aetheus.Telemetry 1.1.0", observation.TextContent);
     }

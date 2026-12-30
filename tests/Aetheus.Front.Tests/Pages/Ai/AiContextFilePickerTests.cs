@@ -44,16 +44,16 @@ public sealed class AiContextFilePickerTests : BunitContext
         cut.Find("#ai-context-add").Click();
 
     private static void Pick(IRenderedComponent<AiContextFilePicker> cut, string text) =>
-        cut.FindAll(".omni-tree__select").First(button => button.TextContent.Trim() == text).Click();
+        cut.FindAll(".lyra-tree__select").First(button => button.TextContent.Trim() == text).Click();
 
     [Fact]
     public void R3_13_TheTree_ListsFoldersBeforeFiles_AndAddsSeveralChoicesAtOnce()
     {
         var cut = RenderPicker();
         ClickAdd(cut);
-        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll(".omni-tree__select")));
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll(".lyra-tree__select")));
 
-        var texts = cut.FindAll(".omni-tree__select").Select(button => button.TextContent.Trim()).ToList();
+        var texts = cut.FindAll(".lyra-tree__select").Select(button => button.TextContent.Trim()).ToList();
         Assert.Equal(["docs", "AGENTS.md", "README.md"], texts);
 
         Pick(cut, "docs");
@@ -68,13 +68,13 @@ public sealed class AiContextFilePickerTests : BunitContext
     {
         var cut = RenderPicker();
         ClickAdd(cut);
-        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll(".omni-tree__toggle")));
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll(".lyra-tree__toggle")));
         Assert.DoesNotContain(_handler.Requests, request => request.Url.Contains("path=docs", StringComparison.Ordinal));
 
-        cut.Find(".omni-tree__toggle").Click();
+        cut.Find(".lyra-tree__toggle").Click();
 
         cut.WaitForAssertion(() => Assert.Contains(
-            cut.FindAll(".omni-tree__select"), button => button.TextContent.Trim() == "guide.md"));
+            cut.FindAll(".lyra-tree__select"), button => button.TextContent.Trim() == "guide.md"));
         Assert.Contains(_handler.Requests, request => request.Url.Contains("path=docs", StringComparison.Ordinal));
     }
 

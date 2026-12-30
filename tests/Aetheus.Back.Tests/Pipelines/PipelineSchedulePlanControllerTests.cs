@@ -53,6 +53,7 @@ public sealed class PipelineSchedulePlanControllerTests
     public async Task Plan_HandsTheServiceTheSourceBranchesTheReaderPicked()
     {
         _authz.GetUserOrganizationIdsAsync(Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>()).Returns([12]);
+        _authz.GetVisibleOrganizationIdsAsync(Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>()).Returns([12]);
         var plan = new SchedulePlanDto { OrganizationId = 12 };
         _service.GetPlanAsync(
                 12, From, From.AddDays(1), Arg.Any<IReadOnlyCollection<int>?>(), Arg.Any<ServerActionScope>(),
@@ -69,6 +70,7 @@ public sealed class PipelineSchedulePlanControllerTests
     public async Task Plan_WithABranchOutsideTheChoices_IsRefused_AndNothingIsRead()
     {
         _authz.GetUserOrganizationIdsAsync(Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>()).Returns([12]);
+        _authz.GetVisibleOrganizationIdsAsync(Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>()).Returns([12]);
 
         await Assert.ThrowsAsync<BadRequestException>(() => Plan(Controller(admin: false), 12, ["7:feature/x"]));
 
@@ -82,6 +84,7 @@ public sealed class PipelineSchedulePlanControllerTests
     public async Task Plan_HandsTheServiceTheServersTheCallerReadsAndAdministers()
     {
         _authz.GetUserOrganizationIdsAsync(Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>()).Returns([12]);
+        _authz.GetVisibleOrganizationIdsAsync(Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>()).Returns([12]);
         _authz.GetAccessibleResourceIdsAsync(Arg.Any<ClaimsPrincipal>(), ResourceType.Pipeline, Permission.Read, Arg.Any<CancellationToken>())
             .Returns([7]);
         _authz.GetAccessibleResourceIdsAsync(Arg.Any<ClaimsPrincipal>(), ResourceType.Server, Permission.Read, Arg.Any<CancellationToken>())
@@ -106,6 +109,7 @@ public sealed class PipelineSchedulePlanControllerTests
     public async Task Plan_HandsTheServiceTheProjectsAndServersTheCallerMayWrite_ForAiTasksAndBackups()
     {
         _authz.GetUserOrganizationIdsAsync(Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>()).Returns([12]);
+        _authz.GetVisibleOrganizationIdsAsync(Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>()).Returns([12]);
         _authz.GetAccessibleResourceIdsAsync(Arg.Any<ClaimsPrincipal>(), ResourceType.Project, Permission.Read, Arg.Any<CancellationToken>())
             .Returns([10, 11]);
         _authz.GetAccessibleResourceIdsAsync(Arg.Any<ClaimsPrincipal>(), ResourceType.Project, Permission.Write, Arg.Any<CancellationToken>())
@@ -133,6 +137,7 @@ public sealed class PipelineSchedulePlanControllerTests
     public async Task Plan_LetsOnlyASiteAdminSeeTheCveWatch(bool admin)
     {
         _authz.GetUserOrganizationIdsAsync(Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>()).Returns([12]);
+        _authz.GetVisibleOrganizationIdsAsync(Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>()).Returns([12]);
         var plan = new SchedulePlanDto { OrganizationId = 12 };
         _service.GetPlanAsync(
                 12, From, From.AddDays(1), Arg.Any<IReadOnlyCollection<int>?>(),
@@ -149,6 +154,7 @@ public sealed class PipelineSchedulePlanControllerTests
     public async Task Plan_ForAnotherOrganization_IsForbidden_AndNoServerActionIsRead()
     {
         _authz.GetUserOrganizationIdsAsync(Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>()).Returns([3]);
+        _authz.GetVisibleOrganizationIdsAsync(Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>()).Returns([3]);
 
         var result = await Plan(Controller(admin: false), 12);
 
@@ -166,6 +172,7 @@ public sealed class PipelineSchedulePlanControllerTests
         CanRead(true);
         PipelineOf(12);
         _authz.GetUserOrganizationIdsAsync(Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>()).Returns([3, 4]);
+        _authz.GetVisibleOrganizationIdsAsync(Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>()).Returns([3, 4]);
 
         var result = await Preview(Controller(admin: false));
 
@@ -181,6 +188,7 @@ public sealed class PipelineSchedulePlanControllerTests
         CanRead(true);
         PipelineOf(null);
         _authz.GetUserOrganizationIdsAsync(Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>()).Returns([3]);
+        _authz.GetVisibleOrganizationIdsAsync(Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>()).Returns([3]);
 
         Assert.IsType<ForbidResult>((await Preview(Controller(admin: false))).Result);
     }
@@ -209,6 +217,7 @@ public sealed class PipelineSchedulePlanControllerTests
         CanRead(true);
         PipelineOf(12);
         _authz.GetUserOrganizationIdsAsync(Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>()).Returns([12]);
+        _authz.GetVisibleOrganizationIdsAsync(Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>()).Returns([12]);
         _authz.GetAccessibleResourceIdsAsync(Arg.Any<ClaimsPrincipal>(), ResourceType.Pipeline, Permission.Read, Arg.Any<CancellationToken>())
             .Returns([7, 8]);
         var preview = new SchedulePreviewDto { PipelineId = 7 };

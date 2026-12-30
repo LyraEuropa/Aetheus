@@ -35,9 +35,9 @@ public sealed class AnsiLogDisplayTests : BunitContext
 
         AssertDrawnNotRaw(cut.Markup);
         Assert.Contains("3:27PM INF no leaks found", cut.Find(".run-log-line").TextContent, StringComparison.Ordinal);
-        Assert.Equal("3:27PM", cut.Find(".omni-ansi-fg-8").TextContent);
-        Assert.Equal("INF", cut.Find(".omni-ansi-fg-2").TextContent);
-        Assert.Equal("no leaks found", cut.Find(".omni-ansi-bold").TextContent);
+        Assert.Equal("3:27PM", cut.Find(".lyra-ansi-fg-8").TextContent);
+        Assert.Equal("INF", cut.Find(".lyra-ansi-fg-2").TextContent);
+        Assert.Equal("no leaks found", cut.Find(".lyra-ansi-bold").TextContent);
         // The display changes, the data does not: the stored line still holds its sequences.
         Assert.Equal(GitleaksLine, log.Message);
     }
@@ -75,7 +75,7 @@ public sealed class AnsiLogDisplayTests : BunitContext
     [Fact]
     public async Task R41_TheServerLogGrid_DrawsTheColours_AndItsMarkdownExportKeepsTheRawLine()
     {
-        var module = JSInterop.SetupModule("./_content/OmniEurope.Blazor/omni-document-editor.js");
+        var module = JSInterop.SetupModule("./_content/LyraEuropa.Blazor/lyra-document-editor.js");
         module.SetupVoid("download", _ => true).SetVoidResult();
         _handler.SetJsonResponse("api/servers/1/logs", new PaginatedResult<TaskLogDto>
         {
@@ -87,9 +87,9 @@ public sealed class AnsiLogDisplayTests : BunitContext
         cut.WaitForAssertion(() => Assert.Contains("no leaks found", cut.Markup, StringComparison.Ordinal));
 
         AssertDrawnNotRaw(cut.Markup);
-        Assert.Equal("INF", cut.Find(".omni-ansi-fg-2").TextContent);
+        Assert.Equal("INF", cut.Find(".lyra-ansi-fg-2").TextContent);
 
-        await cut.FindAll(".omni-data-grid__export-button")[0].ClickAsync(new());
+        await cut.FindAll(".lyra-data-grid__export-button")[0].ClickAsync(new());
         cut.WaitForAssertion(() => Assert.Single(module.Invocations["download"]));
         var markdown = Aetheus.Front.Tests.Shared.MarkdownExportText.AsRead(
             Encoding.UTF8.GetString(Assert.IsType<byte[]>(module.Invocations["download"].Single().Arguments[2])));

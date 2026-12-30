@@ -10,6 +10,7 @@ public sealed class AnalysisService(
     IAnalysisRepository repository,
     AnalysisIngestGate ingestGate,
     AnalysisPolicyEngine policyEngine,
+    IRunQualitySettingsReader qualitySettings,
     TimeProvider timeProvider,
     IAuditService audit,
     IDbTransactionScope transaction,
@@ -28,6 +29,7 @@ public sealed class AnalysisService(
         repository,
         ingestGate,
         policyEngine,
+        qualitySettings,
         timeProvider,
         transaction,
         notifier,
@@ -156,9 +158,19 @@ public sealed class AnalysisService(
     {
         var organizationId = await RequireProjectOrganizationAsync(projectId, ct).ConfigureAwait(false);
         var policies = await repository.GetPoliciesAsync(projectId, ct).ConfigureAwait(false);
-        return AnalysisPolicyResolver.Resolve(organizationId, projectId, policies)
+        return (await ResolveListedAsync(organizationId, projectId, policies, ct).ConfigureAwait(false))
             .Select(AnalysisMapper.ToDto)
             .ToList();
+    }
+
+    /// <summary>The rules of a level with the thresholds in force. A system rule stays one there, wherever its threshold comes
+    /// from: the page of the settings says the level.</summary>
+    private async Task<List<ResolvedAnalysisPolicy>> ResolveListedAsync(
+        int? organizationId, int? projectId, IEnumerable<AnalysisPolicy> stored, CancellationToken ct)
+    {
+        var settings = await qualitySettings.ReadInForceAsync(organizationId, projectId, ct).ConfigureAwait(false);
+        return [.. AnalysisPolicyResolver.Resolve(organizationId, projectId, stored, settings)
+            .Select(policy => policy.Policy.Id < 0 ? policy with { Scope = AnalysisPolicyScope.System, IsInherited = true } : policy)];
     }
 
     public async Task<AnalysisPolicyDto> CreatePolicyAsync(
@@ -194,7 +206,7 @@ public sealed class AnalysisService(
         var policies = await repository.GetPoliciesAsyncForConfigurationAsync(
             organizationId,
             ct).ConfigureAwait(false);
-        return AnalysisPolicyResolver.Resolve(organizationId, null, policies)
+        return (await ResolveListedAsync(organizationId, null, policies, ct).ConfigureAwait(false))
             .Select(AnalysisMapper.ToDto)
             .ToList();
     }
@@ -353,7 +365,7 @@ public sealed class AnalysisService(
         AnalysisPolicyMutationRules.ApplyPreviewCandidate(
             policies, effectiveOrganizationId, projectId, request);
 
-        var resolved = AnalysisPolicyResolver.Resolve(effectiveOrganizationId, projectId, policies);
+        var resolved = await ResolveListedAsync(effectiveOrganizationId, projectId, policies, ct).ConfigureAwait(false);
         var snapshot = string.Join('\n', resolved.Select(AnalysisPolicySnapshot.Serialize));
         var latestRunId = projectId.HasValue
             ? await repository.GetLatestProjectRunIdAsync(projectId.Value, ct).ConfigureAwait(false)

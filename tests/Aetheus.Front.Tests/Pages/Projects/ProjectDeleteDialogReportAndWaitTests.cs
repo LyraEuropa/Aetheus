@@ -3,10 +3,10 @@ using System.Net;
 using Aetheus.Front.Components.Projects;
 using Aetheus.Front.Tests.TestDoubles;
 using Bunit;
+using LyraEuropa.Blazor.Components;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.JSInterop;
-using OmniEurope.Blazor.Components;
 
 namespace Aetheus.Front.Tests.Pages.Projects;
 
@@ -24,7 +24,7 @@ public sealed class ProjectDeleteDialogReportAndWaitTests : BunitContext
     public ProjectDeleteDialogReportAndWaitTests()
     {
         _handler = BunitTestHelper.RegisterServices(this);
-        Services.AddSingleton<OmniDialogService>(sp => new SpyDialogService(
+        Services.AddSingleton<LyraDialogService>(sp => new SpyDialogService(
             sp.GetRequiredService<NavigationManager>(), sp.GetRequiredService<IJSRuntime>()));
     }
 
@@ -86,7 +86,7 @@ public sealed class ProjectDeleteDialogReportAndWaitTests : BunitContext
         cut.Find("#project-delete-confirm").Input("Portfolio");
         cut.Find("#project-delete-submit").Click();
 
-        var spy = (SpyDialogService)Services.GetRequiredService<OmniDialogService>();
+        var spy = (SpyDialogService)Services.GetRequiredService<LyraDialogService>();
         cut.WaitForAssertion(() => Assert.True(spy.Closed));
         Assert.Empty(cut.FindAll(".project-deletion-report-deleted, .project-deletion-report-kept, .project-deletion-outcome"));
         Assert.Contains("ProjectDeletionIntro", cut.Markup);
@@ -114,20 +114,20 @@ public sealed class ProjectDeleteDialogReportAndWaitTests : BunitContext
         // User choice of 2026-11-21: what is loading is said by a text and an indeterminate bar at the top of the dialog.
         var loading = cut.Find(".project-deletion-loading");
         Assert.Contains("ProjectDeletionLoadingImpact", loading.TextContent);
-        Assert.True(cut.FindComponent<OmniProgressBar>().Instance.Indeterminate);
+        Assert.True(cut.FindComponent<LyraProgressBar>().Instance.Indeterminate);
         Assert.Empty(cut.FindAll(".project-deletion-more"));
 
         previewGate.SetResult(PreviewDto() with { DeletionRequestedAt = DateTime.UtcNow });
         // The preview is in, the servers are being read: the bar stays in sight with what it now reads, never inside
         // the folded "Afficher plus" (which waits for the end of the loading), and the confirm button does not wake up.
         cut.WaitForAssertion(() => Assert.Contains("ProjectDeletionLoadingServers", cut.Find(".project-deletion-loading").TextContent));
-        Assert.True(cut.FindComponent<OmniProgressBar>().Instance.Indeterminate);
+        Assert.True(cut.FindComponent<LyraProgressBar>().Instance.Indeterminate);
         Assert.Empty(cut.FindAll(".project-deletion-more"));
         Assert.True(cut.Find("#project-delete-submit").HasAttribute("disabled"));
 
         discoveryGate.SetResult([Task(41, ProjectServerTaskPhase.Discovery, ProjectServerTaskState.Succeeded, Container)]);
         cut.WaitForAssertion(() => Assert.Empty(cut.FindAll(".project-deletion-loading")));
-        Assert.Empty(cut.FindComponents<OmniProgressBar>());
+        Assert.Empty(cut.FindComponents<LyraProgressBar>());
         // Once loaded, the folded part shows what was read.
         Assert.NotEmpty(cut.FindAll(".project-deletion-more"));
         Assert.False(cut.Find("#project-delete-submit").HasAttribute("disabled"));

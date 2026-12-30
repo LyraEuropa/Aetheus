@@ -96,7 +96,7 @@ public class ServerPortsSectionTests : BunitContext
     public async Task ReservationForm_IsFoldedByDefault_OpensOnDemand_AndTheGridStaysRendered()
     {
         var cut = RenderWith(ThreeReservations());
-        var fieldset = cut.FindComponent<OmniFieldset>();
+        var fieldset = cut.FindComponent<LyraFieldset>();
 
         Assert.False(fieldset.Instance.Expanded);
         Assert.False(cut.Find(".port-registry-form details").HasAttribute("open"));
@@ -498,7 +498,7 @@ public class ServerPortsSectionTests : BunitContext
             .Add(c => c.AgentOnline, true));
 
         cut.WaitForAssertion(() => Assert.Contains(Services.Toasts(), toast =>
-            toast.Severity == OmniEurope.Blazor.Components.OmniSeverity.Danger
+            toast.Severity == LyraEuropa.Blazor.Components.LyraSeverity.Danger
             && (toast.Summary == "PortRegistryLoadFailed" || toast.Detail == "PortRegistryLoadFailed")));
         Assert.DoesNotContain("portfolio-prod-front", cut.Markup);
     }

@@ -28,7 +28,7 @@ public class ContactAgentDialogTests : BunitContext
         Assert.Contains(_handler.Requests, r => r.Url.Contains("api/servers/1/contact"));
     }
 
-    /// <summary>Recette R-116: while the attempts run, OE's busy veil lies over their lines; no loader is added.</summary>
+    /// <summary>Recette R-116: while the attempts run, LE's busy veil lies over their lines; no loader is added.</summary>
     [Fact]
     public void WhileTheAttemptsRun_TheirLinesAreVeiled_AndNoLoaderIsAdded()
     {

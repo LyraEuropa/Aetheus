@@ -12,7 +12,7 @@ namespace Aetheus.Analyzers;
 /// Include must come before ordering/pagination to avoid query plan issues.
 /// </summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
-public sealed class PRM003_NoIncludeAfterOrderByAnalyzer : DiagnosticAnalyzer
+public sealed class PRM003_NoIncludeAfterOrderByAnalyzer() : SingleRuleInvocationAnalyzer(Rule)
 {
     public const string DiagnosticId = "PRM003";
 
@@ -28,16 +28,7 @@ public sealed class PRM003_NoIncludeAfterOrderByAnalyzer : DiagnosticAnalyzer
     private static readonly ImmutableHashSet<string> OrderingMethods =
         ["OrderBy", "OrderByDescending", "ThenBy", "ThenByDescending", "Skip", "Take"];
 
-    public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics => [Rule];
-
-    public override void Initialize(AnalysisContext context)
-    {
-        context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.None);
-        context.EnableConcurrentExecution();
-        context.RegisterSyntaxNodeAction(AnalyzeInvocation, SyntaxKind.InvocationExpression);
-    }
-
-    private static void AnalyzeInvocation(SyntaxNodeAnalysisContext context)
+    protected override void AnalyzeInvocation(SyntaxNodeAnalysisContext context)
     {
         var invocation = (InvocationExpressionSyntax)context.Node;
         if (invocation.Expression is not MemberAccessExpressionSyntax memberAccess) return;
@@ -55,9 +46,7 @@ public sealed class PRM003_NoIncludeAfterOrderByAnalyzer : DiagnosticAnalyzer
             return;
         }
 
-        ExpressionSyntax current = method.ReducedFrom is not null
-            ? memberAccess.Expression
-            : invocation.ArgumentList.Arguments.FirstOrDefault()?.Expression ?? memberAccess.Expression;
+        var current = QuerySource(method, invocation, memberAccess);
         if (TryFindOrderingMethod(
                 current,
                 invocation.SpanStart,

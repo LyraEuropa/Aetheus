@@ -456,6 +456,9 @@ public sealed class TaskTimeoutService(
             task.EnvironmentVariables = TaskEnvProtection.EmptyEnv;
             logger.LogWarning("Task #{TaskId} ({TaskName}) timed out in {State} state after {Minutes} minutes",
                 task.Id, task.Name, state, timeout.TotalMinutes);
+            AddTimeoutLine(task, now, state == "Assigned"
+                ? $"assigned to the agent at {Utc(task.AssignedAt ?? task.CreatedAt)}, the task had no recorded start after {(long)timeout.TotalSeconds} s"
+                : $"created at {Utc(task.CreatedAt)}, the task was waiting in the queue past its limit of {(long)timeout.TotalSeconds} s and its agent was not asking for work");
             accumulator.Add(task);
         }
     }
@@ -516,9 +519,25 @@ public sealed class TaskTimeoutService(
                 task.Id,
                 task.Name,
                 timeout.TotalSeconds);
+            AddTimeoutLine(task, now,
+                $"started at {Utc(task.StartedAt ?? task.CreatedAt)}, the task passed its limit of {(long)timeout.TotalSeconds} s with no recorded result");
             accumulator.Add(task);
         }
     }
+
+    /// <summary>A29-4: a task the control plane ends itself says so in its own log, with the state it was in. Without that line
+    /// a task never started and a task whose agent went silent read the same: a timeout and an empty log.</summary>
+    private static void AddTimeoutLine(ServerTask task, DateTime now, string reason) =>
+        task.Logs.Add(new TaskLog
+        {
+            Task = task,
+            Level = TaskLogLevel.Error,
+            Message = $"[timeout] Ended by the control plane: {reason}.",
+            Timestamp = now
+        });
+
+    private static string Utc(DateTime value) =>
+        value.ToString("yyyy-MM-dd HH:mm:ss 'UTC'", System.Globalization.CultureInfo.InvariantCulture);
 
     private async Task BroadcastTimedOutAsync(List<ServerTask> timedOutTasks, CancellationToken ct)
     {

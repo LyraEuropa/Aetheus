@@ -30,7 +30,7 @@ public sealed class ProductionSmokeTests : E2ETestBase
 
         await Page.GotoAsync(FrontendUrl, new() { WaitUntil = WaitUntilState.DOMContentLoaded });
         await Page.WaitForSelectorAsync("[data-testid='blazor-ready']", new() { Timeout = 30000 });
-        await Expect(Page.Locator(".omni-panel-menu")).ToBeVisibleAsync(new() { Timeout = 30000 });
+        await Expect(Page.Locator(".lyra-panel-menu")).ToBeVisibleAsync(new() { Timeout = 30000 });
 
         var socketUrl = await websocketConnected.Task.WaitAsync(TimeSpan.FromSeconds(30));
         var serverMessage = await serverMessageReceived.Task.WaitAsync(TimeSpan.FromSeconds(30));

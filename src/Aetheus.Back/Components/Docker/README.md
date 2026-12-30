@@ -10,8 +10,8 @@ Docker management per server: containers, images, networks, volumes, compose sta
 | `/api/servers/{serverId}/docker/containers` | GET | User | List containers |
 | `/api/servers/{serverId}/docker/action` | POST | User | Container action (start/stop/restart/remove) |
 | `/api/servers/{serverId}/docker/containers/logs` | POST | User | Container logs |
-| `/api/servers/{serverId}/docker/containers/{id}/inspect` | POST | User | Inspect container |
-| `/api/servers/{serverId}/docker/containers/{id}/env` | POST | User | Container env vars |
+| `/api/servers/{serverId}/docker/containers/{id}/inspect` | POST | `server.docker.container.env.view` | Inspect container (prints its environment) |
+| `/api/servers/{serverId}/docker/containers/{id}/env` | POST | `server.docker.container.env.view` | Container env vars |
 | `/api/servers/{serverId}/docker/containers/browse` | POST | User | Browse container filesystem |
 | `/api/servers/{serverId}/docker/images` | GET | User | List images |
 | `/api/servers/{serverId}/docker/images/pull` | POST | User | Pull image |
@@ -21,7 +21,7 @@ Docker management per server: containers, images, networks, volumes, compose sta
 | `/api/servers/{serverId}/docker/volumes` | GET | User | List volumes |
 | `/api/servers/{serverId}/docker/compose` | GET | User | List compose stacks |
 | `/api/servers/{serverId}/docker/compose/action` | POST | User | Compose action (up/down/restart) |
-| `/api/servers/{serverId}/docker/compose/{stack}/file` | GET | User | Read compose file |
+| `/api/servers/{serverId}/docker/compose/{stack}/file` | GET | `server.docker.container.env.view` | Read compose file, every variable resolved |
 | `/api/servers/{serverId}/docker/compose/file` | PUT | Admin | Save compose file and deploy the stack (typed `DockerComposeUp` operation) |
 | `/api/servers/{serverId}/docker/prune` | POST | Admin | Prune unused resources |
 | `/api/servers/{serverId}/docker/resource-limits` | POST | User | Update resource limits |

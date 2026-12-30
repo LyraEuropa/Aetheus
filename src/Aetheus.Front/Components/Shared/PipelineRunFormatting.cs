@@ -66,16 +66,16 @@ internal static class PipelineRunFormatting
 
     public static string FormatSize(long bytes) => DisplayFormatting.Size(bytes);
 
-    public static OmniTone GetRunBadge(PipelineStatus status) => PipelineHelper.GetRunBadge(status);
+    public static LyraTone GetRunBadge(PipelineStatus status) => PipelineHelper.GetRunBadge(status);
 
-    public static OmniTone GetStepBadge(TaskExecutionStatus status) => status switch
+    public static LyraTone GetStepBadge(TaskExecutionStatus status) => status switch
     {
-        TaskExecutionStatus.Success => OmniTone.Success,
-        TaskExecutionStatus.Failed => OmniTone.Danger,
-        TaskExecutionStatus.Running => OmniTone.Accent,
+        TaskExecutionStatus.Success => LyraTone.Success,
+        TaskExecutionStatus.Failed => LyraTone.Danger,
+        TaskExecutionStatus.Running => LyraTone.Accent,
         // Inert, not applicable (ui-patterns.md, badge colours): never the colour of a failure.
-        TaskExecutionStatus.Skipped => OmniTone.Neutral,
-        _ => OmniTone.Neutral
+        TaskExecutionStatus.Skipped => LyraTone.Neutral,
+        _ => LyraTone.Neutral
     };
 
     // RLBK: the deploy agent sets this output variable when a failed deploy's health gate triggered a
@@ -91,10 +91,10 @@ internal static class PipelineRunFormatting
 
     // Failed steps stay red, with an outline for failures that allow execution to continue.
     // Rolled-back deployments use the warning colour to distinguish restored service.
-    public static OmniTone GetStepBadge(PipelineStepRunDto step) =>
-        IsRolledBack(step) ? OmniTone.Warning
-        : IsSkippedWithoutWork(step) ? OmniTone.Neutral
-        : step.IsRejected ? OmniTone.Warning
+    public static LyraTone GetStepBadge(PipelineStepRunDto step) =>
+        IsRolledBack(step) ? LyraTone.Warning
+        : IsSkippedWithoutWork(step) ? LyraTone.Neutral
+        : step.IsRejected ? LyraTone.Warning
         : GetStepBadge(step.Status);
 
     /// <summary>A step that finished Success without doing its work, such as an
@@ -141,12 +141,18 @@ internal static class PipelineRunFormatting
         : step.IsRejected ? localizer.Localize(PipelineStatus.Rejected)
         : localizer.Localize(step.Status);
 
-    /// <summary>Tooltip of a step badge: why a failure did not block, why a step did no work, or the
+    /// <summary>Whether the engine skipped the step for a reason of its own, not for its condition: a trigger step for
+    /// which no agent of the system it needs was online (<c>skip_without_agent</c>).</summary>
+    public static bool IsSkippedWithReason(PipelineStepRunDto step) =>
+        step.Status == TaskExecutionStatus.Skipped && !string.IsNullOrWhiteSpace(step.SkippedReason);
+
+    /// <summary>Tooltip of a step badge: why a failure did not block, why a step did no work, or the reason or the
     /// condition that kept it from running.</summary>
-    public static string? StepStatusTitle(PipelineStepRunDto step, IStringLocalizer localizer) =>
+    public static string? StepStatusTitle(PipelineStepRunDto step, IStringLocalizer<AppStrings> localizer) =>
         IsNonBlockingFailure(step) && step.IsAdvisory ? localizer["StepAdvisoryHint"].Value
         : IsNonBlockingFailure(step) ? localizer["StepFailedNonBlocking"].Value
         : IsSkippedWithoutWork(step) ? SkippedWithoutWorkHint(step, localizer)
+        : IsSkippedWithReason(step) ? LaunchProblemText.DescribeStored(step.SkippedReason, localizer)
         : IsSkippedByCondition(step) ? step.SkippedCondition
         : step.IsRejected ? localizer["StepRejectedHint"].Value
         : null;
@@ -154,27 +160,27 @@ internal static class PipelineRunFormatting
     /// <summary>The icon a skipped status carries, so "skipped" is not told by its text alone and
     /// never by a colour it shares with Cancelled. Null for every other status (text-only
     /// badge).</summary>
-    public static OmniIconName? StepStatusIcon(PipelineStepRunDto step) =>
+    public static LyraIconName? StepStatusIcon(PipelineStepRunDto step) =>
         IsSkippedByCondition(step) || IsSkippedWithoutWork(step) ? SkippedIcon : null;
 
     /// <summary>The icon of a step's status badge: a text badge always carries one (badge rule of
     /// 2026-10-25, recette R-59), the same icons as the run statuses, skipped keeping its own.</summary>
-    public static OmniIconName StepBadgeIcon(PipelineStepRunDto step) =>
+    public static LyraIconName StepBadgeIcon(PipelineStepRunDto step) =>
         StepStatusIcon(step)
-        ?? (IsRolledBack(step) ? OmniIconName.Reset
-            : step.IsRejected ? OmniIconName.ShieldSlash
+        ?? (IsRolledBack(step) ? LyraIconName.Reset
+            : step.IsRejected ? LyraIconName.ShieldSlash
             : step.Status switch
             {
-                TaskExecutionStatus.Success => OmniIconName.Check,
-                TaskExecutionStatus.Failed or TaskExecutionStatus.Timeout => OmniIconName.Close,
-                TaskExecutionStatus.Running => OmniIconName.Sync,
-                TaskExecutionStatus.Cancelled => OmniIconName.Prohibit,
-                _ => OmniIconName.Timer
+                TaskExecutionStatus.Success => LyraIconName.Check,
+                TaskExecutionStatus.Failed or TaskExecutionStatus.Timeout => LyraIconName.Close,
+                TaskExecutionStatus.Running => LyraIconName.Sync,
+                TaskExecutionStatus.Cancelled => LyraIconName.Prohibit,
+                _ => LyraIconName.Timer
             });
 
     /// <summary>One icon for "skipped" everywhere (step badge, Gantt stage and step
     /// rows).</summary>
-    public const OmniIconName SkippedIcon = OmniIconName.ArrowUUpRight;
+    public const LyraIconName SkippedIcon = LyraIconName.ArrowUUpRight;
 
     // UCHN: cascade lineage read from a run's variables - the downstream-trigger handler forwards
     // UPSTREAM_PIPELINE (immediate parent name), UPSTREAM_RUN_ID (parent run, linkable) and
@@ -216,19 +222,19 @@ internal static class PipelineRunFormatting
 
     public static string CoverageColor(double rate) => rate switch
     {
-        >= 0.8 => "var(--omni-u-text-success)",
-        >= 0.5 => "var(--omni-u-text-warning)",
-        _ => "var(--omni-u-text-danger)"
+        >= 0.8 => "var(--lyra-color-success)",
+        >= 0.5 => "var(--lyra-color-warning)",
+        _ => "var(--lyra-color-danger)"
     };
 
     public static string CoverageColorClass(double rate) => rate switch
     {
-        >= 0.8 => "omni-u-text-success",
-        >= 0.5 => "omni-u-text-warning",
-        _ => "omni-u-text-danger"
+        >= 0.8 => "lyra-u-text-success",
+        >= 0.5 => "lyra-u-text-warning",
+        _ => "lyra-u-text-danger"
     };
 
-    /// <summary>Coverage gauge colours use the same tiers as <see cref="CoverageColorClass"/>: OE
+    /// <summary>Coverage gauge colours use the same tiers as <see cref="CoverageColorClass"/>: LE
     /// palette indices 1, 2 and 4 denote green, orange and red.</summary>
     public static int CoverageChartColorIndex(double rate) => rate switch
     {
@@ -249,17 +255,17 @@ internal static class PipelineRunFormatting
     // Average cyclomatic complexity: <=5 healthy, <=10 watch, higher is hot.
     public static string ComplexityColorClass(double avg) => avg switch
     {
-        <= 5 => "omni-u-text-success",
-        <= 10 => "omni-u-text-warning",
-        _ => "omni-u-text-danger"
+        <= 5 => "lyra-u-text-success",
+        <= 10 => "lyra-u-text-warning",
+        _ => "lyra-u-text-danger"
     };
 
     // CRAP: <=5 healthy, <=30 watch, higher is risky (hard-to-test complex code).
     public static string CrapColorClass(double crap) => crap switch
     {
-        <= 5 => "omni-u-text-success",
-        <= 30 => "omni-u-text-warning",
-        _ => "omni-u-text-danger"
+        <= 5 => "lyra-u-text-success",
+        <= 30 => "lyra-u-text-warning",
+        _ => "lyra-u-text-danger"
     };
 
     // Cobertura filenames are often long source paths; show the last two segments, full path on hover.

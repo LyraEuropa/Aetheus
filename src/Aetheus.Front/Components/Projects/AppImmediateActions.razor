@@ -5,36 +5,36 @@
    in its menu. The page veil is held while a request is sent; a success is a notification that fades (R-35),
    a failure or a wait stays an alert while the problem lasts, with the time of each step. *@
 <VeilHold Busy="@_busy" />
-<OmniStack Gap="OmniSpacing.Medium" data-testid="app-immediate-actions">
-    <OmniStack Orientation="OmniOrientation.Horizontal" Align="OmniAlignment.Center" Wrap="true" data-testid="app-immediate-actions-row">
+<LyraStack Gap="LyraSpacing.Medium" data-testid="app-immediate-actions">
+    <LyraStack Orientation="LyraOrientation.Horizontal" Align="LyraAlignment.Center" Wrap="true" data-testid="app-immediate-actions-row">
         @Leading
         <div>
-        <OmniSplitButton Text="@L["AppProbeNow"]" OnClick="@ProbeNowAsync" Busy="@_busy" Disabled="@(!CanProbe)"
+        <LyraSplitButton Text="@L["AppProbeNow"]" OnClick="@ProbeNowAsync" Busy="@_busy" Disabled="@(!CanProbe)"
                          MenuLabel="@L["AppImmediateActionsMore"]" data-testid="app-probe-now">
-            <Icon><OmniIcon Name="OmniIconName.Refresh" /></Icon>
+            <Icon><LyraIcon Name="LyraIconName.Refresh" /></Icon>
             <ChildContent>
-                <OmniMenuItem OnClick="@RequestTelemetryAsync" Disabled="@(!App.HasIngestKey)" data-testid="app-telemetry-now">
-                    <Icon><OmniIcon Name="@MaterialIconMap.Resolve(("insights"))" /></Icon>
+                <LyraMenuItem OnClick="@RequestTelemetryAsync" Disabled="@(!App.HasIngestKey)" data-testid="app-telemetry-now">
+                    <Icon><LyraIcon Name="@MaterialIconMap.Resolve(("insights"))" /></Icon>
                     <ChildContent>@L["AppTelemetryNow"]</ChildContent>
-                </OmniMenuItem>
+                </LyraMenuItem>
             </ChildContent>
-        </OmniSplitButton>
+        </LyraSplitButton>
         </div>
-    </OmniStack>
+    </LyraStack>
     @if (Prerequisite is { } missing)
     {
-        <OmniAlert Severity="OmniSeverity.Info" data-testid="app-immediate-prerequisite">@missing</OmniAlert>
+        <LyraAlert Severity="LyraSeverity.Info" data-testid="app-immediate-prerequisite">@missing</LyraAlert>
     }
     @if (_refusal is not null)
     {
-        <OmniAlert Severity="OmniSeverity.Danger" data-testid="app-immediate-refusal">@_refusal</OmniAlert>
+        <LyraAlert Severity="LyraSeverity.Danger" data-testid="app-immediate-refusal">@_refusal</LyraAlert>
     }
-    @if (AppImmediateActionText.Probe(L, _probe) is { Severity: not OmniSeverity.Success } probe)
+    @if (AppImmediateActionText.Probe(L, _probe) is { Severity: not LyraSeverity.Success } probe)
     {
-        <OmniAlert Severity="@probe.Severity" Title="@L["AppProbeNowTitle"]" data-testid="app-probe-now-result">@probe.Text</OmniAlert>
+        <LyraAlert Severity="@probe.Severity" Title="@L["AppProbeNowTitle"]" data-testid="app-probe-now-result">@probe.Text</LyraAlert>
     }
-    @if (AppImmediateActionText.Telemetry(L, _telemetry) is { Severity: not OmniSeverity.Success } telemetry)
+    @if (AppImmediateActionText.Telemetry(L, _telemetry) is { Severity: not LyraSeverity.Success } telemetry)
     {
-        <OmniAlert Severity="@telemetry.Severity" Title="@L["AppTelemetryNowTitle"]" data-testid="app-telemetry-now-result">@telemetry.Text</OmniAlert>
+        <LyraAlert Severity="@telemetry.Severity" Title="@L["AppTelemetryNowTitle"]" data-testid="app-telemetry-now-result">@telemetry.Text</LyraAlert>
     }
-</OmniStack>
+</LyraStack>

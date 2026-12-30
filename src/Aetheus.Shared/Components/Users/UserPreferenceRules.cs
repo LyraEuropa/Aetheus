@@ -10,7 +10,7 @@ namespace Aetheus.Shared.Components.Users;
 /// </summary>
 public static partial class UserPreferenceRules
 {
-    /// <summary>The longest key: OE grid keys are <c>omni.grid.</c> followed by the grid's state key.</summary>
+    /// <summary>The longest key: LE grid keys are <c>omni.grid.</c> followed by the grid's state key.</summary>
     public const int MaxKeyLength = 200;
 
     /// <summary>The longest JSON value of one preference, in characters.</summary>

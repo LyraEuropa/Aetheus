@@ -8,11 +8,11 @@ namespace Aetheus.Front.Tests.Architecture;
 public sealed class ListToolbarTitleAuditTests
 {
     private static readonly Regex Toolbar = new(
-        """<div class="pipeline-list-toolbar">(?<body>.*?)</Omni(?:Stack|Row)>""",
+        """<div class="pipeline-list-toolbar">(?<body>.*?)</Lyra(?:Stack|Row)>""",
         RegexOptions.Singleline | RegexOptions.CultureInvariant);
 
     private static readonly Regex Heading = new(
-        """TextStyle="TextStyle\.H[1-6]"|<h[1-6][\s>]|<OmniHeading\b""",
+        """TextStyle="TextStyle\.H[1-6]"|<h[1-6][\s>]|<LyraHeading\b""",
         RegexOptions.CultureInvariant);
 
     [Fact]
@@ -35,7 +35,7 @@ public sealed class ListToolbarTitleAuditTests
         // toolbar was a spacer and its actions; they moved to the page header (R-109) and the toolbar is gone.
         Assert.True(toolbars >= 1, $"Expected the shared list toolbars to be found, got {toolbars}.");
         Assert.True(violations.Count == 0,
-            "A list toolbar repeats the page title that OmniPageHeader already renders:\n"
+            "A list toolbar repeats the page title that LyraPageHeader already renders:\n"
             + string.Join("\n", violations));
     }
 }

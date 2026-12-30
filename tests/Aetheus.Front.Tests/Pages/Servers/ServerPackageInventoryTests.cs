@@ -6,7 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Aetheus.Front.Tests.Pages.Servers;
 
 /// <summary>Recette R3-59: the Services page lists every installed package, read-only (no action on any row),
-/// under OE's veil while the agent reads, and never shows a partial read as the full list.</summary>
+/// under LE's veil while the agent reads, and never shows a partial read as the full list.</summary>
 public sealed class ServerPackageInventoryTests : BunitContext
 {
     private readonly BunitTestHelper.TestHandler _handler;

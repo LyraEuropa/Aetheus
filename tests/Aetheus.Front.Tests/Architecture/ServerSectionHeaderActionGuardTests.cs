@@ -8,8 +8,8 @@ namespace Aetheus.Front.Tests.Architecture;
 /// server layout renders on the title line), with its menu beside it, never in a bar of the page body. A blue
 /// (Primary) button of a server section page is therefore inside
 /// <c>&lt;SectionContent SectionName="@PageHeaderActions.SectionName"&gt;</c>, or belongs to a smaller zone with
-/// its own action: a tab (<c>OmniTabsItem</c>, its toolbar or form), a grid row (<c>Template</c>), or a form or
-/// card that submits its own fields (<c>OmniTemplateForm</c>, <c>EditForm</c>, <c>OmniCard</c>).
+/// its own action: a tab (<c>LyraTabsItem</c>, its toolbar or form), a grid row (<c>Template</c>), or a form or
+/// card that submits its own fields (<c>LyraTemplateForm</c>, <c>EditForm</c>, <c>LyraCard</c>).
 /// </summary>
 public sealed partial class ServerSectionHeaderActionGuardTests
 {
@@ -36,26 +36,26 @@ public sealed partial class ServerSectionHeaderActionGuardTests
     {
         // The Apache page before R-29: Restart (blue) and its menu at the end of the status bar.
         const string before = """
-            <OmniRow Gap="OmniSpacing.Small" Align="OmniAlignment.Center" Class="omni-u-mb-lg">
-                <OmniBadge Fill="OmniFill.Solid">@L["Installed"]</OmniBadge>
+            <LyraRow Gap="LyraSpacing.Small" Align="LyraAlignment.Center" Class="lyra-u-mb-lg">
+                <LyraBadge Fill="LyraFill.Solid">@L["Installed"]</LyraBadge>
                 <div class="blade-content-spacer"></div>
-                <OmniButton Variant="OmniButtonVariant.Primary" Disabled="@(AgentOffline || _actionRunning)" OnClick="@(() => ShowConfirm(L["Restart"], L["ConfirmApacheRestart"], () => ExecuteActionAsync(ApacheAction.Restart)))"><Icon><OmniIcon Name="OmniIconName.Refresh" /></Icon><ChildContent><span>@L["Restart"]</span></ChildContent></OmniButton>
-                <OmniOverflowMenu Label="@L["MoreActions"]"></OmniOverflowMenu>
-            </OmniRow>
+                <LyraButton Variant="LyraButtonVariant.Primary" Disabled="@(AgentOffline || _actionRunning)" OnClick="@(() => ShowConfirm(L["Restart"], L["ConfirmApacheRestart"], () => ExecuteActionAsync(ApacheAction.Restart)))"><Icon><LyraIcon Name="LyraIconName.Refresh" /></Icon><ChildContent><span>@L["Restart"]</span></ChildContent></LyraButton>
+                <LyraOverflowMenu Label="@L["MoreActions"]"></LyraOverflowMenu>
+            </LyraRow>
             """;
         const string after = """
-            @* The main action <OmniButton Variant="OmniButtonVariant.Primary"> sits in the header. *@
+            @* The main action <LyraButton Variant="LyraButtonVariant.Primary"> sits in the header. *@
             <SectionContent SectionName="@PageHeaderActions.SectionName">
-                <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@(() => ExecuteActionAsync(ApacheAction.Restart))"><Icon><OmniIcon Name="OmniIconName.Refresh" /></Icon></OmniButton>
+                <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@(() => ExecuteActionAsync(ApacheAction.Restart))"><Icon><LyraIcon Name="LyraIconName.Refresh" /></Icon></LyraButton>
             </SectionContent>
-            <OmniTabsItem Key="sites"><OmniButton Variant="OmniButtonVariant.Primary" OnClick="@Add"></OmniButton></OmniTabsItem>
-            <Template Context="row"><OmniButton Variant="OmniButtonVariant.Primary" OnClick="@(() => Edit(row))"></OmniButton></Template>
-            <OmniSplitButton Variant="OmniButtonVariant.Secondary" Text="@L["Scan"]"></OmniSplitButton>
+            <LyraTabsItem Key="sites"><LyraButton Variant="LyraButtonVariant.Primary" OnClick="@Add"></LyraButton></LyraTabsItem>
+            <Template Context="row"><LyraButton Variant="LyraButtonVariant.Primary" OnClick="@(() => Edit(row))"></LyraButton></Template>
+            <LyraSplitButton Variant="LyraButtonVariant.Secondary" Text="@L["Scan"]"></LyraSplitButton>
             """;
 
         Assert.Equal([4], PrimaryButtonsOutsideTheHeader(before));
         Assert.Empty(PrimaryButtonsOutsideTheHeader(after));
-        Assert.Equal([1], PrimaryButtonsOutsideTheHeader("""<OmniSplitButton Variant="OmniButtonVariant.Primary" Text="@L["Scan"]"></OmniSplitButton>"""));
+        Assert.Equal([1], PrimaryButtonsOutsideTheHeader("""<LyraSplitButton Variant="LyraButtonVariant.Primary" Text="@L["Scan"]"></LyraSplitButton>"""));
     }
 
     /// <summary>The 1-based lines of the blue buttons outside the header and outside a tab or a grid row.</summary>
@@ -63,11 +63,11 @@ public sealed partial class ServerSectionHeaderActionGuardTests
     {
         var source = RazorComment().Replace(razor, comment => new string(comment.Value.Select(c => c == '\n' ? '\n' : ' ').ToArray()));
         var allowed = Zones(source, "SectionContent", requires: "PageHeaderActions.SectionName")
-            .Concat(Zones(source, "OmniTabsItem"))
+            .Concat(Zones(source, "LyraTabsItem"))
             .Concat(Zones(source, "Template"))
-            .Concat(Zones(source, "OmniTemplateForm"))
+            .Concat(Zones(source, "LyraTemplateForm"))
             .Concat(Zones(source, "EditForm"))
-            .Concat(Zones(source, "OmniCard"))
+            .Concat(Zones(source, "LyraCard"))
             .ToList();
 
         return ButtonStart().Matches(source)
@@ -108,9 +108,9 @@ public sealed partial class ServerSectionHeaderActionGuardTests
     [GeneratedRegex(@"@\*.*?\*@", RegexOptions.Singleline, matchTimeoutMilliseconds: 1000)]
     private static partial Regex RazorComment();
 
-    [GeneratedRegex(@"<(OmniButton|OmniSplitButton)\b", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
+    [GeneratedRegex(@"<(LyraButton|LyraSplitButton)\b", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
     private static partial Regex ButtonStart();
 
-    [GeneratedRegex(@"\bVariant=""OmniButtonVariant\.Primary""", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
+    [GeneratedRegex(@"\bVariant=""LyraButtonVariant\.Primary""", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
     private static partial Regex PrimaryVariant();
 }

@@ -55,11 +55,12 @@ internal sealed class PipelineResourceLockRepository(AppDbContext db, TimeProvid
         if (blocking is not null)
             return new PipelineResourceLockHolder(blocking.Key, blocking.PipelineRunId, blocking.PipelineName, blocking.BuildNumber);
 
-        // A finished holder no longer counts: its row goes, whatever ended it.
-        foreach (var stale in held.Where(l => !lineage.Contains(l.PipelineRunId)))
-            await DeleteAsync(l => l.Key == stale.Key && l.PipelineRunId == stale.PipelineRunId, ct).ConfigureAwait(false);
+        // A finished holder no longer counts, a run that started this one included: its row goes, whatever ended it.
+        foreach (var stale in held.Where(l => !ActiveStatuses.Contains(l.Status)))
+            await DeleteAsync(
+                l => l.Key == stale.Key && l.PipelineRunId == stale.PipelineRunId && !ActiveStatuses.Contains(l.PipelineRun.Status), ct).ConfigureAwait(false);
 
-        var alreadyHeld = held.Where(l => lineage.Contains(l.PipelineRunId)).Select(l => l.Key).ToHashSet(StringComparer.Ordinal);
+        var alreadyHeld = held.Where(l => ActiveStatuses.Contains(l.Status)).Select(l => l.Key).ToHashSet(StringComparer.Ordinal);
         var added = wanted.Where(key => !alreadyHeld.Contains(key))
             .Select(key => new PipelineResourceLock
             {

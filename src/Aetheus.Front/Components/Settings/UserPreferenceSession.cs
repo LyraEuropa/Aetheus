@@ -5,18 +5,18 @@ using Microsoft.Extensions.Logging;
 namespace Aetheus.Front.Components.Settings;
 
 /// <summary>
-/// R1-66 with OE 1.8.1: follows the signed-in user without reloading the page. Run at page start and
+/// R1-66 with LE 1.8.1: follows the signed-in user without reloading the page. Run at page start and
 /// after every change of the authentication state (sign-in, sign-out, another account): when the user
-/// differs from the one the preferences were last taken for, <see cref="OmniPreferences.ResetUserAsync"/>
-/// reads every preference of this page again for the new user (OmniAppearanceState, the grids with a
+/// differs from the one the preferences were last taken for, <see cref="LyraPreferences.ResetUserAsync"/>
+/// reads every preference of this page again for the new user (LyraAppearanceState, the grids with a
 /// state key and every <see cref="IUserPreferences.Changed"/> listener follow). Then, once per user and
 /// page, it copies this browser's former preferences, writes the former appearance when the user has none
-/// in OE yet, and takes the user's language: a language that differs from the one the page runs in still
+/// in LE yet, and takes the user's language: a language that differs from the one the page runs in still
 /// reloads the page in it (the satellite resources are loaded at start only), the way picking a language
 /// does. Nobody signed in: the appearance is the Aetheus default (dark), held in memory only.
 /// </summary>
 public sealed class UserPreferenceSession(
-    OmniPreferences omni,
+    LyraPreferences omni,
     IUserPreferences preferences,
     LegacyPreferenceMigration migration,
     LegacyAppearanceMigration appearance,
@@ -81,7 +81,7 @@ public sealed class UserPreferenceSession(
         catch (Exception exception) when (exception is HttpRequestException or JSException or TaskCanceledException)
         {
             // Mandatory: the session must start even when the preferences cannot be reached; the cache
-            // of this browser keeps answering and OmniPreferences synchronizes later.
+            // of this browser keeps answering and LyraPreferences synchronizes later.
             logger.LogWarning(exception, "The user preferences could not be synchronized at session start");
         }
     }

@@ -61,6 +61,15 @@ public class PermissionService
     public bool CanAdmin(ResourceType resourceType, int? resourceId = null)
         => HasPermission(resourceType, resourceId, Permission.Admin);
 
+    /// <summary>Whether the user may create a resource of this type in the organization (ORG25-2): Write on the whole type,
+    /// held there or site-wide, as the server checks it.</summary>
+    public bool CanCreateIn(ResourceType resourceType, int organizationId)
+        => _isAdmin || _permissions.Any(p =>
+            p.ResourceType == resourceType
+            && p.ResourceId is null
+            && p.Permission >= Permission.Write
+            && (p.OrganizationId is null || p.OrganizationId == organizationId));
+
     public bool CanReadAny(ResourceType resourceType)
         => _isAdmin || _permissions.Any(p =>
             p.ResourceType == resourceType

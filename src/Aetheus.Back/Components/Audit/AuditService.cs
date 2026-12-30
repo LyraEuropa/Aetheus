@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: EUPL-1.2
 using Aetheus.Back.Configuration;
 using Aetheus.Back.Data.Entities;
+using Aetheus.Back.Services;
 using Microsoft.Extensions.Caching.Memory;
 
 namespace Aetheus.Back.Components.Audit;
 
-public class AuditService(IAuditRepository repo, IHttpContextAccessor httpContextAccessor, IAuditChainService chainService, IMemoryCache cache, TimeProvider timeProvider, IAdminChangeNotifier? adminNotifier = null, IAuditActor? actor = null, ILogger<AuditService>? logger = null) : IAuditService
+public class AuditService(IAuditRepository repo, IHttpContextAccessor httpContextAccessor, IAuditChainService chainService, IMemoryCache cache, TimeProvider timeProvider, IAdminChangeNotifier? adminNotifier = null, IAuditActor? actor = null, ILogger<AuditService>? logger = null, IDbTransactionScope? transaction = null) : IAuditService
 {
-    private static readonly SemaphoreSlim ChainLock = new(1, 1);
     private const int MaxChainRaceRetries = 3;
 
     public async Task LogAsync(string action, string entityType, int? entityId = null, string? details = null, CancellationToken ct = default)
@@ -15,48 +15,53 @@ public class AuditService(IAuditRepository repo, IHttpContextAccessor httpContex
         // R-7: work moved off a request names the person captured in it (IAuditActor), not "system".
         var username = actor?.Username ?? httpContextAccessor.HttpContext?.User?.Identity?.Name ?? "system";
 
-        await ChainLock.WaitAsync(ct).ConfigureAwait(false);
-        try
+        async Task AppendAsync(CancellationToken token)
         {
-            // F-003: Timestamp is set here (AuditLog is exempted from the SaveChangesAsync hook)
-            // and the hash is computed BEFORE the single insert, so the row is never UPDATEd -
-            // compatible with the DB-level REVOKE UPDATE on AuditLogs (AuditLogAppendOnly).
-            // F-014: the in-process lock serializes writers within one instance; across instances
-            // the partial unique index on PreviousHash makes a fork impossible - the loser gets a
-            // DbUpdateException and retries against the new chain head.
-            for (var attempt = 0; ; attempt++)
-            {
-                var previousHash = await repo.GetLastHashAsync(ct).ConfigureAwait(false);
-
-                var log = new AuditLog
-                {
-                    Username = username,
-                    Action = action,
-                    EntityType = entityType,
-                    EntityId = entityId,
-                    Details = details,
-                    // Hashed as stored: PostgreSQL keeps microseconds (SITE-SEC-003).
-                    Timestamp = AuditChainService.ToStoredPrecision(timeProvider.GetUtcNow().UtcDateTime),
-                    PreviousHash = previousHash
-                };
-                log.Hash = chainService.ComputeHash(log, previousHash);
-
-                try
-                {
-                    await repo.AddAsync(log, ct).ConfigureAwait(false);
-                    await BroadcastAsync(log.Id, ct).ConfigureAwait(false);
-                    return;
-                }
-                catch (DbUpdateException exception) when (attempt < MaxChainRaceRetries)
-                {
-                    // The expected race: a concurrent instance appended first - re-read the head and retry.
-                    logger?.LogDebug(exception, "Audit chain append lost a race with another instance (attempt {Attempt}); retrying", attempt + 1);
-                }
-            }
+            var id = await repo.RunUnderChainLockAsync(
+                () => AppendToChainAsync(username, action, entityType, entityId, details, token), token).ConfigureAwait(false);
+            await BroadcastAsync(id, token).ConfigureAwait(false);
         }
-        finally
+
+        // In a transaction the entry is written just before the commit: the chain is then the last lock taken, so it
+        // cannot deadlock with the rows the transaction still has to write, and a long transaction does not hold it.
+        if (transaction?.TryRunBeforeCommit(AppendAsync) == true) return;
+        await AppendAsync(ct).ConfigureAwait(false);
+    }
+
+    private async Task<int> AppendToChainAsync(string username, string action, string entityType, int? entityId, string? details, CancellationToken ct)
+    {
+        // F-003: Timestamp is set here (AuditLog is exempted from the SaveChangesAsync hook)
+        // and the hash is computed BEFORE the single insert, so the row is never UPDATEd -
+        // compatible with the DB-level REVOKE UPDATE on AuditLogs (AuditLogAppendOnly).
+        // F-014: the chain lock serializes the writers of every instance. The partial unique index on
+        // PreviousHash still makes a fork impossible against a writer that does not take the lock (the
+        // previous version, during a blue-green switch): the loser retries against the new chain head.
+        for (var attempt = 0; ; attempt++)
         {
-            ChainLock.Release();
+            var previousHash = await repo.GetLastHashAsync(ct).ConfigureAwait(false);
+
+            var log = new AuditLog
+            {
+                Username = username,
+                Action = action,
+                EntityType = entityType,
+                EntityId = entityId,
+                Details = details,
+                // Hashed as stored: PostgreSQL keeps microseconds (SITE-SEC-003).
+                Timestamp = AuditChainService.ToStoredPrecision(timeProvider.GetUtcNow().UtcDateTime),
+                PreviousHash = previousHash
+            };
+            log.Hash = chainService.ComputeHash(log, previousHash);
+
+            try
+            {
+                await repo.AddAsync(log, ct).ConfigureAwait(false);
+                return log.Id;
+            }
+            catch (DbUpdateException exception) when (attempt < MaxChainRaceRetries)
+            {
+                logger?.LogDebug(exception, "Audit chain append lost a race with another instance (attempt {Attempt}); retrying", attempt + 1);
+            }
         }
     }
 

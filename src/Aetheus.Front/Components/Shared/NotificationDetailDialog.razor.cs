@@ -5,7 +5,7 @@ namespace Aetheus.Front.Components.Shared;
 public partial class NotificationDetailDialog
 {
     [Inject] private IJSRuntime Js { get; set; } = default!;
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
 
     [Parameter] public string Detail { get; set; } = string.Empty;

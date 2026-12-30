@@ -6,30 +6,30 @@
 {
     var count = Approvals.Items.Count;
     var label = string.Format(L["PendingApprovalsTooltip"].Value, count);
-    <div class="task-tracker-container omni-task-tracker pending-approvals-container">
+    <div class="task-tracker-container lyra-task-tracker pending-approvals-container">
         @* User exception (2026-09-28): a waiting approval is red in the top bar, where the rule would make it grey. *@
-        <OmniPopover Id="pending-approvals" Class="header-popover"
+        <LyraPopover Id="pending-approvals" Class="header-popover"
                      Open="@_popoverOpen" OpenChanged="@(open => _popoverOpen = open)"
-                     TriggerVariant="OmniButtonVariant.Danger"
+                     TriggerVariant="LyraButtonVariant.Danger"
                      TriggerClass="header-action-btn task-tracker-btn task-tracker-btn-wide task-tracker-btn-busy pending-approvals-btn"
                      TriggerTitle="@label"
                      Label="@label"
                      PopupLabel="@L["PendingApprovalsTitle"]">
-            <TriggerIcon><OmniIcon Name="OmniIconName.Stamp" Class="header-icon" /></TriggerIcon>
+            <TriggerIcon><LyraIcon Name="LyraIconName.Stamp" Class="header-icon" /></TriggerIcon>
             <TriggerContent>
                 <span class="task-tracker-count">@DisplayFormatting.BadgeCount(count)</span>
             </TriggerContent>
             <ChildContent>
                 <div class="task-tracker-popover">
                     <div class="task-tracker-header">
-                        <OmniHeading Level="OmniHeadingLevel.H5">@L["PendingApprovalsTitle"]</OmniHeading>
-                        <NumberBadge Fill="OmniFill.Solid" Tone="OmniTone.Warning">@count.ToString(System.Globalization.CultureInfo.CurrentCulture)</NumberBadge>
+                        <LyraHeading Level="LyraHeadingLevel.H5">@L["PendingApprovalsTitle"]</LyraHeading>
+                        <NumberBadge Fill="LyraFill.Solid" Tone="LyraTone.Warning">@count.ToString(System.Globalization.CultureInfo.CurrentCulture)</NumberBadge>
                     </div>
                     <div class="task-tracker-list">
                         @foreach (var approval in Approvals.Items)
                         {
                             <a href="@($"/pipelines/runs/{approval.PipelineRunId}")" class="task-tracker-row pending-approvals-row" @onclick="@(() => _popoverOpen = false)">
-                                <OmniIcon Name="OmniIconName.Stamp" Class="task-tracker-icon-assigned" />
+                                <LyraIcon Name="LyraIconName.Stamp" Class="task-tracker-icon-assigned" />
                                 <div class="task-tracker-row-body">
                                     <div class="task-tracker-row-name">@($"{approval.PipelineName} #{approval.PipelineRunNumber}")</div>
                                     <div class="task-tracker-row-meta">
@@ -43,6 +43,6 @@
                     </div>
                 </div>
             </ChildContent>
-        </OmniPopover>
+        </LyraPopover>
     </div>
 }

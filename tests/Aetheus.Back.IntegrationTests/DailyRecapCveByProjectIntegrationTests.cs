@@ -70,7 +70,7 @@ public sealed class DailyRecapCveByProjectIntegrationTests(PostgresFixture fixtu
         await using var db = NewContext();
         using var cache = new MemoryCache(Options.Create(new MemoryCacheOptions()));
         var scope = new DailyRecapRecipientScope(new DailyRecapRepository(db),
-            new ResourceAuthorizationService(new PermissionRepository(db), cache, new AuthzCacheEvictor()));
+            new ResourceAuthorizationService(new PermissionRepository(db), cache, new AuthzCacheEvictor(), new OrganizationSelection()));
         var report = await CollectAsync(db);
         Assert.Equal(["Alpha", "Beta"], report.CveProjects.Select(project => project.ProjectName));
 

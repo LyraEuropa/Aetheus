@@ -11,7 +11,7 @@ public partial class Edit
     [Inject] private ProjectDetailLoader Loader { get; set; } = default!;
     [Inject] private NavigationManager Nav { get; set; } = default!;
     [Inject] private Aetheus.Front.Components.Shared.BreadcrumbService Breadcrumb { get; set; } = default!;
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
 
     protected override async Task OnParametersSetAsync()
     {

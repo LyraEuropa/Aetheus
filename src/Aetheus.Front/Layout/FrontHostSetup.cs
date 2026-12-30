@@ -12,7 +12,7 @@ namespace Aetheus.Front.Layout;
 /// </summary>
 internal static class FrontHostSetup
 {
-    /// <summary>How often OmniPreferences re-reads the server's preferences while a tab stays open (R1-41).</summary>
+    /// <summary>How often LyraPreferences re-reads the server's preferences while a tab stays open (R1-41).</summary>
     internal static readonly TimeSpan PreferencesSyncInterval = TimeSpan.FromMinutes(5);
 
     /// <summary>Registers every front service on <paramref name="services"/>; in Production the log level
@@ -34,6 +34,9 @@ internal static class FrontHostSetup
 
         services.AddSingleton<AuthStateProvider>();
         services.AddSingleton<RealtimeSyncStatus>();
+        // ORG25-1: the organization the site is limited to, sent with every request and realtime connection.
+        services.AddSingleton<OrganizationChoice>();
+        services.AddTransient<OrganizationChoiceHandler>();
         services.AddSingleton<HubConnectionFactory>();
         services.AddSingleton<PermissionService>();
         services.AddSingleton<YamlSerializationService>();
@@ -61,6 +64,7 @@ internal static class FrontHostSetup
           .AddHttpMessageHandler<ClientApiTimingHandler>()
           .AddHttpMessageHandler<BrowserNoStoreHandler>()
           .AddHttpMessageHandler<ServerClockHandler>()
+          .AddHttpMessageHandler<OrganizationChoiceHandler>()
           .AddHttpMessageHandler<AuthDelegatingHandler>()
           .AddHttpMessageHandler<ErrorNotificationHandler>()
           .AddStandardResilienceHandler(options =>
@@ -94,8 +98,8 @@ internal static class FrontHostSetup
 
         // Breadcrumb
         services.AddScoped<Aetheus.Front.Components.Shared.BreadcrumbService>();
-        // OE's breadcrumb service, which OmniPageHeader reads, installs the Aetheus route trail.
-        services.AddScoped<IOmniBreadcrumbResolver, Aetheus.Front.Components.Shared.AetheusBreadcrumbResolver>();
+        // LE's breadcrumb service, which LyraPageHeader reads, installs the Aetheus route trail.
+        services.AddScoped<ILyraBreadcrumbResolver, Aetheus.Front.Components.Shared.AetheusBreadcrumbResolver>();
         services.AddScoped<Aetheus.Front.Components.Shared.ProjectNavContextService>();
         services.AddScoped<Aetheus.Front.Components.Shared.QualityChangeNotifier>();
         services.AddScoped<Aetheus.Front.Components.Shared.NotifyHelper>();
@@ -105,13 +109,14 @@ internal static class FrontHostSetup
         // R-99: the veil of the page body while an action started from a confirmation runs.
         services.AddScoped<Aetheus.Front.Components.Shared.BusyVeil>();
         services.AddScoped<Aetheus.Front.Components.Shared.AppDialogs>();
-        services.AddScoped<Aetheus.Front.Components.Shared.OmniDialogService>();
+        services.AddScoped<Aetheus.Front.Components.Shared.LyraDialogService>();
         services.AddScoped<Aetheus.Front.Components.Shared.ConfirmHelper>();
         services.AddScoped<Aetheus.Front.Components.Pipelines.PipelineRunGate>();
         services.AddScoped<Aetheus.Front.Components.Pipelines.PipelineRunDialogCoordinator>();
         services.AddScoped<Aetheus.Front.Components.Shared.PipelineImportState>();
         services.AddScoped<Aetheus.Front.Components.Pipelines.PipelineSetupProvisionState>();
         services.AddScoped<Aetheus.Front.Components.Pipelines.PipelineSetupCollectionState>();
+        services.AddScoped<Aetheus.Front.Components.Shared.UnsavedChangesGate>();
         // Scoped (one scope per page in WASM, as a singleton was): it reads the user preferences, which are scoped.
         services.AddScoped<Aetheus.Front.Components.Shared.ActiveOrganizationService>();
         // The Administration section's organization switcher (owner decision 2026-10-28), same lifetime.
@@ -140,19 +145,21 @@ internal static class FrontHostSetup
             client.BaseAddress = new Uri(nav.BaseUri);
         });
 
-        // OmniEurope.Blazor (ADR-046): the component library of the main UI.
-        services.AddOmniEuropeBlazor();
-        // R1-66: every user preference (OE and Aetheus, the appearance in OE's OmniAppearanceState) is kept per
+        // LyraEuropa.Blazor (ADR-046): the component library of the main UI.
+        services.AddLyraEuropaBlazor();
+        // R1-66: every user preference (LE and Aetheus, the appearance in LE's LyraAppearanceState) is kept per
         // user on the server, cached in the browser; a change of user resets them without reloading the page.
         services.AddSingleton<Aetheus.Front.Components.Users.PreferenceScope>();
-        // R1-41: the periodic synchronization polled GET api/users/me/preferences (OE default: every minute,
+        // D23-1: the sort of a runs list lives in this tab only, it is never part of the saved state.
+        services.AddSingleton<RunsGridVisitSorts>();
+        // R1-41: the periodic synchronization polled GET api/users/me/preferences (LE default: every minute,
         // plus once per tab shown again). A user's preferences change only when that user changes them (at
         // most from another device), so a longer period is enough; the cache still follows the store when a
         // tab becomes visible and when a key is first read.
-        // O-12: every OmniDataGrid keeps its sorts, filters, widths, column order and visibility, frozen
-        // columns, page size and groups, without a StateKey per grid: OE derives the key from the route and the
+        // O-12: every LyraDataGrid keeps its sorts, filters, widths, column order and visibility, frozen
+        // columns, page size and groups, without a StateKey per grid: LE derives the key from the route and the
         // grid's Id (else its columns), and the store above keeps it per user on the server.
-        services.AddOmniEuropePreferences<Aetheus.Front.Components.Users.ApiPreferenceStore>(options =>
+        services.AddLyraEuropaPreferences<Aetheus.Front.Components.Users.ApiPreferenceStore>(options =>
         {
             options.SyncInterval = PreferencesSyncInterval;
             options.PersistGridState = true;
@@ -161,11 +168,11 @@ internal static class FrontHostSetup
         services.AddScoped<Aetheus.Front.Components.Settings.LegacyPreferenceMigration>();
         services.AddScoped<Aetheus.Front.Components.Settings.LegacyAppearanceMigration>();
         services.AddScoped<Aetheus.Front.Components.Settings.UserPreferenceSession>();
-        // Register the common table settings as the OmniDataGrid default preset.
+        // Register the common table settings as the LyraDataGrid default preset.
         services.AddAetheusGridPresets();
-        // A text that belongs to Aetheus lives in Aetheus resources; a key named Omni_<package key> there
-        // replaces the OmniEurope text ("Se reconnecter" on the connection overlay).
-        services.AddOmniEuropeTextOverrides<Aetheus.Front.Resources.AppStrings>();
+        // A text that belongs to Aetheus lives in Aetheus resources; a key named Lyra_<package key> there
+        // replaces the LyraEuropa text ("Se reconnecter" on the connection overlay).
+        services.AddLyraEuropaTextOverrides<Aetheus.Front.Resources.AppStrings>();
 
         // Localization
         services.AddLocalization();

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: EUPL-1.2
+using System.Globalization;
 using System.Text.Json;
 using Aetheus.Back.Components.Pipelines;
 using Aetheus.Back.Data.Entities;
@@ -93,6 +94,25 @@ public sealed class PipelineScannerApiPartitionsTests
             1, Arg.Is<IReadOnlyCollection<string>>(warnings => warnings.Single().Contains("agent 'linux-01' reported no manifest hash", StringComparison.Ordinal)),
             Arg.Any<CancellationToken>());
         _repo.DidNotReceive().TrackTask(Arg.Any<ServerTask>());
+    }
+
+    /// <summary>Run 6068: the wait for a scanner slot used to consume the step's own timeout. The task and the DAST lease
+    /// now last the wait and the scan, and the agent is told the scan's own limit.</summary>
+    [Fact]
+    public async Task TheTaskAndItsLease_LastTheSlotWaitAndTheStepTimeout_AndTheAgentIsToldTheStepTimeout()
+    {
+        var dispatchedAt = DateTime.UtcNow;
+        var (_, env) = await DispatchAsync("http://127.0.0.1:$(PORT)/openapi/dast-0.json");
+
+        var task = _repo.ReceivedCalls()
+            .Where(call => call.GetMethodInfo().Name == nameof(IPipelineRepository.TrackTask))
+            .Select(call => (ServerTask)call.GetArguments()[0]!)
+            .Single();
+        Assert.Equal(9600 + 3600, task.TimeoutSeconds);
+        Assert.Equal("9600", env!["AETHEUS_SCANNER_TIMEOUT_SECONDS"]);
+        var leaseEnd = DateTime.Parse(
+            env["AETHEUS_SCANNER_DAST_LEASE_EXPIRES_AT"], CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind);
+        Assert.True(leaseEnd >= dispatchedAt.AddSeconds(9600 + 3600 + 900), $"The lease ends at {leaseEnd:O}.");
     }
 
     private async Task<(PipelineStepRun Step, Dictionary<string, string>? Env)> DispatchAsync(params string[] specifications)

@@ -2,9 +2,9 @@
 using Aetheus.Front.Components.Pipelines;
 using Aetheus.Front.Tests.TestDoubles;
 using Bunit;
+using LyraEuropa.Blazor.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
-using OmniEurope.Blazor.Components;
 
 namespace Aetheus.Front.Tests.Pages;
 
@@ -77,8 +77,8 @@ public class PipelineEditSaveWithParametersTests : BunitContext
     [Fact]
     public async Task R79_TheSaveClickOfTheSettingsTab_OnAGitManagedPipeline_OpensTheReviewDialogWithItsBranchChoice_WithoutAnyUnhandledException()
     {
-        var overlay = Services.GetRequiredService<OmniOverlayService>();
-        var host = Render<OmniComponentsHost>(parameters => parameters.Add(item => item.OverlayService, overlay));
+        var overlay = Services.GetRequiredService<LyraOverlayService>();
+        var host = Render<LyraComponentsHost>(parameters => parameters.Add(item => item.OverlayService, overlay));
         Services.GetRequiredService<Microsoft.AspNetCore.Components.NavigationManager>().NavigateTo("/pipelines/5?tab=settings");
         var cut = Render<PipelineEdit>(p => p.Add(x => x.Id, 5));
         cut.WaitForState(() => cut.Markup.Contains("w7-deploy", StringComparison.Ordinal));

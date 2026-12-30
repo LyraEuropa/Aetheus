@@ -18,7 +18,8 @@ internal static class PipelineVariableExpansion
     /// </summary>
     private static readonly HashSet<string> InjectedPerLeg = new(StringComparer.OrdinalIgnoreCase)
     {
-        "SYSTEM_STAGENAME", "AGENT_NAME", "AGENT_HOSTNAME", "AGENT_OS", "AGENT_PLATFORM", "AGENT_ID"
+        "SYSTEM_STAGENAME", "AGENT_NAME", "AGENT_HOSTNAME", "AGENT_OS", "AGENT_PLATFORM", "AGENT_ID",
+        "AGENT_OPTIONAL_FUNCTIONS"
     };
 
     private static readonly IReadOnlySet<string> NoHiddenNames = new HashSet<string>();

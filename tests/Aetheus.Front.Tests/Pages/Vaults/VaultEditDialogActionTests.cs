@@ -24,7 +24,7 @@ public sealed class VaultEditDialogActionTests : BunitContext
     {
         _handler = BunitTestHelper.RegisterServices(this);
         BunitTestHelper.UseImmediateDialogs(this);
-        _dialog = (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+        _dialog = (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
         _handler.SetJsonResponse("api/projects", new PaginatedResult<ProjectDto>
         {
             Items = [new ProjectDto { Id = 1, Name = "aetheus" }],
@@ -54,8 +54,8 @@ public sealed class VaultEditDialogActionTests : BunitContext
         if (cut.FindAll("button").FirstOrDefault(button =>
                 string.Equals(button.GetAttribute("title"), title, StringComparison.Ordinal)) is { } button)
             return button;
-        cut.FindAll(".omni-overflow-menu__trigger").Last().Click();
-        return cut.FindAll(".omni-menu__item")
+        cut.FindAll(".lyra-overflow-menu__trigger").Last().Click();
+        return cut.FindAll(".lyra-menu__item")
             .First(entry => entry.Names().Contains(title, StringComparison.Ordinal));
     }
 
@@ -66,8 +66,8 @@ public sealed class VaultEditDialogActionTests : BunitContext
     /// while open. Opening it first is what a user does, so the test does the same.</summary>
     private static IElement ToolsMenuItem(IRenderedComponent<VaultEdit> cut, string text)
     {
-        cut.Find(".omni-overflow-menu__trigger").Click();
-        return cut.FindAll(".omni-menu__item")
+        cut.Find(".lyra-overflow-menu__trigger").Click();
+        return cut.FindAll(".lyra-menu__item")
             .First(item => item.TextContent.Contains(text, StringComparison.Ordinal));
     }
 
@@ -133,8 +133,8 @@ public sealed class VaultEditDialogActionTests : BunitContext
 
         Assert.Single(cut.FindAll("button[title='Edit']"));
         Assert.Empty(cut.FindAll("button[title='Rotate'], button[title='Delete'], button[title='History'], button[title='CopyKeyReference']"));
-        cut.FindAll(".omni-overflow-menu__trigger").Last().Click();
-        var entries = cut.FindAll(".omni-menu__item").Select(entry => entry.TextContent.Trim()).ToList();
+        cut.FindAll(".lyra-overflow-menu__trigger").Last().Click();
+        var entries = cut.FindAll(".lyra-menu__item").Select(entry => entry.TextContent.Trim()).ToList();
         foreach (var label in new[] { "CopyKeyReference", "History", "Rotate", "Delete" })
             Assert.Contains(label, entries);
     }
@@ -244,8 +244,8 @@ public sealed class VaultEditDialogActionTests : BunitContext
 
     private void AssertFailureReportedWithoutSuccess(string detail)
     {
-        Assert.Contains(Services.Toasts(), toast => toast.Severity == OmniSeverity.Danger && toast.Detail == detail);
-        Assert.DoesNotContain(Services.Toasts(), toast => toast.Severity == OmniSeverity.Success);
+        Assert.Contains(Services.Toasts(), toast => toast.Severity == LyraSeverity.Danger && toast.Detail == detail);
+        Assert.DoesNotContain(Services.Toasts(), toast => toast.Severity == LyraSeverity.Success);
     }
 
     [Theory]

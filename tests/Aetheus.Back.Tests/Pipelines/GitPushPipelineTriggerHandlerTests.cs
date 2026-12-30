@@ -339,7 +339,7 @@ public sealed class GitPushPipelineTriggerHandlerTests
             24, "GitPush", Arg.Any<Dictionary<string, string>>(), Arg.Any<CancellationToken>());
     }
 
-    // Q12 (2026-11-27): the OmniEurope project holds OmniEurope.Blazor (its first repository) and OmniEurope.MCP.
+    // Q12 (2026-11-27): the LyraEuropa project holds LyraEuropa.Blazor (its first repository) and LyraEuropa.MCP.
 
     private const string DevelopYaml = "name: ci\ntrigger: webhook\nbranches:\n  - develop\nstages: []";
 
@@ -400,7 +400,7 @@ public sealed class GitPushPipelineTriggerHandlerTests
             12, Arg.Any<string>(), Arg.Any<Dictionary<string, string>?>(), Arg.Any<CancellationToken>());
     }
 
-    /// <summary>Q12 (production 2026-11-28): the OmniEurope project declares the OmniEurope.Blazor mirror (28) as
+    /// <summary>Q12 (production 2026-11-28): the LyraEuropa project declares the LyraEuropa.Blazor mirror (28) as
     /// its source; a push to omnieurope-mcp (45) never runs the pipelines that name no repository (oe-ci).</summary>
     [Fact]
     public async Task Q12_APushBesideTheDeclaredMirror_DoesNotRunThePipelinesThatNameNoRepository()
@@ -409,7 +409,7 @@ public sealed class GitPushPipelineTriggerHandlerTests
         _repositories.GetAccessibleRepositoriesAsync(Arg.Any<List<int>?>(), Arg.Any<CancellationToken>())
             .Returns([
                 new GitLightRepoDto { Id = 45, ProjectId = 7, Slug = "mcp", Name = "omnieurope-mcp" },
-                new GitLightRepoDto { Id = 28, ProjectId = 7, Slug = "blazor", Name = "OmniEurope.Blazor", IsExternalMirror = true }
+                new GitLightRepoDto { Id = 28, ProjectId = 7, Slug = "blazor", Name = "LyraEuropa.Blazor", IsExternalMirror = true }
             ]);
         _pipelineService.GetWebhookTriggeredPipelinesForProjectAsync(7, Arg.Any<CancellationToken>())
             .Returns([DevelopPipeline(238, sourceRepositoryId: null), DevelopPipeline(239, 45)]);

@@ -4,6 +4,7 @@ using System.Security.Claims;
 using System.Threading.RateLimiting;
 using Aetheus.Back.Components.Audit;
 using Aetheus.Back.Components.Auth;
+using Aetheus.Back.Components.PackageRegistry;
 using Aetheus.Back.Components.PersonalAccessTokens;
 using Aetheus.Back.Configuration;
 using Aetheus.Back.Extensions;
@@ -128,6 +129,7 @@ public sealed class RateLimitingExtensionsTests
     [Theory]
     [InlineData(nameof(AuthController.Login), "login")]
     [InlineData(nameof(AuthController.RegisterServer), "enrollment")]
+    [InlineData(nameof(AuthController.CheckRegistrationToken), "enrollment")]
     [InlineData(nameof(AuthController.Renew), "auth-token")]
     [InlineData(nameof(AuthController.RefreshToken), "auth-token")]
     public void AuthEndpoints_UseIndependentRateLimitPolicies(string methodName, string expectedPolicy)
@@ -231,7 +233,68 @@ public sealed class RateLimitingExtensionsTests
         await RateLimitingExtensions.WriteRejectionAsync(context, TestContext.Current.CancellationToken);
 
         Assert.Empty(audit.ReceivedCalls());
-        Assert.Contains("Too many authentication attempts", ReadBody(context.HttpContext), StringComparison.Ordinal);
+        var body = ReadBody(context.HttpContext);
+        Assert.Contains("Too many requests", body, StringComparison.Ordinal);
+        Assert.DoesNotContain("authentication", body, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("login", true)]
+    [InlineData("external-login", true)]
+    [InlineData("password-reset", true)]
+    [InlineData("auth-token", true)]
+    [InlineData("enrollment", true)]
+    [InlineData("otlp-ingest", false)]
+    [InlineData("webhook", false)]
+    public async Task WriteRejection_SaysAuthenticationOnlyOnTheSignInPolicies(string policy, bool authentication)
+    {
+        var context = RejectedContext("/api/any", Substitute.For<IAuditService>());
+        context.HttpContext.SetEndpoint(new Endpoint(
+            _ => Task.CompletedTask, new EndpointMetadataCollection(new EnableRateLimitingAttribute(policy)), "limited"));
+
+        await RateLimitingExtensions.WriteRejectionAsync(context, TestContext.Current.CancellationToken);
+
+        Assert.Equal(authentication, ReadBody(context.HttpContext).Contains("authentication", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task WriteRejection_GivesTheRequestLogThePartition_WithoutTheCredential()
+    {
+        var context = RejectedContext("/api/packages/nuget/v3/query", Substitute.For<IAuditService>());
+        context.HttpContext.Connection.RemoteIpAddress = IPAddress.Parse("192.0.2.10");
+        context.HttpContext.Request.Headers.Authorization = "Basic c2VjcmV0";
+        context.HttpContext.Items[PackageRegistryRateLimitPartitionMiddleware.CredentialPartitionItem] = "pat:7";
+
+        await RateLimitingExtensions.WriteRejectionAsync(context, TestContext.Current.CancellationToken);
+
+        Assert.Equal(
+            "rate limited: endpoint policy none, global partition pat:7, address 192.0.2.10",
+            context.HttpContext.Items[Aetheus.Back.Middleware.ErrorHandlingMiddleware.ErrorReasonItem]);
+    }
+
+    [Fact]
+    public async Task WriteRejection_PartitionWithLineBreaks_CannotForgeALogLine()
+    {
+        var context = RejectedContext("/api/servers", Substitute.For<IAuditService>());
+        context.HttpContext.User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Name, "a\r\nHTTP 200")], "Bearer"));
+
+        await RateLimitingExtensions.WriteRejectionAsync(context, TestContext.Current.CancellationToken);
+
+        var reason = Assert.IsType<string>(context.HttpContext.Items[Aetheus.Back.Middleware.ErrorHandlingMiddleware.ErrorReasonItem]);
+        Assert.DoesNotContain(reason, char.IsControl);
+    }
+
+    [Fact]
+    public void ResolveGlobalLimit_ValidatedRegistryCredential_HasItsOwnPartition()
+    {
+        var first = new DefaultHttpContext();
+        first.Connection.RemoteIpAddress = IPAddress.Parse("192.0.2.10");
+        first.Items[PackageRegistryRateLimitPartitionMiddleware.CredentialPartitionItem] = "run:12";
+        var anonymous = new DefaultHttpContext();
+        anonymous.Connection.RemoteIpAddress = IPAddress.Parse("192.0.2.10");
+
+        Assert.Equal(("run:12", BackendRuntimeDefaults.AuthenticatedUserRateLimit), RateLimitingExtensions.ResolveGlobalLimit(first));
+        Assert.Equal("ip:192.0.2.10", RateLimitingExtensions.ResolveGlobalLimit(anonymous).PartitionKey);
     }
 
     private static OnRejectedContext RejectedContext(string path, IAuditService audit)

@@ -1,43 +1,43 @@
 @* SPDX-License-Identifier: EUPL-1.2 *@
 
-<OmniStack Gap="OmniSpacing.Large">
+<LyraStack Gap="LyraSpacing.Large">
     @if (Branches.Count > 0)
     {
-        <OmniFormField Label="@L["CommitBranch"]" For="oe-formfield-pages-pipelines-pipelinesavedialog-1">
-            <OmniDropDown Id="oe-formfield-pages-pipelines-pipelinesavedialog-1" TValue="string" Options="@(Branches.ToOptions(item => (string)item, item => item))" Value="_branch" ValueChanged="OnBranchChangedAsync" ValueExpression="@(() => _branch)" />
-        </OmniFormField>
+        <LyraFormField Label="@L["CommitBranch"]" For="oe-formfield-pages-pipelines-pipelinesavedialog-1">
+            <LyraDropDown Id="oe-formfield-pages-pipelines-pipelinesavedialog-1" TValue="string" Options="@(Branches.ToOptions(item => (string)item, item => item))" Value="_branch" ValueChanged="OnBranchChangedAsync" ValueExpression="@(() => _branch)" />
+        </LyraFormField>
     }
 
     @if (_loading)
     {
-        <OmniAlert Severity="OmniSeverity.Info">@L["PipelineSaveRepositoryLoading"]</OmniAlert>
+        <LyraAlert Severity="LyraSeverity.Info">@L["PipelineSaveRepositoryLoading"]</LyraAlert>
     }
     else if (_repository is null)
     {
-        <OmniAlert Severity="OmniSeverity.Warning">@L["PipelineSaveRepositoryUnreadable"]</OmniAlert>
+        <LyraAlert Severity="LyraSeverity.Warning">@L["PipelineSaveRepositoryUnreadable"]</LyraAlert>
     }
     else if (AdoptsRepositoryFile)
     {
-        <OmniAlert Severity="OmniSeverity.Info">@L["PipelineSaveRepositoryFileKept"]</OmniAlert>
+        <LyraAlert Severity="LyraSeverity.Info">@L["PipelineSaveRepositoryFileKept"]</LyraAlert>
     }
     else if (OverwritesRepositoryChange)
     {
-        <OmniAlert Severity="OmniSeverity.Warning">@L["PipelineSaveRepositoryChanged"]</OmniAlert>
+        <LyraAlert Severity="LyraSeverity.Warning">@L["PipelineSaveRepositoryChanged"]</LyraAlert>
     }
     else if (SettingsOnly)
     {
-        <OmniAlert Severity="OmniSeverity.Info">@L["PipelineSaveSettingsOnly"]</OmniAlert>
+        <LyraAlert Severity="LyraSeverity.Info">@L["PipelineSaveSettingsOnly"]</LyraAlert>
     }
     else
     {
-        <OmniAlert Severity="OmniSeverity.Info">
+        <LyraAlert Severity="LyraSeverity.Info">
             @L["PipelineSaveCommitPreview"]
-        </OmniAlert>
+        </LyraAlert>
     }
 
-    <OmniDiffViewer Original="@DiffOriginal" Modified="@DiffModified" Language="yaml" Height="24rem" InteropModulePath="@EditorModules.Frame" ShowNavigation="true" Label="@L["Diff"]" />
+    <LyraDiffViewer Original="@DiffOriginal" Modified="@DiffModified" Language="yaml" Height="24rem" InteropModulePath="@EditorModules.Frame" ShowNavigation="true" Label="@L["Diff"]" />
 
     <DialogFooter OnCancel="Cancel">
-        <OmniButton Variant="OmniButtonVariant.Primary" Busy="_loading" OnClick="Confirm"><Icon><OmniIcon Name="OmniIconName.Save" /></Icon><ChildContent><span>@L["Save"]</span></ChildContent></OmniButton>
+        <LyraButton Variant="LyraButtonVariant.Primary" Busy="_loading" OnClick="Confirm"><Icon><LyraIcon Name="LyraIconName.Save" /></Icon><ChildContent><span>@L["Save"]</span></ChildContent></LyraButton>
     </DialogFooter>
-</OmniStack>
+</LyraStack>

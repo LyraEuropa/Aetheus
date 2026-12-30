@@ -14,16 +14,11 @@
       {
          "name": "build",
          "group": "pre-commit",
-         "command": "dotnet",
+         "command": "pwsh",
          "args": [
-            "build",
-            "-c",
-            "Release",
-            "--warnaserror",
-            "-p:HUSKY=0",
-            "-m:1",
-            "-v",
-            "q"
+            "-NoProfile",
+            "-Command",
+            "& { $ErrorActionPreference = 'Stop'; if (Test-Path scripts/pre-commit-build.ps1) { ./scripts/pre-commit-build.ps1 -Task build } else { dotnet build -c Release --warnaserror -p:HUSKY=0 -m:1 -v q }; exit $LASTEXITCODE }"
          ]
       },
       {
@@ -83,7 +78,7 @@
          "args": [
             "-NoProfile",
             "-Command",
-            "& { $env:UseLocalOmniEurope = 'false'; & ./launch-windows.ps1 -ta; exit $LASTEXITCODE }"
+            "& { $env:UseLocalLyraEuropa = 'false'; & ./launch-windows.ps1 -ta; exit $LASTEXITCODE }"
          ]
       }
    ]

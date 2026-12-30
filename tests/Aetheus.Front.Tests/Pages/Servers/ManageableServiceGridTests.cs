@@ -43,7 +43,7 @@ public class ManageableServiceGridTests : BunitContext
         Assert.Contains(textKey + "Banner", banner.TextContent, StringComparison.Ordinal);
         Assert.Equal("/tasks/9", banner.QuerySelector("a")!.GetAttribute("href"));
         var bar = Assert.Single(cut.FindAll("[role='progressbar']"));
-        Assert.Contains("omni-progress--indeterminate", bar.ClassList);
+        Assert.Contains("lyra-progress--indeterminate", bar.ClassList);
         Assert.NotNull(bar.Closest(".service-actions-in-flight"));
         // The line linked to the task stays beside the bar.
         Assert.Equal("/tasks/9", cut.Find(".service-action-state a").GetAttribute("href"));
@@ -76,9 +76,9 @@ public class ManageableServiceGridTests : BunitContext
         var cut = RenderGrid(Svc("nginx", running: false));
 
         var start = cut.Find("button[title='Start']");
-        Assert.Contains("omni-button--primary", start.ClassList);
+        Assert.Contains("lyra-button--primary", start.ClassList);
         var actions = start.ParentElement!;
-        Assert.Single(actions.QuerySelectorAll("button.omni-button--primary"));
+        Assert.Single(actions.QuerySelectorAll("button.lyra-button--primary"));
     }
 
     [Fact]
@@ -88,8 +88,8 @@ public class ManageableServiceGridTests : BunitContext
 
         Assert.Empty(cut.FindAll("button[title='Start']"));
         var stop = cut.Find("button[title='Stop']");
-        Assert.Contains("omni-button--danger", stop.ClassList);
-        Assert.Empty(stop.ParentElement!.QuerySelectorAll("button.omni-button--primary"));
+        Assert.Contains("lyra-button--danger", stop.ClassList);
+        Assert.Empty(stop.ParentElement!.QuerySelectorAll("button.lyra-button--primary"));
     }
 
     [Fact]
@@ -98,7 +98,7 @@ public class ManageableServiceGridTests : BunitContext
         var cut = RenderGrid(Svc("docker", running: true), showModuleLink: true);
 
         var open = cut.Find("button[aria-label='OpenModule: docker']");
-        Assert.Contains("omni-button--primary", open.ClassList);
+        Assert.Contains("lyra-button--primary", open.ClassList);
     }
 
     /// <summary>
@@ -148,8 +148,8 @@ public class ManageableServiceGridTests : BunitContext
     {
         var cut = RenderGrid(Svc("nginx", running: true));
 
-        // R3-53: the bar under the rows (OE frame) carries the Markdown export, like the other grids.
-        Assert.NotEmpty(cut.FindAll(".omni-data-grid__frame"));
+        // R3-53: the bar under the rows (LE frame) carries the Markdown export, like the other grids.
+        Assert.NotEmpty(cut.FindAll(".lyra-data-grid__frame"));
     }
 
     [Fact]
@@ -158,7 +158,7 @@ public class ManageableServiceGridTests : BunitContext
         var cut = RenderGrid(Svc("nginx", running: true));
 
         var row = cut.Find("button[title='Stop']").ParentElement!;
-        var standalone = row.QuerySelectorAll("button:not(.omni-menu__item):not(.omni-overflow-menu__trigger)")
+        var standalone = row.QuerySelectorAll("button:not(.lyra-menu__item):not(.lyra-overflow-menu__trigger)")
             .Select(b => b.GetAttribute("title")).ToList();
         Assert.Contains("Stop", standalone);
         Assert.DoesNotContain("Restart", standalone);
@@ -177,7 +177,7 @@ public class ManageableServiceGridTests : BunitContext
         cut.Find("input[aria-label='nginx']").Change(true);
 
         var bar = cut.Find(".service-bulk-bar");
-        var standalone = bar.QuerySelectorAll("button:not(.omni-menu__item):not(.omni-overflow-menu__trigger)")
+        var standalone = bar.QuerySelectorAll("button:not(.lyra-menu__item):not(.lyra-overflow-menu__trigger)")
             .Select(b => b.TextContent.Trim()).ToList();
         Assert.Equal(["Start"], standalone);
         Assert.NotNull(cut.FindMenuItem("Stop"));

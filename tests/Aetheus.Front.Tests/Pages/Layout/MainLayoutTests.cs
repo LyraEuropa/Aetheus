@@ -49,7 +49,7 @@ public class MainLayoutTests : BunitContext
         var cut = Render<MainLayout>();
 
         // PageHeader alone renders the breadcrumb so the shell adds no duplicate trail.
-        Assert.Empty(cut.FindAll(".omni-page-header__trail, .omni-breadcrumb"));
+        Assert.Empty(cut.FindAll(".lyra-page-header__trail, .lyra-breadcrumb"));
     }
 
     [Fact]
@@ -164,15 +164,15 @@ public class MainLayoutTests : BunitContext
     [Fact]
     public async Task TheMainArea_FollowsTheUsersContentWidth()
     {
-        var state = Services.GetRequiredService<OmniAppearanceState>();
+        var state = Services.GetRequiredService<LyraAppearanceState>();
         await state.SetFullWidthAsync(true);
         var cut = Render<MainLayout>();
         cut.WaitForAssertion(() => Assert.NotNull(cut.Find("#main-content")));
-        Assert.DoesNotContain("omni-main--wide", cut.Find("#main-content").ClassName, StringComparison.Ordinal);
+        Assert.DoesNotContain("lyra-main--wide", cut.Find("#main-content").ClassName, StringComparison.Ordinal);
 
         await cut.InvokeAsync(() => state.SetFullWidthAsync(false));
 
-        cut.WaitForAssertion(() => Assert.Contains("omni-main--wide", cut.Find("#main-content").ClassName, StringComparison.Ordinal));
+        cut.WaitForAssertion(() => Assert.Contains("lyra-main--wide", cut.Find("#main-content").ClassName, StringComparison.Ordinal));
     }
 
     [Fact]

@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: EUPL-1.2
+using Aetheus.Shared.Components.Organizations;
 using Bunit;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Aetheus.Front.Tests.Shared;
 
@@ -24,7 +26,7 @@ public class InstanceWelcomeWizardTests : BunitContext
     }
 
     private static List<string> StateBadges(IRenderedComponent<InstanceWelcomeWizard> cut) =>
-        cut.FindAll("tr[data-testid='onboarding-step'] .omni-badge")
+        cut.FindAll("[data-testid='onboarding-step'] .lyra-badge")
             .Select(badge => badge.TextContent.Trim())
             .ToList();
 
@@ -37,12 +39,30 @@ public class InstanceWelcomeWizardTests : BunitContext
 
         cut.WaitForAssertion(() =>
         {
-            Assert.Equal(5, cut.FindAll("tr[data-testid='onboarding-step']").Count);
+            Assert.Equal(5, cut.FindAll("[data-testid='onboarding-step']").Count);
             Assert.Equal(
                 ["OnboardingStepTodo", "OnboardingStepBlocked", "OnboardingStepTodo", "OnboardingStepTodo", "OnboardingStepTodo"],
                 StateBadges(cut));
             Assert.Contains("OnboardingBlockedNoProject", cut.Markup);
             Assert.Contains("InstanceGettingStartedTitle", cut.Markup);
+        });
+    }
+
+    /// <summary>ORG25-1: an empty organization among several is not an instance to set up; the checklist names it.</summary>
+    [Fact]
+    public async Task AnEmptyOrganizationAmongSeveral_IsNamedInsteadOfTheInstance()
+    {
+        _handler.SetJsonResponse("api/organizations/me", new List<MyOrganizationDto> { new(3, "Aetheus", "aetheus", OrganizationRole.Member), new(8, "Dacer", "dacer", OrganizationRole.Member) });
+        var orgs = Services.GetRequiredService<ActiveOrganizationService>();
+        await orgs.RefreshAsync(Xunit.TestContext.Current.CancellationToken);
+        await orgs.SetActiveAsync(8);
+
+        var cut = Render<InstanceWelcomeWizard>(p => p.Add(x => x.Projects, []).Add(x => x.ServerCount, 0));
+
+        cut.WaitForAssertion(() =>
+        {
+            Assert.Contains("OrganizationGettingStartedTitle", cut.Markup);
+            Assert.DoesNotContain("InstanceGettingStarted", cut.Markup);
         });
     }
 

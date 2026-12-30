@@ -6,7 +6,7 @@ namespace Aetheus.Front.Components.Servers;
 /// server. Shared by the server Tools menu and the Overview update action.</summary>
 internal sealed class AgentUpdateRequester(
     ApiClient api,
-    OmniDialogService dialog,
+    LyraDialogService dialog,
     NotifyHelper toast,
     IStringLocalizer<AppStrings> localizer)
 {
@@ -36,7 +36,7 @@ internal sealed class AgentUpdateRequester(
         var confirmed = await dialog.Confirm(
             question,
             localizer["UpdateAgent"],
-            new OmniConfirmOptions { OkButtonText = localizer["Update"], CancelButtonText = localizer["GoBack"] });
+            new LyraConfirmOptions { OkButtonText = localizer["Update"], CancelButtonText = localizer["GoBack"] });
         if (confirmed != true) return null;
 
         // No AlreadyUpToDate branch any more: the per-server action queues the update whatever version

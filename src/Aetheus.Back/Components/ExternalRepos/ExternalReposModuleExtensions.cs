@@ -11,6 +11,7 @@ public static class ExternalReposModuleExtensions
         this IServiceCollection services, IConfiguration configuration)
     {
         services.AddScoped<IExternalRepoService, ExternalRepoService>();
+        services.AddScoped<IExternalRepoRepointService, ExternalRepoRepointService>();
         services.AddScoped<IRepoSourceResolver, RepoSourceResolver>();
         services.AddHostedService<ExternalRepoSyncService>();
 

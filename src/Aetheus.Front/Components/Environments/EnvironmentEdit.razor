@@ -4,30 +4,30 @@
 
 <PageTitle>@(_isNew ? L["NewEnvironment"] : _detail?.Name ?? L["Environment"]) - Aetheus</PageTitle>
 
-<OmniPageHeader Title="@(_isNew ? L["NewEnvironment"] : _detail?.Name ?? "")" ShowBack="true" BackHref="@LocalReturnUrl.Validated(ReturnUrl)" Subtitle="@Breadcrumb.Subtitle()">
-    <Icon><OmniIcon Name="@MaterialIconMap.Resolve("layers")" /></Icon>
+<LyraPageHeader Title="@(_isNew ? L["NewEnvironment"] : _detail?.Name ?? "")" ShowBack="true" BackHref="@LocalReturnUrl.Validated(ReturnUrl)" Subtitle="@Breadcrumb.Subtitle()">
+    <Icon><LyraIcon Name="@MaterialIconMap.Resolve("layers")" /></Icon>
     <Badges>
         @if (!_isNew && _detail is not null)
         {
-            <OmniBadge Icon="@(BadgeIcon.For(TypeStyle(_detail.Type)))" Fill="OmniFill.Solid" Tone="@TypeStyle(_detail.Type)">@L.Localize(_detail.Type)</OmniBadge>
-            <NumberBadge Fill="OmniFill.Solid" Tone="OmniTone.Neutral">@string.Format(L["ServersCount"], _detail.Servers.Count)</NumberBadge>
+            <LyraBadge Icon="@(BadgeIcon.For(TypeStyle(_detail.Type)))" Fill="LyraFill.Solid" Tone="@TypeStyle(_detail.Type)">@L.Localize(_detail.Type)</LyraBadge>
+            <NumberBadge Fill="LyraFill.Solid" Tone="LyraTone.Neutral">@string.Format(L["ServersCount"], _detail.Servers.Count)</NumberBadge>
         }
     </Badges>
     <ActionsContent>
         @if (!_isNew)
         {
-            <OmniButton Variant="OmniButtonVariant.Danger" OnClick="@OnDelete" Label="@L["Delete"]" title="@L["Delete"]"><Icon><OmniIcon Name="OmniIconName.Delete" /></Icon><ChildContent><span>@L["Delete"]</span></ChildContent></OmniButton>
+            <LyraButton Variant="LyraButtonVariant.Danger" OnClick="@OnDelete" Label="@L["Delete"]" title="@L["Delete"]"><Icon><LyraIcon Name="LyraIconName.Delete" /></Icon><ChildContent><span>@L["Delete"]</span></ChildContent></LyraButton>
         }
     </ActionsContent>
-</OmniPageHeader>
+</LyraPageHeader>
 
 @if (!_isNew && _notFound)
 {
-    <OmniAlert Severity="OmniSeverity.Warning">@L["EnvironmentNotFound"]</OmniAlert>
+    <LyraAlert Severity="LyraSeverity.Warning">@L["EnvironmentNotFound"]</LyraAlert>
 }
 else if (!_isNew && _loadFailed)
 {
-    <OmniAlert Severity="OmniSeverity.Danger">@L["LoadFailed"]</OmniAlert>
+    <LyraAlert Severity="LyraSeverity.Danger">@L["LoadFailed"]</LyraAlert>
 }
 else if (!_isNew && _detail is null)
 {
@@ -35,103 +35,102 @@ else if (!_isNew && _detail is null)
 }
 else
 {
-    RenderFragment form = @<OmniTemplateForm TModel="EnvironmentModel" Model="@_model" OnValidSubmit="@OnSubmit">
-        <OmniDataAnnotationsValidator Localizer="@L" />
-        <OmniStack>
+    RenderFragment form = @<LyraTemplateForm TModel="EnvironmentModel" Model="@_model" OnValidSubmit="@OnSubmit">
+        <UnsavedFormSignal />
+        <LyraDataAnnotationsValidator Localizer="@L" />
+        <LyraStack>
         @if (_isNew)
         {
             @* R-69: a plain card like the dashboard's, its title an H5 beside an icon of the usual size. *@
-            <OmniCard data-testid="environment-copy-source">
-                <OmniRow Gap="OmniSpacing.Large" Align="OmniAlignment.Center">
-                    <OmniColumn Span="12" MediumSpan="5">
-                        <OmniStack Gap="OmniSpacing.XSmall">
-                            <OmniStack Orientation="OmniOrientation.Horizontal" Align="OmniAlignment.Center" Gap="OmniSpacing.Small">
-                                <OmniIcon Name="OmniIconName.Copy" Class="omni-u-text-accent" />
-                                <OmniHeading Level="OmniHeadingLevel.H5" Class="omni-u-m-0">@L["StartFromExistingEnvironment"]</OmniHeading>
-                            </OmniStack>
-                            <OmniText Element="OmniTextElement.Paragraph" Class="environment-copy-source__hint">
+            <LyraCard data-testid="environment-copy-source">
+                <LyraRow Gap="LyraSpacing.Large" Align="LyraAlignment.Center">
+                    <LyraColumn Span="12" MediumSpan="5">
+                        <LyraStack Gap="LyraSpacing.XSmall">
+                            <LyraStack Orientation="LyraOrientation.Horizontal" Align="LyraAlignment.Center" Gap="LyraSpacing.Small">
+                                <LyraIcon Name="LyraIconName.Copy" Class="lyra-u-text-accent" />
+                                <LyraHeading Level="LyraHeadingLevel.H5" Class="lyra-u-m-0">@L["StartFromExistingEnvironment"]</LyraHeading>
+                            </LyraStack>
+                            <LyraText Element="LyraTextElement.Paragraph" Class="environment-copy-source__hint">
                                 @L["StartFromExistingEnvironmentHint"]
-                            </OmniText>
-                        </OmniStack>
-                    </OmniColumn>
-                    <OmniColumn Span="12" MediumSpan="7">
-                        <OmniFormField Label="@L["SourceEnvironment"]" Class="omni-u-w-100" For="oe-formfield-pages-environments-environmentedit-1">
-                            <OmniDropDown Id="oe-formfield-pages-environments-environmentedit-1" TValue="int?" Options="@CopySourceOptions"
+                            </LyraText>
+                        </LyraStack>
+                    </LyraColumn>
+                    <LyraColumn Span="12" MediumSpan="7">
+                        <LyraFormField Label="@L["SourceEnvironment"]" Class="lyra-u-w-100" For="oe-formfield-pages-environments-environmentedit-1">
+                            <LyraDropDown Id="oe-formfield-pages-environments-environmentedit-1" TValue="int?" Options="@CopySourceOptions"
                                 Value="@_sourceEnvironmentId" ValueChanged="@(value => OnSourceEnvironmentChanged(value))"
                                 ValueExpression="@(() => _sourceEnvironmentId)"
                                 AllowEmpty="true" Filterable="true"
-                                Placeholder="@L["CreateEnvironmentFromScratch"]" Class="omni-u-w-100" />
-                        </OmniFormField>
-                    </OmniColumn>
-                </OmniRow>
-            </OmniCard>
+                                Placeholder="@L["CreateEnvironmentFromScratch"]" Class="lyra-u-w-100" />
+                        </LyraFormField>
+                    </LyraColumn>
+                </LyraRow>
+            </LyraCard>
         }
-        <OmniRow Gap="OmniSpacing.Large">
-            <OmniColumn Span="12" MediumSpan="6">
-                <OmniStack Gap="OmniSpacing.Small">
-                    <OmniFormField Label="@L["Name"]" For="Name">
-                        <OmniTextBox @bind-Value="_model.Name"
+        <LyraRow Gap="LyraSpacing.Large">
+            <LyraColumn Span="12" MediumSpan="6">
+                <LyraStack Gap="LyraSpacing.Small">
+                    <LyraFormField Label="@L["Name"]" For="Name">
+                        <LyraTextBox @bind-Value="_model.Name"
 
                             Id="Name" />
                         <ValidationMessage For="@(() => _model.Name)" />
-                    </OmniFormField>
-                    <OmniFormField Label="@L["Description"]" For="Description">
-                        <OmniTextArea @bind-Value="_model.Description"
+                    </LyraFormField>
+                    <LyraFormField Label="@L["Description"]" For="Description">
+                        <LyraTextArea @bind-Value="_model.Description"
 
                             Id="Description" Rows="3" />
-                    </OmniFormField>
-                    <OmniFormField Label="@L["Type"]" For="oe-formfield-pages-environments-environmentedit-4">
-                        <OmniDropDown Id="oe-formfield-pages-environments-environmentedit-4" TValue="EnvironmentType" Options="@(_typeOptions.ToOptions(item => (EnvironmentType)item.Value, item => item.Text))" @bind-Value="_model.Type" />
-                    </OmniFormField>
-                </OmniStack>
-            </OmniColumn>
-            <OmniColumn Span="12" MediumSpan="6">
-                <OmniStack Gap="OmniSpacing.Small">
-                    <OmniFormField Label="@L["Project"]" For="oe-formfield-pages-environments-environmentedit-5">
-                        <OmniDropDown Id="oe-formfield-pages-environments-environmentedit-5" TValue="int?" Options="@(_projects.ToOptions(item => (int?)item.Id, item => item.Name))"
-                            @bind-Value="_model.ProjectId" AllowEmpty="true" Placeholder="@L["NoProject"]" />
-                    </OmniFormField>
-                    <OmniSwitch @bind-Value="_model.RequireApproval">@L["RequireApproval"]</OmniSwitch>
+                    </LyraFormField>
+                    <LyraFormField Label="@L["Type"]" For="oe-formfield-pages-environments-environmentedit-4">
+                        <LyraDropDown Id="oe-formfield-pages-environments-environmentedit-4" TValue="EnvironmentType" Options="@(_typeOptions.ToOptions(item => (EnvironmentType)item.Value, item => item.Text))" @bind-Value="_model.Type" />
+                    </LyraFormField>
+                </LyraStack>
+            </LyraColumn>
+            <LyraColumn Span="12" MediumSpan="6">
+                <LyraStack Gap="LyraSpacing.Small">
+                    <OwningProjectField @ref="_owner" Id="oe-formfield-pages-environments-environmentedit-5" Projects="@_projects" @bind-Value="_model.ProjectId"
+                                        SavedOwnerless="@(_detail is null ? null : _detail.ProjectId is null)" />
+                    <LyraSwitch @bind-Value="_model.RequireApproval">@L["RequireApproval"]</LyraSwitch>
 
                     @if (_model.RequireApproval)
                     {
-                        <OmniFormField For="oe-pages-environments-environmentedit-numeric-1"><LabelContent>@L["ApprovalTimeoutMinutes"]</LabelContent><ChildContent><OmniNumeric TValue="int" @bind-Value="_model.ApprovalTimeoutMinutes" Minimum="1" Maximum="10080" Id="oe-pages-environments-environmentedit-numeric-1" /></ChildContent></OmniFormField>
-                        <OmniFormField Label="@L["ApprovalInstructions"]" Help="@L["ApprovalInstructionsHelp"]" Id="ApprovalInstructionsField" For="ApprovalInstructions">
-                            <OmniTextArea @bind-Value="_model.ApprovalInstructions"
+                        <LyraFormField For="oe-pages-environments-environmentedit-numeric-1"><LabelContent>@L["ApprovalTimeoutMinutes"]</LabelContent><ChildContent><LyraNumeric TValue="int" @bind-Value="_model.ApprovalTimeoutMinutes" Minimum="1" Maximum="10080" Id="oe-pages-environments-environmentedit-numeric-1" /></ChildContent></LyraFormField>
+                        <LyraFormField Label="@L["ApprovalInstructions"]" Help="@L["ApprovalInstructionsHelp"]" Id="ApprovalInstructionsField" For="ApprovalInstructions">
+                            <LyraTextArea @bind-Value="_model.ApprovalInstructions"
 
                                 Id="ApprovalInstructions" Rows="2" AriaDescribedBy="ApprovalInstructionsField-help-content" />
-                        </OmniFormField>
+                        </LyraFormField>
                     }
-                    <OmniSwitch @bind-Value="_model.DastEnabled">@L["DastEnabled"]</OmniSwitch>
+                    <LyraSwitch @bind-Value="_model.DastEnabled">@L["DastEnabled"]</LyraSwitch>
                     @if (_model.DastEnabled)
                     {
-                        <OmniSwitch @bind-Value="_model.DastIsEphemeral">@L["DastEphemeral"]</OmniSwitch>
-                        <OmniSwitch @bind-Value="_model.DastContainsRealData">@L["DastContainsRealData"]</OmniSwitch>
-                        <OmniFormField Label="@L["DastAllowedHosts"]" Help="@L["DastAllowedHostsHelp"]" Id="DastAllowedHostsField" For="DastAllowedHosts">
-                            <OmniTextArea @bind-Value="_model.DastAllowedHosts"
+                        <LyraSwitch @bind-Value="_model.DastIsEphemeral">@L["DastEphemeral"]</LyraSwitch>
+                        <LyraSwitch @bind-Value="_model.DastContainsRealData">@L["DastContainsRealData"]</LyraSwitch>
+                        <LyraFormField Label="@L["DastAllowedHosts"]" Help="@L["DastAllowedHostsHelp"]" Id="DastAllowedHostsField" For="DastAllowedHosts">
+                            <LyraTextArea @bind-Value="_model.DastAllowedHosts"
 
                                 Id="DastAllowedHosts" AriaDescribedBy="DastAllowedHostsField-help-content" Rows="3" Placeholder="@L["PlaceholderAllowedHosts"]" />
-                        </OmniFormField>
+                        </LyraFormField>
                     }
-                </OmniStack>
-            </OmniColumn>
-        </OmniRow>
+                </LyraStack>
+            </LyraColumn>
+        </LyraRow>
 
-        <OmniHeading Level="OmniHeadingLevel.H5">@L["Servers"]</OmniHeading>
-        <OmniMultiSelect aria-label="@L["Servers"]" TValue="int"
+        <LyraHeading Level="LyraHeadingLevel.H5">@L["Servers"]</LyraHeading>
+        <LyraMultiSelect aria-label="@L["Servers"]" TValue="int"
                          Value="@_model.ServerIds"
                          ValueChanged="@(values => _model.ServerIds = values)"
                          ValueExpression="@(() => _model.ServerIds)"
-                         Options="@_servers.Select(server => new OmniOption<int>(server.Id, server.Name)).ToArray()"
+                         Options="@_servers.Select(server => new LyraOption<int>(server.Id, server.Name)).ToArray()"
                          Filterable="true"
                          Placeholder="@L["SelectServers"]"
-                         Class="omni-u-w-100" />
+                         Class="lyra-u-w-100" />
 
-        <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Small">
-            <OmniButton Variant="OmniButtonVariant.Primary" ButtonType="OmniButtonType.Submit" Class="@(_saving ? "btn-busy" : null)" Busy="@(_saving)"><Icon><OmniIcon Name="@MaterialIconMap.Resolve((_isNew ? "add" : "save"))" /></Icon><ChildContent><span>@(_isNew ? L["Create"] : L["Save"])</span></ChildContent></OmniButton>
-        </OmniStack>
-        </OmniStack>
-    </OmniTemplateForm>;
+        <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.Small">
+            <LyraButton Variant="LyraButtonVariant.Primary" ButtonType="LyraButtonType.Submit" Class="@(_saving ? "btn-busy" : null)" Busy="@(_saving)"><Icon><LyraIcon Name="@MaterialIconMap.Resolve((_isNew ? "add" : "save"))" /></Icon><ChildContent><span>@(_isNew ? L["Create"] : L["Save"])</span></ChildContent></LyraButton>
+        </LyraStack>
+        </LyraStack>
+    </LyraTemplateForm>;
 
     @* R-10: an existing environment has two tabs, its form (unchanged) and the database's expand/contract tracking
        (R-18, unchanged). A new environment has no tracking yet: its form stays alone. *@
@@ -143,14 +142,14 @@ else
     {
         <UrlSyncedTabs Slugs="@TabSlugs" Class="environment-edit-tabs">
             <Tabs>
-                <OmniTabsItem Key="overview" Title="@L["Overview"]"><Icon><OmniIcon Name="@MaterialIconMap.Resolve("dashboard")" /></Icon><ChildContent>
+                <LyraTabsItem Key="overview" Title="@L["Overview"]"><Icon><LyraIcon Name="@MaterialIconMap.Resolve("dashboard")" /></Icon><ChildContent>
                     @* The form's root is a display: contents wrapper with no box of its own: as the first child of the
                        panel it left the strip with no measurable content below it (page rule 2.blocks-touching). *@
-                    <OmniStack>@form</OmniStack>
-                </ChildContent></OmniTabsItem>
-                <OmniTabsItem Key="expand-contract" Title="@L["SchemaTrackingTabEnvironment"]"><Icon><OmniIcon Name="OmniIconName.Database" /></Icon><ChildContent>
+                    <LyraStack>@form</LyraStack>
+                </ChildContent></LyraTabsItem>
+                <LyraTabsItem Key="expand-contract" Title="@L["SchemaTrackingTabEnvironment"]"><Icon><LyraIcon Name="LyraIconName.Database" /></Icon><ChildContent>
                     <EnvironmentSchemaTracking EnvironmentId="@_detail!.Id" />
-                </ChildContent></OmniTabsItem>
+                </ChildContent></LyraTabsItem>
             </Tabs>
         </UrlSyncedTabs>
     }

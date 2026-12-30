@@ -1,0 +1,15 @@
+@* SPDX-License-Identifier: EUPL-1.2 *@
+@* VER-27: the package a library project publishes on nuget.org, saved apart from the project form. Its latest stable version
+   is then the version the project shows; empty for a project that publishes none. *@
+<LyraSettingsSection Title="@L["ProjectNuGetPackage"]">
+    <LyraSettingsTile Title="@L["ProjectNuGetPackageSetting"]" Description="@Description" data-testid="project-nuget-package-setting">
+        <Icon><LyraIcon Name="LyraIconName.Package" /></Icon>
+        <ChildContent>
+            <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.Small" Align="LyraAlignment.Center" Wrap="true">
+                <LyraTextBox @bind-Value="_packageId" Id="project-nuget-package-id" Placeholder="@L["ProjectNuGetPackagePlaceholder"]"
+                             aria-label="@L["ProjectNuGetPackageSetting"]" maxlength="@ProjectNuGetPackageLimits.PackageIdMaxLength" />
+                <LyraButton Variant="LyraButtonVariant.Primary" OnClick="SaveAsync" Busy="@_saving" data-testid="project-nuget-package-save"><Icon><LyraIcon Name="LyraIconName.Save" /></Icon><ChildContent><span>@L["Save"]</span></ChildContent></LyraButton>
+            </LyraStack>
+        </ChildContent>
+    </LyraSettingsTile>
+</LyraSettingsSection>

@@ -4,8 +4,8 @@
 
 <PageTitle>@L["Dashboard"] - Aetheus</PageTitle>
 
-<OmniPageHeader Title="@L["Dashboard"]" Subtitle="@Breadcrumb.Subtitle()">
-    <Icon><OmniIcon Name="@MaterialIconMap.Resolve("space_dashboard")" /></Icon>
+<LyraPageHeader Title="@L["Dashboard"]" Subtitle="@Breadcrumb.Subtitle()">
+    <Icon><LyraIcon Name="@MaterialIconMap.Resolve("space_dashboard")" /></Icon>
     <Badges>
         <HelpLink PageKey="dashboard" />
     </Badges>
@@ -13,10 +13,10 @@
         @if (Auth.IsAdmin)
         {
             @* The page's main action, so it carries the primary colour. *@
-            <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@(() => Nav.NavigateTo("/dashboards"))" title="@L["ManageDashboards"]" Label="@L["ManageDashboards"]"><Icon><OmniIcon Name="OmniIconName.Settings" /></Icon><ChildContent><span>@L["Manage"]</span></ChildContent></OmniButton>
+            <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@(() => Nav.NavigateTo("/dashboards"))" title="@L["ManageDashboards"]" Label="@L["ManageDashboards"]"><Icon><LyraIcon Name="LyraIconName.Settings" /></Icon><ChildContent><span>@L["Manage"]</span></ChildContent></LyraButton>
         }
     </ActionsContent>
-</OmniPageHeader>
+</LyraPageHeader>
 
 @if (Permissions.IsLoaded && !CanViewDashboard)
 {
@@ -24,81 +24,82 @@
 }
 else
 {
-<OmniStack>
+<LyraStack>
 <InstanceWelcomeWizard Projects="@_dashboard?.Projects" ServerCount="@(_dashboard?.TotalServers ?? 0)" />
 <PendingApprovalsPanel />
 @if (_dashboardLoadFailed || _appSummaryLoadFailed)
 {
-    <OmniAlert Severity="OmniSeverity.Danger">@L["GridLoadFailed"]</OmniAlert>
+    <LyraAlert Severity="LyraSeverity.Danger">@L["GridLoadFailed"]</LyraAlert>
 }
 
-@* R-41 (2026-10-25): the four panels are OE tiles of one OmniTileGrid again (same width, same height; on a phone they stack and share the height of the tallest). *@
-<OmniTileGrid Columns="2" Gap="OmniSpacing.Large" Class="dashboard-tile-row">
-        <OmniCard Class="dashboard-tile">
-            <OmniStack Orientation="OmniOrientation.Horizontal" Wrap="true" Align="OmniAlignment.Center" Justify="OmniJustification.Between" Class="omni-u-mb-sm" Gap="OmniSpacing.Large">
-                <OmniStack Orientation="OmniOrientation.Horizontal" Align="OmniAlignment.Center" Gap="OmniSpacing.Small" Class="dashboard-tile-title">
-                    <OmniIcon Name="OmniIconName.Database" />
-                    <OmniHeading Level="OmniHeadingLevel.H5" Class="omni-u-m-0">@L["Servers"]</OmniHeading>
+@* R-41 (2026-10-25): the panels are LE tiles of one LyraTileGrid (same width, same height; on a phone they stack).
+   D23-9: that height is fixed (app.css, dashboard-fixed-tiles), never the height of the longest list. *@
+<LyraTileGrid Columns="2" Gap="LyraSpacing.Large" Class="dashboard-tile-row dashboard-fixed-tiles">
+        <LyraCard Class="dashboard-tile">
+            <LyraStack Orientation="LyraOrientation.Horizontal" Wrap="true" Align="LyraAlignment.Center" Justify="LyraJustification.Between" Class="lyra-u-mb-sm" Gap="LyraSpacing.Large">
+                <LyraStack Orientation="LyraOrientation.Horizontal" Align="LyraAlignment.Center" Gap="LyraSpacing.Small" Class="dashboard-tile-title">
+                    <LyraIcon Name="LyraIconName.Database" />
+                    <LyraHeading Level="LyraHeadingLevel.H5" Class="lyra-u-m-0">@L["Servers"]</LyraHeading>
                     <DashboardEnlargeLink Href="/dashboard/servers" Title="@L["Servers"]" />
-                </OmniStack>
+                </LyraStack>
                 @* R14-6: one badge per nonzero count; in a narrow tile the status name gives way to an icon (StatusCountBadge). *@
-                <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Small" Align="OmniAlignment.Center">
-                    <StatusCountBadge Count="@(_dashboard?.OnlineServers ?? 0)" Label="@L.Localize(ServerStatus.Online)" Tone="OmniTone.Success" Icon="OmniIconName.Check" />
-                    <StatusCountBadge Count="@(_dashboard?.OfflineServers ?? 0)" Label="@L.Localize(ServerStatus.Offline)" Tone="OmniTone.Danger" Icon="OmniIconName.Close" />
-                </OmniStack>
-            </OmniStack>
+                <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.Small" Align="LyraAlignment.Center">
+                    <StatusCountBadge Count="@(_dashboard?.OnlineServers ?? 0)" Label="@L.Localize(ServerStatus.Online)" Tone="LyraTone.Success" Icon="LyraIconName.Check" />
+                    <StatusCountBadge Count="@(_dashboard?.OfflineServers ?? 0)" Label="@L.Localize(ServerStatus.Offline)" Tone="LyraTone.Danger" Icon="LyraIconName.Close" />
+                </LyraStack>
+            </LyraStack>
             <DashboardServersGrid @ref="_serversGrid" Servers="@(_dashboard?.Servers)" IsLoading="@_dashboardLoading" />
-        </OmniCard>
-        <OmniCard Class="dashboard-tile">
-            <OmniStack Orientation="OmniOrientation.Horizontal" Wrap="true" Align="OmniAlignment.Center" Justify="OmniJustification.Between" Class="omni-u-mb-sm" Gap="OmniSpacing.Large">
-                <OmniStack Orientation="OmniOrientation.Horizontal" Align="OmniAlignment.Center" Gap="OmniSpacing.Small" Class="dashboard-tile-title">
-                    <OmniIcon Name="OmniIconName.Reset" />
-                    <OmniHeading Level="OmniHeadingLevel.H5" Class="omni-u-m-0">@L["RecentRuns"]</OmniHeading>
+        </LyraCard>
+        <LyraCard Class="dashboard-tile">
+            <LyraStack Orientation="LyraOrientation.Horizontal" Wrap="true" Align="LyraAlignment.Center" Justify="LyraJustification.Between" Class="lyra-u-mb-sm" Gap="LyraSpacing.Large">
+                <LyraStack Orientation="LyraOrientation.Horizontal" Align="LyraAlignment.Center" Gap="LyraSpacing.Small" Class="dashboard-tile-title">
+                    <LyraIcon Name="LyraIconName.Reset" />
+                    <LyraHeading Level="LyraHeadingLevel.H5" Class="lyra-u-m-0">@L["RecentRuns"]</LyraHeading>
                     <DashboardEnlargeLink Href="/dashboard/runs" Title="@L["RecentRuns"]" />
-                </OmniStack>
+                </LyraStack>
                 @* R-36: only the "running" badge, counting root runs (a run nobody triggered), never the runs they triggered. *@
-                <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Small" Align="OmniAlignment.Center">
-                    <StatusCountBadge Count="@RunningRootRunCount" Label="@L.Localize(PipelineStatus.Running)" Tone="OmniTone.Info" Icon="OmniIconName.Sync" />
-                </OmniStack>
-            </OmniStack>
+                <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.Small" Align="LyraAlignment.Center">
+                    <StatusCountBadge Count="@RunningRootRunCount" Label="@L.Localize(PipelineStatus.Running)" Tone="LyraTone.Info" Icon="LyraIconName.Sync" />
+                </LyraStack>
+            </LyraStack>
             @* The dashboard lists runs from every project, so the project is part of reading a row:
                without it two runs of same-named pipelines in different projects are indistinguishable.
                (GroupByProject only controls the column's visibility here, it groups nothing.) *@
-            <PipelineRunsGrid Items="@(_dashboard?.RecentRuns ?? [])" OrderByCompletion="true" Compact="true" ShowDurationInCompact="true" GroupByProject="true"
-                IsLoading="@_dashboardLoading" MaxGroups="10" CssClass="dashboard-clickable-grid"
+            <PipelineRunsGrid Items="@(_dashboard?.RecentRuns ?? [])" StateKey="pipeline-runs.dashboard" Compact="true" ShowDurationInCompact="true" GroupByProject="true"
+                IsLoading="@_dashboardLoading" MaxGroups="@RecentRunGroups" CssClass="dashboard-clickable-grid"
                 EmptyTitleKey="EmptyDashboardRuns" EmptyDescriptionKey="EmptyDashboardRuns" />
-        </OmniCard>
-        <OmniCard Class="dashboard-tile">
-            <OmniStack Orientation="OmniOrientation.Horizontal" Wrap="true" Align="OmniAlignment.Center" Justify="OmniJustification.Between" Class="omni-u-mb-sm" Gap="OmniSpacing.Large">
-                <OmniStack Orientation="OmniOrientation.Horizontal" Align="OmniAlignment.Center" Gap="OmniSpacing.Small" Class="dashboard-tile-title">
-                    <OmniIcon Name="OmniIconName.Folder" />
-                    <OmniHeading Level="OmniHeadingLevel.H5" Class="omni-u-m-0">@L["Projects"]</OmniHeading>
+        </LyraCard>
+        <LyraCard Class="dashboard-tile">
+            <LyraStack Orientation="LyraOrientation.Horizontal" Wrap="true" Align="LyraAlignment.Center" Justify="LyraJustification.Between" Class="lyra-u-mb-sm" Gap="LyraSpacing.Large">
+                <LyraStack Orientation="LyraOrientation.Horizontal" Align="LyraAlignment.Center" Gap="LyraSpacing.Small" Class="dashboard-tile-title">
+                    <LyraIcon Name="LyraIconName.Folder" />
+                    <LyraHeading Level="LyraHeadingLevel.H5" Class="lyra-u-m-0">@L["Projects"]</LyraHeading>
                     <DashboardEnlargeLink Href="/dashboard/projects" Title="@L["Projects"]" />
-                </OmniStack>
+                </LyraStack>
                 @* R14-6: the total, an icon instead of "au total" in a narrow tile. *@
-                <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Small" Align="OmniAlignment.Center">
-                    <StatusCountBadge Count="@(_dashboard?.TotalProjects ?? 0)" Label="@L["TotalLabel"]" Tone="OmniTone.Neutral" Icon="OmniIconName.Folder" />
-                </OmniStack>
-            </OmniStack>
+                <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.Small" Align="LyraAlignment.Center">
+                    <StatusCountBadge Count="@(_dashboard?.TotalProjects ?? 0)" Label="@L["TotalLabel"]" Tone="LyraTone.Neutral" Icon="LyraIconName.Folder" />
+                </LyraStack>
+            </LyraStack>
             <DashboardProjectsGrid @ref="_projectsGrid" Projects="@_projects" IsLoading="@(_projectsLoading && _projects is null)" />
-        </OmniCard>
-        <OmniCard Class="dashboard-tile">
-            <OmniStack Orientation="OmniOrientation.Horizontal" Wrap="true" Align="OmniAlignment.Center" Justify="OmniJustification.Between" Class="omni-u-mb-sm" Gap="OmniSpacing.Large">
-                <OmniStack Orientation="OmniOrientation.Horizontal" Align="OmniAlignment.Center" Gap="OmniSpacing.Small" Class="dashboard-tile-title">
-                    <OmniIcon Name="OmniIconName.Heartbeat" />
-                    <OmniHeading Level="OmniHeadingLevel.H5" Class="omni-u-mb-0">@L["MonitoredApps"]</OmniHeading>
+        </LyraCard>
+        <LyraCard Class="dashboard-tile">
+            <LyraStack Orientation="LyraOrientation.Horizontal" Wrap="true" Align="LyraAlignment.Center" Justify="LyraJustification.Between" Class="lyra-u-mb-sm" Gap="LyraSpacing.Large">
+                <LyraStack Orientation="LyraOrientation.Horizontal" Align="LyraAlignment.Center" Gap="LyraSpacing.Small" Class="dashboard-tile-title">
+                    <LyraIcon Name="LyraIconName.Heartbeat" />
+                    <LyraHeading Level="LyraHeadingLevel.H5" Class="lyra-u-mb-0">@L["MonitoredApps"]</LyraHeading>
                     <DashboardEnlargeLink Href="/dashboard/applications" Title="@L["MonitoredApps"]" />
-                </OmniStack>
-                <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Small" Align="OmniAlignment.Center">
-                    <StatusCountBadge Count="@(_appSummary?.UpCount ?? 0)" Label="@L["AppHealthUp"]" Tone="OmniTone.Success" Icon="OmniIconName.Check" />
-                    <StatusCountBadge Count="@(_appSummary?.DownCount ?? 0)" Label="@L["AppHealthDown"]" Tone="OmniTone.Danger" Icon="OmniIconName.Close" />
-                    <StatusCountBadge Count="@(_appSummary?.DegradedCount ?? 0)" Label="@L["AppHealthDegraded"]" Tone="OmniTone.Warning" Icon="OmniIconName.Warning" />
-                    <StatusCountBadge Count="@(_appSummary?.UnknownCount ?? 0)" Label="@L["AppHealthUnknown"]" Tone="OmniTone.Neutral" Icon="OmniIconName.Question" />
-                </OmniStack>
-            </OmniStack>
+                </LyraStack>
+                <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.Small" Align="LyraAlignment.Center">
+                    <StatusCountBadge Count="@(_appSummary?.UpCount ?? 0)" Label="@L["AppHealthUp"]" Tone="LyraTone.Success" Icon="LyraIconName.Check" />
+                    <StatusCountBadge Count="@(_appSummary?.DownCount ?? 0)" Label="@L["AppHealthDown"]" Tone="LyraTone.Danger" Icon="LyraIconName.Close" />
+                    <StatusCountBadge Count="@(_appSummary?.DegradedCount ?? 0)" Label="@L["AppHealthDegraded"]" Tone="LyraTone.Warning" Icon="LyraIconName.Warning" />
+                    <StatusCountBadge Count="@(_appSummary?.UnknownCount ?? 0)" Label="@L["AppHealthUnknown"]" Tone="LyraTone.Neutral" Icon="LyraIconName.Question" />
+                </LyraStack>
+            </LyraStack>
             <MonitoredAppsStatusGrid Applications="@(_appSummary?.Applications)" IsLoading="@_appSummaryLoading" Alphabetical="true" />
-        </OmniCard>
+        </LyraCard>
         <DashboardGradeTile />
-</OmniTileGrid>
-</OmniStack>
+</LyraTileGrid>
+</LyraStack>
 }

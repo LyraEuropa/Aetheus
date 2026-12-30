@@ -9,7 +9,7 @@ namespace Aetheus.Front.Components.Users;
 public partial class UserPipelineHandoverDialog
 {
     [Inject] private ApiClient Api { get; set; } = default!;
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
 
     [Parameter, EditorRequired] public string Username { get; set; } = string.Empty;

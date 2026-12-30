@@ -7,7 +7,7 @@ namespace Aetheus.Front.Tests;
 
 /// <summary>
 /// The bUnit context of this project, under the name <c>BunitContext</c> (GlobalUsings.cs). The front is a
-/// standalone WebAssembly app, always interactive, and OE's grid reads RendererInfo on every render, which
+/// standalone WebAssembly app, always interactive, and LE's grid reads RendererInfo on every render, which
 /// bUnit refuses until it is set. Setting it builds the renderer, which closes the service collection, so it
 /// waits for the first render, once the test has registered its services.
 /// </summary>

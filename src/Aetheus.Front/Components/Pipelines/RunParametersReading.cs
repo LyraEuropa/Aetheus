@@ -45,14 +45,14 @@ internal static class RunParametersReading
                 HttpStatusCode.Forbidden => localizer["PreflightForbidden"].Value,
                 _ => localizer["RunParametersReadFailed"].Value
             };
-        toast.Notify(OmniSeverity.Danger, "PipelineRunFailed", reason);
+        toast.Notify(LyraSeverity.Danger, "PipelineRunFailed", reason);
         return null;
     }
 
     /// <summary>The request itself failed (no answer, timeout, open circuit, a body that is not JSON): nothing
     /// reached the global notifier, so this is the one toast.</summary>
     public static void NotifyUnreachable(NotifyHelper toast, IStringLocalizer<AppStrings> localizer) =>
-        toast.Notify(OmniSeverity.Danger, "PipelineRunFailed", localizer["RunParametersServerUnreachable"].Value);
+        toast.Notify(LyraSeverity.Danger, "PipelineRunFailed", localizer["RunParametersServerUnreachable"].Value);
 
     /// <summary>
     /// Everything a read of this API can throw short of a bug. <see cref="HttpRequestException"/>

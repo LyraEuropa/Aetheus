@@ -9,7 +9,7 @@ namespace Aetheus.E2E;
 
 /// <summary>
 /// PLAN-005 lot 4 (R-21): a block of the build planner's night view is moved with a real mouse drag, or through the calendar's own move
-/// button (pick up, then "place here", the keyboard-and-touch path of OmniScheduler, which reports the same
+/// button (pick up, then "place here", the keyboard-and-touch path of LyraScheduler, which reports the same
 /// move as a drag), and the plan read again after a reload shows the new time. The pipeline is a test pipeline
 /// created and deleted through the API; its schedule is 22:00 Paris time, so its block is always in the evening
 /// part of the night grid whatever the hour the test runs at.
@@ -31,8 +31,8 @@ public class PipelineScheduleMoveTests : E2ETestBase
     public async Task SetUp() => await LoginAsync();
 
     [TestCase(false, Ignore = "Intermittent (no block found on the night view once in a 2026-12-13 E2E rerun, passed in the run before): see docs/tests/disabled-tests.md")]
-    // R-3 (2026-11-05): the mouse case is back once OmniScheduler lets the pointer through a dragged block only after its drag runs
-    // (OE f7b448b3): Chromium 1243 abandoned a drag whose source turned transparent to the pointer during dragstart.
+    // R-3 (2026-11-05): the mouse case is back once LyraScheduler lets the pointer through a dragged block only after its drag runs
+    // (LE f7b448b3): Chromium 1243 abandoned a drag whose source turned transparent to the pointer during dragstart.
     [TestCase(true)]
     [NewSinceDeployedBaseline("R-21")]
     public async Task MovingABlockOfTheNightView_WritesTheNewTime_AndThePlanReadAfterAReloadShowsIt(bool withTheMouse)
@@ -63,7 +63,7 @@ public class PipelineScheduleMoveTests : E2ETestBase
         {
             await NavigateToAsync("pipelines/schedule");
             var night = Page.Locator("#schedule-night");
-            var block = night.Locator($"[data-omni-scheduler-appointment^='{pipelineId}|']");
+            var block = night.Locator($"[data-lyra-scheduler-appointment^='{pipelineId}|']");
             await Expect(block).ToHaveCountAsync(1, new() { Timeout = 15000 });
             await Expect(block).ToHaveAttributeAsync("data-start", new Regex(@"T22:00:00"));
 
@@ -71,7 +71,7 @@ public class PipelineScheduleMoveTests : E2ETestBase
             if (withTheMouse)
             {
                 // The one-hour block covers its own half past: it is taken by its top, and the mouse is moved by hand,
-                // because OmniScheduler lets the pointer through the block only once the drag has begun.
+                // because LyraScheduler lets the pointer through the block only once the drag has begun.
                 var from = await block.BoundingBoxAsync() ?? throw new InvalidOperationException("The block has no box.");
                 var x = from.X + (from.Width / 2);
                 await RecordDragEventsAsync();
@@ -83,11 +83,11 @@ public class PipelineScheduleMoveTests : E2ETestBase
                     // The drag is on once the scheduler has drawn it so (its blocks then let the pointer through), and
                     // the drop target is the one under the pointer once the scheduler has marked it: each is waited for
                     // as a state of the page, so a drop that does not write says which of the two never happened.
-                    await Expect(night).ToHaveClassAsync(new Regex("omni-scheduler--dragging"), new() { Timeout = 5000 });
+                    await Expect(night).ToHaveClassAsync(new Regex("lyra-scheduler--dragging"), new() { Timeout = 5000 });
                     // R-25: the cell is measured now, once the drag is drawn, and again after the move: the page can shift while
                     // the drag begins or under load (the full -ta run of 2026-11-09 logged a drag enter on a cell of the grid but the
                     // 22:30 cell never took the drop mark), so a box read before the drag could point at the cell beside it.
-                    var halfPastCell = halfPastRow.Locator(".omni-scheduler-grid__cell");
+                    var halfPastCell = halfPastRow.Locator(".lyra-scheduler-grid__cell");
                     for (var attempt = 0; attempt < 3; attempt++)
                     {
                         var to = await halfPastCell.BoundingBoxAsync() ?? throw new InvalidOperationException("The half past row has no box.");
@@ -96,7 +96,7 @@ public class PipelineScheduleMoveTests : E2ETestBase
                         if (Math.Abs(settled.Y - to.Y) < 1 && Math.Abs(settled.Height - to.Height) < 1) break;
                     }
 
-                    await Expect(halfPastCell).ToHaveClassAsync(new Regex("omni-scheduler__drop"), new() { Timeout = 5000 });
+                    await Expect(halfPastCell).ToHaveClassAsync(new Regex("lyra-scheduler__drop"), new() { Timeout = 5000 });
                     await Page.Mouse.UpAsync();
                     await Expect(Page.Locator($"[data-testid='schedule-card-{pipelineId}'] [data-testid='schedule-frequency']"))
                         .ToContainTextAsync("10:30", new() { Timeout = 15000 });
@@ -109,8 +109,8 @@ public class PipelineScheduleMoveTests : E2ETestBase
             }
             else
             {
-                await block.Locator(".omni-scheduler__move").ClickAsync();
-                var halfPast = halfPastRow.Locator(".omni-scheduler__place");
+                await block.Locator(".lyra-scheduler__move").ClickAsync();
+                var halfPast = halfPastRow.Locator(".lyra-scheduler__place");
                 await Expect(halfPast).ToHaveCountAsync(1);
                 await halfPast.ClickAsync();
             }
@@ -121,7 +121,7 @@ public class PipelineScheduleMoveTests : E2ETestBase
 
             // The plan read again, from a fresh page: the server holds the new time, the block is drawn there.
             await Page.ReloadAsync();
-            await Expect(Page.Locator($"#schedule-night [data-omni-scheduler-appointment^='{pipelineId}|']"))
+            await Expect(Page.Locator($"#schedule-night [data-lyra-scheduler-appointment^='{pipelineId}|']"))
                 .ToHaveAttributeAsync("data-start", new Regex(@"T22:30:00"), new() { Timeout = PlaywrightConfig.AppReadyTimeoutMs });
             var plan = await http.GetFromJsonAsync<JsonElement>(
                 $"{BackendUrl}/api/pipelines/schedule-plan?organizationId={organizationId}"

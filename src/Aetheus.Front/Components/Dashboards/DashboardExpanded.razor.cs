@@ -67,12 +67,12 @@ public partial class DashboardExpanded : IAsyncDisposable
         _ => L["Dashboard"]
     };
 
-    private OmniIconName HeaderIcon => _kind switch
+    private LyraIconName HeaderIcon => _kind switch
     {
-        DashboardTable.Servers => OmniIconName.Database,
-        DashboardTable.Runs => OmniIconName.Reset,
-        DashboardTable.Projects => OmniIconName.Folder,
-        _ => OmniIconName.Heartbeat
+        DashboardTable.Servers => LyraIconName.Database,
+        DashboardTable.Runs => LyraIconName.Reset,
+        DashboardTable.Projects => LyraIconName.Folder,
+        _ => LyraIconName.Heartbeat
     };
 
     private static DashboardTable? Parse(string? table) => table?.ToLowerInvariant() switch

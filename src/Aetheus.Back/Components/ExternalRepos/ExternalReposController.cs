@@ -42,6 +42,18 @@ public class ExternalReposController(IExternalRepoService service, IResourceAuth
         return Ok(await service.MirrorRepositoryAddressAsync(projectId, ct));
     }
 
+    /// <summary>Points the project's external repository at another public address, in place: the pipelines, runs, grades and
+    /// findings of the project stay.</summary>
+    [HttpPut("project/{projectId:int}/address")]
+    public async Task<ActionResult<ExternalRepoDto>> Repoint(
+        int projectId, [FromBody] RepointExternalRepoRequest request, [FromServices] IExternalRepoRepointService repoint, CancellationToken ct)
+    {
+        if (!await authz.HasPermissionAsync(User, ResourceType.Project, projectId, Permission.Write, ct))
+            return Forbid();
+
+        return Ok(await repoint.RepointAsync(projectId, request.RepositoryUrl, ct));
+    }
+
     [HttpPost("project/{projectId:int}/sync")]
     public async Task<ActionResult<ExternalRepoDto>> SyncNow(int projectId, CancellationToken ct)
     {
@@ -52,13 +64,21 @@ public class ExternalReposController(IExternalRepoService service, IResourceAuth
         return result is null ? NotFound() : Ok(result);
     }
 
+    /// <summary>204 when nothing is left of the external repository; 200 with a warning when the mirror's folder could not be deleted
+    /// from the disk. <paramref name="sourceRepositoryId"/> is the hosted repository of the project that becomes its source; 400 when
+    /// it is not one.</summary>
     [HttpDelete("project/{projectId:int}")]
-    public async Task<IActionResult> Detach(int projectId, CancellationToken ct)
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<ActionResult<RepositoryRemovalDto>> Detach(int projectId, [FromQuery] int? sourceRepositoryId, CancellationToken ct)
     {
         if (!await authz.HasPermissionAsync(User, ResourceType.Project, projectId, Permission.Write, ct))
             return Forbid();
 
-        var ok = await service.DetachAsync(projectId, ct);
-        return ok ? NoContent() : NotFound();
+        return await service.DetachAsync(projectId, sourceRepositoryId, ct) switch
+        {
+            null => NotFound(),
+            { Warning: null } => NoContent(),
+            var removal => Ok(removal)
+        };
     }
 }

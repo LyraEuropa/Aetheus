@@ -5,7 +5,7 @@ namespace Aetheus.Front.Components.Servers.ServerDetailSections;
 
 /// <summary>
 /// Shared model bridging <see cref="ServerApacheSection"/> (the SignalR receiver) and
-/// <see cref="ApacheConfigEditorDialog"/> (the OmniDialogService-hosted form). The vhost config
+/// <see cref="ApacheConfigEditorDialog"/> (the LyraDialogService-hosted form). The vhost config
 /// text is fetched on the agent and pushed back over SignalR into the section's
 /// <c>HandleTaskCompleted</c>; the section writes it here and raises <see cref="OnChanged"/>
 /// so the open dialog can refresh. Public (not internal) because it is bound to a public

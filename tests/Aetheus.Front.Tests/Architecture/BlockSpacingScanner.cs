@@ -21,8 +21,8 @@ internal static class BlockSpacingScanner
     /// </summary>
     internal static readonly HashSet<string> BlockTags = new(StringComparer.Ordinal)
     {
-        "OmniCard", "OmniAlert", "OmniFieldset", "OmniDataGrid", "OmniTabs", "OmniSettingsSection",
-        "OmniDescriptionList", "OmniChart", "OmniTimeline", "OmniCodeBlock", "OmniEmptyState",
+        "LyraCard", "LyraAlert", "LyraFieldset", "LyraDataGrid", "LyraTabs", "LyraSettingsSection",
+        "LyraDescriptionList", "LyraChart", "LyraTimeline", "LyraCodeBlock", "LyraEmptyState",
     };
 
     /// <summary>Stack gaps that visibly separate two siblings (None and XSmall do not).</summary>
@@ -54,10 +54,10 @@ internal static class BlockSpacingScanner
         @"\bGap\s*=\s*""(?<v>[^""]*)""", RegexOptions.CultureInvariant);
 
     private static readonly Regex SpacingUtility = new(
-        @"^omni-u-(?:mt|mb|my)-(?:md|lg|xl|2xl)$", RegexOptions.CultureInvariant);
+        @"^lyra-u-(?:mt|mb|my)-(?:md|lg|xl|2xl)$", RegexOptions.CultureInvariant);
 
     private static readonly Regex VerticalMarginUtility = new(
-        @"^omni-u-(?:mt|mb|my)-(?:xs|sm|md|lg|xl|2xl)$", RegexOptions.CultureInvariant);
+        @"^lyra-u-(?:mt|mb|my)-(?:xs|sm|md|lg|xl|2xl)$", RegexOptions.CultureInvariant);
 
     private static readonly Regex TextElement = new(
         @"\bElement\s*=\s*""(?<v>[^""]*)""", RegexOptions.CultureInvariant);
@@ -105,12 +105,12 @@ internal static class BlockSpacingScanner
 
     /// <summary>
     /// Inline text with a vertical margin inside a container that lays its children out in flow
-    /// (R-25, R-33): a <c>span</c>, <c>strong</c>, <c>em</c> or <c>small</c> (an <c>OmniText</c> that is
+    /// (R-25, R-33): a <c>span</c>, <c>strong</c>, <c>em</c> or <c>small</c> (an <c>LyraText</c> that is
     /// not a paragraph) ignores <c>margin-top</c>/<c>margin-bottom</c>, so the spacing it asks for never
     /// appears and the title touches the table below it. Only the parents known to flow their children
-    /// are judged (an <c>OmniCard</c>, a class-less <c>div</c>/<c>section</c>/<c>fieldset</c>); a flex or
+    /// are judged (an <c>LyraCard</c>, a class-less <c>div</c>/<c>section</c>/<c>fieldset</c>); a flex or
     /// grid parent turns its children into blocks, and an element that is block already
-    /// (<c>omni-u-block</c>, <c>Truncate</c>, a class the stylesheet gives a display) is fine.
+    /// (<c>lyra-u-block</c>, <c>Truncate</c>, a class the stylesheet gives a display) is fine.
     /// </summary>
     internal static List<Violation> ScanInlineMargins(string source, IReadOnlySet<string> displayClasses)
     {
@@ -133,7 +133,7 @@ internal static class BlockSpacingScanner
     /// <summary>
     /// The strict form of the rule (STD-SPACE, recette R-14): a block never carries an outer vertical margin,
     /// whatever its neighbours are. Blocks are separated only by the gap of their container, so a margin
-    /// utility (<c>omni-u-mt-*</c>, <c>omni-u-mb-*</c>, <c>omni-u-my-*</c>), a class the stylesheet gives a
+    /// utility (<c>lyra-u-mt-*</c>, <c>lyra-u-mb-*</c>, <c>lyra-u-my-*</c>), a class the stylesheet gives a
     /// vertical margin, or an inline margin on a block is a second source of space that the container cannot
     /// keep uniform.
     /// </summary>
@@ -155,7 +155,7 @@ internal static class BlockSpacingScanner
         || Classes(element.Attrs).Any(c => VerticalMarginUtility.IsMatch(c) || css.MarginClasses.Contains(c));
 
     private static bool FlowsItsChildren(Node node) =>
-        node.Name == "OmniCard"
+        node.Name == "LyraCard"
         || (node.Name is "div" or "section" or "fieldset" && !ClassAttribute.IsMatch(node.Attrs));
 
     private static bool IsInlineText(Child child)
@@ -165,15 +165,15 @@ internal static class BlockSpacingScanner
             return true;
         }
 
-        if (child.Name != "OmniText")
+        if (child.Name != "LyraText")
         {
             return false;
         }
 
         var element = TextElement.Match(child.Attrs);
         return !element.Success
-            || element.Groups["v"].Value is "OmniTextElement.Span" or "OmniTextElement.Strong"
-                or "OmniTextElement.Emphasis" or "OmniTextElement.Small";
+            || element.Groups["v"].Value is "LyraTextElement.Span" or "LyraTextElement.Strong"
+                or "LyraTextElement.Emphasis" or "LyraTextElement.Small";
     }
 
     private static bool HasVerticalMargin(Child child) =>
@@ -181,7 +181,7 @@ internal static class BlockSpacingScanner
 
     private static bool IsBlockAlready(Child child, IReadOnlySet<string> displayClasses) =>
         Regex.IsMatch(child.Attrs, @"\bTruncate\b")
-        || Classes(child.Attrs).Any(c => c == "omni-u-block" || displayClasses.Contains(c));
+        || Classes(child.Attrs).Any(c => c == "lyra-u-block" || displayClasses.Contains(c));
 
     private static IEnumerable<Violation> PairsOf(Node node, CssSpacing css)
     {
@@ -264,7 +264,7 @@ internal static class BlockSpacingScanner
 
     private static bool ParentGaps(Node parent, CssSpacing css)
     {
-        if (parent.Name is "OmniStack" or "OmniRow" or "OmniTileGrid")
+        if (parent.Name is "LyraStack" or "LyraRow" or "LyraTileGrid")
         {
             return StackGapIsVisible(parent.Attrs);
         }
@@ -272,7 +272,7 @@ internal static class BlockSpacingScanner
         return Classes(parent.Attrs).Any(css.GapClasses.Contains);
     }
 
-    /// <summary>A stack (or an OmniTileGrid, whose Gap defaults to Medium too) separates its items unless its Gap is None or XSmall; an absent Gap is OE's Medium
+    /// <summary>A stack (or an LyraTileGrid, whose Gap defaults to Medium too) separates its items unless its Gap is None or XSmall; an absent Gap is LE's Medium
     /// and a computed Gap cannot be judged from the markup, so both pass.</summary>
     private static bool StackGapIsVisible(string attrs)
     {
@@ -283,8 +283,8 @@ internal static class BlockSpacingScanner
         }
 
         var value = gap.Groups["v"].Value.TrimStart('@');
-        return !value.StartsWith("OmniSpacing.", StringComparison.Ordinal)
-            || VisibleGaps.Contains(value["OmniSpacing.".Length..]);
+        return !value.StartsWith("LyraSpacing.", StringComparison.Ordinal)
+            || VisibleGaps.Contains(value["LyraSpacing.".Length..]);
     }
 
     private static bool HasMargin(Child element, CssSpacing css) =>

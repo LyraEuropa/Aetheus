@@ -2,7 +2,6 @@
 using Aetheus.Agent.Core.Operations;
 using Aetheus.Agent.Core.Services;
 using Microsoft.Extensions.Logging.Abstractions;
-using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 
 namespace Aetheus.Agent.Core.Tests;
@@ -13,19 +12,18 @@ namespace Aetheus.Agent.Core.Tests;
 /// </summary>
 public sealed class ServerRebootOperationExecutorTests
 {
-    private static readonly DateTimeOffset Now = new(2026, 11, 7, 1, 6, 0, TimeSpan.Zero);
-
     private readonly IShellRunner _shell = Substitute.For<IShellRunner>();
     private readonly IRebootOrderConfirmer _confirmer = Substitute.For<IRebootOrderConfirmer>();
     private readonly IHostPackageActivityProbe _packages = Substitute.For<IHostPackageActivityProbe>();
+    private readonly IRebootOccurrenceJournal _journal = Substitute.For<IRebootOccurrenceJournal>();
     private readonly List<string> _output = [];
     private readonly ServerRebootOperationExecutor _executor;
 
     public ServerRebootOperationExecutorTests()
     {
-        _executor = new ServerRebootOperationExecutor(_shell, _confirmer, _packages, new FakeTimeProvider(Now),
-            NullLogger<ServerRebootOperationExecutor>.Instance);
+        _executor = new ServerRebootOperationExecutor(_shell, _confirmer, _packages, _journal, NullLogger<ServerRebootOperationExecutor>.Instance);
         _packages.ReadAsync(Arg.Any<CancellationToken>()).Returns(HostPackageState.NotRead);
+        _journal.TryRecord(Arg.Any<DateTime>()).Returns(true);
         _shell.RunExecAsync(Arg.Any<string>(), Arg.Any<IReadOnlyList<string>>(), Arg.Any<CancellationToken>(), Arg.Any<TimeSpan?>())
             .Returns(new ShellExecResult(0, string.Empty, string.Empty));
     }
@@ -42,6 +40,7 @@ public sealed class ServerRebootOperationExecutorTests
     {
         ["AETHEUS_TASK_ID"] = "42",
         [ServerRebootOrder.ScheduleVersionEnvVar] = "3",
+        [ServerRebootOrder.OccurrenceEnvVar] = "2026-11-07T01:05:00.0000000Z",
         [ServerRebootOrder.NotAfterEnvVar] = notAfter
     };
 
@@ -79,14 +78,19 @@ public sealed class ServerRebootOperationExecutorTests
         await _shell.DidNotReceiveWithAnyArgs().RunExecAsync(default!, default!, Arg.Any<CancellationToken>(), default);
     }
 
-    [Fact]
-    public async Task An_expired_order_is_refused_without_asking_the_backend()
+    /// <summary>The backend alone judges the deadline, on its own clock: an agent whose clock is ahead refuses nothing by itself.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_deadline_past_on_the_agent_clock_is_judged_by_the_backend(bool allowed)
     {
-        var result = await _executor.RebootAsync(Order(notAfter: "2026-11-07T01:00:00.0000000Z"), OnOutput, Ct);
+        Confirm(allowed, allowed ? RebootOrderRefusal.None : RebootOrderRefusal.Expired);
 
-        Assert.Equal(RebootOrderRefusal.Expired.ToString(), result.FailureReason);
-        await _confirmer.DidNotReceiveWithAnyArgs().ConfirmAsync(default, Arg.Any<CancellationToken>());
-        await _shell.DidNotReceiveWithAnyArgs().RunExecAsync(default!, default!, Arg.Any<CancellationToken>(), default);
+        var result = await _executor.RebootAsync(Order(notAfter: "2000-01-01T00:00:00.0000000Z"), OnOutput, Ct);
+
+        Assert.Equal(allowed ? null : nameof(RebootOrderRefusal.Expired), result.FailureReason);
+        await _shell.Received(allowed ? 1 : 0).RunExecAsync(
+            Arg.Any<string>(), Arg.Any<IReadOnlyList<string>>(), Arg.Any<CancellationToken>(), Arg.Any<TimeSpan?>());
     }
 
     [Fact]
@@ -102,15 +106,19 @@ public sealed class ServerRebootOperationExecutorTests
     }
 
     [Fact]
-    public async Task An_order_without_task_id_or_deadline_is_refused()
+    public async Task An_order_without_task_id_deadline_or_occurrence_is_refused()
     {
         var noTask = Order();
         noTask.Remove("AETHEUS_TASK_ID");
         var noDeadline = Order();
         noDeadline.Remove(ServerRebootOrder.NotAfterEnvVar);
+        var noOccurrence = Order();
+        noOccurrence.Remove(ServerRebootOrder.OccurrenceEnvVar);
+        Confirm(allowed: true);
 
         Assert.Equal(TaskFailureCodes.RebootRefused, (await _executor.RebootAsync(noTask, OnOutput, Ct)).FailureCode);
         Assert.Equal(TaskFailureCodes.RebootRefused, (await _executor.RebootAsync(noDeadline, OnOutput, Ct)).FailureCode);
+        Assert.Equal(TaskFailureCodes.RebootRefused, (await _executor.RebootAsync(noOccurrence, OnOutput, Ct)).FailureCode);
         await _shell.DidNotReceiveWithAnyArgs().RunExecAsync(default!, default!, Arg.Any<CancellationToken>(), default);
     }
 

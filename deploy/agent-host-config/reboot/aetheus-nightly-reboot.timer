@@ -1,0 +1,14 @@
+# Written by /usr/local/lib/aetheus/reboot-timer (ADR-066), from the schedule set in Aetheus. Change it there.
+[Unit]
+Description=Aetheus nightly reboot at $time ($zone)
+
+[Timer]
+OnCalendar=*-*-* $time:00 $zone
+# The night the clocks go forward over that hour, it does not exist and systemd skips the day: the start of the next hour
+# stands in for it. Every other night aetheus-nightly-reboot.service finds nothing due there and does nothing.
+OnCalendar=*-*-* $next_hour:00:01 $zone
+AccuracySec=1s
+Persistent=false
+
+[Install]
+WantedBy=timers.target

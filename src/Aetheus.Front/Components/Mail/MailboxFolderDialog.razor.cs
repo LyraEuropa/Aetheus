@@ -6,7 +6,7 @@ namespace Aetheus.Front.Components.Mail;
 /// it.</summary>
 public partial class MailboxFolderDialog
 {
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
 
     private readonly MailboxFolderModel _model = new();

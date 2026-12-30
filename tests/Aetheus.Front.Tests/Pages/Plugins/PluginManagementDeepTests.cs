@@ -89,13 +89,13 @@ public class PluginManagementDeepTests : BunitContext
     }
 
     [Theory]
-    [InlineData(PluginStatus.Enabled, OmniTone.Success)]
-    [InlineData(PluginStatus.Disabled, OmniTone.Warning)]
-    [InlineData(PluginStatus.Error, OmniTone.Danger)]
-    public void GetStatusBadgeStyle_ReturnsExpected(PluginStatus status, OmniTone expected)
+    [InlineData(PluginStatus.Enabled, LyraTone.Success)]
+    [InlineData(PluginStatus.Disabled, LyraTone.Warning)]
+    [InlineData(PluginStatus.Error, LyraTone.Danger)]
+    public void GetStatusBadgeStyle_ReturnsExpected(PluginStatus status, LyraTone expected)
     {
         var method = typeof(PluginManagement).GetMethod("GetStatusBadgeStyle", BindingFlags.NonPublic | BindingFlags.Static)!;
-        var result = (OmniTone)method.Invoke(null, [status])!;
+        var result = (LyraTone)method.Invoke(null, [status])!;
         Assert.Equal(expected, result);
     }
 

@@ -11,7 +11,7 @@ namespace Aetheus.Front.Tests.Pages.Releases;
 /// record, not the release, and the release sync answers a list of new releases: both keep the grid's reload.</summary>
 public sealed class ReleasesListRowChangesTests : BunitContext
 {
-    private const string Bar = "thead > tr.omni-data-grid__progress .omni-loading-bar";
+    private const string Bar = "thead > tr.lyra-data-grid__progress .lyra-loading-bar";
     private readonly BunitTestHelper.TestHandler _handler;
     private readonly ImmediateDialogService _dialog;
 
@@ -19,7 +19,7 @@ public sealed class ReleasesListRowChangesTests : BunitContext
     {
         _handler = BunitTestHelper.RegisterServices(this);
         BunitTestHelper.UseImmediateDialogs(this);
-        _dialog = (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+        _dialog = (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
         _dialog.ConfirmResult = true;
         _handler.SetPaginatedJsonResponse("api/git/repos", Array.Empty<GitLightRepoDto>());
         _handler.SetJsonResponse("api/releases/filter-values", new ReleaseFilterValuesDto());
@@ -28,7 +28,7 @@ public sealed class ReleasesListRowChangesTests : BunitContext
             Items = [new ProjectDto { Id = 1, Name = "Demo", Status = ProjectStatus.Active }],
             TotalCount = 1
         });
-        _handler.SetPaginatedJsonResponse("api/pipelines", new[] { new PipelineDto { Id = 3, Name = "demo-ci", ProjectId = 1 } });
+        _handler.SetProjectPipelines(1, new PipelineDto { Id = 3, Name = "demo-ci", ProjectId = 1 });
     }
 
     private static ReleaseDto Release(ReleaseStatus status) => new()

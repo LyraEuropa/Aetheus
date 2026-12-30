@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: EUPL-1.2
-using OmniEurope.Blazor.Components;
+using LyraEuropa.Blazor.Components;
 
 namespace Aetheus.Front.Components.Notifications;
 
@@ -22,42 +22,42 @@ public static class NotificationLabels
         "NotificationEvent_" + eventType.Replace('.', '_').Replace('-', '_');
 
     /// <summary>The icon of one exact event type, read before the family icons below.</summary>
-    private static readonly Dictionary<string, OmniIconName> ExactIcons = new(StringComparer.Ordinal)
+    private static readonly Dictionary<string, LyraIconName> ExactIcons = new(StringComparer.Ordinal)
     {
-        [NotificationEventTypes.PipelineFailed] = OmniIconName.Error,
-        [NotificationEventTypes.PipelineSucceeded] = OmniIconName.CheckCircle,
-        [NotificationEventTypes.PipelineRejected] = OmniIconName.Prohibit,
-        [NotificationEventTypes.PipelineApprovalRequested] = OmniIconName.Stamp,
-        [NotificationEventTypes.PipelineLaunchRefused] = OmniIconName.Prohibit,
-        [NotificationEventTypes.ReleaseDeployed] = OmniIconName.CloudArrowUp,
-        [NotificationEventTypes.AgentUpdateCompleted] = OmniIconName.Upgrade,
-        [NotificationEventTypes.AgentUpdateFailed] = OmniIconName.Error,
-        [NotificationEventTypes.AiTaskCompleted] = OmniIconName.Sparkle,
-        ["app.down"] = OmniIconName.WifiSlash,
-        ["app.recovered"] = OmniIconName.WifiHigh,
-        ["SecretExpiring"] = OmniIconName.Key
+        [NotificationEventTypes.PipelineFailed] = LyraIconName.Error,
+        [NotificationEventTypes.PipelineSucceeded] = LyraIconName.CheckCircle,
+        [NotificationEventTypes.PipelineRejected] = LyraIconName.Prohibit,
+        [NotificationEventTypes.PipelineApprovalRequested] = LyraIconName.Stamp,
+        [NotificationEventTypes.PipelineLaunchRefused] = LyraIconName.Prohibit,
+        [NotificationEventTypes.ReleaseDeployed] = LyraIconName.CloudArrowUp,
+        [NotificationEventTypes.AgentUpdateCompleted] = LyraIconName.Upgrade,
+        [NotificationEventTypes.AgentUpdateFailed] = LyraIconName.Error,
+        [NotificationEventTypes.AiTaskCompleted] = LyraIconName.Sparkle,
+        ["app.down"] = LyraIconName.WifiSlash,
+        ["app.recovered"] = LyraIconName.WifiHigh,
+        ["SecretExpiring"] = LyraIconName.Key
     };
 
     /// <summary>The icon of an event family by prefix, the most specific prefix first.</summary>
-    private static readonly (string Prefix, OmniIconName Icon)[] FamilyIcons =
+    private static readonly (string Prefix, LyraIconName Icon)[] FamilyIcons =
     [
-        ("pipeline.", OmniIconName.RocketLaunch),
-        ("analysis.gate.", OmniIconName.ShieldWarning),
-        ("analysis.", OmniIconName.ShieldCheck),
-        ("app.", OmniIconName.Monitor),
-        ("alert.", OmniIconName.Warning),
-        ("certbot.", OmniIconName.Lock)
+        ("pipeline.", LyraIconName.RocketLaunch),
+        ("analysis.gate.", LyraIconName.ShieldWarning),
+        ("analysis.", LyraIconName.ShieldCheck),
+        ("app.", LyraIconName.Monitor),
+        ("alert.", LyraIconName.Warning),
+        ("certbot.", LyraIconName.Lock)
     ];
 
     /// <summary>The one icon of a row in the bell, on its left, says what happened.</summary>
-    public static OmniIconName EventIcon(string eventType)
+    public static LyraIconName EventIcon(string eventType)
     {
         if (ExactIcons.TryGetValue(eventType, out var icon)) return icon;
         foreach (var (prefix, familyIcon) in FamilyIcons)
         {
             if (eventType.StartsWith(prefix, StringComparison.Ordinal)) return familyIcon;
         }
-        return OmniIconName.Bell;
+        return LyraIconName.Bell;
     }
 
     public static string StatusLabel(IStringLocalizer localizer, NotificationDeliveryStatus status) =>
@@ -71,29 +71,29 @@ public static class NotificationLabels
     public static string StatusLabel(IStringLocalizer localizer, NotificationDeliveryDto delivery) =>
         IsInboxOnly(delivery.EventType) ? localizer["NotificationInboxOnly"] : StatusLabel(localizer, delivery.Status);
 
-    public static OmniTone StatusVariant(NotificationDeliveryDto delivery) =>
-        IsInboxOnly(delivery.EventType) ? OmniTone.Neutral : StatusVariant(delivery.Status);
+    public static LyraTone StatusVariant(NotificationDeliveryDto delivery) =>
+        IsInboxOnly(delivery.EventType) ? LyraTone.Neutral : StatusVariant(delivery.Status);
 
     /// <summary>The localized name of a severity (Critique, Avertissement, Information), never the raw enum text.</summary>
     public static string SeverityLabel(IStringLocalizer localizer, AlertSeverity severity) =>
         localizer.Localize(severity);
 
     /// <summary>The badge colour of a severity, the same as on the alert screens.</summary>
-    public static OmniTone SeverityTone(AlertSeverity severity) => severity switch
+    public static LyraTone SeverityTone(AlertSeverity severity) => severity switch
     {
-        AlertSeverity.Critical => OmniTone.Danger,
-        AlertSeverity.Warning => OmniTone.Warning,
-        AlertSeverity.Info => OmniTone.Accent,
-        _ => OmniTone.Neutral
+        AlertSeverity.Critical => LyraTone.Danger,
+        AlertSeverity.Warning => LyraTone.Warning,
+        AlertSeverity.Info => LyraTone.Accent,
+        _ => LyraTone.Neutral
     };
 
     /// <summary>Recette R-169: waiting, sent, failed and not configured each have their own shape.</summary>
-    public static OmniIconName StatusIcon(NotificationDeliveryStatus status) => status switch
+    public static LyraIconName StatusIcon(NotificationDeliveryStatus status) => status switch
     {
-        NotificationDeliveryStatus.Sent => OmniIconName.Check,
-        NotificationDeliveryStatus.Failed => OmniIconName.Close,
-        NotificationDeliveryStatus.NotConfigured => OmniIconName.Prohibit,
-        _ => OmniIconName.Hourglass
+        NotificationDeliveryStatus.Sent => LyraIconName.Check,
+        NotificationDeliveryStatus.Failed => LyraIconName.Close,
+        NotificationDeliveryStatus.NotConfigured => LyraIconName.Prohibit,
+        _ => LyraIconName.Hourglass
     };
 
     public static string StatusIconClass(NotificationDeliveryStatus status) => status switch
@@ -104,11 +104,11 @@ public static class NotificationLabels
         _ => "notification-status-pending"
     };
 
-    public static OmniTone StatusVariant(NotificationDeliveryStatus status) => status switch
+    public static LyraTone StatusVariant(NotificationDeliveryStatus status) => status switch
     {
-        NotificationDeliveryStatus.Sent => OmniTone.Success,
-        NotificationDeliveryStatus.Failed => OmniTone.Danger,
-        NotificationDeliveryStatus.NotConfigured => OmniTone.Warning,
-        _ => OmniTone.Neutral
+        NotificationDeliveryStatus.Sent => LyraTone.Success,
+        NotificationDeliveryStatus.Failed => LyraTone.Danger,
+        NotificationDeliveryStatus.NotConfigured => LyraTone.Warning,
+        _ => LyraTone.Neutral
     };
 }

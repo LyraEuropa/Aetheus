@@ -59,5 +59,5 @@ public partial class ProjectSchemaTracking
         }
     }
 
-    private static OmniTone OutcomeTone(MigrationGateOutcome outcome) => PipelineRunMigrationGate.OutcomeTone(outcome);
+    private static LyraTone OutcomeTone(MigrationGateOutcome outcome) => PipelineRunMigrationGate.OutcomeTone(outcome);
 }

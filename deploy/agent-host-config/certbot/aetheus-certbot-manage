@@ -1,12 +1,13 @@
 #!/bin/sh
 # SPDX-License-Identifier: EUPL-1.2
-# aetheus-certbot-helper-version: 11
+# aetheus-certbot-helper-version: 12
 # Aetheus Agent certbot-manage helper - root-owned, invoked via /etc/sudoers.d/aetheus-certbot.
-# Args: $1 = verb (renew|renew-all|delete|revoke|normalize|renewal-check|remove-name), $2 = cert lineage name
+# Args: $1 = verb (renew|renew-all|delete|revoke|normalize|normalize-own|renewal-check|remove-name), $2 = cert lineage name
 # (only for renew, delete, revoke and remove-name), $3 = the name remove-name takes out of the certificate.
+# normalize moves every lineage to the ACME web root; normalize-own only those the agent issued, through a former web root.
 # renewal-check takes no name (every lineage) or one or more lineage names (only those, one after the other).
 set -eu
-ACME_WEBROOT=#{ACME_WEBROOT}#
+ACME_WEBROOT=#{ACME_WEBROOT_QUOTED}#
 RENEWAL_DIR=/etc/letsencrypt/renewal
 ACME_ALIAS=/etc/apache2/conf-enabled/aetheus-acme-webroot.conf
 APACHE_DIR=/etc/apache2
@@ -62,6 +63,28 @@ renewal_webroots() {
         in_map && NF > 1 { print $2 }
         /^[[:space:]]*webroot_path[[:space:]]*=/ { print $2 }
     ' "$1" | tr ',' '\n' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//' | tr -d '\r' | grep -v '^$' | sort -u
+}
+# Whether the renewal file $1 is one of the agent's own certificates: it renews through web roots that were all Aetheus's,
+# the recorded ones or the first one of all.
+issued_by_agent() {
+    [ "$(renewal_authenticator "$1")" = webroot ] || return 1
+    iba_roots="$(renewal_webroots "$1")"
+    [ -n "$iba_roots" ] || return 1
+    ! { printf '%s\n' "$iba_roots" | grep -vxF -e "$ACME_WEBROOT" -e /var/lib/aetheus-agent/acme-webroot \
+        | { if [ -s "$STATE_DIR/acme-webroot" ]; then grep -vxF -f "$STATE_DIR/acme-webroot"; else cat; fi; } | grep -q .; }
+}
+# Puts back what normalize changed when a certificate that renewed through the web root Apache served before ($former) could
+# not follow to the new one: Apache serves one web root, so the certificates already moved go back too. $1 = the reason.
+restore_former_webroot() {
+    for rfw_conf in "$undo"/*.conf; do
+        [ ! -f "$rfw_conf" ] || cp -p "$rfw_conf" "$RENEWAL_DIR/"
+    done
+    cp -p "$undo/alias" "$ACME_CONF"
+    if apache2ctl configtest && systemctl reload apache2; then
+        echo "$1: the web root stays $former, for every certificate that renewed through it." >&2
+    else
+        echo "$1: the web root is set back to $former, but Apache could not be reloaded." >&2
+    fi
 }
 # Turns the output of `certbot renew --dry-run` (stdin) into the record lines the agent reads, after the
 # exit code in the renewal-check file. $1 = certbot exit code, $2 = seconds the run took.
@@ -475,11 +498,11 @@ renewal_check_names() {
     exit "$rcn_rc"
 }
 # Prints the helper version before anything else, so it answers on a host where certbot is missing too.
-[ "${1:-}" != "version" ] || { echo "aetheus-certbot-helper-version: 11"; exit 0; }
+[ "${1:-}" != "version" ] || { echo "aetheus-certbot-helper-version: 12"; exit 0; }
 command -v certbot >/dev/null 2>&1 || { echo "certbot not installed" >&2; exit 1; }
 verb="${1:-}"
 case "$verb" in
-  normalize)
+  normalize|normalize-own)
     # Without the Aetheus ACME alias Apache does not serve the web root, so standalone lineages
     # (a server without a web site) are left alone: converting them would break their renewal.
     if [ ! -f "$ACME_ALIAS" ]; then
@@ -492,10 +515,23 @@ case "$verb" in
         exit 1
     fi
     mkdir -p "$ACME_WEBROOT/.well-known/acme-challenge"
+    undo="$(mktemp -d)"
+    trap 'rm -rf "$undo"' EXIT
+    former=""
+    if [ -f "$ACME_CONF" ]; then
+        cp -p "$ACME_CONF" "$undo/alias"
+        former="$(sed -n 's|^Alias /\.well-known/acme-challenge/ \(/.*\)/\.well-known/acme-challenge/[[:space:]]*$|\1|p' "$ACME_CONF" | head -n 1)"
+        # The first web root of all, in the work dir of the agent, was never readable by Apache: nothing to go back to.
+        case "$former" in "$ACME_WEBROOT"|/var/lib/aetheus-agent/*) former="" ;; esac
+    fi
     refresh_acme_conf || exit 1
-    protect_proxy_rewrite_rules || exit 1
+    if ! protect_proxy_rewrite_rules; then
+        [ -z "$former" ] || restore_former_webroot "The sites could not be prepared for $ACME_WEBROOT"
+        exit 1
+    fi
     record_unprotected_rewrite_rules
     failed=0
+    stranded=""
     converted=0
     for conf in "$RENEWAL_DIR"/*.conf; do
         [ -f "$conf" ] || continue
@@ -505,6 +541,11 @@ case "$verb" in
             echo "$name: already renews through $ACME_WEBROOT"
             continue
         fi
+        if [ "$verb" = normalize-own ] && ! issued_by_agent "$conf"; then
+            echo "$name: not issued by the agent, keeps its own renewal method"
+            continue
+        fi
+        cp -p "$conf" "$undo/"
         # reconfigure runs a dry-run renewal with the new settings and only saves them when it passes.
         if certbot reconfigure --cert-name "$name" --webroot --webroot-path "$ACME_WEBROOT" --non-interactive; then
             echo "$name: now renews through $ACME_WEBROOT"
@@ -512,8 +553,13 @@ case "$verb" in
         else
             echo "$name: reconfigure failed, previous renewal settings kept" >&2
             failed=1
+            if [ -n "$former" ] && renewal_webroots "$conf" | grep -qxF -- "$former"; then stranded="$stranded $name"; fi
         fi
     done
+    if [ -n "$stranded" ]; then
+        restore_former_webroot "These certificates could not move to $ACME_WEBROOT:$stranded"
+        exit 1
+    fi
     echo "normalize: $converted lineage(s) converted"
     exit "$failed" ;;
   renewal-check)

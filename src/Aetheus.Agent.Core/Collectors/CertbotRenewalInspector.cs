@@ -8,6 +8,9 @@ namespace Aetheus.Agent.Core.Collectors;
 /// verdict.</summary>
 internal sealed class CertbotRenewalInspector(Func<string, string?> readFile, Func<string, bool> fileExists)
 {
+    // INST-27d: the installer records its web root here. An older installer wrote it in cli.ini, where it applied to every
+    // certificate of the server; that file is still read for a server whose installer has not run since.
+    private const string AcmeWebrootPath = "/var/lib/aetheus-certbot/acme-webroot";
     private const string CliIniPath = "/etc/letsencrypt/cli.ini";
     private const string RenewalDir = "/etc/letsencrypt/renewal";
     private const string AcmeAliasPath = "/etc/apache2/conf-enabled/aetheus-acme-webroot.conf";
@@ -16,7 +19,7 @@ internal sealed class CertbotRenewalInspector(Func<string, string?> readFile, Fu
 
     public List<CertbotCertificateDto> Annotate(IEnumerable<CertbotCertificateDto> certificates)
     {
-        var expectedWebroot = ParseCliIniWebroot(readFile(CliIniPath));
+        var expectedWebroot = ParseRecordedWebroot(readFile(AcmeWebrootPath)) ?? ParseCliIniWebroot(readFile(CliIniPath));
         var aliasEnabled = fileExists(AcmeAliasPath);
         return certificates.Select(certificate =>
         {
@@ -137,6 +140,13 @@ internal sealed class CertbotRenewalInspector(Func<string, string?> readFile, Fu
                     webroots.Add(path);
         }
         return new RenewalSettings(authenticator, [.. webroots]);
+    }
+
+    /// <summary>The first line of the installer's record: the web root in use. The former ones follow it.</summary>
+    internal static string? ParseRecordedWebroot(string? content)
+    {
+        var first = content?.Split('\n', 2)[0].Trim();
+        return string.IsNullOrEmpty(first) ? null : first;
     }
 
     internal static string? ParseCliIniWebroot(string? content)

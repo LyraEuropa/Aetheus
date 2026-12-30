@@ -23,6 +23,9 @@ public interface IGitLightCliService
     Task<List<string>> GetCommitAuthorsAsync(string diskPath, CancellationToken ct = default);
     Task<List<GitLightBranchDto>> GetBranchesAsync(string diskPath, string defaultBranch, CancellationToken ct = default);
     Task<List<GitLightTagDto>> GetTagsAsync(string diskPath, CancellationToken ct = default);
+    /// <summary>True only when git read the repository and found no reference in it. A folder that is missing or that git cannot
+    /// read is false: nothing proves it is empty.</summary>
+    Task<bool> HoldsNoRefAsync(string diskPath, CancellationToken ct = default);
     Task CreateBranchAsync(string diskPath, string branchName, string? startRef, CancellationToken ct = default);
     Task DeleteBranchAsync(string diskPath, string branchName, CancellationToken ct = default);
     Task CreateTagAsync(string diskPath, string tagName, string? refName, string? message, CancellationToken ct = default);

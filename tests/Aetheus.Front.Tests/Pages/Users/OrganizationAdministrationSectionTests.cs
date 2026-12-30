@@ -39,6 +39,16 @@ public class OrganizationAdministrationSectionTests : BunitContext
         return BunitTestHelper.RegisterServices(this, authenticated: true, isAdmin: false, extraPermissionKeys: organizationKeys);
     }
 
+    /// <summary>The section's choice is the site's (ORG25-1): it exists once the user's organizations are read.</summary>
+    private async Task ReadMembershipsAsync(BunitTestHelper.TestHandler handler, params (int Id, string Name)[] organizations)
+    {
+        handler.SetJsonResponse("api/organizations/me", organizations
+            .Select(organization => new MyOrganizationDto(organization.Id, organization.Name, organization.Name, OrganizationRole.Owner)).ToList());
+        var active = Services.GetRequiredService<ActiveOrganizationService>();
+        await active.RefreshAsync(Xunit.TestContext.Current.CancellationToken);
+        await active.SetActiveAsync(ActiveOrganizationService.AllOrganizationsId);
+    }
+
     private IRenderedComponent<NavMenu> RenderMenuOnAdministration()
     {
         Services.GetRequiredService<NavigationManager>().NavigateTo("admin");
@@ -138,11 +148,12 @@ public class OrganizationAdministrationSectionTests : BunitContext
     }
 
     [Fact]
-    public void TheSwitcher_ListsTheOrganizations_AndItsChoiceFiltersThePages()
+    public async Task TheSwitcher_ListsTheOrganizations_AndItsChoiceFiltersThePages()
     {
         var handler = Register(AllOrganizationKeys);
         handler.SetJsonResponse("api/organizations/administered",
             new List<AdministeredOrganizationDto> { new(1, "Acme", AllOrganizationKeys), new(2, "Globex", AllOrganizationKeys) });
+        await ReadMembershipsAsync(handler, (1, "Acme"), (2, "Globex"));
         var changed = 0;
 
         var switcher = Render<AdministrationOrganizationSwitcher>(parameters => parameters
@@ -153,15 +164,15 @@ public class OrganizationAdministrationSectionTests : BunitContext
         Assert.Equal(["AdminScopeAllOrganizations", "Acme", "Globex"],
             switcher.Instance.Options.Select(option => option.Text));
 
-        var dropDown = switcher.FindComponent<OmniDropDown<int>>();
-        switcher.InvokeAsync(() => dropDown.Instance.ValueChanged.InvokeAsync(2));
+        var dropDown = switcher.FindComponent<LyraDropDown<int>>();
+        await switcher.InvokeAsync(() => dropDown.Instance.ValueChanged.InvokeAsync(2));
 
         Assert.Equal(2, Services.GetRequiredService<AdministrationScopeService>().SelectedOrganizationId);
         Assert.Equal(1, changed);
     }
 
     [Fact]
-    public void TheSwitcher_ListsOnlyTheOrganizationsHoldingTheKeyOfItsPage_AndAChoiceOfAnotherPageFallsBackToAll()
+    public async Task TheSwitcher_ListsOnlyTheOrganizationsHoldingTheKeyOfItsPage_AndAChoiceOfAnotherPageFallsBackToAll()
     {
         var handler = Register(AllOrganizationKeys);
         handler.SetJsonResponse("api/organizations/administered", new List<AdministeredOrganizationDto>
@@ -178,7 +189,8 @@ public class OrganizationAdministrationSectionTests : BunitContext
 
         // Globex is chosen on the Roles page; the Users page does not hold it there: no 403 is ever asked for.
         var scope = Services.GetRequiredService<AdministrationScopeService>();
-        scope.Select(2);
+        await ReadMembershipsAsync(handler, (1, "Acme"), (2, "Globex"), (3, "Initech"));
+        await scope.SelectAsync(2);
         Assert.Equal(2, scope.SelectedFor(PermissionKeys.OrganizationRolesManage));
         Assert.Null(scope.SelectedFor(PermissionKeys.OrganizationMembersManage));
 
@@ -216,7 +228,7 @@ public class OrganizationAdministrationSectionTests : BunitContext
         var scope = Services.GetRequiredService<AdministrationScopeService>();
         await scope.EnsureLoadedAsync(Xunit.TestContext.Current.CancellationToken);
 
-        scope.Select(99);
+        await scope.SelectAsync(99);
 
         Assert.Null(scope.SelectedOrganizationId);
         Assert.Equal(1, scope.SelectedOrFirstFor(PermissionKeys.OrganizationMembersManage));

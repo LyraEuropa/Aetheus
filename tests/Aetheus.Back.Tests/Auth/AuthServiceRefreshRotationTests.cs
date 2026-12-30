@@ -40,7 +40,7 @@ public sealed class AuthServiceRefreshRotationTests : IDisposable
             new AuthRepository(_db, _clock),
             new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["Auth:JwtKey"] = key }).Build(),
             Substitute.For<IAuditService>(), new JwtOptions { SigningKey = key }, new TokenHashKeys(new JwtOptions { SigningKey = key }),
-            Substitute.For<IMemoryCache>(), Substitute.For<IOrganizationService>(),
+            Substitute.For<IMemoryCache>(),
             Substitute.For<ITotpService>(), _clock,
             Substitute.For<IHttpContextAccessor>(), Substitute.For<Aetheus.Back.Services.IAdminChangeNotifier>(),
             Substitute.For<Aetheus.Back.Services.DomainEvents.IDomainEventDispatcher>(), Substitute.For<ILogger<AuthService>>());

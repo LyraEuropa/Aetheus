@@ -27,8 +27,8 @@ public static class GridColumnFilters
                 SecondValue = ApiValue(filter.SecondValue, filter.SecondOperator)
             })];
 
-    private static string? ApiValue(string? value, OmniDataGridFilterOperator? operation) =>
-        operation is OmniDataGridFilterOperator.GreaterThanOrEquals or OmniDataGridFilterOperator.LessThan
+    private static string? ApiValue(string? value, LyraDataGridFilterOperator? operation) =>
+        operation is LyraDataGridFilterOperator.GreaterThanOrEquals or LyraDataGridFilterOperator.LessThan
         && DateTime.TryParseExact(value, "yyyy-MM-ddTHH:mm:ss", CultureInfo.InvariantCulture,
             DateTimeStyles.None, out var local)
             ? DateTime.SpecifyKind(local, DateTimeKind.Local).ToUniversalTime()
@@ -64,28 +64,28 @@ public static class GridColumnFilters
         ? string.Empty
         : string.Join('|', filters.Select(filter => $"{filter.Field}:{filter.Operator}:{filter.Value}:{filter.SecondOperator}:{filter.SecondValue}"));
 
-    private static readonly IReadOnlyDictionary<OmniDataGridFilterOperator, ApiGridFilterOperator> Operators =
-        new Dictionary<OmniDataGridFilterOperator, ApiGridFilterOperator>
+    private static readonly IReadOnlyDictionary<LyraDataGridFilterOperator, ApiGridFilterOperator> Operators =
+        new Dictionary<LyraDataGridFilterOperator, ApiGridFilterOperator>
         {
-            [OmniDataGridFilterOperator.Contains] = ApiGridFilterOperator.Contains,
-            [OmniDataGridFilterOperator.DoesNotContain] = ApiGridFilterOperator.DoesNotContain,
-            [OmniDataGridFilterOperator.Equals] = ApiGridFilterOperator.Equals,
-            [OmniDataGridFilterOperator.NotEquals] = ApiGridFilterOperator.NotEquals,
-            [OmniDataGridFilterOperator.StartsWith] = ApiGridFilterOperator.StartsWith,
-            [OmniDataGridFilterOperator.EndsWith] = ApiGridFilterOperator.EndsWith,
-            [OmniDataGridFilterOperator.GreaterThan] = ApiGridFilterOperator.GreaterThan,
-            [OmniDataGridFilterOperator.GreaterThanOrEquals] = ApiGridFilterOperator.GreaterThanOrEqual,
-            [OmniDataGridFilterOperator.LessThan] = ApiGridFilterOperator.LessThan,
-            [OmniDataGridFilterOperator.LessThanOrEquals] = ApiGridFilterOperator.LessThanOrEqual,
-            [OmniDataGridFilterOperator.IsNull] = ApiGridFilterOperator.IsNull,
-            [OmniDataGridFilterOperator.IsNotNull] = ApiGridFilterOperator.IsNotNull,
-            [OmniDataGridFilterOperator.IsEmpty] = ApiGridFilterOperator.IsEmpty,
-            [OmniDataGridFilterOperator.IsNotEmpty] = ApiGridFilterOperator.IsNotEmpty,
-            [OmniDataGridFilterOperator.In] = ApiGridFilterOperator.In,
-            [OmniDataGridFilterOperator.NotIn] = ApiGridFilterOperator.NotIn
+            [LyraDataGridFilterOperator.Contains] = ApiGridFilterOperator.Contains,
+            [LyraDataGridFilterOperator.DoesNotContain] = ApiGridFilterOperator.DoesNotContain,
+            [LyraDataGridFilterOperator.Equals] = ApiGridFilterOperator.Equals,
+            [LyraDataGridFilterOperator.NotEquals] = ApiGridFilterOperator.NotEquals,
+            [LyraDataGridFilterOperator.StartsWith] = ApiGridFilterOperator.StartsWith,
+            [LyraDataGridFilterOperator.EndsWith] = ApiGridFilterOperator.EndsWith,
+            [LyraDataGridFilterOperator.GreaterThan] = ApiGridFilterOperator.GreaterThan,
+            [LyraDataGridFilterOperator.GreaterThanOrEquals] = ApiGridFilterOperator.GreaterThanOrEqual,
+            [LyraDataGridFilterOperator.LessThan] = ApiGridFilterOperator.LessThan,
+            [LyraDataGridFilterOperator.LessThanOrEquals] = ApiGridFilterOperator.LessThanOrEqual,
+            [LyraDataGridFilterOperator.IsNull] = ApiGridFilterOperator.IsNull,
+            [LyraDataGridFilterOperator.IsNotNull] = ApiGridFilterOperator.IsNotNull,
+            [LyraDataGridFilterOperator.IsEmpty] = ApiGridFilterOperator.IsEmpty,
+            [LyraDataGridFilterOperator.IsNotEmpty] = ApiGridFilterOperator.IsNotEmpty,
+            [LyraDataGridFilterOperator.In] = ApiGridFilterOperator.In,
+            [LyraDataGridFilterOperator.NotIn] = ApiGridFilterOperator.NotIn
         };
 
-    private static ApiGridFilterOperator Map(OmniDataGridFilterOperator candidate) =>
+    private static ApiGridFilterOperator Map(LyraDataGridFilterOperator candidate) =>
         Operators.TryGetValue(candidate, out var mapped)
             ? mapped
             : throw new ArgumentOutOfRangeException(nameof(candidate), candidate, "Unmapped grid filter operator.");

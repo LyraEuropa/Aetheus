@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: EUPL-1.2
 using Bunit;
-using OmniEurope.Blazor.Components;
+using LyraEuropa.Blazor.Components;
 using RunStatus = Aetheus.Shared.Components.Pipelines.PipelineStatus;
 
 namespace Aetheus.Front.Tests.Shared;
@@ -9,7 +9,7 @@ namespace Aetheus.Front.Tests.Shared;
 /// while initial loads establish the baseline.</summary>
 public class LocalGridHeaderFilterTests : BunitContext
 {
-    private const string NewRowClass = "omni-data-grid__row--new";
+    private const string NewRowClass = "lyra-data-grid__row--new";
 
     public LocalGridHeaderFilterTests() => BunitTestHelper.RegisterServices(this);
 
@@ -18,7 +18,7 @@ public class LocalGridHeaderFilterTests : BunitContext
     public async Task CatalogStatusFilter_KeepsTheRowsMatchingAnyChosenStatus()
     {
         var cut = RenderCatalog();
-        var grid = cut.FindComponent<OmniDataGrid<PipelineDependencyDto>>().Instance;
+        var grid = cut.FindComponent<LyraDataGrid<PipelineDependencyDto>>().Instance;
 
         await cut.InvokeAsync(() => grid.SetFiltersAsync(Filter(PipelineDependencyGrid.StatusColumn, "Failed")));
         cut.WaitForAssertion(() => Assert.Equal(["build"], RowNames(cut)));
@@ -33,7 +33,7 @@ public class LocalGridHeaderFilterTests : BunitContext
     public async Task TemplateAndTriggerFilters_KeepTheMatchingRows()
     {
         var cut = RenderCatalog();
-        var grid = cut.FindComponent<OmniDataGrid<PipelineDependencyDto>>().Instance;
+        var grid = cut.FindComponent<LyraDataGrid<PipelineDependencyDto>>().Instance;
 
         await cut.InvokeAsync(() => grid.SetFiltersAsync(Filter(PipelineDependencyGrid.TemplateColumn, "deploy-model")));
         cut.WaitForAssertion(() => Assert.Equal(["deploy"], RowNames(cut)));
@@ -48,13 +48,13 @@ public class LocalGridHeaderFilterTests : BunitContext
     public void LastRunColumn_SortsAndFiltersOnTheLatestRunDate()
     {
         var cut = RenderCatalog();
-        var column = cut.FindComponents<OmniDataGridColumn<PipelineDependencyDto>>()
+        var column = cut.FindComponents<LyraDataGridColumn<PipelineDependencyDto>>()
             .Single(candidate => candidate.Instance.Key == PipelineDependencyGrid.LastRunColumn).Instance;
         var started = new DateTime(2026, 11, 1, 8, 30, 0, DateTimeKind.Utc);
 
         Assert.True(column.Sortable);
         Assert.True(column.Filterable);
-        Assert.Equal(OmniDataGridColumnFilterType.DateRange, column.FilterType);
+        Assert.Equal(LyraDataGridColumnFilterType.DateRange, column.FilterType);
         Assert.Equal(started, column.Value!(new PipelineDependencyDto { RecentRuns = [new PipelineRunSummaryDto { StartedAt = started }] }));
         Assert.Null(column.Value!(new PipelineDependencyDto()));
     }
@@ -63,17 +63,17 @@ public class LocalGridHeaderFilterTests : BunitContext
     public void CatalogStatusFilter_ListsTheChipStatusesByTheirLabel()
     {
         var cut = RenderCatalog();
-        var column = cut.FindComponents<OmniDataGridColumn<PipelineDependencyDto>>()
+        var column = cut.FindComponents<LyraDataGridColumn<PipelineDependencyDto>>()
             .Single(candidate => candidate.Instance.Key == PipelineDependencyGrid.StatusColumn).Instance;
 
-        Assert.Equal(OmniDataGridColumnFilterType.MultiSelect, column.FilterType);
+        Assert.Equal(LyraDataGridColumnFilterType.MultiSelect, column.FilterType);
         Assert.Equal(
             ["Failed", "Running", "NeverRun", "Outdated", "Current", "OffCatalog"],
             column.FilterValues!.ToArray());
         Assert.Equal("PipelineNeverRun", column.FormatFilterValue!("NeverRun"));
         Assert.Equal(
             [PipelineCatalogStatus.Failed, PipelineCatalogStatus.Current],
-            PipelineDependencyGrid.ParseStatuses(OmniDataGridFilterValues.Join(["Failed", "bogus", "Current"])));
+            PipelineDependencyGrid.ParseStatuses(LyraDataGridFilterValues.Join(["Failed", "bogus", "Current"])));
     }
 
     /// <summary>A monitored application that appears in the next list reads bold.</summary>
@@ -91,7 +91,7 @@ public class LocalGridHeaderFilterTests : BunitContext
 
         cut.WaitForAssertion(() =>
         {
-            var rows = cut.FindAll("tr[data-omni-row-index]");
+            var rows = cut.FindAll("tr[data-lyra-row-index]");
             Assert.Contains(NewRowClass, Row(rows, "blog").ClassName ?? string.Empty, StringComparison.Ordinal);
             Assert.DoesNotContain(NewRowClass, Row(rows, "shop").ClassName ?? string.Empty, StringComparison.Ordinal);
         });
@@ -113,7 +113,7 @@ public class LocalGridHeaderFilterTests : BunitContext
 
         cut.WaitForAssertion(() =>
         {
-            var rows = cut.FindAll("tr[data-omni-row-index]");
+            var rows = cut.FindAll("tr[data-lyra-row-index]");
             Assert.Contains(NewRowClass, Row(rows, "#12").ClassName ?? string.Empty, StringComparison.Ordinal);
             Assert.DoesNotContain(NewRowClass, Row(rows, "#10").ClassName ?? string.Empty, StringComparison.Ordinal);
         });
@@ -151,10 +151,10 @@ public class LocalGridHeaderFilterTests : BunitContext
     }
 
     private static Dictionary<string, string?> Filter(string key, params string[] values) =>
-        new() { [key] = OmniDataGridFilterValues.Join(values) };
+        new() { [key] = LyraDataGridFilterValues.Join(values) };
 
     private static string[] RowNames(IRenderedComponent<PipelineDependencyGrid> cut) =>
-        [.. cut.FindAll("tr[data-omni-row-index] a.pipeline-name-link").Select(link => link.TextContent.Trim()).Order(StringComparer.Ordinal)];
+        [.. cut.FindAll("tr[data-lyra-row-index] a.pipeline-name-link").Select(link => link.TextContent.Trim()).Order(StringComparer.Ordinal)];
 
     private static AngleSharp.Dom.IElement Row(IEnumerable<AngleSharp.Dom.IElement> rows, string text) =>
         rows.Single(row => row.TextContent.Contains(text, StringComparison.Ordinal));

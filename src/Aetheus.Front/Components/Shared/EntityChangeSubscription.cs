@@ -43,10 +43,9 @@ internal sealed class EntityChangeSubscription(HubConnectionFactory hubFactory, 
             }
             await hub.InvokeAsync("JoinEntityUpdates", type);
         }
-        catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException or TaskCanceledException
-            or Microsoft.AspNetCore.SignalR.HubException)
+        catch (Exception ex) when (ExpectedFailures.IsRealtime(ex))
         {
-            // Hub unavailable: the page keeps what it loaded.
+            // Hub unavailable, or the page left while it connected: the page keeps what it loaded.
             hubFactory.RealtimeLogger.LogRealtimeUnavailable(ex, $"{type} change subscription");
         }
     }

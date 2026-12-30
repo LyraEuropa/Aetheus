@@ -3,12 +3,12 @@
 
 <PageTitle>@L["HelpCenter"] - Aetheus</PageTitle>
 
-<OmniPageHeader Title="@L["HelpCenter"]" Subtitle="@Breadcrumb.Subtitle()">
-    <Icon><OmniIcon Name="@MaterialIconMap.Resolve("help")" /></Icon>
-</OmniPageHeader>
+<LyraPageHeader Title="@L["HelpCenter"]" Subtitle="@Breadcrumb.Subtitle()">
+    <Icon><LyraIcon Name="@MaterialIconMap.Resolve("help")" /></Icon>
+</LyraPageHeader>
 
-<OmniStack Gap="OmniSpacing.ExtraLarge">
-    <OmniTextBox aria-label="@L["SearchHelp"]" Placeholder="@L["SearchHelp"]" Value="@_search" ValueChanged="OnSearchInputAsync"
+<LyraStack Gap="LyraSpacing.ExtraLarge">
+    <LyraTextBox aria-label="@L["SearchHelp"]" Placeholder="@L["SearchHelp"]" Value="@_search" ValueChanged="OnSearchInputAsync"
         Class="help-search-box"  ValueExpression="@(() => _search)"/>
 
     @if (_loading)
@@ -17,27 +17,27 @@
     }
     else
     {
-        @* R-3: the help cards are OE tiles of one OmniTileGrid (same width, same height). *@
-        <OmniTileGrid Columns="2" Gap="OmniSpacing.Large">
+        @* R-3: the help cards are LE tiles of one LyraTileGrid (same width, same height). *@
+        <LyraTileGrid Columns="2" Gap="LyraSpacing.Large">
             @foreach (var article in _filtered)
             {
-                    @* The card is itself the link to the article (OmniCard.Href): a real link, focusable and
+                    @* The card is itself the link to the article (LyraCard.Href): a real link, focusable and
                        opened by Enter, not a div acting as a button. *@
-                    <OmniCard Class="help-card" Href="@($"/help/{article.Key}")">
-                        <OmniStack Orientation="OmniOrientation.Horizontal" Align="OmniAlignment.Center" Gap="OmniSpacing.Medium" Class="omni-u-mb-sm">
-                            <OmniIcon Name="@MaterialIconMap.Resolve(article.Icon)" Class="help-card-icon" />
-                            <OmniHeading Level="OmniHeadingLevel.H5" Class="omni-u-m-0">@article.Title</OmniHeading>
-                        </OmniStack>
-                        <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-text-muted">@article.Description</OmniText>
-                    </OmniCard>
+                    <LyraCard Class="help-card" Href="@($"/help/{article.Key}")">
+                        <LyraStack Orientation="LyraOrientation.Horizontal" Align="LyraAlignment.Center" Gap="LyraSpacing.Medium" Class="lyra-u-mb-sm">
+                            <LyraIcon Name="@MaterialIconMap.Resolve(article.Icon)" Class="help-card-icon" />
+                            <LyraHeading Level="LyraHeadingLevel.H5" Class="lyra-u-m-0">@article.Title</LyraHeading>
+                        </LyraStack>
+                        <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-text-muted">@article.Description</LyraText>
+                    </LyraCard>
             }
-        </OmniTileGrid>
+        </LyraTileGrid>
 
         @if (_filtered.Count == 0)
         {
-            <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-text-muted omni-u-text-center">
+            <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-text-muted lyra-u-text-center">
                 @L["NoHelpResults"]
-            </OmniText>
+            </LyraText>
         }
     }
-</OmniStack>
+</LyraStack>

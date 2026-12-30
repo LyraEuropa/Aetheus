@@ -75,9 +75,10 @@ internal sealed class PipelineCoreRepository(
     {
         var query = FilterPipelines(search, triggerType, accessibleIds);
 
-        // Project scope filters by ProjectId independently of environment and server scope.
+        // The pipelines of a project are also those its environments and its servers own: repo-detach asks this list what reads it.
         if (projectId.HasValue)
-            query = query.Where(p => p.ProjectId == projectId.Value);
+            query = query.Where(p => p.ProjectId == projectId.Value
+                || p.Environment!.ProjectId == projectId.Value || p.ProjectServer!.ProjectId == projectId.Value);
 
         if (environmentId.HasValue)
             query = query.Where(p => p.EnvironmentId == environmentId.Value);
@@ -254,12 +255,20 @@ internal sealed class PipelineCoreRepository(
 
     public async Task<List<StepOutputProjection>> GetSuccessfulStepOutputsAsync(int runId, CancellationToken ct = default)
     {
-        return await db.PipelineStepRuns
+        var steps = await db.PipelineStepRuns
             .AsNoTracking()
-            .Where(s => s.PipelineRunId == runId && s.Status == TaskExecutionStatus.Success && s.OutputVariablesJson != null)
+            .Where(s => s.PipelineRunId == runId
+                        && (s.Status == TaskExecutionStatus.Success || s.Status == TaskExecutionStatus.Skipped)
+                        && s.OutputVariablesJson != null)
             .OrderBy(s => s.Order)
-            .Select(s => new StepOutputProjection(s.StageName, s.StepName, s.OutputVariablesJson))
+            .Select(s => new { s.Status, s.SkippedReason, Outputs = new StepOutputProjection(s.StageName, s.StepName, s.OutputVariablesJson) })
             .ToListAsync(ct).ConfigureAwait(false);
+        // Of the skipped steps, only a trigger step skipped for lack of agent (skip_without_agent) publishes the outputs it
+        // declares. One skipped by its condition may still hold those of an earlier execution of the run.
+        return steps
+            .Where(s => s.Status == TaskExecutionStatus.Success || PipelineAgentSkipConsumers.IsAgentSkip(s.SkippedReason))
+            .Select(s => s.Outputs)
+            .ToList();
     }
 
     public async Task<List<StepFailureProjection>> GetFailedStepsAsync(int runId, int max, CancellationToken ct = default)
@@ -368,6 +377,24 @@ internal sealed class PipelineCoreRepository(
 
     public async Task<bool> TryReopenTimedOutTriggerStepAsync(int stepId, CancellationToken ct = default)
         => await _triggerTransitions.TryReopenTimedOutAsync(stepId, ct).ConfigureAwait(false);
+
+    public async Task<TriggeredChildStart?> GetTriggeredChildStartAsync(int childRunId, DateTime now, CancellationToken ct = default)
+        => await _triggerTransitions.GetChildStartAsync(childRunId, now, ct).ConfigureAwait(false);
+
+    public async Task<bool> TrySkipTriggerStepAsync(
+        int stepId, int? childRunId, string? outputVariablesJson, string reason, DateTime completedAt, CancellationToken ct = default)
+        => await _triggerTransitions.TrySkipAsync(stepId, childRunId, outputVariablesJson, reason, completedAt, ct).ConfigureAwait(false);
+
+    public async Task<List<AbandonedSkippedChild>> GetAbandonedSkippedChildrenAsync(CancellationToken ct = default)
+        => await _triggerTransitions.GetAbandonedSkippedChildrenAsync(ct).ConfigureAwait(false);
+
+    public async Task<List<int>> GetRunsLeftAfterAgentSkipAsync(CancellationToken ct = default)
+        => await _triggerTransitions.GetRunsLeftAfterAgentSkipAsync(ct).ConfigureAwait(false);
+
+    public async Task<bool> HasRunClaimedAgentWorkAsync(int runId, CancellationToken ct = default)
+        => await db.Tasks.AsNoTracking()
+            .AnyAsync(task => task.PipelineRunId == runId && task.Status != TaskExecutionStatus.Pending, ct)
+            .ConfigureAwait(false);
 
     public async Task<List<int>> GetTriggeredChildRunIdsAsync(int parentRunId, CancellationToken ct = default)
         => await db.PipelineStepRuns.AsNoTracking()
@@ -483,10 +510,12 @@ internal sealed class PipelineCoreRepository(
     }
 
     public async Task UpdatePipelineRunStatusAsync(
-        int runId, PipelineStatus status, CancellationToken ct = default, bool? artifactCollectionFailed = null)
+        int runId, PipelineStatus status, CancellationToken ct = default, bool? artifactCollectionFailed = null, bool resultRefused = false)
     {
         status = await _runStatusRepository.ResolveTerminalStatusAsync(runId, status, artifactCollectionFailed, ct)
             .ConfigureAwait(false);
+        // Written with every end: a run retried after a refusal and clean this time must lose the flag.
+        var refused = resultRefused && status == PipelineStatus.Success;
 
         // Atomic update: only transition from Running to a terminal status.
         // Prevents concurrent AdvanceStageAsync calls from racing (first writer wins).
@@ -498,6 +527,7 @@ internal sealed class PipelineCoreRepository(
                 .Where(r => r.Id == runId && r.Status == PipelineStatus.Running)
                 .ExecuteUpdateAsync(setters => setters
                     .SetProperty(r => r.Status, status)
+                    .SetProperty(r => r.ResultRefused, refused)
                     .SetProperty(r => r.CompletedAt, status.IsTerminal() ? now : (DateTime?)null), ct)
                 .ConfigureAwait(false);
 
@@ -516,6 +546,7 @@ internal sealed class PipelineCoreRepository(
             if (run is not null)
             {
                 run.Status = status;
+                run.ResultRefused = refused;
                 if (status.IsTerminal())
                     run.CompletedAt = now;
                 await db.SaveChangesAsync(ct).ConfigureAwait(false);

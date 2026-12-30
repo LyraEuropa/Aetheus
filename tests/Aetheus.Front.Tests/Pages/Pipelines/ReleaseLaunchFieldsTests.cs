@@ -83,7 +83,7 @@ public sealed class ReleaseLaunchFieldsTests : BunitContext
     {
         var cut = RenderFields([Release(1, "1.0.1", Day1), Release(2, "1.0.2", Day2)]);
 
-        cut.FindAll("tr[data-omni-row-index]").First(row => row.TextContent.Contains("1.0.1", StringComparison.Ordinal)).Click();
+        cut.FindAll("tr[data-lyra-row-index]").First(row => row.TextContent.Contains("1.0.1", StringComparison.Ordinal)).Click();
 
         Assert.Equal("1.0.1", cut.Find("input#candidateVersion").GetAttribute("value"));
     }
@@ -98,7 +98,7 @@ public sealed class ReleaseLaunchFieldsTests : BunitContext
         if (!deployable)
         {
             cut.Find("[data-testid='release-picker-show-all']").Click();
-            cut.FindAll("tr[data-omni-row-index]").First().Click();
+            cut.FindAll("tr[data-lyra-row-index]").First().Click();
         }
 
         Assert.Contains(expectedKey, cut.Find("[data-testid='release-gate-warning']").TextContent, StringComparison.Ordinal);
@@ -173,7 +173,7 @@ public sealed class ReleaseLaunchFieldsTests : BunitContext
         await cut.Find("form").SubmitAsync();
 
         cut.WaitForAssertion(() => Assert.Contains("RunParameterRequired", cut.Find("#run-param-candidateVersion-field").TextContent, StringComparison.Ordinal));
-        Assert.Empty(cut.FindAll(".omni-alert"));
+        Assert.Empty(cut.FindAll(".lyra-alert"));
     }
 
     [Fact]
@@ -185,6 +185,6 @@ public sealed class ReleaseLaunchFieldsTests : BunitContext
         await cut.Find("form").SubmitAsync();
 
         cut.WaitForAssertion(() => Assert.Contains("RunParameterRequired", cut.Find("#run-param-candidateVersion-field").TextContent, StringComparison.Ordinal));
-        Assert.Empty(cut.FindAll(".omni-alert"));
+        Assert.Empty(cut.FindAll(".lyra-alert"));
     }
 }

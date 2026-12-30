@@ -83,7 +83,7 @@ public sealed class CveWatchTabTests : BunitContext
         Assert.Contains("CveWatchTab", selectedTab.TextContent, StringComparison.Ordinal);
     }
 
-    /// <summary>The projects of an opened CVE are the cards of an OE selectable group: the first is chosen, picking another
+    /// <summary>The projects of an opened CVE are the cards of an LE selectable group: the first is chosen, picking another
     /// moves the choice (and the timeline that follows it) without asking the server again.</summary>
     [Fact]
     public void AnOpenedCve_OffersItsProjectsAsSelectableCards_AndPickingOneMovesTheChoice()
@@ -94,7 +94,7 @@ public sealed class CveWatchTabTests : BunitContext
         var cut = Render<AnalysisPortfolio>();
         cut.WaitForAssertion(() => Assert.Single(cut.FindAll(".cve-watch-grid .cve-watch-cve-id")));
 
-        cut.Find("button.omni-data-grid__expand").Click();
+        cut.Find("button.lyra-data-grid__expand").Click();
 
         cut.WaitForAssertion(() =>
         {

@@ -5,8 +5,8 @@ using Aetheus.Front.Components.Organizations;
 using Aetheus.Front.Components.Users;
 using Aetheus.Shared.Components.Organizations;
 using Bunit;
+using LyraEuropa.Blazor.Components;
 using Microsoft.Extensions.DependencyInjection;
-using OmniEurope.Blazor.Components;
 
 namespace Aetheus.Front.Tests.Pages;
 
@@ -29,31 +29,26 @@ public sealed class SilentMutationFailureNotificationTests : BunitContext
         var cut = Render<UserEdit>(parameters => parameters.Add(component => component.Id, 1));
         cut.WaitForState(() => !(bool)typeof(UserEdit).GetField("_loading", PrivateInstance)!
             .GetValue(cut.Instance)!);
-        typeof(UserEdit).GetField("_selectedOrgId", PrivateInstance)!.SetValue(cut.Instance, 7);
+        cut.Instance.Orgs.SelectedOrgId = 7;
         handler.SetResponse(HttpMethod.Post, "api/organizations/7/members", HttpStatusCode.BadRequest);
 
-        await cut.InvokeAsync(() => (Task)typeof(UserEdit)
-            .GetMethod("OnAddOrg", PrivateInstance)!.Invoke(cut.Instance, [])!);
-        var notifications = Services.GetRequiredService<OmniOverlayService>();
+        await cut.InvokeAsync(cut.Instance.Orgs.OnAddOrg);
+        var notifications = Services.GetRequiredService<LyraOverlayService>();
         // O-21: a refused action is never silent; it says why as a "save refused" warning.
-        Assert.Contains(notifications.Toasts(), message => message.Severity == OmniSeverity.Warning && message.Summary == "SaveRefused");
+        Assert.Contains(notifications.Toasts(), message => message.Severity == LyraSeverity.Warning && message.Summary == "SaveRefused");
         Services.ClearToasts();
 
         var org = new UserOrganizationDto(7, 70, "Org", "org", OrganizationRole.Member);
         handler.SetResponse(HttpMethod.Put, "api/organizations/7/members/70", HttpStatusCode.BadRequest);
-        await cut.InvokeAsync(() => (Task)typeof(UserEdit)
-            .GetMethod("OnChangeOrgRole", PrivateInstance)!
-            .Invoke(cut.Instance, [org, OrganizationRole.Maintainer])!);
+        await cut.InvokeAsync(() => cut.Instance.Orgs.OnChangeOrgRole(org, OrganizationRole.Maintainer));
 
-        Assert.Contains(notifications.Toasts(), message => message.Severity == OmniSeverity.Warning && message.Summary == "SaveRefused");
+        Assert.Contains(notifications.Toasts(), message => message.Severity == LyraSeverity.Warning && message.Summary == "SaveRefused");
         Services.ClearToasts();
 
         // A server failure stays an error.
         handler.SetResponse(HttpMethod.Put, "api/organizations/7/members/70", HttpStatusCode.InternalServerError);
-        await cut.InvokeAsync(() => (Task)typeof(UserEdit)
-            .GetMethod("OnChangeOrgRole", PrivateInstance)!
-            .Invoke(cut.Instance, [org, OrganizationRole.Maintainer])!);
-        Assert.Contains(notifications.Toasts(), message => message.Severity == OmniSeverity.Danger);
+        await cut.InvokeAsync(() => cut.Instance.Orgs.OnChangeOrgRole(org, OrganizationRole.Maintainer));
+        Assert.Contains(notifications.Toasts(), message => message.Severity == LyraSeverity.Danger);
     }
 
     [Fact]
@@ -73,7 +68,7 @@ public sealed class SilentMutationFailureNotificationTests : BunitContext
 
         Assert.Contains(
             Services.Toasts(),
-            message => message.Severity == OmniSeverity.Warning && message.Summary == "SaveRefused");
+            message => message.Severity == LyraSeverity.Warning && message.Summary == "SaveRefused");
     }
 
     [Fact]
@@ -94,6 +89,6 @@ public sealed class SilentMutationFailureNotificationTests : BunitContext
 
         Assert.Contains(
             Services.Toasts(),
-            message => message.Severity == OmniSeverity.Warning && message.Summary == "SaveRefused");
+            message => message.Severity == LyraSeverity.Warning && message.Summary == "SaveRefused");
     }
 }

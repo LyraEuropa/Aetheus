@@ -4,10 +4,10 @@
 @if (Visible)
 {
     <span class="server-reachability" title="@Detail">
-        <OmniBadge Icon="@(BadgeIcon.Of(StatusIcon))" Fill="OmniFill.Tonal" Tone="@Tone">@L.Localize(Effective)</OmniBadge>
+        <LyraBadge Icon="@(BadgeIcon.Of(StatusIcon))" Fill="LyraFill.Tonal" Tone="@Tone">@L.Localize(Effective)</LyraBadge>
     </span>
     @if (ShowDetail)
     {
-        <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="server-reachability-detail">@Detail</OmniText>
+        <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted" Class="server-reachability-detail">@Detail</LyraText>
     }
 }

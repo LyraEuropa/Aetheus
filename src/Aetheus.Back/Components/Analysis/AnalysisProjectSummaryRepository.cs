@@ -179,7 +179,7 @@ internal sealed class AnalysisProjectSummaryRepository(AppDbContext db)
 
         var trees = await GetGradedTreesAsync(projectIds, ct).ConfigureAwait(false);
         var analysis = trees.ToDictionary(tree => tree.Key, tree => tree.Value.Grade);
-        var (deployed, openFindings) = await GetDeployedReleasesAndOpenFindingCountsAsync(
+        var (deployed, openFindings, settings) = await GetDeployedReleasesAndOpenFindingCountsAsync(
             projectIds, GradedBranches(trees), ct).ConfigureAwait(false);
         var lastKnown = await GetLastKnownVerdictsAsync(deployed, ct).ConfigureAwait(false);
 
@@ -190,7 +190,8 @@ internal sealed class AnalysisProjectSummaryRepository(AppDbContext db)
                 deployed.GetValueOrDefault(projectId), lastKnown.GetValueOrDefault(projectId));
             var grade = AnalysisDeployedQualification.Compose(
                 analysis.GetValueOrDefault(projectId), qualification,
-                openFindings.GetValueOrDefault(projectId) ?? new AnalysisGradeFindingCountsDto());
+                openFindings.GetValueOrDefault(projectId) ?? new AnalysisGradeFindingCountsDto(),
+                settings.GetValueOrDefault(projectId)?.Findings ?? AnalysisFindingsGrade.AetheusScale);
             if (grade is not null) result[projectId] = grade;
         }
         return result;
@@ -209,9 +210,10 @@ internal sealed class AnalysisProjectSummaryRepository(AppDbContext db)
     /// (option A): for a project whose grade comes from a branch (<paramref name="gradedBranchKeys"/>), only the open
     /// findings with an occurrence on that branch count, plus the branchless ones (the CVE watch publishes its
     /// occurrences with no branch and no run); a finding seen only on another branch, or on none, stays open but does not count.
-    /// Both are read in ONE command over the projects, so the findings counts add no command to the bounded budget of
-    /// the callers. A project without finding has all-zero counts.</summary>
-    private async Task<(Dictionary<int, DeployedRelease> Deployed, Dictionary<int, AnalysisGradeFindingCountsDto> Findings)>
+    /// The quality settings the findings line is graded with (PLAN-004) come with them. All is read in ONE command over the
+    /// projects, so none of it adds a command to the bounded budget of the callers. A project without finding has all-zero counts.</summary>
+    private async Task<(Dictionary<int, DeployedRelease> Deployed, Dictionary<int, AnalysisGradeFindingCountsDto> Findings,
+        Dictionary<int, EffectiveQualitySettings> Settings)>
         GetDeployedReleasesAndOpenFindingCountsAsync(
             IReadOnlyCollection<int> projectIds, Dictionary<int, string> gradedBranches, CancellationToken ct)
     {
@@ -225,6 +227,15 @@ internal sealed class AnalysisProjectSummaryRepository(AppDbContext db)
             .Select(project => new
             {
                 ProjectId = project.Id,
+                PlatformSettings = db.QualitySettings
+                    .Where(level => level.OrganizationId == null && level.ProjectId == null)
+                    .Select(level => level.DocumentJson).FirstOrDefault(),
+                OrganizationSettings = db.QualitySettings
+                    .Where(level => level.OrganizationId == project.OrganizationId)
+                    .Select(level => level.DocumentJson).FirstOrDefault(),
+                ProjectSettings = db.QualitySettings
+                    .Where(level => level.ProjectId == project.Id)
+                    .Select(level => level.DocumentJson).FirstOrDefault(),
                 // One grouped read of the project's counted findings: the branch filter is evaluated once, each
                 // severity is a filtered count of that one group.
                 Findings = counted
@@ -269,8 +280,17 @@ internal sealed class AnalysisProjectSummaryRepository(AppDbContext db)
                 Low = row.Findings?.Low ?? 0,
                 Info = row.Findings?.Info ?? 0
             });
+        // A key this version cannot read is told by the analyses, not at every page.
+        var settings = rows.ToDictionary(
+            row => row.ProjectId,
+            row => QualitySettingsMerge.Merge(
+            [
+                .. Level(AnalysisPolicyScope.Global, row.PlatformSettings),
+                .. Level(AnalysisPolicyScope.Organization, row.OrganizationSettings),
+                .. Level(AnalysisPolicyScope.Project, row.ProjectSettings)
+            ]));
         var newest = rows.Select(row => row.Newest).OfType<ReleaseVerdictRow>().ToList();
-        if (newest.Count == 0) return ([], findings);
+        if (newest.Count == 0) return ([], findings, settings);
 
         var runs = await GetRunNumbersAsync(newest, ct).ConfigureAwait(false);
         var deployed = newest.ToDictionary(
@@ -290,8 +310,12 @@ internal sealed class AnalysisProjectSummaryRepository(AppDbContext db)
                     run?.BuildNumber,
                     AnalysisGradeReasonsJson.Parse(row.ReasonsJson));
             });
-        return (deployed, findings);
+        return (deployed, findings, settings);
     }
+
+    // Only the values count here, not where they come from.
+    private static IEnumerable<QualitySettingsLevel> Level(AnalysisPolicyScope scope, string? documentJson) =>
+        documentJson is null ? [] : [new(scope, null, 0, QualitySettingsDocument.FromJson(documentJson))];
 
     /// <summary>R-12, R-20 (option B): for each project whose deployed release carries no sealed verdict, the newest
     /// sealed verdict among its other releases. Projects whose deployed release has a verdict are not read.</summary>

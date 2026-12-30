@@ -1,23 +1,23 @@
 @* SPDX-License-Identifier: EUPL-1.2 *@
 @* Shared finding columns keep the project Quality page and pipeline Gate tab consistent. *@
-<OmniDataGridColumn Frozen="true" TItem="AnalysisFindingDto" Property="Id" Title="ID" Width="6rem" Filterable="true" FilterType="OmniDataGridColumnFilterType.Number" FilterOperators="@GridFilterText.NumberOperators">
-    <Template Context="finding"><span @onclick:stopPropagation="true" @onkeydown:stopPropagation="true"><OmniLink Href="@FindingHref(finding.Id, RunId)">@($"#{finding.Id}")</OmniLink></span></Template>
-</OmniDataGridColumn>
-<OmniDataGridColumn TItem="AnalysisFindingDto" Property="Severity" ExportValue="@SeverityExport" Title="@L["Severity"]" Width="8rem" Filterable="true" FilterType="OmniDataGridColumnFilterType.MultiSelect" FormatFilterValue="@SeverityText" DefaultFilterValue="@Defaults?.Severity">
-    <Template Context="finding"><OmniBadge Icon="@(BadgeIcon.ForSeverity(AnalysisPresentation.SeverityBadge(finding.Severity)))" Fill="OmniFill.Solid" Tone="@AnalysisPresentation.SeverityBadge(finding.Severity)">@L.Localize(finding.Severity)</OmniBadge></Template>
-</OmniDataGridColumn>
-<OmniDataGridColumn TItem="AnalysisFindingDto" Property="Category" ExportValue="@CategoryExport" Title="@L["Category"]" Width="9rem" Filterable="true" FilterType="OmniDataGridColumnFilterType.MultiSelect" FormatFilterValue="@CategoryText">
+<LyraDataGridColumn Frozen="true" TItem="AnalysisFindingDto" Property="Id" Title="ID" Width="6rem" Filterable="true" FilterType="LyraDataGridColumnFilterType.Number" FilterOperators="@GridFilterText.NumberOperators">
+    <Template Context="finding"><span @onclick:stopPropagation="true" @onkeydown:stopPropagation="true"><LyraLink Href="@FindingHref(finding.Id, RunId)">@($"#{finding.Id}")</LyraLink></span></Template>
+</LyraDataGridColumn>
+<LyraDataGridColumn TItem="AnalysisFindingDto" Property="Severity" ExportValue="@SeverityExport" Title="@L["Severity"]" Width="8rem" Filterable="true" FilterType="LyraDataGridColumnFilterType.MultiSelect" FormatFilterValue="@SeverityText" DefaultFilterValue="@Defaults?.Severity">
+    <Template Context="finding"><LyraBadge Icon="@(BadgeIcon.ForSeverity(AnalysisPresentation.SeverityBadge(finding.Severity)))" Fill="LyraFill.Solid" Tone="@AnalysisPresentation.SeverityBadge(finding.Severity)">@L.Localize(finding.Severity)</LyraBadge></Template>
+</LyraDataGridColumn>
+<LyraDataGridColumn TItem="AnalysisFindingDto" Property="Category" ExportValue="@CategoryExport" Title="@L["Category"]" Width="9rem" Filterable="true" FilterType="LyraDataGridColumnFilterType.MultiSelect" FormatFilterValue="@CategoryText">
     <Template Context="finding">@L.Localize(finding.Category)</Template>
-</OmniDataGridColumn>
-<OmniDataGridColumn TItem="AnalysisFindingDto" Property="RuleId" Title="@L["AnalysisRule"]" Width="12rem" Filterable="true" />
-<OmniDataGridColumn TItem="AnalysisFindingDto" Property="Title" Truncate="true" Title="@L["Title"]" MinWidth="18rem" Filterable="true">
+</LyraDataGridColumn>
+<LyraDataGridColumn TItem="AnalysisFindingDto" Property="RuleId" Title="@L["AnalysisRule"]" Width="12rem" Filterable="true" />
+<LyraDataGridColumn TItem="AnalysisFindingDto" Property="Title" Truncate="true" Title="@L["Title"]" MinWidth="18rem" Filterable="true">
     @* Keep the title on one line within the fixed-height row; expose the message on hover. *@
     <Template Context="finding">
         <a href="@FindingHref(finding.Id, RunId)" class="pipeline-name-link analysis-finding-grid-title" title="@TitleTooltip(finding)" @onclick:stopPropagation="true" @onkeydown:stopPropagation="true">@finding.Title</a>
     </Template>
-</OmniDataGridColumn>
+</LyraDataGridColumn>
 @* The location is the latest occurrence's: a list read from the server cannot sort or filter on it. *@
-<OmniDataGridColumn TItem="AnalysisFindingDto" Key="Location" Property="LatestOccurrence.FilePath" ExportValue="@LocationExport" Title="@L["AnalysisExactLocation"]" Width="19rem" Sortable="@LocalData" Filterable="@LocalData">
+<LyraDataGridColumn TItem="AnalysisFindingDto" Key="Location" Property="LatestOccurrence.FilePath" ExportValue="@LocationExport" Title="@L["AnalysisExactLocation"]" Width="19rem" Sortable="@LocalData" Filterable="@LocalData">
     <Template Context="finding">
         @if (string.IsNullOrWhiteSpace(finding.LatestOccurrence?.FilePath))
         {
@@ -30,38 +30,38 @@
             <code class="analysis-finding-location" title="@LocationText(finding.LatestOccurrence)"><bdi>@LocationText(finding.LatestOccurrence)</bdi></code>
         }
     </Template>
-</OmniDataGridColumn>
+</LyraDataGridColumn>
 @if (ShowStatus)
 {
-    <OmniDataGridColumn TItem="AnalysisFindingDto" Property="Status" ExportValue="@StatusExport" Title="@L["Status"]" Width="8rem" Filterable="true" FilterType="OmniDataGridColumnFilterType.MultiSelect" FormatFilterValue="@StatusText" DefaultFilterValue="@Defaults?.Status">
-        <Template Context="finding"><OmniBadge Icon="@(BadgeIcon.ForState(AnalysisPresentation.FindingStatusBadge(finding.Status)))" Fill="OmniFill.Solid" Tone="@AnalysisPresentation.FindingStatusBadge(finding.Status)">@L.Localize(finding.Status)</OmniBadge></Template>
-    </OmniDataGridColumn>
+    <LyraDataGridColumn TItem="AnalysisFindingDto" Property="Status" ExportValue="@StatusExport" Title="@L["Status"]" Width="8rem" Filterable="true" FilterType="LyraDataGridColumnFilterType.MultiSelect" FormatFilterValue="@StatusText" DefaultFilterValue="@Defaults?.Status">
+        <Template Context="finding"><LyraBadge Icon="@(BadgeIcon.ForState(AnalysisPresentation.FindingStatusBadge(finding.Status)))" Fill="LyraFill.Solid" Tone="@AnalysisPresentation.FindingStatusBadge(finding.Status)">@L.Localize(finding.Status)</LyraBadge></Template>
+    </LyraDataGridColumn>
 }
 @* The "New" shortcut filters on this column, so it is a filter the user can see and lift. *@
-<OmniDataGridColumn TItem="AnalysisFindingDto" Key="@FindingColumnDefaults.IsNewColumn" Property="LatestOccurrence.IsNew" ExportValue="@IsNewExport" Title="@L["AnalysisGateNewBadge"]" Width="6rem" Filterable="true" FilterType="OmniDataGridColumnFilterType.Select" FilterValues="@GridFilterText.Booleans" FormatFilterValue="@YesNoText" DefaultFilterValue="@Defaults?.IsNew">
-    <Template Context="finding">@if (finding.LatestOccurrence?.IsNew == true) { <OmniBadge Icon="@(BadgeIcon.For(OmniTone.Accent))" Fill="OmniFill.Solid" Tone="OmniTone.Accent">@L["AnalysisGateNewBadge"]</OmniBadge> }</Template>
-</OmniDataGridColumn>
+<LyraDataGridColumn TItem="AnalysisFindingDto" Key="@FindingColumnDefaults.IsNewColumn" Property="LatestOccurrence.IsNew" ExportValue="@IsNewExport" Title="@L["AnalysisGateNewBadge"]" Width="6rem" Filterable="true" FilterType="LyraDataGridColumnFilterType.Select" FilterValues="@GridFilterText.Booleans" FormatFilterValue="@YesNoText" DefaultFilterValue="@Defaults?.IsNew">
+    <Template Context="finding">@if (finding.LatestOccurrence?.IsNew == true) { <LyraBadge Icon="@(BadgeIcon.For(LyraTone.Accent))" Fill="LyraFill.Solid" Tone="LyraTone.Accent">@L["AnalysisGateNewBadge"]</LyraBadge> }</Template>
+</LyraDataGridColumn>
 @if (ShowOwnership)
 {
-    <OmniDataGridColumn TItem="AnalysisFindingDto" Property="Responsible" Title="@L["AnalysisResponsible"]" Width="10rem" Filterable="true" />
-    <OmniDataGridColumn TItem="AnalysisFindingDto" Property="LastSeenAt" Title="@L["LastSeen"]" Width="10rem" FormatString="{0:g}" Filterable="true" />
+    <LyraDataGridColumn TItem="AnalysisFindingDto" Property="Responsible" Title="@L["AnalysisResponsible"]" Width="10rem" Filterable="true" />
+    <LyraDataGridColumn TItem="AnalysisFindingDto" Property="LastSeenAt" Title="@L["LastSeen"]" Width="10rem" FormatString="{0:g}" Filterable="true" />
 }
 @* R-18: detail columns written by every export (a file handed to an AI that fixes the finding) and never drawn
-   on screen (OmniDataGridColumn.ExportOnly). They carry no filter default. *@
-<OmniDataGridColumn TItem="AnalysisFindingDto" Key="ExportMessage" ExportOnly="true" Property="Message" Title="@L["Message"]" />
-<OmniDataGridColumn TItem="AnalysisFindingDto" Key="ExportCwe" ExportOnly="true" Property="Cwe" Title="@L["AnalysisCwe"]" />
-<OmniDataGridColumn TItem="AnalysisFindingDto" Key="ExportHelpUri" ExportOnly="true" Property="HelpUri" Title="@L["AnalysisHelpUrl"]" />
-<OmniDataGridColumn TItem="AnalysisFindingDto" Key="ExportTool" ExportOnly="true" Property="LatestOccurrence.ToolName" Title="@L["AnalysisTool"]" />
-<OmniDataGridColumn TItem="AnalysisFindingDto" Key="ExportSymbol" ExportOnly="true" Property="LatestOccurrence.Symbol" Title="@L["Symbol"]" />
-<OmniDataGridColumn TItem="AnalysisFindingDto" Key="ExportFirstSeen" ExportOnly="true" Property="FirstSeenAt" Title="@L["FirstSeen"]" FormatString="{0:g}" />
-<OmniDataGridColumn TItem="AnalysisFindingDto" Key="ExportBranch" ExportOnly="true" Property="LatestOccurrence.BranchName" Title="@L["Branch"]" />
-<OmniDataGridColumn TItem="AnalysisFindingDto" Key="ExportCommit" ExportOnly="true" Property="LatestOccurrence.CommitHash" Title="@L["Commit"]" />
-<OmniDataGridColumn TItem="AnalysisFindingDto" Key="Actions" Title="@L["Actions"]" Width="@(CanRevertDecisions ? "6.5rem" : "4rem")" Sortable="false">
+   on screen (LyraDataGridColumn.ExportOnly). They carry no filter default. *@
+<LyraDataGridColumn TItem="AnalysisFindingDto" Key="ExportMessage" ExportOnly="true" Property="Message" Title="@L["Message"]" />
+<LyraDataGridColumn TItem="AnalysisFindingDto" Key="ExportCwe" ExportOnly="true" Property="Cwe" Title="@L["AnalysisCwe"]" />
+<LyraDataGridColumn TItem="AnalysisFindingDto" Key="ExportHelpUri" ExportOnly="true" Property="HelpUri" Title="@L["AnalysisHelpUrl"]" />
+<LyraDataGridColumn TItem="AnalysisFindingDto" Key="ExportTool" ExportOnly="true" Property="LatestOccurrence.ToolName" Title="@L["AnalysisTool"]" />
+<LyraDataGridColumn TItem="AnalysisFindingDto" Key="ExportSymbol" ExportOnly="true" Property="LatestOccurrence.Symbol" Title="@L["Symbol"]" />
+<LyraDataGridColumn TItem="AnalysisFindingDto" Key="ExportFirstSeen" ExportOnly="true" Property="FirstSeenAt" Title="@L["FirstSeen"]" FormatString="{0:g}" />
+<LyraDataGridColumn TItem="AnalysisFindingDto" Key="ExportBranch" ExportOnly="true" Property="LatestOccurrence.BranchName" Title="@L["Branch"]" />
+<LyraDataGridColumn TItem="AnalysisFindingDto" Key="ExportCommit" ExportOnly="true" Property="LatestOccurrence.CommitHash" Title="@L["Commit"]" />
+<LyraDataGridColumn TItem="AnalysisFindingDto" Key="Actions" Title="@L["Actions"]" Width="@(CanRevertDecisions ? "6.5rem" : "4rem")" Sortable="false">
     @* Opening the finding is the primary row action. Stop the button click from also triggering
        row navigation. *@
     @* A decided finding shown with its status can be reopened from its row. *@
-    <Template Context="finding"><span @onclick:stopPropagation="true" @onkeydown:stopPropagation="true" class="analysis-finding-row-actions"><OmniButton Variant="OmniButtonVariant.Primary" OnClick="@(() => Open(finding))" Label="@L["AnalysisGateOpenFinding"]" title="@L["AnalysisGateOpenFinding"]"><Icon><OmniIcon Name="OmniIconName.OpenExternal" /></Icon></OmniButton>@if (CanRevertDecisions && AnalysisFindingDecisionRevert.CanRevert(finding.Status))
+    <Template Context="finding"><span @onclick:stopPropagation="true" @onkeydown:stopPropagation="true" class="analysis-finding-row-actions"><LyraButton Variant="LyraButtonVariant.Primary" OnClick="@(() => Open(finding))" Label="@L["AnalysisGateOpenFinding"]" title="@L["AnalysisGateOpenFinding"]"><Icon><LyraIcon Name="LyraIconName.OpenExternal" /></Icon></LyraButton>@if (CanRevertDecisions && AnalysisFindingDecisionRevert.CanRevert(finding.Status))
         {
-            <OmniButton Variant="OmniButtonVariant.Secondary" OnClick="@(() => RevertDecision.InvokeAsync(finding))" title="@L["AnalysisRevertDecision"]" Label="@L["AnalysisRevertDecision"]" Class="analysis-finding-revert-decision"><Icon><OmniIcon Name="OmniIconName.ArrowUUpLeft" /></Icon></OmniButton>
+            <LyraButton Variant="LyraButtonVariant.Secondary" OnClick="@(() => RevertDecision.InvokeAsync(finding))" title="@L["AnalysisRevertDecision"]" Label="@L["AnalysisRevertDecision"]" Class="analysis-finding-revert-decision"><Icon><LyraIcon Name="LyraIconName.ArrowUUpLeft" /></Icon></LyraButton>
         }</span></Template>
-</OmniDataGridColumn>
+</LyraDataGridColumn>

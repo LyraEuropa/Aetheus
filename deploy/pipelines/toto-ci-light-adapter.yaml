@@ -61,7 +61,7 @@ stages:
               metric: complexity.cyclomatic.maximum
               category: code-quality
               direction: lower-is-better
-              a: 15
+              # No a: the A ends at the maximum of AnalysisQualityThresholds (15).
               b: 20
               c: 25
               d: 35

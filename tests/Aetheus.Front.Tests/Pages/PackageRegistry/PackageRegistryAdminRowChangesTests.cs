@@ -10,7 +10,7 @@ namespace Aetheus.Front.Tests.Pages.PackageRegistry;
 /// deprecated, the access changed), so the list is read again behind the rows, quietly: the grid shows no bar while it waits.</summary>
 public sealed class PackageRegistryAdminRowChangesTests : BunitContext
 {
-    private const string Bar = "thead > tr.omni-data-grid__progress .omni-loading-bar";
+    private const string Bar = "thead > tr.lyra-data-grid__progress .lyra-loading-bar";
     private const string ListUrl = "api/package-registry?";
     private readonly BunitTestHelper.TestHandler _handler;
 

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: EUPL-1.2
 using System.Security.Claims;
 using Aetheus.Back.Components.Projects;
+using Aetheus.Back.Exceptions;
 using Aetheus.Back.Services;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -19,8 +20,10 @@ public sealed class ProjectsControllerCreatorTests
     {
         _authz.HasPermissionAsync(Arg.Any<ClaimsPrincipal>(), ResourceType.Project, null, Permission.Write, Arg.Any<CancellationToken>())
             .Returns(true);
-        _authz.GetOrganizationIdsWithPermissionAsync(Arg.Any<ClaimsPrincipal>(), ResourceType.Project, Permission.Write, Arg.Any<CancellationToken>())
-            .Returns([4]);
+        _authz.ResolveCreationOrganizationAsync(Arg.Any<ClaimsPrincipal>(), ResourceType.Project, Arg.Any<CancellationToken>())
+            .Returns(4);
+        _authz.CanCreateInOrganizationAsync(Arg.Any<ClaimsPrincipal>(), ResourceType.Project, 4, Arg.Any<CancellationToken>())
+            .Returns(true);
         _service.CreateProjectAsync(Arg.Any<CreateProjectRequest>(), Arg.Any<int?>(), Arg.Any<CancellationToken>())
             .Returns(new ProjectDto { Id = 3, Name = "Shop" });
     }
@@ -58,12 +61,13 @@ public sealed class ProjectsControllerCreatorTests
     [Fact]
     public async Task CreateProject_WithSeveralWritableOrganizationsAndNoneNamed_IsABadRequest()
     {
-        _authz.GetOrganizationIdsWithPermissionAsync(Arg.Any<ClaimsPrincipal>(), ResourceType.Project, Permission.Write, Arg.Any<CancellationToken>())
-            .Returns([4, 5]);
+        _authz.ResolveCreationOrganizationAsync(Arg.Any<ClaimsPrincipal>(), ResourceType.Project, Arg.Any<CancellationToken>())
+            .Returns((int?)null);
 
-        var result = await Controller("7").CreateProject(new CreateProjectRequest { Name = "Shop" }, TestContext.Current.CancellationToken);
+        var refused = await Assert.ThrowsAsync<BadRequestException>(() =>
+            Controller("7").CreateProject(new CreateProjectRequest { Name = "Shop" }, TestContext.Current.CancellationToken));
 
-        Assert.IsType<BadRequestObjectResult>(result.Result);
+        Assert.Equal(OrganizationErrorCodes.OrganizationRequired, refused.Code);
     }
 
     private ProjectsController Controller(string nameIdentifier) => new(_service, _authz, Substitute.For<IProjectDeletionService>(), Substitute.For<IProjectDeletionStarter>())

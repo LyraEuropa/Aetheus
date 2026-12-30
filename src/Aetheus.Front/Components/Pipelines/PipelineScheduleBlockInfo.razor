@@ -1,76 +1,80 @@
 @* SPDX-License-Identifier: EUPL-1.2 *@
-@* Recette R-44: the small info of a block of the planner's calendar, opened by a click on it. OmniScheduler draws a
+@* Recette R-44: the small info of a block of the planner's calendar, opened by a click on it. LyraScheduler draws a
    block as text, so what a block carries beyond its title (a link, a status) is shown here: the link to the pipeline,
    its average duration, its latest run with the link to it, its state and duration, and the gate and grade of that
    run's analysis when there is one. Nothing more. *@
-<OmniStack Gap="OmniSpacing.Small" data-testid="schedule-block-info">
-    <OmniStack Orientation="OmniOrientation.Horizontal" Align="OmniAlignment.Center" Gap="OmniSpacing.Small">
-        <OmniIcon Name="OmniIconName.Graph" />
-        <OmniLink Href="@($"pipelines/{Task.PipelineId}")" OnClick="@(_ => Dialog.Close())" data-testid="schedule-info-pipeline">@L["ScheduleOpenPipeline"]</OmniLink>
-    </OmniStack>
+<LyraStack Gap="LyraSpacing.Small" data-testid="schedule-block-info">
+    <LyraStack Orientation="LyraOrientation.Horizontal" Align="LyraAlignment.Center" Gap="LyraSpacing.Small">
+        <LyraIcon Name="LyraIconName.Graph" />
+        <LyraLink Href="@($"pipelines/{Task.PipelineId}")" OnClick="@(_ => Dialog.Close())" data-testid="schedule-info-pipeline">@L["ScheduleOpenPipeline"]</LyraLink>
+    </LyraStack>
     @if (Task.AfterPipelineName is not null)
     {
         @* R-40: a chained pipeline has no time of its own; the block says which pipeline it follows. *@
-        <OmniStack Orientation="OmniOrientation.Horizontal" Align="OmniAlignment.Center" Gap="OmniSpacing.Small" Wrap="true">
-            <OmniIcon Name="OmniIconName.ArrowRight" />
+        <LyraStack Orientation="LyraOrientation.Horizontal" Align="LyraAlignment.Center" Gap="LyraSpacing.Small" Wrap="true">
+            <LyraIcon Name="LyraIconName.ArrowRight" />
             <span data-testid="schedule-info-after">@SchedulePhrases.After(L, Task)</span>
-        </OmniStack>
+        </LyraStack>
+        @if (SchedulePhrases.Excluded(L, Task, ServerClock.UtcNow(Clock)) is { } excluded)
+        {
+            <LyraText Tone="LyraTextTone.Muted" data-testid="schedule-info-excluded">@excluded</LyraText>
+        }
     }
     @if (Task.CanChooseSourceBranch)
     {
-        <OmniStack Orientation="OmniOrientation.Horizontal" Align="OmniAlignment.Center" Gap="OmniSpacing.Small" Wrap="true">
-            <OmniIcon Name="OmniIconName.GitFork" />
+        <LyraStack Orientation="LyraOrientation.Horizontal" Align="LyraAlignment.Center" Gap="LyraSpacing.Small" Wrap="true">
+            <LyraIcon Name="LyraIconName.GitFork" />
             <span data-testid="schedule-info-source">@SourceText</span>
-        </OmniStack>
+        </LyraStack>
     }
-    <OmniStack Orientation="OmniOrientation.Horizontal" Align="OmniAlignment.Center" Gap="OmniSpacing.Small">
-        <OmniIcon Name="OmniIconName.Timer" />
+    <LyraStack Orientation="LyraOrientation.Horizontal" Align="LyraAlignment.Center" Gap="LyraSpacing.Small">
+        <LyraIcon Name="LyraIconName.Timer" />
         <span data-testid="schedule-info-duration">@DurationText</span>
-    </OmniStack>
+    </LyraStack>
     @if (Task.LastRun is { } run)
     {
-        <OmniStack Orientation="OmniOrientation.Horizontal" Align="OmniAlignment.Center" Gap="OmniSpacing.Small" Wrap="true" data-testid="schedule-info-run">
-            <OmniIcon Name="OmniIconName.Play" />
+        <LyraStack Orientation="LyraOrientation.Horizontal" Align="LyraAlignment.Center" Gap="LyraSpacing.Small" Wrap="true" data-testid="schedule-info-run">
+            <LyraIcon Name="LyraIconName.Play" />
             <span>@L["LastRun"]</span>
-            <OmniLink Href="@PipelineRunPresentation.Href(run.RunId, null, null)" OnClick="@(_ => Dialog.Close())" data-testid="schedule-info-run-link">#@run.BuildNumber</OmniLink>
+            <LyraLink Href="@PipelineRunPresentation.Href(run.RunId, null, null)" OnClick="@(_ => Dialog.Close())" data-testid="schedule-info-run-link">#@run.BuildNumber</LyraLink>
             <PipelineRunStatusBadge Status="run.Status" data-testid="schedule-info-run-status" />
             @if (run.DurationMinutes is not null)
             {
-                <OmniText Tone="OmniTextTone.Muted" data-testid="schedule-info-run-duration">@SchedulePhrases.LastRunDuration(L, run)</OmniText>
+                <LyraText Tone="LyraTextTone.Muted" data-testid="schedule-info-run-duration">@SchedulePhrases.LastRunDuration(L, run)</LyraText>
             }
-        </OmniStack>
+        </LyraStack>
         @if (run.GateStatus is { } gate)
         {
-            <OmniStack Orientation="OmniOrientation.Horizontal" Align="OmniAlignment.Center" Gap="OmniSpacing.Small" Wrap="true" data-testid="schedule-info-gate">
-                <OmniIcon Name="OmniIconName.ListChecks" />
+            <LyraStack Orientation="LyraOrientation.Horizontal" Align="LyraAlignment.Center" Gap="LyraSpacing.Small" Wrap="true" data-testid="schedule-info-gate">
+                <LyraIcon Name="LyraIconName.ListChecks" />
                 <span>@L["AnalysisGateTab"]</span>
-                <OmniBadge Icon="@(BadgeIcon.ForState(GateTone(gate)))" Fill="OmniFill.Solid" Tone="@GateTone(gate)">@L.Localize(gate)</OmniBadge>
+                <LyraBadge Icon="@(BadgeIcon.ForState(GateTone(gate)))" Fill="LyraFill.Solid" Tone="@GateTone(gate)">@L.Localize(gate)</LyraBadge>
                 @if (run.Grade is { } grade)
                 {
                     <span>@L["AnalysisGrade"]</span>
                     <GradeBadge Value="@grade" />
                 }
-            </OmniStack>
+            </LyraStack>
         }
     }
     else
     {
-        <OmniText Tone="OmniTextTone.Muted" data-testid="schedule-info-never">@L["ScheduleLastRunNever"]</OmniText>
+        <LyraText Tone="LyraTextTone.Muted" data-testid="schedule-info-never">@L["ScheduleLastRunNever"]</LyraText>
     }
-    <OmniStack Orientation="OmniOrientation.Horizontal" Justify="OmniJustification.End" Align="OmniAlignment.Center" Class="omni-u-mt-md" Gap="OmniSpacing.Large">
+    <LyraStack Orientation="LyraOrientation.Horizontal" Justify="LyraJustification.End" Align="LyraAlignment.Center" Class="lyra-u-mt-md" Gap="LyraSpacing.Large">
         @* R-40: what starts the pipeline is changed from here; the actions are in the menu, closing stays the visible one. *@
-        <OmniOverflowMenu Label="@L["MoreActions"]" data-testid="schedule-info-actions">
-            <OmniMenuItem OnClick="@(() => Ask(PipelineScheduleTaskAction.StartAfter))" Disabled="@(!CanWrite)" title="@DeniedHint" data-testid="schedule-info-start-after">
-                <Icon><OmniIcon Name="OmniIconName.ArrowRight" /></Icon><ChildContent>@L["ScheduleStartAfter"]</ChildContent>
-            </OmniMenuItem>
-            <OmniMenuItem OnClick="@(() => Ask(PipelineScheduleTaskAction.FixedTime))" Disabled="@(!CanWrite)" title="@DeniedHint" data-testid="schedule-info-fixed-time">
-                <Icon><OmniIcon Name="OmniIconName.Timer" /></Icon><ChildContent>@L[Task.AfterPipelineName is null ? "ScheduleEditFrequency" : "ScheduleFixedTime"]</ChildContent>
-            </OmniMenuItem>
+        <LyraOverflowMenu Label="@L["MoreActions"]" data-testid="schedule-info-actions">
+            <LyraMenuItem OnClick="@(() => Ask(PipelineScheduleTaskAction.StartAfter))" Disabled="@(!CanWrite)" title="@DeniedHint" data-testid="schedule-info-start-after">
+                <Icon><LyraIcon Name="LyraIconName.ArrowRight" /></Icon><ChildContent>@L["ScheduleStartAfter"]</ChildContent>
+            </LyraMenuItem>
+            <LyraMenuItem OnClick="@(() => Ask(PipelineScheduleTaskAction.FixedTime))" Disabled="@(!CanWrite)" title="@DeniedHint" data-testid="schedule-info-fixed-time">
+                <Icon><LyraIcon Name="LyraIconName.Timer" /></Icon><ChildContent>@L[Task.AfterPipelineName is null ? "ScheduleEditFrequency" : "ScheduleFixedTime"]</ChildContent>
+            </LyraMenuItem>
             @* R-39: hides every occurrence of this pipeline from the planner, for this reader; shown again from the filter bar. *@
-            <OmniMenuItem OnClick="@Hide" data-testid="schedule-info-hide">
-                <Icon><OmniIcon Name="OmniIconName.EyeSlash" /></Icon><ChildContent>@L["ScheduleHideTask"]</ChildContent>
-            </OmniMenuItem>
-        </OmniOverflowMenu>
+            <LyraMenuItem OnClick="@Hide" data-testid="schedule-info-hide">
+                <Icon><LyraIcon Name="LyraIconName.EyeSlash" /></Icon><ChildContent>@L["ScheduleHideTask"]</ChildContent>
+            </LyraMenuItem>
+        </LyraOverflowMenu>
         <Aetheus.Front.Components.Servers.DialogCloseButton />
-    </OmniStack>
-</OmniStack>
+    </LyraStack>
+</LyraStack>

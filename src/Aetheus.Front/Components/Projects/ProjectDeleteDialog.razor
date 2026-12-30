@@ -9,33 +9,33 @@
 <VeilHold Busy="@_deleting" />
 <div data-testid="project-delete-zone" class="project-delete-dialog">
 <div class="project-delete-dialog__body">
-<OmniStack Gap="OmniSpacing.Large">
+<LyraStack Gap="LyraSpacing.Large">
     @* User choice of 2026-11-21 (it overrides "veil, not loader" for this dialog): what is loading is said at the top,
        outside the folded "Afficher plus", by a text and an indeterminate bar; it goes away when the loading ends, and
        the folded part only shows what was loaded. *@
     @if (LoadingText is { } loadingText)
     {
-        <OmniStack Gap="OmniSpacing.Small" Class="project-deletion-loading" data-testid="project-deletion-loading">
-            <OmniText>@loadingText</OmniText>
-            <OmniProgressBar Indeterminate="true" ShowValue="false" Label="@loadingText" />
-        </OmniStack>
+        <LyraStack Gap="LyraSpacing.Small" Class="project-deletion-loading" data-testid="project-deletion-loading">
+            <LyraText>@loadingText</LyraText>
+            <LyraProgressBar Indeterminate="true" ShowValue="false" Label="@loadingText" />
+        </LyraStack>
     }
     @if (_preview is null)
     {
         @if (!_loading)
         {
-            <OmniAlert Severity="OmniSeverity.Danger">@L["ProjectDeletionPreviewFailed"]</OmniAlert>
+            <LyraAlert Severity="LyraSeverity.Danger">@L["ProjectDeletionPreviewFailed"]</LyraAlert>
         }
     }
     else
     {
         @if (Resuming)
         {
-            <OmniAlert Severity="OmniSeverity.Warning" Title="@L["ProjectDeletionPending"]">@L["ProjectDeletionResumeIntro"]</OmniAlert>
+            <LyraAlert Severity="LyraSeverity.Warning" Title="@L["ProjectDeletionPending"]">@L["ProjectDeletionResumeIntro"]</LyraAlert>
         }
         else
         {
-            <OmniAlert Severity="OmniSeverity.Danger" Title="@L["ProjectDeletionIrreversible"]">@L["ProjectDeletionIntro"]</OmniAlert>
+            <LyraAlert Severity="LyraSeverity.Danger" Title="@L["ProjectDeletionIrreversible"]">@L["ProjectDeletionIntro"]</LyraAlert>
         }
         @if (_preview.Items.Count == 0)
         {
@@ -43,99 +43,99 @@
         }
         else if (MainItems.Any())
         {
-            <OmniDescriptionList Columns="2" Class="project-deletion-counts">
+            <LyraDescriptionList Columns="2" Class="project-deletion-counts">
                 @foreach (var item in MainItems)
                 {
-                    <OmniDescriptionItem Term="@L.Localize(item.Kind)">@item.Count</OmniDescriptionItem>
+                    <LyraDescriptionItem Term="@L.Localize(item.Kind)">@item.Count</LyraDescriptionItem>
                 }
-            </OmniDescriptionList>
+            </LyraDescriptionList>
         }
         @if (LoadingText is null && (OtherItems.Any() || _preview.Servers.Count > 0))
         {
             @* Recette R-49: the rest of the counts and what the agents found, folded until asked for, and drawn once everything is loaded. *@
-            <OmniFieldset Collapsible="true" Expanded="false" Class="project-deletion-more">
+            <LyraFieldset Collapsible="true" Expanded="false" Class="project-deletion-more">
                 <Legend>@L["ProjectDeletionShowMore"]</Legend>
                 <ChildContent>
-                    <OmniStack Gap="OmniSpacing.Medium">
+                    <LyraStack Gap="LyraSpacing.Medium">
                         @if (OtherItems.Any())
                         {
-                            <OmniDescriptionList Columns="2" Class="project-deletion-other-counts">
+                            <LyraDescriptionList Columns="2" Class="project-deletion-other-counts">
                                 @foreach (var item in OtherItems)
                                 {
-                                    <OmniDescriptionItem Term="@L.Localize(item.Kind)">@item.Count</OmniDescriptionItem>
+                                    <LyraDescriptionItem Term="@L.Localize(item.Kind)">@item.Count</LyraDescriptionItem>
                                 }
-                            </OmniDescriptionList>
+                            </LyraDescriptionList>
                         }
                         @foreach (var server in _preview.Servers)
                         {
-                            <OmniCard Class="project-deletion-server">
-                                <HeaderContent><OmniHeading Level="OmniHeadingLevel.H6" Class="omni-u-m-0">@server.ServerName</OmniHeading></HeaderContent>
+                            <LyraCard Class="project-deletion-server">
+                                <HeaderContent><LyraHeading Level="LyraHeadingLevel.H6" Class="lyra-u-m-0">@server.ServerName</LyraHeading></HeaderContent>
                                 <ChildContent>
-                                    <OmniStack>
+                                    <LyraStack>
                                     @if (server.MissingCapabilities.Count > 0)
                                     {
-                                        <OmniAlert Severity="OmniSeverity.Warning">@L["ProjectDeletionServerMissingCapabilities", string.Join(", ", server.MissingCapabilities)]</OmniAlert>
+                                        <LyraAlert Severity="LyraSeverity.Warning">@L["ProjectDeletionServerMissingCapabilities", string.Join(", ", server.MissingCapabilities)]</LyraAlert>
                                     }
                                     @if (server.State != ProjectDeletionServerState.Ready)
                                     {
-                                        <OmniAlert Severity="OmniSeverity.Warning">@StateText(server.State)</OmniAlert>
+                                        <LyraAlert Severity="LyraSeverity.Warning">@StateText(server.State)</LyraAlert>
                                     }
                                     else if (TaskOf(server.ServerId) is not { } task)
                                     {
-                                        <OmniAlert Severity="OmniSeverity.Danger">@L["ProjectDeletionServerNotAsked"]</OmniAlert>
+                                        <LyraAlert Severity="LyraSeverity.Danger">@L["ProjectDeletionServerNotAsked"]</LyraAlert>
                                     }
                                     else
                                     {
-                                        <OmniStack>
+                                        <LyraStack>
                                             @if (task.Resources.Count == 0 && task.Unreadable.Count == 0 && task.Failure is null)
                                             {
                                                 <p>@L["ProjectDeletionServerNothing"]</p>
                                             }
                                             @foreach (var (environment, kinds) in Groups(task))
                                             {
-                                                <OmniDescriptionList Class="project-deletion-environment">
-                                                    <OmniDescriptionItem Term="@L["ProjectDeletionEnvironment"]"><strong>@(environment ?? L["ProjectDeletionProjectWide"])</strong></OmniDescriptionItem>
+                                                <LyraDescriptionList Class="project-deletion-environment">
+                                                    <LyraDescriptionItem Term="@L["ProjectDeletionEnvironment"]"><strong>@(environment ?? L["ProjectDeletionProjectWide"])</strong></LyraDescriptionItem>
                                                     @foreach (var kind in kinds)
                                                     {
-                                                        <OmniDescriptionItem Term="@L.Localize(kind.Key)">
+                                                        <LyraDescriptionItem Term="@L.Localize(kind.Key)">
                                                             <ul class="project-deletion-resources">
                                                                 @foreach (var resource in kind)
                                                                 {
                                                                     <li><code>@resource.Name</code></li>
                                                                 }
                                                             </ul>
-                                                        </OmniDescriptionItem>
+                                                        </LyraDescriptionItem>
                                                     }
-                                                </OmniDescriptionList>
+                                                </LyraDescriptionList>
                                             }
                                             @if (task.Unreadable.Count > 0)
                                             {
-                                                <OmniAlert Severity="OmniSeverity.Warning" Title="@L["ProjectDeletionServerUnreadable"]">
+                                                <LyraAlert Severity="LyraSeverity.Warning" Title="@L["ProjectDeletionServerUnreadable"]">
                                                     <ul>
                                                         @foreach (var unreadable in task.Unreadable)
                                                         {
                                                             <li>@L.Localize(unreadable.Kind) (@unreadable.Scope) : @unreadable.Reason</li>
                                                         }
                                                     </ul>
-                                                </OmniAlert>
+                                                </LyraAlert>
                                             }
                                             @if (task.Failure is { Length: > 0 } failure)
                                             {
-                                                <OmniAlert Severity="OmniSeverity.Danger" Title="@L["ProjectDeletionServerFailed"]"><pre>@failure</pre></OmniAlert>
+                                                <LyraAlert Severity="LyraSeverity.Danger" Title="@L["ProjectDeletionServerFailed"]"><pre>@failure</pre></LyraAlert>
                                             }
-                                        </OmniStack>
+                                        </LyraStack>
                                     }
-                                    </OmniStack>
+                                    </LyraStack>
                                 </ChildContent>
-                            </OmniCard>
+                            </LyraCard>
                         }
-                    </OmniStack>
+                    </LyraStack>
                 </ChildContent>
-            </OmniFieldset>
+            </LyraFieldset>
         }
         @if (_discoveryRefused)
         {
-            <OmniAlert Severity="OmniSeverity.Danger">@L["ProjectDeletionServerRequestFailed"]</OmniAlert>
+            <LyraAlert Severity="LyraSeverity.Danger">@L["ProjectDeletionServerRequestFailed"]</LyraAlert>
         }
         @if (HasRefusedValues)
         {
@@ -143,23 +143,23 @@
         }
         @if (_preview.ActiveRunCount > 0)
         {
-            <OmniAlert Severity="OmniSeverity.Warning" Class="project-deletion-active-runs">@string.Format(L["ProjectDeletionActiveRuns"], _preview.ActiveRunCount)</OmniAlert>
+            <LyraAlert Severity="LyraSeverity.Warning" Class="project-deletion-active-runs">@string.Format(L["ProjectDeletionActiveRuns"], _preview.ActiveRunCount)</LyraAlert>
         }
         @if (NeedsVolumeAcknowledgement)
         {
-            <OmniCheckBox @bind-Value="_volumesAcknowledged" Id="project-delete-volumes-ack">@L["ProjectDeletionVolumesAcknowledge"]</OmniCheckBox>
+            <LyraCheckBox @bind-Value="_volumesAcknowledged" Id="project-delete-volumes-ack">@L["ProjectDeletionVolumesAcknowledge"]</LyraCheckBox>
         }
         @if (!Resuming)
         {
-            <OmniFormField Label="@string.Format(L["ProjectDeletionTypeName"], _preview.ProjectName)" For="project-delete-confirm" Required="true"
+            <LyraFormField Label="@string.Format(L["ProjectDeletionTypeName"], _preview.ProjectName)" For="project-delete-confirm" Required="true"
                            Help="@L["ProjectDeletionTypeNameHelp"]">
-                <OmniTextBox @bind-Value="_confirmation" Id="project-delete-confirm" />
-            </OmniFormField>
+                <LyraTextBox @bind-Value="_confirmation" Id="project-delete-confirm" />
+            </LyraFormField>
         }
     }
-</OmniStack>
+</LyraStack>
 </div>
     <Aetheus.Front.Components.Shared.DialogFooter OnCancel="@(() => Dialog.Close())">
-        <OmniButton Variant="OmniButtonVariant.Danger" OnClick="@DeleteAsync" Disabled="@(!CanDelete)" Busy="@_deleting" Id="project-delete-submit"><Icon><OmniIcon Name="@(Resuming ? OmniIconName.Sync : OmniIconName.Delete)" /></Icon><ChildContent><span>@(Resuming ? L["ProjectDeletionRelaunchDeletion"] : L["Delete"])</span></ChildContent></OmniButton>
+        <LyraButton Variant="LyraButtonVariant.Danger" OnClick="@DeleteAsync" Disabled="@(!CanDelete)" Busy="@_deleting" Id="project-delete-submit"><Icon><LyraIcon Name="@(Resuming ? LyraIconName.Sync : LyraIconName.Delete)" /></Icon><ChildContent><span>@(Resuming ? L["ProjectDeletionRelaunchDeletion"] : L["Delete"])</span></ChildContent></LyraButton>
     </Aetheus.Front.Components.Shared.DialogFooter>
 </div>

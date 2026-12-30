@@ -35,16 +35,16 @@ public class SecretValueDialogTests : BunitContext
     {
         var cut = Render<SecretValueDialog>(p => p.Add(x => x.SecretKey, "DB_PASSWORD"));
 
-        var split = cut.Find(".omni-split-button");
+        var split = cut.Find(".lyra-split-button");
         Assert.Contains("Generate", split.TextContent);
-        await cut.Find(".omni-split-button__main").ClickAsync(new());
+        await cut.Find(".lyra-split-button__main").ClickAsync(new());
 
         var value = cut.Find("#secret-value-input").GetAttribute("value");
         Assert.Matches("^[0-9a-f]{48}$", value);
         Assert.False(cut.FindAll("button").Single(b => b.TextContent.Contains("Save")).HasAttribute("disabled"));
 
-        await cut.Find(".omni-split-button__toggle").ClickAsync(new());
-        var choices = cut.FindAll(".omni-split-button__menu [role='menuitem'], .omni-split-button__menu button");
+        await cut.Find(".lyra-split-button__toggle").ClickAsync(new());
+        var choices = cut.FindAll(".lyra-split-button__menu [role='menuitem'], .lyra-split-button__menu button");
         Assert.Contains(choices, item => item.TextContent.Contains("SecretGenerateCharacters32"));
         Assert.Contains(choices, item => item.TextContent.Contains("SecretGenerateCharacters64"));
         Assert.Contains(choices, item => item.TextContent.Contains("SecretGenerateHex32Bytes"));
@@ -80,12 +80,12 @@ public class SecretValueDialogTests : BunitContext
 
         var input = cut.Find("#secret-value-input");
         // A masked text field, not a password field, so no password manager offers to save it or
-        // fills the login around it (OE OmniPassword IgnorePasswordManagers). The mask is the
+        // fills the login around it (LE LyraPassword IgnorePasswordManagers). The mask is the
         // stylesheet class of the unrevealed input.
         Assert.Equal("text", input.GetAttribute("type"));
         Assert.Equal("off", input.GetAttribute("autocomplete"));
         Assert.Equal("true", input.GetAttribute("data-lpignore"));
-        Assert.Contains("omni-password__input--masked", input.ClassList);
+        Assert.Contains("lyra-password__input--masked", input.ClassList);
 
         // Type a secret, then confirm it never leaks into any visible text node (label, span, ...).
         // A password input masks its own value attribute in the browser, so the only safe surface is

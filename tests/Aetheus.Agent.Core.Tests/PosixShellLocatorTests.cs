@@ -6,7 +6,7 @@ namespace Aetheus.Agent.Core.Tests;
 
 /// <summary>PLAN-003 L51: the bash behind the <c>shell.posix</c> capability. Linux has <c>/bin/bash</c>; Windows has Git
 /// for Windows' <c>bin\bash.exe</c>, found in Program Files or beside the <c>git.exe</c> of PATH, and never the WSL
-/// launcher <c>System32\bash.exe</c>, which the PATH of the production Windows agent (DESKTOP-G3DN2PK) resolves first for
+/// launcher <c>System32\bash.exe</c>, which the PATH of the production Windows agent (WORKSTATION-01) resolves first for
 /// a bare <c>bash</c>.</summary>
 public sealed class PosixShellLocatorTests
 {

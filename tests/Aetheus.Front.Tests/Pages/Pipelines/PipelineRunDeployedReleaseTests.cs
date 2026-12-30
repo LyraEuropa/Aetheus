@@ -66,7 +66,7 @@ public sealed class PipelineRunDeployedReleaseTests : BunitContext
         Assert.Single(cut.FindAll("[data-testid=approval-warning-behind-head]"));
         Assert.Empty(cut.FindAll("[data-testid=approval-warning-already-deployed]"));
         Assert.Empty(cut.FindAll("input[type=checkbox]"));
-        Assert.Null(cut.Find("button.approval-decision.omni-button--primary").GetAttribute("disabled"));
+        Assert.Null(cut.Find("button.approval-decision.lyra-button--primary").GetAttribute("disabled"));
     }
 
     [Fact]

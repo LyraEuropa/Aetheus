@@ -22,11 +22,11 @@ public partial class ServerRebootScheduleDialog
     /// <summary>The schedule to change; null to schedule a first reboot.</summary>
     [Parameter] public ServerRebootScheduleDto? Schedule { get; set; }
 
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
 
     private readonly RebootForm _form = new();
-    private IReadOnlyList<OmniOption<string>> _zoneOptions = [];
+    private IReadOnlyList<LyraOption<string>> _zoneOptions = [];
 
     protected override void OnInitialized()
     {
@@ -38,7 +38,7 @@ public partial class ServerRebootScheduleDialog
             _form.Enabled = schedule.Enabled;
             if (!zones.Contains(schedule.TimeZoneId, StringComparer.Ordinal)) zones.Add(schedule.TimeZoneId);
         }
-        _zoneOptions = [.. zones.Select(zone => new OmniOption<string>(zone, zone))];
+        _zoneOptions = [.. zones.Select(zone => new LyraOption<string>(zone, zone))];
     }
 
     private void Cancel() => Dialog.Close(null);

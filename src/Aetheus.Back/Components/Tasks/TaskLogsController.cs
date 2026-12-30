@@ -12,14 +12,16 @@ public class TaskLogsController(
     ILogService logService,
     ITaskService taskService,
     IResourceAuthorizationService authz,
-    IAuditService audit) : ControllerBase
+    IAuditService audit,
+    ITaskLogGuard logGuard) : ControllerBase
 {
     [HttpGet("task/{taskId:int}")]
     public async Task<ActionResult<List<TaskLogDto>>> GetTaskLogs(int taskId, [FromQuery] int? maxLines, CancellationToken ct)
     {
         var serverId = await taskService.GetTaskServerIdAsync(taskId, ct);
         if (serverId is null) return NotFound();
-        if (!await authz.HasPermissionAsync(User, ResourceType.Server, serverId.Value, Permission.Read, ct))
+        if (!await authz.CanReadServerHistoryAsync(User, serverId.Value, ct)
+            || !await logGuard.CanReadAsync(User, taskId, ct))
             return Forbid();
 
         return Ok(await logService.GetTaskLogsAsync(taskId, maxLines, ct));
@@ -33,7 +35,8 @@ public class TaskLogsController(
     {
         var serverId = await taskService.GetTaskServerIdAsync(taskId, ct);
         if (serverId is null) return NotFound();
-        if (!await authz.HasPermissionAsync(User, ResourceType.Server, serverId.Value, Permission.Read, ct))
+        if (!await authz.CanReadServerHistoryAsync(User, serverId.Value, ct)
+            || !await logGuard.CanReadAsync(User, taskId, ct))
             return Forbid();
 
         return Ok(await logService.GetTaskLogPageAsync(taskId, page, Math.Clamp(pageSize, 1, 200), ct));
@@ -45,7 +48,8 @@ public class TaskLogsController(
     {
         var serverId = await taskService.GetTaskServerIdAsync(taskId, ct);
         if (serverId is null) return NotFound();
-        if (!await authz.HasPermissionAsync(User, ResourceType.Server, serverId.Value, Permission.Admin, ct))
+        if (!await authz.HasPermissionAsync(User, ResourceType.Server, serverId.Value, Permission.Admin, ct)
+            || !await logGuard.CanReadAsync(User, taskId, ct))
             return Forbid();
 
         // Dedicated audit trail for high-sensitivity unmasked-secret access.

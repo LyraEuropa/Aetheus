@@ -46,6 +46,7 @@ public class ServiceConnectionsController(
         // ADR-059: the new resource goes to a project of an organization that lets the caller write.
         if (!await authz.CanCreateInProjectAsync(User, ResourceType.ServiceConnection, request.ProjectId, ct))
             return Forbid();
+        await authz.RequireOwnerInChosenOrganizationAsync(request.ProjectId, null, null, ct);
 
         var result = await service.CreateConnectionAsync(request, ct);
         return CreatedAtAction(nameof(GetConnection), new { id = result.Id }, result);
@@ -60,6 +61,7 @@ public class ServiceConnectionsController(
         // The project the resource ends up in must also let the caller write (no move out of reach).
         if (!await authz.CanCreateInProjectAsync(User, ResourceType.ServiceConnection, request.ProjectId, ct))
             return Forbid();
+        await authz.RequireOwnerKeptAsync(ResourceType.ServiceConnection, id, request.ProjectId, null, null, ct);
 
         var result = await service.UpdateConnectionAsync(id, request, ct);
         return result is null ? NotFound() : Ok(result);

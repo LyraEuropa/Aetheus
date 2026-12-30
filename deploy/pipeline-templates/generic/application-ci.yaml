@@ -22,7 +22,7 @@
 # follows the first stage), so an application whose core builds on Linux and whose MAUI head builds on Windows only has
 # two CI pipelines that extend this template, both feeding the candidate (application-candidate@9, APPLICATION_WINDOWS_CI_PIPELINE):
 # `<app>-ci` on a Linux agent (agentOs linux) builds and tests the core from the application's <App>.Linux.slnf
-# (APPLICATION_SOLUTION_FILE), then builds a control MSI with oe-installer from a project that compiles on Linux
+# (APPLICATION_SOLUTION_FILE), then builds a control MSI with lyra-installer from a project that compiles on Linux
 # (APPLICATION_DESKTOP_CONTROL_PROJECT) and validates it with msitools in a container (never wixl, never WiX); and
 # `<app>-ci-windows` on a Windows agent (agentOs windows) publishes the MAUI head and builds the setup
 # (APPLICATION_DESKTOP_PROJECT, as before). Recipe: docs/runbooks/application-de-bureau-maui-sur-agent-windows.md.
@@ -66,7 +66,7 @@ variables:
   # a test project run once more, alone, through a filter on their test methods (run_test_project below). A test that
   # passes on that rerun is flaky: named in the log and in .pipeline-test-results/flaky-tests.txt, published as
   # UNIT_TEST_FLAKY_TESTS (step "Name the flaky unit tests") and graded by the candidate (grade-candidate-from-gates),
-  # it no longer fails the build on its own; a test that fails twice still does. Nothing is rerun above 20 failed
+  # it is no failure of the build; a test that fails twice is one (PIPE-28, below). Nothing is rerun above 20 failed
   # tests (a break, not flakiness), nor when a failed test names no fully qualified method (Namespace.Class.Method) a
   # filter can carry: the first failures then stand. The rerun is graded from its TRX, where every rerun method must
   # have passed and none failed: VSTest always writes one; on Microsoft.Testing.Platform the filter (--filter-method)
@@ -79,14 +79,22 @@ variables:
   # clears that default scope first.
   # Recette R-35: a test project is a project file that names a test SDK or framework, unless it declares
   # <IsTestProject>false</IsTestProject> (a BenchmarkDotNet executable, say): that one is built, never run as tests.
+  # XML comments are no declaration: project_text prints a project file without them (one line or several; a CDATA section
+  # is text, no markup), and every reading of a project file below goes through it. A comment that is never closed hides
+  # nothing: the file is read as it is written, with a warning. A package id names a test framework whatever its letter
+  # case (Microsoft.Playwright.NUnit). CI, quality and QA carry the same two functions, so they find the same projects.
   # O-26 (tests once per commit): the default runs the tests under Microsoft's dotnet-coverage, the same pinned tool and
   # the same measure as the quality default (only the solution's own non-test assemblies, and none of the sources
   # generated under obj/), and leaves the evidence in the payload, under .pipeline-artifacts/test-evidence/:
   # coverage.cobertura.xml (the merged coverage) with workspace (the directory its paths name), and tested-projects.txt
   # (the test projects that ran and passed). The payload inventory seals them with the rest. The quality default then
   # publishes that coverage instead of running the tests a second time, and the QA default reads tested-projects.txt
-  # instead of a third run. A failed test still fails this build, so a payload is never published with that evidence
-  # for a commit whose tests failed. The flaky rerun runs without coverage (the first attempt is measured).
+  # instead of a third run. The failed tests are beside it (failed-tests.txt, PIPE-28 below).
+  # The flaky rerun runs without coverage (the first attempt is measured). A test
+  # project that ran under coverage and left no report fails the build, named: sh variables are global, the loop of
+  # the rerun once took the name of the measured modules' file, and every project after a rerun ran without coverage,
+  # without a word, and was graded on the rest (Ats, 2026-12-26). That check reads the modules' file by its own path,
+  # never through the variable naming it: an overwritten variable would switch off the coverage and the check with it.
   # The payload is taken before the build writes anything into the tree. Everyone may read it, as in a checkout: under
   # the runner's restrictive umask the files would otherwise be sealed unreadable to the non-root user of a container
   # they are copied into. The tool's launcher finds the runtime through DOTNET_ROOT when the SDK is not at a standard
@@ -103,6 +111,14 @@ variables:
   # TEST_STATUS to the first attempt's code, which a flaky rerun overrules. Exit code 8 of Microsoft.Testing.Platform
   # means the project holds no test: said, never reported as a pass. R-33: the release version, when the candidate
   # handed one down, is the version of every assembly.
+  # PIPE-28 (user decision 2026-12-28): a failed test no longer fails this step. named_failures reads the names of the
+  # failed tests in the runner's own lines (its arguments: the exit code and the log); with at least one name the failure is
+  # a result: the names go to .pipeline-test-results/failed-tests.txt, sealed in the payload beside tested-projects.txt, and
+  # the run ends Success, graded F, never deployed on its own. Without a name it is no test result and still fails the step: a build
+  # that does not compile, a runner that crashed or was aborted, an exit code of Microsoft.Testing.Platform other than 2
+  # (2 is "at least one test failed"; 3, 7 and the like are an aborted session, a killed host or a broken setup), or of
+  # VSTest other than 1 (its only code for failed tests; 137 and the like are a killed process).
+  # Commands of a project's own do the same by writing that file, printing the UNIT_TEST_GATE_STATUS line and exiting 0.
   APPLICATION_CI_COMMANDS: |
     set -eu
     mkdir -p .pipeline-artifacts
@@ -153,6 +169,28 @@ variables:
         *) "$DOTNET" sln "$1" list | tail -n +3 | tr '\\' '/' | tr -d '\r' ;;
       esac
     }
+    project_text() {
+      awk '{ text = text $0 "\n" }
+        END {
+          rest = text
+          while (1) {
+            c = index(rest, "<!--"); d = index(rest, "<![CDATA["); if (!c && !d) break
+            s = (c && (!d || c < d)) ? c : d; body = substr(rest, s + (s == c ? 4 : 9)); e = index(body, s == c ? "-->" : "]]>")
+            if (!e) { print "WARNING: " FILENAME " holds an XML comment or CDATA section that is never closed: it is read as it is written." | "cat 1>&2"; printf "%s", text; exit }
+            kept = kept substr(rest, 1, s - 1)
+            if (s != c) { inside = substr(body, 1, e - 1); gsub(/</, " ", inside); kept = kept inside }
+            rest = substr(body, e + 3)
+          }
+          printf "%s", kept rest
+        }' "$1"
+    }
+    is_test_project() {
+      TEXT="$(project_text "$1")"
+      printf '%s\n' "$TEXT" | grep -E 'Microsoft\.NET\.Test\.Sdk|Microsoft\.Testing\.Platform|xunit|nunit|MSTest|TUnit|IsTestProject' >/dev/null \
+        || printf '%s\n' "$TEXT" | grep -iE "(Include|Sdk)[[:space:]]*=[[:space:]]*[\"']([^\"']*[^[:alnum:]\"'])?(Microsoft\.NET\.Test\.Sdk|Microsoft\.Testing\.|xunit|nunit|MSTest|TUnit)" >/dev/null \
+        || return 1
+      ! printf '%s\n' "$TEXT" | grep -iE '<IsTestProject>[[:space:]]*false' >/dev/null
+    }
     TEST_RUNNER=vstest; P=
     if grep -qs 'Microsoft.Testing.Platform' global.json; then TEST_RUNNER=mtp; P=--project; fi
     EVIDENCE=.pipeline-artifacts/test-evidence
@@ -183,12 +221,22 @@ variables:
       return "$TEST_STATUS"
     }
     FLAKY_LIST="$PWD/.pipeline-test-results/flaky-tests.txt"
-    rm -f "$FLAKY_LIST"
+    FAILED_LIST="$PWD/.pipeline-test-results/failed-tests.txt"
+    rm -f "$FLAKY_LIST" "$FAILED_LIST"
+    named_failures() {
+      if test "$TEST_RUNNER" = mtp && test "$1" -ne 2; then return 0; fi
+      if test "$TEST_RUNNER" != mtp && test "$1" -ne 1; then return 0; fi
+      if grep -qE 'Test Run Aborted|test run was aborted|[Tt]est host process crashed' "$2"; then return 0; fi
+      awk '{ sub(/\r$/, none) }
+        /^(failed|error|timeout|canceled) .* \([0-9]+[a-z]+( [0-9]+[a-z]+)*\)$/ { sub(/^[a-z]+ /, none); sub(/ \([^()]*\)$/, none); print; next }
+        /^  Failed [^ ].* \[(< )?[0-9]+ [a-z]+( [0-9]+ [a-z]+)*\]$/ { sub(/^  Failed /, none); sub(/ \[[^][]*\]$/, none); print }' "$2" | LC_ALL=C sort -u
+    }
     run_test_project() {
       PROJECT="$1"; shift; FIRST_STATUS=0
       run_tests "$@" "$DOTNET" test $P "$PROJECT" --configuration Release --no-build || FIRST_STATUS=$?
       FIRST_LOG="$TEST_LOG"
       if test "$FIRST_STATUS" -eq 0 || { test "$TEST_RUNNER" = mtp && test "$FIRST_STATUS" -eq 8; }; then rm -f "$FIRST_LOG"; return "$FIRST_STATUS"; fi
+      NAMES="$(named_failures "$FIRST_STATUS" "$FIRST_LOG")"
       FAILED="$(awk '/^(failed|error|timeout|canceled) / || /^  Failed [^ ].* \[(< )?[0-9]+ [a-z]+( [0-9]+ [a-z]+)*\]$/ { n = $0; sub(/^ *([Ff]ailed|error|timeout|canceled) /, none, n); sub(/[( \[].*$/, none, n)
         if (n !~ /^[A-Za-z0-9_][A-Za-z0-9_.+`]*$/ || n !~ /[A-Za-z0-9_`]\.[A-Za-z0-9_]/) n = "-"; print n }' "$FIRST_LOG")"
       rm -f "$FIRST_LOG"
@@ -201,8 +249,8 @@ variables:
       echo "$PROJECT: rerunning its $COUNT failed test(s) once: $(printf '%s\n' "$METHODS" | tr '\n' ' ')"
       RERUN_DIR="$(mktemp -d)"; RERUN_STATUS=0
       if test "$TEST_RUNNER" = mtp; then
-        TRX=--report-trx; if grep -qi 'xunit\.v3' "$PROJECT"; then TRX=--report-xunit-trx; fi
-        set -- -p:TestingPlatformCommandLineArguments= --filter-method; for M in $METHODS; do set -- "$@" "$M"; done
+        TRX=--report-trx; if project_text "$PROJECT" | grep -i 'xunit\.v3' >/dev/null; then TRX=--report-xunit-trx; fi
+        set -- -p:TestingPlatformCommandLineArguments= --filter-method; for METHOD in $METHODS; do set -- "$@" "$METHOD"; done
         "$DOTNET" test --project "$PROJECT" --configuration Release --no-build --results-directory "$RERUN_DIR" "$TRX" "$TRX-filename" rerun.trx "$@" || RERUN_STATUS=$?
       else
         FILTER="$(printf '%s\n' "$METHODS" | awk '{ if (NR > 1) printf "|"; printf "FullyQualifiedName=%s", $0 }')"
@@ -210,14 +258,14 @@ variables:
       fi
       T="$RERUN_DIR/rerun.trx"; VERDICT=flaky; Q='"'
       if test "$RERUN_STATUS" -ne 0 || ! test -s "$T" || grep -qE 'outcome="(Failed|Error|Timeout|Aborted)"' "$T"; then VERDICT=failed; fi
-      for M in $METHODS; do
-        RX="$(printf '%s' "$M" | sed 's/[.+]/[&]/g')"
+      for METHOD in $METHODS; do
+        RX="$(printf '%s' "$METHOD" | sed 's/[.+]/[&]/g')"
         grep -E "testName=$Q$RX[$Q(]" "$T" 2>/dev/null | grep -q 'outcome="Passed"' || VERDICT=failed
       done
       rm -rf "$RERUN_DIR"
       if test "$VERDICT" = failed; then echo "$PROJECT: the rerun did not pass: the failures stand." >&2; return "$FIRST_STATUS"; fi
       mkdir -p "$(dirname "$FLAKY_LIST")"
-      for M in $METHODS; do echo "WARNING: Flaky test in $PROJECT: $M failed, then passed on its rerun." >&2; printf '%s\n' "$M" >> "$FLAKY_LIST"; done
+      for METHOD in $METHODS; do echo "WARNING: Flaky test in $PROJECT: $METHOD failed, then passed on its rerun." >&2; printf '%s\n' "$METHOD" >> "$FLAKY_LIST"; done
       return 0
     }
     N=0
@@ -232,12 +280,11 @@ variables:
           # A solution filter tests only its own projects: the directory also holds the ones it leaves out.
           TEST_PROJECTS="$(solution_projects "$SOLUTION" | while IFS= read -r F; do
             F="$(dirname "$SOLUTION")/$F"
-            if grep -qsE 'Microsoft\.NET\.Test\.Sdk|Microsoft\.Testing\.Platform|xunit|nunit|MSTest|TUnit|IsTestProject' "$F" \
-              && ! grep -qiE '<IsTestProject>[[:space:]]*false' "$F"; then echo "$F"; fi
+            if test -f "$F" && is_test_project "$F"; then echo "$F"; fi
           done | sort)" ;;
         *)
-          TEST_PROJECTS="$(grep -rlE 'Microsoft\.NET\.Test\.Sdk|Microsoft\.Testing\.Platform|xunit|nunit|MSTest|TUnit|IsTestProject' \
-            --exclude-dir=.pipeline-cache --include='*.csproj' --include='*.fsproj' --include='*.vbproj' "$(dirname "$SOLUTION")" | while IFS= read -r F; do grep -qiE '<IsTestProject>[[:space:]]*false' "$F" || echo "$F"; done | sort)" ;;
+          TEST_PROJECTS="$(grep -rliE 'Microsoft\.NET\.Test\.Sdk|Microsoft\.Testing\.|xunit|nunit|MSTest|TUnit|IsTestProject' \
+            --exclude-dir=.pipeline-cache --include='*.csproj' --include='*.fsproj' --include='*.vbproj' "$(dirname "$SOLUTION")" | while IFS= read -r F; do if is_test_project "$F"; then echo "$F"; fi; done | sort)" ;;
       esac
       if test -z "$TEST_PROJECTS"; then
         echo "WARNING: $SOLUTION holds no test project: it was built and nothing was tested." >&2
@@ -256,16 +303,24 @@ variables:
       test -s "$M" || echo "WARNING: $SOLUTION holds no non-test project: its tests run without coverage." >&2
       TESTED=0
       for PROJECT in $TEST_PROJECTS; do
-        if grep -qE 'Microsoft\.Playwright|Selenium\.WebDriver' "$PROJECT"; then
+        if project_text "$PROJECT" | grep -iE 'Microsoft\.Playwright|Selenium\.WebDriver' >/dev/null; then
           echo "WARNING: $PROJECT is a browser end-to-end test project: built, not run (it needs a running application)." >&2
           continue
         fi
         TESTED=1; PROJECT_STATUS=0; N=$((N + 1)); set --
         test ! -s "$M" || set -- "$DC" collect --nologo --output-format cobertura --settings "$S" --output "$WORK/$N.cobertura.xml"
         run_test_project "$PROJECT" "$@" || PROJECT_STATUS=$?
-        if test "$TEST_RUNNER" = mtp && test "$PROJECT_STATUS" -eq 8; then echo "WARNING: $PROJECT ran no test." >&2
-        elif test "$PROJECT_STATUS" -ne 0; then exit "$PROJECT_STATUS"
-        else echo "$PROJECT" >> "$WORK/tested"; fi
+        if test "$TEST_RUNNER" = mtp && test "$PROJECT_STATUS" -eq 8; then echo "WARNING: $PROJECT ran no test." >&2; continue; fi
+        if test "$PROJECT_STATUS" -ne 0; then
+          test -n "$NAMES" || { echo "ERROR $PROJECT: the test command ended with code $PROJECT_STATUS and no failed test explains it: this is no test result." >&2; exit "$PROJECT_STATUS"; }
+          echo "ERROR $PROJECT: tests failed; the build goes on and its run is graded F." >&2
+          mkdir -p "$(dirname "$FAILED_LIST")"; printf '%s\n' "$NAMES" >> "$FAILED_LIST"
+        fi
+        if test -s "$WORK/modules" && ! test -s "$WORK/$N.cobertura.xml"; then
+          echo "ERROR $PROJECT ran under coverage but left no coverage report: the coverage of this build would miss it." >&2
+          exit 1
+        fi
+        test "$PROJECT_STATUS" -ne 0 || echo "$PROJECT" >> "$WORK/tested"
       done
       test "$TESTED" -eq 1 || echo "WARNING: $SOLUTION holds only browser end-to-end test projects: built, nothing tested." >&2
     done
@@ -276,6 +331,14 @@ variables:
       else echo "WARNING: the merged coverage has no line totals: it is not sealed, the quality measures it." >&2; rm -f "$EVIDENCE/coverage.cobertura.xml"; fi
     fi
     test ! -s "$WORK/tested" || cp "$WORK/tested" "$EVIDENCE/tested-projects.txt"
+    if test -s "$FAILED_LIST"; then
+      cp "$FAILED_LIST" "$EVIDENCE/failed-tests.txt"
+      echo "##aetheus[setvariable name=UNIT_TEST_GATE_STATUS]1"
+    fi
+  # "true" when the project's tests need Docker (Testcontainers, a database): without it they would skip themselves and the
+  # build would pass with nothing of them run. The stage "Docker for the tests" then demands an agent that reports Docker and
+  # checks, before the build, that a Linux engine answers; any failure of it fails the CI with its reason. "false" skips it.
+  APPLICATION_TESTS_REQUIRE_DOCKER: "false"
   # true when the project's build wrote its own delivery contract and provenance: they are kept as
   # written and the two stages that would produce them are skipped.
   APPLICATION_PAYLOAD_SEALED: "false"
@@ -297,11 +360,11 @@ variables:
   # Published by the Collect hang dumps stage of a failed build: true when it kept at least one hang dump to publish.
   APPLICATION_HANG_DUMPS_FOUND: "false"
   # Desktop installer (user decision 2026-12-13: .NET MAUI desktop applications built on the Windows agent, their
-  # release carrying a setup executable made by OmniEurope.Installer, never WiX). Off while APPLICATION_DESKTOP_PROJECT
+  # release carrying a setup executable made by LyraEuropa.Installer, never WiX). Off while APPLICATION_DESKTOP_PROJECT
   # is empty: every pipeline that does not set it runs exactly as before (the stage "Desktop installer" is skipped by its
   # condition). Set, the stage runs APPLICATION_INSTALLER_COMMANDS after the build, on a Windows agent only: on a Linux
   # agent it fails and says so, never skips. The project provides the application's project file
-  # (APPLICATION_DESKTOP_PROJECT), its Windows target framework (APPLICATION_DESKTOP_FRAMEWORK) and the OmniEurope.Installer
+  # (APPLICATION_DESKTOP_PROJECT), its Windows target framework (APPLICATION_DESKTOP_FRAMEWORK) and the LyraEuropa.Installer
   # product description (APPLICATION_INSTALLER_DEFINITION, JSON), optionally a license (.rtf) the setup shows and the
   # base name of the setup file (the project file's name by default). Recipe: docs/runbooks/application-de-bureau-maui-sur-agent-windows.md.
   APPLICATION_DESKTOP_PROJECT: ""
@@ -311,21 +374,24 @@ variables:
   APPLICATION_INSTALLER_DEFINITION: ""
   APPLICATION_INSTALLER_LICENSE: ""
   APPLICATION_INSTALLER_NAME: ""
-  # The oe-installer .NET tool (OmniEurope.Installer.Tool on nuget.org), pinned: installed for this run alone, from nuget.org only.
-  APPLICATION_INSTALLER_TOOL_VERSION: "1.0.0"
+  # The installer .NET tool, pinned: installed for this run alone, from nuget.org only. APPLICATION_INSTALLER_TOOL_PACKAGE
+  # names the package: LyraEuropa.Installer.Tool (command lyra-installer), the only one this template installs; any other
+  # name fails the stage. APPLICATION_INSTALLER_TOOL_VERSION is one of its versions.
+  APPLICATION_INSTALLER_TOOL_PACKAGE: "LyraEuropa.Installer.Tool"
+  APPLICATION_INSTALLER_TOOL_VERSION: "1.1.1"
   # D18-24f: the Linux side of a desktop application. APPLICATION_SOLUTION_FILE names the solution the default commands
   # build and test instead of the one they find at the root (the application's <App>.Linux.slnf, a solution filter that
   # leaves out the projects building on Windows only). The control MSI proves, on a Linux agent, that the packaging path
   # works: the project APPLICATION_DESKTOP_CONTROL_PROJECT (one that compiles on Linux, for example the core's host) is
-  # published for APPLICATION_DESKTOP_RUNTIME, framework-dependent, and `oe-installer msi` writes an MSI from the product
+  # published for APPLICATION_DESKTOP_RUNTIME, framework-dependent, and `lyra-installer msi` writes an MSI from the product
   # description APPLICATION_DESKTOP_CONTROL_DEFINITION (the one of the setup, APPLICATION_INSTALLER_DEFINITION, when empty;
   # its mainExecutable must be a file of that publish). msitools then reads it back in a container (the stage "Validate
   # desktop control MSI"): the tables Windows Installer needs, the product version, the upgrade code, the main file. The MSI
   # is a control: it stays in .pipeline-test-results, never in the payload, and no release carries it; the setup of the
-  # release is the Windows pipeline's. Off while APPLICATION_DESKTOP_CONTROL_PROJECT is empty. oe-installer runs on Linux
-  # only from the version that has its managed engine (OmniEurope.Installer.Tool 1.0.0 is Windows only), so the version to
-  # install is APPLICATION_INSTALLER_LINUX_TOOL_VERSION, empty until that version is published: a control MSI with no
-  # version pinned fails and says so, it is never skipped.
+  # release is the Windows pipeline's. Off while APPLICATION_DESKTOP_CONTROL_PROJECT is empty. Every
+  # LyraEuropa.Installer.Tool version writes an MSI on Linux (its managed engine); the one to install there is
+  # APPLICATION_INSTALLER_LINUX_TOOL_VERSION, empty by default: a control MSI with no version pinned fails and says so,
+  # it is never skipped.
   APPLICATION_SOLUTION_FILE: ""
   APPLICATION_DESKTOP_CONTROL_PROJECT: ""
   APPLICATION_DESKTOP_CONTROL_FRAMEWORK: ""
@@ -344,10 +410,15 @@ variables:
     RUNTIME="${APPLICATION_DESKTOP_RUNTIME:-win-x64}"
     DEFINITION="${APPLICATION_DESKTOP_CONTROL_DEFINITION:-${APPLICATION_INSTALLER_DEFINITION:-}}"
     TOOL_VERSION="${APPLICATION_INSTALLER_LINUX_TOOL_VERSION:-}"
+    TOOL_PACKAGE="${APPLICATION_INSTALLER_TOOL_PACKAGE:-LyraEuropa.Installer.Tool}"
+    case "$TOOL_PACKAGE" in
+      LyraEuropa.Installer.Tool) TOOL_COMMAND=lyra-installer ;;
+      *) echo "APPLICATION_INSTALLER_TOOL_PACKAGE ($TOOL_PACKAGE) is not served: the only installer tool is LyraEuropa.Installer.Tool (command lyra-installer). Remove the variable, or set it to that package and pin one of its versions." >&2; exit 1 ;;
+    esac
     if ! test -f "$PROJECT"; then echo "APPLICATION_DESKTOP_CONTROL_PROJECT ($PROJECT) names no project file of the repository." >&2; exit 1; fi
     if ! test -f "$DEFINITION"; then echo "The control MSI's product description ($DEFINITION: APPLICATION_DESKTOP_CONTROL_DEFINITION, else APPLICATION_INSTALLER_DEFINITION) names no file (JSON) of the repository." >&2; exit 1; fi
     if test -z "$TOOL_VERSION"; then
-      echo "APPLICATION_INSTALLER_LINUX_TOOL_VERSION is empty: no published version of OmniEurope.Installer.Tool builds an MSI on Linux yet (1.0.0 is Windows only). Pin the first version that does, never the Windows one." >&2
+      echo "APPLICATION_INSTALLER_LINUX_TOOL_VERSION is empty: the version of LyraEuropa.Installer.Tool that writes the control MSI must be pinned (1.0.0 or later)." >&2
       exit 1
     fi
     NAME="${APPLICATION_INSTALLER_NAME:-}"
@@ -396,18 +467,18 @@ variables:
       </packageSources>
     </configuration>
     NUGET
-    "$DOTNET" tool install OmniEurope.Installer.Tool --version "$TOOL_VERSION" --tool-path "$WORK/tools" --configfile "$WORK/nuget.config"
+    "$DOTNET" tool install "$TOOL_PACKAGE" --version "$TOOL_VERSION" --tool-path "$WORK/tools" --configfile "$WORK/nuget.config"
     OUT=.pipeline-test-results/desktop-control-msi
     rm -rf "$OUT"
     mkdir -p "$OUT"
-    "$WORK/tools/oe-installer" msi --definition "$DEFINITION" --source "$WORK/publish" --version "$VERSION" --output "$OUT/$NAME-$LABEL.msi"
-    if ! test -s "$OUT/$NAME-$LABEL.msi"; then echo "oe-installer ended without writing the control MSI." >&2; exit 1; fi
+    "$WORK/tools/$TOOL_COMMAND" msi --definition "$DEFINITION" --source "$WORK/publish" --version "$VERSION" --output "$OUT/$NAME-$LABEL.msi"
+    if ! test -s "$OUT/$NAME-$LABEL.msi"; then echo "$TOOL_COMMAND ended without writing the control MSI." >&2; exit 1; fi
     # What the validation stage checks the MSI against, read from the same inputs.
     printf 'version=%s\nmain=%s\nupgradeCode=%s\n' "$VERSION" "$MAIN" "$UPGRADE" > "$OUT/expected.txt"
     echo ">>> Control MSI: $OUT/$NAME-$LABEL.msi ($(wc -c < "$OUT/$NAME-$LABEL.msi" | tr -d ' ') bytes)"
   # The default desktop packaging, run by `sh -eu -c` from the workspace in Git for Windows' bash. It publishes the
   # application (Release, the runtime identifier and self-containment above) into a directory of this run, builds the MSI
-  # then the setup executable with oe-installer, and leaves in the payload .pipeline-artifacts/installer/<name>-<version>-
+  # then the setup executable with lyra-installer, and leaves in the payload .pipeline-artifacts/installer/<name>-<version>-
   # setup.exe (the release artifact: the payload inventory digests it, the delivery contract and the provenance seal it,
   # the candidate's release carries it) and installer/runtime/*.deps.json, the dependency manifests of the published
   # application, which name the .NET runtime it ships (application-security reads them, APPLICATION_HAS_DESKTOP_INSTALLER).
@@ -430,11 +501,16 @@ variables:
     DEFINITION="${APPLICATION_INSTALLER_DEFINITION:-}"
     LICENSE="${APPLICATION_INSTALLER_LICENSE:-}"
     TOOL_VERSION="${APPLICATION_INSTALLER_TOOL_VERSION:-}"
+    TOOL_PACKAGE="${APPLICATION_INSTALLER_TOOL_PACKAGE:-LyraEuropa.Installer.Tool}"
+    case "$TOOL_PACKAGE" in
+      LyraEuropa.Installer.Tool) TOOL_COMMAND=lyra-installer ;;
+      *) echo "APPLICATION_INSTALLER_TOOL_PACKAGE ($TOOL_PACKAGE) is not served: the only installer tool is LyraEuropa.Installer.Tool (command lyra-installer). Remove the variable, or set it to that package and pin one of its versions." >&2; exit 1 ;;
+    esac
     if ! test -f "$PROJECT"; then echo "APPLICATION_DESKTOP_PROJECT ($PROJECT) names no project file of the repository." >&2; exit 1; fi
     if test -z "$FRAMEWORK"; then echo "APPLICATION_DESKTOP_FRAMEWORK is empty: name the Windows target framework to publish (for example net11.0-windows10.0.19041.0)." >&2; exit 1; fi
     if ! test -f "$DEFINITION"; then echo "APPLICATION_INSTALLER_DEFINITION ($DEFINITION) names no product description (JSON) of the repository." >&2; exit 1; fi
     if test -n "$LICENSE" && ! test -f "$LICENSE"; then echo "APPLICATION_INSTALLER_LICENSE ($LICENSE) names no file of the repository." >&2; exit 1; fi
-    if test -z "$TOOL_VERSION"; then echo "APPLICATION_INSTALLER_TOOL_VERSION is empty: the oe-installer version must be pinned." >&2; exit 1; fi
+    if test -z "$TOOL_VERSION"; then echo "APPLICATION_INSTALLER_TOOL_VERSION is empty: the $TOOL_COMMAND version must be pinned." >&2; exit 1; fi
     case "${APPLICATION_DESKTOP_SELF_CONTAINED:-true}" in
       true|false) SELF_CONTAINED="${APPLICATION_DESKTOP_SELF_CONTAINED:-true}" ;;
       *) echo "APPLICATION_DESKTOP_SELF_CONTAINED must be true or false." >&2; exit 1 ;;
@@ -488,17 +564,17 @@ variables:
       </packageSources>
     </configuration>
     NUGET
-    "$DOTNET" tool install OmniEurope.Installer.Tool --version "$TOOL_VERSION" --tool-path "$WORK/tools" --configfile "$WORK/nuget.config"
-    OE="$WORK/tools/oe-installer"
+    "$DOTNET" tool install "$TOOL_PACKAGE" --version "$TOOL_VERSION" --tool-path "$WORK/tools" --configfile "$WORK/nuget.config"
+    INSTALLER="$WORK/tools/$TOOL_COMMAND"
     MSI="$WORK/$NAME-$LABEL.msi"
     SETUP=".pipeline-artifacts/installer/$NAME-$LABEL-setup.exe"
     rm -rf .pipeline-artifacts/installer
     mkdir -p .pipeline-artifacts/installer/runtime
-    "$OE" msi --definition "$DEFINITION" --source "$WORK/publish" --version "$VERSION" --output "$MSI"
+    "$INSTALLER" msi --definition "$DEFINITION" --source "$WORK/publish" --version "$VERSION" --output "$MSI"
     set -- setup --definition "$DEFINITION" --msi "$MSI" --icon "$WORK/publish/$MAIN" --output "$SETUP"
     if test -n "$LICENSE"; then set -- "$@" --license "$LICENSE"; fi
-    "$OE" "$@"
-    if ! test -s "$SETUP"; then echo "oe-installer ended without writing $SETUP." >&2; exit 1; fi
+    "$INSTALLER" "$@"
+    if ! test -s "$SETUP"; then echo "$TOOL_COMMAND ended without writing $SETUP." >&2; exit 1; fi
     cp "$WORK/publish/"*.deps.json .pipeline-artifacts/installer/runtime/
     echo ">>> Setup executable: $SETUP ($(wc -c < "$SETUP" | tr -d ' ') bytes, SHA-256 $(sha256sum "$SETUP" | cut -d ' ' -f 1))"
 
@@ -673,11 +749,79 @@ stages:
           project_root: "."
         timeout_seconds: 900
 
+  # APPLICATION_TESTS_REQUIRE_DOCKER: skipped unless the project sets it. The demand refuses, naming Docker, a run placed on an
+  # agent that does not report it; the check then catches an engine that is stopped since, or one that runs Windows containers.
+  - name: Docker for the tests
+    group: Build
+    execution_role: build
+    os: "${{ parameters.agentOs }}"
+    demands: [docker]
+    depends_on: [Checkout]
+    condition: "ne(variables['APPLICATION_TESTS_REQUIRE_DOCKER'], 'false')"
+    steps:
+      - name: Check Docker for the tests
+        condition: "ne(variables['AGENT_PLATFORM'], 'Windows')"
+        working_directory: "$(WORKSPACE)"
+        shell: |
+          set -eu
+          case "${APPLICATION_TESTS_REQUIRE_DOCKER:-}" in
+            true) ;;
+            *) echo "ERROR APPLICATION_TESTS_REQUIRE_DOCKER must be true or false, not '${APPLICATION_TESTS_REQUIRE_DOCKER:-}'." >&2; exit 1 ;;
+          esac
+          if ! command -v docker >/dev/null 2>&1; then
+            echo "ERROR Docker is not installed on this agent, and the tests of this project need it (APPLICATION_TESTS_REQUIRE_DOCKER)." >&2
+            exit 1
+          fi
+          if ! ENGINE="$(docker info --format '{{.OSType}}')"; then
+            echo "ERROR no Docker engine answers on this agent, and the tests of this project need it (APPLICATION_TESTS_REQUIRE_DOCKER)." >&2
+            exit 1
+          fi
+          if test "$ENGINE" != linux; then
+            echo "ERROR the Docker engine of this agent runs $ENGINE containers; the tests of this project need Linux ones (APPLICATION_TESTS_REQUIRE_DOCKER)." >&2
+            exit 1
+          fi
+          echo "Docker answers on this agent: the tests can use it."
+        timeout_seconds: 120
+      - name: Check Docker for the tests (Windows)
+        condition: "eq(variables['AGENT_PLATFORM'], 'Windows')"
+        working_directory: "$(WORKSPACE)"
+        shell: |
+          $ErrorActionPreference = 'Stop'
+          $bash = Join-Path $env:ProgramFiles 'Git\bin\bash.exe'
+          if (-not (Test-Path -LiteralPath $bash)) { throw 'Git for Windows is not installed on this agent: the Windows steps of this template run their POSIX commands in its bash (ADR-064).' }
+          $script = Join-Path ([System.IO.Path]::GetTempPath()) ('pipeline-step-' + [guid]::NewGuid().ToString('N') + '.sh')
+          [System.IO.File]::WriteAllText($script, @'
+          set -eu
+          case "${APPLICATION_TESTS_REQUIRE_DOCKER:-}" in
+            true) ;;
+            *) echo "ERROR APPLICATION_TESTS_REQUIRE_DOCKER must be true or false, not '${APPLICATION_TESTS_REQUIRE_DOCKER:-}'." >&2; exit 1 ;;
+          esac
+          if ! command -v docker >/dev/null 2>&1; then
+            echo "ERROR Docker is not installed on this agent, and the tests of this project need it (APPLICATION_TESTS_REQUIRE_DOCKER)." >&2
+            exit 1
+          fi
+          if ! ENGINE="$(docker info --format '{{.OSType}}')"; then
+            echo "ERROR no Docker engine answers on this agent, and the tests of this project need it (APPLICATION_TESTS_REQUIRE_DOCKER)." >&2
+            exit 1
+          fi
+          if test "$ENGINE" != linux; then
+            echo "ERROR the Docker engine of this agent runs $ENGINE containers; the tests of this project need Linux ones (APPLICATION_TESTS_REQUIRE_DOCKER)." >&2
+            exit 1
+          fi
+          echo "Docker answers on this agent: the tests can use it."
+          '@)
+          $ErrorActionPreference = 'Continue'
+          & $bash -eu ($script -replace '\\', '/')
+          $status = $LASTEXITCODE
+          Remove-Item -LiteralPath $script -Force
+          exit $status
+        timeout_seconds: 120
+
   - name: Build
     group: Build
     execution_role: build
     os: "${{ parameters.agentOs }}"
-    depends_on: [Toolchain, Node toolchain]
+    depends_on: [Toolchain, Node toolchain, Docker for the tests]
     steps:
       - name: Run project CI commands
         condition: "ne(variables['AGENT_PLATFORM'], 'Windows')"
@@ -693,7 +837,21 @@ stages:
           # reused MSBuild nodes outlive a run and serve every project the agent builds: on 2026-11-21, after the
           # platform's own release built on the host, that server handed Atlas and Wordmorrow corrupt Razor output
           # (RZ1021, then CS0101 on files that had not changed) until it idled out ten minutes later.
-          export UseSharedCompilation=false MSBUILDDISABLENODEREUSE=1 DOTNET_CLI_USE_MSBUILD_SERVER=0
+          export UseSharedCompilation=false MSBUILDDISABLENODEREUSE=1 DOTNET_CLI_USE_MSBUILD_SERVER=0 DOTNET_CLI_UI_LANGUAGE=en
+          rm -rf .pipeline-build-logs
+          # ADR-067: kept runs the project's commands with each stream going to the log as it is, and leaves a copy of both in
+          # .pipeline-build-logs, where the Build warnings stage reads what the compilers said. The copy is written outside
+          # the workspace while they run (the payload archives the tree); the exit code is the commands' own.
+          BUILD_LOGS="$(mktemp -d)"
+          trap 'rm -rf "$BUILD_LOGS"' EXIT
+          kept() {
+            KEPT_NAME="$1"; shift
+            { { KEPT_STATUS=0; "$@" 3>&- || KEPT_STATUS=$?; echo "$KEPT_STATUS" > "$BUILD_LOGS/status"; } 2>&1 >&3 | tee "$BUILD_LOGS/$KEPT_NAME.err.log" >&2; } 3>&1 | tee "$BUILD_LOGS/$KEPT_NAME.out.log"
+            KEPT_STATUS="$(cat "$BUILD_LOGS/status")"
+            mkdir -p .pipeline-build-logs
+            cp "$BUILD_LOGS"/*.log .pipeline-build-logs/
+            return "$KEPT_STATUS"
+          }
           if test "$(APPLICATION_NODE_PROJECT)" = true; then
             test -n "${NODE_BIN_DIR:-}" || { echo "ERROR an npm project, but no pinned Node.js was resolved (the Node toolchain stage publishes NODE_BIN_DIR)." >&2; exit 1; }
             PATH="$NODE_BIN_DIR:$PATH"
@@ -701,9 +859,10 @@ stages:
             echo "npm project: Node.js $(node --version) and npm $(npm --version) come first on the PATH."
           fi
           if test -n "${APPLICATION_CI_COMMANDS:-}"; then
-            APPLICATION_HAS_FRONTEND="$(APPLICATION_HAS_FRONTEND)" \
-            APPLICATION_HAS_BACKEND="$(APPLICATION_HAS_BACKEND)" \
-            APPLICATION_HAS_DATABASE="$(APPLICATION_HAS_DATABASE)" \
+            kept ci env \
+              APPLICATION_HAS_FRONTEND="$(APPLICATION_HAS_FRONTEND)" \
+              APPLICATION_HAS_BACKEND="$(APPLICATION_HAS_BACKEND)" \
+              APPLICATION_HAS_DATABASE="$(APPLICATION_HAS_DATABASE)" \
               sh -eu -c "$APPLICATION_CI_COMMANDS"
           else
             echo "WARNING: no build command is declared (APPLICATION_CI_COMMANDS is empty). Nothing was built or tested;" >&2
@@ -712,6 +871,11 @@ stages:
           fi
           test -d .pipeline-artifacts
           find .pipeline-artifacts -type f -print -quit | grep -q .
+          # A payload its own build sealed is complete: a report added to it now would not be in its inventory.
+          if test -s .pipeline-artifacts/delivery-contract.json && test -s .pipeline-artifacts/artifact-provenance.json; then
+            echo "The project's build sealed its own payload: its build warnings are not measured."
+            rm -rf .pipeline-build-logs
+          fi
         timeout_seconds: 7200
       # APPLICATION_CI_COMMANDS runs in Git for Windows' sh, so the default .NET build above and a project's own POSIX
       # commands run unchanged on a Windows agent.
@@ -729,7 +893,18 @@ stages:
           case "${APP_VERSION:-}" in
             *[!0-9A-Za-z.+-]*) echo "APP_VERSION contains unexpected characters: ${APP_VERSION}" >&2; exit 1 ;;
           esac
-          export UseSharedCompilation=false MSBUILDDISABLENODEREUSE=1 DOTNET_CLI_USE_MSBUILD_SERVER=0
+          export UseSharedCompilation=false MSBUILDDISABLENODEREUSE=1 DOTNET_CLI_USE_MSBUILD_SERVER=0 DOTNET_CLI_UI_LANGUAGE=en
+          rm -rf .pipeline-build-logs
+          BUILD_LOGS="$(mktemp -d)"
+          trap 'rm -rf "$BUILD_LOGS"' EXIT
+          kept() {
+            KEPT_NAME="$1"; shift
+            { { KEPT_STATUS=0; "$@" 3>&- || KEPT_STATUS=$?; echo "$KEPT_STATUS" > "$BUILD_LOGS/status"; } 2>&1 >&3 | tee "$BUILD_LOGS/$KEPT_NAME.err.log" >&2; } 3>&1 | tee "$BUILD_LOGS/$KEPT_NAME.out.log"
+            KEPT_STATUS="$(cat "$BUILD_LOGS/status")"
+            mkdir -p .pipeline-build-logs
+            cp "$BUILD_LOGS"/*.log .pipeline-build-logs/
+            return "$KEPT_STATUS"
+          }
           if test "$(APPLICATION_NODE_PROJECT)" = true; then
             test -n "${NODE_BIN_DIR:-}" || { echo "ERROR an npm project, but no pinned Node.js was resolved (the Node toolchain stage publishes NODE_BIN_DIR)." >&2; exit 1; }
             PATH="$(cygpath -u "$NODE_BIN_DIR"):$PATH"
@@ -737,9 +912,10 @@ stages:
             echo "npm project: Node.js $(node --version) and npm $(npm --version) come first on the PATH."
           fi
           if test -n "${APPLICATION_CI_COMMANDS:-}"; then
-            APPLICATION_HAS_FRONTEND="$(APPLICATION_HAS_FRONTEND)" \
-            APPLICATION_HAS_BACKEND="$(APPLICATION_HAS_BACKEND)" \
-            APPLICATION_HAS_DATABASE="$(APPLICATION_HAS_DATABASE)" \
+            kept ci env \
+              APPLICATION_HAS_FRONTEND="$(APPLICATION_HAS_FRONTEND)" \
+              APPLICATION_HAS_BACKEND="$(APPLICATION_HAS_BACKEND)" \
+              APPLICATION_HAS_DATABASE="$(APPLICATION_HAS_DATABASE)" \
               sh -eu -c "$APPLICATION_CI_COMMANDS"
           else
             echo "WARNING: no build command is declared (APPLICATION_CI_COMMANDS is empty). Nothing was built or tested;" >&2
@@ -748,6 +924,11 @@ stages:
           fi
           test -d .pipeline-artifacts
           find .pipeline-artifacts -type f -print -quit | grep -q .
+          # A payload its own build sealed is complete: a report added to it now would not be in its inventory.
+          if test -s .pipeline-artifacts/delivery-contract.json && test -s .pipeline-artifacts/artifact-provenance.json; then
+            echo "The project's build sealed its own payload: its build warnings are not measured."
+            rm -rf .pipeline-build-logs
+          fi
           '@)
           $ErrorActionPreference = 'Continue'
           & $bash -eu ($script -replace '\\', '/')
@@ -873,8 +1054,7 @@ stages:
   # stage is one of the listed exceptions to "every step runs on whichever agent is available" (user rule 2026-12-13):
   # it needs Windows, for two reasons that no container lifts: the MAUI Windows target framework (netX.Y-windows10...)
   # is published only on Windows (the maui-windows workload and the Windows App SDK build tasks do not exist on Linux:
-  # NETSDK1100 / NETSDK1147), and oe-installer runs only on Windows (it writes the MSI through msi.dll, the Windows
-  # Installer API; the tool declares SupportedOSPlatform windows). It runs where the Build stage ran (it publishes from
+  # NETSDK1100 / NETSDK1147), and lyra-installer setup (the bootstrapper .exe) is built on Windows only. It runs where the Build stage ran (it publishes from
   # that checkout), so it follows the run's agentOs like every stage of this template; on a Linux agent the step fails
   # and names the parameter to set, so a release never goes out without the setup its pipeline declares.
   - name: Desktop installer
@@ -906,7 +1086,18 @@ stages:
           case "${APP_VERSION:-}" in
             *[!0-9A-Za-z.+-]*) echo "APP_VERSION contains unexpected characters: ${APP_VERSION}" >&2; exit 1 ;;
           esac
-          sh -eu -c "$APPLICATION_INSTALLER_COMMANDS"
+          export DOTNET_CLI_UI_LANGUAGE=en
+          BUILD_LOGS="$(mktemp -d)"
+          trap 'rm -rf "$BUILD_LOGS"' EXIT
+          kept() {
+            KEPT_NAME="$1"; shift
+            { { KEPT_STATUS=0; "$@" 3>&- || KEPT_STATUS=$?; echo "$KEPT_STATUS" > "$BUILD_LOGS/status"; } 2>&1 >&3 | tee "$BUILD_LOGS/$KEPT_NAME.err.log" >&2; } 3>&1 | tee "$BUILD_LOGS/$KEPT_NAME.out.log"
+            KEPT_STATUS="$(cat "$BUILD_LOGS/status")"
+            mkdir -p .pipeline-build-logs
+            cp "$BUILD_LOGS"/*.log .pipeline-build-logs/
+            return "$KEPT_STATUS"
+          }
+          kept installer sh -eu -c "$APPLICATION_INSTALLER_COMMANDS"
           test -d .pipeline-artifacts/installer
           find .pipeline-artifacts/installer -maxdepth 1 -type f -name '*-setup.exe' -print -quit | grep -q .
           '@)
@@ -918,7 +1109,7 @@ stages:
         timeout_seconds: 3600
 
   # D18-24f, desktop control MSI (see APPLICATION_DESKTOP_CONTROL_COMMANDS): only when the project names its control project
-  # (the Linux pipeline of a desktop application). It builds the MSI with oe-installer, which writes it by its managed engine
+  # (the Linux pipeline of a desktop application). It builds the MSI with lyra-installer, which writes it by its managed engine
   # off Windows; on a Windows agent the step fails and says that this check is the Linux pipeline's, never skips.
   - name: Desktop control MSI
     group: Build
@@ -935,7 +1126,18 @@ stages:
           case "${APP_VERSION:-}" in
             *[!0-9A-Za-z.+-]*) echo "APP_VERSION contains unexpected characters: ${APP_VERSION}" >&2; exit 1 ;;
           esac
-          sh -eu -c "$APPLICATION_DESKTOP_CONTROL_COMMANDS"
+          export DOTNET_CLI_UI_LANGUAGE=en
+          BUILD_LOGS="$(mktemp -d)"
+          trap 'rm -rf "$BUILD_LOGS"' EXIT
+          kept() {
+            KEPT_NAME="$1"; shift
+            { { KEPT_STATUS=0; "$@" 3>&- || KEPT_STATUS=$?; echo "$KEPT_STATUS" > "$BUILD_LOGS/status"; } 2>&1 >&3 | tee "$BUILD_LOGS/$KEPT_NAME.err.log" >&2; } 3>&1 | tee "$BUILD_LOGS/$KEPT_NAME.out.log"
+            KEPT_STATUS="$(cat "$BUILD_LOGS/status")"
+            mkdir -p .pipeline-build-logs
+            cp "$BUILD_LOGS"/*.log .pipeline-build-logs/
+            return "$KEPT_STATUS"
+          }
+          kept control-msi sh -eu -c "$APPLICATION_DESKTOP_CONTROL_COMMANDS"
           find .pipeline-test-results/desktop-control-msi -maxdepth 1 -type f -name '*.msi' -print -quit | grep -q .
         timeout_seconds: 3600
       - name: Build the desktop control MSI (Windows)
@@ -1011,7 +1213,8 @@ stages:
 
   # L16: the Node built-in tests run in their own stage after the build, outside APPLICATION_CI_COMMANDS, so a
   # project that replaces those commands still runs them. node --test prints each failing test by name and exits
-  # non-zero, which fails the step. Test files without a resolved Node.js fail the step, naming them: never skipped.
+  # 1: a result (PIPE-28), published as UNIT_TEST_GATE_STATUS=1 with the names its TAP report gives, and the build goes on.
+  # An exit without a named test, or a test file whose process broke, fails the step. Test files without a resolved Node.js fail the step, naming them: never skipped.
   - name: Node tests
     group: Build
     execution_role: build
@@ -1035,7 +1238,29 @@ stages:
             printf 'ERROR   %s\n' $NODE_TESTS >&2
             exit 1
           fi
-          "$NODE" --test $NODE_TESTS
+          mkdir -p .pipeline-test-results
+          rm -f .pipeline-test-results/node-tests.tap .pipeline-test-results/failed-node-tests.txt
+          NODE_STATUS=0
+          "$NODE" --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=tap --test-reporter-destination=.pipeline-test-results/node-tests.tap $NODE_TESTS || NODE_STATUS=$?
+          if test "$NODE_STATUS" -ne 0; then
+            # No double ampersand in this script: the launch rewrites it for PowerShell in the Windows twin.
+            awk '{ sub(/\r$/, none) } / # (TODO|SKIP)/ { next } /^ *not ok [0-9]+ - / { sub(/^ *not ok [0-9]+ - /, none); print }' .pipeline-test-results/node-tests.tap | LC_ALL=C sort -u > .pipeline-test-results/failed-node-tests.txt
+            # A test file whose process broke (it does not parse, a module is missing, it was killed) is reported as a failed
+            # test named after the file, the only kind whose report has an exitCode of its own: no test result either.
+            NODE_BROKEN="$(awk '{ sub(/\r$/, none) } /^not ok [0-9]+ - / { name = $0; sub(/^not ok [0-9]+ - /, none, name) } /^  exitCode: / { print name }' .pipeline-test-results/node-tests.tap)"
+            if test -n "$NODE_BROKEN"; then
+              echo "ERROR these test files did not run to their end (they do not load, or their process stopped): this is no test result." >&2
+              printf '%s\n' "$NODE_BROKEN" | sed 's/^/ERROR   /' >&2
+              exit "$NODE_STATUS"
+            fi
+            if test "$NODE_STATUS" -ne 1 || ! test -s .pipeline-test-results/failed-node-tests.txt; then
+              echo "ERROR node --test ended with code $NODE_STATUS and named no failed test: this is no test result." >&2
+              exit "$NODE_STATUS"
+            fi
+            echo "ERROR Node tests failed; the build goes on and its run is graded F:" >&2
+            sed 's/^/ERROR   /' .pipeline-test-results/failed-node-tests.txt >&2
+            echo "##aetheus[setvariable name=UNIT_TEST_GATE_STATUS]1"
+          fi
         timeout_seconds: 3600
       # NODE is the Windows path of the pinned node.exe: written with forward slashes, Git for Windows' bash runs it.
       - name: Run the Node built-in tests (Windows)
@@ -1060,7 +1285,29 @@ stages:
             printf 'ERROR   %s\n' $NODE_TESTS >&2
             exit 1
           fi
-          "$NODE" --test $NODE_TESTS
+          mkdir -p .pipeline-test-results
+          rm -f .pipeline-test-results/node-tests.tap .pipeline-test-results/failed-node-tests.txt
+          NODE_STATUS=0
+          "$NODE" --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=tap --test-reporter-destination=.pipeline-test-results/node-tests.tap $NODE_TESTS || NODE_STATUS=$?
+          if test "$NODE_STATUS" -ne 0; then
+            # No double ampersand in this script: the launch rewrites it for PowerShell in the Windows twin.
+            awk '{ sub(/\r$/, none) } / # (TODO|SKIP)/ { next } /^ *not ok [0-9]+ - / { sub(/^ *not ok [0-9]+ - /, none); print }' .pipeline-test-results/node-tests.tap | LC_ALL=C sort -u > .pipeline-test-results/failed-node-tests.txt
+            # A test file whose process broke (it does not parse, a module is missing, it was killed) is reported as a failed
+            # test named after the file, the only kind whose report has an exitCode of its own: no test result either.
+            NODE_BROKEN="$(awk '{ sub(/\r$/, none) } /^not ok [0-9]+ - / { name = $0; sub(/^not ok [0-9]+ - /, none, name) } /^  exitCode: / { print name }' .pipeline-test-results/node-tests.tap)"
+            if test -n "$NODE_BROKEN"; then
+              echo "ERROR these test files did not run to their end (they do not load, or their process stopped): this is no test result." >&2
+              printf '%s\n' "$NODE_BROKEN" | sed 's/^/ERROR   /' >&2
+              exit "$NODE_STATUS"
+            fi
+            if test "$NODE_STATUS" -ne 1 || ! test -s .pipeline-test-results/failed-node-tests.txt; then
+              echo "ERROR node --test ended with code $NODE_STATUS and named no failed test: this is no test result." >&2
+              exit "$NODE_STATUS"
+            fi
+            echo "ERROR Node tests failed; the build goes on and its run is graded F:" >&2
+            sed 's/^/ERROR   /' .pipeline-test-results/failed-node-tests.txt >&2
+            echo "##aetheus[setvariable name=UNIT_TEST_GATE_STATUS]1"
+          fi
           '@)
           $ErrorActionPreference = 'Continue'
           & $bash -eu ($script -replace '\\', '/')
@@ -1069,6 +1316,73 @@ stages:
           exit $status
         timeout_seconds: 3600
 
+  # ADR-067 (user decision 2026-12-26, a grade A means perfect): the warnings of every build above (MSBuild, C#, Razor, npm),
+  # once per code, file and line, as a SARIF log sealed in the payload. A warning never fails this CI: the quality pipeline
+  # publishes the log as findings and grades it. A build whose output shows no compiler leaves no log, and the quality then
+  # says the warnings are not measured, never zero. An agent older than the function does not declare it
+  # (AGENT_OPTIONAL_FUNCTIONS): the first step says so and leaves the reason in the payload for the quality pipeline, and the
+  # function is not called. Any failure of the function on an agent that has it still fails this CI. The steps of a stage run
+  # at the same time (ADR-012): on such an agent the first step never touches the report the function writes.
+  - name: Build warnings
+    group: Build
+    execution_role: build
+    os: "${{ parameters.agentOs }}"
+    depends_on: [Node tests, Desktop installer, Validate desktop control MSI]
+    steps:
+      - name: Check that this agent reads the build warnings
+        condition: "ne(variables['AGENT_PLATFORM'], 'Windows')"
+        working_directory: "$(WORKSPACE)"
+        shell: |
+          set -eu
+          rm -f .pipeline-artifacts/build-evidence/build-warnings-not-measured.txt
+          case ",$(AGENT_OPTIONAL_FUNCTIONS)," in
+            *,collect-build-warnings,*) echo "This agent reads the build warnings." ;;
+            *)
+              echo "WARNING: build warnings not measured, this agent is too old: update it." >&2
+              rm -f .pipeline-artifacts/build-evidence/build-warnings.sarif
+              if test -d .pipeline-build-logs; then
+                mkdir -p .pipeline-artifacts/build-evidence
+                echo agent-too-old > .pipeline-artifacts/build-evidence/build-warnings-not-measured.txt
+              fi ;;
+          esac
+        timeout_seconds: 60
+      - name: Check that this agent reads the build warnings (Windows)
+        condition: "eq(variables['AGENT_PLATFORM'], 'Windows')"
+        working_directory: "$(WORKSPACE)"
+        shell: |
+          $ErrorActionPreference = 'Stop'
+          $bash = Join-Path $env:ProgramFiles 'Git\bin\bash.exe'
+          if (-not (Test-Path -LiteralPath $bash)) { throw 'Git for Windows is not installed on this agent: the Windows steps of this template run their POSIX commands in its bash (ADR-064).' }
+          $script = Join-Path ([System.IO.Path]::GetTempPath()) ('pipeline-step-' + [guid]::NewGuid().ToString('N') + '.sh')
+          [System.IO.File]::WriteAllText($script, @'
+          set -eu
+          rm -f .pipeline-artifacts/build-evidence/build-warnings-not-measured.txt
+          case ",$(AGENT_OPTIONAL_FUNCTIONS)," in
+            *,collect-build-warnings,*) echo "This agent reads the build warnings." ;;
+            *)
+              echo "WARNING: build warnings not measured, this agent is too old: update it." >&2
+              rm -f .pipeline-artifacts/build-evidence/build-warnings.sarif
+              if test -d .pipeline-build-logs; then
+                mkdir -p .pipeline-artifacts/build-evidence
+                echo agent-too-old > .pipeline-artifacts/build-evidence/build-warnings-not-measured.txt
+              fi ;;
+          esac
+          '@)
+          $ErrorActionPreference = 'Continue'
+          & $bash -eu ($script -replace '\\', '/')
+          $status = $LASTEXITCODE
+          Remove-Item -LiteralPath $script -Force
+          exit $status
+        timeout_seconds: 60
+      - name: Collect the build warnings
+        condition: "contains(variables['AGENT_OPTIONAL_FUNCTIONS'], 'collect-build-warnings')"
+        type: aetheus
+        function: collect-build-warnings
+        with:
+          logs: .pipeline-build-logs
+          output: .pipeline-artifacts/build-evidence/build-warnings.sarif
+        timeout_seconds: 300
+
   # The source commit, the integration manifest (no integration package for a generic delivery) and the
   # list of the payload files with their SHA-256: the delivery contract seals that list, so it seals every
   # file of the payload without a list of names in a parameter.
@@ -1076,7 +1390,7 @@ stages:
     group: Build
     execution_role: build
     os: "${{ parameters.agentOs }}"
-    depends_on: [Node tests, Desktop installer, Validate desktop control MSI]
+    depends_on: [Node tests, Desktop installer, Validate desktop control MSI, Build warnings]
     steps:
       - name: Seal the source commit and the payload inventory
         condition: "ne(variables['AGENT_PLATFORM'], 'Windows')"
@@ -1196,6 +1510,15 @@ stages:
         with:
           variable: UNIT_TEST_FLAKY_TESTS
           sources: .pipeline-test-results/flaky-tests.txt
+        timeout_seconds: 60
+      # PIPE-28: the failed tests of the build and of the Node tests, by name, beside the UNIT_TEST_GATE_STATUS their
+      # stages published. The run ends Success with the grade F. Absent lists publish nothing.
+      - name: Name the failed unit tests
+        type: aetheus
+        function: publish-failed-tests
+        with:
+          variable: UNIT_TEST_FAILED_TESTS
+          sources: .pipeline-test-results/failed-tests.txt .pipeline-test-results/failed-node-tests.txt
         timeout_seconds: 60
 
   # The delivery contract is the platform's own (schema 2, generate-delivery-contract): it names the candidate

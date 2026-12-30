@@ -1,20 +1,17 @@
 // SPDX-License-Identifier: EUPL-1.2
 using System.Globalization;
 using System.Text.Json;
+using Aetheus.Back.Components.Logs;
 using Aetheus.Back.Components.Servers;
 using Aetheus.Back.Components.Tasks;
 using Aetheus.Back.Data.Entities;
 
 namespace Aetheus.Back.Components.Teamspeak;
 
-public class TeamspeakService(ITeamspeakRepository repo, IServerRepository serverRepo, IAuditService audit, IEncryptionService encryption, ITaskService taskService) : ITeamspeakService
+public class TeamspeakService(ITeamspeakRepository repo, IServerRepository serverRepo, IAuditService audit, IEncryptionService encryption, ITaskService taskService, ILogService logService) : ITeamspeakService
 {
     private Task QueueTaskAsync(ServerTask task, CancellationToken ct = default)
         => TaskQueuePersistence.PersistAndNotifyAsync(repo.AddTaskAsync, taskService, task, ct);
-
-    // S-TECH-W9K7: stand-in stored in the plaintext-at-rest Command column for secret-bearing
-    // ServerQuery actions; the real command rides in the encrypted TEAMSPEAK_QUERY_CMD env var.
-    private const string RedactedQueryCommand = "(redacted - sensitive ServerQuery)";
 
     // S-TECH-87: dispatch a single TeamSpeak ServerQuery command as a typed TeamspeakServerQuery
     // operation (native TCP on the agent - no shell, no `nc`). The query port rides in the
@@ -28,9 +25,9 @@ public class TeamspeakService(ITeamspeakRepository repo, IServerRepository serve
         // must not sit in the plaintext-at-rest Command column. Move the command into the encrypted
         // EnvironmentVariables (AES at rest, decrypted only when dispatched to the agent) and leave a
         // redaction marker in Command. Non-secret commands keep the readable Command + plaintext port.
-        var storedCommand = sensitive ? RedactedQueryCommand : command;
+        var storedCommand = sensitive ? TeamspeakQueryCommands.Redacted : command;
         if (sensitive)
-            env["TEAMSPEAK_QUERY_CMD"] = command;
+            env[SealedOperationTarget.QueryCommandVariable] = command;
 
         var task = ServerTaskFactory.Operation(serverId, name, OperationKind.TeamspeakServerQuery, storedCommand, timeoutSeconds);
         task.EnvironmentVariables = sensitive
@@ -376,6 +373,13 @@ public class TeamspeakService(ITeamspeakRepository repo, IServerRepository serve
         // Never log the token value itself.
         await audit.LogAsync("TeamspeakTokenDelete", "Teamspeak", serverId,
             $"len={request.Token.Length}", ct).ConfigureAwait(false);
+    }
+
+    public async Task<List<TaskLogDto>?> GetTokenResultAsync(int serverId, int taskId, CancellationToken ct = default)
+    {
+        if (!await repo.IsTokenTaskAsync(serverId, taskId, ct).ConfigureAwait(false)) return null;
+        await audit.LogAsync("TeamspeakTokenRead", "Teamspeak", serverId, $"task={taskId}", ct).ConfigureAwait(false);
+        return await logService.GetTaskLogsUnmaskedAsync(taskId, ct: ct).ConfigureAwait(false);
     }
 
     public async Task GetServerInfoAsync(int serverId, CancellationToken ct = default)

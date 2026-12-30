@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: EUPL-1.2
 using System.ComponentModel.DataAnnotations;
+using System.Text.Json.Serialization;
 using Aetheus.Shared.Components.Tasks;
 
 namespace Aetheus.Shared.Components.Servers;
@@ -15,20 +16,22 @@ public static class ServerRebootOrder
     /// <summary>The occurrence the order serves, ISO 8601 UTC.</summary>
     public const string OccurrenceEnvVar = "AETHEUS_REBOOT_OCCURRENCE_UTC";
 
-    /// <summary>The moment past which the agent refuses the order on its own, ISO 8601 UTC.</summary>
+    /// <summary>The moment past which the backend no longer confirms the order, ISO 8601 UTC, on the backend's clock alone. An
+    /// order without it is refused by the agent.</summary>
     public const string NotAfterEnvVar = "AETHEUS_REBOOT_NOT_AFTER_UTC";
 
     /// <summary>The time zone that means "UTC" in a schedule.</summary>
     public const string UtcTimeZone = "UTC";
 
-    /// <summary>How long an occurrence may wait for its server to be idle before it is skipped; also how long an order
-    /// stays valid after its occurrence.</summary>
-    public static readonly TimeSpan MaxPostponement = TimeSpan.FromMinutes(60);
+    /// <summary>How long an occurrence may wait for its server to be idle before it is skipped with an alert; also how long
+    /// an order stays valid after its occurrence. A safety bound (user decision of 2026-12-21): the reboot leaves as soon
+    /// as nothing runs.</summary>
+    public static readonly TimeSpan MaxPostponement = TimeSpan.FromHours(4);
 
     /// <summary>Duration the planner draws for a reboot: the host is away a few minutes.</summary>
     public const int PlannedMinutes = 5;
 
-    /// <summary>The postponement detail while the host asks for a reboot but its agent sends no package check (an agent
+    /// <summary>The postponement detail while the agent of the host sends no package check (an agent
     /// older than O-36, see <see cref="RebootSkipReason.PackageCheckMissing"/>). Kept in English like every detail; the
     /// front recognises it to say it in the user's language.</summary>
     public const string PackageCheckMissingDetail =
@@ -58,7 +61,12 @@ public enum RebootScheduleOutcome
     Postponed = 2,
 
     /// <summary>The occurrence was given up; <see cref="ServerRebootScheduleDto.SkipReason"/> says why.</summary>
-    Skipped = 3
+    Skipped = 3,
+
+    /// <summary>The host rebooted after the order: its agent said so once it was back. Stored on the schedule, so it holds
+    /// whatever became of the order's task (closed as replaced when the agent went down with its host), and corrects a night
+    /// given up as <see cref="RebootSkipReason.NotRebooted"/> or <see cref="RebootSkipReason.RebootUnknown"/>.</summary>
+    Rebooted = 4
 }
 
 public enum RebootSkipReason
@@ -71,12 +79,12 @@ public enum RebootSkipReason
     /// <summary>Aetheus did not run at the time of the occurrence (stopped or restarting) and its window is over.</summary>
     Missed = 2,
 
-    /// <summary>O-31 (option A of 2026-12-13): the host did not ask for a reboot (no <c>/var/run/reboot-required</c>), so none
-    /// was ordered.</summary>
+    /// <summary>The host did not ask for a reboot (no <c>/var/run/reboot-required</c>), so none was ordered: the rule of O-31
+    /// until 2026-12-21. No longer produced, the reboot happens at every occurrence; kept for the stored outcomes.</summary>
     NotRequired = 3,
 
-    /// <summary>O-31: the agent never said whether its host needs a reboot (an older agent, a Windows agent, or no reading yet). A reboot is
-    /// ordered only when the host asked for one, never on a guess.</summary>
+    /// <summary>The agent never said whether its host needed a reboot: the rule of O-31 until 2026-12-21. No longer produced
+    /// (an agent that sends no reading is <see cref="PackageCheckMissing"/>); kept for the stored outcomes.</summary>
     NeedUnknown = 4,
 
     /// <summary>O-36: dpkg was left half-done on the host (an interrupted run, packages <c>dpkg --audit</c> reports), as the
@@ -92,11 +100,23 @@ public enum RebootSkipReason
     /// state is never taken for a clean one, so no reboot that night, and a server alert says what could not be read.</summary>
     PackageStateUnknown = 7,
 
-    /// <summary>The host asked for a reboot, but its agent sent no package check with that reading (no
+    /// <summary>The agent sent no reading of its host, or one without a package check (no
     /// <see cref="MachineRebootDataDto.CollectedAtUtc"/>): an agent older than O-36, which neither reads the dpkg state nor
     /// checks it before rebooting. A reboot is never blind: it waited within the postponement for an updated agent, then the
     /// night was skipped with a server alert that asks to update the agent.</summary>
-    PackageCheckMissing = 8
+    PackageCheckMissing = 8,
+
+    /// <summary>The host did not reboot: the order was refused, its command failed or no agent took it within the postponement
+    /// (the state of the order's task says how), or the agent took it and what it said since shows that its host did not
+    /// reboot (<see cref="ServerRebootOutcomeDetails.HostNotRebooted"/>).</summary>
+    NotRebooted = 9,
+
+    /// <summary>The agent declares its capabilities without the reboot of its host: no order is given.</summary>
+    AgentCannotReboot = 10,
+
+    /// <summary>An agent took the order and nothing said within <see cref="ServerRebootOrder.MaxPostponement"/> whether its host
+    /// rebooted. The order is not given again that night: the host may have rebooted.</summary>
+    RebootUnknown = 11
 }
 
 /// <summary>Why the backend refuses to confirm a reboot order to the agent.</summary>
@@ -124,13 +144,28 @@ public enum RebootOrderRefusal
     /// <see cref="MachineRebootDataDto.PackageStateUnknown"/>): an unknown state is never taken for a clean one. The
     /// backend treats it like <see cref="PackagesInstalling"/>: it postpones and orders again, within the postponement limit,
     /// only once a reading taken after the refusal is clean.</summary>
-    PackageStateUnknown = 10
+    PackageStateUnknown = 10,
+
+    /// <summary>The host's own record says that it already rebooted for this occurrence: the backend forgot it (its database was
+    /// restored from a copy older than the order). The backend records the reboot, without an alert.</summary>
+    AlreadyRebooted = 11,
+
+    /// <summary>The host's own record says that the reboot command was already run for this occurrence, and nothing shows that the
+    /// host started again since. The order is not executed; the backend gives the night up with an alert.</summary>
+    RebootAlreadyRun = 12,
+
+    /// <summary>The host's record of its last planned reboot could not be read or written, so a second reboot for the same
+    /// occurrence could not be ruled out. The backend gives the night up with an alert.</summary>
+    RebootRecordUnavailable = 13
 }
 
 /// <summary>The backend's answer to an agent about to execute a reboot order.</summary>
 public sealed record RebootOrderConfirmationDto
 {
     public bool Allowed { get; init; }
+
+    /// <summary>Sent as a number: the installed agents cannot read a name (<see cref="RebootOrderRefusalJsonConverter"/>).</summary>
+    [JsonConverter(typeof(RebootOrderRefusalJsonConverter))]
     public RebootOrderRefusal Refusal { get; init; }
 }
 
@@ -168,6 +203,9 @@ public sealed record ServerRebootScheduleDto
     public TaskExecutionStatus? LastTaskStatus { get; init; }
     public DateTime? LastTaskCompletedAtUtc { get; init; }
     public string? LastTaskFailureReason { get; init; }
+
+    /// <summary>The <see cref="Aetheus.Shared.Components.Shared.TaskFailureCodes"/> of that task when it failed.</summary>
+    public string? LastTaskFailureCode { get; init; }
 
     /// <summary>True when the caller administers the server (may change or remove the schedule).</summary>
     public bool CanManage { get; init; }

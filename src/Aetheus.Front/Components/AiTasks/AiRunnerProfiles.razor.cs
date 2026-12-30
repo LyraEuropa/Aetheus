@@ -81,7 +81,7 @@ public partial class AiRunnerProfiles : PagedDataGridPageBase<AiRunnerProfileDto
         var result = await Dialog.OpenAsync<AiRunnerProfileDialog>(
             profile is null ? L["Create"] : L["Edit"],
             new Dictionary<string, object?> { ["ProfileId"] = profile?.Id },
-            new OmniDialogOptions { Width = "760px", CloseDialogOnOverlayClick = true, AutoFocusFirstElement = false });
+            new LyraDialogOptions { Width = "760px", CloseDialogOnOverlayClick = true, AutoFocusFirstElement = false });
         if (result is not AiRunnerProfileDto saved) return;
         // R-10: the saved profile shows at once from the answer, the quiet read behind it puts it in its place.
         if (_grid is not null) await _grid.ShowRowAsync(saved);
@@ -93,7 +93,7 @@ public partial class AiRunnerProfiles : PagedDataGridPageBase<AiRunnerProfileDto
     {
         var confirmed = await Dialog.Confirm(
             string.Format(L["DeleteAiRunnerProfileConfirm"], profile.Name), L["Delete"].Value,
-            new OmniConfirmOptions { Destructive = true, OkButtonText = L["Delete"].Value, CancelButtonText = L["GoBack"].Value });
+            new LyraConfirmOptions { Destructive = true, OkButtonText = L["Delete"].Value, CancelButtonText = L["GoBack"].Value });
         if (confirmed != true) return;
         await Veil.RunAsync(() => Ui.RunAsync(
             () => Api.Ai.DeleteAiRunnerProfileAsync(profile.Id),

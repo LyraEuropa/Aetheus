@@ -67,11 +67,11 @@ public sealed class MailboxHtmlSanitizerTests
     [Fact]
     public void Positioning_and_the_page_own_classes_and_ids_are_removed()
     {
-        var result = Sanitize("<div id=\"app\" class=\"omni-dialog\" name=\"x\" style=\"position:fixed;z-index:9999;color:red\">x</div>");
+        var result = Sanitize("<div id=\"app\" class=\"lyra-dialog\" name=\"x\" style=\"position:fixed;z-index:9999;color:red\">x</div>");
 
         Assert.DoesNotContain("position", result.Html, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("z-index", result.Html, StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain("omni-dialog", result.Html, StringComparison.Ordinal);
+        Assert.DoesNotContain("lyra-dialog", result.Html, StringComparison.Ordinal);
         Assert.DoesNotContain("id=", result.Html, StringComparison.Ordinal);
         Assert.Contains("color", result.Html, StringComparison.Ordinal);
     }

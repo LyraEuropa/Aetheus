@@ -18,12 +18,12 @@ internal static class PipelineSourceBranchChoices
     /// <param name="branches">The repository's branches.</param>
     /// <param name="bound">The branch the pipeline is bound to.</param>
     /// <param name="notFoundFormat">The localized label of a missing branch, <c>{0}</c> being its name.</param>
-    internal static IReadOnlyList<OmniOption<string>> Options(
+    internal static IReadOnlyList<LyraOption<string>> Options(
         IReadOnlyCollection<string> branches, string? bound, string notFoundFormat)
     {
         var options = branches.ToOptions(branch => branch, branch => branch).ToList();
         if (IsMissing(branches, bound))
-            options.Insert(0, new OmniOption<string>(bound!, string.Format(CultureInfo.CurrentCulture, notFoundFormat, bound)));
+            options.Insert(0, new LyraOption<string>(bound!, string.Format(CultureInfo.CurrentCulture, notFoundFormat, bound)));
         return options;
     }
 }

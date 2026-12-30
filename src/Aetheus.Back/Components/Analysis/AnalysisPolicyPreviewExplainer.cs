@@ -46,7 +46,7 @@ internal static class AnalysisPolicyPreviewExplainer
             AnalysisCategory.Coverage => "coverage",
             AnalysisCategory.CodeQuality or AnalysisCategory.Duplication => "scanner:code-quality",
             AnalysisCategory.Architecture => "complexity",
-            AnalysisCategory.Accessibility => "lint",
+            AnalysisCategory.Accessibility or AnalysisCategory.BuildWarnings => "lint",
             { } category => $"scanner:{category.ToString().ToLowerInvariant()}",
             _ => null
         };

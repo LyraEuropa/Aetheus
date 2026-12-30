@@ -242,6 +242,72 @@ public class TasksControllerIntegrationTests : IClassFixture<CustomWebApplicatio
         Assert.Equal("build", claimed.EnvironmentVariables["AETHEUS_EXECUTION_ROLE"]);
     }
 
+    // A29-4 (run 6349): the control plane had claimed the task, the agent never received the answer, so the task stayed
+    // Assigned until the start ceiling failed the run. The agent says which tasks it holds: the one it does not hold
+    // is handed out again, once the lost request can no longer be the one still being answered.
+    [Fact]
+    public async Task ClaimPendingTasks_WhenTheAnswerOfTheClaimWasLost_HandsTheTaskOutAgain()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var created = await CreateTestTaskAsync();
+        var agentClient = CreateAgentClient();
+        await ClaimTaskAsync(agentClient, created.ServerId, created.Id);
+        await MoveClaimBackAsync(created.Id, TimeSpan.FromSeconds(31));
+
+        var recovered = await ClaimHoldingAsync(agentClient, created.ServerId, []);
+
+        var task = Assert.Single(recovered, candidate => candidate.Id == created.Id);
+        var start = await agentClient.PostAsJsonAsync(
+            $"/api/tasks/{created.Id}/start",
+            new AgentTaskLeaseRequest { AgentSessionId = AgentSessionId, AgentSessionFencingToken = task.AgentSessionFencingToken },
+            ct);
+        Assert.Equal(HttpStatusCode.OK, start.StatusCode);
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var line = Assert.Single(await db.TaskLogs.AsNoTracking().Where(log => log.TaskId == created.Id).ToListAsync(ct));
+        Assert.Contains("does not name it among the tasks it holds", line.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(31, true, true)] // the agent holds it: it is about to start it, or waits for its build lease
+    [InlineData(5, false, true)] // claimed a moment ago: the first request may still be the one being answered
+    [InlineData(31, false, false)] // an older agent says nothing about what it holds
+    public async Task ClaimPendingTasks_NeverHandsOutAgainATaskTheAgentMayHold(int claimedSecondsAgo, bool held, bool reportsHeldTasks)
+    {
+        var created = await CreateTestTaskAsync();
+        var agentClient = CreateAgentClient();
+        await ClaimTaskAsync(agentClient, created.ServerId, created.Id);
+        await MoveClaimBackAsync(created.Id, TimeSpan.FromSeconds(claimedSecondsAgo));
+
+        var claimed = await ClaimHoldingAsync(agentClient, created.ServerId, held ? [created.Id] : [], reportsHeldTasks);
+
+        Assert.DoesNotContain(claimed, candidate => candidate.Id == created.Id);
+    }
+
+    private static async Task<List<PendingTaskDto>> ClaimHoldingAsync(
+        HttpClient agentClient, int serverId, int[] heldTaskIds, bool reportsHeldTasks = true)
+    {
+        var held = string.Concat(heldTaskIds.Select(id => $"&heldTaskIds={id}"));
+        var response = await agentClient.PostAsync(
+            $"/api/tasks/claim?serverId={serverId}&agentSessionId={AgentSessionId}"
+            + (reportsHeldTasks ? $"&reportsHeldTasks=true{held}" : string.Empty),
+            null,
+            TestContext.Current.CancellationToken);
+        response.EnsureSuccessStatusCode();
+        return (await response.Content.ReadFromJsonAsync<List<PendingTaskDto>>(
+            TestJsonOptions.Default, TestContext.Current.CancellationToken))!;
+    }
+
+    private async Task MoveClaimBackAsync(int taskId, TimeSpan age)
+    {
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var task = await db.Tasks.SingleAsync(candidate => candidate.Id == taskId, TestContext.Current.CancellationToken);
+        Assert.Equal(TaskExecutionStatus.Assigned, task.Status);
+        task.AssignedAt = DateTime.UtcNow - age;
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+    }
+
     private static async Task<PendingTaskDto> ClaimTaskAsync(
         HttpClient agentClient,
         int serverId,

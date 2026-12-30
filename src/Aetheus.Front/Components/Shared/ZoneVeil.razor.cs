@@ -11,7 +11,7 @@ public partial class ZoneVeil
 {
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
 
-    /// <summary>True while the component waits; the veil shows after OE's 100 ms delay, so a short wait shows nothing.</summary>
+    /// <summary>True while the component waits; the veil shows after LE's 100 ms delay, so a short wait shows nothing.</summary>
     [Parameter] public bool Busy { get; set; } = true;
 
     /// <summary>What is announced while the veil is up; the localized "Loading" when null.</summary>

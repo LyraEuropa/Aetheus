@@ -24,12 +24,12 @@ public sealed class TextWrappingAuditTests
     /// <summary>
     /// Every selector whose rule cuts its text with an ellipsis, and why that is right there. A text a user must read
     /// (a name, a message, a note, a path) wraps instead and has no entry. Each kept text carries its full value in a
-    /// <c>title</c> (or, in a grid, OE's cell tooltip), so nothing is lost by the cut.
+    /// <c>title</c> (or, in a grid, LE's cell tooltip), so nothing is lost by the cut.
     /// </summary>
     private static readonly IReadOnlyDictionary<string, string> EllipsisAllowList = new Dictionary<string, string>
     {
-        [".omni-data-grid tr[data-omni-row-index] > td"] =
-            "Grid cells keep one constant row height (R-6); the columns fit their content, so the cut only shows when the reader narrows a column, and OE's cell tooltip then carries the whole value.",
+        [".lyra-data-grid tr[data-lyra-row-index] > td"] =
+            "Grid cells keep one constant row height (R-6); the columns fit their content, so the cut only shows when the reader narrows a column, and LE's cell tooltip then carries the whole value.",
         [".analysis-finding-grid-title"] =
             "Title in a fixed-height grid row; the link carries the whole title as its tooltip.",
         [".analysis-finding-location"] =
@@ -39,7 +39,7 @@ public sealed class TextWrappingAuditTests
         [".project-dense-description"] =
             "Dense project list: a fixed-height row cell; the span carries the whole description as its title. The list scrolls sideways inside its frame.",
         [".project-activity-line.project-activity-ellipsis"] =
-            "Project card (R-27): the pipeline name and the step of a run in progress each hold one line so a tile with a run stays as tall as one without; the span carries the whole text as its title (OE title tooltip).",
+            "Project card (R-27): the pipeline name and the step of a run in progress each hold one line so a tile with a run stays as tall as one without; the span carries the whole text as its title (LE title tooltip).",
         [".project-dense-activity > span"] =
             "Dense project list: the commit message or run step in a fixed-height row cell; the span carries the whole text as its title.",
         [".project-dense-activity a"] =
@@ -89,7 +89,6 @@ public sealed class TextWrappingAuditTests
             [(".pipeline-run-tree-compact.pipeline-run-tree-with-duration .pipeline-run-tree-row", "min-width")] = ("Reset", "Same, compact with the duration column."),
             [(".pipeline-run-tree-compact.pipeline-run-tree-with-duration.pipeline-run-tree-with-project .pipeline-run-tree-row", "min-width")] = ("Reset", "Same, compact with both."),
             [(".project-repo-url-input", "min-width")] = ("Reset", "The repository URL field is 22rem wide on a desktop; on a phone it takes the width it has."),
-            [(".onboarding-steps", "min-width")] = ("Reset", "The welcome steps table keeps 34rem beside the side menu; on a phone its cells wrap."),
         };
 
     private static readonly IReadOnlyList<Rule> Rules = Parse(Css, media: null);

@@ -78,6 +78,27 @@ public class Server
     /// </summary>
     public bool PipelineRunnerEnabled { get; set; }
 
+    /// <summary>
+    /// Who turned the runner gate off: <c>true</c> when <see cref="PipelineRunnerEnabled"/> is <c>false</c> because
+    /// the agent itself reported it could not run pipelines (a heartbeat or an enrollment that positively said the
+    /// toolchain is missing, the protocol unsupported or <c>pipeline.build</c> absent). Only then does a later
+    /// eligible heartbeat turn the gate back on. <c>false</c> while the runner is enabled, and when an administrator
+    /// disabled it (or for a row disabled before this column existed): that decision is never overridden by a heartbeat.
+    /// </summary>
+    public bool PipelineRunnerAutoDisabled { get; set; }
+
+    /// <summary>
+    /// User decision 2026-12-21 (D21-27): how many pipeline runs may execute steps on this server at the same time.
+    /// The claim (<c>PipelineRunPlaces</c>) hands out a step of a further run only while fewer runs than this have a step in
+    /// progress here; the others wait, oldest run first. A run keeps its place from step to step, not until it ends: another
+    /// one may take it between two of its stages. Steps of a run already executing here, server operations and deployments
+    /// are not held, and a deployment that has begun to change the host keeps the server until it ends. 1 by default: steps of independent
+    /// runs (CI, Quality, Security, QA children) never overlap on one machine; they run side by side only when several
+    /// capable agents are online (the fair placement spreads them).
+    /// Bounded by <see cref="ServerPipelineConcurrency.Minimum"/> and <see cref="ServerPipelineConcurrency.Maximum"/>.
+    /// </summary>
+    public int MaxConcurrentPipelineRuns { get; set; } = ServerPipelineConcurrency.Default;
+
     /// <summary>Auto-detected agent capability: the host has a working Docker CLI. Refreshed every
     /// heartbeat. Gates container-isolated pipeline stages - a <c>isolation: container</c> request
     /// resolves only to servers where this is true (otherwise the run is blocked, never downgraded).</summary>
@@ -139,7 +160,9 @@ public class Server
     public bool RequireContainerIsolation { get; set; }
 
     /// <summary>User decision 2026-12-11: an admin declared this server a development workstation, where people run
-    /// test suites by hand. Off by default. Its only effect: a container the agent reports with every identity mark of
+    /// test suites by hand. Off by default. Three effects. A container risk is stored, shown and
+    /// notified in the application, but sends no mail and no channel message (ALR-27, <c>DockerContainerRiskMonitor</c>).
+    /// No "without a memory limit" alert is raised (<c>DockerContainerMemoryMonitor</c>). And a container the agent reports with every identity mark of
     /// Ryuk, the Testcontainers reaper, created less than six hours ago (<c>DockerContainerDto.TestcontainersReaperIdentity</c>),
     /// is explained as that role even when no pipeline task of the agent created it (<c>DevelopmentWorkstationContainers</c>).
     /// Any risk beyond privileged and the Docker socket, a container missing one of the marks, one older than six hours,
@@ -182,7 +205,7 @@ public class Server
     public long? OomKillCount { get; set; }
 
     /// <summary>PLAN-010 lot 1: JSON map of container name to the fingerprint of its unexpected
-    /// host-escape settings that last raised an alert and the time it was last listed (see
+    /// host-escape settings, image and command that last raised an alert and the time it was last listed (see
     /// <c>DockerContainerRiskMonitor</c>), kept for a bounded time after the container disappears. The same
     /// state stays quiet across heartbeats, restarts and recreations; a new container or a change alerts again.</summary>
     public string? DockerRiskAlertedJson { get; set; }
@@ -261,6 +284,10 @@ public class Server
     /// agents without this field leave it null.</summary>
     [MaxLength(64)]
     public string? MachineIdHash { get; set; }
+
+    /// <summary>ORG25-3: the retired row a server leaves in the organization it moved out of, to keep what it did there. Never
+    /// the machine itself: an installation does not bring it back and it is not moved.</summary>
+    public bool MovedAway { get; set; }
 
     public int OrganizationId { get; set; }
     public Organization Organization { get; set; } = null!;

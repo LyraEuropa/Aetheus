@@ -13,6 +13,7 @@ public static class ServersModuleExtensions
         services.AddScoped<IServerRebootRepository, ServerRebootRepository>();
         services.AddScoped<IServerRebootScheduleService, ServerRebootScheduleService>();
         services.AddScoped<IServerSystemUpdateRequestService, ServerSystemUpdateRequestService>();
+        services.AddScoped<ServerRebootWorkCutter>();
         services.AddScoped<ServerRebootScheduler>();
         // O-36: the system updates a little before each scheduled reboot (Linux agents with the update grant).
         services.AddOptions<ServerSystemUpdateOptions>().BindConfiguration(ServerSystemUpdateOptions.SectionName);
@@ -20,12 +21,16 @@ public static class ServersModuleExtensions
         services.AddScoped<IServerRebootPlanSource, ServerRebootPlanSource>();
         // O-31 (option B): the reboot windows a launch must not overlap.
         services.AddScoped<IServerRebootWindowReader, ServerRebootWindowReader>();
+        services.AddScoped<IServerRebootProgressReader, ServerRebootProgressReader>();
         services.AddHostedService<ServerRebootSchedulerService>();
         // Same scope as IServerRepository on purpose: both resolve the SAME AppDbContext, which is
         // what keeps one heartbeat one transaction after the split.
         services.AddScoped<IServerHeartbeatRepository, ServerHeartbeatRepository>();
         services.AddScoped<IServerRetirementRepository, ServerRetirementRepository>();
         services.AddScoped<IServerRetirementService, ServerRetirementService>();
+        // ORG25-3: a server moves from one organization to another.
+        services.AddScoped<IServerMoveRepository, ServerMoveRepository>();
+        services.AddScoped<IServerMoveService, ServerMoveService>();
         services.AddScoped<ServerService>();
         // Segregated facets resolve to the same instance - consumers depend on the narrowest surface.
         services.AddScoped<IServerLifecycleService>(sp => sp.GetRequiredService<ServerService>());
@@ -54,6 +59,9 @@ public static class ServersModuleExtensions
         // O-36: dpkg left half-done on a host, so its scheduled reboot was not done: audit trail, alert and notification.
         services.AddScoped<IDomainEventHandler<Events.HostPackagesInterruptedEvent>, DomainEventAuditHandler<Events.HostPackagesInterruptedEvent>>();
         services.AddScoped<IDomainEventHandler<Events.HostPackagesInterruptedEvent>, HostPackagesInterruptedNotificationHandler>();
+        // A scheduled reboot given up at the end of its postponement (user decision 2026-12-21): the same trail.
+        services.AddScoped<IDomainEventHandler<Events.ScheduledRebootSkippedEvent>, DomainEventAuditHandler<Events.ScheduledRebootSkippedEvent>>();
+        services.AddScoped<IDomainEventHandler<Events.ScheduledRebootSkippedEvent>, ScheduledRebootSkippedNotificationHandler>();
         // Same durable trail for containers with host-escape settings (PLAN-010 lot 1).
         services.AddScoped<IDomainEventHandler<Events.DockerContainerRiskDetectedEvent>, DomainEventAuditHandler<Events.DockerContainerRiskDetectedEvent>>();
         services.AddScoped<IDomainEventHandler<Events.DockerContainerRiskDetectedEvent>, DockerContainerRiskNotificationHandler>();

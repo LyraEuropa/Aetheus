@@ -36,6 +36,7 @@ public sealed class AiTasksControllerTests
                 Arg.Any<Permission>(),
                 Arg.Any<CancellationToken>())
             .Returns([1, 2]);
+        _authorization.CanSelectOrganizationAsync(Arg.Any<ClaimsPrincipal>(), 1, Arg.Any<CancellationToken>()).Returns(true);
         _controller = new AiTasksController(
             _service,
             _profiles,
@@ -76,7 +77,7 @@ public sealed class AiTasksControllerTests
         Assert.IsType<OkObjectResult>((await _controller.GetProfile(3, ct)).Result);
         Assert.IsType<NotFoundResult>((await _controller.GetProfile(404, ct)).Result);
         Assert.IsType<CreatedAtActionResult>(
-            (await _controller.CreateProfile(new CreateAiRunnerProfileRequest(), ct)).Result);
+            (await _controller.CreateProfile(new CreateAiRunnerProfileRequest { OrganizationId = 1 }, ct)).Result);
         Assert.IsType<OkObjectResult>(
             (await _controller.UpdateProfile(3, new UpdateAiRunnerProfileRequest(), ct)).Result);
         Assert.IsType<NotFoundResult>(

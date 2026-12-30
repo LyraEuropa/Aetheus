@@ -55,7 +55,7 @@ public class ServerOverviewTabsTests : BunitContext
         // Essential information, heartbeat, CPU, memory, disk and the Services tile.
         Assert.Contains("essentials-grid", cut.Markup);
         Assert.Equal(5, cut.FindAll(".metric-tile-grid > *").Count);
-        Assert.NotEmpty(cut.FindAll("a.omni-card--action[href=\"/servers/1/services\"]"));
+        Assert.NotEmpty(cut.FindAll("a.lyra-card--action[href=\"/servers/1/services\"]"));
         // Nothing of the other tabs is built yet.
         Assert.Empty(cut.FindAll(".storage-overview-card"));
         Assert.Empty(cut.FindAll(".overview-feature-card"));
@@ -78,11 +78,12 @@ public class ServerOverviewTabsTests : BunitContext
         var cut = RenderOn("runner");
 
         // The pipeline runner (with its toolchain and deploy target), the container isolation and the development
-        // workstation (user decision 2026-12-11) tiles.
-        Assert.Equal(3, cut.FindAll(".overview-feature-card").Count);
+        // workstation (user decision 2026-12-11) and the concurrent pipeline runs (D21-27) tiles.
+        Assert.Equal(4, cut.FindAll(".overview-feature-card").Count);
         Assert.Contains("PipelineRunner", cut.Markup, StringComparison.Ordinal);
         Assert.Contains("ContainerIsolation", cut.Markup, StringComparison.Ordinal);
         Assert.Contains("DevelopmentWorkstationHint", cut.Markup, StringComparison.Ordinal);
+        Assert.Contains("PipelineConcurrencyHint", cut.Markup, StringComparison.Ordinal);
         Assert.Contains("AnalysisScannerCapabilities", cut.Markup, StringComparison.Ordinal);
         Assert.Empty(cut.FindAll(".storage-overview-card"));
     }
@@ -106,17 +107,17 @@ public class ServerOverviewTabsTests : BunitContext
         Assert.Empty(cut.FindAll(".ssh-config-card"));
     }
 
-    // R15-9: the tab header is OE's own: an OmniTabs strip whose tabs are OE tab buttons, the active one marked selected,
-    // no page class restyling the strip. The underline of the active tab is OE's own (restored in OmniEurope.Blazor 1.15.5):
+    // R15-9: the tab header is LE's own: an LyraTabs strip whose tabs are LE tab buttons, the active one marked selected,
+    // no page class restyling the strip. The underline of the active tab is LE's own (restored in LyraEuropa.Blazor 1.15.5):
     // this test holds the markup contract, the drawn underline is checked in a real browser.
     [Fact]
     public void R15_9_TheTabsAreTheStandardOeTabs()
     {
         var cut = RenderOn("ssh");
 
-        Assert.Equal("tablist", cut.Find(".omni-tabs__strip > .omni-tabs__viewport").GetAttribute("role"));
+        Assert.Equal("tablist", cut.Find(".lyra-tabs__strip > .lyra-tabs__viewport").GetAttribute("role"));
         var tabs = cut.FindAll("[role=tab]");
-        Assert.All(tabs, tab => Assert.Contains("omni-tabs__tab", tab.ClassName, StringComparison.Ordinal));
+        Assert.All(tabs, tab => Assert.Contains("lyra-tabs__tab", tab.ClassName, StringComparison.Ordinal));
         var selected = Assert.Single(tabs, tab => tab.GetAttribute("aria-selected") == "true");
         Assert.Contains("OverviewTabSsh", selected.TextContent, StringComparison.Ordinal);
     }

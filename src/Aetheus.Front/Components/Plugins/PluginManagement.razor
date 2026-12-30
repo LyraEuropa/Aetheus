@@ -6,48 +6,48 @@
 
 @if (_authorized)
 {
-    <OmniPageHeader Title="@L["Plugins"]" Subtitle="@Breadcrumb.Subtitle()">
-        <Icon><OmniIcon Name="@MaterialIconMap.Resolve("extension")" /></Icon>
+    <LyraPageHeader Title="@L["Plugins"]" Subtitle="@Breadcrumb.Subtitle()">
+        <Icon><LyraIcon Name="@MaterialIconMap.Resolve("extension")" /></Icon>
         <Badges>
             <HelpLink PageKey="plugins" />
         </Badges>
         <ActionsContent>
-            <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@OpenRegisterDialog" Label="@L["Register"]" title="@L["Register"]"><Icon><OmniIcon Name="OmniIconName.Add" /></Icon><ChildContent><span>@L["Register"]</span></ChildContent></OmniButton>
+            <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@OpenRegisterDialog" Label="@L["Register"]" title="@L["Register"]"><Icon><LyraIcon Name="LyraIconName.Add" /></Icon><ChildContent><span>@L["Register"]</span></ChildContent></LyraButton>
         </ActionsContent>
-    </OmniPageHeader>
+    </LyraPageHeader>
 
     @* R-12: every plugin belongs to an organization; the site Admin narrows the list to one of them. *@
     <AdministrationOrganizationSwitcher Changed="@OnOrganizationChangedAsync" />
 
-    <OmniTextBox aria-label="@L["Search"]" Placeholder="@L["Search"]" @bind-Value="_search" @bind-Value:after="OnSearchChangedAsync"
-        Class="pipeline-list-search omni-u-mb-sm" />
+    <LyraTextBox aria-label="@L["Search"]" Placeholder="@L["Search"]" @bind-Value="_search" @bind-Value:after="OnSearchChangedAsync"
+        Class="pipeline-list-search lyra-u-mb-sm" />
 
     <AetheusDataGrid FullHeight="true" @ref="_grid" Data="@_plugins" TItem="PluginRegistrationDto"
         Count="@_totalCount" IsLoading="@_loading" LoadData="@OnLoadDataAsync" ExportRead="@ReadExportAsync"
         PageSize="25" EmptyText="@L["NoRecords"]" class="aetheus-grid-fullheight"
         Virtualize="@AetheusGrid.RemoteVirtualization"
-        VirtualData="@(() => new OmniDataGridResult<PluginRegistrationDto>(_plugins, _totalCount))">
+        VirtualData="@(() => new LyraDataGridResult<PluginRegistrationDto>(_plugins, _totalCount))">
         <Columns>
-            <OmniDataGridColumn Frozen="true" TItem="PluginRegistrationDto" Property="Name" Title="@L["PluginName"]" Filterable="true" />
-            <OmniDataGridColumn TItem="PluginRegistrationDto" Property="Version" Title="@L["Version"]" Width="100px" Filterable="true" />
-            <OmniDataGridColumn TItem="PluginRegistrationDto" Property="Type" Title="@L["PluginType"]" Width="120px" Filterable="true" FilterType="OmniDataGridColumnFilterType.MultiSelect" FormatFilterValue="@TypeText" >
+            <LyraDataGridColumn Frozen="true" TItem="PluginRegistrationDto" Property="Name" Title="@L["PluginName"]" Filterable="true" />
+            <LyraDataGridColumn TItem="PluginRegistrationDto" Property="Version" Title="@L["Version"]" Width="100px" Filterable="true" />
+            <LyraDataGridColumn TItem="PluginRegistrationDto" Property="Type" Title="@L["PluginType"]" Width="120px" Filterable="true" FilterType="LyraDataGridColumnFilterType.MultiSelect" FormatFilterValue="@TypeText" >
                 <Template Context="plugin">@TypeText(plugin.Type.ToString())</Template>
-            </OmniDataGridColumn>
-            <OmniDataGridColumn TItem="PluginRegistrationDto" Property="Author" Title="@L["Author"]" Filterable="true" FilterType="OmniDataGridColumnFilterType.MultiSelect" FilterValues="@_filterValues.Authors" FilterSearchable="true" />
-            <OmniDataGridColumn TItem="PluginRegistrationDto" Property="Status" Title="@L["Status"]" Width="130px" Filterable="true" FilterType="OmniDataGridColumnFilterType.MultiSelect" FormatFilterValue="@StatusText" >
+            </LyraDataGridColumn>
+            <LyraDataGridColumn TItem="PluginRegistrationDto" Property="Author" Title="@L["Author"]" Filterable="true" FilterType="LyraDataGridColumnFilterType.MultiSelect" FilterValues="@_filterValues.Authors" FilterSearchable="true" />
+            <LyraDataGridColumn TItem="PluginRegistrationDto" Property="Status" Title="@L["Status"]" Width="130px" Filterable="true" FilterType="LyraDataGridColumnFilterType.MultiSelect" FormatFilterValue="@StatusText" >
                 <Template Context="plugin">
-                    <OmniBadge Icon="@(BadgeIcon.ForState(GetStatusBadgeStyle(plugin.Status)))" Fill="OmniFill.Solid" Tone="@GetStatusBadgeStyle(plugin.Status)">@L.Localize(plugin.Status)</OmniBadge>
+                    <LyraBadge Icon="@(BadgeIcon.ForState(GetStatusBadgeStyle(plugin.Status)))" Fill="LyraFill.Solid" Tone="@GetStatusBadgeStyle(plugin.Status)">@L.Localize(plugin.Status)</LyraBadge>
                 </Template>
-            </OmniDataGridColumn>
-            <OmniDataGridColumn TItem="PluginRegistrationDto" Property="CreatedAt" Title="@L["Created"]" FormatString="{0:g}" Width="160px" Filterable="true" />
-            <OmniDataGridColumn TItem="PluginRegistrationDto" Title="@L["Actions"]" Width="160px" Sortable="false" Filterable="false" >
+            </LyraDataGridColumn>
+            <LyraDataGridColumn TItem="PluginRegistrationDto" Property="CreatedAt" Title="@L["Created"]" FormatString="{0:g}" Width="160px" Filterable="true" />
+            <LyraDataGridColumn TItem="PluginRegistrationDto" Title="@L["Actions"]" Width="160px" Sortable="false" Filterable="false" >
                 <Template Context="plugin">
-                    <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.XSmall">
-                        <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@(() => TogglePlugin(plugin))" Label="@L["Edit"]" title="@L["Edit"]"><Icon><OmniIcon Name="OmniIconName.Edit" /></Icon></OmniButton>
-                        <OmniButton Variant="OmniButtonVariant.Danger" OnClick="@(() => UnregisterPlugin(plugin))" Label="@L["Unregister"]" title="@L["Unregister"]"><Icon><OmniIcon Name="OmniIconName.Delete" /></Icon></OmniButton>
-                    </OmniStack>
+                    <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.XSmall">
+                        <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@(() => TogglePlugin(plugin))" Label="@L["Edit"]" title="@L["Edit"]"><Icon><LyraIcon Name="LyraIconName.Edit" /></Icon></LyraButton>
+                        <LyraButton Variant="LyraButtonVariant.Danger" OnClick="@(() => UnregisterPlugin(plugin))" Label="@L["Unregister"]" title="@L["Unregister"]"><Icon><LyraIcon Name="LyraIconName.Delete" /></Icon></LyraButton>
+                    </LyraStack>
                 </Template>
-            </OmniDataGridColumn>
+            </LyraDataGridColumn>
         </Columns>
     </AetheusDataGrid>
 }

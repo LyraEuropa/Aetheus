@@ -15,6 +15,7 @@ public sealed class SystemLogExclusionRulesController(
     ISystemLogExclusionService service, IResourceAuthorizationService authz) : ControllerBase
 {
     [HttpGet]
+    [NotOrganizationScoped("The rules of one organization named in the request, answered by the rights held there.")]
     public async Task<ActionResult<List<SystemLogExclusionRuleDto>>> List(
         [FromQuery, Range(1, int.MaxValue)] int organizationId, CancellationToken ct)
     {

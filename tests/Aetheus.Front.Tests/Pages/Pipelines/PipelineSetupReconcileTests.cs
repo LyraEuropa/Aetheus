@@ -86,7 +86,7 @@ public sealed class PipelineSetupReconcileTests : BunitContext
         var preview = Assert.Single(ReconcileRequests());
         Assert.True(preview.DryRun);
 
-        await cut.Find(".omni-wizard__actions button.omni-wizard__finish").ClickAsync(new MouseEventArgs());
+        await cut.Find(".lyra-wizard__actions button.lyra-wizard__finish").ClickAsync(new MouseEventArgs());
         cut.WaitForAssertion(() => Assert.Equal(2, ReconcileRequests().Length));
 
         var applied = ReconcileRequests()[1];
@@ -108,7 +108,7 @@ public sealed class PipelineSetupReconcileTests : BunitContext
         Arrange(Updated("atlas-candidate"), "atlas-ci", "atlas-quality");
         var cut = await OpenSummaryAsync();
 
-        await cut.Find(".omni-wizard__actions button.omni-wizard__finish").ClickAsync(new MouseEventArgs());
+        await cut.Find(".lyra-wizard__actions button.lyra-wizard__finish").ClickAsync(new MouseEventArgs());
         cut.WaitForAssertion(() => Assert.Contains(_handler.RequestDetails, request =>
             request.Method == HttpMethod.Post.Method && request.Url.EndsWith("api/pipelines", StringComparison.OrdinalIgnoreCase)));
 
@@ -221,8 +221,8 @@ public sealed class PipelineSetupReconcileTests : BunitContext
         Assert.True(Assert.Single(ReconcileRequests()).DryRun);
 
         // Every selected pipeline exists: the only work left is the update, which the finish button still applies.
-        Assert.False(cut.Find(".omni-wizard__actions button.omni-wizard__finish").HasAttribute("disabled"));
-        await cut.Find(".omni-wizard__actions button.omni-wizard__finish").ClickAsync(new MouseEventArgs());
+        Assert.False(cut.Find(".lyra-wizard__actions button.lyra-wizard__finish").HasAttribute("disabled"));
+        await cut.Find(".lyra-wizard__actions button.lyra-wizard__finish").ClickAsync(new MouseEventArgs());
         cut.WaitForAssertion(() => Assert.Equal(2, ReconcileRequests().Length));
         var applied = ReconcileRequests()[1];
         Assert.False(applied.DryRun);
@@ -292,5 +292,57 @@ public sealed class PipelineSetupReconcileTests : BunitContext
         public LocalizedString this[string name] => new(name, name + (TwoArguments.Contains(name) ? "[{0}|{1}]" : "[{0}]"));
         public LocalizedString this[string name, params object[] arguments] => new(name, string.Format(this[name].Value, arguments));
         public IEnumerable<LocalizedString> GetAllStrings(bool includeParentCultures) => [];
+    }
+
+    // ---- A29-8: a project never put online names its umbrella <prefix>-validation ------------------------------------------------
+
+    private static readonly PipelineSetupReconcileChoices ValidationChoices = new(
+        "kit", "package-web-analytics-dotnet", false, false, false, Qa: true, false, false, RunDeployAfterCandidate: true);
+
+    private static readonly IReadOnlyList<PipelineRole> UmbrellaRoles =
+        [new("qa", "application-qa"), new("candidate", "application-candidate"), new("deploy-prod", "application-deploy-prod")];
+
+    [Fact]
+    public void AKeptValidation_IsBroughtInLineAsTheUmbrella_AndNeverChainsADeployment()
+    {
+        var targets = PipelineSetupReconcile.Targets(
+            ValidationChoices, UmbrellaRoles, new HashSet<string> { "kit-validation" }, ["qa", "deploy-prod"]);
+
+        var kept = Assert.Single(targets);
+        Assert.Equal("kit-validation", kept.PipelineName);
+        Assert.Null(kept.DeployAfterSuccess);
+        Assert.Contains(kept.Variables, variable => variable is { Name: "APPLICATION_CANDIDATE_PIPELINE", Value: "kit-validation" });
+    }
+
+    [Fact]
+    public void WithBothKept_TheCandidateIsTheUmbrellaBroughtInLine()
+    {
+        var targets = PipelineSetupReconcile.Targets(
+            ValidationChoices, UmbrellaRoles, new HashSet<string> { "kit-validation", "kit-candidate" }, ["qa", "deploy-prod"]);
+
+        var kept = Assert.Single(targets);
+        Assert.Equal("kit-candidate", kept.PipelineName);
+        Assert.Equal("kit-deploy-prod", kept.DeployAfterSuccess);
+    }
+
+    [Fact]
+    public void TheDeploymentChain_IsNotOfferedOverAKeptValidation()
+    {
+        Assert.False(PipelineSetupDeployChain.IsOffered(
+            ["deploy-prod"], new HashSet<string> { "kit-validation" }, "kit", ["candidate", "deploy-prod"]));
+        Assert.True(PipelineSetupDeployChain.IsOffered(
+            ["deploy-prod"], new HashSet<string> { "kit-validation", "kit-candidate" }, "kit", ["candidate", "deploy-prod"]));
+    }
+
+    [Fact]
+    public async Task ASecondPass_OverAKeptValidation_CreatesNoCandidateBesideIt()
+    {
+        Arrange(Updated("atlas-validation"), "atlas-ci", "atlas-quality", "atlas-security", "atlas-validation");
+
+        var cut = await OpenSummaryAsync();
+
+        cut.WaitForAssertion(() => Assert.NotEmpty(ReconcileRequests()));
+        Assert.Contains(ReconcileRequests()[^1].Targets, target => target.PipelineName == "atlas-validation");
+        Assert.DoesNotContain("atlas-candidate", cut.Markup, StringComparison.Ordinal);
     }
 }

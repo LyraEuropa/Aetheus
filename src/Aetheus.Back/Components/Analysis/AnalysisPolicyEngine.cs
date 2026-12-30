@@ -30,13 +30,12 @@ public sealed class AnalysisPolicyEngine(IAnalysisRepository repository)
         var earlierFingerprints = report is { Id: > 0, PipelineRunId: { } runId }
             ? await repository.GetFingerprintsOfEarlierReportsAsync(runId, report.Id, ct).ConfigureAwait(false)
             : null;
-        var grade = AnalysisGradeEngine.Evaluate(report, context, now, earlierFingerprints);
+        var (policies, qualityPolicies) = await ResolvePoliciesAsync(repository, context, report.Category, now, ct).ConfigureAwait(false);
+        var grade = AnalysisGradeEngine.Evaluate(report, context, now, earlierFingerprints, qualityPolicies);
         if (report.Status is AnalysisReportStatus.Error or AnalysisReportStatus.TimedOut
             or AnalysisReportStatus.Unavailable)
             return ErrorEvaluation(report, context, grade, now);
 
-        var policies = await ResolveEffectivePoliciesAsync(
-            repository, context, report.Category, now, ct).ConfigureAwait(false);
         var exceptions = await repository.GetActiveExceptionsAsync(
             context.ProjectId,
             now,
@@ -95,17 +94,33 @@ public sealed class AnalysisPolicyEngine(IAnalysisRepository repository)
         AnalysisRunContext context,
         AnalysisCategory category,
         DateTime now,
+        CancellationToken ct) =>
+        (await ResolvePoliciesAsync(repository, context, category, now, ct).ConfigureAwait(false)).ForReport;
+
+    /// <summary>The policies for the report, and those of the quality measures whatever the report is: the settings a run
+    /// keeps say the same thing on every report of it.</summary>
+    private static async Task<(List<ResolvedAnalysisPolicy> ForReport, List<ResolvedAnalysisPolicy> ForQuality)> ResolvePoliciesAsync(
+        IAnalysisRepository repository,
+        AnalysisRunContext context,
+        AnalysisCategory category,
+        DateTime now,
         CancellationToken ct)
     {
         var candidates = await repository.GetApplicablePoliciesAsync(
             context.OrganizationId,
             context.ProjectId,
             ct).ConfigureAwait(false);
-        var policies = AnalysisPolicyResolver.Resolve(
+        var settings = context.Quality.Settings;
+        var inherited = AnalysisPolicyResolver.Resolve(
             context.OrganizationId,
             context.ProjectId,
-            candidates);
-        return PipelineAnalysisGatePolicyResolver.Apply(policies, context.PipelineYaml, category, now);
+            candidates,
+            settings);
+        var policies = Of(category);
+        return (policies, AnalysisGateScopes.ForCategory(category) == AnalysisGateScopes.Quality ? policies : Of(AnalysisCategory.CodeQuality));
+
+        List<ResolvedAnalysisPolicy> Of(AnalysisCategory reported) =>
+            PipelineAnalysisGatePolicyResolver.Apply(inherited, context.PipelineYaml, reported, now, settings);
     }
 
     /// <summary>Every effective metric rule that targets this metric, and whether the metric crosses it (a

@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: EUPL-1.2
 using Aetheus.Back.Components.SystemLogs;
+using LyraEuropa.Diagnostics;
+using LyraEuropa.Diagnostics.Logs;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using NSubstitute;
-using OmniEurope.Diagnostics;
-using OmniEurope.Diagnostics.Logs;
 
 namespace Aetheus.Back.Tests.SystemLogs;
 
-/// <summary>The module hands the OmniEurope.Diagnostics journal the folder the Aetheus file logger writes to, the
+/// <summary>The module hands the LyraEuropa.Diagnostics journal the folder the Aetheus file logger writes to, the
 /// same configuration key for both, and keeps the settings the host's own configuration gives.</summary>
 public sealed class SystemLogsModuleTests : IDisposable
 {
@@ -56,16 +56,42 @@ public sealed class SystemLogsModuleTests : IDisposable
     }
 
     [Fact]
-    public void TheOmniLogsSection_StillOverridesTheFolderAndTheReadCap()
+    public void TheLyraLogsSection_StillOverridesTheFolderAndTheReadCap()
     {
         using var provider = Build(
             ("Logging:FileLog:Directory", _directory),
-            ("OmniLogs:Directory", Path.Combine(_directory, "elsewhere")),
-            ("OmniLogs:MaxBytesRead", "1048576"));
+            ("LyraLogs:Directory", Path.Combine(_directory, "elsewhere")),
+            ("LyraLogs:MaxBytesRead", "1048576"));
 
         var options = provider.GetRequiredService<IOptions<LogsOptions>>().Value;
 
         Assert.Equal(Path.Combine(_directory, "elsewhere"), options.Directory);
         Assert.Equal(1_048_576, options.MaxBytesRead);
+    }
+
+    [Fact]
+    public void TheFormerSectionName_IsStillRead()
+    {
+        using var provider = Build(
+            ("Logging:FileLog:Directory", _directory),
+            ("OmniLogs:Directory", Path.Combine(_directory, "former")),
+            ("OmniLogs:MaxBytesRead", "2097152"),
+            ("OmniPerformance:SlowestCount", "7"));
+
+        var options = provider.GetRequiredService<IOptions<LogsOptions>>().Value;
+
+        Assert.Equal(Path.Combine(_directory, "former"), options.Directory);
+        Assert.Equal(2_097_152, options.MaxBytesRead);
+        Assert.Equal(7, provider.GetRequiredService<IOptions<PerformanceOptions>>().Value.SlowestCount);
+    }
+
+    [Fact]
+    public void TheNewSectionName_WinsOverTheFormerOne()
+    {
+        using var provider = Build(
+            ("OmniLogs:MaxBytesRead", "2097152"),
+            ("LyraLogs:MaxBytesRead", "1048576"));
+
+        Assert.Equal(1_048_576, provider.GetRequiredService<IOptions<LogsOptions>>().Value.MaxBytesRead);
     }
 }

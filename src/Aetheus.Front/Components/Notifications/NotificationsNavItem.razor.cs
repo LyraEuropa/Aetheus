@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: EUPL-1.2
-using OmniEurope.Blazor.Components;
+using LyraEuropa.Blazor.Components;
 
 namespace Aetheus.Front.Components.Notifications;
 
@@ -10,8 +10,8 @@ public partial class NotificationsNavItem : IDisposable
 
     private static readonly RenderFragment BellIcon = builder =>
     {
-        builder.OpenComponent<OmniIcon>(0);
-        builder.AddComponentParameter(1, nameof(OmniIcon.Name), OmniIconName.Bell);
+        builder.OpenComponent<LyraIcon>(0);
+        builder.AddComponentParameter(1, nameof(LyraIcon.Name), LyraIconName.Bell);
         builder.CloseComponent();
     };
 

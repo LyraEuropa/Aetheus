@@ -96,19 +96,19 @@
     <ProjectReference Include="..\Aetheus.Shared\Aetheus.Shared.csproj" />
   </ItemGroup>
 
-  <!-- The published OmniEurope.Blazor package (version pinned in Directory.Packages.props); it ships the
-       OE0001 analyzer itself. On a machine with the OE sources (UseLocalOmniEurope, Directory.Build.props)
+  <!-- The published LyraEuropa.Blazor package (version pinned in Directory.Packages.props); it ships the
+       OE0001 analyzer itself. On a machine with the LE sources (UseLocalLyraEuropa, Directory.Build.props)
        the front references those sources and their analyzer project instead, recette R1-57. -->
-  <ItemGroup Condition="'$(UseLocalOmniEurope)' != 'true'">
-    <PackageReference Include="OmniEurope.Blazor" />
+  <ItemGroup Condition="'$(UseLocalLyraEuropa)' != 'true'">
+    <PackageReference Include="LyraEuropa.Blazor" />
   </ItemGroup>
-  <ItemGroup Condition="'$(UseLocalOmniEurope)' == 'true'">
-    <ProjectReference Include="$(OmniEuropeBlazorLocalProject)" />
-    <ProjectReference Include="$(OmniEuropeBlazorLocalAnalyzers)" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  <ItemGroup Condition="'$(UseLocalLyraEuropa)' == 'true'">
+    <ProjectReference Include="$(LyraEuropaBlazorLocalProject)" />
+    <ProjectReference Include="$(LyraEuropaBlazorLocalAnalyzers)" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
   </ItemGroup>
-  <Target Name="ReportOmniEuropeSource" BeforeTargets="Build">
-    <Message Importance="high" Condition="'$(UseLocalOmniEurope)' == 'true'" Text="Aetheus.Front: OmniEurope.Blazor from local sources $(OmniEuropeBlazorLocalProject)" />
-    <Message Importance="high" Condition="'$(UseLocalOmniEurope)' != 'true'" Text="Aetheus.Front: OmniEurope.Blazor from the NuGet package" />
+  <Target Name="ReportLyraEuropaSource" BeforeTargets="Build">
+    <Message Importance="high" Condition="'$(UseLocalLyraEuropa)' == 'true'" Text="Aetheus.Front: LyraEuropa.Blazor from local sources $(LyraEuropaBlazorLocalProject)" />
+    <Message Importance="high" Condition="'$(UseLocalLyraEuropa)' != 'true'" Text="Aetheus.Front: LyraEuropa.Blazor from the NuGet package" />
   </Target>
 
   <!-- Firefox does not support the "integrity" key inside importmaps (Chrome 127+/Safari 18.2+ only).

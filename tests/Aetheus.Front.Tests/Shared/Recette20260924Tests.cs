@@ -21,12 +21,12 @@ public sealed class Recette20260924Tests
         Assert.Equal(expected, ShortId.Shorten(value));
 
     [Theory]
-    [InlineData("light", OmniAppearance.Light)]
-    [InlineData("system", OmniAppearance.System)]
-    [InlineData("dark", OmniAppearance.Dark)]
-    [InlineData(null, OmniAppearance.Dark)]
-    [InlineData("bogus", OmniAppearance.Dark)]
-    public void ThemePreference_UnknownReadsAsDark(string? stored, OmniAppearance expected) =>
+    [InlineData("light", LyraAppearance.Light)]
+    [InlineData("system", LyraAppearance.System)]
+    [InlineData("dark", LyraAppearance.Dark)]
+    [InlineData(null, LyraAppearance.Dark)]
+    [InlineData("bogus", LyraAppearance.Dark)]
+    public void ThemePreference_UnknownReadsAsDark(string? stored, LyraAppearance expected) =>
         Assert.Equal(expected, Aetheus.Front.Components.Settings.SiteAppearance.ParseAppearance(stored));
 
     [Fact]

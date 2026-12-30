@@ -33,7 +33,7 @@ internal sealed class TeamspeakOperationRunner(
             }
 
             onSuccess?.Invoke();
-            toast.Notify(OmniSeverity.Success, "TaskCreated", label);
+            toast.Notify(LyraSeverity.Success, "TaskCreated", label);
             return true;
         }
         catch (HttpRequestException)

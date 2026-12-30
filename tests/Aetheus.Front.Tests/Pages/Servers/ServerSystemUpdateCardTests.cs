@@ -31,7 +31,7 @@ public sealed class ServerSystemUpdateCardTests : BunitContext
         var handler = BunitTestHelper.RegisterServices(this, authenticated,
             extraPermissionKeys: holdsUpgrade ? [PermissionKeys.ServerSystemUpgrade] : null);
         BunitTestHelper.UseImmediateDialogs(this);
-        var dialog = (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+        var dialog = (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
         dialog.ConfirmResult = confirm;
         handler.SetJsonResponse(HttpMethod.Post, Endpoint, new ServerSystemUpdateOrderedDto { TaskId = 42 });
         return (Render<ServerSystemUpdateCard>(p => p.Add(x => x.Server, server)), handler, dialog);
@@ -75,6 +75,33 @@ public sealed class ServerSystemUpdateCardTests : BunitContext
         cut.Find(".server-system-update-button").Click();
         Assert.Equal(0, dialog.OpenCount);
         Assert.Equal(0, Posts(handler));
+        Assert.Equal("/servers/add-agent", cut.Find(".server-system-update-wizard-link").GetAttribute("href"));
+    }
+
+    [Fact]
+    public void WithTheAgentsGrant_NoLinkToTheAddAgentWizardIsShown()
+    {
+        var (cut, _, _) = RenderCard(Server());
+
+        Assert.Empty(cut.FindAll(".server-system-update-wizard-link"));
+    }
+
+    [Fact]
+    public void WithoutTheAgentsGrant_AnUpgraderWithoutServerWrite_SeesTheReason_ButNoLinkToTheAddAgentWizard()
+    {
+        var (cut, _, _) = RenderCard(Server(granted: false));
+        var permissions = Services.GetRequiredService<PermissionService>();
+
+        permissions.SetPermissions(
+            [new EffectivePermissionDto { ResourceType = ResourceType.Server, ResourceId = 1, Permission = Permission.Read }],
+            isAdmin: false,
+            [new EffectivePermissionKeyDto(PermissionKeys.ServerSystemUpgrade, 1, null)]);
+        Assert.True(permissions.Can(PermissionKeys.ServerSystemUpgrade, 1)); // Only Server Write is missing.
+        Assert.False(permissions.CanWrite(ResourceType.Server));
+        cut.Render();
+
+        Assert.Contains("ServerSystemUpdateNotGranted", cut.Find(".server-system-update-disabled").TextContent, StringComparison.Ordinal);
+        Assert.Empty(cut.FindAll(".server-system-update-wizard-link"));
     }
 
     [Fact]

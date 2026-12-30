@@ -13,7 +13,7 @@ namespace Aetheus.Front.Tests.Pages.Servers;
 /// so its read is quiet: the grid shows no bar.</summary>
 public sealed class ModuleLinksTabRowChangesTests : BunitContext
 {
-    private const string Bar = "thead > tr.omni-data-grid__progress .omni-loading-bar";
+    private const string Bar = "thead > tr.lyra-data-grid__progress .lyra-loading-bar";
     private const string PageUrl = "api/servers/1/module-links/resource-page";
     private const string LinksUrl = "api/servers/1/module-links";
     private readonly BunitTestHelper.TestHandler _handler;
@@ -23,7 +23,7 @@ public sealed class ModuleLinksTabRowChangesTests : BunitContext
     {
         _handler = BunitTestHelper.RegisterServices(this);
         BunitTestHelper.UseImmediateDialogs(this);
-        _dialogs = (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+        _dialogs = (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
         _handler.SetJsonResponse(HttpMethod.Post, PageUrl, Page(Link(1, ModuleLinkType.Apache, "default-site"), Link(2, ModuleLinkType.Certbot, "example.org")));
     }
 
@@ -92,7 +92,7 @@ public sealed class ModuleLinksTabRowChangesTests : BunitContext
 
         Assert.DoesNotContain("blog-site", cut.Markup, StringComparison.Ordinal);
         Assert.Contains("example.org", cut.Markup, StringComparison.Ordinal);
-        Assert.Contains(Services.Toasts(), toast => toast.Severity == OmniSeverity.Danger && toast.Summary == "ActionFailed");
+        Assert.Contains(Services.Toasts(), toast => toast.Severity == LyraSeverity.Danger && toast.Summary == "ActionFailed");
     }
 
     [Fact]
@@ -105,7 +105,7 @@ public sealed class ModuleLinksTabRowChangesTests : BunitContext
         await cut.FindAll("button[title='Unlink']")[1].ClickAsync(new());
         await cut.InvokeAsync(() => grid.BackgroundRefresh);
         Assert.Contains("example.org", cut.Markup, StringComparison.Ordinal);
-        Assert.Contains(Services.Toasts(), toast => toast.Severity == OmniSeverity.Danger && toast.Summary == "ActionFailed");
+        Assert.Contains(Services.Toasts(), toast => toast.Severity == LyraSeverity.Danger && toast.Summary == "ActionFailed");
 
         _handler.SetResponse(HttpMethod.Delete, "api/servers/1/module-links/2", HttpStatusCode.NoContent);
         var gate = HoldTheNextListRead();

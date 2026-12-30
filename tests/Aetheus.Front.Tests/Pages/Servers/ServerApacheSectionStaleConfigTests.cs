@@ -2,8 +2,8 @@
 using System.Net;
 using Aetheus.Front.Components.Servers.ServerDetailSections;
 using Bunit;
+using LyraEuropa.Blazor.Components;
 using Microsoft.Extensions.DependencyInjection;
-using OmniEurope.Blazor.Components;
 
 namespace Aetheus.Front.Tests.Pages.Servers;
 
@@ -20,18 +20,18 @@ public sealed class ServerApacheSectionStaleConfigTests : BunitContext
     public ServerApacheSectionStaleConfigTests()
     {
         _handler = BunitTestHelper.RegisterServices(this);
-        Services.AddScoped<OmniDialogService>(services => new HeldDialogService(
-            services.GetRequiredService<AppDialogs>(), services.GetRequiredService<OmniOverlayService>()));
-        _dialog = (HeldDialogService)Services.GetRequiredService<OmniDialogService>();
+        Services.AddScoped<LyraDialogService>(services => new HeldDialogService(
+            services.GetRequiredService<AppDialogs>(), services.GetRequiredService<LyraOverlayService>()));
+        _dialog = (HeldDialogService)Services.GetRequiredService<LyraDialogService>();
     }
 
     /// <summary>A dialog that stays open until the test closes it, as the real one does while the reader edits.</summary>
-    private sealed class HeldDialogService(AppDialogs dialogs, OmniOverlayService overlay) : OmniDialogService(dialogs, overlay)
+    private sealed class HeldDialogService(AppDialogs dialogs, LyraOverlayService overlay) : LyraDialogService(dialogs, overlay)
     {
         private TaskCompletionSource<object?> _open = new();
         public List<ApacheConfigEditorModel> Models { get; } = [];
 
-        public override Task<object?> OpenAsync<T>(string title, Dictionary<string, object?>? parameters = null, OmniDialogOptions? options = null)
+        public override Task<object?> OpenAsync<T>(string title, Dictionary<string, object?>? parameters = null, LyraDialogOptions? options = null)
         {
             Models.Add((ApacheConfigEditorModel)parameters!["Model"]!);
             _open = new(TaskCreationOptions.RunContinuationsAsynchronously);

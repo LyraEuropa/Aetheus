@@ -3,14 +3,14 @@ using System.Text.RegularExpressions;
 
 namespace Aetheus.Front.Tests.Architecture;
 
-/// <summary>Busy buttons preserve size and content through OE busy state and the shared veil,
+/// <summary>Busy buttons preserve size and content through LE busy state and the shared veil,
 /// without label swaps or spinner branches.</summary>
 public sealed partial class BusyButtonAuditTests
 {
     [GeneratedRegex(@"(?<![\w-])(IsBusy|BusyText)=""")]
     private static partial Regex LegacyBusyParameter();
 
-    [GeneratedRegex(@"<OmniButton\b[^>]*?(?<!/)>(?<body>.*?)</OmniButton>", RegexOptions.Singleline)]
+    [GeneratedRegex(@"<LyraButton\b[^>]*?(?<!/)>(?<body>.*?)</LyraButton>", RegexOptions.Singleline)]
     private static partial Regex ButtonWithBody();
 
     [GeneratedRegex(@"@if\s*\([^)]*\b(?:busy|Busy|saving|Saving|loading|Loading|running|Running)\b[^)]*\)")]
@@ -30,10 +30,10 @@ public sealed partial class BusyButtonAuditTests
         {
             var text = File.ReadAllText(file);
             var name = Path.GetRelativePath(front, file);
-            if (LegacyBusyParameter().IsMatch(text)) findings.Add($"{name}: IsBusy= / BusyText= (use OmniButton Busy)");
+            if (LegacyBusyParameter().IsMatch(text)) findings.Add($"{name}: IsBusy= / BusyText= (use LyraButton Busy)");
             foreach (Match button in ButtonWithBody().Matches(text))
                 if (BusyBranch().IsMatch(button.Groups["body"].Value))
-                    findings.Add($"{name}: a busy branch inside an OmniButton changes its content");
+                    findings.Add($"{name}: a busy branch inside an LyraButton changes its content");
         }
 
         Assert.Empty(findings);
@@ -47,6 +47,6 @@ public sealed partial class BusyButtonAuditTests
         var veil = Regex.Match(css, @"\.btn-busy::after\s*\{(?<body>[^}]*)\}");
         Assert.True(veil.Success, "app.css has no .btn-busy::after rule");
         Assert.Contains("var(--surface)", veil.Groups["body"].Value, StringComparison.Ordinal);
-        Assert.Matches(@"--surface:\s*var\(--omni-color-surface\)", css);
+        Assert.Matches(@"--surface:\s*var\(--lyra-color-surface\)", css);
     }
 }

@@ -10,18 +10,18 @@
    screen. Header content stays empty to avoid a useless mobile toggle. *@
 @{
     RenderFragment vaultMenu = @<text>
-        <OmniMenuItem OnClick="@EditProperties"><Icon><OmniIcon Name="OmniIconName.Edit" /></Icon><ChildContent>@L["Edit"]</ChildContent></OmniMenuItem>
-        <OmniMenuItem OnClick="@OnDelete"><Icon><OmniIcon Name="OmniIconName.Delete" /></Icon><ChildContent>@L["Delete"]</ChildContent></OmniMenuItem>
-        <OmniMenuItem OnClick="@ExportKeys"><Icon><OmniIcon Name="OmniIconName.Download" /></Icon><ChildContent>@L["ExportKeys"]</ChildContent></OmniMenuItem>
-        <OmniMenuItem OnClick="@ImportSecrets"><Icon><OmniIcon Name="OmniIconName.Upload" /></Icon><ChildContent>@L["Import"]</ChildContent></OmniMenuItem>
-        <OmniMenuItem OnClick="@GenerateAgentSigningKey" Disabled="@(!CanGenerateAgentSigningKey)"><Icon><OmniIcon Name="OmniIconName.Sparkle" /></Icon><ChildContent>@L["AgentSigningKeyMenu"]</ChildContent></OmniMenuItem>
+        <LyraMenuItem OnClick="@EditProperties"><Icon><LyraIcon Name="LyraIconName.Edit" /></Icon><ChildContent>@L["Edit"]</ChildContent></LyraMenuItem>
+        <LyraMenuItem OnClick="@OnDelete"><Icon><LyraIcon Name="LyraIconName.Delete" /></Icon><ChildContent>@L["Delete"]</ChildContent></LyraMenuItem>
+        <LyraMenuItem OnClick="@ExportKeys"><Icon><LyraIcon Name="LyraIconName.Download" /></Icon><ChildContent>@L["ExportKeys"]</ChildContent></LyraMenuItem>
+        <LyraMenuItem OnClick="@ImportSecrets"><Icon><LyraIcon Name="LyraIconName.Upload" /></Icon><ChildContent>@L["Import"]</ChildContent></LyraMenuItem>
+        <LyraMenuItem OnClick="@GenerateAgentSigningKey" Disabled="@(!CanGenerateAgentSigningKey)"><Icon><LyraIcon Name="LyraIconName.Sparkle" /></Icon><ChildContent>@L["AgentSigningKeyMenu"]</ChildContent></LyraMenuItem>
     </text>;
 }
-<OmniPageHeader Title="@(_isNew ? L["NewVault"] : _detail?.Name ?? "")" ShowBack="true" BackHref="@LocalReturnUrl.Validated(ReturnUrl)" Subtitle="@Breadcrumb.Subtitle()" MenuContent="@(_isNew || _detail is null ? null : vaultMenu)">
-    <Icon><OmniIcon Name="@MaterialIconMap.Resolve("lock")" /></Icon>
-</OmniPageHeader>
+<LyraPageHeader Title="@(_isNew ? L["NewVault"] : _detail?.Name ?? "")" ShowBack="true" BackHref="@LocalReturnUrl.Validated(ReturnUrl)" Subtitle="@Breadcrumb.Subtitle()" MenuContent="@(_isNew || _detail is null ? null : vaultMenu)">
+    <Icon><LyraIcon Name="@MaterialIconMap.Resolve("lock")" /></Icon>
+</LyraPageHeader>
 
-<OmniStack>
+<LyraStack>
 @if (!_isNew && _detail is null)
 {
     <VeilHold Busy="true" />
@@ -30,42 +30,43 @@ else
 {
     @if (_isNew || _editingProperties)
     {
-    <OmniTemplateForm TModel="VaultModel" Model="@_model" OnValidSubmit="@OnSubmit">
-        <OmniDataAnnotationsValidator Localizer="@L" />
-        <OmniRow Gap="OmniSpacing.Large">
-            <OmniColumn Span="12" MediumSpan="6">
-                <OmniStack Orientation="OmniOrientation.Vertical" Gap="OmniSpacing.Small">
-                    <OmniFormField For="vault-name">
+    <LyraTemplateForm TModel="VaultModel" Model="@_model" OnValidSubmit="@OnSubmit">
+        <UnsavedFormSignal />
+        <LyraDataAnnotationsValidator Localizer="@L" />
+        <LyraRow Gap="LyraSpacing.Large">
+            <LyraColumn Span="12" MediumSpan="6">
+                <LyraStack Orientation="LyraOrientation.Vertical" Gap="LyraSpacing.Small">
+                    <LyraFormField For="vault-name">
                         <LabelContent>@L["Name"]</LabelContent>
                         <ChildContent>
-                            <OmniTextBox Id="vault-name" @bind-Value="_model.Name" Autocomplete="organization" />
+                            <LyraTextBox Id="vault-name" @bind-Value="_model.Name" Autocomplete="organization" />
                             <ValidationMessage For="@(() => _model.Name)" />
                         </ChildContent>
-                    </OmniFormField>
-                    <OmniFormField For="vault-description">
+                    </LyraFormField>
+                    <LyraFormField For="vault-description">
                         <LabelContent>@L["Description"]</LabelContent>
                         <ChildContent>
-                            <OmniTextArea Id="vault-description" @bind-Value="_model.Description" Rows="3" />
+                            <LyraTextArea Id="vault-description" @bind-Value="_model.Description" Rows="3" />
                         </ChildContent>
-                    </OmniFormField>
-                </OmniStack>
-            </OmniColumn>
-            <OmniColumn Span="12" MediumSpan="6">
-                <OwnerTypeSelector Projects="@_projects"
+                    </LyraFormField>
+                </LyraStack>
+            </LyraColumn>
+            <LyraColumn Span="12" MediumSpan="6">
+                <OwnerTypeSelector @ref="_owner" Projects="@_projects" SavedOwnerless="@SavedOwnerless"
                     @bind-ProjectId="_model.ProjectId"
                     @bind-EnvironmentId="_model.EnvironmentId"
                     @bind-ProjectServerId="_model.ProjectServerId" />
-            </OmniColumn>
-        </OmniRow>
+            </LyraColumn>
+        </LyraRow>
 
-        <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Small" Class="omni-u-mt-lg">
-            <OmniButton Variant="OmniButtonVariant.Primary" ButtonType="OmniButtonType.Submit" Class="@(_saving ? "btn-busy" : null)" Busy="@(_saving)"><Icon><OmniIcon Name="@MaterialIconMap.Resolve((_isNew ? "add" : "save"))" /></Icon><ChildContent><span>@(_isNew ? L["Create"] : L["Save"])</span></ChildContent></OmniButton>
+        <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.Small" Class="lyra-u-mt-lg">
+            <LyraButton Variant="LyraButtonVariant.Primary" ButtonType="LyraButtonType.Submit" Class="@(_saving ? "btn-busy" : null)" Busy="@(_saving)"><Icon><LyraIcon Name="@MaterialIconMap.Resolve((_isNew ? "add" : "save"))" /></Icon><ChildContent><span>@(_isNew ? L["Create"] : L["Save"])</span></ChildContent></LyraButton>
             @if (!_isNew)
             {
-                <OmniButton Variant="OmniButtonVariant.Secondary" OnClick="@CancelPropertiesEdit"><Icon><OmniIcon Name="OmniIconName.Close" /></Icon><ChildContent><span>@L["GoBack"]</span></ChildContent></OmniButton>
+                <LyraButton Variant="LyraButtonVariant.Secondary" OnClick="@CancelPropertiesEdit"><Icon><LyraIcon Name="LyraIconName.Close" /></Icon><ChildContent><span>@L["GoBack"]</span></ChildContent></LyraButton>
             }
-        </OmniStack>
-    </OmniTemplateForm>
+        </LyraStack>
+    </LyraTemplateForm>
     }
 
     @if (!_isNew && _detail is not null)
@@ -75,96 +76,97 @@ else
             <span class="resource-usage-line__label">@L["UsedBy"]</span>
             <ResourceUsageSummary Users="@_usage" Loaded="@_usageLoaded" />
         </div>
-        <OmniHeading Level="OmniHeadingLevel.H5">@L["Secrets"]</OmniHeading>
+        <LyraHeading Level="LyraHeadingLevel.H5">@L["Secrets"]</LyraHeading>
 
-        <OmniTemplateForm TModel="NewSecretModel" Model="@_newSecret" OnValidSubmit="@((EditContext context) => AddSecret((NewSecretModel)context.Model))">
-        <OmniDataAnnotationsValidator Localizer="@L" />
+        <LyraTemplateForm TModel="NewSecretModel" Model="@_newSecret" OnValidSubmit="@((EditContext context) => AddSecret((NewSecretModel)context.Model))">
+            <UnsavedFormSignal />
+        <LyraDataAnnotationsValidator Localizer="@L" />
         @* Align secret input controls on one row with validation below them. Use a masked text
            field that password managers do not treat as a login credential. *@
         <div class="vault-add-row">
             <div class="vault-add-row__fields">
-                <OmniTextBox @bind-Value="_newSecret.Key" Placeholder="@L["Key"]"
+                <LyraTextBox @bind-Value="_newSecret.Key" Placeholder="@L["Key"]"
                              aria-label="@L["Key"]" />
-                <OmniPassword Id="vault-new-secret-value" @bind-Value="_newSecret.Value" Placeholder="@L["Value"]" IgnorePasswordManagers="true"
+                <LyraPassword Id="vault-new-secret-value" @bind-Value="_newSecret.Value" Placeholder="@L["Value"]" IgnorePasswordManagers="true"
                               RevealLabel="@L["ShowValue"]" HideLabel="@L["HideValue"]" aria-label="@L["Value"]" />
-                <OmniDatePicker @bind-Value="NewSecretExpiryDate" aria-label="@L["ExpiresAt"]" Placeholder="@L["ExpiresAt"]" />
+                <LyraDatePicker @bind-Value="NewSecretExpiryDate" aria-label="@L["ExpiresAt"]" Placeholder="@L["ExpiresAt"]" />
             </div>
             <div class="vault-add-row__actions">
                 @* Generate uses the approved blue STD-BTN exception beside Add. Its main click uses
                    the key recipe and its menu offers alternative generators. *@
-                <OmniSplitButton Text="@L["Generate"]" Variant="OmniButtonVariant.Primary"
-                                 OnClick="@GenerateNewSecretValue" MenuLabel="@L["SecretGenerateOptions"]" title="@GenerateHint(_newSecret.Key)"><Icon><OmniIcon Name="OmniIconName.Sparkle" /></Icon><ChildContent>
+                <LyraSplitButton Text="@L["Generate"]" Variant="LyraButtonVariant.Primary"
+                                 OnClick="@GenerateNewSecretValue" MenuLabel="@L["SecretGenerateOptions"]" title="@GenerateHint(_newSecret.Key)"><Icon><LyraIcon Name="LyraIconName.Sparkle" /></Icon><ChildContent>
                     @foreach (var choice in SecretGenerationChoices.All)
                     {
-                        <OmniMenuItem OnClick="@(() => GenerateNewSecretValueWith(choice))">@L[choice.LabelKey]</OmniMenuItem>
+                        <LyraMenuItem OnClick="@(() => GenerateNewSecretValueWith(choice))">@L[choice.LabelKey]</LyraMenuItem>
                     }
-                    <OmniMenuItem OnClick="@GenerateNewSecretValueWithOptions">@L["SecretGenerateCustom"]</OmniMenuItem>
-                </ChildContent></OmniSplitButton>
-                <OmniButton Variant="OmniButtonVariant.Primary" ButtonType="OmniButtonType.Submit"><Icon><OmniIcon Name="OmniIconName.Add" /></Icon><ChildContent><span>@L["Add"]</span></ChildContent></OmniButton>
+                    <LyraMenuItem OnClick="@GenerateNewSecretValueWithOptions">@L["SecretGenerateCustom"]</LyraMenuItem>
+                </ChildContent></LyraSplitButton>
+                <LyraButton Variant="LyraButtonVariant.Primary" ButtonType="LyraButtonType.Submit"><Icon><LyraIcon Name="LyraIconName.Add" /></Icon><ChildContent><span>@L["Add"]</span></ChildContent></LyraButton>
             </div>
         </div>
-        <div class="vault-add-row__messages omni-u-mb-md">
+        <div class="vault-add-row__messages lyra-u-mb-md">
             <ValidationMessage For="@(() => _newSecret.Key)" />
             <ValidationMessage For="@(() => _newSecret.Value)" />
         </div>
-        </OmniTemplateForm>
+        </LyraTemplateForm>
 
-        <OmniDataGrid FillAvailableHeight="true" AllowColumnAutoFit="true" Items="@_detail.Secrets" ExportTitle="@ExportContext.Title(L["Secrets"])" ExportFields="@ExportContext.Fields()" TItem="VaultSecretDto" ScrollMode="OmniDataGridScrollMode.Virtual" VirtualizationOverscanCount="3">
+        <LyraDataGrid FillAvailableHeight="true" AllowColumnAutoFit="true" Items="@_detail.Secrets" ExportTitle="@ExportContext.Title(L["Secrets"])" ExportFields="@ExportContext.Fields()" TItem="VaultSecretDto" ScrollMode="LyraDataGridScrollMode.Virtual" VirtualizationOverscanCount="3">
             <Columns>
-                <OmniDataGridColumn Frozen="true" TItem="VaultSecretDto" Property="Key" Title="@L["Key"]" Filterable="true" DefaultFilterValue="@FilterKey">
+                <LyraDataGridColumn Frozen="true" TItem="VaultSecretDto" Property="Key" Title="@L["Key"]" Filterable="true" DefaultFilterValue="@FilterKey">
                     <Template Context="secret">
                         @* Use the approved blue STD-BTN exception for each key copy button. *@
                         <span class="library-cell">
-                            <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@(() => CopyKey(secret.Key))" Class="library-copy-btn"
-                                        title="@L["CopyKey"]" Label="@L["CopyKey"]"><Icon><OmniIcon Name="OmniIconName.Copy" /></Icon></OmniButton>
+                            <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@(() => CopyKey(secret.Key))" Class="library-copy-btn"
+                                        title="@L["CopyKey"]" Label="@L["CopyKey"]"><Icon><LyraIcon Name="LyraIconName.Copy" /></Icon></LyraButton>
                             <span class="clickable-cell" role="button" tabindex="0" title="@secret.Key"
                                   @onclick="@(() => UpdateSecret(secret))"
                                   @onkeydown="@(e => OnSecretCellKeyDown(e, secret))">@secret.Key</span>
                         </span>
                     </Template>
-                </OmniDataGridColumn>
-                <OmniDataGridColumn TItem="VaultSecretDto" Title="@L["Value"]" Width="12.5rem" Sortable="false">
+                </LyraDataGridColumn>
+                <LyraDataGridColumn TItem="VaultSecretDto" Title="@L["Value"]" Width="12.5rem" Sortable="false">
                     <Template Context="secret">
                         @* Copy values without rendering them, with server-side auditing. Place the
                            approved blue copy action before the value for alignment. *@
                         <span class="library-cell">
-                            <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@(() => CopySecretValue(secret))" Class="library-copy-btn"
-                                        title="@L["CopyValue"]" Label="@L["CopyValue"]"><Icon><OmniIcon Name="OmniIconName.Copy" /></Icon></OmniButton>
+                            <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@(() => CopySecretValue(secret))" Class="library-copy-btn"
+                                        title="@L["CopyValue"]" Label="@L["CopyValue"]"><Icon><LyraIcon Name="LyraIconName.Copy" /></Icon></LyraButton>
                             <span class="clickable-cell" role="button" tabindex="0"
                                   @onclick="@(() => UpdateSecret(secret))"
                                   @onkeydown="@(e => OnSecretCellKeyDown(e, secret))">••••••••</span>
                         </span>
                     </Template>
-                </OmniDataGridColumn>
-                <OmniDataGridColumn TItem="VaultSecretDto" Property="UpdatedAt" Title="@L["Updated"]" FormatString="{0:g}" Width="10rem" Filterable="true" />
-                <OmniDataGridColumn TItem="VaultSecretDto" Property="ExpiresAt" Title="@L["ExpiresAt"]" Width="10rem" Sortable="false" Filterable="true">
+                </LyraDataGridColumn>
+                <LyraDataGridColumn TItem="VaultSecretDto" Property="UpdatedAt" Title="@L["Updated"]" FormatString="{0:g}" Width="10rem" Filterable="true" />
+                <LyraDataGridColumn TItem="VaultSecretDto" Property="ExpiresAt" Title="@L["ExpiresAt"]" Width="10rem" Sortable="false" Filterable="true">
                     <Template Context="secret">
                         @if (secret.ExpiresAt.HasValue)
                         {
                             var badge = GetExpiryBadge(secret.ExpiresAt.Value, Clock);
-                            <NumberBadge Fill="OmniFill.Solid" Tone="@badge">@secret.ExpiresAt.Value.ToString("d")</NumberBadge>
+                            <NumberBadge Fill="LyraFill.Solid" Tone="@badge">@secret.ExpiresAt.Value.ToString("d")</NumberBadge>
                         }
                     </Template>
-                </OmniDataGridColumn>
-                <OmniDataGridColumn TItem="VaultSecretDto" Title="@L["Versions"]" ExportValue="@VersionsExport" Width="5.625rem" TextAlign="OmniAlignment.Center" Sortable="false">
+                </LyraDataGridColumn>
+                <LyraDataGridColumn TItem="VaultSecretDto" Title="@L["Versions"]" ExportValue="@VersionsExport" Width="5.625rem" TextAlign="LyraAlignment.Center" Sortable="false">
                     <Template Context="secret">
-                        <CountBadge Value="@secret.VersionCount" Variant="OmniTone.Neutral" />
+                        <CountBadge Value="@secret.VersionCount" Variant="LyraTone.Neutral" />
                     </Template>
-                </OmniDataGridColumn>
-                <OmniDataGridColumn TItem="VaultSecretDto" Title="" Width="15rem" Sortable="false" TextAlign="OmniAlignment.End">
+                </LyraDataGridColumn>
+                <LyraDataGridColumn TItem="VaultSecretDto" Title="" Width="15rem" Sortable="false" TextAlign="LyraAlignment.End">
                     <Template Context="secret">
                         @* One main action (Edit), the others in the row menu (R1-4). *@
-                        <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@(() => UpdateSecret(secret))" title="@L["Edit"]" Label="@L["Edit"]"><Icon><OmniIcon Name="OmniIconName.Edit" /></Icon></OmniButton>
-                        <OmniOverflowMenu Label="@L["MoreActions"]">
-                            <OmniMenuItem OnClick="@(() => CopyKeyReference(secret.Key))"><Icon><OmniIcon Name="OmniIconName.Copy" /></Icon><ChildContent>@L["CopyKeyReference"]</ChildContent></OmniMenuItem>
-                            <OmniMenuItem OnClick="@(() => ShowVersions(secret))"><Icon><OmniIcon Name="OmniIconName.Reset" /></Icon><ChildContent>@L["History"]</ChildContent></OmniMenuItem>
-                            <OmniMenuItem OnClick="@(() => RotateSecret(secret))"><Icon><OmniIcon Name="OmniIconName.Sync" /></Icon><ChildContent>@L["Rotate"]</ChildContent></OmniMenuItem>
-                            <OmniMenuItem Tone="OmniTone.Danger" OnClick="@(() => DeleteSecret(secret.Id))"><Icon><OmniIcon Name="OmniIconName.Delete" /></Icon><ChildContent>@L["Delete"]</ChildContent></OmniMenuItem>
-                        </OmniOverflowMenu>
+                        <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@(() => UpdateSecret(secret))" title="@L["Edit"]" Label="@L["Edit"]"><Icon><LyraIcon Name="LyraIconName.Edit" /></Icon></LyraButton>
+                        <LyraOverflowMenu Label="@L["MoreActions"]">
+                            <LyraMenuItem OnClick="@(() => CopyKeyReference(secret.Key))"><Icon><LyraIcon Name="LyraIconName.Copy" /></Icon><ChildContent>@L["CopyKeyReference"]</ChildContent></LyraMenuItem>
+                            <LyraMenuItem OnClick="@(() => ShowVersions(secret))"><Icon><LyraIcon Name="LyraIconName.Reset" /></Icon><ChildContent>@L["History"]</ChildContent></LyraMenuItem>
+                            <LyraMenuItem OnClick="@(() => RotateSecret(secret))"><Icon><LyraIcon Name="LyraIconName.Sync" /></Icon><ChildContent>@L["Rotate"]</ChildContent></LyraMenuItem>
+                            <LyraMenuItem Tone="LyraTone.Danger" OnClick="@(() => DeleteSecret(secret.Id))"><Icon><LyraIcon Name="LyraIconName.Delete" /></Icon><ChildContent>@L["Delete"]</ChildContent></LyraMenuItem>
+                        </LyraOverflowMenu>
                     </Template>
-                </OmniDataGridColumn>
+                </LyraDataGridColumn>
             </Columns>
-        </OmniDataGrid>
+        </LyraDataGrid>
     }
 }
-</OmniStack>
+</LyraStack>

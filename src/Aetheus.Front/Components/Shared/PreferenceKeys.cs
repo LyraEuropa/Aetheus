@@ -4,7 +4,7 @@ using System.Globalization;
 namespace Aetheus.Front.Components.Shared;
 
 /// <summary>
-/// The keys of the Aetheus preferences kept per user on the server (recette R1-66), beside OE's own
+/// The keys of the Aetheus preferences kept per user on the server (recette R1-66), beside LE's own
 /// (<c>omni.appearance</c>, <c>omni.grid.*</c>). They follow the server's key rules
 /// (<see cref="UserPreferenceRules"/>).
 /// </summary>

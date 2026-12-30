@@ -57,8 +57,8 @@ public sealed class ServerMailSetupAssistantTests : BunitContext
         var cut = RenderAssistant();
 
         Assert.Equal(["MailStepDomain", "MailStepARecord", "MailStepReverseDns", "MailStepOutbound", "MailStepConfigure"],
-            cut.FindComponents<OmniWizardStep>().Select(step => step.Instance.Title).ToArray());
-        Assert.Equal("MailConfigure", cut.FindComponent<OmniWizard>().Instance.FinishText);
+            cut.FindComponents<LyraWizardStep>().Select(step => step.Instance.Title).ToArray());
+        Assert.Equal("MailConfigure", cut.FindComponent<LyraWizard>().Instance.FinishText);
         Assert.Contains("MailStepDomainText", cut.Markup, StringComparison.Ordinal);
     }
 
@@ -85,7 +85,7 @@ public sealed class ServerMailSetupAssistantTests : BunitContext
         var cut = RenderAssistant();
 
         Assert.Equal(["MailDomainHelp", "MailHostnameHelp", "MailDkimSelectorHelp"],
-            cut.FindComponents<OmniFormField>().Select(field => field.Instance.Help).ToArray());
+            cut.FindComponents<LyraFormField>().Select(field => field.Instance.Help).ToArray());
         Assert.DoesNotContain("MailSetupDoesNotMoveMail", cut.Markup, StringComparison.Ordinal);
     }
 
@@ -96,7 +96,7 @@ public sealed class ServerMailSetupAssistantTests : BunitContext
         cut.Find("#mail-setup-domain").Input("example.com");
         cut.Find("#mail-setup-hostname").Input("build-host-01");
 
-        cut.Find("button.omni-wizard__next").Click();
+        cut.Find("button.lyra-wizard__next").Click();
 
         Assert.Equal(ServerMailSetupAssistant.StepDomain, cut.Instance.Step);
         Assert.Contains("MailHostnameInvalid", cut.Find(".mail-setup-step-errors").TextContent, StringComparison.Ordinal);
@@ -109,20 +109,20 @@ public sealed class ServerMailSetupAssistantTests : BunitContext
         var cut = RenderAssistant();
         cut.Find("#mail-setup-domain").Input("example.com");
 
-        cut.Find("button.omni-wizard__next").Click();
+        cut.Find("button.lyra-wizard__next").Click();
 
         cut.WaitForAssertion(() => Assert.Equal("fail", cut.Find(".mail-prereq-a").GetAttribute("data-state")));
         Assert.Equal(ServerMailSetupAssistant.StepARecord, cut.Instance.Step);
         Assert.Contains(_handler.Requests, r => r.Url.Contains("mail/prerequisites?hostname=mx.example.com", StringComparison.Ordinal));
         Assert.Equal(("A mx.example.com", ServerIp),
-            (cut.FindComponent<OmniCodeBlock>().Instance.Title, cut.FindComponent<OmniCodeBlock>().Instance.Code));
-        Assert.True(IsDisabled(cut, "omni-wizard__next"));
+            (cut.FindComponent<LyraCodeBlock>().Instance.Title, cut.FindComponent<LyraCodeBlock>().Instance.Code));
+        Assert.True(IsDisabled(cut, "lyra-wizard__next"));
 
         StubDns(MailCheckVerdict.Ok, MailCheckVerdict.Ok);
         Click(cut, "MailCheckPrerequisite");
 
         cut.WaitForAssertion(() => Assert.Equal("ok", cut.Find(".mail-prereq-a").GetAttribute("data-state")));
-        Assert.False(IsDisabled(cut, "omni-wizard__next"));
+        Assert.False(IsDisabled(cut, "lyra-wizard__next"));
     }
 
     [Fact]
@@ -132,10 +132,10 @@ public sealed class ServerMailSetupAssistantTests : BunitContext
         StubProbe(61, "CHECK\toutbound-25\tfail\tconnection failed: TimedOut");
         var cut = RenderAssistant();
         cut.Find("#mail-setup-domain").Input("example.com");
-        cut.Find("button.omni-wizard__next").Click();
+        cut.Find("button.lyra-wizard__next").Click();
         cut.WaitForAssertion(() => Assert.True(cut.Instance.ARecordOk));
-        cut.Find("button.omni-wizard__next").Click();
-        cut.Find("button.omni-wizard__next").Click();
+        cut.Find("button.lyra-wizard__next").Click();
+        cut.Find("button.lyra-wizard__next").Click();
         Assert.Equal(ServerMailSetupAssistant.StepOutbound, cut.Instance.Step);
 
         Click(cut, "MailCheckPrerequisite");
@@ -150,7 +150,7 @@ public sealed class ServerMailSetupAssistantTests : BunitContext
 
         Assert.Equal("fail", cut.Find(".mail-prereq-outbound").GetAttribute("data-state"));
         Assert.Contains("TimedOut", cut.Markup, StringComparison.Ordinal);
-        Assert.True(IsDisabled(cut, "omni-wizard__next"));
+        Assert.True(IsDisabled(cut, "lyra-wizard__next"));
         Assert.False(cut.Instance.CanConfigure);
     }
 
@@ -162,20 +162,20 @@ public sealed class ServerMailSetupAssistantTests : BunitContext
         _handler.SetJsonResponse(System.Net.Http.HttpMethod.Post, "api/servers/10/mail/setup", new MailTaskQueuedDto { TaskId = 90 });
         var cut = RenderAssistant();
         cut.Find("#mail-setup-domain").Input("example.com");
-        cut.Find("button.omni-wizard__next").Click();
+        cut.Find("button.lyra-wizard__next").Click();
         cut.WaitForAssertion(() => Assert.True(cut.Instance.ARecordOk));
-        cut.Find("button.omni-wizard__next").Click();
-        cut.Find("button.omni-wizard__next").Click();
+        cut.Find("button.lyra-wizard__next").Click();
+        cut.Find("button.lyra-wizard__next").Click();
         Click(cut, "MailCheckPrerequisite");
         cut.WaitForAssertion(() => Assert.Contains(_handler.Requests, r => r.Url.EndsWith("outbound-smtp", StringComparison.Ordinal)));
         await cut.InvokeAsync(() => cut.Instance.HandleTaskCompletedAsync(
             new TaskCompletedNotification { TaskId = 62, ServerId = 10, Status = TaskExecutionStatus.Success }));
-        cut.Find("button.omni-wizard__next").Click();
+        cut.Find("button.lyra-wizard__next").Click();
         Assert.Equal(ServerMailSetupAssistant.StepConfigure, cut.Instance.Step);
         cut.Find("#mail-setup-password").Input("a-long-enough-Passw0rd");
 
-        cut.Find("button.omni-wizard__finish").Click();
-        cut.Find("button.omni-wizard__finish").Click();
+        cut.Find("button.lyra-wizard__finish").Click();
+        cut.Find("button.lyra-wizard__finish").Click();
 
         cut.WaitForAssertion(() => Assert.Single(_handler.RequestDetails, r => r.Method == "POST" && r.Url.EndsWith("mail/setup", StringComparison.Ordinal)));
         var body = _handler.RequestDetails.Single(r => r.Url.EndsWith("mail/setup", StringComparison.Ordinal)).Body!;
@@ -183,7 +183,7 @@ public sealed class ServerMailSetupAssistantTests : BunitContext
         Assert.Contains("\"adminEmail\":\"admin@example.com\"", body, StringComparison.Ordinal);
         // While the setup runs, Configure starts nothing.
         Assert.True(cut.Instance.SetupBusy);
-        Assert.True(IsDisabled(cut, "omni-wizard__finish"));
+        Assert.True(IsDisabled(cut, "lyra-wizard__finish"));
         Assert.NotEmpty(cut.FindAll(".mail-setup-running"));
 
         // The setup task fails: the page says so, and one click may launch a setup again.
@@ -191,7 +191,7 @@ public sealed class ServerMailSetupAssistantTests : BunitContext
             new TaskCompletedNotification { TaskId = 90, ServerId = 10, Status = TaskExecutionStatus.Failed }));
         Assert.False(cut.Instance.SetupBusy);
         Assert.NotEmpty(cut.FindAll(".mail-setup-failed"));
-        Assert.False(IsDisabled(cut, "omni-wizard__finish"));
+        Assert.False(IsDisabled(cut, "lyra-wizard__finish"));
     }
 
     private TaskTrackerService Tracker => Services.GetRequiredService<TaskTrackerService>();
@@ -206,7 +206,7 @@ public sealed class ServerMailSetupAssistantTests : BunitContext
         var assistant = cut.Find(".mail-setup-veil");
         Assert.False(Services.GetRequiredService<BusyVeil>().IsBusy);
         Assert.NotEmpty(cut.FindAll(".mail-setup-running"));
-        Assert.NotNull(assistant.QuerySelector(".omni-wizard"));
+        Assert.NotNull(assistant.QuerySelector(".lyra-wizard"));
         Assert.Empty(cut.FindComponents<ZoneVeil>());
     }
 
@@ -250,10 +250,10 @@ public sealed class ServerMailSetupAssistantTests : BunitContext
         StubDns(MailCheckVerdict.Ok, MailCheckVerdict.Ok);
         var cut = RenderAssistant(Server(canProbe: false));
         cut.Find("#mail-setup-domain").Input("example.com");
-        cut.Find("button.omni-wizard__next").Click();
+        cut.Find("button.lyra-wizard__next").Click();
         cut.WaitForAssertion(() => Assert.True(cut.Instance.ARecordOk));
-        cut.Find("button.omni-wizard__next").Click();
-        cut.Find("button.omni-wizard__next").Click();
+        cut.Find("button.lyra-wizard__next").Click();
+        cut.Find("button.lyra-wizard__next").Click();
         Assert.Equal(ServerMailSetupAssistant.StepOutbound, cut.Instance.Step);
 
         Assert.Contains("MailOutboundNeedsAgentUpdate", cut.Markup, StringComparison.Ordinal);

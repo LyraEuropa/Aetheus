@@ -6,8 +6,8 @@
 
 @if (!string.IsNullOrEmpty(OwnerName))
 {
-    <OmniBadge Icon="@(BadgeIcon.For(OmniTone.Neutral))" Fill="OmniFill.Solid" Tone="OmniTone.Neutral" Class="inherited-badge"
+    <LyraBadge Icon="@(BadgeIcon.For(LyraTone.Neutral))" Fill="LyraFill.Solid" Tone="LyraTone.Neutral" Class="inherited-badge"
         title="@string.Format(L["InheritedFrom"], OwnerLabel, OwnerName)">
         @($"{OwnerLabel}: {OwnerName}")
-    </OmniBadge>
+    </LyraBadge>
 }

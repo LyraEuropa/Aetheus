@@ -79,6 +79,7 @@ public class VaultEditAsyncTests : BunitContext
             .GetNestedType("VaultModel", Priv)!
             .GetProperty("Name")!
             .SetValue(typeof(VaultEdit).GetField("_model", Priv)!.GetValue(cut.Instance), "created-vault");
+        await cut.ChooseOwningProjectAsync();
 
         var method = typeof(VaultEdit).GetMethod("OnSubmit", Priv)!;
         await cut.InvokeAsync(async () => await (Task)method.Invoke(cut.Instance, [])!);

@@ -74,7 +74,7 @@ public class GitBranchProtectionDialogTests : BunitContext
         await cut.InvokeAsync(() => (Task)save.Invoke(cut.Instance, [])!);
 
         // Save POSTs the rule to the branch-protection endpoint. (The dialog-close-with-true on success is
-        // a OmniDialogService.Close a standalone bUnit render cannot observe.)
+        // a LyraDialogService.Close a standalone bUnit render cannot observe.)
         Assert.Contains(_handler.Requests, r => r.Method == "POST" && r.Url.Contains("api/git/repos/1/branch-protection"));
     }
 

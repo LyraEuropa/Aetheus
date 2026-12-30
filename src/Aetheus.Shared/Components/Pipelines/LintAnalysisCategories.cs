@@ -2,8 +2,8 @@
 
 namespace Aetheus.Shared.Components.Pipelines;
 
-/// <summary>Defines lint SARIF categories: code quality by default, accessibility for axe-core E2E reports (both in
-/// the quality gate scope), or container for the SARIF of an image finding such as the .NET runtime CVEs
+/// <summary>Defines lint SARIF categories: code quality by default, accessibility for axe-core E2E reports,
+/// build-warnings for the warnings of the project's build (all three in the quality gate scope), or container for the SARIF of an image finding such as the .NET runtime CVEs
 /// (<c>scan-dotnet-runtime-cve</c>), which belongs to the security gate scope.</summary>
 public static class LintAnalysisCategories
 {
@@ -20,6 +20,9 @@ public static class LintAnalysisCategories
                 return true;
             case "accessibility":
                 category = AnalysisCategory.Accessibility;
+                return true;
+            case "buildwarnings":
+                category = AnalysisCategory.BuildWarnings;
                 return true;
             case "container":
                 category = AnalysisCategory.Container;

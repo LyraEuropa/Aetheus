@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: EUPL-1.2
+using System.Security.Claims;
 using Aetheus.Back.Components.Plugins;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using NSubstitute;
 
@@ -12,7 +14,18 @@ public class PluginsControllerTests
 
     public PluginsControllerTests()
     {
-        _sut = new PluginsController(_serviceMock);
+        var authorization = Substitute.For<Aetheus.Back.Services.IResourceAuthorizationService>();
+        authorization.CanSelectOrganizationAsync(Arg.Any<ClaimsPrincipal>(), 1, Arg.Any<CancellationToken>()).Returns(true);
+        _sut = new PluginsController(_serviceMock, authorization)
+        {
+            ControllerContext = new ControllerContext
+            {
+                HttpContext = new DefaultHttpContext
+                {
+                    User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Role, "Admin")], "test"))
+                }
+            }
+        };
     }
 
     [Fact]
@@ -56,7 +69,7 @@ public class PluginsControllerTests
     [Fact]
     public async Task RegisterPlugin_ReturnsCreated()
     {
-        var request = new RegisterPluginRequest { Name = "NewPlugin", Version = "1.0" };
+        var request = new RegisterPluginRequest { OrganizationId = 1, Name = "NewPlugin", Version = "1.0" };
         _serviceMock.RegisterPluginAsync(request, TestContext.Current.CancellationToken)
             .Returns(new PluginRegistrationDto { Id = 10, Name = "NewPlugin" });
 

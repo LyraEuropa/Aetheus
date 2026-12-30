@@ -158,7 +158,8 @@ public sealed class TeamspeakGracefulRestartOperationExecutor(
         {
             var lines = await File.ReadAllLinesAsync(newest).ConfigureAwait(false);
             var tail = lines.Length <= 100 ? lines : lines[^100..];
-            await onOutput(string.Join('\n', tail), TaskLogLevel.Info).ConfigureAwait(false);
+            // A1206-3: at its first start TeamSpeak writes its administrator key and password in this file.
+            await onOutput(TeamspeakSecretText.Mask(string.Join('\n', tail)), TaskLogLevel.Info).ConfigureAwait(false);
             return new ExecutorResult(0, false);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

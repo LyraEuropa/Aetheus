@@ -10,6 +10,6 @@
 else if (Domains.Count > 1)
 {
     <span class="certbot-domains" @onclick:stopPropagation="true" @onkeydown:stopPropagation="true">
-        <NumberBadge Tone="OmniTone.Info" OnClick="@(_ => OpenListAsync())" Label="@CountLabel" title="@CountLabel" data-testid="certbot-domains-count">@string.Format(L["CertbotDomainsBadge"], Domains.Count)</NumberBadge>
+        <NumberBadge Tone="LyraTone.Info" OnClick="@(_ => OpenListAsync())" Label="@CountLabel" title="@CountLabel" data-testid="certbot-domains-count">@string.Format(L["CertbotDomainsBadge"], Domains.Count)</NumberBadge>
     </span>
 }

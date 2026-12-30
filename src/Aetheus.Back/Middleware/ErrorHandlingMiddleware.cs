@@ -60,6 +60,13 @@ public sealed class ErrorHandlingMiddleware(RequestDelegate next, ILogger<ErrorH
             await WriteErrorAsync(context, HttpStatusCode.Conflict,
                 "This change conflicts with another one made at the same time; reload and try again.");
         }
+        catch (Exception ex) when (DatabaseUnavailability.Is(ex))
+        {
+            logger.LogError(ex, "Database unavailable for {Method} {Path}", context.Request.Method, context.Request.Path);
+            context.Response.Headers.RetryAfter = DatabaseUnavailability.RetryAfterSeconds;
+            await WriteErrorAsync(context, HttpStatusCode.ServiceUnavailable,
+                "The database cannot be reached at the moment. Try again shortly.");
+        }
         catch (Exception ex)
         {
             logger.LogError(ex, "Unhandled exception for {Method} {Path}", context.Request.Method, context.Request.Path);

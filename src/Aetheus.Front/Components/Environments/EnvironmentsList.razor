@@ -6,67 +6,67 @@
 @if (true)
 {
     <SectionContent SectionName="@PageHeaderActions.SectionName">
-        <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@NewEnvironment" Disabled="@(!_canWrite)" title="@(!_canWrite ? L["InsufficientPermissions"] : "")" Label="@L["Create"]"><Icon><OmniIcon Name="OmniIconName.Add" /></Icon><ChildContent><span>@L["Create"]</span></ChildContent></OmniButton>
+        <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@NewEnvironment" Disabled="@(!_canWrite)" title="@(!_canWrite ? L["InsufficientPermissions"] : "")" Label="@L["Create"]"><Icon><LyraIcon Name="LyraIconName.Add" /></Icon><ChildContent><span>@L["Create"]</span></ChildContent></LyraButton>
     </SectionContent>
 }
 
 <AetheusDataGrid @ref="_grid" TItem="EnvironmentDto" Data="@_environments"
     Count="@_totalCount" PageSize="20" IsLoading="@_loading" LoadData="@OnLoadData" ExportRead="@ReadExportAsync"
     Virtualize="@AetheusGrid.RemoteVirtualization"
-    VirtualData="@(() => new OmniDataGridResult<EnvironmentDto>(_environments, _totalCount))"
+    VirtualData="@(() => new LyraDataGridResult<EnvironmentDto>(_environments, _totalCount))"
     RowClick="@(env => Nav.NavigateTo($"/environments/{env.Id}"))"
     EmptyText="@L["NoEnvironmentsFound"]" FullHeight="true"
     GroupBy="@(IsProjectScope ? null : ProjectGroups.Key)" GroupLabel="@ProjectGroups.Label(L)">
     <EmptyTemplate>
-        <EmptyState Icon="layers" Title="@L["NoEnvironmentsFound"]" Description="@L["EmptyEnvironmentsHint"]">
+        <EmptyState MayBelongToWholePlatform="@(!IsProjectScope)" Icon="layers" Title="@L["NoEnvironmentsFound"]" Description="@L["EmptyEnvironmentsHint"]">
             <ActionContent>
                 @if (_canWrite)
                 {
-                    <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@NewEnvironment"><Icon><OmniIcon Name="OmniIconName.Add" /></Icon><ChildContent><span>@L["Create"]</span></ChildContent></OmniButton>
+                    <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@NewEnvironment"><Icon><LyraIcon Name="LyraIconName.Add" /></Icon><ChildContent><span>@L["Create"]</span></ChildContent></LyraButton>
                 }
             </ActionContent>
         </EmptyState>
     </EmptyTemplate>
     <Columns>
-        <OmniDataGridColumn Class="omni-data-grid__cell--text" Frozen="true" TItem="EnvironmentDto" Property="Name" Groupable="false" Title="@L["Name"]" Filterable="true" >
+        <LyraDataGridColumn Class="lyra-data-grid__cell--text" Frozen="true" TItem="EnvironmentDto" Property="Name" Groupable="false" Title="@L["Name"]" Filterable="true" >
             <Template Context="env">
                 <a href="/environments/@env.Id" class="pipeline-name-link" @onclick:stopPropagation="true" @onkeydown:stopPropagation="true">@env.Name</a>
             </Template>
-        </OmniDataGridColumn>
+        </LyraDataGridColumn>
         @* O-11: the owning project has its own column, the one the global list groups its rows on. *@
         @if (!IsProjectScope)
         {
-            <OmniDataGridColumn TItem="EnvironmentDto" Property="ProjectName" Title="@L["Project"]" Sortable="false" Filterable="false">
+            <LyraDataGridColumn TItem="EnvironmentDto" Property="ProjectName" Title="@L["Project"]" Sortable="false" Filterable="false">
                 <Template Context="env"><EntityNameLink Kind="EntityNameKind.Project" Id="env.ProjectId" Name="@env.ProjectName" /></Template>
-            </OmniDataGridColumn>
+            </LyraDataGridColumn>
         }
-        <OmniDataGridColumn TItem="EnvironmentDto" Property="Type" Groupable="false" Title="@L["Type"]" Width="140px" Filterable="true" FilterType="OmniDataGridColumnFilterType.MultiSelect" FormatFilterValue="@TypeText" >
+        <LyraDataGridColumn TItem="EnvironmentDto" Property="Type" Groupable="false" Title="@L["Type"]" Width="140px" Filterable="true" FilterType="LyraDataGridColumnFilterType.MultiSelect" FormatFilterValue="@TypeText" >
             <Template Context="env">
-                <OmniBadge Icon="@(BadgeIcon.For(EnvironmentHelper.TypeStyle(env.Type)))" Fill="OmniFill.Solid" Tone="@EnvironmentHelper.TypeStyle(env.Type)">@L.Localize(env.Type)</OmniBadge>
+                <LyraBadge Icon="@(BadgeIcon.For(EnvironmentHelper.TypeStyle(env.Type)))" Fill="LyraFill.Solid" Tone="@EnvironmentHelper.TypeStyle(env.Type)">@L.Localize(env.Type)</LyraBadge>
             </Template>
-        </OmniDataGridColumn>
-        <OmniDataGridColumn TItem="EnvironmentDto" Property="Description" Groupable="false" Truncate="true" Title="@L["Description"]" MinWidth="10rem" Filterable="true" />
-        <OmniDataGridColumn TItem="EnvironmentDto" Title="@L["Servers"]" Groupable="false" ExportValue="@ServersExport" Width="100px" TextAlign="OmniAlignment.Center" Sortable="false" Filterable="false" >
+        </LyraDataGridColumn>
+        <LyraDataGridColumn TItem="EnvironmentDto" Property="Description" Groupable="false" Truncate="true" Title="@L["Description"]" MinWidth="10rem" Filterable="true" />
+        <LyraDataGridColumn TItem="EnvironmentDto" Title="@L["Servers"]" Groupable="false" ExportValue="@ServersExport" Width="100px" TextAlign="LyraAlignment.Center" Sortable="false" Filterable="false" >
             <Template Context="env">
-                <CountBadge Value="@env.Servers.Count" Variant="OmniTone.Neutral" />
+                <CountBadge Value="@env.Servers.Count" Variant="LyraTone.Neutral" />
             </Template>
-        </OmniDataGridColumn>
-        <OmniDataGridColumn TItem="EnvironmentDto" Property="RequireApproval" Groupable="false" Title="@L["Approval"]" Width="110px" TextAlign="OmniAlignment.Center" Filterable="true" FilterType="OmniDataGridColumnFilterType.Select" FilterValues="@GridFilterText.Booleans" FormatFilterValue="@YesNoText" >
+        </LyraDataGridColumn>
+        <LyraDataGridColumn TItem="EnvironmentDto" Property="RequireApproval" Groupable="false" Title="@L["Approval"]" Width="110px" TextAlign="LyraAlignment.Center" Filterable="true" FilterType="LyraDataGridColumnFilterType.Select" FilterValues="@GridFilterText.Booleans" FormatFilterValue="@YesNoText" >
             <Template Context="env">
                 @if (env.RequireApproval)
                 {
-                    <OmniIcon Name="OmniIconName.CheckCircle" Class="omni-u-text-warning" />
+                    <LyraIcon Name="LyraIconName.CheckCircle" Class="lyra-u-text-warning" />
                 }
             </Template>
-        </OmniDataGridColumn>
-        <OmniDataGridColumn TItem="EnvironmentDto" Property="UpdatedAt" Groupable="false" Title="@L["Updated"]" FormatString="{0:g}" Width="160px" Filterable="true" />
-        <OmniDataGridColumn TItem="EnvironmentDto" Title="" Groupable="false" Width="60px" Sortable="false" TextAlign="OmniAlignment.Center" Filterable="false" >
+        </LyraDataGridColumn>
+        <LyraDataGridColumn TItem="EnvironmentDto" Property="UpdatedAt" Groupable="false" Title="@L["Updated"]" FormatString="{0:g}" Width="160px" Filterable="true" />
+        <LyraDataGridColumn TItem="EnvironmentDto" Title="" Groupable="false" Width="60px" Sortable="false" TextAlign="LyraAlignment.Center" Filterable="false" >
             <Template Context="env">
                 @* Duplicate uses the approved blue STD-BTN exception on each row. *@
                 <span @onclick:stopPropagation="true" @onkeydown:stopPropagation="true">
-                    <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@(() => DuplicateEnvironment(env))" Disabled="@(!_canWrite)" Label="@L["Duplicate"]" title="@L["Duplicate"]"><Icon><OmniIcon Name="OmniIconName.Copy" /></Icon></OmniButton>
+                    <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@(() => DuplicateEnvironment(env))" Disabled="@(!_canWrite)" Label="@L["Duplicate"]" title="@L["Duplicate"]"><Icon><LyraIcon Name="LyraIconName.Copy" /></Icon></LyraButton>
                 </span>
             </Template>
-        </OmniDataGridColumn>
+        </LyraDataGridColumn>
     </Columns>
 </AetheusDataGrid>

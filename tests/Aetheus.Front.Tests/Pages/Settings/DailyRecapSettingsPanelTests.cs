@@ -37,7 +37,7 @@ public sealed class DailyRecapSettingsPanelTests : BunitContext
         cut.WaitForAssertion(() => Assert.Contains("DailyRecapLastDelivered", cut.Find(".daily-recap-last").TextContent));
         Assert.DoesNotContain("DailyRecapLastError", cut.Find(".daily-recap-last").TextContent);
         Assert.DoesNotContain("DailyRecapLastNever", cut.Find(".daily-recap-last").TextContent);
-        Assert.Contains("omni-alert--success", cut.Find(".daily-recap-last").ClassName, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("lyra-alert--success", cut.Find(".daily-recap-last").ClassName, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
@@ -56,7 +56,7 @@ public sealed class DailyRecapSettingsPanelTests : BunitContext
         cut.WaitForAssertion(() => Assert.Contains("DailyRecapLastDelivered", cut.Find(".daily-recap-last").TextContent));
         var text = cut.Find(".daily-recap-last").TextContent;
         Assert.True(text.IndexOf("DailyRecapLastError", StringComparison.Ordinal) > text.IndexOf("DailyRecapLastDelivered", StringComparison.Ordinal));
-        Assert.Contains("omni-alert--warning", cut.Find(".daily-recap-last").ClassName, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("lyra-alert--warning", cut.Find(".daily-recap-last").ClassName, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
@@ -174,8 +174,8 @@ public sealed class DailyRecapSettingsPanelTests : BunitContext
 
         var cut = Render<DailyRecapSettingsPanel>();
         // STD-BTN detection 11: the preview toggle sits in the actions' "More actions" menu.
-        cut.WaitForAssertion(() => Assert.Single(cut.FindAll(".daily-recap-actions .omni-overflow-menu__trigger")));
-        cut.Find(".daily-recap-actions .omni-overflow-menu__trigger").Click();
+        cut.WaitForAssertion(() => Assert.Single(cut.FindAll(".daily-recap-actions .lyra-overflow-menu__trigger")));
+        cut.Find(".daily-recap-actions .lyra-overflow-menu__trigger").Click();
 
         cut.Find(".daily-recap-preview-toggle").Click();
 

@@ -33,6 +33,7 @@
   <data name="Status" xml:space="preserve"><value>Reported status</value></data>
   <data name="Cause" xml:space="preserve"><value>Cause</value></data>
   <data name="CauseStep" xml:space="preserve"><value>Step concerned</value></data>
+  <data name="FailedTests" xml:space="preserve"><value>Failed tests</value></data>
   <data name="StageName" xml:space="preserve"><value>Stage</value></data>
   <data name="EnvironmentName" xml:space="preserve"><value>Environment</value></data>
   <data name="TriggerSource" xml:space="preserve"><value>Trigger</value></data>
@@ -96,7 +97,7 @@
   <data name="PipelineSucceededIntro" xml:space="preserve"><value>The pipeline completed successfully. Open the execution to review its steps and results.</value></data>
   <data name="PipelineRejectedTitle" xml:space="preserve"><value>Pipeline execution rejected</value></data>
   <data name="PipelineRejectedWord" xml:space="preserve"><value>Rejection</value></data>
-  <data name="PipelineRejectedIntro" xml:space="preserve"><value>The pipeline completed but its result was rejected. Open the execution to see why.</value></data>
+  <data name="PipelineRejectedIntro" xml:space="preserve"><value>The pipeline ran to its end, but tests failed or the candidate is refused: nothing is deployed automatically. Open the execution to see why.</value></data>
   <data name="PipelineChildResultTitle" xml:space="preserve"><value>Child pipeline result</value></data>
   <data name="PipelineChildResultWord" xml:space="preserve"><value>Result</value></data>
   <data name="PipelineChildResultIntro" xml:space="preserve"><value>A pipeline started by another pipeline finished. Open the execution to see its result.</value></data>
@@ -266,6 +267,7 @@
   <data name="Image" xml:space="preserve"><value>Image</value></data>
   <data name="Risks" xml:space="preserve"><value>Host access</value></data>
   <data name="IsChange" xml:space="preserve"><value>Changed since the last alert</value></data>
+  <data name="ChangedParts" xml:space="preserve"><value>What changed</value></data>
   <data name="KillCount" xml:space="preserve"><value>Out-of-memory kills</value></data>
   <data name="Victims" xml:space="preserve"><value>Killed processes</value></data>
   <data name="AlertMetricCpu" xml:space="preserve"><value>Processor</value></data>
@@ -294,6 +296,18 @@
   <data name="AlertRiskHostPid" xml:space="preserve"><value>host process namespace</value></data>
   <data name="AlertRiskHostNetwork" xml:space="preserve"><value>host network</value></data>
   <data name="AlertRiskCapabilities" xml:space="preserve"><value>capabilities {0}</value></data>
+  <data name="AlertRiskHostRootMount" xml:space="preserve"><value>host root mounted</value></data>
+  <data name="AlertRiskHostSystemMount" xml:space="preserve"><value>host /proc or /sys writable</value></data>
+  <data name="AlertRiskHostSystemMountReadOnly" xml:space="preserve"><value>host /proc or /sys readable</value></data>
+  <data name="AlertRiskHostDevice" xml:space="preserve"><value>host device</value></data>
+  <data name="AlertRiskUnmaskedSystemPaths" xml:space="preserve"><value>system paths unmasked</value></data>
+  <data name="AlertRiskSeccompUnconfined" xml:space="preserve"><value>seccomp filter disabled</value></data>
+  <data name="AlertRiskAppArmorUnconfined" xml:space="preserve"><value>AppArmor profile disabled</value></data>
+  <data name="AlertRiskHostGpu" xml:space="preserve"><value>host graphics card</value></data>
+  <data name="AlertRiskSelinuxDisabled" xml:space="preserve"><value>SELinux protection disabled</value></data>
+  <data name="AlertChangedImage" xml:space="preserve"><value>image</value></data>
+  <data name="AlertChangedCommand" xml:space="preserve"><value>command</value></data>
+  <data name="AlertChangedHostAccess" xml:space="preserve"><value>host access</value></data>
   <data name="SudoersDriftMessage" xml:space="preserve"><value>Sudoers drop-in changed out-of-band: {0}. Verify the change was authorized; the install baseline no longer matches.</value></data>
   <data name="OomKillUnnamedOne" xml:space="preserve"><value>A process was killed for lack of memory; it could not be named.</value></data>
   <data name="OomKillUnnamedMany" xml:space="preserve"><value>{0} processes were killed for lack of memory; they could not be named.</value></data>

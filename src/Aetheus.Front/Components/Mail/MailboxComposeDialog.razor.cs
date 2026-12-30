@@ -9,7 +9,7 @@ namespace Aetheus.Front.Components.Mail;
 public partial class MailboxComposeDialog
 {
     [Inject] private ApiClient Api { get; set; } = default!;
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
 
     [Parameter, EditorRequired] public int ServerId { get; set; }
@@ -29,10 +29,10 @@ public partial class MailboxComposeDialog
 
     // The files the writer attached, each list entry of the upload field paired with the bytes read
     // for it. The bytes are only held to be sent: never opened, previewed or rendered.
-    private List<(OmniUploadFile Entry, MailboxOutgoingAttachment File)> _attachments = [];
+    private List<(LyraUploadFile Entry, MailboxOutgoingAttachment File)> _attachments = [];
     private List<MailboxOutgoingAttachment> _pending = [];
 
-    internal IReadOnlyList<OmniUploadFile> AttachedFiles => _attachments.ConvertAll(attachment => attachment.Entry);
+    internal IReadOnlyList<LyraUploadFile> AttachedFiles => _attachments.ConvertAll(attachment => attachment.Entry);
 
     internal IReadOnlyList<MailboxOutgoingAttachment> Attachments => _attachments.ConvertAll(attachment => attachment.File);
 
@@ -43,7 +43,7 @@ public partial class MailboxComposeDialog
     /// Reads an accepted selection (the field already checked the count and each file's size) and refuses
     /// it whole when, with the files already attached, it would pass the total the server accepts.
     /// </summary>
-    internal async Task ReadAttachmentsAsync(OmniUploadRequest request)
+    internal async Task ReadAttachmentsAsync(LyraUploadRequest request)
     {
         _pending = [];
         long total = _attachments.Sum(attachment => (long)attachment.File.Content.Length);
@@ -70,9 +70,9 @@ public partial class MailboxComposeDialog
     /// The field's new list: entries it kept stay paired with their bytes, a removed entry drops its bytes,
     /// and new entries take, in order, the files <see cref="ReadAttachmentsAsync"/> just read.
     /// </summary>
-    internal void OnAttachedFilesChanged(IReadOnlyList<OmniUploadFile> files)
+    internal void OnAttachedFilesChanged(IReadOnlyList<LyraUploadFile> files)
     {
-        var next = new List<(OmniUploadFile Entry, MailboxOutgoingAttachment File)>(files.Count);
+        var next = new List<(LyraUploadFile Entry, MailboxOutgoingAttachment File)>(files.Count);
         var pending = new Queue<MailboxOutgoingAttachment>(_pending);
         foreach (var entry in files)
         {
@@ -84,7 +84,7 @@ public partial class MailboxComposeDialog
         _pending = [];
     }
 
-    // OmniDialog re-renders on every key press with the same parameters: the draft is copied once.
+    // LyraDialog re-renders on every key press with the same parameters: the draft is copied once.
     protected override void OnInitialized() => _model = new MailboxComposeModel
     {
         To = Draft.To,

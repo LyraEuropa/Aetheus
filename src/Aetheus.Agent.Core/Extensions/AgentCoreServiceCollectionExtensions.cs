@@ -225,6 +225,10 @@ public static class AgentCoreServiceCollectionExtensions
         services.AddSingleton<IOperationExecutor, PackageOperationExecutor>();
         services.AddSingleton<IOperationExecutor, SystemPackageUpgradeExecutor>();
         services.AddSingleton<IRebootOrderConfirmer, RebootOrderConfirmer>();
+        services.AddSingleton<IRebootOccurrenceJournal>(sp => new RebootOccurrenceJournal(
+            sp.GetRequiredService<IOptions<AetheusAgentOptions>>(),
+            AgentExitJournal.ReadHostBootId,
+            sp.GetRequiredService<ILogger<RebootOccurrenceJournal>>()));
         services.AddSingleton<IOperationExecutor, ServerRebootOperationExecutor>();
         // O-36: the system updates before a scheduled reboot (Linux; an explicit no-op elsewhere).
         services.AddSingleton<IHostPackageActivityProbe, HostPackageActivityProbe>();

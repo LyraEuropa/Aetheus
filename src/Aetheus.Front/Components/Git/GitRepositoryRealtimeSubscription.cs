@@ -40,8 +40,10 @@ internal sealed class GitRepositoryRealtimeSubscription(HubConnectionFactory hub
             await hub.StartAsync();
             await hub.InvokeAsync("JoinRepositoryGroup", repositoryId);
         }
-        catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException or TaskCanceledException)
+        catch (Exception ex) when (ExpectedFailures.IsRealtime(ex))
         {
+            // Hub unavailable, or the page left while it connected: the page keeps what it loaded.
+            hubFactory.RealtimeLogger.LogRealtimeUnavailable(ex, "git repository subscription");
             await hub.DisposeAsync();
             if (ReferenceEquals(_hub, hub)) _hub = null;
         }

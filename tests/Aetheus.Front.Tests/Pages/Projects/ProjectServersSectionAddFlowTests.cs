@@ -2,8 +2,8 @@
 using System.Text.Json;
 using Aetheus.Front.Tests.TestDoubles;
 using Bunit;
+using LyraEuropa.Blazor.Components;
 using Microsoft.Extensions.DependencyInjection;
-using OmniEurope.Blazor.Components;
 
 namespace Aetheus.Front.Tests.Pages.Projects;
 
@@ -21,7 +21,7 @@ public sealed class ProjectServersSectionAddFlowTests : BunitContext
     {
         _handler = BunitTestHelper.RegisterServices(this);
         BunitTestHelper.UseImmediateDialogs(this);
-        _dialog = (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+        _dialog = (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
         _handler.SetPaginatedJsonResponse(HttpMethod.Get, "api/projects/1/servers", new List<ProjectServerDto>
         {
             new() { Id = 1, DisplayName = "Web Server", Host = "10.0.0.1", Port = 80, Type = ProjectServerType.ExternalHost }
@@ -129,7 +129,7 @@ public sealed class ProjectServersSectionAddFlowTests : BunitContext
         cut.WaitForAssertion(() => Assert.Single(CreateBodies()));
         Assert.Equal(listReadsBefore, ListReads());
         var toast = Assert.Single(Services.Toasts());
-        Assert.Equal(OmniSeverity.Danger, toast.Severity);
+        Assert.Equal(LyraSeverity.Danger, toast.Severity);
         Assert.Equal("SaveFailed", toast.Detail);
     }
 

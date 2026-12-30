@@ -455,6 +455,12 @@ src/Aetheus.Back/Data/git-repos/1/jiji.git/config
 
 # Codex/local agent worktrees (embedded git repos — must never be committed)
 .worktrees/
+
+# Pipeline workspace caches and staged artifacts (aetheus-ci cold scenario puts NUGET_PACKAGES under
+# .pipeline-cache; release pipelines stage under .pipeline-artifacts). Never source: git ls-files -co must not
+# list them, or the public-distribution boundary audit scans third-party NuGet notices (nightly #143, 2026-12-21).
+/.pipeline-cache/
+/.pipeline-artifacts/
 # Transient output captured by local UI launcher checks
 /.ui-launch-pwsh.out
 /.ui-launch-pwsh.err

@@ -146,7 +146,8 @@ public sealed class CompleteJourneyLogsStayAtZeroIntegrationTests(ApiSmokeFixtur
         "/api/analysis/projects/{project}/summary", "/api/analysis/projects/{project}/findings",
         "/api/analysis/projects/{project}/metrics", "/api/analysis/projects/{project}/components",
         "/api/analysis/projects/{project}/reports", "/api/analysis/projects/{project}/policies",
-        "/api/analysis/projects/{project}/exceptions", "/api/analysis/projects/{project}/tracking",
+        "/api/analysis/projects/{project}/exceptions", "/api/analysis/quality-settings/projects/{project}",
+        "/api/analysis/projects/{project}/tracking",
         "/api/analysis/projects/{project}/vulnerabilities", "/api/pipelines/projects/{project}/quality-trend?take=10",
         // Administration.
         "/api/users", "/api/users/roles", "/api/roles", "/api/organizations", "/api/agent-pools", "/api/audit",

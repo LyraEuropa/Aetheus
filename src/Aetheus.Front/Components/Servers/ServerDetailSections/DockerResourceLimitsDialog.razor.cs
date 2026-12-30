@@ -4,7 +4,7 @@ namespace Aetheus.Front.Components.Servers.ServerDetailSections;
 
 public partial class DockerResourceLimitsDialog
 {
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
 
     [Parameter, EditorRequired] public string ContainerId { get; set; } = string.Empty;

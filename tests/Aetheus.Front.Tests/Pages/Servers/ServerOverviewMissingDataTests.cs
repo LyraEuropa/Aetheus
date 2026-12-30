@@ -80,9 +80,9 @@ public sealed class ServerOverviewMissingDataTests : BunitContext
             .Add(x => x.MetricsReceived, false)
             .Add(x => x.MetricsLoadCompleted, true));
 
-        // Five tiles, all direct children of one OE tile grid (same size), the Services one a real link.
-        Assert.Equal(5, cut.FindAll(".omni-tile-grid.metric-tile-grid > .omni-card").Count);
-        var services = cut.Find(".metric-tile-grid > a.omni-card--action");
+        // Five tiles, all direct children of one LE tile grid (same size), the Services one a real link.
+        Assert.Equal(5, cut.FindAll(".lyra-tile-grid.metric-tile-grid > .lyra-card").Count);
+        var services = cut.Find(".metric-tile-grid > a.lyra-card--action");
         Assert.Equal("/servers/3/services", services.GetAttribute("href"));
         Assert.Single(cut.FindAll(".metric-tile-grid a"));
     }

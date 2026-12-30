@@ -47,7 +47,7 @@ public class BrowserBackButtonTests : BunitContext
     [Fact]
     public void Click_OnAPageOpenedFromAPastedAddress_NavigatesToTheRouteParentWithoutTheHistory()
     {
-        // R3-29: the trail is the route-derived one OE installs before the page names its ancestors.
+        // R3-29: the trail is the route-derived one LE installs before the page names its ancestors.
         var nav = Services.GetRequiredService<NavigationManager>();
         nav.NavigateTo("/servers/5/mail");
         var cut = Render<BrowserBackButton>();

@@ -32,7 +32,7 @@ public sealed class AuditChainVerificationTests : BunitContext
 
         var cut = await VerifyAsync();
 
-        Assert.Contains(Services.Toasts(), toast => toast.Severity == OmniSeverity.Success && toast.Detail == "AuditChainIntact");
+        Assert.Contains(Services.Toasts(), toast => toast.Severity == LyraSeverity.Success && toast.Detail == "AuditChainIntact");
         Assert.Contains("AuditChainIntactCount", cut.Markup, StringComparison.Ordinal);
     }
 
@@ -43,8 +43,8 @@ public sealed class AuditChainVerificationTests : BunitContext
 
         var cut = await VerifyAsync();
 
-        Assert.Contains(Services.Toasts(), toast => toast.Severity == OmniSeverity.Danger && toast.Detail == "AuditChainBroken");
-        Assert.DoesNotContain(Services.Toasts(), toast => toast.Severity == OmniSeverity.Success);
+        Assert.Contains(Services.Toasts(), toast => toast.Severity == LyraSeverity.Danger && toast.Detail == "AuditChainBroken");
+        Assert.DoesNotContain(Services.Toasts(), toast => toast.Severity == LyraSeverity.Success);
         Assert.Contains("AuditBreakAt", cut.Markup, StringComparison.Ordinal);
     }
 
@@ -55,8 +55,8 @@ public sealed class AuditChainVerificationTests : BunitContext
 
         var cut = await VerifyAsync();
 
-        Assert.Contains(Services.Toasts(), toast => toast.Severity == OmniSeverity.Danger && toast.Detail == "OperationFailed");
-        Assert.DoesNotContain(Services.Toasts(), toast => toast.Severity == OmniSeverity.Success);
+        Assert.Contains(Services.Toasts(), toast => toast.Severity == LyraSeverity.Danger && toast.Detail == "OperationFailed");
+        Assert.DoesNotContain(Services.Toasts(), toast => toast.Severity == LyraSeverity.Success);
         Assert.Contains("AuditIntegrityUnavailable", cut.Markup, StringComparison.Ordinal);
     }
 
@@ -67,7 +67,7 @@ public sealed class AuditChainVerificationTests : BunitContext
 
         await VerifyAsync();
 
-        Assert.Contains(Services.Toasts(), toast => toast.Severity == OmniSeverity.Danger && toast.Detail == "OperationFailed");
-        Assert.DoesNotContain(Services.Toasts(), toast => toast.Severity == OmniSeverity.Success);
+        Assert.Contains(Services.Toasts(), toast => toast.Severity == LyraSeverity.Danger && toast.Detail == "OperationFailed");
+        Assert.DoesNotContain(Services.Toasts(), toast => toast.Severity == LyraSeverity.Success);
     }
 }

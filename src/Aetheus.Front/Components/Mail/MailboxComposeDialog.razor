@@ -1,32 +1,32 @@
 @* SPDX-License-Identifier: EUPL-1.2 *@
 @* A new message, a reply, a reply to all or a forward. The dialog sends it itself and stays open
    when the server refuses it, so nothing typed is lost. No field takes the focus on open. *@
-<OmniTemplateForm TModel="MailboxComposeModel" Model="@_model" OnValidSubmit="@SendAsync">
-    <OmniDataAnnotationsValidator Localizer="@L" />
-    <OmniStack Gap="OmniSpacing.Small">
-        <OmniFormField Label="@L["MailboxFrom"]" For="mailbox-compose-from">
-            <OmniTextBox Id="mailbox-compose-from" Value="@From" ValueExpression="@(() => From)" ReadOnly="true" />
-        </OmniFormField>
-        <OmniFormField Label="@L["MailboxTo"]" Help="@L["MailboxAddressesHint"]" For="mailbox-compose-to" Error="@_recipientError">
-            <OmniTextBox Id="mailbox-compose-to" @bind-Value="_model.To" />
-        </OmniFormField>
+<LyraTemplateForm TModel="MailboxComposeModel" Model="@_model" OnValidSubmit="@SendAsync">
+    <LyraDataAnnotationsValidator Localizer="@L" />
+    <LyraStack Gap="LyraSpacing.Small">
+        <LyraFormField Label="@L["MailboxFrom"]" For="mailbox-compose-from">
+            <LyraTextBox Id="mailbox-compose-from" Value="@From" ValueExpression="@(() => From)" ReadOnly="true" />
+        </LyraFormField>
+        <LyraFormField Label="@L["MailboxTo"]" Help="@L["MailboxAddressesHint"]" For="mailbox-compose-to" Error="@_recipientError">
+            <LyraTextBox Id="mailbox-compose-to" @bind-Value="_model.To" />
+        </LyraFormField>
         <ValidationMessage For="@(() => _model.To)" />
-        <OmniFormField Label="@L["MailboxCc"]" For="mailbox-compose-cc">
-            <OmniTextBox Id="mailbox-compose-cc" @bind-Value="_model.Cc" />
-        </OmniFormField>
-        <OmniFormField Label="@L["MailboxBcc"]" For="mailbox-compose-bcc">
-            <OmniTextBox Id="mailbox-compose-bcc" @bind-Value="_model.Bcc" />
-        </OmniFormField>
-        <OmniFormField Label="@L["MailboxSubject"]" For="mailbox-compose-subject">
-            <OmniTextBox Id="mailbox-compose-subject" @bind-Value="_model.Subject" />
-        </OmniFormField>
+        <LyraFormField Label="@L["MailboxCc"]" For="mailbox-compose-cc">
+            <LyraTextBox Id="mailbox-compose-cc" @bind-Value="_model.Cc" />
+        </LyraFormField>
+        <LyraFormField Label="@L["MailboxBcc"]" For="mailbox-compose-bcc">
+            <LyraTextBox Id="mailbox-compose-bcc" @bind-Value="_model.Bcc" />
+        </LyraFormField>
+        <LyraFormField Label="@L["MailboxSubject"]" For="mailbox-compose-subject">
+            <LyraTextBox Id="mailbox-compose-subject" @bind-Value="_model.Subject" />
+        </LyraFormField>
         <ValidationMessage For="@(() => _model.Subject)" />
-        <OmniFormField Label="@L["MailboxBody"]" For="mailbox-compose-body">
-            <OmniTextArea Id="mailbox-compose-body" @bind-Value="_model.Body" Rows="12" />
-        </OmniFormField>
+        <LyraFormField Label="@L["MailboxBody"]" For="mailbox-compose-body">
+            <LyraTextArea Id="mailbox-compose-body" @bind-Value="_model.Body" Rows="12" />
+        </LyraFormField>
         <ValidationMessage For="@(() => _model.Body)" />
-        <OmniFormField Label="@L["MailboxAttachments"]" Help="@AttachmentsHint" For="mailbox-compose-attachments">
-            <OmniUpload Id="mailbox-compose-attachments"
+        <LyraFormField Label="@L["MailboxAttachments"]" Help="@AttachmentsHint" For="mailbox-compose-attachments">
+            <LyraUpload Id="mailbox-compose-attachments"
                         Multiple="true"
                         MaximumFiles="@MailboxLimits.MaxAttachmentCount"
                         MaximumFileSize="@MailboxLimits.MaxAttachmentBytes"
@@ -34,15 +34,15 @@
                         FilesChanged="@OnAttachedFilesChanged"
                         Upload="@ReadAttachmentsAsync"
                         Disabled="@_busy" />
-        </OmniFormField>
+        </LyraFormField>
         @if (ForwardedAttachments.Count > 0)
         {
-            <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="mailbox-forwarded">
+            <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted" Class="mailbox-forwarded">
                 @string.Format(L["MailboxForwardedAttachments"], string.Join(", ", ForwardedAttachments.Select(attachment => attachment.FileName)))
-            </OmniText>
+            </LyraText>
         }
-    </OmniStack>
+    </LyraStack>
     <DialogFooter OnCancel="@(() => Dialog.Close())">
-        <OmniButton Variant="OmniButtonVariant.Primary" ButtonType="OmniButtonType.Submit" Busy="@_busy"><Icon><OmniIcon Name="@MaterialIconMap.Resolve("send")" /></Icon><ChildContent><span>@L["MailboxSend"]</span></ChildContent></OmniButton>
+        <LyraButton Variant="LyraButtonVariant.Primary" ButtonType="LyraButtonType.Submit" Busy="@_busy"><Icon><LyraIcon Name="@MaterialIconMap.Resolve("send")" /></Icon><ChildContent><span>@L["MailboxSend"]</span></ChildContent></LyraButton>
     </DialogFooter>
-</OmniTemplateForm>
+</LyraTemplateForm>

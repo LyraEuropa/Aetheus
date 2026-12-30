@@ -115,7 +115,7 @@ public class LoadDataArgsExtensionsTests
         {
             Skip = 0,
             Top = 25,
-            Filters = [new GridFilterDescriptor("Name", "A", OmniDataGridFilterOperator.Contains)]
+            Filters = [new GridFilterDescriptor("Name", "A", LyraDataGridFilterOperator.Contains)]
         };
 
         var page = args.ToClientPage(Rows);
@@ -131,7 +131,7 @@ public class LoadDataArgsExtensionsTests
         {
             Skip = 0,
             Top = 25,
-            Filters = [new GridFilterDescriptor("Name", "mm", OmniDataGridFilterOperator.Contains)]
+            Filters = [new GridFilterDescriptor("Name", "mm", LyraDataGridFilterOperator.Contains)]
         };
 
         Assert.Equal("gamma", Assert.Single(args.ToClientPage(Rows)).Name);
@@ -148,7 +148,7 @@ public class LoadDataArgsExtensionsTests
             Skip = 0,
             Top = 25,
             OrderBy = "Nope desc",
-            Filters = [new GridFilterDescriptor("Nope", "x", OmniDataGridFilterOperator.Contains)]
+            Filters = [new GridFilterDescriptor("Nope", "x", LyraDataGridFilterOperator.Contains)]
         };
 
         Assert.Equal(3, args.ToClientPage(Rows).Count);
@@ -158,18 +158,18 @@ public class LoadDataArgsExtensionsTests
     /// <summary>The ID column's number filter, as the findings routes read it: inclusive bounds and one
     /// identifier left out; a second condition narrows the first; a non-number narrows nothing.</summary>
     [Theory]
-    [InlineData(OmniDataGridFilterOperator.Equals, "7", null, null, 7, 7, null)]
-    [InlineData(OmniDataGridFilterOperator.NotEquals, "7", null, null, null, null, 7)]
-    [InlineData(OmniDataGridFilterOperator.GreaterThan, "7", null, null, 8, null, null)]
-    [InlineData(OmniDataGridFilterOperator.GreaterThanOrEquals, "7", null, null, 7, null, null)]
-    [InlineData(OmniDataGridFilterOperator.LessThan, "7", null, null, null, 6, null)]
-    [InlineData(OmniDataGridFilterOperator.LessThanOrEquals, "7", null, null, null, 7, null)]
-    [InlineData(OmniDataGridFilterOperator.GreaterThan, "4.5", null, null, 5, null, null)]
-    [InlineData(OmniDataGridFilterOperator.Equals, "4.5", null, null, 5, 4, null)]
-    [InlineData(OmniDataGridFilterOperator.GreaterThanOrEquals, "10", OmniDataGridFilterOperator.LessThan, "20", 10, 19, null)]
-    [InlineData(OmniDataGridFilterOperator.Equals, "abc", null, null, null, null, null)]
+    [InlineData(LyraDataGridFilterOperator.Equals, "7", null, null, 7, 7, null)]
+    [InlineData(LyraDataGridFilterOperator.NotEquals, "7", null, null, null, null, 7)]
+    [InlineData(LyraDataGridFilterOperator.GreaterThan, "7", null, null, 8, null, null)]
+    [InlineData(LyraDataGridFilterOperator.GreaterThanOrEquals, "7", null, null, 7, null, null)]
+    [InlineData(LyraDataGridFilterOperator.LessThan, "7", null, null, null, 6, null)]
+    [InlineData(LyraDataGridFilterOperator.LessThanOrEquals, "7", null, null, null, 7, null)]
+    [InlineData(LyraDataGridFilterOperator.GreaterThan, "4.5", null, null, 5, null, null)]
+    [InlineData(LyraDataGridFilterOperator.Equals, "4.5", null, null, 5, 4, null)]
+    [InlineData(LyraDataGridFilterOperator.GreaterThanOrEquals, "10", LyraDataGridFilterOperator.LessThan, "20", 10, 19, null)]
+    [InlineData(LyraDataGridFilterOperator.Equals, "abc", null, null, null, null, null)]
     public void ColumnWholeNumberRange_TurnsTheNumberFilterIntoBounds(
-        OmniDataGridFilterOperator comparison, string value, OmniDataGridFilterOperator? second, string? secondValue,
+        LyraDataGridFilterOperator comparison, string value, LyraDataGridFilterOperator? second, string? secondValue,
         int? from, int? to, int? not)
     {
         var args = new GridLoadArgs { Filters = [new GridFilterDescriptor("Id", value, comparison, second, secondValue)] };

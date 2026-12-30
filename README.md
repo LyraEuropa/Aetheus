@@ -1,4 +1,4 @@
-```
+```text
  █████╗ ███████╗████████╗██╗  ██╗███████╗██╗   ██╗███████╗
 ██╔══██╗██╔════╝╚══██╔══╝██║  ██║██╔════╝██║   ██║██╔════╝
 ███████║█████╗     ██║   ███████║█████╗  ██║   ██║███████╗
@@ -52,7 +52,7 @@ Licensed under the [European Union Public Licence v1.2](LICENSE).
 
 ### Prerequisites
 
-- .NET 10 SDK, version 10.0.202 or later. `global.json` prefers the 10.0.2xx feature band.
+- .NET 11 SDK, version 11.0.101 or later. `global.json` rolls forward to the latest 11.0 feature band.
 - Docker and Docker Compose, for the local database and for container deployment.
 - Playwright browsers, only for E2E tests:
   `pwsh bin/Debug/net11.0/playwright.ps1 install` from `tests/Aetheus.E2E/`.
@@ -70,6 +70,10 @@ cp src/Aetheus.Back/appsettings.Development.json.example src/Aetheus.Back/appset
 the backend generates an ephemeral signing key at startup and every token is invalidated on restart.
 The connection string in the template already matches the local database container, which the
 launchers start for you.
+
+The E2E suites (`-te`, `-ta`, and the pre-push hook that runs `-ta`) need this file too. They sign in
+with the default password of `tests/Aetheus.E2E/PlaywrightConfig.cs`: use the same value for
+`Auth:AdminPassword`, or set `E2E_ADMIN_PASSWORD` to yours.
 
 Do the same for `src/Aetheus.Agent.Windows/appsettings.Development.json.example` when you run the
 Windows agent from source.
@@ -102,7 +106,7 @@ PostgreSQL container, run the backend and the frontend, and keep test databases 
 Both launchers expose the same test flags:
 
 ```bash
-./launch-linux.sh -t          # unit tests, including the analyzer suite
+./launch-linux.sh -t          # every unit suite: back, front, agent core, analyzers and JavaScript
 ./launch-linux.sh -ti         # integration tests on Testcontainers PostgreSQL
 ./launch-linux.sh -te         # Playwright E2E tests on an isolated ephemeral database
 ./launch-linux.sh -tec <name> # E2E tests filtered by category
@@ -175,21 +179,22 @@ sh deploy/remote-deploy/deploy.sh -d        # stop
 
 ```
 src/
-  Aetheus.Back/            ASP.NET Core API (.NET 10)
-  Aetheus.Front/           Blazor WebAssembly dashboard
-  Aetheus.Shared/          DTOs, enums, API contracts
-  Aetheus.Agent.Core/      Platform-agnostic agent library
-  Aetheus.Agent.Linux/     Linux worker service
-  Aetheus.Agent.Windows/   Windows worker service
-  Aetheus.Cli/             Command line client
-  Aetheus.Analyzers/       Custom Roslyn analyzers
-  Aetheus.Telemetry/       Optional OpenTelemetry package
-  Aetheus.WebAnalytics/    Optional web analytics package
-tests/                     Unit, integration, architecture and Playwright E2E suites
-deploy/                    Dockerfiles, compose files, Apache templates, scripts, pipeline templates
-packages/                  Published package sources
-examples/                  Sample consumers
-templates/                 Vertical-slice scaffolding
+  Aetheus.Back/                ASP.NET Core API (.NET 11)
+  Aetheus.Front/               Blazor WebAssembly dashboard
+  Aetheus.Shared/              DTOs, enums, API contracts
+  Aetheus.Agent.Core/          Platform-agnostic agent library
+  Aetheus.Agent.Linux/         Linux worker service
+  Aetheus.Agent.Windows/       Windows worker service
+  Aetheus.Agent.Functions.Cli/ aetheus-fn, runs one pipeline function inside a step container
+  Aetheus.Cli/                 Command line client
+  Aetheus.Analyzers/           Custom Roslyn analyzers
+  Aetheus.Telemetry/           Optional OpenTelemetry package
+  Aetheus.WebAnalytics/        Optional web analytics package
+tests/                       Unit, integration, architecture and Playwright E2E suites
+deploy/                      Dockerfiles, compose files, Apache templates, scripts, pipeline templates
+packages/                    Published package sources
+examples/                    Sample consumers
+templates/                   Vertical-slice scaffolding
 ```
 
 ## Contributing

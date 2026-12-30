@@ -24,11 +24,11 @@ internal static class PipelineRunAiResults
     }
 
     public static Task OpenAsync(
-        OmniDialogService dialog,
+        LyraDialogService dialog,
         IStringLocalizer<AppStrings> localizer,
         AiRunResultDto result) =>
         dialog.OpenAsync<AiResultDialog>(
             localizer["AiRunResult"],
             new Dictionary<string, object?> { ["InitialResult"] = result },
-            new OmniDialogOptions { Width = "920px", Height = "80vh", AutoFocusFirstElement = false });
+            new LyraDialogOptions { Width = "920px", Height = "80vh", AutoFocusFirstElement = false });
 }

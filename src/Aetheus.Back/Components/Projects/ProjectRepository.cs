@@ -76,10 +76,17 @@ public class ProjectRepository(
     {
         if (projectIds.Count == 0) return [];
 
+        // The repository the project kept as its source, else its oldest one.
         return await db.GitInternalRepos.AsNoTracking()
             .Where(repository => projectIds.Contains(repository.ProjectId))
             .GroupBy(repository => repository.ProjectId)
-            .Select(group => new { ProjectId = group.Key, RepositoryId = group.Min(repository => repository.Id) })
+            .Select(group => new
+            {
+                ProjectId = group.Key,
+                RepositoryId = group.Min(repository =>
+                    repository.Project.SourceRepositoryId == repository.Id && !repository.IsConfiguration ? (int?)repository.Id : null)
+                    ?? group.Min(repository => repository.Id)
+            })
             .ToDictionaryAsync(item => item.ProjectId, item => item.RepositoryId, ct)
             .ConfigureAwait(false);
     }
@@ -313,16 +320,15 @@ public class ProjectRepository(
 
     public async Task<Project?> GetProjectDetailAsync(int id, CancellationToken ct = default)
     {
-        return await db.Projects
+        var project = await db.Projects
             .AsNoTracking()
             .Where(p => p.Id == id)
             .Include(p => p.Pipelines)
-                .ThenInclude(pl => pl.Runs.OrderByDescending(r => r.StartedAt).Take(10))
-                    .ThenInclude(r => r.StepRuns.Where(s => !s.IsSystem && s.ServerId != null).OrderBy(s => s.Order).Take(1))
-                        .ThenInclude(s => s.Server)
             .AsSplitQuery()
             .FirstOrDefaultAsync(ct)
             .ConfigureAwait(false);
+        if (project is not null) await ProjectRecentRuns.AttachAsync(db, project, ct).ConfigureAwait(false);
+        return project;
     }
 
     public Task<Dictionary<int, string>> GetActiveRunStepLabelsAsync(int projectId, CancellationToken ct = default) =>
@@ -534,7 +540,9 @@ public class ProjectRepository(
     public Task<TaskFilterValuesDto> GetTaskFilterValuesAsync(int projectId, CancellationToken ct = default)
         => TaskListQuery.FilterValuesAsync(ProjectTasks(projectId), ct);
 
+    // Whatever became of the server since: retired, or moved to another organization.
     private IQueryable<ServerTask> ProjectTasks(int projectId) => db.Tasks
+        .IgnoreQueryFilters([ServerQueryFilters.ExcludeRetired])
         .Where(t => t.PipelineRun != null && t.PipelineRun.Pipeline.ProjectId == projectId)
         .AsNoTracking();
 
@@ -575,9 +583,7 @@ public class ProjectRepository(
 
     public async Task<List<ServerTask>> GetRecentTasksAsync(int projectId, int count, CancellationToken ct = default)
     {
-        return await db.Tasks
-            .Where(t => t.PipelineRun != null && t.PipelineRun.Pipeline.ProjectId == projectId)
-            .AsNoTracking()
+        return await ProjectTasks(projectId)
             .Include(t => t.Server)
             .OrderByDescending(t => t.CreatedAt)
             .Take(count)

@@ -52,7 +52,7 @@ internal sealed class HostPackageActivityProbe(
     /// <summary><c>%D</c>: the device number in hex, <c>%i</c>: the inode, one line per lock file that exists.</summary>
     internal static readonly IReadOnlyList<string> StatArgv = ["-L", "--format=%D:%i", "--", .. DpkgLocks];
 
-    internal const string LockHeld = "the dpkg lock is held (apt, dpkg or unattended-upgrades is installing packages)";
+    internal const string LockHeld = ServerRebootOutcomeDetails.DpkgLockHeld;
 
     private const int DetailLength = 160;
     private static readonly TimeSpan CallTimeout = TimeSpan.FromSeconds(15);
@@ -70,7 +70,7 @@ internal sealed class HostPackageActivityProbe(
             ["show", "--property=ActiveState", "--", AgentHelperPaths.SystemUpdateUnit], ct, CallTimeout).ConfigureAwait(false);
         var unit = show.ExitCode == 0 ? UnitState.Parse(show.StdOut) : null;
         if (unit?.Running == true)
-            return new HostPackageState(true, $"{AgentHelperPaths.SystemUpdateUnit} is running", null);
+            return new HostPackageState(true, ServerRebootOutcomeDetails.UpdateUnitRunning, null);
         if (unit is null)
             unreadable.Add(Failed(string.Create(CultureInfo.InvariantCulture, $"systemctl show failed (exit {show.ExitCode})"), show.StdErr));
         else if (unit.ActiveState.Length == 0)
@@ -121,12 +121,12 @@ internal sealed class HostPackageActivityProbe(
             case null:
                 return (null, $"{DpkgUpdates} could not be listed");
             case true:
-                return ($"dpkg was interrupted: {DpkgUpdates} is not empty (run 'dpkg --configure -a')", null);
+                return (ServerRebootOutcomeDetails.DpkgInterrupted, null);
         }
 
         var audit = await shell.RunExecAsync("dpkg", ["--audit"], ct, CallTimeout).ConfigureAwait(false);
         if (FirstLine(audit.StdOut) is { } first)
-            return ("dpkg --audit reports packages left half-done: " + first, null);
+            return (ServerRebootOutcomeDetails.DpkgAudit + first, null);
         if (audit.ExitCode != 0)
         {
             return (null, Failed(string.Create(CultureInfo.InvariantCulture,

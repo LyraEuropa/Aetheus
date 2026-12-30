@@ -86,9 +86,9 @@ public class SetPasswordTests : BunitContext
         await SubmitAsync(cut, "Chosen-Password-2026!");
 
         cut.Render();
-        Assert.Empty(cut.FindAll(".omni-busy"));
+        Assert.Empty(cut.FindAll(".lyra-busy"));
         cut.Render();
         Assert.Contains("SaveFailed", cut.Find(".password-setup-error").TextContent);
-        Assert.Contains(Services.Toasts(), toast => toast.Severity == OmniEurope.Blazor.Components.OmniSeverity.Danger);
+        Assert.Contains(Services.Toasts(), toast => toast.Severity == LyraEuropa.Blazor.Components.LyraSeverity.Danger);
     }
 }

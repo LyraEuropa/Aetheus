@@ -40,6 +40,7 @@ $Project = ''
 $Repo = 7
 $Source = 'C:\harness\source-repository'
 $Branch = 'develop'
+$WhatIf = $Scenario -like '*whatif'
 
 $FakeToken = 'aeth_pat_harnessFakeTokenNotARealSecret'
 $FakeUser = 'harness-user'
@@ -65,6 +66,26 @@ function Invoke-AetheusApi {
     if ($Method -eq 'GET' -and $Path -eq "/api/git/repos/$Repo") {
         return [pscustomobject]@{ isExternalMirror = ($Scenario -like 'sync-*' -and $Scenario -ne 'sync-not-a-mirror'); cloneUrl = $CloneUrl; projectId = 42; slug = 'harness-mirror' }
     }
+    if ($Scenario -like 'register-*' -or $Scenario -like 'copy-*') {
+        # The list of a project: its own pipeline 10, and 11 of one of its environments, which carries the same name.
+        $listed = @(
+            if ($Scenario -ne 'register-environment-only') { [pscustomobject]@{ id = 10; name = 'atlas-ci'; projectId = 42; environmentId = $null } }
+            [pscustomobject]@{ id = 11; name = 'atlas-ci'; projectId = $null; environmentId = 4 })
+        switch ("$Method $Path") {
+            'GET /api/external-repos/project/42' { return $null }
+            'GET /api/git/repos?projectId=42&page=1&pageSize=200' { return [pscustomobject]@{ items = @([pscustomobject]@{ id = 7; slug = 'atlas'; isExternalMirror = $false; isAdditionalSource = $false; isConfiguration = $false }); hasNext = $false } }
+            'GET /api/git/repos/7/tree?ref=develop&path=.pipeline&page=1&pageSize=200' { return [pscustomobject]@{ items = @([pscustomobject]@{ type = 'Blob'; name = 'atlas-ci.yaml' }); hasNext = $false } }
+            'GET /api/git/repos/7/blob?ref=develop&path=.pipeline%2Fatlas-ci.yaml' { return [pscustomobject]@{ content = 'name: atlas-ci' } }
+            'GET /api/Pipelines?projectId=42&page=1&pageSize=200' { return [pscustomobject]@{ items = $listed; hasNext = $false } }
+            'GET /api/Pipelines/10' { return [pscustomobject]@{ yamlDefinition = 'name: atlas-ci'; sourceBranch = 'develop' } }
+            'GET /api/Pipelines/11' { return [pscustomobject]@{ yamlDefinition = 'name: of-the-environment'; sourceBranch = $null } }
+            'POST /api/Pipelines' { return [pscustomobject]@{ id = 12 } }
+            'POST /api/pipelines/setup/copy-plan' {
+                Write-Host "COPIED-IDS: $($Body.pipelineIds -join ',')"
+                return [pscustomobject]@{ pipelines = @(); libraries = @(); vaults = @() }
+            }
+        }
+    }
     if ($Method -eq 'GET' -and $Path -eq '/api/external-repos/project/42') {
         if ($Scenario -eq 'sync-no-external-source') { return $null }
         return [pscustomobject]@{ slug = $(if ($Scenario -eq 'sync-other-mirror') { 'another-mirror' } else { 'harness-mirror' }) }
@@ -75,6 +96,14 @@ function Invoke-AetheusApi {
     }
     if ($Method -eq 'GET' -and $Path -eq "/api/git/repos/$Repo/commits?ref=develop&page=1&pageSize=1") {
         return [pscustomobject]@{ items = @([pscustomobject]@{ sha = $Sha; message = 'feat: harness head' }) }
+    }
+    if ($Method -eq 'GET' -and $Path -eq '/api/organizations/administered') {
+        # One object per response, an array included, as Invoke-RestMethod hands it over.
+        $organizations = @([pscustomobject]@{ id = 8; name = 'Dacer' }, [pscustomobject]@{ id = 3; name = 'Aetheus' })
+        return , $(if ($Scenario -eq 'project-single') { @($organizations[1]) } else { $organizations })
+    }
+    if ($Method -eq 'POST' -and $Path -eq '/api/Projects') {
+        return [pscustomobject]@{ id = 42; name = $Body.name; organizationId = $Body.organizationId; defaultBranch = $Body.defaultBranch }
     }
     if ($Method -eq 'GET' -and $Path -eq '/api/Users/me') { return [pscustomobject]@{ username = $FakeUser } }
     throw "harness: no answer scripted for $Method $Path"
@@ -115,6 +144,11 @@ function git {
             $global:LASTEXITCODE = 0
             return @("$Sha refs/heads/develop", "$Sha refs/tags/v1")
         }
+        { $_ -eq 'ls-remote' -and $WhatIf } {
+            Write-Host "GITCALL: $($arguments -join ' ') patInEnv=$($null -ne $env:GIT_CONFIG_VALUE_0)"
+            $global:LASTEXITCODE = 0
+            return @("$Sha`trefs/heads/develop", "$Sha`trefs/heads/main", "$Sha`trefs/tags/v1", "$Sha`trefs/tags/v1^{}")
+        }
         { $_ -in 'push', 'ls-remote' } {
             $inFiles = @(Get-ChildItem -LiteralPath $script:WorkDirectory -Recurse -File |
                     Select-String -SimpleMatch -Pattern $FakeToken, ([Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes("${FakeUser}:$FakeToken")))).Count -gt 0
@@ -154,6 +188,34 @@ switch -Wildcard ($Scenario) {
         }
         Write-Host "APICALLS: $($script:ApiCalls.Count) $($script:ApiCalls -join ', ')"
     }
+    'project-*' {
+        function Get-ProjectList { return @() }
+        $Name = 'zz-harness'
+        $Repository = ''
+        $Description = ''
+        $Organization = switch ($Scenario) { 'project-named' { 8 } 'project-unknown' { 99 } default { 0 } }
+        try {
+            Invoke-ProjectCreate | ForEach-Object { Write-Host "OUT: $_" }
+            Write-Host 'OUTCOME: completed'
+        }
+        catch {
+            Write-Host "OUTCOME: $($_.Exception.GetType().Name): $($_.Exception.Message)"
+        }
+        Write-Host "APICALLS: $($script:ApiCalls.Count) $($script:ApiCalls -join ', ')"
+    }
+    'create-whatif' {
+        $Project = '42'
+        $Name = 'harness-new'
+        $Description = 'text'
+        Invoke-RepositoryCreate | ForEach-Object { Write-Host "OUT: $_" }
+        Write-Host "APICALLS: $($script:ApiCalls.Count) $($script:ApiCalls -join ', ')"
+    }
+    'push-whatif' {
+        Invoke-RepositoryPush | ForEach-Object { Write-Host "OUT: $_" }
+        Write-Host "APICALLS: $($script:ApiCalls.Count) $($script:ApiCalls -join ', ')"
+        Write-Host "CLONED: $($null -ne $script:WorkDirectory)"
+        break
+    }
     'push-*' {
         # A variable the caller already had is given back its own value, not removed.
         [Environment]::SetEnvironmentVariable('GIT_TERMINAL_PROMPT', 'caller-value')
@@ -177,6 +239,22 @@ switch -Wildcard ($Scenario) {
         Write-Host "MIRRORLEFT: $(Test-Path -LiteralPath $script:WorkDirectory)"
         # The shadowed Remove-Item left the mirror behind on purpose; the real cmdlet removes it now.
         if (Test-Path -LiteralPath $script:WorkDirectory) { Microsoft.PowerShell.Management\Remove-Item -LiteralPath $script:WorkDirectory -Recurse -Force }
+    }
+    { $_ -like 'register-*' -or $_ -like 'copy-*' } {
+        $Project = 'atlas'
+        $From = 'source'
+        $Prefix = ''
+        $SourcePrefix = ''
+        $Only = @('atlas-ci')
+        $PlanOnly = $true
+        try {
+            $(if ($Scenario -like 'copy-*') { Invoke-PipelineCopy } else { Invoke-PipelineRegister }) | ForEach-Object { Write-Host "OUT: $_" }
+            Write-Host 'OUTCOME: completed'
+        }
+        catch {
+            Write-Host "OUTCOME: $($_.Exception.GetType().Name): $($_.Exception.Message)"
+        }
+        Write-Host "APICALLS: $($script:ApiCalls.Count) $($script:ApiCalls -join ', ')"
     }
     'sync-*' {
         try {

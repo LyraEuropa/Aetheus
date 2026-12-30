@@ -2,8 +2,8 @@
 using Aetheus.Front.Components.Servers.ServerDetailSections;
 using Aetheus.Front.Tests.TestDoubles;
 using Bunit;
+using LyraEuropa.Blazor.Components;
 using Microsoft.Extensions.DependencyInjection;
-using OmniEurope.Blazor.Components;
 
 namespace Aetheus.Front.Tests.Pages.Servers;
 
@@ -23,8 +23,8 @@ public sealed class ServerOverviewDevelopmentWorkstationTests : BunitContext
         ServerOverviewTabsTests.OpenTab(this, "runner");
     }
 
-    private ImmediateDialogService Dialog => (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
-    private OmniOverlayService Toasts => Services.GetRequiredService<OmniOverlayService>();
+    private ImmediateDialogService Dialog => (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
+    private LyraOverlayService Toasts => Services.GetRequiredService<LyraOverlayService>();
 
     private IRenderedComponent<ServerOverviewSection> RenderSection(bool declared, Action<ServerDetailDto>? changed = null) =>
         Render<ServerOverviewSection>(p => p
@@ -73,7 +73,7 @@ public sealed class ServerOverviewDevelopmentWorkstationTests : BunitContext
         Assert.Contains(_handler.RequestDetails, request => request.Url.Contains(WorkstationUrl, StringComparison.Ordinal)
             && request.Body!.Contains("true", StringComparison.Ordinal));
         Assert.Contains("DevelopmentWorkstationWithdraw", cut.Markup, StringComparison.Ordinal);
-        Assert.Equal(OmniSeverity.Success, Assert.Single(Toasts.Toasts()).Severity);
+        Assert.Equal(LyraSeverity.Success, Assert.Single(Toasts.Toasts()).Severity);
     }
 
     [Fact]
@@ -87,7 +87,7 @@ public sealed class ServerOverviewDevelopmentWorkstationTests : BunitContext
         Assert.Null(Dialog.LastConfirmMessage);
         Assert.Contains(_handler.RequestDetails, request => request.Url.Contains(WorkstationUrl, StringComparison.Ordinal)
             && request.Body!.Contains("false", StringComparison.Ordinal));
-        Assert.Equal(OmniSeverity.Success, Assert.Single(Toasts.Toasts()).Severity);
+        Assert.Equal(LyraSeverity.Success, Assert.Single(Toasts.Toasts()).Severity);
     }
 
     [Fact]
@@ -98,7 +98,7 @@ public sealed class ServerOverviewDevelopmentWorkstationTests : BunitContext
 
         await ClickAsync(cut, "DevelopmentWorkstationWithdraw");
 
-        Assert.Equal(OmniSeverity.Danger, Assert.Single(Toasts.Toasts()).Severity);
+        Assert.Equal(LyraSeverity.Danger, Assert.Single(Toasts.Toasts()).Severity);
         Assert.Contains("DevelopmentWorkstationWithdraw", cut.Markup, StringComparison.Ordinal);
     }
 }

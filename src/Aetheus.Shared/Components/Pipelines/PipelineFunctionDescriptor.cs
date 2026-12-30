@@ -53,6 +53,11 @@ public sealed record PipelineFunctionDescriptor(
     /// </summary>
     public IReadOnlyList<string> Secrets { get; init; } = [];
 
+    /// <summary>The capability only the agents that have this function declare, or <c>null</c> for a function every
+    /// supported agent has. A stage reads the names of such functions its agent has in <c>AGENT_OPTIONAL_FUNCTIONS</c>
+    /// (<c>PipelineOptionalFunctions</c>), so a template can do without one on an older agent.</summary>
+    public string? OptionalCapability { get; init; }
+
     /// <summary>The task kind this function is dispatched as.</summary>
     public OperationKind Operation => Access switch
     {

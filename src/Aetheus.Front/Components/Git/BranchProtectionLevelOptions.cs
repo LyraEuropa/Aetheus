@@ -6,8 +6,8 @@ namespace Aetheus.Front.Components.Git;
 /// for the rule dialog and the rule grid.</summary>
 public static class BranchProtectionLevelOptions
 {
-    public static List<OmniOption<BranchProtectionLevel>> Build(IStringLocalizer localizer) =>
+    public static List<LyraOption<BranchProtectionLevel>> Build(IStringLocalizer localizer) =>
         Enum.GetValues<BranchProtectionLevel>()
-            .Select(level => new OmniOption<BranchProtectionLevel>(level, localizer.Localize(level)))
+            .Select(level => new LyraOption<BranchProtectionLevel>(level, localizer.Localize(level)))
             .ToList();
 }

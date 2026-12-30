@@ -9,7 +9,7 @@ namespace Aetheus.Front.Tests.Pages.Projects;
 
 /// <summary>
 /// Recette R3-71: the project's settings page keeps its one irreversible action, deleting the project, in
-/// an OE danger zone at the end of the page, and that action still opens the project's own deletion
+/// an LE danger zone at the end of the page, and that action still opens the project's own deletion
 /// dialog (R2-122), not a plain yes or no.
 /// </summary>
 public sealed class ProjectSettingsDangerZoneTests : BunitContext
@@ -21,7 +21,7 @@ public sealed class ProjectSettingsDangerZoneTests : BunitContext
     {
         _handler = BunitTestHelper.RegisterServices(this, isAdmin: true);
         BunitTestHelper.UseImmediateDialogs(this);
-        _dialog = (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+        _dialog = (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
     }
 
     [Fact]
@@ -34,8 +34,8 @@ public sealed class ProjectSettingsDangerZoneTests : BunitContext
 
         var cut = Render<Edit>(parameters => parameters.Add(page => page.Id, 7));
 
-        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll(".omni-settings-danger-zone button")));
-        var delete = cut.Find(".omni-settings-danger-zone button");
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll(".lyra-settings-danger-zone button")));
+        var delete = cut.Find(".lyra-settings-danger-zone button");
         Assert.Contains("Delete", delete.TextContent, StringComparison.Ordinal);
         delete.Click();
 

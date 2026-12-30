@@ -17,4 +17,10 @@ public class PipelineResourceLock
     public PipelineRun PipelineRun { get; set; } = null!;
 
     public const int MaxKeyLength = 200;
+
+    /// <summary>The key of an environment lock: this prefix, then the environment's id.</summary>
+    public const string EnvironmentKeyPrefix = "environment:";
+
+    /// <summary>The key of the production of a project without a production environment: this prefix, then the project's id.</summary>
+    public const string ProductionKeyPrefix = "production:project:";
 }

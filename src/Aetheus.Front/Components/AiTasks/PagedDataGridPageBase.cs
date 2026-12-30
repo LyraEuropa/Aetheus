@@ -7,7 +7,7 @@ public abstract class PagedDataGridPageBase<T> : ComponentBase
 {
     [Inject] protected ApiClient Api { get; set; } = default!;
     [Inject] protected IStringLocalizer<AppStrings> L { get; set; } = default!;
-    [Inject] protected OmniDialogService Dialog { get; set; } = default!;
+    [Inject] protected LyraDialogService Dialog { get; set; } = default!;
     [Inject] protected BreadcrumbService Breadcrumb { get; set; } = default!;
     [Inject] protected UiActions Ui { get; set; } = default!;
 

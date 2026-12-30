@@ -9,7 +9,7 @@ namespace Aetheus.Front.Tests.Architecture;
 /// rendering.</summary>
 public sealed class EnumColumnRenderAuditTests
 {
-    private static readonly Regex ColumnOpen = new(@"<OmniDataGridColumn\b", RegexOptions.Compiled);
+    private static readonly Regex ColumnOpen = new(@"<LyraDataGridColumn\b", RegexOptions.Compiled);
     private static readonly Regex Attribute = new(@"\b(?<name>[A-Za-z]+)=""(?<value>[^""]*)""", RegexOptions.Compiled);
     private static readonly Regex TemplateElement = new(@"<Template\b(?<attributes>[^>]*)>(?<body>.*?)</Template>", RegexOptions.Singleline | RegexOptions.Compiled);
 
@@ -114,7 +114,7 @@ public sealed class EnumColumnRenderAuditTests
             var body = string.Empty;
             if (!opening.EndsWith("/>", StringComparison.Ordinal))
             {
-                var close = text.IndexOf("</OmniDataGridColumn>", end, StringComparison.Ordinal);
+                var close = text.IndexOf("</LyraDataGridColumn>", end, StringComparison.Ordinal);
                 if (close > end) body = text[(end + 1)..close];
             }
             yield return (opening, body, text.AsSpan(0, index).Count('\n') + 1);

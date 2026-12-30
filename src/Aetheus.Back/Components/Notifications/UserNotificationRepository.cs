@@ -6,10 +6,10 @@ namespace Aetheus.Back.Components.Notifications;
 public sealed class UserNotificationRepository(AppDbContext db) : IUserNotificationRepository
 {
     public async Task<(List<NotificationDelivery> Items, int Total)> GetDeliveriesPagedAsync(
-        int recipientUserId, int page, int pageSize, UserNotificationPageRequest request, CancellationToken ct = default)
+        int recipientUserId, int page, int pageSize, UserNotificationPageRequest request, CancellationToken ct = default,
+        int? organizationId = null)
     {
-        var query = Filter(db.NotificationDeliveries.AsNoTracking()
-            .Where(delivery => delivery.RecipientUserId == recipientUserId), request);
+        var query = Filter((await DeliveriesOfAsync(recipientUserId, organizationId, ct).ConfigureAwait(false)).AsNoTracking(), request);
         var total = await query.CountAsync(ct).ConfigureAwait(false);
         var items = await Order(query.Include(delivery => delivery.Channel), request.SortBy, request.SortDescending)
             .Skip((page - 1) * pageSize)
@@ -40,9 +40,8 @@ public sealed class UserNotificationRepository(AppDbContext db) : IUserNotificat
         return UserNotificationListQuery.Columns.ApplyFilters(query, request.Filters);
     }
 
-    public async Task<List<string>> GetEventTypesAsync(int recipientUserId, CancellationToken ct = default) =>
-        await db.NotificationDeliveries.AsNoTracking()
-            .Where(delivery => delivery.RecipientUserId == recipientUserId)
+    public async Task<List<string>> GetEventTypesAsync(int recipientUserId, CancellationToken ct = default, int? organizationId = null) =>
+        await (await DeliveriesOfAsync(recipientUserId, organizationId, ct).ConfigureAwait(false)).AsNoTracking()
             .Select(delivery => delivery.EventType)
             .Distinct()
             .OrderBy(eventType => eventType)
@@ -68,19 +67,35 @@ public sealed class UserNotificationRepository(AppDbContext db) : IUserNotificat
         return sortDescending ? ordered.ThenByDescending(delivery => delivery.Id) : ordered.ThenBy(delivery => delivery.Id);
     }
 
-    public Task<int> CountUnreadAsync(int recipientUserId, CancellationToken ct = default) =>
-        db.NotificationDeliveries.AsNoTracking()
-            .CountAsync(delivery => delivery.RecipientUserId == recipientUserId && delivery.ReadAt == null, ct);
+    public async Task<int> CountUnreadAsync(int recipientUserId, CancellationToken ct = default, int? organizationId = null) =>
+        await (await DeliveriesOfAsync(recipientUserId, organizationId, ct).ConfigureAwait(false)).AsNoTracking()
+            .CountAsync(delivery => delivery.ReadAt == null, ct).ConfigureAwait(false);
+
+    /// <summary>The user's deliveries, only those of <paramref name="organizationId"/> when it is given.</summary>
+    private async Task<IQueryable<NotificationDelivery>> DeliveriesOfAsync(int recipientUserId, int? organizationId, CancellationToken ct)
+    {
+        var deliveries = db.NotificationDeliveries.Where(delivery => delivery.RecipientUserId == recipientUserId);
+        if (organizationId is not { } organization) return deliveries;
+        var projectIds = await db.Projects.AsNoTracking()
+            .Where(project => project.OrganizationId == organization)
+            .Select(project => project.Id).ToListAsync(ct).ConfigureAwait(false);
+        var serverIds = await db.Servers.AsNoTracking()
+            .IgnoreQueryFilters([ServerQueryFilters.ExcludeRetired])
+            .Where(server => server.OrganizationId == organization)
+            .Select(server => server.Id).ToListAsync(ct).ConfigureAwait(false);
+        return deliveries.Where(NotificationOrganizationFilter.OwnedBy(projectIds, serverIds));
+    }
 
     public Task<NotificationDelivery?> FindDeliveryForRecipientAsync(
         int id, int recipientUserId, CancellationToken ct = default) =>
         db.NotificationDeliveries
             .FirstOrDefaultAsync(delivery => delivery.Id == id && delivery.RecipientUserId == recipientUserId, ct);
 
-    public async Task<int> MarkAllReadAsync(int recipientUserId, DateTime readAt, CancellationToken ct = default)
+    public async Task<int> MarkAllReadAsync(
+        int recipientUserId, DateTime readAt, CancellationToken ct = default, int? organizationId = null)
     {
-        var unread = db.NotificationDeliveries
-            .Where(delivery => delivery.RecipientUserId == recipientUserId && delivery.ReadAt == null);
+        var unread = (await DeliveriesOfAsync(recipientUserId, organizationId, ct).ConfigureAwait(false))
+            .Where(delivery => delivery.ReadAt == null);
         if (db.Database.IsRelational())
         {
             return await unread

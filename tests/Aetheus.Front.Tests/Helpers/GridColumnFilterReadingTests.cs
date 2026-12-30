@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: EUPL-1.2
 using Aetheus.Front.Components.Git;
-using OmniEurope.Blazor.Components;
+using LyraEuropa.Blazor.Components;
 
 namespace Aetheus.Front.Tests.Helpers;
 
@@ -13,7 +13,7 @@ public sealed class GridColumnFilterReadingTests
     [Fact]
     public void ColumnFilter_ReturnsTheTypedText_MatchingThePropertyCaseInsensitively()
     {
-        var args = With(new GridFilterDescriptor("Name", "alpha", OmniDataGridFilterOperator.Contains));
+        var args = With(new GridFilterDescriptor("Name", "alpha", LyraDataGridFilterOperator.Contains));
 
         Assert.Equal("alpha", args.ColumnFilter("name"));
         Assert.Equal("alpha", args.ColumnFilter("NAME"));
@@ -23,9 +23,9 @@ public sealed class GridColumnFilterReadingTests
     public void ColumnFilter_IsNull_ForAnotherColumn_ABlankValue_OrNoFilters()
     {
         var args = With(
-            new GridFilterDescriptor("Name", "alpha", OmniDataGridFilterOperator.Contains),
-            new GridFilterDescriptor("Owner", "   ", OmniDataGridFilterOperator.Contains),
-            new GridFilterDescriptor("Empty", null, OmniDataGridFilterOperator.Contains));
+            new GridFilterDescriptor("Name", "alpha", LyraDataGridFilterOperator.Contains),
+            new GridFilterDescriptor("Owner", "   ", LyraDataGridFilterOperator.Contains),
+            new GridFilterDescriptor("Empty", null, LyraDataGridFilterOperator.Contains));
 
         Assert.Null(args.ColumnFilter("Status"));
         Assert.Null(args.ColumnFilter("Owner"));
@@ -36,7 +36,7 @@ public sealed class GridColumnFilterReadingTests
     [Fact]
     public void ColumnFilterOfAnEnum_ReadsAMemberName_IgnoringCase()
     {
-        var args = With(new GridFilterDescriptor("Order", "descending", OmniDataGridFilterOperator.Equals));
+        var args = With(new GridFilterDescriptor("Order", "descending", LyraDataGridFilterOperator.Equals));
 
         Assert.Equal(GridSortOrder.Descending, args.ColumnFilter<GridSortOrder>("order"));
     }
@@ -44,7 +44,7 @@ public sealed class GridColumnFilterReadingTests
     [Fact]
     public void ColumnFilterOfAnEnum_KeepsAValueAlreadyOfTheEnumType()
     {
-        var args = With(new GridFilterDescriptor("Order", GridSortOrder.Ascending, OmniDataGridFilterOperator.Equals));
+        var args = With(new GridFilterDescriptor("Order", GridSortOrder.Ascending, LyraDataGridFilterOperator.Equals));
 
         Assert.Equal(GridSortOrder.Ascending, args.ColumnFilter<GridSortOrder>("Order"));
     }
@@ -53,8 +53,8 @@ public sealed class GridColumnFilterReadingTests
     public void ColumnFilterOfAnEnum_IsNull_ForAnUnknownMember_AnotherColumn_ANullValue_OrNoFilters()
     {
         var args = With(
-            new GridFilterDescriptor("Order", "sideways", OmniDataGridFilterOperator.Equals),
-            new GridFilterDescriptor("Empty", null, OmniDataGridFilterOperator.Equals));
+            new GridFilterDescriptor("Order", "sideways", LyraDataGridFilterOperator.Equals),
+            new GridFilterDescriptor("Empty", null, LyraDataGridFilterOperator.Equals));
 
         Assert.Null(args.ColumnFilter<GridSortOrder>("Order"));
         Assert.Null(args.ColumnFilter<GridSortOrder>("Other"));
@@ -65,7 +65,7 @@ public sealed class GridColumnFilterReadingTests
     [Fact]
     public void ColumnDateRange_ALowerBoundAlone_LeavesTheEndOpen_AsUtc()
     {
-        var args = With(new GridFilterDescriptor("At", "2026-03-10", OmniDataGridFilterOperator.GreaterThanOrEquals));
+        var args = With(new GridFilterDescriptor("At", "2026-03-10", LyraDataGridFilterOperator.GreaterThanOrEquals));
 
         var (from, to) = args.ColumnDateRange("At");
 
@@ -77,8 +77,8 @@ public sealed class GridColumnFilterReadingTests
     [Fact]
     public void ColumnDateRange_TheSecondConditionGivesTheExclusiveEnd()
     {
-        var args = With(new GridFilterDescriptor("At", "2026-03-10", OmniDataGridFilterOperator.GreaterThanOrEquals,
-            OmniDataGridFilterOperator.LessThan, "2026-03-12"));
+        var args = With(new GridFilterDescriptor("At", "2026-03-10", LyraDataGridFilterOperator.GreaterThanOrEquals,
+            LyraDataGridFilterOperator.LessThan, "2026-03-12"));
 
         var (from, to) = args.ColumnDateRange("At");
 
@@ -89,9 +89,9 @@ public sealed class GridColumnFilterReadingTests
     [Fact]
     public void ColumnDateRange_AnUnreadableDate_OrAnotherOperator_LeavesThatSideOpen()
     {
-        var unreadable = With(new GridFilterDescriptor("At", "not a date", OmniDataGridFilterOperator.GreaterThanOrEquals,
-            OmniDataGridFilterOperator.LessThan, "2026-03-12"));
-        var otherOperator = With(new GridFilterDescriptor("At", "2026-03-10", OmniDataGridFilterOperator.Contains));
+        var unreadable = With(new GridFilterDescriptor("At", "not a date", LyraDataGridFilterOperator.GreaterThanOrEquals,
+            LyraDataGridFilterOperator.LessThan, "2026-03-12"));
+        var otherOperator = With(new GridFilterDescriptor("At", "2026-03-10", LyraDataGridFilterOperator.Contains));
 
         Assert.Equal((null, new DateTime(2026, 3, 12, 0, 0, 0, DateTimeKind.Utc)), unreadable.ColumnDateRange("At"));
         Assert.Equal(((DateTime?)null, (DateTime?)null), otherOperator.ColumnDateRange("At"));
@@ -102,9 +102,9 @@ public sealed class GridColumnFilterReadingTests
     [Theory]
     [InlineData("added", "git-file-status-icon diff-file-stat-add")]
     [InlineData("Deleted", "git-file-status-icon diff-file-stat-del")]
-    [InlineData("renamed", "git-file-status-icon omni-u-text-accent")]
-    [InlineData("COPIED", "git-file-status-icon omni-u-text-accent")]
-    [InlineData("modified", "git-file-status-icon omni-u-text-muted")]
+    [InlineData("renamed", "git-file-status-icon lyra-u-text-accent")]
+    [InlineData("COPIED", "git-file-status-icon lyra-u-text-accent")]
+    [InlineData("modified", "git-file-status-icon lyra-u-text-muted")]
     public void StatusIconClass_ColoursTheFileStatus(string status, string expected) =>
         Assert.Equal(expected, GitCommitDetail.StatusIconClass(status));
 

@@ -40,12 +40,15 @@ public interface ITaskRepository
     Task<List<ServerTask>> GetPendingTasksAsync(int serverId, CancellationToken ct = default);
     /// <summary>Claims up to <paramref name="take"/> Pending tasks for the agent session, oldest first.
     /// <paramref name="excludeBuildWork"/> (R-30): the agent's build lease is busy, so build-role host shell
-    /// steps stay Pending and the slots go to the work queued behind them.</summary>
+    /// steps stay Pending and the slots go to the work queued behind them. <paramref name="heldTaskIds"/> (A29-4): the
+    /// tasks the agent holds, null when it does not say; a task of its session it does not hold was lost with the answer
+    /// of its claim and is queued again first (<see cref="LostTaskClaimRepository"/>).</summary>
     Task<List<ServerTask>> ClaimPendingTasksAsync(
         int serverId,
         int? take = null,
         string? agentSessionId = null,
         bool excludeBuildWork = false,
+        IReadOnlyCollection<int>? heldTaskIds = null,
         CancellationToken ct = default);
     /// <summary>Fails a task that is still Pending (atomically: a task an agent claimed meanwhile is left
     /// alone) with a failure code and reason, and scrubs its environment. <c>false</c> when the task is

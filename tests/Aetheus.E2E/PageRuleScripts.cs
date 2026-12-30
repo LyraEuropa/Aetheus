@@ -17,7 +17,7 @@ internal static class PageRuleScripts
     public const string Settle = """
         (maxMs = 8000, quietMs = 300) => new Promise(resolve => {
           const start = performance.now();
-          const busySelector = '.aetheus-loader, .omni-skeleton, [aria-busy="true"], .omni-data-grid__pending, .omni-data-grid__preparation, .omni-data-grid__state--loading';
+          const busySelector = '.aetheus-loader, .lyra-skeleton, [aria-busy="true"], .lyra-data-grid__pending, .lyra-data-grid__preparation, .lyra-data-grid__state--loading';
           const pendingElement = () => [...document.querySelectorAll(busySelector)].find(el => {
             const r = el.getBoundingClientRect();
             return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden';
@@ -82,7 +82,7 @@ internal static class PageRuleScripts
             const position = getComputedStyle(el).position;
             return position !== 'absolute' && position !== 'fixed';
           };
-          const dynamicClass = /^(omni-u-|is-|has-|viewport-|aetheus-grid-(virtualized|fullheight)|omni-data-grid--(striped|row-hover|virtual|fill|sizing|has-frozen)|omni-stack--|omni-row--|omni-tabs__panel--)|\d{3,}/;
+          const dynamicClass = /^(lyra-u-|is-|has-|viewport-|aetheus-grid-(virtualized|fullheight)|lyra-data-grid--(striped|row-hover|virtual|fill|sizing|has-frozen)|lyra-stack--|lyra-row--|lyra-tabs__panel--)|\d{3,}/;
           const one = (el) => el.tagName.toLowerCase() +
             [...el.classList].filter((name) => !dynamicClass.test(name)).slice(0, 3).map((name) => '.' + name).join('');
           const sig = (el, depth = 2) => {
@@ -96,7 +96,7 @@ internal static class PageRuleScripts
           const hasText = (el) => (el.textContent || '').trim().length > 0;
 
           // Only the text drawn in the element's own flow counts: a hidden or out-of-flow descendant (the closed
-          // content of an OmniTooltip, 20 px wide and 1600 px tall off screen) is not a line of the element.
+          // content of an LyraTooltip, 20 px wide and 1600 px tall off screen) is not a line of the element.
           const drawnInFlow = (node, root) => {
             for (let up = node.parentElement; up && up !== root; up = up.parentElement) {
               if (getComputedStyle(up).visibility !== 'visible' || !inFlow(up)) return false;
@@ -152,18 +152,18 @@ internal static class PageRuleScripts
               add('5.outside-viewport', sig(el), px(el.getBoundingClientRect().left) + '..' + px(el.getBoundingClientRect().right));
 
           // Rule 3: grids. Header on one line, no truncated header or cell, row height (compared across widths by the caller).
-          const gridRoots = [...main.querySelectorAll('.omni-data-grid')].filter(visible);
+          const gridRoots = [...main.querySelectorAll('.lyra-data-grid')].filter(visible);
           const gridNames = new Map();
           gridRoots.forEach((grid) => {
-            const base = [...grid.classList].filter((name) => !/^(omni-data-grid|aetheus-)/.test(name) && !dynamicClass.test(name)).join('.') || 'grid';
+            const base = [...grid.classList].filter((name) => !/^(lyra-data-grid|aetheus-)/.test(name) && !dynamicClass.test(name)).join('.') || 'grid';
             const count = (gridNames.get(base) || 0) + 1;
             gridNames.set(base, count);
             const name = count > 1 ? `${base}#${count}` : base;
 
-            for (const title of grid.querySelectorAll('thead .omni-data-grid__title')) {
+            for (const title of grid.querySelectorAll('thead .lyra-data-grid__title')) {
               if (!visible(title)) continue;
               const th = title.closest('th');
-              const column = (th && th.getAttribute('data-omni-col')) || title.textContent.trim();
+              const column = (th && th.getAttribute('data-lyra-col')) || title.textContent.trim();
               if (lineCount(title) > 1) add('3.grid-header-wrapped', `${name} th[${column}]`, title.textContent.trim());
               for (let node = title; node && node !== th.parentElement; node = node.parentElement)
                 if (clipsX(node) && node.scrollWidth > node.clientWidth + 1 && getComputedStyle(node).display !== 'inline') {
@@ -172,9 +172,9 @@ internal static class PageRuleScripts
                 }
             }
 
-            const rows = [...grid.querySelectorAll('tbody tr[data-omni-row-index]')].filter(visible);
-            for (const td of grid.querySelectorAll('tbody tr[data-omni-row-index] > td[data-omni-col]')) {
-              const column = td.getAttribute('data-omni-label') || td.getAttribute('data-omni-col');
+            const rows = [...grid.querySelectorAll('tbody tr[data-lyra-row-index]')].filter(visible);
+            for (const td of grid.querySelectorAll('tbody tr[data-lyra-row-index] > td[data-lyra-col]')) {
+              const column = td.getAttribute('data-lyra-label') || td.getAttribute('data-lyra-col');
               for (const el of [td, ...td.querySelectorAll('*')]) {
                 if (!clipsX(el) || el.scrollWidth <= el.clientWidth + 1 || !hasText(el)) continue;
                 if (getComputedStyle(el).display === 'inline') continue;
@@ -189,7 +189,7 @@ internal static class PageRuleScripts
           if (gridRoots.length === 1) {
             const rect = gridRoots[0].getBoundingClientRect();
             const name = grids[0].grid;
-            const header = main.querySelector('.omni-page-header');
+            const header = main.querySelector('.lyra-page-header');
             const top = header ? header.getBoundingClientRect().bottom : main.getBoundingClientRect().top;
             const bottom = main.getBoundingClientRect().top - main.scrollTop + main.scrollHeight;
             const share = rect.height / Math.max(1, bottom - top);
@@ -213,7 +213,7 @@ internal static class PageRuleScripts
           // Rule 4: a text that wraps although its row or block has room for it on one line.
           const flowKids = (container) => [...container.children].filter((kid) => visible(kid) && inFlow(kid) && kid.tagName !== 'SCRIPT');
           const textLeaves = [];
-          const skipText = 'pre, code, textarea, .monaco-editor, .omni-data-grid, .omni-markdown, .omni-code, svg';
+          const skipText = 'pre, code, textarea, .monaco-editor, .lyra-data-grid, .lyra-markdown, .lyra-code, svg';
           for (const el of main.querySelectorAll('*')) {
             if (el.closest(skipText) || !visible(el)) continue;
             let direct = false;
@@ -266,7 +266,7 @@ internal static class PageRuleScripts
           }
 
           // Rule 2: sibling blocks are separated by the page gap (the declared row gap of the page, else the most common gap).
-          const wrappers = '.omni-detail-shell, .omni-detail-shell__content, .blade-content, .omni-tabs, .omni-tabs__panels, .omni-tabs__panel, .app-body-wrapper';
+          const wrappers = '.lyra-detail-shell, .lyra-detail-shell__content, .blade-content, .lyra-tabs, .lyra-tabs__panel, .app-body-wrapper';
           const edgeBox = (el, which) => {
             let node = el;
             for (let i = 0; i < 6 && node.matches(wrappers); i++) {
@@ -354,18 +354,18 @@ internal static class PageRuleScripts
 
           // Rule 1: the primary action sits in the page header, aligned with the title; the header never holds a row of buttons.
           const headerButtons = [];
-          for (const header of main.querySelectorAll('.omni-page-header')) {
-            if (!visible(header) || header.closest('.omni-card, .omni-dialog, [role="dialog"]')) continue;
-            const row = header.querySelector('.omni-page-header__row');
-            const title = header.querySelector('.omni-page-header__title');
+          for (const header of main.querySelectorAll('.lyra-page-header')) {
+            if (!visible(header) || header.closest('.lyra-card, .lyra-dialog, [role="dialog"]')) continue;
+            const row = header.querySelector('.lyra-page-header__row');
+            const title = header.querySelector('.lyra-page-header__title');
             if (!row) continue;
-            const areas = row.querySelectorAll('.omni-page-header__actions, .omni-page-header__pinned');
+            const areas = row.querySelectorAll('.lyra-page-header__actions, .lyra-page-header__pinned');
             const controls = [];
             for (const area of areas)
-              for (const control of area.querySelectorAll('button, a.omni-button, [role="button"]')) {
+              for (const control of area.querySelectorAll('button, a.lyra-button, [role="button"]')) {
                 if (!visible(control)) continue;
-                if (control.matches('.omni-overflow-menu__trigger, .omni-split-button__toggle, .omni-select-bar__item, [aria-haspopup="menu"], [aria-pressed]')) continue;
-                if (control.closest('.omni-overflow-menu__panel, .omni-split-button__menu, [role="menu"]')) continue;
+                if (control.matches('.lyra-overflow-menu__trigger, .lyra-split-button__toggle, .lyra-select-bar__item, [aria-haspopup="menu"], [aria-pressed]')) continue;
+                if (control.closest('.lyra-overflow-menu__popup, .lyra-split-button__menu, [role="menu"]')) continue;
                 controls.push(control);
               }
             headerButtons.push(controls.map((control) => one(control) + '|' + (control.getAttribute('aria-label') || control.textContent || '').trim().slice(0, 30)));
@@ -383,16 +383,16 @@ internal static class PageRuleScripts
           facts.headerButtons = headerButtons;
 
           const primaryOutside = [];
-          const headerHasPrimary = [...main.querySelectorAll('.omni-page-header .omni-page-header__actions .omni-button--primary, .omni-page-header .omni-page-header__pinned .omni-button--primary')].length > 0;
-          for (const button of main.querySelectorAll('.omni-button--primary')) {
-            if (!visible(button) || button.matches('[aria-pressed], .omni-select-bar__item')) continue;
-            if (button.closest('.omni-page-header, .omni-data-grid, .omni-card, .omni-dialog, [role="dialog"], form, .omni-wizard, .omni-wizard__actions, .empty-state, .empty-state-actions, .not-found-container')) continue;
+          const headerHasPrimary = [...main.querySelectorAll('.lyra-page-header .lyra-page-header__actions .lyra-button--primary, .lyra-page-header .lyra-page-header__pinned .lyra-button--primary')].length > 0;
+          for (const button of main.querySelectorAll('.lyra-button--primary')) {
+            if (!visible(button) || button.matches('[aria-pressed], .lyra-select-bar__item')) continue;
+            if (button.closest('.lyra-page-header, .lyra-data-grid, .lyra-card, .lyra-dialog, [role="dialog"], form, .lyra-wizard, .lyra-wizard__actions, .empty-state, .empty-state-actions, .not-found-container')) continue;
             primaryOutside.push(button);
           }
           if (!headerHasPrimary)
             for (const button of primaryOutside) add('1.primary-action-outside-header', sig(button, 2), 'no primary action in the page header');
           facts.primaryOutside = primaryOutside.length;
-          facts.headerCount = main.querySelectorAll('.omni-page-header').length;
+          facts.headerCount = main.querySelectorAll('.lyra-page-header').length;
           facts.gridCount = gridRoots.length;
 
           return { violations, grids, facts, title: document.title, path: location.pathname, width: W, height: H };

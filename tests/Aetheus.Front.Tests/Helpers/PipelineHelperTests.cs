@@ -5,14 +5,14 @@ namespace Aetheus.Front.Tests;
 public class PipelineHelperTests
 {
     [Theory]
-    [InlineData(PipelineStatus.Success, OmniTone.Success)]
-    [InlineData(PipelineStatus.Failed, OmniTone.Danger)]
-    [InlineData(PipelineStatus.Running, OmniTone.Accent)]
+    [InlineData(PipelineStatus.Success, LyraTone.Success)]
+    [InlineData(PipelineStatus.Failed, LyraTone.Danger)]
+    [InlineData(PipelineStatus.Running, LyraTone.Accent)]
     // Partial runs use amber to indicate a tolerated failure; cancelled runs are orange too (owner decision 2026-10-24, R-38).
-    [InlineData(PipelineStatus.Cancelled, OmniTone.Warning)]
-    [InlineData(PipelineStatus.Partial, OmniTone.Warning)]
-    [InlineData(PipelineStatus.RolledBack, OmniTone.Warning)]
-    public void GetRunBadge_ReturnsCorrectStyle(PipelineStatus status, OmniTone expected)
+    [InlineData(PipelineStatus.Cancelled, LyraTone.Warning)]
+    [InlineData(PipelineStatus.Partial, LyraTone.Warning)]
+    [InlineData(PipelineStatus.RolledBack, LyraTone.Warning)]
+    public void GetRunBadge_ReturnsCorrectStyle(PipelineStatus status, LyraTone expected)
     {
         Assert.Equal(expected, PipelineHelper.GetRunBadge(status));
     }
@@ -20,7 +20,7 @@ public class PipelineHelperTests
     [Fact]
     public void GetRunBadge_UnknownStatus_ReturnsLight()
     {
-        Assert.Equal(OmniTone.Neutral, PipelineHelper.GetRunBadge((PipelineStatus)999));
+        Assert.Equal(LyraTone.Neutral, PipelineHelper.GetRunBadge((PipelineStatus)999));
     }
 
     [Theory]

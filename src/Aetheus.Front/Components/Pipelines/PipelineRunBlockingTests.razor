@@ -5,15 +5,15 @@
    seal's own words. *@
 @if (Tests.Count > 0)
 {
-    <div class="omni-u-mt-xs run-blocking-tests">
+    <div class="lyra-u-mt-xs run-blocking-tests">
         <div>@L["CandidateBlockingTests"]:</div>
         @foreach (var test in Tests)
         {
-            <div class="omni-u-mt-xs run-blocking-test">
+            <div class="lyra-u-mt-xs run-blocking-test">
                 @if (test.Producer is { } producer)
                 {
                     <span>@string.Format(L["CandidateBlockingTestSource"], test.Key, producer.StepName, producer.RunNumber, producer.PipelineName)</span>
-                    <OmniLink Href="@LogsHref(producer, ViewingRunId)" Class="run-blocking-test-logs">@L["CandidateBlockingTestOpenLogs"]</OmniLink>
+                    <LyraLink Href="@LogsHref(producer, ViewingRunId)" Class="run-blocking-test-logs">@L["CandidateBlockingTestOpenLogs"]</LyraLink>
                     @if (producer.FailedTests.Count > 0)
                     {
                         <div class="run-blocking-test-failures">@L["CandidateBlockingFailedTests"]: <strong>@string.Join(", ", producer.FailedTests)</strong></div>

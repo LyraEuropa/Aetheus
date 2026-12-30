@@ -8,7 +8,7 @@ internal sealed class LiveGridRows
     private object? _held;
     private object? _scope;
 
-    public Task ObserveAsync<TItem>(OmniDataGrid<TItem>? grid, object? rows, object? scope = null)
+    public Task ObserveAsync<TItem>(LyraDataGrid<TItem>? grid, object? rows, object? scope = null)
     {
         if (rows is null || ReferenceEquals(_held, rows)) return Task.CompletedTask;
 

@@ -72,7 +72,7 @@ public class NavSectionActiveAuditTests
         {
             var group = m.Groups["g"].Value;
             var bodyStart = m.Index + m.Length;
-            var bodyEnd = razor.IndexOf("</OmniPanelMenuItem>", bodyStart, StringComparison.Ordinal);
+            var bodyEnd = razor.IndexOf("</LyraPanelMenuItem>", bodyStart, StringComparison.Ordinal);
             if (bodyEnd < 0) continue;
 
             var block = razor.Substring(bodyStart, bodyEnd - bodyStart);

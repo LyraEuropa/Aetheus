@@ -22,15 +22,13 @@ public sealed record ParsedEslintComplexityReport(
 /// </summary>
 public static partial class EslintComplexityAnalysisParser
 {
-    /// <summary>The threshold of the C# complexity step (ComplexityAnalyzer.HighComplexityThreshold of the agent).</summary>
-    internal const int HighComplexityThreshold = 15;
-
     internal const string RuleId = "javascript-complexity-high";
     private const string ToolName = "ESLint";
     private const string Language = "javascript";
     private const int MaxFunctions = 1_000_000;
 
-    public static ParsedEslintComplexityReport Parse(string content)
+    /// <param name="maximum">The maximum in force: every function over it is a finding.</param>
+    public static ParsedEslintComplexityReport Parse(string content, double maximum = AnalysisQualityThresholds.MaximumComplexity)
     {
         JsonDocument document;
         try { document = JsonDocument.Parse(content, new JsonDocumentOptions { MaxDepth = 64 }); }
@@ -43,8 +41,8 @@ public static partial class EslintComplexityAnalysisParser
             foreach (var file in document.RootElement.EnumerateArray())
                 ReadFile(file, functions);
             return new ParsedEslintComplexityReport(
-                [.. functions.Where(item => item.Complexity > HighComplexityThreshold).Select(ToFinding)],
-                Metrics(functions));
+                [.. functions.Where(item => item.Complexity > maximum).Select(item => ToFinding(item, maximum))],
+                Metrics(functions, maximum));
         }
     }
 
@@ -74,7 +72,7 @@ public static partial class EslintComplexityAnalysisParser
         }
     }
 
-    private static List<ParsedAnalysisMetric> Metrics(List<MeasuredFunction> functions)
+    private static List<ParsedAnalysisMetric> Metrics(List<MeasuredFunction> functions, double maximum)
     {
         if (functions.Count == 0) return [];
         var average = Math.Round(functions.Average(item => item.Complexity), 2, MidpointRounding.AwayFromZero);
@@ -83,14 +81,14 @@ public static partial class EslintComplexityAnalysisParser
             Metric("complexity.cyclomatic.average", average, "score", AnalysisMetricDirection.LowerIsBetter),
             Metric("complexity.cyclomatic.maximum", functions.Max(item => item.Complexity), "score", AnalysisMetricDirection.LowerIsBetter),
             Metric("complexity.methods.total", functions.Count, "methods", AnalysisMetricDirection.Informational),
-            Metric("complexity.methods.high", functions.Count(item => item.Complexity > HighComplexityThreshold), "methods", AnalysisMetricDirection.LowerIsBetter)
+            Metric("complexity.methods.high", functions.Count(item => item.Complexity > maximum), "methods", AnalysisMetricDirection.LowerIsBetter)
         ];
     }
 
     private static ParsedAnalysisMetric Metric(string key, double value, string unit, AnalysisMetricDirection direction) =>
         new(key, value, unit, "project", Language, null, null, ToolName, direction);
 
-    private static ParsedAnalysisFinding ToFinding(MeasuredFunction function)
+    private static ParsedAnalysisFinding ToFinding(MeasuredFunction function, double maximum)
     {
         // A named function is identified by its name in its file, never by its complexity or line, which change without
         // it becoming another function (as the C# step does); an anonymous one has nothing but its line.
@@ -113,7 +111,7 @@ public static partial class EslintComplexityAnalysisParser
             Title = "Cyclomatic complexity above the threshold",
             Message = $"{function.Name} has a cyclomatic complexity of "
                 + $"{function.Complexity.ToString(CultureInfo.InvariantCulture)}, above the threshold of "
-                + $"{HighComplexityThreshold.ToString(CultureInfo.InvariantCulture)}.",
+                + $"{maximum.ToString(CultureInfo.InvariantCulture)}.",
             FilePath = function.Path,
             StartLine = function.Line,
             EndLine = function.Line,

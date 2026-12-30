@@ -44,9 +44,9 @@ public sealed class CoverageProjectTreeTests
     [InlineData(0.49, 4)]
     public void GaugeColour_FollowsTheTiersOfTheFigureBesideIt(double rate, int expected)
     {
-        // OE coverage palette indices 1, 2 and 4 denote green, orange and red.
+        // LE coverage palette indices 1, 2 and 4 denote green, orange and red.
         Assert.Equal(expected, PipelineRunFormatting.CoverageChartColorIndex(rate));
         var textTier = PipelineRunFormatting.CoverageColorClass(rate);
-        Assert.Equal(expected switch { 1 => "omni-u-text-success", 2 => "omni-u-text-warning", _ => "omni-u-text-danger" }, textTier);
+        Assert.Equal(expected switch { 1 => "lyra-u-text-success", 2 => "lyra-u-text-warning", _ => "lyra-u-text-danger" }, textTier);
     }
 }

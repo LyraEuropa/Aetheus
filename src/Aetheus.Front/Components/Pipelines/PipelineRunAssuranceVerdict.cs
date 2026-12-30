@@ -24,6 +24,10 @@ public static class PipelineRunAssuranceVerdict
         /// <summary>PLAN-006: the suites that named flaky tests (failed, then passed on their single rerun).
         /// Findings to fix, never blocking on their own: the seal grades the candidate on their count.</summary>
         public IReadOnlyList<FlakySuite> FlakyTests { get; init; } = [];
+
+        /// <summary>PIPE-28: a test suite of this run (or of a run it started) failed. The run still ends Success, graded F,
+        /// so the page says it in words, on a run that is no candidate too.</summary>
+        public bool TestsFailed { get; init; }
     }
 
     /// <summary>The flaky tests one suite published beside its status (<c>QA_CURRENT_E2E_FLAKY_TESTS</c>).</summary>
@@ -40,7 +44,7 @@ public static class PipelineRunAssuranceVerdict
     /// <param name="Producer">The step that published the non-zero status, null when none was found.</param>
     public sealed record BlockingTest(string Text, string Key, PipelineRunGateProducer.Producer? Producer);
 
-    /// <summary>Null when this run published no verdict: most runs are not candidates.</summary>
+    /// <summary>Null when this run published no verdict and no failed suite: most runs are neither.</summary>
     public static Verdict? Read(PipelineRunDto? run, IReadOnlyDictionary<int, PipelineRunDto>? children = null)
     {
         if (run is null) return null;
@@ -51,11 +55,13 @@ public static class PipelineRunAssuranceVerdict
         foreach (var source in new[] { run }.Concat(children?.Values ?? []))
             foreach (var step in source.Steps)
                 foreach (var (key, value) in step.OutputVariables)
-                    variables.TryAdd(key, value);
+                    if (PipelineControlVerdict.IsFailedSuite(key, value)) variables[key] = value;
+                    else variables.TryAdd(key, value);
 
         var hasGrade = variables.TryGetValue(GradeVariable, out var grade);
         var hasDeployable = variables.TryGetValue(DeployableVariable, out var deployableRaw);
-        if (!hasGrade && !hasDeployable) return null;
+        var failedSuites = PipelineControlVerdict.FailedSuites(variables);
+        if (!hasGrade && !hasDeployable && failedSuites.Count == 0) return null;
 
         bool? deployable = hasDeployable && bool.TryParse(deployableRaw, out var parsed) ? parsed : null;
         var blocking = variables.TryGetValue(BlockingVariable, out var blockingRaw)
@@ -63,8 +69,17 @@ public static class PipelineRunAssuranceVerdict
                 .Select(entry => Resolve(entry, run, children))
                 .ToList()
             : [];
+        // PIPE-28: a suite the seal did not list (sealed before it ran, or no seal at all) blocks like the others.
+        blocking.AddRange(failedSuites
+            .Where(suite => !blocking.Exists(test => string.Equals(test.Key, suite, StringComparison.OrdinalIgnoreCase)))
+            .Select(suite => Resolve($"{suite}=Failed", run, children))
+            .ToList());
 
-        return new Verdict(hasGrade ? grade : null, deployable, blocking) { FlakyTests = Flaky(variables) };
+        return new Verdict(hasGrade ? grade : null, deployable, blocking)
+        {
+            FlakyTests = Flaky(variables),
+            TestsFailed = failedSuites.Count > 0
+        };
     }
 
     /// <summary>Each sealed suite's flaky list, read beside its status variable

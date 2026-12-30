@@ -83,6 +83,7 @@ public class ServerRepository(AppDbContext db, TimeProvider timeProvider) : ISer
                 s.DeploymentTargetAvailable,
                 s.RequireContainerIsolation,
                 s.DevelopmentWorkstation,
+                s.MaxConcurrentPipelineRuns,
                 s.InsecureTls,
                 s.CapabilityDiagnosticsJson
                 ,
@@ -117,6 +118,7 @@ public class ServerRepository(AppDbContext db, TimeProvider timeProvider) : ISer
             DeploymentTargetAvailable = s.DeploymentTargetAvailable,
             RequireContainerIsolation = s.RequireContainerIsolation,
             DevelopmentWorkstation = s.DevelopmentWorkstation,
+            MaxConcurrentPipelineRuns = s.MaxConcurrentPipelineRuns,
             InsecureTls = s.InsecureTls,
             CapabilityDiagnostics = ServerDataMapper.DeserializeDiagnostics(s.CapabilityDiagnosticsJson)
             ,
@@ -522,29 +524,52 @@ public class ServerRepository(AppDbContext db, TimeProvider timeProvider) : ISer
 
     public async Task<(List<TaskLog> Items, int TotalCount)> GetLogsPagedAsync(
         int serverId,
+        TaskLogReader reader,
         int page,
         int pageSize,
         IReadOnlyList<GridFilter>? filters = null,
         IReadOnlyList<GridSort>? sorts = null,
         CancellationToken ct = default)
     {
+        var tasks = db.Tasks.Where(t => t.ServerId == serverId);
+        var query = VisibleLines(TaskLogSecrecy.ReadableLogs(tasks, reader));
+
+        var sorted = ServerLogQuery.Columns.ApplySorts(query, sorts);
+        List<TaskLog> items;
+        if (sorted is null && filters is not { Count: > 0 } && (long)page * pageSize <= ServerNewestLogs.Depth)
+            items = await ServerNewestLogs.ReadPageAsync(db, query, serverId, page, pageSize, timeProvider.GetUtcNow().UtcDateTime, ct).ConfigureAwait(false);
+        else
+            items = await (sorted?.ThenByDescending(l => l.Timestamp).ThenByDescending(l => l.Id) ?? ServerNewestLogs.Ordered(query))
+                .Skip((page - 1) * pageSize)
+                .Take(pageSize)
+                .ToListAsync(ct).ConfigureAwait(false);
+
+        // A page shorter than its size is the last one and already holds the total.
+        var totalCount = await QueryablePagingExtensions.TotalGivenPageAsync(page, pageSize, items.Count, CountAsync, ct).ConfigureAwait(false);
+        return (items, totalCount);
+
         // A line that is only an agent directive (`##aetheus[pipelinemetric...]`,
         // `##aetheus[setvariable...]`) is a message to the backend, not a log line for a reader.
-        var query = db.TaskLogs
-            .Where(l => l.Task.ServerId == serverId && !l.Message.StartsWith("##aetheus["))
-            .AsNoTracking();
+        // The same condition is the filter of IX_TaskLogs_TaskId_Level_Lines, which answers the count from the index alone.
         // The grid's header filters narrow the whole log before the count.
-        query = ServerLogQuery.Columns.ApplyFilters(query, filters);
+        IQueryable<TaskLog> VisibleLines(IQueryable<TaskLog> logs) =>
+            ServerLogQuery.Columns.ApplyFilters(logs.Where(l => !l.Message.StartsWith("##aetheus[")).AsNoTracking(), filters);
 
-        var totalCount = await query.CountAsync(ct).ConfigureAwait(false);
-        var ordered = ServerLogQuery.Columns.ApplySorts(query, sorts) is { } sorted
-            ? sorted.ThenByDescending(l => l.Timestamp).ThenByDescending(l => l.Id)
-            : query.OrderByDescending(l => l.Timestamp).ThenByDescending(l => l.Id);
-        var items = await ordered
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
-            .ToListAsync(ct).ConfigureAwait(false);
-
-        return (items, totalCount);
+        // Whether a TeamSpeak line still shows a secret is written in its text, which that index does not hold: counting
+        // `query` opened every line of the table. The lines of the readable tasks are counted from the index, and those
+        // left out are subtracted, found task by task so that only the lines of the TeamSpeak tasks are opened. One
+        // statement does both: a line written or purged meanwhile cannot part them.
+        Task<int> CountAsync(CancellationToken token)
+        {
+            if (reader.CanAdmin) return query.CountAsync(token);
+            var readable = TaskLogSecrecy.ReadableTasks(tasks, reader);
+            var lines = VisibleLines(readable.SelectMany(task => task.Logs));
+            var teamspeak = readable.Where(task => TaskLogSecrecy.TeamspeakOutputs.Contains(task.Operation));
+            var unmasked = VisibleLines(TaskLogSecrecy.UnmaskedLines(db.TaskLogs));
+            return db.Servers.IgnoreQueryFilters([ServerQueryFilters.ExcludeRetired])
+                .Where(server => server.Id == serverId)
+                .Select(server => lines.Count() - teamspeak.Sum(task => unmasked.Count(line => line.TaskId == task.Id)))
+                .SingleOrDefaultAsync(token);
+        }
     }
 }

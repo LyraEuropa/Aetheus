@@ -26,6 +26,10 @@ public interface IExternalRepoService
     /// <summary>Triggers an immediate mirror refresh for the project's external source.</summary>
     Task<ExternalRepoDto?> SyncNowAsync(int projectId, CancellationToken ct = default);
 
-    /// <summary>Detaches the external source (removes connection + mirror + credential, reverts the project).</summary>
-    Task<bool> DetachAsync(int projectId, CancellationToken ct = default);
+    /// <summary>Detaches the external source (removes connection + mirror + credential, reverts the project). Null when there is
+    /// none; the answer carries a warning when the mirror's folder could not be deleted from the disk.</summary>
+    /// <param name="sourceRepositoryId">The hosted repository of the project that becomes its source; null leaves that to the
+    /// default rule (its oldest one).</param>
+    /// <exception cref="BadRequestException">That repository is not one of the project's hosted source repositories; nothing changed.</exception>
+    Task<RepositoryRemovalDto?> DetachAsync(int projectId, int? sourceRepositoryId = null, CancellationToken ct = default);
 }

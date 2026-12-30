@@ -9,7 +9,7 @@ public partial class ServerMailSpamTab
     [Inject] private ApiClient Api { get; set; } = default!;
     [Inject] private NotifyHelper Toast { get; set; } = default!;
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
 
     [Parameter, EditorRequired] public MailSpamFilterStateDto Spam { get; set; } = new();
     [Parameter, EditorRequired] public int ServerId { get; set; }
@@ -111,6 +111,6 @@ public partial class ServerMailSpamTab
     private async Task<MailDialogModel?> OpenAsync(MailDialogMode mode, string title, MailDialogModel model) =>
         await Dialog.OpenAsync<MailOperationDialog>(title,
             new Dictionary<string, object?> { { "Mode", mode }, { "Model", model } },
-            new OmniDialogOptions { Width = mode == MailDialogMode.LearnSpam ? "42rem" : "32rem", AutoFocusFirstElement = false })
+            new LyraDialogOptions { Width = mode == MailDialogMode.LearnSpam ? "42rem" : "32rem", AutoFocusFirstElement = false })
         as MailDialogModel;
 }

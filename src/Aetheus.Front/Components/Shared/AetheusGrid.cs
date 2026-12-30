@@ -18,7 +18,7 @@ public static class AetheusGrid
     /// scrolling does not jump as measured heights replace estimates.</summary>
     public const double RowHeightPixels = 36d;
 
-    /// <summary>Bound embedded or dialog grids without their own height through OE MaxHeight so
+    /// <summary>Bound embedded or dialog grids without their own height through LE MaxHeight so
     /// local virtualization has a measurable window.</summary>
     public const string ScrollMaxHeight = "calc(100vh - 18rem)";
 
@@ -30,7 +30,7 @@ public static class AetheusGrid
     /// <summary>Use a single blue Markdown action in the export area's STD-BTN exception; export is
     /// opt-in and ExportMarkdown=false disables it for tables whose contents must not be
     /// exported.</summary>
-    public static readonly IReadOnlyDictionary<OmniTableExportFormat, OmniButtonVariant> ExportVariants =
-        new System.Collections.ObjectModel.ReadOnlyDictionary<OmniTableExportFormat, OmniButtonVariant>(
-            new Dictionary<OmniTableExportFormat, OmniButtonVariant> { [OmniTableExportFormat.Markdown] = OmniButtonVariant.Primary });
+    public static readonly IReadOnlyDictionary<LyraTableExportFormat, LyraButtonVariant> ExportVariants =
+        new System.Collections.ObjectModel.ReadOnlyDictionary<LyraTableExportFormat, LyraButtonVariant>(
+            new Dictionary<LyraTableExportFormat, LyraButtonVariant> { [LyraTableExportFormat.Markdown] = LyraButtonVariant.Primary });
 }

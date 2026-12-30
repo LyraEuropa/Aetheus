@@ -10,7 +10,7 @@ namespace Aetheus.Front.Tests.Pages.Notifications;
 /// deleted one leaves the table, all before the list is read again and without the grid's blocking bar.</summary>
 public sealed class NotificationsAdminRowChangesTests : BunitContext
 {
-    private const string Bar = "thead > tr.omni-data-grid__progress .omni-loading-bar";
+    private const string Bar = "thead > tr.lyra-data-grid__progress .lyra-loading-bar";
     private readonly BunitTestHelper.TestHandler _handler;
     private readonly ImmediateDialogService _dialogs;
 
@@ -18,7 +18,7 @@ public sealed class NotificationsAdminRowChangesTests : BunitContext
     {
         _handler = BunitTestHelper.RegisterServices(this, isAdmin: true);
         BunitTestHelper.UseImmediateDialogs(this);
-        _dialogs = (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+        _dialogs = (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
         _dialogs.ConfirmResult = true;
         _handler.SetJsonResponse("api/notifications/rules/filter-values", new NotificationAdminFilterValuesDto());
         _handler.SetJsonResponse(HttpMethod.Get, "api/notifications/channels?", Channels(Channel(1, "slack-ops")));

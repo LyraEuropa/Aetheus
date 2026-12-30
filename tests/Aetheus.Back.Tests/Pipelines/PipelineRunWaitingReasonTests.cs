@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: EUPL-1.2
 using Aetheus.Back.Components.Pipelines;
+using Aetheus.Back.Components.Servers;
 using Aetheus.Back.Data.Entities;
 using Aetheus.Back.Hubs;
 using Aetheus.Back.Services.DomainEvents;
@@ -24,7 +25,8 @@ public class PipelineRunWaitingReasonTests
         IPipelineDispatchServerResolver Servers,
         IPipelineStepTaskDispatcher Dispatcher);
 
-    private static Harness Build(bool anythingRunning = false, bool artifactCollection = false)
+    private static Harness Build(
+        bool anythingRunning = false, bool artifactCollection = false, IServerRebootProgressReader? rebootProgress = null)
     {
         var repo = Substitute.For<IPipelineRepository>();
         var servers = Substitute.For<IPipelineDispatchServerResolver>();
@@ -53,7 +55,8 @@ public class PipelineRunWaitingReasonTests
             Substitute.For<IHubContext<PipelineHub>>(),
             Substitute.For<IDomainEventDispatcher>(),
             TimeProvider.System,
-            Substitute.For<ILogger<PipelineStageDispatchPlanner>>());
+            Substitute.For<ILogger<PipelineStageDispatchPlanner>>(),
+            rebootProgress: rebootProgress);
         return new Harness(planner, repo, servers, dispatcher);
     }
 
@@ -89,6 +92,38 @@ public class PipelineRunWaitingReasonTests
             Arg.Is<string>(reason =>
                 reason.Contains("Build images") && reason.Contains("come back online")),
             Arg.Any<CancellationToken>());
+    }
+
+    /// <summary>R-11 and R-10: a run handed over with its imported pipeline stays on the servers linked to its project, and
+    /// the database is not asked again whether that pipeline is an import.</summary>
+    [Fact]
+    public async Task AnImportedRunInHand_WaitsForALinkedRunner_WithoutAskingWhetherItIsImported()
+    {
+        const int projectId = 5;
+        const int linked = 7;
+        var harness = Build();
+        var stage = new PipelineStageDefinition { Name = "Build images" };
+        harness.Servers.ResolveEffectiveStageTarget(Arg.Any<PipelineStageDefinition>(), Arg.Any<IReadOnlyDictionary<string, string>>())
+            .Returns(callInfo => callInfo.Arg<PipelineStageDefinition>());
+        harness.Servers.ResolveProjectServerForTargetAsync(default!, default!, default, default, default, TestContext.Current.CancellationToken)
+            .ReturnsForAnyArgs((Server?)null);
+        harness.Repo.GetProjectLinkedServerIdsAsync(projectId, Arg.Any<CancellationToken>()).Returns([linked]);
+        harness.Repo.FindCandidateTargetServerIdsAsync(default, default, default, default, default, default, default, TestContext.Current.CancellationToken)
+            .ReturnsForAnyArgs([linked]);
+        var run = new PipelineRun
+        {
+            Id = RunId,
+            Pipeline = new Pipeline { Name = "imported-ci", ProjectId = projectId, YamlDefinition = "", ExternalImportCommit = new string('a', 40) }
+        };
+
+        await harness.Planner.CreateTasksForNextStageAsync(
+            RunId, Definition(stage), [], Pending(stage.Name), null, [],
+            Substitute.For<IPipelineChildRunLauncher>(), TestContext.Current.CancellationToken, projectId, run);
+
+        await harness.Repo.Received(1).SetRunWaitingReasonAsync(
+            RunId, Arg.Is<string>(reason => reason.Contains("come back online")), Arg.Any<CancellationToken>());
+        await harness.Servers.DidNotReceiveWithAnyArgs().ResolveServerForTargetAsync(default!, default!, default, default, default, TestContext.Current.CancellationToken);
+        await harness.Repo.DidNotReceiveWithAnyArgs().IsExternalImportRunAsync(default, TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -161,5 +196,48 @@ public class PipelineRunWaitingReasonTests
         await Dispatch(harness, stage, Pending("Gate unit tests"));
 
         await harness.Repo.Received(1).SetRunWaitingReasonAsync(RunId, null, Arg.Any<CancellationToken>());
+    }
+
+    /// <summary>D21-28 (B1): the pass starts one stage and holds its sibling for a reboot. The hold stays on the run, or
+    /// nothing would wake the held stage before the started one ends.</summary>
+    [Fact]
+    public async Task AStageHeldForAReboot_KeepsItsReason_WhenASiblingIsDispatchedInTheSamePass()
+    {
+        const string wait = "waits: the reboot of 'vps-01' is due (nightly reboot under way)";
+        var reboots = Substitute.For<IServerRebootProgressReader>();
+        reboots.FindRebootWaitAsync(Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .ReturnsForAnyArgs(call => call.ArgAt<int>(0) == 8 ? wait : null);
+        var harness = Build(rebootProgress: reboots);
+        harness.Servers.ResolveEffectiveStageTarget(Arg.Any<PipelineStageDefinition>(), Arg.Any<IReadOnlyDictionary<string, string>>())
+            .Returns(callInfo => callInfo.Arg<PipelineStageDefinition>());
+        harness.Servers.StageHasDeployStep(Arg.Any<PipelineStageDefinition>()).Returns(true);
+        harness.Servers.ResolveServerForTargetAsync(
+                Arg.Any<PipelineStageDefinition>(), Arg.Any<IReadOnlyDictionary<string, string>>(),
+                Arg.Any<int?>(), Arg.Any<bool>(), Arg.Any<int?>(), Arg.Any<CancellationToken>())
+            .Returns(call => call.Arg<PipelineStageDefinition>().Name == "Held"
+                ? new Server { Id = 8, Name = "vps-01" }
+                : new Server { Id = 7, Name = "runner-1" });
+        harness.Dispatcher.CreateTasksForStageAsync(
+                Arg.Any<int>(), Arg.Any<Server>(), Arg.Any<List<PipelineStepRun>>(),
+                Arg.Any<PipelineStageDefinition>(), Arg.Any<Dictionary<string, string>>(),
+                Arg.Any<List<string>>(), Arg.Any<bool>(), Arg.Any<HashSet<string>>(),
+                Arg.Any<int?>(), Arg.Any<int?>(), Arg.Any<IPipelineChildRunLauncher>(), Arg.Any<CancellationToken>())
+            .Returns((StageDispatchRefusal?)null);
+        var definition = new PipelineYamlDefinition
+        {
+            Name = "nightly",
+            Stages = [new PipelineStageDefinition { Name = "Started" }, new PipelineStageDefinition { Name = "Held" }]
+        };
+
+        await harness.Planner.CreateTasksForNextStageAsync(
+            RunId, definition, [],
+            [
+                new PipelineStepRun { StageName = "Started", Status = TaskExecutionStatus.Assigned },
+                new PipelineStepRun { StageName = "Held", Status = TaskExecutionStatus.Pending }
+            ],
+            null, [], Substitute.For<IPipelineChildRunLauncher>(), CancellationToken.None);
+
+        await harness.Repo.Received(1).SetRunWaitingReasonAsync(RunId, "Stage 'Held' " + wait, Arg.Any<CancellationToken>());
+        await harness.Repo.DidNotReceive().SetRunWaitingReasonAsync(RunId, null, Arg.Any<CancellationToken>());
     }
 }

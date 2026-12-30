@@ -23,13 +23,13 @@ public class AlertsExtendedTests : BunitContext
     // ── GetMetricBadgeStyle - all enum values ─────────────────────────────────
 
     [Theory]
-    [InlineData(MetricType.Cpu, OmniTone.Warning)]
-    [InlineData(MetricType.Memory, OmniTone.Accent)]
-    [InlineData(MetricType.Disk, OmniTone.Danger)]
-    public void GetMetricBadgeStyle_ReturnsExpected(MetricType metric, OmniTone expected)
+    [InlineData(MetricType.Cpu, LyraTone.Warning)]
+    [InlineData(MetricType.Memory, LyraTone.Accent)]
+    [InlineData(MetricType.Disk, LyraTone.Danger)]
+    public void GetMetricBadgeStyle_ReturnsExpected(MetricType metric, LyraTone expected)
     {
         var method = typeof(AlertsPage).GetMethod("GetMetricBadgeStyle", Stat)!;
-        var result = (OmniTone)method.Invoke(null, [metric])!;
+        var result = (LyraTone)method.Invoke(null, [metric])!;
         Assert.Equal(expected, result);
     }
 
@@ -37,20 +37,20 @@ public class AlertsExtendedTests : BunitContext
     public void GetMetricBadgeStyle_Default_ReturnsLight()
     {
         var method = typeof(AlertsPage).GetMethod("GetMetricBadgeStyle", Stat)!;
-        var result = (OmniTone)method.Invoke(null, [(MetricType)999])!;
-        Assert.Equal(OmniTone.Neutral, result);
+        var result = (LyraTone)method.Invoke(null, [(MetricType)999])!;
+        Assert.Equal(LyraTone.Neutral, result);
     }
 
     // ── GetSeverityBadgeStyle - all enum values ────────────────────────────────
 
     [Theory]
-    [InlineData(AlertSeverity.Critical, OmniTone.Danger)]
-    [InlineData(AlertSeverity.Warning, OmniTone.Warning)]
-    [InlineData(AlertSeverity.Info, OmniTone.Accent)]
-    public void GetSeverityBadgeStyle_ReturnsExpected(AlertSeverity severity, OmniTone expected)
+    [InlineData(AlertSeverity.Critical, LyraTone.Danger)]
+    [InlineData(AlertSeverity.Warning, LyraTone.Warning)]
+    [InlineData(AlertSeverity.Info, LyraTone.Accent)]
+    public void GetSeverityBadgeStyle_ReturnsExpected(AlertSeverity severity, LyraTone expected)
     {
         var method = typeof(AlertsPage).GetMethod("GetSeverityBadgeStyle", Stat)!;
-        var result = (OmniTone)method.Invoke(null, [severity])!;
+        var result = (LyraTone)method.Invoke(null, [severity])!;
         Assert.Equal(expected, result);
     }
 
@@ -58,7 +58,7 @@ public class AlertsExtendedTests : BunitContext
     public void GetSeverityBadgeStyle_Default_ReturnsLight()
     {
         var method = typeof(AlertsPage).GetMethod("GetSeverityBadgeStyle", Stat)!;
-        var result = (OmniTone)method.Invoke(null, [(AlertSeverity)999])!;
-        Assert.Equal(OmniTone.Neutral, result);
+        var result = (LyraTone)method.Invoke(null, [(AlertSeverity)999])!;
+        Assert.Equal(LyraTone.Neutral, result);
     }
 }

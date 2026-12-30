@@ -3,9 +3,10 @@
 namespace Aetheus.Front.Components.Dashboards;
 
 /// <summary>
-/// First-run checklist for a brand-new Aetheus instance. It only renders while the instance is
-/// still being bootstrapped, which is why it may issue its own (tiny, near-empty) list calls: they
-/// are skipped entirely as soon as the instance has grown past the first project.
+/// First-run checklist for a brand-new Aetheus instance, or for the chosen organization when there are
+/// several (ORG25-1: what it reads follows the choice). It only renders while that is still being
+/// bootstrapped, which is why it may issue its own (tiny, near-empty) list calls: they are skipped
+/// entirely as soon as there is more than the first project.
 /// </summary>
 public partial class InstanceWelcomeWizard
 {
@@ -18,6 +19,7 @@ public partial class InstanceWelcomeWizard
 
     [Inject] private ApiClient Api { get; set; } = default!;
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
+    [Inject] private ActiveOrganizationService Orgs { get; set; } = default!;
 
     /// <summary>Projects already loaded by the host page; null while the page is still loading.</summary>
     [Parameter] public IReadOnlyList<ProjectDto>? Projects { get; set; }
@@ -28,6 +30,12 @@ public partial class InstanceWelcomeWizard
     private IReadOnlyList<OnboardingStep> _steps = [];
     private bool _show;
     private string? _loadedSignature;
+
+    private string? OrganizationName => Orgs.Available.Count > 1 ? Orgs.Active?.Name : null;
+
+    private string Title => OrganizationName is { } name ? L["OrganizationGettingStartedTitle", name] : L["InstanceGettingStartedTitle"];
+
+    private string Description => OrganizationName is null ? L["InstanceGettingStartedDescription"] : L["OrganizationGettingStartedDescription"];
 
     protected override async Task OnParametersSetAsync()
     {

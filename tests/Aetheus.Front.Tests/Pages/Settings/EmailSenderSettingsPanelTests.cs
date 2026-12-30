@@ -46,7 +46,7 @@ public sealed class EmailSenderSettingsPanelTests : BunitContext
         _handler.SetJsonResponse("api/settings/email-sender", DefaultInUse());
         _handler.SetJsonResponse(HttpMethod.Post, "api/mail/no-reply-sender", DefaultInUse());
 
-        var dialog = (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+        var dialog = (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
         var cut = Render<EmailSenderSettingsPanel>();
         cut.WaitForAssertion(() => Assert.Single(cut.FindAll(".email-sender-reset-button")));
 

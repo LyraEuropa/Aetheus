@@ -84,6 +84,7 @@ public sealed class ApiReadSmokeTests(ApiSmokeFixture fixture)
     [InlineData("/api/personal-access-tokens")]
     [InlineData("/api/backups")]
     [InlineData("/api/analysis/policies/global")]
+    [InlineData("/api/analysis/quality-settings/platform")]
     [InlineData("/api/ai/profiles")]
     [InlineData("/api/admin/performance")]
     [InlineData("/api/admin/task-identity-backfill")]

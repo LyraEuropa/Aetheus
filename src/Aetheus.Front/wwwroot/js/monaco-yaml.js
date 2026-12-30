@@ -51,6 +51,11 @@ function keywordCompletions(text, range) {
         'vaults', 'stages', 'steps', 'shell', 'agent',
         'depends_on', 'timeout_seconds', 'type',
         'analysis_scope', 'analysis_preset', 'analysis_rules', 'analysis_grading',
+        'analysis_minimum_coverage',
+        // The quality settings of the pipeline (PLAN-004); 'branch', 'minimum', 'maximum' and 'minimum_grade' are listed below.
+        'quality_settings', 'coverage', 'line', 'grades', 'blocking', 'duplication', 'block', 'ignored_below',
+        'costs_a_from', 'exclude', 'complexity', 'architecture', 'cycles', 'build_warnings', 'findings',
+        'critical', 'high', 'others_b_up_to', 'delivery',
         'key', 'minimum', 'maximum', 'operator', 'threshold',
         'metric', 'category', 'scanner', 'rule', 'severity',
         'new_findings_only', 'finding_score', 'branch', 'environment',

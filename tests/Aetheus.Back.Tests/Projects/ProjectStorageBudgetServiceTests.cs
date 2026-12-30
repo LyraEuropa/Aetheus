@@ -26,9 +26,73 @@ public sealed class ProjectStorageBudgetServiceTests
         _repository.GetAppsMeasuringADatabaseAsync(Arg.Any<DateTime>(), Arg.Any<CancellationToken>()).Returns([]);
     }
 
+    private readonly FakePurgedTablesGate _gate = new();
+    private readonly ProjectStorageStateCache _cache = new();
+
     private ProjectStorageBudgetService Service() => new(
-        _repository, _analysis, _telemetry, _notifications, new FakeTimeProvider(new DateTimeOffset(Now)),
+        _repository, _analysis, _telemetry, _notifications, _gate, _cache, new FakeTimeProvider(new DateTimeOffset(Now)),
         NullLogger<ProjectStorageBudgetService>.Instance);
+
+    [Fact]
+    public async Task D22_WhileATableIsRewritten_TheReportServesTheKeptFigures_WithoutReadingTheTables()
+    {
+        Project(budgetMegabytes: 200, sampleRows: 1_000);
+        var before = await Service().GetReportAsync(null, TestContext.Current.CancellationToken);
+        _repository.ClearReceivedCalls();
+        _gate.Rewriting = true;
+
+        var during = await Service().GetReportAsync(null, TestContext.Current.CancellationToken);
+        var hidden = await Service().GetReportAsync([99], TestContext.Current.CancellationToken);
+
+        Assert.False(before.RewriteRunning);
+        Assert.True(during.RewriteRunning);
+        Assert.Equal(Now, during.ComputedAt);
+        Assert.Equal(before.Projects[0].UsedBytes, during.Projects[0].UsedBytes);
+        Assert.Empty(hidden.Projects);
+        Assert.Empty(_repository.ReceivedCalls());
+    }
+
+    [Fact]
+    public async Task D22_WhileATableIsRewritten_WithNothingKept_TheFiguresAreUnavailable()
+    {
+        Project(budgetMegabytes: 200, sampleRows: 1_000);
+        _gate.Rewriting = true;
+
+        var report = await Service().GetReportAsync(null, TestContext.Current.CancellationToken);
+
+        Assert.True(report.RewriteRunning);
+        Assert.Null(report.ComputedAt);
+        Assert.Empty(report.Projects);
+        Assert.Empty(_repository.ReceivedCalls());
+    }
+
+    [Fact]
+    public async Task D22_WhileATableIsRewritten_TheSweepSkipsItsTurn()
+    {
+        Project(budgetMegabytes: 1, sampleRows: 100_000);
+        _gate.Rewriting = true;
+
+        var sweep = await Service().EnforceAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal((0, 0L), (sweep.ProjectsOverBudget, sweep.Rows));
+        Assert.Empty(_repository.ReceivedCalls());
+    }
+
+    [Fact]
+    public async Task D22_ARewriteStartingDuringThePurge_StopsTheDeletions()
+    {
+        Project(budgetMegabytes: 1, sampleRows: 100_000);
+        _repository.GetOldestSampleAsync(1, Arg.Any<CancellationToken>()).Returns(Now.AddDays(-30));
+        _repository.DeleteOldestSamplesAsync(1, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(_ =>
+        {
+            _gate.Rewriting = true;
+            return ProjectStorageBudgetService.BatchSize;
+        });
+
+        var sweep = await Service().EnforceAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(1, sweep.Batches);
+    }
 
     private void Project(long budgetMegabytes, long sampleRows, int alertLevel = 0) =>
         Setup(budgetMegabytes, alertLevel, new ProjectTableRows(1, ProjectStorageTables.MetricSamples, sampleRows));

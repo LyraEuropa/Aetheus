@@ -83,7 +83,7 @@ public sealed class AppPerformanceViewTests : BunitContext
                 new AppRouteTimingDto { Method = "GET", Route = "api/orders/{id}", Count = 30, P50Ms = 20, P95Ms = 80.5, P99Ms = 90, MaxMs = 95 }
             ]
         });
-        var module = JSInterop.SetupModule("./_content/OmniEurope.Blazor/omni-document-editor.js");
+        var module = JSInterop.SetupModule("./_content/LyraEuropa.Blazor/lyra-document-editor.js");
         module.SetupVoid("download", _ => true).SetVoidResult();
         var cut = Render<AppPerformanceView>(parameters => parameters
             .Add(component => component.AppId, 5)
@@ -91,17 +91,17 @@ public sealed class AppPerformanceViewTests : BunitContext
         cut.WaitForAssertion(() => Assert.Contains("api/orders/{id}", cut.Markup, StringComparison.Ordinal));
 
         // The grid footer offers a single primary Markdown export.
-        Assert.Empty(cut.FindComponents<OmniMarkdownExportButton<AppRouteTimingDto>>());
-        var button = Assert.Single(cut.FindAll(".omni-data-grid__export-button"));
-        Assert.Contains("omni-button--primary", button.ClassList);
+        Assert.Empty(cut.FindComponents<LyraMarkdownExportButton<AppRouteTimingDto>>());
+        var button = Assert.Single(cut.FindAll(".lyra-data-grid__export-button"));
+        Assert.Contains("lyra-button--primary", button.ClassList);
         await button.ClickAsync(new());
 
         cut.WaitForAssertion(() => Assert.Single(module.Invocations["download"]));
         var download = module.Invocations["download"].Single();
-        // The application's name, lowercase without accents, then the content; OE appends its time.
+        // The application's name, lowercase without accents, then the content; LE appends its time.
         Assert.Matches(@"^editeur-toto-performance-\d{4}-\d{2}-\d{2}-\d{4}\.md$", Assert.IsType<string>(download.Arguments[0]));
         var raw = System.Text.Encoding.UTF8.GetString(Assert.IsType<byte[]>(download.Arguments[2]));
-        // OE 1.14 writes the data inert; assert what a Markdown viewer shows.
+        // LE 1.14 writes the data inert; assert what a Markdown viewer shows.
         var markdown = Aetheus.Front.Tests.Shared.MarkdownExportText.AsRead(raw);
         Assert.Contains("Éditeur Toto (#5)", markdown, StringComparison.Ordinal);
         Assert.Contains("2026-09-28T07:00:00.000Z", markdown, StringComparison.Ordinal);

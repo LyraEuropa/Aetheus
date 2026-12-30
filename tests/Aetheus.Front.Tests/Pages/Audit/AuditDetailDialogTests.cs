@@ -37,7 +37,7 @@ public class AuditDetailDialogTests : BunitContext
         Assert.Contains("Server", cut.Markup);  // target
     }
 
-    /// <summary>Recette R-116: while the chain is verified, OE's busy veil lies over the integrity card; no loader is added.</summary>
+    /// <summary>Recette R-116: while the chain is verified, LE's busy veil lies over the integrity card; no loader is added.</summary>
     [Fact]
     public void WhileTheChainIsVerified_ThePageVeilIsHeld_AndNoLoaderIsAdded()
     {

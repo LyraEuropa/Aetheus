@@ -8,7 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Aetheus.Front.Tests.Pages.Pipelines;
 
 /// <summary>Recettes R-15 and R-19 (mockup validated by the user on 2026-11-09): the Capabilities step stacks its categories in one
-/// order (Construction, Automatisation, Analyse, Livraison, Supervision), every tile of a category sharing one OE grid, and the
+/// order (Construction, Automatisation, Analyse, Livraison, Supervision), every tile of a category sharing one LE grid, and the
 /// production strategy is (R-26, user decision 2026-11-10) two exclusive tiles under the grid of Livraison, the replacement of the
 /// services by default, blue-green no longer labelled as recommended.</summary>
 public sealed class PipelineSetupStrategyTileTests : BunitContext
@@ -114,12 +114,12 @@ public sealed class PipelineSetupStrategyTileTests : BunitContext
         Assert.Single(cut.FindAll(StrategyGroup));
         Assert.Equal("radiogroup", group.GetAttribute("role"));
         Assert.Equal("PipelineSetupProdStrategyTile", group.GetAttribute("aria-label"));
-        // Two OE selectable cards, one tile each (its own "?" included), no select bar and no double tile any more.
-        Assert.Equal(2, cut.FindAll($"{StrategyGroup} .omni-selectable-card").Count);
-        Assert.Equal(["radio", "radio"], cut.FindAll($"{StrategyGroup} .omni-selectable-card").Select(item => item.GetAttribute("role")));
+        // Two LE selectable cards, one tile each (its own "?" included), no select bar and no double tile any more.
+        Assert.Equal(2, cut.FindAll($"{StrategyGroup} .lyra-selectable-card").Count);
+        Assert.Equal(["radio", "radio"], cut.FindAll($"{StrategyGroup} .lyra-selectable-card").Select(item => item.GetAttribute("role")));
         Assert.Equal(2, cut.FindAll($"{StrategyGroup} .pipeline-setup-tile__help").Count);
-        Assert.Empty(cut.FindComponents<OmniSelectBar<string>>());
-        Assert.DoesNotContain(cut.FindComponents<OmniSelectableCard>(), item => item.Instance.DoubleWidth);
+        Assert.Empty(cut.FindComponents<LyraSelectBar<string>>());
+        Assert.DoesNotContain(cut.FindComponents<LyraSelectableCard>(), item => item.Instance.DoubleWidth);
         Assert.Empty(cut.FindAll("[data-testid='setup-strategy-choice']"));
     }
 
@@ -175,7 +175,7 @@ public sealed class PipelineSetupStrategyTileTests : BunitContext
         var cut = await OpenCapabilitiesAsync(sameProject: true);
 
         Assert.Equal(["setup-option-strategy-replace"], CheckedStrategies(cut));
-        Assert.Equal(["true", "true"], cut.FindAll($"{StrategyGroup} .omni-selectable-card").Select(item => item.GetAttribute("aria-disabled")));
+        Assert.Equal(["true", "true"], cut.FindAll($"{StrategyGroup} .lyra-selectable-card").Select(item => item.GetAttribute("aria-disabled")));
         Assert.Equal("PipelineSetupProdMonolithStrategyHelp", cut.Find("[data-testid='setup-strategy-hint']").TextContent.Trim());
 
         // The disabled blue-green tile ignores a click: the replacement stays chosen.

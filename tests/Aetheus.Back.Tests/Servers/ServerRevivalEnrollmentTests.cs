@@ -68,7 +68,7 @@ public sealed class ServerRevivalEnrollmentTests
     }
 
     [Fact]
-    public async Task RetiredHostnameOwnedByAnotherOrganization_IsRefusedAndStaysRetired()
+    public async Task RetiredHostnameOwnedByAnotherOrganization_BecomesANewServer_AndStaysRetiredThere()
     {
         await _scenario.SeedAsync();
         await _scenario.RetireAsync();
@@ -76,10 +76,12 @@ public sealed class ServerRevivalEnrollmentTests
 
         var response = await _scenario.EnrollAsync(Request(token, Hostname, machineIdHash: null));
 
-        Assert.Null(response);
+        Assert.NotNull(response);
+        Assert.NotEqual(ServerId, response.ServerId);
+        Assert.Equal(OtherOrgId, (await _scenario.LoadIncludingRetiredAsync(response.ServerId)).OrganizationId);
         Assert.NotNull((await _scenario.LoadIncludingRetiredAsync(ServerId)).DeletedAt);
         await using var db = _scenario.NewContext();
-        Assert.Equal(2, await db.Servers.IgnoreQueryFilters([ServerQueryFilters.ExcludeRetired]).CountAsync(Ct));
+        Assert.Equal(3, await db.Servers.IgnoreQueryFilters([ServerQueryFilters.ExcludeRetired]).CountAsync(Ct));
     }
 
     [Fact]

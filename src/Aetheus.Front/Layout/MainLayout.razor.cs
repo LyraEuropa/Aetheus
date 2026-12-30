@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: EUPL-1.2
+using LyraEuropa.Blazor.Components;
 using Microsoft.AspNetCore.Components.Routing;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
 using Microsoft.Extensions.Configuration;
-using OmniEurope.Blazor.Components;
 
 namespace Aetheus.Front.Layout;
 
@@ -21,6 +21,7 @@ public partial class MainLayout : IAsyncDisposable
     [Inject] private ILogger<MainLayout> Logger { get; set; } = default!;
     [Inject] private ActiveOrganizationService Orgs { get; set; } = default!;
     [Inject] private ListCacheService Cache { get; set; } = default!;
+    [Inject] private OrganizationChoice OrganizationChoice { get; set; } = default!;
     [Inject] private IHttpClientFactory HttpFactory { get; set; } = default!;
     [Inject] private ApplicationVersionState VersionState { get; set; } = default!;
     [Inject] private TaskTrackerService TaskTracker { get; set; } = default!;
@@ -70,10 +71,10 @@ public partial class MainLayout : IAsyncDisposable
 
     /// <summary>STD-SHELL: the sidebar floats over the page below 64rem (phones and tablets, ASTRAIA parity)
     /// and is pushed beside it above; both toggles follow it for their glyph.</summary>
-    internal OmniSidebarReveal SidebarReveal => _isMobile ? OmniSidebarReveal.Overlay : OmniSidebarReveal.Push;
+    internal LyraSidebarReveal SidebarReveal => _isMobile ? LyraSidebarReveal.Overlay : LyraSidebarReveal.Push;
 
     /// <summary>The languages of the application menu; the code is the value stored for the next start.</summary>
-    private IReadOnlyList<OmniAppMenuLanguage> Languages =>
+    private IReadOnlyList<LyraAppMenuLanguage> Languages =>
         [new(FrenchLanguage, L["LanguageFrench"]), new(EnglishLanguage, L["LanguageEnglish"])];
 
     private const string FrenchLanguage = "fr-FR";
@@ -123,6 +124,8 @@ public partial class MainLayout : IAsyncDisposable
             AnnounceSessionEnd();
         Auth.OnAuthStateChanged += OnAuthStateChanged;
         Auth.OnNeedsLogin += OnNeedsLogin;
+        Orgs.Switched += OnOrganizationSwitched;
+        OrganizationChoice.Refused += OnOrganizationRefused;
         Nav.LocationChanged += OnLocationChanged;
         _scrollMemory = new PageScrollMemory(Nav, JS, Logger);
         TaskTracker.OnConnectionStateChanged += OnSignalRStateChanged;
@@ -208,7 +211,7 @@ public partial class MainLayout : IAsyncDisposable
 
     private void OnAuthStateChanged()
     {
-        // R1-66 with OE 1.8.1: another account took over this page (another tab signed in as someone
+        // R1-66 with LE 1.8.1: another account took over this page (another tab signed in as someone
         // else). The page is not reloaded: the session of the previous account is closed (its page,
         // lists, permissions, organizations and realtime connections) and started again for the new
         // one, its preferences read again for it, before any page shows again.
@@ -364,7 +367,7 @@ public partial class MainLayout : IAsyncDisposable
 
     private Aetheus.Front.Components.Settings.SiteAppearanceWindow? _appearanceWindow;
 
-    /// <summary>The menu's Theme row (OE closes the menu first) opens the appearance
+    /// <summary>The menu's Theme row (LE closes the menu first) opens the appearance
     /// window.</summary>
     private async Task OnThemeMenuClick()
     {
@@ -554,6 +557,8 @@ public partial class MainLayout : IAsyncDisposable
         _scrollMemory?.Dispose();
         Veil.Changed -= OnVeilChanged;
         Orgs.Changed -= OnOrgsChanged;
+        Orgs.Switched -= OnOrganizationSwitched;
+        OrganizationChoice.Refused -= OnOrganizationRefused;
         if (TaskTracker is not null)
         {
             TaskTracker.OnConnectionStateChanged -= OnSignalRStateChanged;
@@ -594,7 +599,7 @@ public partial class MainLayout : IAsyncDisposable
 
     private void OnOrgsChanged() => InvokeAsync(StateHasChanged);
 
-    /// <summary>R-1: the page veil (OmniPageVeil) follows the shared BusyVeil.</summary>
+    /// <summary>R-1: the page veil (LyraPageVeil) follows the shared BusyVeil.</summary>
     private void OnVeilChanged() => InvokeAsync(StateHasChanged);
 
     internal Task OnActiveOrgChanged(object value)
@@ -603,9 +608,37 @@ public partial class MainLayout : IAsyncDisposable
         // doesn't linger open through the Orgs.SetActiveAsync reload.
         _userMenuOpen = false;
         if (value is not int id) return Task.CompletedTask;
-        // Org-scoped lists (and any other session-cached data) belong to the previous organization -
-        // drop the cache so the switch re-fetches under the new org instead of serving stale entries.
-        Cache.Clear();
         return Orgs.SetActiveAsync(id);
+    }
+
+    /// <summary>ORG25-1: the user chose another organization, from the account menu or from a page. Everything shown
+    /// belonged to the previous one: the pages, the menu, the lists, the permissions and the realtime connections
+    /// start again for the new one, as they do for another account.</summary>
+    private void OnOrganizationSwitched() => _ = InvokeAsync(RestartForOrganizationAsync);
+
+    private async Task RestartForOrganizationAsync()
+    {
+        // A switch made while the session is still starting is carried by that start.
+        if (!_authenticatedSessionReady) return;
+        _authenticatedSessionReady = false;
+        // The cache first: a list still loading for the previous organization is then not remembered.
+        Cache.Clear();
+        Permissions.Clear();
+        StateHasChanged();
+        await RealtimeSession.StopAsync();
+        ResetConnectionLostState();
+        await InitializeAuthenticatedSessionAsync();
+    }
+
+    /// <summary>The server refused the organization chosen (the user left it, or it was deleted): the organizations are
+    /// read again, which leaves the choice for one the user still has.</summary>
+    private void OnOrganizationRefused() => _ = InvokeAsync(LeaveRefusedOrganizationAsync);
+
+    private async Task LeaveRefusedOrganizationAsync()
+    {
+        // Several requests are refused together: the first one restarts the session, the others find it starting.
+        if (!_authenticatedSessionReady) return;
+        Orgs.Clear();
+        await RestartForOrganizationAsync();
     }
 }

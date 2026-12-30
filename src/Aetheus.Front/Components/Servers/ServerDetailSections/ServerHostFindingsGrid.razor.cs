@@ -45,25 +45,25 @@ public partial class ServerHostFindingsGrid : ComponentBase
 
     /// <summary>The Severity filter keeps the findings whose severity is one of the ticked ones.</summary>
     internal static readonly Func<ServerHostFindingDto, string, bool> SeverityMatches =
-        (finding, filter) => OmniDataGridFilterValues.Split(filter).Contains(finding.Severity.ToString());
+        (finding, filter) => LyraDataGridFilterValues.Split(filter).Contains(finding.Severity.ToString());
 
     /// <summary>The Exploited filter: True keeps the exploited findings, False the others.</summary>
     internal static readonly Func<ServerHostFindingDto, string, bool> ExploitedMatches =
-        (finding, filter) => OmniDataGridFilterValues.Split(filter).Contains((finding.ExploitedSince is not null).ToString());
+        (finding, filter) => LyraDataGridFilterValues.Split(filter).Contains((finding.ExploitedSince is not null).ToString());
 
     /// <summary>The Fixed in filter: True keeps the findings a fix exists for, False those with none.</summary>
     internal static readonly Func<ServerHostFindingDto, string, bool> FixMatches =
-        (finding, filter) => OmniDataGridFilterValues.Split(filter).Contains(ServerHostFixability.IsFixable(finding).ToString());
+        (finding, filter) => LyraDataGridFilterValues.Split(filter).Contains(ServerHostFixability.IsFixable(finding).ToString());
 
     internal static string ServerCvePath(int serverId) => $"servers/{serverId}/services?tab=cve";
 
     internal static string ServerUpdatesPath(int serverId) => $"servers/{serverId}/services?tab=updates";
 
-    internal static OmniTone SeverityTone(AnalysisSeverity severity) => severity switch
+    internal static LyraTone SeverityTone(AnalysisSeverity severity) => severity switch
     {
-        AnalysisSeverity.Critical => OmniTone.Danger,
-        AnalysisSeverity.High => OmniTone.Warning,
-        AnalysisSeverity.Medium => OmniTone.Info,
-        _ => OmniTone.Neutral
+        AnalysisSeverity.Critical => LyraTone.Danger,
+        AnalysisSeverity.High => LyraTone.Warning,
+        AnalysisSeverity.Medium => LyraTone.Info,
+        _ => LyraTone.Neutral
     };
 }

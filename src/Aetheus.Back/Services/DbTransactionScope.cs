@@ -16,6 +16,8 @@ public sealed class DbTransactionScope(AppDbContext db) : IDbTransactionScope, I
     /// <summary>An inner caller rolled back, so nothing in this nesting may be committed.</summary>
     private bool _doomed;
 
+    private readonly List<Func<CancellationToken, Task>> _beforeCommit = [];
+
     public bool IsRelational => db.Database.IsRelational();
 
     public bool InTransaction => _depth > 0 || (IsRelational && db.Database.CurrentTransaction is not null);
@@ -25,15 +27,26 @@ public sealed class DbTransactionScope(AppDbContext db) : IDbTransactionScope, I
         if (_depth++ > 0) return;
 
         _doomed = false;
+        _beforeCommit.Clear();
         // A transaction opened outside this scope (a repository using db.Database directly) is joined
         // the same way: opening a second one on that connection is what EF refuses.
         if (db.Database.CurrentTransaction is null)
             _transaction = await db.Database.BeginTransactionAsync(ct).ConfigureAwait(false);
     }
 
+    public bool TryRunBeforeCommit(Func<CancellationToken, Task> work)
+    {
+        ArgumentNullException.ThrowIfNull(work);
+        if (_depth == 0) return false;
+        _beforeCommit.Add(work);
+        return true;
+    }
+
     public async Task CommitAsync(CancellationToken ct = default)
     {
         if (_depth == 0) return;
+        // Before the envelope closes: a failure here leaves it open, and the caller's rollback undoes everything.
+        if (_depth == 1 && !_doomed) await RunBeforeCommitAsync(ct).ConfigureAwait(false);
         if (--_depth > 0) return;
 
         if (_doomed)
@@ -86,9 +99,18 @@ public sealed class DbTransactionScope(AppDbContext db) : IDbTransactionScope, I
         await RollbackCoreAsync().ConfigureAwait(false);
     }
 
+    private async Task RunBeforeCommitAsync(CancellationToken ct)
+    {
+        // By index: work that runs here may add more.
+        for (var i = 0; i < _beforeCommit.Count; i++)
+            await _beforeCommit[i](ct).ConfigureAwait(false);
+        _beforeCommit.Clear();
+    }
+
     private async Task RollbackCoreAsync()
     {
         _doomed = false;
+        _beforeCommit.Clear();
         if (_transaction is null)
         {
             // Nothing owned here (InMemory, or a transaction owned elsewhere): still drop the tracked

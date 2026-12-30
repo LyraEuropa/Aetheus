@@ -4,10 +4,10 @@
    artifact and file, the reason). Nothing is drawn for a Gate that is not in error. *@
 @if (Lines.Count > 0)
 {
-    <OmniAlert Severity="OmniSeverity.Danger" Title="@L["GateErrorTitle"]" data-testid="gate-error-causes">
+    <LyraAlert Severity="LyraSeverity.Danger" Title="@L["GateErrorTitle"]" data-testid="gate-error-causes">
         @foreach (var line in Lines)
         {
             <div data-testid="gate-error-cause">@line</div>
         }
-    </OmniAlert>
+    </LyraAlert>
 }

@@ -14,7 +14,7 @@ internal static class AnalysisFindingIdentityResolver
     /// <summary>Every fingerprint the stored findings of the parsed ones can be looked up by.</summary>
     public static List<string> CandidateFingerprints(IEnumerable<ParsedAnalysisFinding> parsed) =>
         parsed
-            .SelectMany(item => item.AlternateFingerprints.Prepend(item.LegacyFingerprint).Prepend(item.Fingerprint))
+            .SelectMany(item => Former(item).Concat(item.AlternateFingerprints).Prepend(item.Fingerprint))
             .Where(fingerprint => fingerprint.Length > 0)
             .Distinct(StringComparer.Ordinal)
             .ToList();
@@ -24,8 +24,9 @@ internal static class AnalysisFindingIdentityResolver
     public static AnalysisFinding? Resolve(Dictionary<string, AnalysisFinding> stored, ParsedAnalysisFinding item)
     {
         if (stored.TryGetValue(item.Fingerprint, out var current)) return current;
-        if (item.LegacyFingerprint.Length > 0 && stored.Remove(item.LegacyFingerprint, out var legacy))
+        foreach (var former in Former(item))
         {
+            if (!stored.Remove(former, out var legacy)) continue;
             legacy.Fingerprint = item.Fingerprint;
             stored[item.Fingerprint] = legacy;
             return legacy;
@@ -40,6 +41,10 @@ internal static class AnalysisFindingIdentityResolver
     public static bool WasInBaseline(ISet<string> baseline, ParsedAnalysisFinding item, AnalysisFinding finding) =>
         baseline.Contains(item.Fingerprint)
         || baseline.Contains(finding.Fingerprint)
-        || (item.LegacyFingerprint.Length > 0 && baseline.Contains(item.LegacyFingerprint))
+        || Former(item).Any(baseline.Contains)
         || item.AlternateFingerprints.Any(baseline.Contains);
+
+    /// <summary>The fingerprints the finding itself was stored under before, to adopt it from.</summary>
+    private static IEnumerable<string> Former(ParsedAnalysisFinding item) =>
+        item.LegacyFingerprint.Length > 0 ? item.FormerFingerprints.Prepend(item.LegacyFingerprint) : item.FormerFingerprints;
 }

@@ -24,7 +24,7 @@ public partial class GitRepositoryDetail : IAsyncDisposable
     [Inject] private ApiClient Api { get; set; } = default!;
     [Inject] private NavigationManager Nav { get; set; } = default!;
     [Inject] private NotifyHelper Toast { get; set; } = default!;
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
     [Inject] private BreadcrumbService Breadcrumb { get; set; } = default!;
     [Inject] private IJSRuntime JS { get; set; } = default!;
@@ -565,7 +565,7 @@ public partial class GitRepositoryDetail : IAsyncDisposable
             _blameLines = null;
         }
     }
-    private static OmniTone GetPrStatusBadge(PullRequestStatus status) => GitRepositoryViewHelpers.GetPullRequestStatusBadge(status);
+    private static LyraTone GetPrStatusBadge(PullRequestStatus status) => GitRepositoryViewHelpers.GetPullRequestStatusBadge(status);
     // The repository as a zip (default branch), streamed by the API and handed to the browser.
     private async Task DownloadArchiveAsync()
     {
@@ -594,7 +594,7 @@ public partial class GitRepositoryDetail : IAsyncDisposable
         if (_repo is null || !_canWrite) return;
         if (await Actions.SetConfigurationAsync(Id, !_repo.IsConfiguration)) await LoadData();
     }
-    /// <summary> The clone URL field copies itself (OE's Copyable) and its button shows the check;
+    /// <summary> The clone URL field copies itself (LE's Copyable) and its button shows the check;
     /// a copy the browser refused shows nothing visible on the button, so it gets the app's
     /// warning. </summary>
     private void OnCloneUrlCopied(bool copied)

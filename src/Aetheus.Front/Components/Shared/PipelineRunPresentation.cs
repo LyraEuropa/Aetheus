@@ -53,7 +53,10 @@ internal static class PipelineRunPresentation
         ArgumentNullException.ThrowIfNull(run);
         ArgumentNullException.ThrowIfNull(localizer);
         if (string.IsNullOrWhiteSpace(run.CancelledBy)) return null;
-        return string.Equals(run.CancelledBy, "system", StringComparison.Ordinal)
+        var bySystem = string.Equals(run.CancelledBy, "system", StringComparison.Ordinal);
+        if (bySystem && ServerRebootOutcomeDetails.TryReadCut(run.CancellationReason, out var server))
+            return string.Format(System.Globalization.CultureInfo.CurrentCulture, localizer["RunCancelledByServerReboot"], server);
+        return bySystem
             ? localizer["RunCancelledBySystem"]
             : string.Format(System.Globalization.CultureInfo.CurrentCulture, localizer["RunCancelledBy"], run.CancelledBy);
     }
@@ -69,7 +72,7 @@ internal static class PipelineRunPresentation
             digits = Math.Max(digits, run.BuildNumber.ToString(System.Globalization.CultureInfo.InvariantCulture).Length);
         }
 
-        return FormattableString.Invariant($"calc(max({digits + 2}ch, 2.5rem) + 2 * var(--omni-space-md))");
+        return FormattableString.Invariant($"calc(max({digits + 2}ch, 2.5rem) + 2 * var(--lyra-space-md))");
     }
 
     public static bool IsConfigFailure(PipelineRunDto run) =>
@@ -79,7 +82,7 @@ internal static class PipelineRunPresentation
     public static bool IsExecutionFailure(PipelineRunDto run) =>
         run.Status == PipelineStatus.Failed && !IsConfigFailure(run);
     public static bool IsWindows(string? os) => os?.Contains("Windows", StringComparison.OrdinalIgnoreCase) == true;
-    public static OmniTone Badge(PipelineStatus status) => PipelineHelper.GetRunBadge(status);
+    public static LyraTone Badge(PipelineStatus status) => PipelineHelper.GetRunBadge(status);
 
     public static string? GitBranch(PipelineRunDto? run) =>
         run?.ResolvedVariables.GetValueOrDefault("BUILD_SOURCEBRANCH")

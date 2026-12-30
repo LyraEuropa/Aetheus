@@ -8,15 +8,15 @@
 {
     <EmptyState Icon="search_off" Title="@L["NotFound"]" data-testid="dashboard-expanded-unknown">
         <ActionContent>
-            <OmniLink Href="/"><OmniIcon Name="OmniIconName.ArrowLeft" /> @L["Dashboard"]</OmniLink>
+            <LyraLink Href="/"><LyraIcon Name="LyraIconName.ArrowLeft" /> @L["Dashboard"]</LyraLink>
         </ActionContent>
     </EmptyState>
 }
 else
 {
-    <OmniPageHeader Title="@TitleText" ShowBack="true" Subtitle="@Breadcrumb.Subtitle()">
-        <Icon><OmniIcon Name="@HeaderIcon" /></Icon>
-    </OmniPageHeader>
+    <LyraPageHeader Title="@TitleText" ShowBack="true" Subtitle="@Breadcrumb.Subtitle()">
+        <Icon><LyraIcon Name="@HeaderIcon" /></Icon>
+    </LyraPageHeader>
 
     @if (Permissions.IsLoaded && !CanView)
     {
@@ -26,7 +26,7 @@ else
     {
         @if (_loadFailed)
         {
-            <OmniAlert Severity="OmniSeverity.Danger">@L["GridLoadFailed"]</OmniAlert>
+            <LyraAlert Severity="LyraSeverity.Danger">@L["GridLoadFailed"]</LyraAlert>
         }
         @switch (_kind)
         {
@@ -34,7 +34,7 @@ else
                 <DashboardServersGrid @ref="_serversGrid" Servers="@(_dashboard?.Servers)" IsLoading="@_loading" Large="true" />
                 break;
             case DashboardTable.Runs:
-                <PipelineRunsGrid Items="@(_runs ?? [])" OrderByCompletion="true" GroupByProject="true" FillHeight="true" Virtualize="true"
+                <PipelineRunsGrid Items="@(_runs ?? [])" StateKey="pipeline-runs.dashboard-expanded" GroupByProject="true" FillHeight="true" Virtualize="true"
                     IsLoading="@_loading" CssClass="dashboard-clickable-grid"
                     EmptyTitleKey="EmptyDashboardRuns" EmptyDescriptionKey="EmptyDashboardRuns" />
                 break;

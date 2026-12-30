@@ -17,9 +17,11 @@ namespace Aetheus.Agent.Core.Functions;
 /// <item>it names a <c>blazor.webassembly*.js</c> script (the last <c>src="..."</c> of the first line
 /// naming one, as <c>sed</c> then <c>head -n 1</c> pick it), and a HEAD request on it succeeds
 /// (<c>curl -fsSI</c>, redirects not followed);</item>
-/// <item>it references <c>_content/OmniEurope.Blazor/omnieurope.blazor.css</c>, which contains
-/// <c>.omni-</c>, and <c>_content/OmniEurope.Blazor/omniInterop.js</c> contains
-/// <c>focusFirstInvalid</c>;</item>
+/// <item>it references the stylesheet of the component library, which contains its class prefix, and the
+/// library's interop module contains <c>focusFirstInvalid</c>. Two generations are accepted, each as a whole:
+/// <c>_content/LyraEuropa.Blazor/lyraeuropa.blazor.css</c>, <c>.lyra-</c> and <c>lyraInterop.js</c>, or
+/// <c>_content/OmniEurope.Blazor/omnieurope.blazor.css</c>, <c>.omni-</c> and <c>omniInterop.js</c> (the name
+/// the library had before, still served by an application built with it);</item>
 /// <item>a HEAD request on the index carries a <c>Cache-Control</c> header containing <c>no-cache</c> and
 /// not <c>no-store</c> (<see cref="HtmlShellCachePolicy"/>: revalidated on every use, still eligible for
 /// the browser's back/forward cache, recette R-8).</item>
@@ -34,7 +36,6 @@ namespace Aetheus.Agent.Core.Functions;
 public sealed partial class VerifyIdleFrontendFunction : IPipelineFunction
 {
     private const string Unchanged = "; Apache was not changed.";
-    private const string OmniInteropPath = "_content/OmniEurope.Blazor/omniInterop.js";
 
     private static readonly HttpClient s_http = new(new SocketsHttpHandler
     {
@@ -61,8 +62,21 @@ public sealed partial class VerifyIdleFrontendFunction : IPipelineFunction
     [GeneratedRegex("^.*src=\"([^\"]*blazor\\.webassembly[^\"]*\\.js)\".*$")]
     private static partial Regex BlazorBootScript();
 
+    [GeneratedRegex("^.*href=\"([^\"]*_content/LyraEuropa\\.Blazor/lyraeuropa\\.blazor\\.css)\".*$")]
+    private static partial Regex LyraStylesheet();
+
     [GeneratedRegex("^.*href=\"([^\"]*_content/OmniEurope\\.Blazor/omnieurope\\.blazor\\.css)\".*$")]
     private static partial Regex OmniStylesheet();
+
+    /// <summary>One generation of the component library: what the index names, what the stylesheet holds and
+    /// where its interop module is.</summary>
+    private sealed record ComponentLibrary(string Name, Regex Stylesheet, string ClassPrefix, string InteropPath);
+
+    private static readonly ComponentLibrary[] s_libraries =
+    [
+        new("LyraEuropa.Blazor", LyraStylesheet(), ".lyra-", "_content/LyraEuropa.Blazor/lyraInterop.js"),
+        new("OmniEurope.Blazor", OmniStylesheet(), ".omni-", "_content/OmniEurope.Blazor/omniInterop.js")
+    ];
 
     public async Task<PipelineFunctionResult> ExecuteAsync(PipelineFunctionContext context, CancellationToken cancellationToken)
     {
@@ -78,12 +92,12 @@ public sealed partial class VerifyIdleFrontendFunction : IPipelineFunction
             return PipelineFunctionResult.Failure($"Idle frontend {url} did not answer" + Unchanged);
         var failure = CheckIndex(index)
             ?? await CheckBootstrapAsync(url, index, cancellationToken).ConfigureAwait(false)
-            ?? await CheckOmniAssetsAsync(url, index, cancellationToken).ConfigureAwait(false)
+            ?? await CheckLibraryAssetsAsync(url, index, cancellationToken).ConfigureAwait(false)
             ?? await CheckNoStoreAsync(url, cancellationToken).ConfigureAwait(false);
         if (failure is not null)
             return PipelineFunctionResult.Failure(failure);
 
-        await context.Log($">>> Idle frontend {url} serves a resolved index, its Blazor bootstrap script and its OmniEurope.Blazor assets, uncached.").ConfigureAwait(false);
+        await context.Log($">>> Idle frontend {url} serves a resolved index, its Blazor bootstrap script and its component library assets, uncached.").ConfigureAwait(false);
         return PipelineFunctionResult.Success();
     }
 
@@ -106,16 +120,19 @@ public sealed partial class VerifyIdleFrontendFunction : IPipelineFunction
             : null;
     }
 
-    private async Task<string?> CheckOmniAssetsAsync(string url, string index, CancellationToken cancellationToken)
+    private async Task<string?> CheckLibraryAssetsAsync(string url, string index, CancellationToken cancellationToken)
     {
-        var stylesheetPath = FirstCapture(OmniStylesheet(), index);
-        if (stylesheetPath is null)
-            return "Idle frontend does not reference the OmniEurope.Blazor stylesheet" + Unchanged;
+        var referenced = s_libraries
+            .Select(library => (Library: library, Path: FirstCapture(library.Stylesheet, index)))
+            .FirstOrDefault(found => found.Path is not null);
+        if (referenced.Path is null)
+            return "Idle frontend does not reference the LyraEuropa.Blazor (or OmniEurope.Blazor) stylesheet" + Unchanged;
+        var (library, stylesheetPath) = referenced;
         var stylesheet = await GetAsync(url + stylesheetPath, cancellationToken).ConfigureAwait(false);
-        var compatible = stylesheet is not null && stylesheet.Contains(".omni-", StringComparison.Ordinal)
-            && await GetAsync(url + OmniInteropPath, cancellationToken).ConfigureAwait(false) is { } interop
+        var compatible = stylesheet is not null && stylesheet.Contains(library.ClassPrefix, StringComparison.Ordinal)
+            && await GetAsync(url + library.InteropPath, cancellationToken).ConfigureAwait(false) is { } interop
             && interop.Contains("focusFirstInvalid", StringComparison.Ordinal);
-        return compatible ? null : "Idle frontend OmniEurope.Blazor assets are missing or incompatible" + Unchanged;
+        return compatible ? null : $"Idle frontend {library.Name} assets are missing or incompatible" + Unchanged;
     }
 
     private async Task<string?> CheckNoStoreAsync(string url, CancellationToken cancellationToken)

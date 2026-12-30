@@ -41,10 +41,4 @@ public interface IOrganizationService
     /// Drives the user detail "Organizations" tab.
     /// </summary>
     Task<List<UserOrganizationDto>> GetOrganizationsForUserAsync(int userId, CancellationToken ct);
-
-    /// <summary>
-    /// Returns the id of the default (first) organization, or null if none exist.
-    /// Used by cross-module callers that need to assign an org-scoped entity.
-    /// </summary>
-    Task<int?> GetDefaultOrganizationIdAsync(CancellationToken ct);
 }

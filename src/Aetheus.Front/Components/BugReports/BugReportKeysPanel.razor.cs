@@ -8,7 +8,7 @@ public partial class BugReportKeysPanel
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
     [Inject] private ApiClient Api { get; set; } = default!;
     [Inject] private NotifyHelper Toast { get; set; } = default!;
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private ClipboardService Clipboard { get; set; } = default!;
     [Inject] private BusyVeil Veil { get; set; } = default!;
     [Inject] private ILogger<BugReportKeysPanel> Logger { get; set; } = default!;
@@ -91,7 +91,7 @@ public partial class BugReportKeysPanel
     {
         var confirmed = await Dialog.Confirm(
             string.Format(L["BugReportKeyRevokeConfirm"].Value, key.Name), L["BugReportKeyRevoke"].Value,
-            new OmniConfirmOptions { Destructive = true, OkButtonText = L["BugReportKeyRevoke"].Value, CancelButtonText = L["GoBack"].Value });
+            new LyraConfirmOptions { Destructive = true, OkButtonText = L["BugReportKeyRevoke"].Value, CancelButtonText = L["GoBack"].Value });
         if (confirmed != true) return;
 
         await Veil.RunAsync(async () =>
@@ -109,5 +109,5 @@ public partial class BugReportKeysPanel
         });
     }
 
-    private static OmniTone KeyTone(BugReportKeyDto key) => key.RevokedAt is null ? OmniTone.Success : OmniTone.Neutral;
+    private static LyraTone KeyTone(BugReportKeyDto key) => key.RevokedAt is null ? LyraTone.Success : LyraTone.Neutral;
 }

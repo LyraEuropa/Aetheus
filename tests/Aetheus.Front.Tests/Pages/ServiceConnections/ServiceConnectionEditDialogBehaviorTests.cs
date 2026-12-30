@@ -16,7 +16,8 @@ public sealed class ServiceConnectionEditDialogBehaviorTests : BunitContext
     public ServiceConnectionEditDialogBehaviorTests()
     {
         _handler = BunitTestHelper.RegisterServices(this);
-        Services.AddSingleton<OmniDialogService>(sp => new SpyDialogService(
+        _handler.SetPaginatedJsonResponse("api/projects", new List<ProjectDto> { new() { Id = 1, Name = "Alpha", Tags = [] } });
+        Services.AddSingleton<LyraDialogService>(sp => new SpyDialogService(
             sp.GetRequiredService<Microsoft.AspNetCore.Components.NavigationManager>(),
             sp.GetRequiredService<IJSRuntime>()));
     }
@@ -30,6 +31,8 @@ public sealed class ServiceConnectionEditDialogBehaviorTests : BunitContext
         var model = Model(cut.Instance);
         Set(model, "Name", "GitHub");
         Set(model, "ConfigurationJson", "   ");
+        Set(model, "ProjectId", 1);
+        cut.Render();
 
         await InvokeSubmitAsync(cut);
 
@@ -48,6 +51,7 @@ public sealed class ServiceConnectionEditDialogBehaviorTests : BunitContext
             Name = "GitLab prod",
             Description = "Deploy token",
             Type = ServiceConnectionType.GitLab,
+            ProjectId = 1,
             Url = "https://gitlab.example.test",
             ConfigurationJson = "{\"token\":\"masked\"}"
         });
@@ -86,7 +90,7 @@ public sealed class ServiceConnectionEditDialogBehaviorTests : BunitContext
         Assert.Equal(false, Spy.LastResult);
     }
 
-    private SpyDialogService Spy => (SpyDialogService)Services.GetRequiredService<OmniDialogService>();
+    private SpyDialogService Spy => (SpyDialogService)Services.GetRequiredService<LyraDialogService>();
     private static object Model(ServiceConnectionEditDialog instance) => typeof(ServiceConnectionEditDialog)
         .GetField("_model", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(instance)!;
     private static void Set(object model, string property, object? value) => model.GetType().GetProperty(property)!.SetValue(model, value);

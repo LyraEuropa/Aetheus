@@ -44,7 +44,8 @@ internal sealed class HeartbeatInventoryFingerprints
     /// <summary>True when every section is rewritten by this beat (first beat, unreadable or expired fingerprints).</summary>
     public bool IsFullRewrite => _previous.Count == 0;
 
-    public static HeartbeatInventoryFingerprints Compute(string? storedJson, ServerHeartbeatDto heartbeat, DateTime now)
+    public static HeartbeatInventoryFingerprints Compute(
+        string? storedJson, ServerHeartbeatDto heartbeat, DateTime now, bool developmentWorkstation = false)
     {
         ArgumentNullException.ThrowIfNull(heartbeat);
         var stored = Read(storedJson);
@@ -56,7 +57,10 @@ internal sealed class HeartbeatInventoryFingerprints
             // The uptime text ("Up 3 minutes"), the CPU and the memory move between two beats of a healthy container:
             // they sit in their own section so a container list that did not change is not deleted and
             // inserted again every minute (R-2).
-            [DockerContainers] = Hash(heartbeat.Docker.Containers.Select(StructureOf).ToList()),
+            // The development-workstation declaration counts as part of the list: declaring or withdrawing it has the
+            // containers checked again although none changed (ALR-27: a risk whose mail was withheld is mailed on withdrawal).
+            [DockerContainers] = Hash(heartbeat.Docker.Containers.Select(StructureOf).ToList())
+                                 + (developmentWorkstation ? "-workstation" : string.Empty),
             [DockerContainerLiveFields] = Hash(heartbeat.Docker.Containers.Select(
                 c => new { c.ContainerId, c.Status, c.CpuPercent, c.MemoryUsageMb }).ToList()),
             [DockerImages] = Hash(heartbeat.Docker.Images),

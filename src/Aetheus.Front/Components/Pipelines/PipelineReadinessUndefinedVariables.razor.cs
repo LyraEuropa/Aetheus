@@ -20,7 +20,7 @@ public partial class PipelineReadinessUndefinedVariables
     [Parameter] public EventCallback OnChanged { get; set; }
 
     [Inject] private ApiClient Api { get; set; } = default!;
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private NotifyHelper Toast { get; set; } = default!;
     [Inject] private PermissionService Permissions { get; set; } = default!;
 
@@ -48,7 +48,7 @@ public partial class PipelineReadinessUndefinedVariables
                 string.Format(L[isVault ? "ReadinessDeclareVaultConfirm" : "ReadinessDeclareLibraryConfirm"].Value,
                     row.ExistingHolderName, row.PipelineName),
                 L["ReadinessDeclareTitle"].Value,
-                new OmniConfirmOptions { OkButtonText = L["ReadinessDeclareButton"].Value, CancelButtonText = L["GoBack"].Value });
+                new LyraConfirmOptions { OkButtonText = L["ReadinessDeclareButton"].Value, CancelButtonText = L["GoBack"].Value });
             if (confirmed != true) return;
 
             var outcome = await Api.Pipelines.DeclarePipelineHolderAsync(pipelineId, new DeclarePipelineHolderRequest
@@ -63,7 +63,7 @@ public partial class PipelineReadinessUndefinedVariables
                 await OnChanged.InvokeAsync();
             }
             else if (outcome.ErrorMessage is { Length: > 0 } refusal)
-                Toast.Notify(OmniSeverity.Danger, "ReadinessDeclareFailed", refusal);
+                Toast.Notify(LyraSeverity.Danger, "ReadinessDeclareFailed", refusal);
             else if (outcome.StatusCode == System.Net.HttpStatusCode.Forbidden)
                 Toast.Error("ReadinessDeclareFailed", "ReadinessDeclareForbidden");
             else

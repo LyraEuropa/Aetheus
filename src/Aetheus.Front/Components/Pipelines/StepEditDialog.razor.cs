@@ -5,7 +5,7 @@ namespace Aetheus.Front.Components.Pipelines;
 public partial class StepEditDialog
 {
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
 
     [Parameter] public PipelineStepDefinition? Step { get; set; }
 

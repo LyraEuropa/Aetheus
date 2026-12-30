@@ -40,7 +40,7 @@ public sealed class MailOperationDialogValidationTests : BunitContext
         new ServiceCollection().AddLogging().AddLocalization().BuildServiceProvider()
             .GetRequiredService<IStringLocalizer<AppStrings>>();
 
-    private ImmediateDialogService DialogService => (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+    private ImmediateDialogService DialogService => (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
 
     private IRenderedComponent<MailOperationDialog> RenderDialog(MailDialogMode mode, MailDialogModel model, params MailDomainDto[] domains)
     {
@@ -110,10 +110,10 @@ public sealed class MailOperationDialogValidationTests : BunitContext
     {
         var cut = RenderDialog(MailDialogMode.AddAccount, new MailDialogModel(), ExampleCom, ExampleOrg);
 
-        var picker = Assert.Single(cut.FindComponents<OmniDropDown<string>>());
+        var picker = Assert.Single(cut.FindComponents<LyraDropDown<string>>());
         Assert.Equal(["@example.com", "@example.org"], picker.Instance.Options.Select(option => option.Text));
         Assert.Equal("example.com", picker.Instance.Value);
-        cut.Find(".mail-account-domain select, select.mail-account-domain").Change("1"); // OE writes the option index as the value: 1 is example.org.
+        cut.Find(".mail-account-domain select, select.mail-account-domain").Change("1"); // LE writes the option index as the value: 1 is example.org.
         cut.Find("#oe-formfield-pages-servers-serverdetailsections-mailoperationdialog-3").Input("no-reply");
         cut.Find("#oe-formfield-pages-servers-serverdetailsections-mailoperationdialog-4").Input("douze-caracteres");
         cut.Find("form").Submit();
@@ -127,7 +127,7 @@ public sealed class MailOperationDialogValidationTests : BunitContext
     {
         var cut = RenderDialog(MailDialogMode.AddAccount,
             new MailDialogModel { Email = "boss@example.com", Password = "douze-caracteres" }, ExampleCom, ExampleOrg);
-        cut.Find(".mail-account-domain select, select.mail-account-domain").Change("1"); // OE writes the option index as the value: 1 is example.org.
+        cut.Find(".mail-account-domain select, select.mail-account-domain").Change("1"); // LE writes the option index as the value: 1 is example.org.
 
         cut.Find("form").Submit();
 
@@ -140,7 +140,7 @@ public sealed class MailOperationDialogValidationTests : BunitContext
     {
         var cut = RenderDialog(MailDialogMode.AddAccount, new MailDialogModel { Email = "contact", Password = "douze-caracteres" }, ExampleCom);
 
-        Assert.Empty(cut.FindComponents<OmniDropDown<string>>());
+        Assert.Empty(cut.FindComponents<LyraDropDown<string>>());
         Assert.Equal("@example.com", cut.Find(".mail-account-domain").TextContent.Trim());
         cut.Find("form").Submit();
 

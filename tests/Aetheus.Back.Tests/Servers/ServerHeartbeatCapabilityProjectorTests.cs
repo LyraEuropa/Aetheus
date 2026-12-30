@@ -108,5 +108,86 @@ public sealed class ServerHeartbeatCapabilityProjectorTests
         });
 
         Assert.False(server.PipelineRunnerEnabled);
+        Assert.True(server.PipelineRunnerAutoDisabled);
+    }
+
+    private static ServerHeartbeatDto RunnerBeat(bool? runnerAvailable) => new()
+    {
+        PipelineRunnerAvailable = runnerAvailable,
+        AgentProtocolVersion = AgentProtocol.CurrentVersion,
+        // What the agent sends: pipeline.build is withheld while the runner probe is not known true.
+        AgentCapabilities = runnerAvailable == true ? [AgentCapabilities.PipelineBuild] : [],
+    };
+
+    [Fact]
+    public void ProbeInFlight_NullBeat_KeepsAnEnabledRunnerEnabled()
+    {
+        var server = new Server { PipelineRunnerEnabled = true };
+
+        ServerHeartbeatCapabilityProjector.Apply(server, RunnerBeat(null));
+
+        Assert.True(server.PipelineRunnerEnabled);
+        Assert.False(server.PipelineRunnerAutoDisabled);
+    }
+
+    [Fact]
+    public void ProbeInFlight_NullBeat_WithUnsupportedProtocol_StillDisables()
+    {
+        var server = new Server { PipelineRunnerEnabled = true };
+
+        ServerHeartbeatCapabilityProjector.Apply(server, RunnerBeat(null) with { AgentProtocolVersion = null });
+
+        Assert.False(server.PipelineRunnerEnabled);
+        Assert.True(server.PipelineRunnerAutoDisabled);
+    }
+
+    [Fact]
+    public void AutoDisabledRunner_IsReEnabledByTheNextEligibleBeat()
+    {
+        var server = new Server { PipelineRunnerEnabled = true };
+
+        ServerHeartbeatCapabilityProjector.Apply(server, RunnerBeat(false));
+        Assert.False(server.PipelineRunnerEnabled);
+        Assert.True(server.PipelineRunnerAutoDisabled);
+
+        ServerHeartbeatCapabilityProjector.Apply(server, RunnerBeat(null));
+        Assert.False(server.PipelineRunnerEnabled);
+        Assert.True(server.PipelineRunnerAutoDisabled);
+
+        ServerHeartbeatCapabilityProjector.Apply(server, RunnerBeat(true));
+        Assert.True(server.PipelineRunnerEnabled);
+        Assert.False(server.PipelineRunnerAutoDisabled);
+    }
+
+    [Fact]
+    public void AdminDisabledRunner_StaysDisabledThroughEligibleBeats()
+    {
+        // An admin disable (or a row disabled before the automatic marker existed) carries no automatic marker.
+        var server = new Server { PipelineRunnerEnabled = false, PipelineRunnerAutoDisabled = false };
+
+        ServerHeartbeatCapabilityProjector.Apply(server, RunnerBeat(true));
+        ServerHeartbeatCapabilityProjector.Apply(server, RunnerBeat(true));
+
+        Assert.False(server.PipelineRunnerEnabled);
+        Assert.False(server.PipelineRunnerAutoDisabled);
+    }
+
+    [Theory]
+    [InlineData(null, AgentProtocol.CurrentVersion, false, "Unknown")]
+    [InlineData(false, AgentProtocol.CurrentVersion, true, "Ineligible")]
+    [InlineData(true, AgentProtocol.CurrentVersion, false, "Ineligible")]
+    [InlineData(true, AgentProtocol.CurrentVersion, true, "Eligible")]
+    [InlineData(null, AgentProtocol.CurrentVersion + 1, true, "Ineligible")]
+    public void Eligibility_DistinguishesUnknownFromIneligible(
+        bool? runnerAvailable, int? protocol, bool buildCapability, string expected)
+    {
+        var beat = new ServerHeartbeatDto
+        {
+            PipelineRunnerAvailable = runnerAvailable,
+            AgentProtocolVersion = protocol,
+            AgentCapabilities = buildCapability ? [AgentCapabilities.PipelineBuild] : [],
+        };
+
+        Assert.Equal(Enum.Parse<PipelineRunnerEligibility>(expected), ServerHeartbeatCapabilityProjector.PipelineRunnerEligibilityOf(beat));
     }
 }

@@ -96,10 +96,10 @@ public partial class AppPerformanceView
     private string ExportTitle => AppTelemetryMarkdownExport.Title(L["AppPerformanceExportTitle"], AppId, AppName);
 
     /// <summary>The header of the export, everything the tab shows above the table.</summary>
-    private IReadOnlyList<OmniTableExportField> ExportFields => AppTelemetryMarkdownExport.PerformanceFields(
+    private IReadOnlyList<LyraTableExportField> ExportFields => AppTelemetryMarkdownExport.PerformanceFields(
         AppId, AppName, _report ?? new AppPerformanceReportDto(), key => L[key].Value);
 
-    /// <summary><c>aetheus-performance</c>, then OE's generation time and the extension.</summary>
+    /// <summary><c>aetheus-performance</c>, then LE's generation time and the extension.</summary>
     private string ExportFileName => ExportFileNames.Stem(AppName, $"app-{AppId}", "performance");
 
     private string RoutesCountText => (_report?.Routes.Count ?? 0).ToString("N0", CultureInfo.CurrentCulture);

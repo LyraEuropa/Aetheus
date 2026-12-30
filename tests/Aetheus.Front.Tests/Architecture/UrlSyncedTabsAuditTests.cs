@@ -4,7 +4,7 @@ using System.Text.RegularExpressions;
 namespace Aetheus.Front.Tests.Architecture;
 
 /// <summary>
-/// Guards the UrlSyncedTabs convention per individual OmniTabs container. Exceptions
+/// Guards the UrlSyncedTabs convention per individual LyraTabs container. Exceptions
 /// identify one exact container and expected tab count, never an entire file.
 /// </summary>
 public class UrlSyncedTabsAuditTests
@@ -39,7 +39,7 @@ public class UrlSyncedTabsAuditTests
     ];
 
     private static readonly Regex TabsTokenRegex = new(
-        @"</OmniTabs>|<OmniTabs(?=[\s>])|<OmniTabsItem(?=[\s>])",
+        @"</LyraTabs>|<LyraTabs(?=[\s>])|<LyraTabsItem(?=[\s>])",
         RegexOptions.Compiled);
 
     [Fact]
@@ -79,7 +79,7 @@ public class UrlSyncedTabsAuditTests
                 if (container.TabCount >= 2)
                 {
                     violations.Add(
-                        $"{rel}:{container.Line} bare <OmniTabs> #{container.Ordinal} has "
+                        $"{rel}:{container.Line} bare <LyraTabs> #{container.Ordinal} has "
                         + $"{container.TabCount} tabs - use <UrlSyncedTabs> or add an exact exception");
                 }
             }
@@ -89,12 +89,12 @@ public class UrlSyncedTabsAuditTests
             violations.Add($"{stale.Path}: stale exception for container #{stale.Ordinal} ({stale.Reason})");
 
         Assert.True(containersScanned >= Allowlist.Length,
-            $"Scanner found only {containersScanned} bare OmniTabs containers.");
+            $"Scanner found only {containersScanned} bare LyraTabs containers.");
         Assert.Empty(violations);
     }
 
     /// <summary>
-    /// OE selects a tab by its key, and UrlSyncedTabs hands it the slug of the tab in the address. A tab
+    /// LE selects a tab by its key, and UrlSyncedTabs hands it the slug of the tab in the address. A tab
     /// placed in a UrlSyncedTabs without <c>Key</c> falls back to its (localized) title, never matches a
     /// slug, and can then never be shown selected. Where the slugs are written inline, the keys must be
     /// exactly those slugs, in order.
@@ -118,7 +118,7 @@ public class UrlSyncedTabsAuditTests
                     scanned++;
                     var key = KeyRegex.Match(item.Value);
                     if (key.Success) keys.Add(key.Groups["key"].Value);
-                    else violations.Add($"{rel}:{LineNumberAt(raw, wrapper.Index)} OmniTabsItem without a literal Key");
+                    else violations.Add($"{rel}:{LineNumberAt(raw, wrapper.Index)} LyraTabsItem without a literal Key");
                 }
 
                 var inlineSlugs = InlineSlugsRegex.Match(wrapper.Groups["open"].Value);
@@ -140,17 +140,17 @@ public class UrlSyncedTabsAuditTests
         @"(?<open><UrlSyncedTabs\b[^>]*>)(?<body>.*?)</UrlSyncedTabs>",
         RegexOptions.Compiled | RegexOptions.Singleline);
 
-    private static readonly Regex KeyRegex = new(@"^<OmniTabsItem\s+Key=""(?<key>[^""@]+)""", RegexOptions.Compiled);
+    private static readonly Regex KeyRegex = new(@"^<LyraTabsItem\s+Key=""(?<key>[^""@]+)""", RegexOptions.Compiled);
 
     private static readonly Regex InlineSlugsRegex = new(
         @"Slugs=""@\(new\[\]\s*\{(?<list>[^}]*)\}\)""",
         RegexOptions.Compiled);
 
-    /// <summary>The opening tags of the OmniTabsItems of this tab set, not those of a tab set nested in a tab.</summary>
+    /// <summary>The opening tags of the LyraTabsItems of this tab set, not those of a tab set nested in a tab.</summary>
     private static IEnumerable<Match> TopLevelItems(string body)
     {
         var depth = 0;
-        foreach (Match token in Regex.Matches(body, @"</OmniTabsItem>|<OmniTabsItem\b[^>]*?/?>"))
+        foreach (Match token in Regex.Matches(body, @"</LyraTabsItem>|<LyraTabsItem\b[^>]*?/?>"))
         {
             if (token.Value.StartsWith("</", StringComparison.Ordinal)) { depth--; continue; }
             if (depth == 0) yield return token;
@@ -162,13 +162,13 @@ public class UrlSyncedTabsAuditTests
     public void Scanner_Counts_Each_Container_Independently()
     {
         const string markup = """
-            <OmniTabs><Tabs><OmniTabsItem /></Tabs></OmniTabs>
-            <OmniTabs>
+            <LyraTabs><Tabs><LyraTabsItem /></Tabs></LyraTabs>
+            <LyraTabs>
                 <Tabs>
-                    <OmniTabsItem />
-                    <OmniTabsItem />
+                    <LyraTabsItem />
+                    <LyraTabsItem />
                 </Tabs>
-            </OmniTabs>
+            </LyraTabs>
             """;
 
         var containers = EnumerateContainers(markup);
@@ -190,7 +190,7 @@ public class UrlSyncedTabsAuditTests
     [Fact]
     public void SharedTabs_KeepOesDefaultHeader_AndOnlyStyleTheirContainer()
     {
-        // User decision 2026-11-12 (recette R-43): one tab header everywhere, OE's default rendering. app.css
+        // User decision 2026-11-12 (recette R-43): one tab header everywhere, LE's default rendering. app.css
         // restyles neither the tabs, their title or icon, nor the strip's scrolling row; a page class on a tab set
         // touches its panel or its width only.
         var frontDir = Path.Combine(FindRepoRoot(), "src", "Aetheus.Front");
@@ -199,10 +199,10 @@ public class UrlSyncedTabsAuditTests
             File.ReadAllText(Path.Combine(frontDir, "wwwroot", "css", "app.css")), @"/\*.*?\*/", string.Empty, RegexOptions.Singleline);
 
         Assert.Contains("Class=\"@CssClass\"", wrapper, StringComparison.Ordinal);
-        var offenders = Regex.Matches(css, @"(?<selector>[^{}]*\.omni-tabs__(?:tab|title|icon|item)\b[^{}]*|[^{}]*\.omni-tabs__strip\s+\.omni-tabs__viewport[^{}]*)\{")
+        var offenders = Regex.Matches(css, @"(?<selector>[^{}]*\.lyra-tabs__(?:tab|title|icon|item)\b[^{}]*|[^{}]*\.lyra-tabs__strip\s+\.lyra-tabs__viewport[^{}]*)\{")
             .Select(match => match.Groups["selector"].Value.Trim())
             .ToList();
-        Assert.True(offenders.Count == 0, "These app.css rules restyle the OE tab header: " + string.Join(" | ", offenders));
+        Assert.True(offenders.Count == 0, "These app.css rules restyle the LE tab header: " + string.Join(" | ", offenders));
     }
 
     private static List<TabsContainer> EnumerateContainers(string source)
@@ -213,7 +213,7 @@ public class UrlSyncedTabsAuditTests
 
         foreach (var token in TabsTokenRegex.Matches(source).Cast<Match>())
         {
-            if (token.Value.StartsWith("<OmniTabsItem", StringComparison.Ordinal))
+            if (token.Value.StartsWith("<LyraTabsItem", StringComparison.Ordinal))
             {
                 if (stack.TryPeek(out var current)) current.TabCount++;
                 continue;

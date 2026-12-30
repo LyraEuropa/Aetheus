@@ -10,7 +10,7 @@ public partial class ServerMailAccountsMenu
 {
     [Inject] private BusyVeil Veil { get; set; } = default!;
     [Inject] private ApiClient Api { get; set; } = default!;
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private NotifyHelper Toast { get; set; } = default!;
     [Inject] private AuthStateProvider Auth { get; set; } = default!;
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
@@ -32,13 +32,13 @@ public partial class ServerMailAccountsMenu
 
     internal Task OpenClientHelpAsync() => Dialog.OpenAsync<Aetheus.Front.Components.Mail.MailClientSettingsHelp>(L["MailClientHelpTitle"],
         new Dictionary<string, object?> { ["ServerId"] = ServerId, ["InDialog"] = true },
-        new OmniDialogOptions { Width = "40rem", AutoFocusFirstElement = false });
+        new LyraDialogOptions { Width = "40rem", AutoFocusFirstElement = false });
 
     internal async Task PurgeMissingAsync()
     {
         if (_busy) return;
         var confirmed = await Dialog.Confirm(L["MailAccountsPurgeConfirm"].Value, L["MailAccountsPurge"].Value,
-            new OmniConfirmOptions { Destructive = true, OkButtonText = L["MailAccountsPurgeVerb"].Value, CancelButtonText = L["GoBack"].Value });
+            new LyraConfirmOptions { Destructive = true, OkButtonText = L["MailAccountsPurgeVerb"].Value, CancelButtonText = L["GoBack"].Value });
         if (confirmed != true) return;
         _busy = true;
         try

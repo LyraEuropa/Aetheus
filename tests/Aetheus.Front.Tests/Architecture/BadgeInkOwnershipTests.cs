@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 
 namespace Aetheus.Front.Tests.Architecture;
 
-/// <summary>R-22: a solid badge's fill and ink belong to OE (one ink per mode, held at 4.5:1 by its
+/// <summary>R-22: a solid badge's fill and ink belong to LE (one ink per mode, held at 4.5:1 by its
 /// contrast matrix). The app stylesheet sizes badges but never recolours a tone.</summary>
 public class BadgeInkOwnershipTests
 {
@@ -25,11 +25,11 @@ public class BadgeInkOwnershipTests
             string.Empty);
 
         var rules = Rule.Matches(css).ToList();
-        Assert.Contains(rules, rule => rule.Groups["selector"].Value.Contains(".omni-badge", StringComparison.Ordinal));
+        Assert.Contains(rules, rule => rule.Groups["selector"].Value.Contains(".lyra-badge", StringComparison.Ordinal));
 
         var violations = rules
-            .Where(rule => rule.Groups["selector"].Value.Contains("omni-badge--", StringComparison.Ordinal)
-                || rule.Groups["selector"].Value.Contains("omni-alert--solid", StringComparison.Ordinal))
+            .Where(rule => rule.Groups["selector"].Value.Contains("lyra-badge--", StringComparison.Ordinal)
+                || rule.Groups["selector"].Value.Contains("lyra-alert--solid", StringComparison.Ordinal))
             // The registry package type badges keep the brand colour of NuGet, npm and Maven: a decision of
             // the user (R1-19), not a workaround of the tone ink.
             .Where(rule => !rule.Groups["selector"].Value.Contains("package-kind-badge--", StringComparison.Ordinal))
@@ -41,7 +41,7 @@ public class BadgeInkOwnershipTests
 
         Assert.True(
             violations.Count == 0,
-            "These rules recolour an OE badge tone; its fill and ink come from OE's --omni-badge-solid-* tokens:\n  "
+            "These rules recolour an LE badge tone; its fill and ink come from LE's --lyra-badge-solid-* tokens:\n  "
             + string.Join("\n  ", violations));
     }
 }

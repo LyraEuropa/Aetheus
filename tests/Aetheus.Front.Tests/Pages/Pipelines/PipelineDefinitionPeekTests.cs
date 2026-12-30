@@ -16,7 +16,7 @@ public sealed class PipelineDefinitionPeekTests : BunitContext
     {
         _handler.SetJsonResponse("api/pipelines", new PaginatedResult<PipelineDto>
         {
-            Items = [new PipelineDto { Id = 8, Name = "deploy-production", YamlDefinition = "wrong" }],
+            Items = [new PipelineDto { Id = 8, Name = "deploy-production", ProjectId = 4, YamlDefinition = "wrong" }],
             TotalCount = 1,
             Page = 1,
             PageSize = 100
@@ -31,6 +31,26 @@ public sealed class PipelineDefinitionPeekTests : BunitContext
             request.Url.Contains("api/pipelines/8", StringComparison.Ordinal));
         Assert.Null(typeof(PipelineDefinitionPeek).GetField("_current",
             BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(cut.Instance));
+    }
+
+    /// <summary>DET-30: a reference resolves in the project, never to the pipeline of the same name an environment holds.</summary>
+    [Fact]
+    public void APipelineOfAnEnvironmentWithTheSameName_IsNotTheOneDisplayed()
+    {
+        _handler.SetPaginatedJsonResponse("api/pipelines", new[]
+        {
+            new PipelineDto { Id = 8, Name = "deploy", EnvironmentId = 6 },
+            new PipelineDto { Id = 9, Name = "deploy", ProjectId = 4 }
+        });
+        _handler.SetJsonResponse("api/pipelines/8", new PipelineDto { Id = 8, Name = "deploy", YamlDefinition = "name: of-the-environment" });
+        _handler.SetJsonResponse("api/pipelines/9", new PipelineDto { Id = 9, Name = "deploy", YamlDefinition = "name: of-the-project" });
+
+        var cut = Render<PipelineDefinitionPeek>(parameters => parameters
+            .Add(component => component.PipelineName, "deploy")
+            .Add(component => component.ProjectId, 4));
+
+        cut.WaitForAssertion(() => Assert.Contains("name: of-the-", cut.Markup));
+        Assert.Contains("name: of-the-project", cut.Markup);
     }
 
     [Fact]
@@ -101,7 +121,7 @@ public sealed class PipelineDefinitionPeekTests : BunitContext
             request.Url.Contains("api/pipelines/templates/7/versions/2", StringComparison.Ordinal));
         Assert.DoesNotContain("ci-latest", cut.Markup);
         Assert.NotNull(cut.Find("[data-testid='template-peek']"));
-        Assert.Equal("ci@2", cut.Find(".run-logs-header strong, .run-logs-header .omni-text").TextContent.Trim());
+        Assert.Equal("ci@2", cut.Find(".run-logs-header strong, .run-logs-header .lyra-text").TextContent.Trim());
         Assert.Equal("/templates/7", cut.Find(".run-logs-header a.pipeline-name-link").GetAttribute("href"));
 
         var link = cut.Find(".yaml-pipeline-link");
@@ -109,7 +129,7 @@ public sealed class PipelineDefinitionPeekTests : BunitContext
         link.Click();
 
         cut.WaitForAssertion(() => Assert.Contains("name: root-base", cut.Markup));
-        Assert.Equal("root@1", cut.Find(".run-logs-header strong, .run-logs-header .omni-text").TextContent.Trim());
+        Assert.Equal("root@1", cut.Find(".run-logs-header strong, .run-logs-header .lyra-text").TextContent.Trim());
         Assert.Equal("/templates/8", cut.Find(".run-logs-header a.pipeline-name-link").GetAttribute("href"));
     }
 
@@ -123,7 +143,7 @@ public sealed class PipelineDefinitionPeekTests : BunitContext
             .Add(component => component.TemplateReference, "ci"));
 
         cut.WaitForAssertion(() => Assert.Contains("name: ci-latest", cut.Markup));
-        Assert.Equal("ci@3", cut.Find(".run-logs-header strong, .run-logs-header .omni-text").TextContent.Trim());
+        Assert.Equal("ci@3", cut.Find(".run-logs-header strong, .run-logs-header .lyra-text").TextContent.Trim());
     }
 
     [Fact]

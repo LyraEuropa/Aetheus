@@ -63,7 +63,8 @@ internal sealed class DailyRecapRepository(AppDbContext db) : IDailyRecapReposit
                 run.Id,
                 run.Pipeline.Name,
                 run.Pipeline.Project != null ? run.Pipeline.Project.Name : null,
-                run.Status,
+                // PIPE-28: failing tests are told, never counted among the successes (ResultRefused is set on a Success only).
+                run.ResultRefused ? PipelineStatus.Rejected : run.Status,
                 run.CompletedAt!.Value,
                 run.BranchName,
                 run.BuildNumber))

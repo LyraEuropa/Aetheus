@@ -13,14 +13,14 @@ public class StaticMethodBatchTests
     // --- TaskListView.GetTaskBadge ---
 
     [Theory]
-    [InlineData(TaskExecutionStatus.Success, OmniTone.Success)]
-    [InlineData(TaskExecutionStatus.Failed, OmniTone.Danger)]
-    [InlineData(TaskExecutionStatus.Timeout, OmniTone.Danger)]
-    [InlineData(TaskExecutionStatus.Running, OmniTone.Accent)]
-    [InlineData(TaskExecutionStatus.Cancelled, OmniTone.Warning)]
-    [InlineData(TaskExecutionStatus.Pending, OmniTone.Neutral)]
-    [InlineData(TaskExecutionStatus.Assigned, OmniTone.Neutral)]
-    public void Tasks_GetTaskBadge(TaskExecutionStatus status, OmniTone expected)
+    [InlineData(TaskExecutionStatus.Success, LyraTone.Success)]
+    [InlineData(TaskExecutionStatus.Failed, LyraTone.Danger)]
+    [InlineData(TaskExecutionStatus.Timeout, LyraTone.Danger)]
+    [InlineData(TaskExecutionStatus.Running, LyraTone.Accent)]
+    [InlineData(TaskExecutionStatus.Cancelled, LyraTone.Warning)]
+    [InlineData(TaskExecutionStatus.Pending, LyraTone.Neutral)]
+    [InlineData(TaskExecutionStatus.Assigned, LyraTone.Neutral)]
+    public void Tasks_GetTaskBadge(TaskExecutionStatus status, LyraTone expected)
     {
         Assert.Equal(expected, TaskListView.GetTaskBadge(status));
     }
@@ -28,19 +28,19 @@ public class StaticMethodBatchTests
     // --- Users.GetRoleBadgeStyle ---
 
     [Theory]
-    [InlineData("Admin", OmniTone.Danger)]
-    [InlineData("admin", OmniTone.Danger)]
-    [InlineData("Contributor", OmniTone.Accent)]
-    [InlineData("contributor", OmniTone.Accent)]
-    [InlineData("Reader", OmniTone.Accent)]
-    [InlineData("reader", OmniTone.Accent)]
-    [InlineData("CustomRole", OmniTone.Neutral)]
-    [InlineData("", OmniTone.Neutral)]
-    public void Users_GetRoleBadgeStyle(string role, OmniTone expected)
+    [InlineData("Admin", LyraTone.Danger)]
+    [InlineData("admin", LyraTone.Danger)]
+    [InlineData("Contributor", LyraTone.Accent)]
+    [InlineData("contributor", LyraTone.Accent)]
+    [InlineData("Reader", LyraTone.Accent)]
+    [InlineData("reader", LyraTone.Accent)]
+    [InlineData("CustomRole", LyraTone.Neutral)]
+    [InlineData("", LyraTone.Neutral)]
+    public void Users_GetRoleBadgeStyle(string role, LyraTone expected)
     {
         var method = typeof(UsersPage).GetMethod("GetRoleBadgeStyle",
             System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)!;
-        var result = (OmniTone)method.Invoke(null, [role])!;
+        var result = (LyraTone)method.Invoke(null, [role])!;
         Assert.Equal(expected, result);
     }
 }

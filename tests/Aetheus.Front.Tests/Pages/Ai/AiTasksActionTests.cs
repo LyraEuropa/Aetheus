@@ -24,7 +24,7 @@ public sealed class AiTasksActionTests : BunitContext
     {
         _handler = BunitTestHelper.RegisterServices(this, isAdmin: true);
         BunitTestHelper.UseImmediateDialogs(this);
-        _dialog = (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+        _dialog = (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
         _handler.SetJsonResponse("api/ai/consumption", new AiConsumptionDto());
         _handler.SetJsonResponse("api/ai/profile-options", new List<AiRunnerProfileDto>());
         _handler.SetJsonResponse("api/ai/tasks", new PaginatedResult<AiTaskDefinitionDto>
@@ -66,7 +66,7 @@ public sealed class AiTasksActionTests : BunitContext
 
         Assert.Single(cut.FindAll("button[title='RunNow']"));
         Assert.Empty(cut.FindAll("button[title='Results'], button[title='Edit'], button[title='Delete']"));
-        Assert.Single(cut.FindAll(".omni-overflow-menu__trigger"));
+        Assert.Single(cut.FindAll(".lyra-overflow-menu__trigger"));
         foreach (var label in new[] { "Results", "Edit", "Delete" })
             Assert.NotNull(cut.FindMenuItem(label));
     }

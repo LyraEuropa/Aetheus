@@ -24,6 +24,11 @@ internal sealed class PerUserPreferenceServer(Func<int?> currentUser, HttpMessag
     public void Seed<T>(int userId, string key, T value) =>
         Rows(userId)[key] = new UserPreferenceDto { Key = key, Value = JsonSerializer.Serialize(value, JsonOptions), UpdatedAt = DateTimeOffset.UtcNow.AddMinutes(-5) };
 
+    /// <summary>Stores the raw JSON <paramref name="value"/> for <paramref name="userId"/>, saved at <paramref name="updatedAt"/>
+    /// from another device.</summary>
+    public void SeedRaw(int userId, string key, string value, DateTimeOffset updatedAt) =>
+        Rows(userId)[key] = new UserPreferenceDto { Key = key, Value = value, UpdatedAt = updatedAt };
+
     /// <summary>The raw JSON value <paramref name="userId"/> holds for <paramref name="key"/>, or null.</summary>
     public string? Value(int userId, string key) => Rows(userId).TryGetValue(key, out var row) ? row.Value : null;
 

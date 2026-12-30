@@ -37,7 +37,7 @@ public sealed class MailVaultPasswordTestDialogTests : BunitContext
     }
 
     private TaskTrackerService Tracker => Services.GetRequiredService<TaskTrackerService>();
-    private ImmediateDialogService DialogService => (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+    private ImmediateDialogService DialogService => (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
 
     private IRenderedComponent<MailVaultPasswordTestDialog> RenderDialog(params VaultDto[] vaults)
     {

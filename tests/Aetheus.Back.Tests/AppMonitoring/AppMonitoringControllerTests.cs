@@ -150,7 +150,7 @@ public sealed class AppMonitoringControllerTests
         _authz.GetAccessibleResourceIdsAsync(Arg.Any<ClaimsPrincipal>(), ResourceType.Project, Permission.Read, Arg.Any<CancellationToken>())
             .Returns([2, 4]);
         _service.GetSummaryAsync(Arg.Is<List<int>>(ids => ids.SequenceEqual(new[] { 2, 4 })), Arg.Any<CancellationToken>())
-            .Returns(new AppMonitoringSummaryDto { TotalCount = 2 });
+            .Returns(new AppMonitoringSummaryDto { UpCount = 2 });
 
         var action = await _controller.GetSummary(TestContext.Current.CancellationToken);
 

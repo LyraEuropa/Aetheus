@@ -45,8 +45,8 @@ public sealed partial class PipelineFunctionCatalogTests
     {
         var named = PipelineFunctionCatalog.All.Where(function => function.NamedOutputParameter is not null).ToList();
 
-        // publish-failed-tests publishes <GATE>_FAILED_TESTS, a name only the step knows.
-        Assert.Equal(["publish-failed-tests"], named.Select(function => function.Name));
+        // publish-failed-tests publishes <GATE>_FAILED_TESTS, cap-analysis-grade the gate's grade it caps: names only the step knows.
+        Assert.Equal(["publish-failed-tests", "cap-analysis-grade"], named.Select(function => function.Name));
         Assert.All(named, function => Assert.True(function.FindParameter(function.NamedOutputParameter!)?.Required));
     }
 

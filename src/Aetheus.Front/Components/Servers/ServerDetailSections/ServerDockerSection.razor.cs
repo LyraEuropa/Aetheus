@@ -7,7 +7,7 @@ public partial class ServerDockerSection : IAsyncDisposable
 {
     [Inject] private ApiClient Api { get; set; } = default!;
     [Inject] private NotifyHelper Toast { get; set; } = default!;
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
     [Inject] private PermissionService Permissions { get; set; } = default!;
 
@@ -90,7 +90,7 @@ public partial class ServerDockerSection : IAsyncDisposable
         if (AgentOfflineGuard.Blocks(Server, Toast)) return;
         var result = await Dialog.OpenAsync<DockerPruneDialog>(
             L["DockerPruneDialog"].Value,
-            options: new OmniDialogOptions { Width = "32rem", AutoFocusFirstElement = false });
+            options: new LyraDialogOptions { Width = "32rem", AutoFocusFirstElement = false });
         if (result is DockerPruneDialogResult selection)
             await PruneAsync(selection.Containers, selection.Images, selection.Volumes);
     }

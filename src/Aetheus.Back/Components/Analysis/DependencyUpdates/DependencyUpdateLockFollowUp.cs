@@ -114,7 +114,7 @@ internal sealed class DependencyUpdateLockFollowUp(
     /// <summary>Returns why the lock files are not committed, or null once the branch holds them (the row then says so).</summary>
     private async Task<string?> CommitLocksAsync(DependencyUpdate update, PipelineRunCompletedEvent run, CancellationToken ct)
     {
-        if (run.Status != PipelineStatus.Success) return $"the run {run.PipelineRunId} of the lock refresh ended as {run.Status}.";
+        if (run.Outcome != PipelineStatus.Success) return $"the run {run.PipelineRunId} of the lock refresh ended as {run.Outcome}.";
         if (update.LockPipelineId is not { } pipelineId || string.IsNullOrWhiteSpace(update.LockRefreshOwner))
             return "the update does not say which pipeline and owner refreshed its lock files.";
         if (await lockRefresh.RecheckAsync(pipelineId, update.LockRefreshOwner, ct).ConfigureAwait(false) is { } refusal) return refusal;

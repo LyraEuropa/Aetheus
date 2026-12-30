@@ -20,8 +20,7 @@ public sealed class PipelineSchedulePlanController(
         [FromQuery(Name = "sourceBranch")] string[]? sourceBranch,
         CancellationToken ct)
     {
-        if (!User.IsInRole(RoleNames.Admin)
-            && !(await authz.GetUserOrganizationIdsAsync(User, ct)).Contains(organizationId))
+        if (await authz.GetVisibleOrganizationIdsAsync(User, ct) is { } visible && !visible.Contains(organizationId))
             return Forbid();
         // R-5: the branch the reader chose per pipeline to see its schedule on; it changes what the plan shows only.
         var sourceBranches = PipelineScheduleSourceBranches.Parse(sourceBranch);

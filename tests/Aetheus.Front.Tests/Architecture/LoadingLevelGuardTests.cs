@@ -75,12 +75,12 @@ public sealed class LoadingLevelGuardTests
     {
         var css = File.ReadAllText(Path.Combine(Front, "wwwroot", "css", "app.css"));
 
-        // Level 1: the splash plane is 6rem, OE's default size of the plane of a veil (levels 2 and 3) unless overridden.
+        // Level 1: the splash plane is 6rem, LE's default size of the plane of a veil (levels 2 and 3) unless overridden.
         Assert.Matches(@"\.app-splash-logo\s*\{[^}]*width:\s*6rem", css);
-        Assert.DoesNotContain("--omni-page-veil-logo-size", css, StringComparison.Ordinal);
+        Assert.DoesNotContain("--lyra-page-veil-logo-size", css, StringComparison.Ordinal);
 
         // Level 2: the plane sits at the middle of the window, as the splash's does.
-        var rule = Regex.Match(css, @"\.omni-page-veil\.site-content-veil\s+\.omni-page-veil__logo\s*\{(?<body>[^}]*)\}");
+        var rule = Regex.Match(css, @"\.lyra-page-veil\.site-content-veil\s+\.lyra-page-veil__logo\s*\{(?<body>[^}]*)\}");
         Assert.True(rule.Success, "The content-area veil must keep its plane at the middle of the window (site-content-veil).");
         Assert.Contains("position: fixed", rule.Groups["body"].Value, StringComparison.Ordinal);
         Assert.Contains("translate(-50%, -50%)", rule.Groups["body"].Value, StringComparison.Ordinal);
@@ -88,6 +88,6 @@ public sealed class LoadingLevelGuardTests
         // The splash itself stays centred in the window.
         Assert.Matches(@"\.app-splash\s*\{[^}]*align-items:\s*center;[^}]*justify-content:\s*center", css);
         var layout = File.ReadAllText(Path.Combine(Front, "Layout", "MainLayout.razor"));
-        Assert.Matches(@"<OmniPageVeil\b[^>]*\bClass=""site-content-veil""", layout);
+        Assert.Matches(@"<LyraPageVeil\b[^>]*\bClass=""site-content-veil""", layout);
     }
 }

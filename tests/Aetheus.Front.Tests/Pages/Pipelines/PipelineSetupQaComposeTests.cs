@@ -49,7 +49,7 @@ public sealed class PipelineSetupQaComposeTests : BunitContext
 
     private async Task<CreatePipelineRequest[]> FinishAsync(IRenderedComponent<PipelineSetupWizard> cut, int expected)
     {
-        await cut.Find(".omni-wizard__actions button.omni-wizard__finish").ClickAsync(new MouseEventArgs());
+        await cut.Find(".lyra-wizard__actions button.lyra-wizard__finish").ClickAsync(new MouseEventArgs());
         cut.WaitForAssertion(() => Assert.Equal(expected, Created().Length));
         return Created();
     }
@@ -100,7 +100,7 @@ public sealed class PipelineSetupQaComposeTests : BunitContext
         var created = await FinishAsync(cut, 6);
 
         Assert.DoesNotContain("COMPOSE_FILE", Assert.Single(created, request => request.Name == "atlas-qa").YamlDefinition, StringComparison.Ordinal);
-        Assert.Contains(Services.Toasts(), toast => toast.Severity == OmniSeverity.Warning && toast.Summary == "QaNoComposeFile");
+        Assert.Contains(Services.Toasts(), toast => toast.Severity == LyraSeverity.Warning && toast.Summary == "QaNoComposeFile");
     }
 
     [Fact]

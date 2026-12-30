@@ -29,7 +29,7 @@ public sealed class ReleaseStatusRestoreTests : BunitContext
         _handler.SetPaginatedJsonResponse("api/git/repos", Array.Empty<GitLightRepoDto>());
     }
 
-    private ImmediateDialogService DialogService => (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+    private ImmediateDialogService DialogService => (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
 
     private static ReleaseDto Stuck(ReleaseStatus status = ReleaseStatus.Failed) => new()
     {

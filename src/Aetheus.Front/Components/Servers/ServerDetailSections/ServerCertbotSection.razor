@@ -3,25 +3,25 @@
 @inherits ServerActionSectionBase
 @using Microsoft.AspNetCore.Components.Sections
 
-<OmniStack>
+<LyraStack>
 <AgentOfflineNotice Server="@Server" />
 
 @* Recette R-29: the page's main action sits in the page header, on the title line, with its menu beside it.
    R3-41: Create is the one visible action; the maintenance actions sit in the "More actions" menu with the
    conditions their buttons had. *@
 <SectionContent SectionName="@PageHeaderActions.SectionName">
-    <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@OpenCreateDialog" Disabled="@(AgentOffline || !Certbot.IsInstalled || ActionBusy)" title="@L["NewCertificate"]" Label="@L["Create"]"><Icon><OmniIcon Name="OmniIconName.Add" /></Icon><ChildContent><span>@L["Create"]</span></ChildContent></OmniButton>
-    <OmniOverflowMenu Label="@L["MoreActions"]">
-        <OmniMenuItem Disabled="@(AgentOffline || !Certbot.IsInstalled || ActionBusy)" title="@L["CertbotNormalizeTitle"]" OnClick="@(() => ShowConfirm(L["CertbotNormalize"], L["ConfirmCertbotNormalize"], () => ExecuteActionAsync(CertbotAction.Normalize), L["CertbotNormalize"]))"><Icon><OmniIcon Name="OmniIconName.Swap" /></Icon><ChildContent>@L["CertbotNormalize"]</ChildContent></OmniMenuItem>
-        <OmniMenuItem Disabled="@(AgentOffline || !Certbot.IsInstalled || ActionBusy)" title="@L["CertbotRenewalCheckTitle"]" OnClick="@(() => ExecuteActionAsync(CertbotAction.RenewalCheck))"><Icon><OmniIcon Name="OmniIconName.ShieldCheck" /></Icon><ChildContent>@L["CertbotRenewalCheck"]</ChildContent></OmniMenuItem>
+    <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@OpenCreateDialog" Disabled="@(AgentOffline || !Certbot.IsInstalled || ActionBusy)" title="@L["NewCertificate"]" Label="@L["Create"]"><Icon><LyraIcon Name="LyraIconName.Add" /></Icon><ChildContent><span>@L["Create"]</span></ChildContent></LyraButton>
+    <LyraOverflowMenu Label="@L["MoreActions"]">
+        <LyraMenuItem Disabled="@(AgentOffline || !Certbot.IsInstalled || ActionBusy)" title="@L["CertbotNormalizeTitle"]" OnClick="@(() => ShowConfirm(L["CertbotNormalize"], L["ConfirmCertbotNormalize"], () => ExecuteActionAsync(CertbotAction.Normalize), L["CertbotNormalize"]))"><Icon><LyraIcon Name="LyraIconName.Swap" /></Icon><ChildContent>@L["CertbotNormalize"]</ChildContent></LyraMenuItem>
+        <LyraMenuItem Disabled="@(AgentOffline || !Certbot.IsInstalled || ActionBusy)" title="@L["CertbotRenewalCheckTitle"]" OnClick="@(() => ExecuteActionAsync(CertbotAction.RenewalCheck))"><Icon><LyraIcon Name="LyraIconName.ShieldCheck" /></Icon><ChildContent>@L["CertbotRenewalCheck"]</ChildContent></LyraMenuItem>
         @* Recette R-19: only the certificates the last test failed, one after the other; offered only while one failed. A helper
            too old to take names would test every certificate instead: the item is then disabled (the outdated-helper alert says why). *@
         @if (HasFailedCertificates)
         {
-        <OmniMenuItem Disabled="@(AgentOffline || !Certbot.IsInstalled || ActionBusy || !HelperTakesCertificateNames)" Class="certbot-retest-failed" title="@L["CertbotRetestFailedTitle"]" OnClick="@(() => ExecuteActionAsync(CertbotAction.RenewalCheckFailed))"><Icon><OmniIcon Name="OmniIconName.ShieldCheck" /></Icon><ChildContent>@L["CertbotRetestFailed"]</ChildContent></OmniMenuItem>
+        <LyraMenuItem Disabled="@(AgentOffline || !Certbot.IsInstalled || ActionBusy || !HelperTakesCertificateNames)" Class="certbot-retest-failed" title="@L["CertbotRetestFailedTitle"]" OnClick="@(() => ExecuteActionAsync(CertbotAction.RenewalCheckFailed))"><Icon><LyraIcon Name="LyraIconName.ShieldCheck" /></Icon><ChildContent>@L["CertbotRetestFailed"]</ChildContent></LyraMenuItem>
         }
-        <OmniMenuItem Disabled="@(AgentOffline || !Certbot.IsInstalled || ActionBusy)" title="@L["RenewAll"]" OnClick="@(() => ShowConfirm(L["RenewAllCerts"], L["ConfirmRenewAllCerts"], () => ExecuteActionAsync(CertbotAction.RenewAll), L["Renew"]))"><Icon><OmniIcon Name="OmniIconName.Refresh" /></Icon><ChildContent>@L["RenewAll"]</ChildContent></OmniMenuItem>
-    </OmniOverflowMenu>
+        <LyraMenuItem Disabled="@(AgentOffline || !Certbot.IsInstalled || ActionBusy)" title="@L["RenewAll"]" OnClick="@(() => ShowConfirm(L["RenewAllCerts"], L["ConfirmRenewAllCerts"], () => ExecuteActionAsync(CertbotAction.RenewAll), L["Renew"]))"><Icon><LyraIcon Name="LyraIconName.Refresh" /></Icon><ChildContent>@L["RenewAll"]</ChildContent></LyraMenuItem>
+    </LyraOverflowMenu>
 </SectionContent>
 
 @* --- Status bar (R-121): the version is in the page title, an installed certbot and the number of certificates
@@ -31,18 +31,18 @@
 <SectionContent SectionName="@PageHeaderActions.BadgesSectionName">
     @if (!Certbot.IsInstalled)
     {
-        <OmniBadge Icon="@(BadgeIcon.ForState(OmniTone.Neutral))" Fill="OmniFill.Solid" Tone="OmniTone.Neutral">@L["NotInstalled"]</OmniBadge>
+        <LyraBadge Icon="@(BadgeIcon.ForState(LyraTone.Neutral))" Fill="LyraFill.Solid" Tone="LyraTone.Neutral">@L["NotInstalled"]</LyraBadge>
     }
     else if (Certbot.RenewalCheckSucceeded != false)
     {
-        <OmniBadge Icon="@(BadgeIcon.For(RenewalCheckStyle))" Fill="OmniFill.Solid" Tone="@RenewalCheckStyle" data-testid="certbot-renewal-check">@RenewalCheckText</OmniBadge>
+        <LyraBadge Icon="@(BadgeIcon.For(RenewalCheckStyle))" Fill="LyraFill.Solid" Tone="@RenewalCheckStyle" data-testid="certbot-renewal-check">@RenewalCheckText</LyraBadge>
     }
 </SectionContent>
 
 @* A server whose certbot helper is older than this release (or has no version marker) is told to update the agent. *@
 @if (Certbot.IsInstalled && Certbot.HelperVersion < CertbotHelperVersion.Current)
 {
-    <OmniAlert Severity="OmniSeverity.Warning" Class="certbot-helper-outdated">@string.Format(L["CertbotHelperOutdated"], Certbot.HelperVersion, CertbotHelperVersion.Current)</OmniAlert>
+    <LyraAlert Severity="LyraSeverity.Warning" Class="certbot-helper-outdated">@string.Format(L["CertbotHelperOutdated"], Certbot.HelperVersion, CertbotHelperVersion.Current)</LyraAlert>
 }
 
 @* Recette R-2: a proxying RewriteRule the helper could not protect hands the ACME challenge to the application.
@@ -50,48 +50,48 @@
    websocket upgrades are no longer reported (no effect on the challenge); an outdated helper may still list them. *@
 @if (Certbot is { IsInstalled: true } && Certbot.AcmeProxyRules.Count > 0)
 {
-    <OmniAlert Severity="OmniSeverity.Warning" Title="@L["CertbotAcmeProxyRulesTitle"]" Class="certbot-acme-proxy-rules">
-        <OmniStack Gap="OmniSpacing.Small">
-            <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-m-0">@L["CertbotAcmeProxyRulesBody"]</OmniText>
-            <OmniStack Gap="OmniSpacing.XSmall" Class="certbot-acme-proxy-rules-list">
+    <LyraAlert Severity="LyraSeverity.Warning" Title="@L["CertbotAcmeProxyRulesTitle"]" Class="certbot-acme-proxy-rules">
+        <LyraStack Gap="LyraSpacing.Small">
+            <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-m-0">@L["CertbotAcmeProxyRulesBody"]</LyraText>
+            <LyraStack Gap="LyraSpacing.XSmall" Class="certbot-acme-proxy-rules-list">
                 @foreach (var file in AcmeProxyRuleFiles)
                 {
-                    <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-m-0 certbot-acme-proxy-rule" title="@file.Path">@AcmeProxyRuleLine(file)</OmniText>
+                    <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-m-0 certbot-acme-proxy-rule" title="@file.Path">@AcmeProxyRuleLine(file)</LyraText>
                 }
-            </OmniStack>
-            <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-m-0">@L["CertbotAcmeProxyRulesFix"]</OmniText>
-            <OmniCodeBlock Class="certbot-acme-proxy-rules-fix" Code="@AcmeChallengeCondition" Wrap="true" />
-            <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="omni-u-m-0">@AcmeProxyRulesNote</OmniText>
-        </OmniStack>
-    </OmniAlert>
+            </LyraStack>
+            <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-m-0">@L["CertbotAcmeProxyRulesFix"]</LyraText>
+            <LyraCodeBlock Class="certbot-acme-proxy-rules-fix" Code="@AcmeChallengeCondition" Wrap="true" />
+            <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted" Class="lyra-u-m-0">@AcmeProxyRulesNote</LyraText>
+        </LyraStack>
+    </LyraAlert>
 }
 
 @* Recette R3-56: a failed rehearsal names each certificate that failed it and certbot's reason. *@
 @if (Certbot is { IsInstalled: true, RenewalCheckSucceeded: false })
 {
-    <OmniAlert Severity="OmniSeverity.Danger" Title="@L["CertbotRenewalCheckFailuresTitle"]" Class="certbot-renewal-failures">
+    <LyraAlert Severity="LyraSeverity.Danger" Title="@L["CertbotRenewalCheckFailuresTitle"]" Class="certbot-renewal-failures">
         @* Recette R1-7: a failed check never ends on "no reason": without a named certificate (or a reason
            for one), the last lines certbot printed are shown, and only a helper that recorded none says so. *@
-        <OmniStack Gap="OmniSpacing.Small">
+        <LyraStack Gap="LyraSpacing.Small">
             @* R-55: the date of the failed rehearsal, formerly a red badge in the header. *@
             @if (Certbot.RenewalCheckedAt is not null)
             {
-                <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-m-0 certbot-renewal-failed-at" data-testid="certbot-renewal-check">@RenewalCheckText</OmniText>
+                <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-m-0 certbot-renewal-failed-at" data-testid="certbot-renewal-check">@RenewalCheckText</LyraText>
             }
             @if (Certbot.RenewalCheckFailures.Count == 0 && Certbot.RenewalCheckOutputTail.Count == 0)
             {
-                <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-m-0 certbot-renewal-failures-unnamed">@L["CertbotRenewalCheckNoReason"]</OmniText>
+                <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-m-0 certbot-renewal-failures-unnamed">@L["CertbotRenewalCheckNoReason"]</LyraText>
             }
             @foreach (var failure in Certbot.RenewalCheckFailures)
             {
-                <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-m-0 certbot-renewal-failure">@string.Format(L["CertbotRenewalFailureLine"], failure.Name, failure.Reason.Length > 0 ? failure.Reason : L["CertbotRenewalFailureNoReason"].Value)</OmniText>
+                <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-m-0 certbot-renewal-failure">@string.Format(L["CertbotRenewalFailureLine"], failure.Name, failure.Reason.Length > 0 ? failure.Reason : L["CertbotRenewalFailureNoReason"].Value)</LyraText>
             }
             @if (ShowOutputTail)
             {
-                <OmniCodeBlock Class="certbot-renewal-output" Title="@L["CertbotRenewalOutputTitle"]" Code="@OutputTailText" Wrap="true" />
+                <LyraCodeBlock Class="certbot-renewal-output" Title="@L["CertbotRenewalOutputTitle"]" Code="@OutputTailText" Wrap="true" />
             }
-        </OmniStack>
-    </OmniAlert>
+        </LyraStack>
+    </LyraAlert>
 }
 
 <ServerTaskFollower @ref="_follower" ServerId="@ServerId" NamePrefix="@ServerTaskNames.CertbotPrefix" SettleOnHeartbeat="true" AdoptedTitle="@AdoptedTitle" />
@@ -99,58 +99,58 @@
 <UrlSyncedTabs Slugs="@(new[] { "certificates", "relations" })">
     <Tabs>
         @* --- Certificates tab --- *@
-        <OmniTabsItem Key="certificates" Title="@L["Certificates"]"><Icon><OmniIcon Name="@MaterialIconMap.Resolve("verified")" /></Icon><ChildContent>
+        <LyraTabsItem Key="certificates" Title="@L["Certificates"]"><Icon><LyraIcon Name="@MaterialIconMap.Resolve("verified")" /></Icon><ChildContent>
             @* R-121: no counter nor filter box above the grid; the filters are the inline row under its header. *@
-            <OmniDataGrid @ref="_grid" ExportTitle="@ExportContext.Title(L["Certificates"])" ExportFields="@ExportContext.Fields()" FillAvailableHeight="true" FilterPlacement="OmniDataGridFilterPlacement.Row" Items="@Certbot.Certificates" TItem="CertbotCertificateDto" KeyOf="@(row => row.Name)" NewRowHighlight="@(TimeSpan.FromSeconds(5))" ScrollMode="OmniDataGridScrollMode.Virtual" VirtualizationOverscanCount="3">
+            <LyraDataGrid @ref="_grid" ExportTitle="@ExportContext.Title(L["Certificates"])" ExportFields="@ExportContext.Fields()" FillAvailableHeight="true" FilterPlacement="LyraDataGridFilterPlacement.Row" Items="@Certbot.Certificates" TItem="CertbotCertificateDto" KeyOf="@(row => row.Name)" NewRowHighlight="@(TimeSpan.FromSeconds(5))" ScrollMode="LyraDataGridScrollMode.Virtual" VirtualizationOverscanCount="3">
                 <Columns>
-                    <OmniDataGridColumn Frozen="true" TItem="CertbotCertificateDto" Property="Name" Title="@L["CertName"]" Filterable="true" />
-                    <OmniDataGridColumn TItem="CertbotCertificateDto" Key="Domains" Title="@L["Domains"]" Width="12rem" Value="@(c => string.Join(", ", c.Domains))" Filterable="true" FilterPredicate="@DomainsMatch" ExportValue="@(c => string.Join(", ", c.Domains))">
+                    <LyraDataGridColumn Frozen="true" TItem="CertbotCertificateDto" Property="Name" Title="@L["CertName"]" Filterable="true" />
+                    <LyraDataGridColumn TItem="CertbotCertificateDto" Key="Domains" Title="@L["Domains"]" Width="12rem" Value="@(c => string.Join(", ", c.Domains))" Filterable="true" FilterPredicate="@DomainsMatch" ExportValue="@(c => string.Join(", ", c.Domains))">
                         <Template Context="c">
                             <CertbotDomainsCell Certificate="@c" />
                         </Template>
-                    </OmniDataGridColumn>
-                    <OmniDataGridColumn TItem="CertbotCertificateDto" Property="ExpiryDate" Title="@L["Expiry"]" Width="11.25rem" Filterable="true" AdvancedFilter="true">
+                    </LyraDataGridColumn>
+                    <LyraDataGridColumn TItem="CertbotCertificateDto" Property="ExpiryDate" Title="@L["Expiry"]" Width="11.25rem" Filterable="true" AdvancedFilter="true">
                         <Template Context="c">
-                            <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.XSmall" Align="OmniAlignment.Center">
-                                <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-m-0">@c.ExpiryDate.ToString("d")</OmniText>
+                            <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.XSmall" Align="LyraAlignment.Center">
+                                <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-m-0">@c.ExpiryDate.ToString("d")</LyraText>
                                 @if (IsExpiringSoon(c))
                                 {
-                                    <OmniBadge Icon="@(BadgeIcon.Of(OmniIconName.Timer))" Fill="OmniFill.Solid" Tone="OmniTone.Warning">@L["ExpiringSoon"]</OmniBadge>
+                                    <LyraBadge Icon="@(BadgeIcon.Of(LyraIconName.Timer))" Fill="LyraFill.Solid" Tone="LyraTone.Warning">@L["ExpiringSoon"]</LyraBadge>
                                 }
-                            </OmniStack>
+                            </LyraStack>
                         </Template>
-                    </OmniDataGridColumn>
-                    <OmniDataGridColumn TItem="CertbotCertificateDto" Property="RenewalConvention" Title="@L["CertbotRenewal"]" Width="12.5rem" Filterable="true" FilterType="OmniDataGridColumnFilterType.MultiSelect" FormatFilterValue="@ConventionFilterText">
+                    </LyraDataGridColumn>
+                    <LyraDataGridColumn TItem="CertbotCertificateDto" Property="RenewalConvention" Title="@L["CertbotRenewal"]" Width="12.5rem" Filterable="true" FilterType="LyraDataGridColumnFilterType.MultiSelect" FormatFilterValue="@ConventionFilterText">
                         <Template Context="c">
-                            <OmniBadge Icon="@(BadgeIcon.For(ConventionStyle(c)))" Fill="OmniFill.Solid" Tone="@ConventionStyle(c)" title="@ConventionDetail(c)" data-testid="certbot-convention">@ConventionText(c)</OmniBadge>
+                            <LyraBadge Icon="@(BadgeIcon.For(ConventionStyle(c)))" Fill="LyraFill.Solid" Tone="@ConventionStyle(c)" title="@ConventionDetail(c)" data-testid="certbot-convention">@ConventionText(c)</LyraBadge>
                         </Template>
-                    </OmniDataGridColumn>
-                    <OmniDataGridColumn TItem="CertbotCertificateDto" Title="@L["Actions"]" Width="9rem" Sortable="false">
+                    </LyraDataGridColumn>
+                    <LyraDataGridColumn TItem="CertbotCertificateDto" Title="@L["Actions"]" Width="9rem" Sortable="false">
                         <Template Context="c">
-                            <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.XSmall" Align="OmniAlignment.Center">
-                                <OmniButton Disabled="@AgentOffline" Variant="OmniButtonVariant.Primary" OnClick="@(() => ExecuteActionAsync(CertbotAction.Renew, c.Name))" title="@L["Renew"]" Label="@L["Renew"]"><Icon><OmniIcon Name="OmniIconName.Refresh" /></Icon></OmniButton>
-                                <OmniOverflowMenu Label="@L["MoreActions"]">
+                            <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.XSmall" Align="LyraAlignment.Center">
+                                <LyraButton Disabled="@AgentOffline" Variant="LyraButtonVariant.Primary" OnClick="@(() => ExecuteActionAsync(CertbotAction.Renew, c.Name))" title="@L["Renew"]" Label="@L["Renew"]"><Icon><LyraIcon Name="LyraIconName.Refresh" /></Icon></LyraButton>
+                                <LyraOverflowMenu Label="@L["MoreActions"]">
                                     @* Recette R-12: reissue the certificate without one of its names (never its last). *@
                                     @foreach (var domain in RemovableDomains(c))
                                     {
-                                        <OmniMenuItem Disabled="@AgentOffline" Class="certbot-remove-domain" OnClick="@(() => ConfirmRemoveDomain(c, domain))"><Icon><OmniIcon Name="OmniIconName.Remove" /></Icon><ChildContent>@string.Format(L["CertbotRemoveDomainItem"], domain)</ChildContent></OmniMenuItem>
+                                        <LyraMenuItem Disabled="@AgentOffline" Class="certbot-remove-domain" OnClick="@(() => ConfirmRemoveDomain(c, domain))"><Icon><LyraIcon Name="LyraIconName.Remove" /></Icon><ChildContent>@string.Format(L["CertbotRemoveDomainItem"], domain)</ChildContent></LyraMenuItem>
                                     }
                                     @* Recette R-19: the dry run of this certificate only. *@
-                                    <OmniMenuItem Disabled="@(AgentOffline || !HelperTakesCertificateNames)" Class="certbot-retest-one" title="@L["CertbotRetestOneTitle"]" OnClick="@(() => ExecuteActionAsync(CertbotAction.RenewalCheck, c.Name))"><Icon><OmniIcon Name="OmniIconName.ShieldCheck" /></Icon><ChildContent>@L["CertbotRetestOne"]</ChildContent></OmniMenuItem>
-                                    <OmniMenuItem Tone="OmniTone.Danger" Disabled="@AgentOffline" OnClick="@(() => ShowDestructiveConfirm(L["RevokeCert"], string.Format(L["ConfirmRevokeCert"], c.Name),
-                                            () => ExecuteActionAsync(CertbotAction.RevokeAndDelete, c.Name), L["Revoke"].Value))"><Icon><OmniIcon Name="OmniIconName.Delete" /></Icon><ChildContent>@L["Revoke"]</ChildContent></OmniMenuItem>
-                                </OmniOverflowMenu>
-                            </OmniStack>
+                                    <LyraMenuItem Disabled="@(AgentOffline || !HelperTakesCertificateNames)" Class="certbot-retest-one" title="@L["CertbotRetestOneTitle"]" OnClick="@(() => ExecuteActionAsync(CertbotAction.RenewalCheck, c.Name))"><Icon><LyraIcon Name="LyraIconName.ShieldCheck" /></Icon><ChildContent>@L["CertbotRetestOne"]</ChildContent></LyraMenuItem>
+                                    <LyraMenuItem Tone="LyraTone.Danger" Disabled="@AgentOffline" OnClick="@(() => ShowDestructiveConfirm(L["RevokeCert"], string.Format(L["ConfirmRevokeCert"], c.Name),
+                                            () => ExecuteActionAsync(CertbotAction.RevokeAndDelete, c.Name), L["Revoke"].Value))"><Icon><LyraIcon Name="LyraIconName.Delete" /></Icon><ChildContent>@L["Revoke"]</ChildContent></LyraMenuItem>
+                                </LyraOverflowMenu>
+                            </LyraStack>
                         </Template>
-                    </OmniDataGridColumn>
+                    </LyraDataGridColumn>
                 </Columns>
-            </OmniDataGrid>
-        </ChildContent></OmniTabsItem>
+            </LyraDataGrid>
+        </ChildContent></LyraTabsItem>
 
         @* --- Relations tab --- *@
-        <OmniTabsItem Key="relations" Title="@L["Relations"]"><Icon><OmniIcon Name="@MaterialIconMap.Resolve("link")" /></Icon><ChildContent>
+        <LyraTabsItem Key="relations" Title="@L["Relations"]"><Icon><LyraIcon Name="@MaterialIconMap.Resolve("link")" /></Icon><ChildContent>
             <ModuleLinksTab ServerId="ServerId" SourceType="ModuleLinkType.Certbot" Resources="@CertbotResourceNames" />
-        </ChildContent></OmniTabsItem>
+        </ChildContent></LyraTabsItem>
     </Tabs>
 </UrlSyncedTabs>
-</OmniStack>
+</LyraStack>

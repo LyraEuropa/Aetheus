@@ -183,12 +183,12 @@ public class ServerQualitySectionTests : BunitContext
 
         cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("[data-testid=server-host-findings] a.server-host-advisory-link, [data-testid=server-host-findings] .cve-watch-cve-id")));
         var grid = cut.Find("[data-testid=server-host-findings]");
-        var titles = grid.QuerySelectorAll("th .omni-data-grid__title").Select(title => title.TextContent.Trim()).ToList();
+        var titles = grid.QuerySelectorAll("th .lyra-data-grid__title").Select(title => title.TextContent.Trim()).ToList();
         Assert.Equal(["Severity", "Package", "ServerHostCveInstalled", "CveWatchExploited", "CveWatchFixedIn", "Description", "CveWatchAdvisory", ""], titles);
         // The data columns, the Description taking the room left, then the short advisory (owner, R-18), then the narrow actions column.
-        var columns = grid.QuerySelectorAll("col").Select(col => col.GetAttribute("data-omni-col")).ToList();
+        var columns = grid.QuerySelectorAll("col").Select(col => col.GetAttribute("data-lyra-col")).ToList();
         Assert.Equal(["Severity", "PackageName", "InstalledVersion", "Exploited", "FixedIn", "Summary", "AdvisoryId", ""], columns);
-        Assert.Equal("true", grid.QuerySelector("col[data-omni-col=Summary]")!.GetAttribute("data-omni-grow"));
+        Assert.Equal("true", grid.QuerySelector("col[data-lyra-col=Summary]")!.GetAttribute("data-lyra-grow"));
         // The advisory column does not carry the text of the advisory: the Description is its own column.
         Assert.DoesNotContain("Summary of finding 1", cut.Find(".cve-watch-advisory").TextContent, StringComparison.Ordinal);
         Assert.Contains("Summary of finding 1", cut.Find("[data-testid=server-host-findings]").TextContent, StringComparison.Ordinal);
@@ -251,12 +251,12 @@ public class ServerQualitySectionTests : BunitContext
         static List<long> Ids(IEnumerable<ServerHostFindingDto> findings, Func<ServerHostFindingDto, string, bool> match, string filter) =>
             [.. findings.Where(finding => match(finding, filter)).Select(finding => finding.Id)];
 
-        Assert.Equal([2L], Ids(all, ServerHostFindingsGrid.SeverityMatches, OmniDataGridFilterValues.Join([nameof(AnalysisSeverity.High)])));
-        Assert.Equal([1L, 2L], Ids(all, ServerHostFindingsGrid.SeverityMatches, OmniDataGridFilterValues.Join([nameof(AnalysisSeverity.Critical), nameof(AnalysisSeverity.High)])));
-        Assert.Equal([1L], Ids(all, ServerHostFindingsGrid.ExploitedMatches, OmniDataGridFilterValues.Join([bool.TrueString])));
-        Assert.Equal([2L, 3L], Ids(all, ServerHostFindingsGrid.ExploitedMatches, OmniDataGridFilterValues.Join([bool.FalseString])));
-        Assert.Equal([1L, 3L], Ids(all, ServerHostFindingsGrid.FixMatches, OmniDataGridFilterValues.Join([bool.TrueString])));
-        Assert.Equal([2L], Ids(all, ServerHostFindingsGrid.FixMatches, OmniDataGridFilterValues.Join([bool.FalseString])));
+        Assert.Equal([2L], Ids(all, ServerHostFindingsGrid.SeverityMatches, LyraDataGridFilterValues.Join([nameof(AnalysisSeverity.High)])));
+        Assert.Equal([1L, 2L], Ids(all, ServerHostFindingsGrid.SeverityMatches, LyraDataGridFilterValues.Join([nameof(AnalysisSeverity.Critical), nameof(AnalysisSeverity.High)])));
+        Assert.Equal([1L], Ids(all, ServerHostFindingsGrid.ExploitedMatches, LyraDataGridFilterValues.Join([bool.TrueString])));
+        Assert.Equal([2L, 3L], Ids(all, ServerHostFindingsGrid.ExploitedMatches, LyraDataGridFilterValues.Join([bool.FalseString])));
+        Assert.Equal([1L, 3L], Ids(all, ServerHostFindingsGrid.FixMatches, LyraDataGridFilterValues.Join([bool.TrueString])));
+        Assert.Equal([2L], Ids(all, ServerHostFindingsGrid.FixMatches, LyraDataGridFilterValues.Join([bool.FalseString])));
     }
 
     [Fact]

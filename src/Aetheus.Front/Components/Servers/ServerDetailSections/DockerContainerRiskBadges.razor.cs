@@ -32,7 +32,16 @@ public partial class DockerContainerRiskBadges
                 (DockerContainerRisks.HostPid, L["DockerRiskHostPid"], L["DockerRiskHostPidHint"]),
                 (DockerContainerRisks.HostNetwork, L["DockerRiskHostNetwork"], L["DockerRiskHostNetworkHint"]),
                 (DockerContainerRisks.DangerousCapabilities,
-                    L["DockerRiskCapabilities", Container.DangerousCapabilities], L["DockerRiskCapabilitiesHint"])
+                    L["DockerRiskCapabilities", Container.DangerousCapabilities], L["DockerRiskCapabilitiesHint"]),
+                (DockerContainerRisks.HostRootMount, L["DockerRiskHostRootMount"], L["DockerRiskHostRootMountHint"]),
+                (DockerContainerRisks.HostSystemMount, L["DockerRiskHostSystemMount"], L["DockerRiskHostSystemMountHint"]),
+                (DockerContainerRisks.HostSystemMountReadOnly, L["DockerRiskHostSystemMountReadOnly"], L["DockerRiskHostSystemMountReadOnlyHint"]),
+                (DockerContainerRisks.HostDevice, L["DockerRiskHostDevice"], L["DockerRiskHostDeviceHint"]),
+                (DockerContainerRisks.UnmaskedSystemPaths, L["DockerRiskUnmaskedSystemPaths"], L["DockerRiskUnmaskedSystemPathsHint"]),
+                (DockerContainerRisks.SeccompUnconfined, L["DockerRiskSeccompUnconfined"], L["DockerRiskSeccompUnconfinedHint"]),
+                (DockerContainerRisks.AppArmorUnconfined, L["DockerRiskAppArmorUnconfined"], L["DockerRiskAppArmorUnconfinedHint"]),
+                (DockerContainerRisks.HostGpu, L["DockerRiskHostGpu"], L["DockerRiskHostGpuHint"]),
+                (DockerContainerRisks.SelinuxDisabled, L["DockerRiskSelinuxDisabled"], L["DockerRiskSelinuxDisabledHint"])
             })
             {
                 if (Container.Risks.HasFlag(risk))

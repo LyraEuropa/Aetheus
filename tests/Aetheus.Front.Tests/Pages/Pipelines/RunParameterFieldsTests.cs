@@ -31,7 +31,7 @@ public sealed class RunParameterFieldsTests : BunitContext
 
         // Picking a release row fills the version field.
         cut.WaitForAssertion(() => Assert.Contains("1.1.482", cut.Markup));
-        cut.FindAll("tr[data-omni-row-index]").First(row => row.TextContent.Contains("1.1.482")).Click();
+        cut.FindAll("tr[data-lyra-row-index]").First(row => row.TextContent.Contains("1.1.482")).Click();
 
         Assert.True(cut.Instance.TryCollect(out var values, out var error));
         Assert.Null(error);
@@ -59,7 +59,7 @@ public sealed class RunParameterFieldsTests : BunitContext
         // Neither a row click nor a card click may guess between the two fields. With no field to fill the
         // table's rows are not selectable at all (R-58), so a row has no click handler to guess with.
         Assert.Throws<Bunit.MissingEventHandlerException>(() =>
-            cut.FindAll("tr[data-omni-row-index]").First(row => row.TextContent.Contains("1.1.482")).Click());
+            cut.FindAll("tr[data-lyra-row-index]").First(row => row.TextContent.Contains("1.1.482")).Click());
         cut.FindAll("[data-testid='release-picker-card']").First(card => card.TextContent.Contains("1.1.482")).Click();
         Assert.False(cut.Instance.TryCollect(out var values, out var error));
         Assert.NotNull(error);
@@ -82,7 +82,7 @@ public sealed class RunParameterFieldsTests : BunitContext
             .Add(x => x.AvailableReleases, TwoReleases()));
 
         cut.WaitForAssertion(() => Assert.Contains("1.1.482", cut.Markup));
-        cut.FindAll("tr[data-omni-row-index]").First(row => row.TextContent.Contains("1.1.482")).Click();
+        cut.FindAll("tr[data-lyra-row-index]").First(row => row.TextContent.Contains("1.1.482")).Click();
 
         Assert.False(cut.Instance.TryCollect(out var values, out _));
         Assert.Empty(values);
@@ -92,7 +92,7 @@ public sealed class RunParameterFieldsTests : BunitContext
         Assert.Equal("vps-prod", values["deployServer"]);
     }
 
-    /// <summary>R3-13: a parameter's description sits behind the "?" of its OE field (Help), named by the
+    /// <summary>R3-13: a parameter's description sits behind the "?" of its LE field (Help), named by the
     /// control's aria-describedby, and nowhere else as text.</summary>
     [Fact]
     public void Description_IsBehindTheFieldQuestionMark_NotACaptionUnderTheField()
@@ -116,7 +116,7 @@ public sealed class RunParameterFieldsTests : BunitContext
             && element.TextContent.Contains(description, StringComparison.Ordinal));
     }
 
-    /// <summary>R3-6: a required parameter carries OE's required mark on its label, never a star written
+    /// <summary>R3-6: a required parameter carries LE's required mark on its label, never a star written
     /// into the label text; an optional one carries none.</summary>
     [Fact]
     public void ARequiredParameter_CarriesTheOeRequiredMark_WithoutAHandWrittenStar()
@@ -129,12 +129,12 @@ public sealed class RunParameterFieldsTests : BunitContext
         };
         var cut = Render<RunParameterFields>(p => p.Add(x => x.Parameters, parameters));
 
-        Assert.Contains("omni-label--required", cut.Find("label[for='target']").ClassList);
-        Assert.Contains("omni-label--required", cut.Find("label[for='confirm']").ClassList);
-        Assert.DoesNotContain("omni-label--required", cut.Find("label[for='plain']").ClassList);
-        // The only star is the mark OE draws (aria-hidden), none in the label text itself.
+        Assert.Contains("lyra-label--required", cut.Find("label[for='target']").ClassList);
+        Assert.Contains("lyra-label--required", cut.Find("label[for='confirm']").ClassList);
+        Assert.DoesNotContain("lyra-label--required", cut.Find("label[for='plain']").ClassList);
+        // The only star is the mark LE draws (aria-hidden), none in the label text itself.
         var target = cut.Find("label[for='target']");
-        Assert.Equal("*", target.QuerySelector(".omni-label__required")!.TextContent);
+        Assert.Equal("*", target.QuerySelector(".lyra-label__required")!.TextContent);
         Assert.Equal(1, target.TextContent.Count(character => character == '*'));
         Assert.DoesNotContain('*', cut.Find("label[for='plain']").TextContent);
         // The switch has no text of its own: the field label names it.

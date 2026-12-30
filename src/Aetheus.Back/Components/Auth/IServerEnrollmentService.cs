@@ -9,5 +9,9 @@ namespace Aetheus.Back.Components.Auth;
 /// </summary>
 public interface IServerEnrollmentService
 {
-    Task<ServerRegistrationResponse?> RegisterServerAsync(ServerRegistrationRequest request, CancellationToken ct = default);
+    Task<ServerEnrollmentResult> RegisterServerAsync(ServerRegistrationRequest request, CancellationToken ct = default);
+
+    /// <summary>The refusal <see cref="RegisterServerAsync"/> would give now, or null when it would accept. Reads only:
+    /// the token is not consumed.</summary>
+    Task<EnrollmentRefusal?> CheckRegistrationAsync(RegistrationTokenCheckRequest request, CancellationToken ct = default);
 }

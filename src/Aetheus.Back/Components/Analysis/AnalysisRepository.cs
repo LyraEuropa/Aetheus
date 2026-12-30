@@ -8,6 +8,7 @@ public sealed class AnalysisRepository(AppDbContext db) : IAnalysisRepository
 {
     private readonly AnalysisReportRepository _reports = new(db);
     private readonly AnalysisInsightsRepository _insights = new(db);
+    private readonly AnalysisThresholdClosureRepository _thresholds = new(db);
     private readonly AnalysisGovernanceRepository _governance = new(db);
     private readonly AnalysisProjectSummaryRepository _projectSummary = new(db);
     private readonly AnalysisPortfolioProjectRepository _portfolioProjects = new(db);
@@ -547,8 +548,19 @@ public sealed class AnalysisRepository(AppDbContext db) : IAnalysisRepository
         IReadOnlyCollection<string> fingerprints,
         int closingReportId,
         DateTime now,
-        CancellationToken ct = default)
-        => await _insights.MarkFindingsFixedAsync(projectId, fingerprints, closingReportId, now, ct).ConfigureAwait(false);
+        CancellationToken ct = default,
+        AnalysisFindingResolution resolution = AnalysisFindingResolution.MetricRuleNoLongerCrossed)
+        => await _insights.MarkFindingsFixedAsync(projectId, fingerprints, closingReportId, now, ct, resolution).ConfigureAwait(false);
+
+    public Task CloseRetiredRuleFindingsAsync(int projectId, int closingReportId, DateTime now, CancellationToken ct = default) =>
+        _insights.CloseRetiredRuleFindingsAsync(projectId, closingReportId, now, ct);
+
+    public Task<List<string>> GetStoredModuleFormsAsync(AnalysisReport report, CancellationToken ct = default) =>
+        _thresholds.GetStoredModuleFormsAsync(report, ct);
+
+    public Task<AnalysisThresholdDecision> DecideUncrossedRulesAsync(AnalysisReport report,
+        IReadOnlyList<AnalysisUncrossedRule> rules, CancellationToken ct = default) =>
+        _thresholds.DecideUncrossedRulesAsync(report, rules, ct);
 
     public async Task<Dictionary<string, double>> GetBaselineMetricValuesAsync(
         int projectId,

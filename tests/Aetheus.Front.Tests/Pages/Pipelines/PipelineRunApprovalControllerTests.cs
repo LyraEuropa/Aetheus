@@ -176,7 +176,7 @@ public class PipelineRunApprovalControllerTests : BunitContext
         Assert.Equal("not yet", sut.Comments);
         Assert.False(sut.Deciding);
         var toast = Assert.Single(Services.Toasts());
-        Assert.Equal(OmniSeverity.Danger, toast.Severity);
+        Assert.Equal(LyraSeverity.Danger, toast.Severity);
         Assert.Contains("already Approved by sony", toast.Detail, StringComparison.Ordinal);
     }
 
@@ -204,7 +204,7 @@ public class PipelineRunApprovalControllerTests : BunitContext
         Assert.False(applied);
         Assert.Equal(1, reloaded);
         var toast = Assert.Single(Services.Toasts());
-        Assert.Equal(OmniSeverity.Info, toast.Severity);
+        Assert.Equal(LyraSeverity.Info, toast.Severity);
         Assert.Contains("ApprovalAlreadyDecidedBy", toast.Detail, StringComparison.Ordinal);
     }
 

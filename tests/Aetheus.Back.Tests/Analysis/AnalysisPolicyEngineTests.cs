@@ -30,10 +30,12 @@ public sealed class AnalysisPolicyEngineTests
     }
 
     [Theory]
-    [InlineData("coverage.line.percent", 74.9, AnalysisMetricDirection.HigherIsBetter, AnalysisGateStatus.Warning)]
-    [InlineData("duplication.percentage", 5.1, AnalysisMetricDirection.LowerIsBetter, AnalysisGateStatus.Warning)]
-    [InlineData("complexity.cyclomatic.average", 10.1, AnalysisMetricDirection.LowerIsBetter, AnalysisGateStatus.Warning)]
-    [InlineData("complexity.cyclomatic.maximum", 25.1, AnalysisMetricDirection.LowerIsBetter, AnalysisGateStatus.Warning)]
+    [InlineData("coverage.line.percent", 84.9, AnalysisMetricDirection.HigherIsBetter, AnalysisGateStatus.Warning)]
+    [InlineData("duplication.percentage", 3, AnalysisMetricDirection.LowerIsBetter, AnalysisGateStatus.Passed)]
+    [InlineData("duplication.percentage", 3.1, AnalysisMetricDirection.LowerIsBetter, AnalysisGateStatus.Warning)]
+    [InlineData("complexity.cyclomatic.average", 40, AnalysisMetricDirection.LowerIsBetter, AnalysisGateStatus.Passed)]
+    [InlineData("complexity.cyclomatic.maximum", 15, AnalysisMetricDirection.LowerIsBetter, AnalysisGateStatus.Passed)]
+    [InlineData("complexity.cyclomatic.maximum", 16, AnalysisMetricDirection.LowerIsBetter, AnalysisGateStatus.Warning)]
     public async Task EvaluateAsync_DefaultAbsoluteQualityThresholdAppliesVersionedBehavior(
         string key,
         double value,
@@ -72,64 +74,43 @@ public sealed class AnalysisPolicyEngineTests
                 || policy.MetricKey?.StartsWith("architecture.cycles", StringComparison.Ordinal) == true);
     }
 
-    [Fact]
-    public async Task EvaluateAsync_ComplexMethodsAboveThePreviousCountWarnsOnceAndNamesBothNumbers()
-    {
-        var metric = Metric("complexity.methods.high", 319, AnalysisMetricDirection.LowerIsBetter);
-        metric.BaselineValue = 318;
-        var report = Report(AnalysisCategory.CodeQuality, metric);
-
-        var evaluation = await new AnalysisPolicyEngine(Repository()).EvaluateAsync(
-            report, Context(), Now, TestContext.Current.CancellationToken);
-
-        Assert.Equal(AnalysisGateStatus.Warning, evaluation.Status);
-        // One alert: the policy naming the metric replaces the catch-all degradation one.
-        Assert.Equal(1, evaluation.WarningCount);
-        var violation = Assert.Single(AnalysisGateViolationParser.Parse(
-            [new AnalysisEvaluationSnapshot(report.Id, evaluation.PolicySnapshotJson)]));
-        Assert.Equal("quality.complexity.high-methods", violation.PolicyKey);
-        Assert.Equal("Degraded", violation.Operator);
-        Assert.Equal("319", violation.ObservedValue);
-        Assert.Equal("318", violation.Threshold);
-    }
-
+    /// <summary>REG-27 (user decision 2026-12-27): no system rule compares with the previous analysis.</summary>
     [Theory]
-    [InlineData(318, 318)]
-    [InlineData(300, 318)]
-    [InlineData(0, 318)]
-    public async Task EvaluateAsync_ComplexMethodsEqualOrBelowThePreviousCountDoNotAlert(double value, double baseline)
+    [InlineData("complexity.methods.high", 319, 318, AnalysisMetricDirection.LowerIsBetter)]
+    [InlineData("custom.maintainability", 79, 80, AnalysisMetricDirection.HigherIsBetter)]
+    [InlineData("coverage.line.percent", 91.12, 91.14, AnalysisMetricDirection.HigherIsBetter)]
+    public async Task EvaluateAsync_AMeasureWorseThanThePreviousOneDoesNotAlert(
+        string key, double value, double baseline, AnalysisMetricDirection direction)
     {
-        var metric = Metric("complexity.methods.high", value, AnalysisMetricDirection.LowerIsBetter);
+        var metric = Metric(key, value, direction);
         metric.BaselineValue = baseline;
 
         var evaluation = await EvaluateAsync(AnalysisCategory.CodeQuality, metric);
 
-        Assert.Equal(AnalysisGateStatus.Passed, evaluation.Status);
-        Assert.Equal(0, evaluation.WarningCount);
+        Assert.Equal((AnalysisGateStatus.Passed, 0), (evaluation.Status, evaluation.WarningCount));
     }
 
+    /// <summary>A user's rule on one metric replaces their catch-all one for it: one alert, naming both numbers.</summary>
     [Fact]
-    public async Task EvaluateAsync_ComplexMethodsWithoutAPreviousAnalysisDoNotAlert()
+    public async Task EvaluateAsync_TwoDegradationRulesOfAUser_AlertOnceAndNameBothNumbers()
     {
-        // The first analysis has nothing to be worse than: its count becomes the baseline.
-        var evaluation = await EvaluateAsync(
-            AnalysisCategory.CodeQuality,
-            Metric("complexity.methods.high", 318, AnalysisMetricDirection.LowerIsBetter));
+        var named = BlockingMetricPolicy("complexity.methods.high", AnalysisPolicyOperator.Degraded, 0);
+        (named.Id, named.PolicyKey) = (8, "custom.high-methods");
+        var catchAll = BlockingMetricPolicy("*", AnalysisPolicyOperator.Degraded, 0);
+        (catchAll.Id, catchAll.PolicyKey) = (9, "custom.degradation");
+        var repository = Repository();
+        repository.GetApplicablePoliciesAsync(1, 2, Arg.Any<CancellationToken>()).Returns([named, catchAll]);
+        var metric = Metric("complexity.methods.high", 319, AnalysisMetricDirection.LowerIsBetter);
+        metric.BaselineValue = 318;
+        var report = Report(AnalysisCategory.CodeQuality, metric);
 
-        Assert.Equal(AnalysisGateStatus.Passed, evaluation.Status);
-        Assert.Equal(0, evaluation.WarningCount);
-    }
+        var evaluation = await new AnalysisPolicyEngine(repository).EvaluateAsync(
+            report, Context(), Now, TestContext.Current.CancellationToken);
 
-    [Fact]
-    public async Task EvaluateAsync_QualityDegradationWarnsWithoutExplicitPolicy()
-    {
-        var metric = Metric("custom.maintainability", 79, AnalysisMetricDirection.HigherIsBetter);
-        metric.BaselineValue = 80;
-
-        var evaluation = await EvaluateAsync(AnalysisCategory.CodeQuality, metric);
-
-        Assert.Equal(AnalysisGateStatus.Warning, evaluation.Status);
-        Assert.Equal(0, evaluation.BlockerCount);
+        var violation = Assert.Single(AnalysisGateViolationParser.Parse(
+            [new AnalysisEvaluationSnapshot(report.Id, evaluation.PolicySnapshotJson)]));
+        Assert.Equal(("custom.high-methods", "Degraded", "319", "318"),
+            (violation.PolicyKey, violation.Operator, violation.ObservedValue, violation.Threshold));
     }
 
     [Fact]
@@ -150,7 +131,7 @@ public sealed class AnalysisPolicyEngineTests
             AnalysisPolicySnapshot.Hash(AnalysisPolicySnapshot.Serialize(policy)),
             evaluation.PolicySnapshotJson,
             StringComparison.Ordinal);
-        // Since the system default moved to 80 (A360-74), 79 % also trips the catalog policy, which
+        // 79 % is under the system minimum (85, REG-27b) too, so it also trips the catalog policy, which
         // warns. Two violations is now the correct answer, so this picks out the PROJECT one - the
         // blocking verdict is what this test is about, and asserting a lone violation would have been
         // asserting the absence of the default rather than the presence of the block.
@@ -229,9 +210,10 @@ public sealed class AnalysisPolicyEngineTests
     }
 
     [Theory]
-    [InlineData("coverage.line.percent", 74.9, AnalysisMetricDirection.HigherIsBetter, AnalysisGateStatus.Warning)]
+    [InlineData("coverage.line.percent", 84.9, AnalysisMetricDirection.HigherIsBetter, AnalysisGateStatus.Warning)]
     [InlineData("coverage.line.percent", 90, AnalysisMetricDirection.HigherIsBetter, AnalysisGateStatus.Passed)]
-    [InlineData("duplication.percentage", 5.1, AnalysisMetricDirection.LowerIsBetter, AnalysisGateStatus.Warning)]
+    [InlineData("duplication.percentage", 3, AnalysisMetricDirection.LowerIsBetter, AnalysisGateStatus.Passed)]
+    [InlineData("duplication.percentage", 3.1, AnalysisMetricDirection.LowerIsBetter, AnalysisGateStatus.Warning)]
     [InlineData("complexity.cyclomatic.maximum", 14, AnalysisMetricDirection.LowerIsBetter, AnalysisGateStatus.Passed)]
     [InlineData("architecture.cycles", 1, AnalysisMetricDirection.LowerIsBetter, AnalysisGateStatus.Passed)]
     public async Task EvaluateAsync_InheritPresetPreservesObservedLegacyVerdictAndEvidence(
@@ -465,8 +447,6 @@ public sealed class AnalysisPolicyEngineTests
 
     // O-35: a degradation is judged at the precision a metric is shown with (two decimals). Noise below the
     // last shown decimal is not a degradation; one shown step worse (0.01, or one more for a count) still is.
-    // The count row uses its own key: complexity.methods.high has its own default ratchet (warn), which
-    // supersedes a catch-all degradation policy.
     [Theory]
     [InlineData("coverage.line.percent", 92.2731, 92.2749, AnalysisMetricDirection.HigherIsBetter, 0)]
     [InlineData("coverage.line.percent", 92.26, 92.27, AnalysisMetricDirection.HigherIsBetter, 1)]

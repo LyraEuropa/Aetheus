@@ -6,10 +6,10 @@ using Aetheus.Front.Components.Pipelines;
 using Aetheus.Front.Resources;
 using Aetheus.Front.Tests.Pages.Servers;
 using Bunit;
+using LyraEuropa.Blazor.Components;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
-using OmniEurope.Blazor.Components;
 
 namespace Aetheus.Front.Tests.Shared;
 
@@ -352,7 +352,7 @@ public sealed class LaunchProblemTextTests : BunitContext
         var result = await launcher.TriggerAsync(5, sourceBranch: null, parameters: null);
 
         Assert.Null(result);
-        var notification = Assert.Single(Services.Toasts(), message => message.Severity == OmniSeverity.Danger);
+        var notification = Assert.Single(Services.Toasts(), message => message.Severity == LyraSeverity.Danger);
         Assert.Equal(
             "Le port 8080 du serveur « web » est déjà réservé par « shop » (déclaré le 2026-10-01). Choisissez un autre "
             + "port ou libérez cette réservation avant de déployer. Aucun exécuteur enrôlé n'indique que Docker est disponible.",

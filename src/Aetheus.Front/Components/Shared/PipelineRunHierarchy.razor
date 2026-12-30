@@ -9,12 +9,12 @@
             <div class="pipeline-run-tree-row">
                 @if (hasChildren)
                 {
-                    <OmniButton Variant="OmniButtonVariant.Primary" Class="pipeline-run-tree-toggle"
+                    <LyraButton Variant="LyraButtonVariant.Primary" Class="pipeline-run-tree-toggle"
                                 OnClick="@(_ => Toggle(run.RunId))"
                                 Label="@(expanded ? L["CollapseLinkedPipelineRuns"] : L["ExpandLinkedPipelineRuns"])"
                                 aria-expanded="@expanded">
-                        <Icon><OmniIcon Name="@(expanded ? OmniIconName.ChevronDown : OmniIconName.ChevronRight)" /></Icon>
-                    </OmniButton>
+                        <Icon><LyraIcon Name="@(expanded ? LyraIconName.ChevronDown : LyraIconName.ChevronRight)" /></Icon>
+                    </LyraButton>
                 }
                 else
                 {

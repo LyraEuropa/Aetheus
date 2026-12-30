@@ -9,7 +9,7 @@ public partial class EnvironmentEdit
     [Inject] private ApiClient Api { get; set; } = default!;
     [Inject] private NavigationManager Nav { get; set; } = default!;
     [Inject] private NotifyHelper Toast { get; set; } = default!;
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
     [Inject] private BreadcrumbService Breadcrumb { get; set; } = default!;
     [Inject] private ProjectNavContextService ProjectNav { get; set; } = default!;
@@ -52,9 +52,9 @@ public partial class EnvironmentEdit
     /// R-70: the source environments listed under their project (a native list renders each group as an
     /// optgroup). The label keeps the project too, because a closed list shows only the chosen option's text.
     /// </summary>
-    private IReadOnlyList<OmniOption<int?>> CopySourceOptions =>
+    private IReadOnlyList<LyraOption<int?>> CopySourceOptions =>
     [
-        .. _copySources.Select(source => new OmniOption<int?>(
+        .. _copySources.Select(source => new LyraOption<int?>(
             source.Id, source.Label, Group: source.Environment.ProjectName ?? L["NoProject"]))
     ];
 
@@ -211,8 +211,11 @@ public partial class EnvironmentEdit
             "environments", "/environments", current);
     }
 
+    private OwningProjectField? _owner;
+
     private async Task OnSubmit()
     {
+        if (_owner?.Validate() == false) return;
         _saving = true;
         if (_isNew)
         {
@@ -260,7 +263,7 @@ public partial class EnvironmentEdit
     private async Task OnDelete()
     {
         var confirmed = await Dialog.Confirm(L["DeleteEnvironmentConfirm"].Value, L["Delete"].Value,
-            new OmniConfirmOptions { Destructive = true, OkButtonText = L["Delete"].Value, CancelButtonText = L["GoBack"].Value });
+            new LyraConfirmOptions { Destructive = true, OkButtonText = L["Delete"].Value, CancelButtonText = L["GoBack"].Value });
         if (confirmed != true) return;
 
         await Veil.RunAsync(async () =>
@@ -279,12 +282,12 @@ public partial class EnvironmentEdit
         });
     }
 
-    private static OmniTone TypeStyle(EnvironmentType type) => type switch
+    private static LyraTone TypeStyle(EnvironmentType type) => type switch
     {
-        EnvironmentType.Production => OmniTone.Danger,
-        EnvironmentType.Staging => OmniTone.Warning,
-        EnvironmentType.Testing => OmniTone.Accent,
-        _ => OmniTone.Success
+        EnvironmentType.Production => LyraTone.Danger,
+        EnvironmentType.Staging => LyraTone.Warning,
+        EnvironmentType.Testing => LyraTone.Accent,
+        _ => LyraTone.Success
     };
 
     private class EnvironmentModel

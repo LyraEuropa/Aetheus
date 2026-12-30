@@ -3,9 +3,9 @@ using Aetheus.Front.Components.Projects;
 using Aetheus.Front.Layout;
 using Aetheus.Front.Tests.TestDoubles;
 using Bunit;
+using LyraEuropa.Blazor.Components;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
-using OmniEurope.Blazor.Components;
 
 namespace Aetheus.Front.Tests.Pages.Projects;
 
@@ -31,12 +31,12 @@ public sealed class ProjectDetailLayoutDeleteEntryTests : BunitContext
             .Add(layout => layout.Body, builder => builder.AddMarkupContent(0, "<div/>")));
         await cut.InvokeAsync(() => loader.EnsureLoadedAsync(42, Xunit.TestContext.Current.CancellationToken));
         cut.WaitForAssertion(() => Assert.Single(_handler.Requests, request => request.Url.Contains("api/notifications/me/subscriptions")));
-        cut.WaitForElement(".omni-overflow-menu__trigger").Click();
+        cut.WaitForElement(".lyra-overflow-menu__trigger").Click();
         return cut;
     }
 
     private static List<string> Labels(IRenderedComponent<ProjectDetailLayout> cut) =>
-        [.. cut.FindAll(".omni-menu__item .omni-menu__label").Select(label => label.TextContent.Trim())];
+        [.. cut.FindAll(".lyra-menu__item .lyra-menu__label").Select(label => label.TextContent.Trim())];
 
     [Fact]
     public async Task WhoAdministersTheProject_SeesDeleteRightAfterSettings_InDangerTone()
@@ -61,7 +61,7 @@ public sealed class ProjectDetailLayoutDeleteEntryTests : BunitContext
 
         cut.Find("[data-testid=project-delete-menu-item]").Click();
 
-        var dialog = (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+        var dialog = (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
         cut.WaitForAssertion(() => Assert.Equal(typeof(ProjectDeleteDialog), dialog.LastComponent));
         Assert.Equal(42, dialog.LastParameters![nameof(ProjectDeleteDialog.ProjectId)]);
     }

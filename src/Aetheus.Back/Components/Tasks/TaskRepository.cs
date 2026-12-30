@@ -7,9 +7,13 @@ namespace Aetheus.Back.Components.Tasks;
 
 // The encryption service reads a pending task's stored environment for the R-30 build-role filter of the claim;
 // it is registered in every host, the default only keeps lightweight test constructions compiling.
-public class TaskRepository(AppDbContext db, TimeProvider timeProvider, IEncryptionService? encryption = null) : ITaskRepository
+// The restart registry tells the claim that a host rebooted by Aetheus is back; without it, the bound of the hold ends it.
+public class TaskRepository(
+    AppDbContext db, TimeProvider timeProvider, IEncryptionService? encryption = null)
+    : ITaskRepository
 {
     private readonly TaskLeaseRepository _leases = new(db, timeProvider);
+    private readonly LostTaskClaimRepository _lostClaims = new(db, timeProvider);
 
     public Task<(List<ServerTask> Items, int TotalCount)> GetTasksPagedAsync(
         string? search, int page, int pageSize, TaskExecutionStatus? status = null, CancellationToken ct = default)
@@ -36,9 +40,10 @@ public class TaskRepository(AppDbContext db, TimeProvider timeProvider, IEncrypt
     public Task<TaskFilterValuesDto> GetTaskFilterValuesAsync(List<int>? accessibleServerIds, int? serverId, CancellationToken ct = default)
         => TaskListQuery.FilterValuesAsync(ScopedTasks(accessibleServerIds, serverId), ct);
 
+    // The tasks of a retired or moved server are read like the others.
     private IQueryable<ServerTask> ScopedTasks(List<int>? accessibleServerIds, int? serverId)
     {
-        var query = db.Tasks.AsNoTracking().AsQueryable();
+        var query = db.Tasks.AsNoTracking().IgnoreQueryFilters([ServerQueryFilters.ExcludeRetired]);
 
         if (accessibleServerIds is not null)
             query = query.Where(t => accessibleServerIds.Contains(t.ServerId));
@@ -90,7 +95,7 @@ public class TaskRepository(AppDbContext db, TimeProvider timeProvider, IEncrypt
 
     public async Task<ServerTask?> GetTaskWithServerAsync(int id, CancellationToken ct = default)
     {
-        return await db.Tasks.AsNoTracking().Include(t => t.Server)
+        return await db.Tasks.AsNoTracking().IgnoreQueryFilters([ServerQueryFilters.ExcludeRetired]).Include(t => t.Server)
             .FirstOrDefaultAsync(t => t.Id == id, ct).ConfigureAwait(false);
     }
 
@@ -138,7 +143,7 @@ public class TaskRepository(AppDbContext db, TimeProvider timeProvider, IEncrypt
     }
 
     public Task<PendingHoldServerFacts?> GetPendingHoldFactsAsync(int serverId, CancellationToken ct = default) =>
-        PendingHoldFactsReader.ReadAsync(db, serverId, ct);
+        PendingHoldFactsReader.ReadAsync(db, serverId, timeProvider.GetUtcNow().UtcDateTime, ct);
 
     public async Task<Dictionary<int, int>> GetServerIdsForTasksAsync(IReadOnlyCollection<int> taskIds, CancellationToken ct = default)
     {
@@ -167,6 +172,7 @@ public class TaskRepository(AppDbContext db, TimeProvider timeProvider, IEncrypt
         int? take = null,
         string? agentSessionId = null,
         bool excludeBuildWork = false,
+        IReadOnlyCollection<int>? heldTaskIds = null,
         CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(agentSessionId))
@@ -175,6 +181,9 @@ public class TaskRepository(AppDbContext db, TimeProvider timeProvider, IEncrypt
         var fencingToken = await _leases.AcquireAgentSessionLeaseAsync(serverId, agentSessionId, ct).ConfigureAwait(false);
         if (!fencingToken.HasValue)
             return [];
+
+        if (heldTaskIds is not null)
+            await _lostClaims.RequeueAsync(serverId, agentSessionId, fencingToken.Value, heldTaskIds, ct).ConfigureAwait(false);
 
         // While the agent replaces itself nothing else is handed to it. The swap ends with the
         // process exiting, so a task claimed meanwhile is cancelled without a completion and later
@@ -188,7 +197,8 @@ public class TaskRepository(AppDbContext db, TimeProvider timeProvider, IEncrypt
 
         // Claim Pending work only. An Assigned task may already be executing locally even if its
         // StartTask RPC has not reached the backend yet; redispatching it risks duplicate side effects.
-        // TaskTimeoutService handles a claim that genuinely never starts.
+        // Only the agent can tell the two apart: the tasks it does not hold went back to Pending above. For an agent that
+        // does not say what it holds, TaskTimeoutService ends a claim that genuinely never starts.
         var candidates = await db.Tasks
             .Where(t => t.ServerId == serverId && t.Status == TaskExecutionStatus.Pending)
             .OrderBy(t => t.CreatedAt)
@@ -202,19 +212,25 @@ public class TaskRepository(AppDbContext db, TimeProvider timeProvider, IEncrypt
                     && t.ContainerImage == null
                     && t.ContainerToolchain == null
                     ? t.EnvironmentVariables
-                    : null))
+                    : null,
+                t.PipelineRunId,
+                t.PipelineStepRun == null ? (bool?)false : t.PipelineStepRun.IsDeployment,
+                t.PipelineStepRun != null && t.PipelineStepRun.ChangesHost != false,
+                t.PipelineStepRun != null && t.PipelineStepRun.IsDeployment == null ? t.EnvironmentVariables : null))
             .ToListAsync(ct).ConfigureAwait(false);
 
         var serverContract = await db.Servers.AsNoTracking()
             .Where(server => server.Id == serverId)
             .Select(server => new
             {
+                server.Name,
                 server.AgentProtocolVersion,
                 server.AgentCapabilitiesJson,
                 server.AgentVersion,
                 server.ScannerCapabilitiesJson,
                 server.AgentUpdateReserved,
-                server.AgentUpdateReservedAt
+                server.AgentUpdateReservedAt,
+                server.MaxConcurrentPipelineRuns
             })
             .FirstOrDefaultAsync(ct).ConfigureAwait(false);
         if (serverContract is null)
@@ -234,6 +250,15 @@ public class TaskRepository(AppDbContext db, TimeProvider timeProvider, IEncrypt
                     && AgentCapabilities.IsDeclared(serverContract.AgentCapabilitiesJson, capability)))
             .ToList();
 
+        // The scheduled reboot of the host (user decisions of 2026-12-21). Read after the candidates: an order inserted
+        // meanwhile is either among them or already holds everything else back. It comes before the limit of pipeline runs
+        // (D21-27): a place given to a run the reboot holds would keep out the deployment the reboot waits for.
+        if (candidates.Count > 0
+            && await ServerRebootHoldQueries.ReadClaimLimitAsync(
+                db, serverId, timeProvider.GetUtcNow().UtcDateTime, ct)
+                .ConfigureAwait(false) is { } limit)
+            candidates = candidates.FindAll(candidate => limit.Allows(candidate.Operation, candidate.PipelineRunId));
+
         // A self-update is exclusive and takes priority over normal work. Claiming it alongside an
         // older unsupported task lets that task reach the agent first and can wedge the very poller
         // needed to install the compatible binary. One update per poll also prevents duplicate swaps.
@@ -241,7 +266,11 @@ public class TaskRepository(AppDbContext db, TimeProvider timeProvider, IEncrypt
         var claimable = selfUpdate is not null
             ? [selfUpdate]
             : await SelectWithinTheBuildLeaseAsync(
-                candidates,
+                await WithinThePipelineRunLimitAsync(
+                    candidates,
+                    new PipelineRunPlaceServer(
+                        serverId, serverContract.Name, serverContract.MaxConcurrentPipelineRuns, agentSessionId),
+                    ct).ConfigureAwait(false),
                 take is { } t ? Math.Clamp(t, 0, 50) : int.MaxValue,
                 excludeBuildWork,
                 serverId,
@@ -276,22 +305,8 @@ public class TaskRepository(AppDbContext db, TimeProvider timeProvider, IEncrypt
         }
         else
         {
-            // InMemory (unit tests) does not support ExecuteUpdate - load + set instead.
-            var tasks = await db.Tasks
-                .Where(t => candidateIds.Contains(t.Id) && t.Status == TaskExecutionStatus.Pending)
-                .ToListAsync(ct).ConfigureAwait(false);
-            foreach (var task in tasks)
-            {
-                task.Status = TaskExecutionStatus.Assigned;
-                task.AssignedAt = timeProvider.GetUtcNow().UtcDateTime;
-                task.AssignedAgentSessionId = agentSessionId;
-                task.AssignedAgentSessionFencingToken = fencingToken.Value;
-                task.AssignedAgentVersion = serverContract.AgentVersion;
-                task.AssignedScannerManifestSha256 = scannerManifestSha256;
-            }
-            if (tasks.Count > 0)
-                await db.SaveChangesAsync(ct).ConfigureAwait(false);
-            if (tasks.Count == 0)
+            if (!await AssignLoadedAsync(candidateIds, agentSessionId, fencingToken.Value, serverContract.AgentVersion, scannerManifestSha256, ct)
+                    .ConfigureAwait(false))
                 return [];
         }
 
@@ -310,7 +325,58 @@ public class TaskRepository(AppDbContext db, TimeProvider timeProvider, IEncrypt
             .ToListAsync(ct).ConfigureAwait(false);
     }
 
-    private sealed record ClaimCandidate(int Id, OperationKind Operation, DateTime CreatedAt, string? ShellEnvironment);
+    /// <summary>InMemory (unit tests) does not support ExecuteUpdate: load and set instead. False when nothing was left to
+    /// assign.</summary>
+    private async Task<bool> AssignLoadedAsync(
+        List<int> taskIds, string agentSessionId, long fencingToken, string? agentVersion, string? scannerManifestSha256, CancellationToken ct)
+    {
+        var tasks = await db.Tasks
+            .Where(t => taskIds.Contains(t.Id) && t.Status == TaskExecutionStatus.Pending)
+            .ToListAsync(ct).ConfigureAwait(false);
+        foreach (var task in tasks)
+        {
+            task.Status = TaskExecutionStatus.Assigned;
+            task.AssignedAt = timeProvider.GetUtcNow().UtcDateTime;
+            task.AssignedAgentSessionId = agentSessionId;
+            task.AssignedAgentSessionFencingToken = fencingToken;
+            task.AssignedAgentVersion = agentVersion;
+            task.AssignedScannerManifestSha256 = scannerManifestSha256;
+        }
+
+        if (tasks.Count == 0) return false;
+        await db.SaveChangesAsync(ct).ConfigureAwait(false);
+        return true;
+    }
+
+    // IsDeployment is null, and the stored environment read instead, for a step dispatched by a version that did not record it.
+    private sealed record ClaimCandidate(
+        int Id, OperationKind Operation, DateTime CreatedAt, string? ShellEnvironment,
+        int? PipelineRunId, bool? IsDeployment, bool ChangesHost, string? UnstampedEnvironment);
+
+    /// <summary>The queued steps the limit of pipeline runs of the server lets its agent take now (D21-27,
+    /// <see cref="PipelineRunPlaces"/>). A held step stays Pending, its place in the queue unchanged (the timeout sweep keeps
+    /// the Pending work of a polling server queued), and its run says why.</summary>
+    private async Task<List<ClaimCandidate>> WithinThePipelineRunLimitAsync(
+        List<ClaimCandidate> candidates, PipelineRunPlaceServer server, CancellationToken ct)
+    {
+        var requests = candidates.ConvertAll(candidate => new PipelineRunPlaceRequest(
+            candidate.PipelineRunId,
+            candidate.IsDeployment ?? TaskExecutionRole.Declares(candidate.UnstampedEnvironment, TaskExecutionRole.Deploy, encryption),
+            candidate.ChangesHost,
+            candidate.Operation == OperationKind.PipelineCollectArtifacts));
+        if (requests.TrueForAll(request => request.RunId is null))
+            return candidates;
+
+        var now = timeProvider.GetUtcNow().UtcDateTime;
+        var places = await PipelineRunPlaces.ReadAsync(db, server, requests, now, ct).ConfigureAwait(false);
+        await new PipelineRunPlaceWaitRepository(db).RecordAsync(
+            server.Name,
+            requests.Where(request => request.RunId is not null)
+                .GroupBy(request => request.RunId!.Value)
+                .ToDictionary(run => run.Key, run => run.Select(places.HoldReason).FirstOrDefault(reason => reason is not null)),
+            now, ct).ConfigureAwait(false);
+        return [.. candidates.Where((_, index) => places.HoldReason(requests[index]) is null)];
+    }
 
     /// <summary>
     /// R-30, R-57: an agent has one build lease. A build-role step claimed while that lease is held only waits
@@ -337,7 +403,7 @@ public class TaskRepository(AppDbContext db, TimeProvider timeProvider, IEncrypt
         {
             if (selected.Count >= slots)
                 break;
-            if (TaskBuildRole.DeclaresBuildRole(candidate.ShellEnvironment, encryption))
+            if (TaskExecutionRole.Declares(candidate.ShellEnvironment, TaskExecutionRole.Build, encryption))
             {
                 buildLeaseTaken ??= await SessionHoldsBuildWorkAsync(serverId, agentSessionId, ct).ConfigureAwait(false);
                 if (buildLeaseTaken.Value)
@@ -364,7 +430,7 @@ public class TaskRepository(AppDbContext db, TimeProvider timeProvider, IEncrypt
                 && t.ContainerToolchain == null)
             .Select(t => t.EnvironmentVariables)
             .ToListAsync(ct).ConfigureAwait(false);
-        return environments.Exists(environment => TaskBuildRole.DeclaresBuildRole(environment, encryption));
+        return environments.Exists(environment => TaskExecutionRole.Declares(environment, TaskExecutionRole.Build, encryption));
     }
 
     public async Task<bool> TryFailPendingTaskAsync(

@@ -10,11 +10,11 @@ public partial class WorkItemEditDialog : EntityEditDialogBase
     private bool IsEdit => Item is not null;
     private EditModel _model = new();
 
-    private List<OmniOption<WorkItemType>> TypeOptions => Enum.GetValues<WorkItemType>()
-        .Select(t => new OmniOption<WorkItemType>(t, L.Localize(t))).ToList();
+    private List<LyraOption<WorkItemType>> TypeOptions => Enum.GetValues<WorkItemType>()
+        .Select(t => new LyraOption<WorkItemType>(t, L.Localize(t))).ToList();
 
-    private List<OmniOption<WorkItemStatus>> StatusOptions => Enum.GetValues<WorkItemStatus>()
-        .Select(s => new OmniOption<WorkItemStatus>(s, L.Localize(s))).ToList();
+    private List<LyraOption<WorkItemStatus>> StatusOptions => Enum.GetValues<WorkItemStatus>()
+        .Select(s => new LyraOption<WorkItemStatus>(s, L.Localize(s))).ToList();
 
     protected override void OnInitialized()
     {

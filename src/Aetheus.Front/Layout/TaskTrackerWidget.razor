@@ -3,19 +3,19 @@
    a check icon when nothing runs); click to reveal a popover with the in-flight task list. Lives
    in MainLayout between Help and the user menu. *@
 
-<div class="task-tracker-container omni-task-tracker">
-    @* An OmniPopover, closed by a click outside (another header menu included) or Escape, with no
+<div class="task-tracker-container lyra-task-tracker">
+    @* An LyraPopover, closed by a click outside (another header menu included) or Escape, with no
        full-page veil. *@
-    <OmniPopover Id="task-tracker" Class="header-popover"
+    <LyraPopover Id="task-tracker" Class="header-popover"
                  Open="@_popoverOpen" OpenChanged="@(open => _popoverOpen = open)"
-                 TriggerVariant="OmniButtonVariant.Primary"
+                 TriggerVariant="LyraButtonVariant.Primary"
                  TriggerClass="@(_count > 0 ? "header-action-btn task-tracker-btn task-tracker-btn-wide task-tracker-btn-busy" : "header-action-btn task-tracker-btn")"
                  TriggerTitle="@string.Format(L["TaskTrackerTooltip"], _count)"
                  Label="@string.Format(L["TaskTrackerTooltip"], _count)"
                  PopupLabel="@L["TaskTrackerTitle"]">
         @* Keep the task-list icon visible and widen the button when a running-task count
            accompanies it. *@
-        <TriggerIcon><OmniIcon Name="OmniIconName.ListChecks" Class="header-icon" /></TriggerIcon>
+        <TriggerIcon><LyraIcon Name="LyraIconName.ListChecks" Class="header-icon" /></TriggerIcon>
         <TriggerContent>
             @if (_count > 0)
             {
@@ -25,15 +25,15 @@
         <ChildContent>
             <div class="task-tracker-popover">
                 <div class="task-tracker-header">
-                    <OmniHeading Level="OmniHeadingLevel.H5">@L["TaskTrackerTitle"]</OmniHeading>
-                    <NumberBadge Fill="OmniFill.Solid" Tone="@(_count > 0 ? OmniTone.Accent : OmniTone.Neutral)">@_count.ToString()</NumberBadge>
+                    <LyraHeading Level="LyraHeadingLevel.H5">@L["TaskTrackerTitle"]</LyraHeading>
+                    <NumberBadge Fill="LyraFill.Solid" Tone="@(_count > 0 ? LyraTone.Accent : LyraTone.Neutral)">@_count.ToString()</NumberBadge>
                 </div>
                 <div class="task-tracker-list">
                     @if (_count == 0)
                     {
                         <div class="task-tracker-empty">
-                            <OmniIcon Name="OmniIconName.Tray" Class="task-tracker-empty-icon" />
-                            <OmniText Tone="OmniTextTone.Muted">@L["TaskTrackerEmpty"]</OmniText>
+                            <LyraIcon Name="LyraIconName.Tray" Class="task-tracker-empty-icon" />
+                            <LyraText Tone="LyraTextTone.Muted">@L["TaskTrackerEmpty"]</LyraText>
                         </div>
                     }
                     else if (_count <= 5)
@@ -41,7 +41,7 @@
                         @foreach (var task in Tracker.Tasks)
                         {
                             <a href="@($"/servers/{task.ServerId}/tasks")" class="task-tracker-row" @onclick="@(() => _popoverOpen = false)">
-                                <OmniIcon Name="@StatusIcon(task.Status)" Class="@StatusIconClass(task.Status)" />
+                                <LyraIcon Name="@StatusIcon(task.Status)" Class="@StatusIconClass(task.Status)" />
                                 <div class="task-tracker-row-body">
                                     <div class="task-tracker-row-name">@task.Name</div>
                                     <div class="task-tracker-row-meta">
@@ -51,11 +51,11 @@
                                 </div>
                                 @if (task.Status == TaskExecutionStatus.Running)
                                 {
-                                    <AetheusLoader Size="OmniControlSize.Small" Centered="false" />
+                                    <AetheusLoader Size="LyraControlSize.Small" Centered="false" />
                                 }
                                 else if (IsStalledOnOfflineAgent(task))
                                 {
-                                    <OmniIcon Name="OmniIconName.Offline" Class="task-tracker-row-offline" title="@L["TaskAgentOfflineHint"]" />
+                                    <LyraIcon Name="LyraIconName.Offline" Class="task-tracker-row-offline" title="@L["TaskAgentOfflineHint"]" />
                                 }
                             </a>
                         }
@@ -66,25 +66,25 @@
                         @foreach (var group in Tracker.Tasks.GroupBy(t => new { t.ServerId, t.ServerName }).OrderBy(g => g.Key.ServerName))
                         {
                             <div class="task-tracker-group-header">
-                                <OmniIcon Name="OmniIconName.Database" Class="task-tracker-group-icon" />
+                                <LyraIcon Name="LyraIconName.Database" Class="task-tracker-group-icon" />
                                 <span class="task-tracker-group-name">@(string.IsNullOrWhiteSpace(group.Key.ServerName) ? $"#{group.Key.ServerId}" : group.Key.ServerName)</span>
-                                <NumberBadge Fill="OmniFill.Solid" Tone="OmniTone.Neutral" Class="task-tracker-group-badge">@group.Count()</NumberBadge>
+                                <NumberBadge Fill="LyraFill.Solid" Tone="LyraTone.Neutral" Class="task-tracker-group-badge">@group.Count()</NumberBadge>
                             </div>
                             @foreach (var task in group)
                             {
                                 <a href="@($"/servers/{task.ServerId}/tasks")" class="task-tracker-row task-tracker-row-grouped" @onclick="@(() => _popoverOpen = false)">
-                                    <OmniIcon Name="@StatusIcon(task.Status)" Class="@StatusIconClass(task.Status)" />
+                                    <LyraIcon Name="@StatusIcon(task.Status)" Class="@StatusIconClass(task.Status)" />
                                     <div class="task-tracker-row-body">
                                         <div class="task-tracker-row-name">@task.Name</div>
                                         <div class="task-tracker-row-meta">@(IsStalledOnOfflineAgent(task) ? L["TaskAgentOffline"] : L[$"TaskStatus_{task.Status}"])</div>
                                     </div>
                                     @if (task.Status == TaskExecutionStatus.Running)
                                     {
-                                        <AetheusLoader Size="OmniControlSize.Small" Centered="false" />
+                                        <AetheusLoader Size="LyraControlSize.Small" Centered="false" />
                                     }
                                     else if (IsStalledOnOfflineAgent(task))
                                     {
-                                        <OmniIcon Name="OmniIconName.Offline" Class="task-tracker-row-offline" title="@L["TaskAgentOfflineHint"]" />
+                                        <LyraIcon Name="LyraIconName.Offline" Class="task-tracker-row-offline" title="@L["TaskAgentOfflineHint"]" />
                                     }
                                 </a>
                             }
@@ -93,9 +93,9 @@
                 </div>
                 <div class="task-tracker-footer">
                     @* The same neutral "See all" button as the bell. *@
-                    <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@(() => GoTo("/tasks"))" Class="task-tracker-see-all"><Icon><OmniIcon Name="OmniIconName.ArrowRight" /></Icon><ChildContent><span>@L["SeeAll"]</span></ChildContent></OmniButton>
+                    <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@(() => GoTo("/tasks"))" Class="task-tracker-see-all"><Icon><LyraIcon Name="LyraIconName.ArrowRight" /></Icon><ChildContent><span>@L["SeeAll"]</span></ChildContent></LyraButton>
                 </div>
             </div>
         </ChildContent>
-    </OmniPopover>
+    </LyraPopover>
 </div>

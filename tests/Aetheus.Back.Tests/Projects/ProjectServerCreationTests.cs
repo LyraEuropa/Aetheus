@@ -29,9 +29,10 @@ public sealed class ProjectServerCreationTests
 
     public ProjectServerCreationTests()
     {
-        _sut = new ProjectService(_repo, _audit, _notifier, Substitute.For<IOrganizationService>(), _servers,
+        _sut = new ProjectService(_repo, _audit, _notifier, _servers,
             TimeProvider.System, Substitute.For<IMemoryCache>(), _ports,
-            Substitute.For<Aetheus.Back.Components.Notifications.IUserNotificationService>());
+            Substitute.For<Aetheus.Back.Components.Notifications.IUserNotificationService>(),
+            Substitute.For<Aetheus.Back.Components.AppMonitoring.IAppMonitoringService>(), Substitute.For<IDbTransactionScope>());
         _repo.FindProjectAsync(ProjectId, Arg.Any<CancellationToken>())
             .Returns(new Project { Id = ProjectId, Name = "P", OrganizationId = 4 });
         _repo.When(repo => repo.AddProjectServerAsync(Arg.Any<ProjectServer>(), Arg.Any<CancellationToken>()))

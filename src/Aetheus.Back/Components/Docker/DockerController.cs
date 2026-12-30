@@ -120,7 +120,8 @@ public class DockerController(IDockerService dockerService, IResourceAuthorizati
     [HttpPost("containers/{containerId}/inspect")]
     public async Task<IActionResult> InspectContainer(int serverId, string containerId, CancellationToken ct)
     {
-        if (!await authz.HasPermissionAsync(User, ResourceType.Server, serverId, Permission.Read, ct))
+        // A1206-2: the answer holds the container's whole environment, so it takes the permission of R-11.
+        if (!await authz.HasPermissionAsync(User, PermissionKeys.ServerDockerContainerEnvView, serverId, ct))
             return Forbid();
         await dockerService.InspectContainerAsync(serverId, containerId, ct);
         return Ok();
@@ -129,7 +130,8 @@ public class DockerController(IDockerService dockerService, IResourceAuthorizati
     [HttpGet("compose/{stackName}/file")]
     public async Task<IActionResult> GetComposeFile(int serverId, string stackName, CancellationToken ct)
     {
-        if (!await authz.HasPermissionAsync(User, ResourceType.Server, serverId, Permission.Read, ct))
+        // A1206-2: `docker compose config` resolves every variable of the stack, secrets included (R-11).
+        if (!await authz.HasPermissionAsync(User, PermissionKeys.ServerDockerContainerEnvView, serverId, ct))
             return Forbid();
         await dockerService.GetComposeFileAsync(serverId, stackName, ct);
         return Ok();

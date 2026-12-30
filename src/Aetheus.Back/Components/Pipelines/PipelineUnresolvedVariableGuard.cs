@@ -65,7 +65,7 @@ internal static partial class PipelineUnresolvedVariableGuard
         "BUILD_PROJECTNAME", "BUILD_SOURCEVERSION", "BUILD_SOURCEBRANCH", "BUILD_REPOSITORY_URI",
         "REPOSITORY_URL", "DEFAULT_BRANCH", "WORKSPACE", "PROJECT_TYPE", "UPSTREAM_RELEASE",
         "SYSTEM_DATE", "SYSTEM_DATETIME", "SYSTEM_TIMESTAMP", "SYSTEM_STAGENAME",
-        "AGENT_NAME", "AGENT_HOSTNAME", "AGENT_OS", "AGENT_PLATFORM", "AGENT_ID",
+        "AGENT_NAME", "AGENT_HOSTNAME", "AGENT_OS", "AGENT_PLATFORM", "AGENT_ID", "AGENT_OPTIONAL_FUNCTIONS",
         "AETHEUS_VERSION", "CI",
         // R-33: written by the launch once the release number is allocated, after the pre-launch resolution
         // (PipelineApplicationVersion), for a definition that allocates and declares APPLICATION_VERSION_PREFIX.
@@ -274,13 +274,22 @@ internal static partial class PipelineUnresolvedVariableGuard
     /// declared <c>outputs:</c>.</summary>
     internal static HashSet<string> BuildDeferredNames(PipelineYamlDefinition definition)
     {
-        var deferred = new HashSet<string>(ProvidedByTheControlPlane, StringComparer.OrdinalIgnoreCase);
+        var deferred = BuildNamesSetDuringTheRun(definition);
 
         // A required parameter without a default has no value until the caller supplies one, so it is
         // absent from a preflight resolution while being perfectly valid.
         foreach (var parameter in definition.Parameters)
             if (!string.IsNullOrWhiteSpace(parameter.Name))
                 deferred.Add(parameter.Name);
+
+        return deferred;
+    }
+
+    /// <summary><see cref="BuildDeferredNames"/> without the run parameters: the names whose value may still change once the
+    /// launch has fixed the parameters (control-plane variables and what a step publishes).</summary>
+    internal static HashSet<string> BuildNamesSetDuringTheRun(PipelineYamlDefinition definition)
+    {
+        var deferred = new HashSet<string>(ProvidedByTheControlPlane, StringComparer.OrdinalIgnoreCase);
 
         foreach (var step in YamlParsingHelper.FlattenJobs(definition).SelectMany(stage => stage.Steps))
         {

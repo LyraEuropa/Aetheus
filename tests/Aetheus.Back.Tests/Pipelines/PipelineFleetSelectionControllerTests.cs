@@ -91,7 +91,7 @@ public sealed class PipelineFleetSelectionControllerTests
     public async Task BulkUpdate_ASelectionNarrowsTheReadablePipelinesNeverWidensThem()
     {
         Accessible([1, 2, 3]);
-        _authz.GetUserOrganizationIdsAsync(Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>()).Returns([9]);
+        _authz.GetVisibleOrganizationIdsAsync(Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>()).Returns([9]);
         _bulkUpdate.UpdateGenericTemplatesAsync(Arg.Any<int?>(), Arg.Any<IReadOnlyCollection<int>?>(), Arg.Any<IReadOnlyCollection<int>?>(), Arg.Any<Func<int, CancellationToken, Task<bool>>>(), Arg.Any<CancellationToken>()).Returns(new PipelineFleetBulkUpdateResultDto());
 
         await Sut().ApplyGenericTemplatesUpdate(new PipelineFleetBulkUpdateRequest { PipelineIds = [2, 5] }, _ct);

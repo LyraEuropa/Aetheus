@@ -140,7 +140,7 @@ public sealed class AnalysisFindingDetailTests : BunitContext
         Assert.Contains("pipelines/runs/88", cut.Markup);
         Assert.Equal("src/Sample.cs", cut.Find(".analysis-source-location code").TextContent);
         // The line is a badge, "Open the file" a standard button, the passage under them.
-        Assert.Contains("Line 42-46", cut.Find(".analysis-source-location .omni-badge").TextContent);
+        Assert.Contains("Line 42-46", cut.Find(".analysis-source-location .lyra-badge").TextContent);
         cut.Find(".analysis-source-location button.analysis-source-open").Click();
         var fileHref = Services.GetRequiredService<Microsoft.AspNetCore.Components.NavigationManager>().Uri;
         Assert.Contains("/git-repositories/42?tab=files", fileHref);
@@ -148,16 +148,16 @@ public sealed class AnalysisFindingDetailTests : BunitContext
         Assert.Contains("path=src%2FSample.cs", fileHref);
         Assert.Contains("line=42", fileHref);
         Assert.Contains(_handler.Requests, request => request.Url.Contains("api/git/repos/42/blob?ref=0123456789abcdef&path=src%2FSample.cs", StringComparison.Ordinal));
-        var passage = cut.Find(".analysis-source-card .omni-code-viewer").TextContent;
+        var passage = cut.Find(".analysis-source-card .lyra-code-viewer").TextContent;
         Assert.Contains("source line 39", passage);
         Assert.Contains("source line 49", passage);
         Assert.DoesNotContain("source line 38", passage);
         Assert.DoesNotContain("source line 50", passage);
-        // The passage keeps the file's line numbers (OE FirstLineNumber) and marks the finding's own lines.
-        var numbers = cut.FindAll(".analysis-source-card .omni-code-viewer__number").Select(number => number.TextContent).ToList();
+        // The passage keeps the file's line numbers (LE FirstLineNumber) and marks the finding's own lines.
+        var numbers = cut.FindAll(".analysis-source-card .lyra-code-viewer__number").Select(number => number.TextContent).ToList();
         Assert.Equal("39", numbers[0]);
         Assert.Equal("49", numbers[^1]);
-        Assert.Equal(["42", "43", "44", "45", "46"], cut.FindAll(".analysis-source-card .omni-code-viewer__line--highlighted .omni-code-viewer__number")
+        Assert.Equal(["42", "43", "44", "45", "46"], cut.FindAll(".analysis-source-card .lyra-code-viewer__line--highlighted .lyra-code-viewer__number")
             .Select(number => number.TextContent));
         Assert.Contains("OpenGrep", cut.Find(".analysis-source-metadata").TextContent);
         Assert.Contains(cut.FindAll(".analysis-source-metadata a"), link =>
@@ -228,7 +228,7 @@ public sealed class AnalysisFindingDetailTests : BunitContext
         var cut = Render<AnalysisFindingDetail>(parameters => parameters.Add(component => component.Id, 12));
 
         cut.WaitForState(() => cut.Markup.Contains("analysis-finding-tabs", StringComparison.Ordinal));
-        Assert.Equal(shown, cut.Find(".omni-tabs__viewport").TextContent.Contains("AnalysisDecision", StringComparison.Ordinal));
+        Assert.Equal(shown, cut.Find(".lyra-tabs__viewport").TextContent.Contains("AnalysisDecision", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -256,23 +256,23 @@ public sealed class AnalysisFindingDetailTests : BunitContext
         cut.WaitForState(() => cut.Markup.Contains("analysis-decision-card", StringComparison.Ordinal));
         // Omit arbitration instructions and required or optional hints.
         Assert.DoesNotContain("AnalysisDecisionHelp", cut.Find(".analysis-decision-card").TextContent);
-        // R1-34: the three outcomes are OE selectable tiles, each with its icon, title and description.
-        var tiles = cut.FindAll(".analysis-decision-choices .omni-selectable-card");
+        // R1-34: the three outcomes are LE selectable tiles, each with its icon, title and description.
+        var tiles = cut.FindAll(".analysis-decision-choices .lyra-selectable-card");
         Assert.Equal(3, tiles.Count);
         Assert.All(tiles, tile =>
         {
-            Assert.NotNull(tile.QuerySelector(".omni-selectable-card__icon"));
-            Assert.NotNull(tile.QuerySelector(".omni-selectable-card__title"));
-            Assert.NotNull(tile.QuerySelector(".omni-selectable-card__description"));
-            Assert.Empty(tile.QuerySelectorAll(".omni-button"));
+            Assert.NotNull(tile.QuerySelector(".lyra-selectable-card__icon"));
+            Assert.NotNull(tile.QuerySelector(".lyra-selectable-card__title"));
+            Assert.NotNull(tile.QuerySelector(".lyra-selectable-card__description"));
+            Assert.Empty(tile.QuerySelectorAll(".lyra-button"));
         });
-        Assert.Equal(2, cut.FindAll(".analysis-decision-details .omni-form-field").Count);
-        Assert.Empty(cut.FindAll(".analysis-decision-outcome .omni-drop-down"));
+        Assert.Equal(2, cut.FindAll(".analysis-decision-details .lyra-form-field").Count);
+        Assert.Empty(cut.FindAll(".analysis-decision-outcome .lyra-drop-down"));
         Assert.DoesNotContain("AnalysisDecisionReasonHint", cut.Find(".analysis-decision-card").TextContent);
         Assert.DoesNotContain("AnalysisDecisionExpirationHint", cut.Find(".analysis-decision-card").TextContent);
         // An open finding reads as open; nothing is chosen until the reviewer picks.
         Assert.Contains("AnalysisFindingStatusOpen", cut.Find(".analysis-decision-selected").TextContent);
-        Assert.Empty(cut.FindAll(".omni-selectable-card--selected"));
+        Assert.Empty(cut.FindAll(".lyra-selectable-card--selected"));
         Assert.Contains("AnalysisDecisionHistory", cut.Markup);
     }
 
@@ -314,7 +314,7 @@ public sealed class AnalysisFindingDetailTests : BunitContext
 
         // The whole tile is the click target, not a button inside it.
         cut.Find("[data-testid='analysis-decision-Accepted']").Click();
-        Assert.Single(cut.FindAll(".omni-selectable-card--selected"));
+        Assert.Single(cut.FindAll(".lyra-selectable-card--selected"));
         cut.Find(".analysis-decision-form form").Submit();
 
         cut.WaitForAssertion(() => Assert.Contains(_handler.Requests, request =>

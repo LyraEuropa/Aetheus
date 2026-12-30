@@ -6,10 +6,10 @@ using System.Text.Json.Serialization;
 using Aetheus.Front.Components.Pipelines;
 using Aetheus.Front.Tests.TestDoubles;
 using Bunit;
+using LyraEuropa.Blazor.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Time.Testing;
-using OmniEurope.Blazor.Components;
 
 namespace Aetheus.Front.Tests.Pages.Pipelines;
 
@@ -25,7 +25,7 @@ public sealed class PipelineScheduleDialogTests : BunitContext
 
     private readonly BunitTestHelper.TestHandler _handler;
     // Read when a test runs, never in the constructor: asking the container closes it to new registrations.
-    private ImmediateDialogService _dialog => (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+    private ImmediateDialogService _dialog => (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
 
     public PipelineScheduleDialogTests()
     {
@@ -102,14 +102,14 @@ public sealed class PipelineScheduleDialogTests : BunitContext
         {
             var field = cut.FindAll("label").FirstOrDefault(candidate => candidate.TextContent.Contains(label, StringComparison.Ordinal));
             Assert.NotNull(field);
-            Assert.Contains("omni-label--required", field.ClassList);
+            Assert.Contains("lyra-label--required", field.ClassList);
         }
 
         // Frequency and start time explain themselves in the "?", whose content is part of the markup.
         Assert.Contains("Every two days follows the parity", cut.Markup, StringComparison.Ordinal);
         Assert.Contains("Your time (Test). It is written in UTC", cut.Markup, StringComparison.Ordinal);
         // One "?" for the pipeline, one for the frequency and one for the start time.
-        Assert.Equal(3, cut.FindAll(".omni-form-field__help-mark").Count);
+        Assert.Equal(3, cut.FindAll(".lyra-form-field__help-mark").Count);
         Assert.DoesNotContain(" style=", cut.Markup, StringComparison.Ordinal);
     }
 
@@ -153,7 +153,7 @@ public sealed class PipelineScheduleDialogTests : BunitContext
 
         var verdict = cut.Find("[data-testid='schedule-verdict-overlap']");
         Assert.Equal("Runs at the same time as docs for 42 min.", verdict.TextContent.Trim());
-        Assert.NotEmpty(verdict.QuerySelectorAll("svg, .omni-icon, [class*='omni-icon']"));
+        Assert.NotEmpty(verdict.QuerySelectorAll("svg, .lyra-icon, [class*='lyra-icon']"));
         Assert.False(cut.Find("[data-testid='schedule-save']").HasAttribute("disabled"));
     }
 
@@ -261,8 +261,8 @@ public sealed class PipelineScheduleDialogTests : BunitContext
         Save(cut);
 
         cut.WaitForAssertion(() => Assert.Equal(1, _dialog.CloseCount), BunitTestHelper.AsyncRenderWait);
-        var toast = Assert.Single(Services.GetRequiredService<OmniOverlayService>().Notifications);
-        Assert.Equal(OmniSeverity.Success, toast.Severity);
+        var toast = Assert.Single(Services.GetRequiredService<LyraOverlayService>().Notifications);
+        Assert.Equal(LyraSeverity.Success, toast.Severity);
         Assert.StartsWith("nightly: Every evening at ", toast.Message, StringComparison.Ordinal);
         Assert.Equal("Undo", toast.ActionText);
         await cut.InvokeAsync(() => toast.Action!());
@@ -278,8 +278,8 @@ public sealed class PipelineScheduleDialogTests : BunitContext
 
         Save(cut);
 
-        cut.WaitForAssertion(() => Assert.Contains(Services.GetRequiredService<OmniOverlayService>().Notifications,
-            toast => toast.Severity == OmniSeverity.Warning), BunitTestHelper.AsyncRenderWait);
+        cut.WaitForAssertion(() => Assert.Contains(Services.GetRequiredService<LyraOverlayService>().Notifications,
+            toast => toast.Severity == LyraSeverity.Warning), BunitTestHelper.AsyncRenderWait);
     }
 
     [Fact]
@@ -291,7 +291,7 @@ public sealed class PipelineScheduleDialogTests : BunitContext
         Save(cut);
 
         cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("[data-testid='schedule-refusal']")), BunitTestHelper.AsyncRenderWait);
-        Assert.Empty(Services.GetRequiredService<OmniOverlayService>().Notifications);
+        Assert.Empty(Services.GetRequiredService<LyraOverlayService>().Notifications);
     }
 
     [Theory]

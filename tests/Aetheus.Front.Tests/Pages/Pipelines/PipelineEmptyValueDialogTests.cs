@@ -4,10 +4,10 @@ using System.Text.Json;
 using Aetheus.Front.Components.Pipelines;
 using Aetheus.Front.Tests.TestDoubles;
 using Bunit;
+using LyraEuropa.Blazor.Components;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.JSInterop;
-using OmniEurope.Blazor.Components;
 
 namespace Aetheus.Front.Tests.Pages.Pipelines;
 
@@ -20,12 +20,12 @@ public sealed class PipelineEmptyValueDialogTests : BunitContext
     public PipelineEmptyValueDialogTests()
     {
         _handler = BunitTestHelper.RegisterServices(this);
-        Services.AddSingleton<OmniDialogService>(sp => new SpyDialogService(
+        Services.AddSingleton<LyraDialogService>(sp => new SpyDialogService(
             sp.GetRequiredService<NavigationManager>(),
             sp.GetRequiredService<IJSRuntime>()));
     }
 
-    private SpyDialogService Spy() => (SpyDialogService)Services.GetRequiredService<OmniDialogService>();
+    private SpyDialogService Spy() => (SpyDialogService)Services.GetRequiredService<LyraDialogService>();
 
     private IRenderedComponent<PipelineEmptyValueDialog> RenderDialog(bool isVault, int ownerId, string ownerName, string key) =>
         Render<PipelineEmptyValueDialog>(parameters => parameters
@@ -71,7 +71,7 @@ public sealed class PipelineEmptyValueDialogTests : BunitContext
         var cut = RenderDialog(isVault: true, 9, "aetheus-deploy", "DB_PASSWORD");
 
         Assert.Contains("PipelineFillVaultIntro", cut.Markup, StringComparison.Ordinal);
-        // The masked field of the vaults page: OmniPassword, never the plain text box.
+        // The masked field of the vaults page: LyraPassword, never the plain text box.
         Assert.Empty(cut.FindAll("[data-testid='setup-fill-text']"));
         Assert.NotEmpty(cut.FindAll("[data-testid='setup-fill-secret']"));
         cut.Find("#setup-fill-value").Input("s3cret!");

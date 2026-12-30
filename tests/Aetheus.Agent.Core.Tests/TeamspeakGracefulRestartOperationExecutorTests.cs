@@ -50,7 +50,7 @@ public class TeamspeakGracefulRestartOperationExecutorTests
             var older = Path.Combine(logs, "ts3server_1.log");
             var newer = Path.Combine(logs, "ts3server_2.log");
             await File.WriteAllTextAsync(older, "OLD LINE\n", TestContext.Current.CancellationToken);
-            await File.WriteAllTextAsync(newer, "NEW LINE ALPHA\nNEW LINE BETA\n", TestContext.Current.CancellationToken);
+            await File.WriteAllTextAsync(newer, "NEW LINE ALPHA token=zzKey\nNEW LINE BETA\n", TestContext.Current.CancellationToken);
             File.SetLastWriteTimeUtc(older, new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc));
             File.SetLastWriteTimeUtc(newer, new DateTime(2026, 1, 2, 0, 0, 0, DateTimeKind.Utc));
 
@@ -64,6 +64,8 @@ public class TeamspeakGracefulRestartOperationExecutorTests
             // The newest file's content is surfaced; the older file is not.
             Assert.Contains(messages, m => m.Contains("NEW LINE BETA", StringComparison.Ordinal));
             Assert.DoesNotContain(messages, m => m.Contains("OLD LINE", StringComparison.Ordinal));
+            // A1206-3: the administrator key TeamSpeak writes in its log stays on the server.
+            Assert.Contains(messages, m => m.Contains("NEW LINE ALPHA token=***", StringComparison.Ordinal));
         }
         finally
         {

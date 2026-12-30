@@ -4,7 +4,7 @@ namespace Aetheus.Front.Components.Pipelines;
 /// <summary>Coordinates what a pipeline launch needs to know: the branch and the queue parameters.</summary>
 public sealed class PipelineRunDialogCoordinator(
     ApiClient api,
-    OmniDialogService dialog,
+    LyraDialogService dialog,
     NotifyHelper toast,
     IStringLocalizer<AppStrings> localizer)
 {
@@ -59,7 +59,7 @@ public sealed class PipelineRunDialogCoordinator(
                 { "ReloadParameters", ReadParametersOrNull(pipelineId) },
                 { "RunToEndAllowed", runToEndAllowed }
             },
-            new OmniDialogOptions { Width = DialogWidth(declared), AutoFocusFirstElement = false }) as PipelineLaunchChoice;
+            new LyraDialogOptions { Width = DialogWidth(declared), AutoFocusFirstElement = false }) as PipelineLaunchChoice;
     }
 
     /// <summary>Whether the platform accepts "run to end" launches. An unreadable answer (an older
@@ -194,7 +194,7 @@ public sealed class PipelineRunDialogCoordinator(
                     { "AvailableReleases", releases },
                     { "AvailableReleaseTotal", releaseTotal }
                 },
-                new OmniDialogOptions { Width = DialogWidth(declared), AutoFocusFirstElement = false });
+                new LyraDialogOptions { Width = DialogWidth(declared), AutoFocusFirstElement = false });
             return answered is Dictionary<string, string> values ? (true, values) : (false, null);
         }
 

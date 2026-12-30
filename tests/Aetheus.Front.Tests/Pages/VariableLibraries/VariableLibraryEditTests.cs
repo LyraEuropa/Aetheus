@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: EUPL-1.2
 using System.Reflection;
 using Bunit;
+using LyraEuropa.Blazor.Components;
 using Microsoft.Extensions.DependencyInjection;
-using OmniEurope.Blazor.Components;
 
 namespace Aetheus.Front.Tests.Pages;
 
@@ -74,9 +74,10 @@ public class VariableLibraryEditTests : BunitContext
     [Fact]
     public void NewLibrary_InputEventsSubmitTheVisibleValues()
     {
-        _handler.SetJsonResponse("api/projects", new PaginatedResult<ProjectDto> { Items = [], TotalCount = 0 });
+        _handler.SetPaginatedJsonResponse("api/projects", new List<ProjectDto> { new() { Id = 1, Name = "Alpha", Tags = [] } });
         _handler.SetJsonResponse("api/variable-libraries",
             new VariableLibraryDto { Id = 5, Name = "browser-lib" });
+        Services.GetRequiredService<Microsoft.AspNetCore.Components.NavigationManager>().NavigateTo("variable-libraries/new?projectId=1");
 
         var cut = Render<VariableLibraryEdit>();
         cut.Find("input#Name").Input("browser-lib");
@@ -115,6 +116,7 @@ public class VariableLibraryEditTests : BunitContext
 
         var model = typeof(VariableLibraryEdit).GetField("_model", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(cut.Instance)!;
         model.GetType().GetProperty("Name")!.SetValue(model, "New Lib");
+        await cut.ChooseOwningProjectAsync();
 
         var nav = Services.GetRequiredService<Microsoft.AspNetCore.Components.NavigationManager>();
         var method = typeof(VariableLibraryEdit).GetMethod("OnSubmit", BindingFlags.NonPublic | BindingFlags.Instance)!;
@@ -133,13 +135,13 @@ public class VariableLibraryEditTests : BunitContext
 
         var cut = Render<VariableLibraryEdit>(p => p.Add(x => x.Id, 1));
 
-        var notif = Services.GetRequiredService<OmniOverlayService>();
+        var notif = Services.GetRequiredService<LyraOverlayService>();
         var method = typeof(VariableLibraryEdit).GetMethod("OnSubmit", BindingFlags.NonPublic | BindingFlags.Instance)!;
         await cut.InvokeAsync(async () => await (Task)method.Invoke(cut.Instance, [])!);
 
         // Edit PUTs to the id endpoint and surfaces a success toast.
         Assert.Contains(_handler.Requests, r => r.Method == "PUT" && r.Url.Contains("api/variable-libraries/1"));
-        Assert.Contains(notif.Toasts(), m => m.Severity == OmniSeverity.Success);
+        Assert.Contains(notif.Toasts(), m => m.Severity == LyraSeverity.Success);
     }
 
     [Fact]
@@ -184,10 +186,10 @@ public class VariableLibraryEditTests : BunitContext
 
         // One error toast saying the key exists (the test localizer returns the key), never a
         // silent no-op nor a success.
-        var toasts = Services.GetRequiredService<OmniOverlayService>().Toasts();
-        var error = Assert.Single(toasts, m => m.Severity == OmniSeverity.Danger);
+        var toasts = Services.GetRequiredService<LyraOverlayService>().Toasts();
+        var error = Assert.Single(toasts, m => m.Severity == LyraSeverity.Danger);
         Assert.Contains("LibraryEntryKeyExists", error.Summary + error.Detail, StringComparison.Ordinal);
-        Assert.DoesNotContain(toasts, m => m.Severity == OmniSeverity.Success);
+        Assert.DoesNotContain(toasts, m => m.Severity == LyraSeverity.Success);
     }
 
     [Fact]

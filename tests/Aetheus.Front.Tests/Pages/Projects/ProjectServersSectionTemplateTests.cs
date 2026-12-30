@@ -115,12 +115,12 @@ public class ProjectServersSectionTemplateTests : BunitContext
     }
 
     [Theory]
-    [InlineData(ProjectServerType.AgentServer, OmniTone.Accent)]
-    [InlineData(ProjectServerType.ExternalHost, OmniTone.Warning)]
-    public void GetTypeBadge_ReturnsExpected(ProjectServerType type, OmniTone expected)
+    [InlineData(ProjectServerType.AgentServer, LyraTone.Accent)]
+    [InlineData(ProjectServerType.ExternalHost, LyraTone.Warning)]
+    public void GetTypeBadge_ReturnsExpected(ProjectServerType type, LyraTone expected)
     {
         var method = SectionType.GetMethod("GetTypeBadge", PrivStatic)!;
-        var result = (OmniTone)method.Invoke(null, [type])!;
+        var result = (LyraTone)method.Invoke(null, [type])!;
         Assert.Equal(expected, result);
     }
 
@@ -128,17 +128,17 @@ public class ProjectServersSectionTemplateTests : BunitContext
     public void GetTypeBadge_Unknown_ReturnsLight()
     {
         var method = SectionType.GetMethod("GetTypeBadge", PrivStatic)!;
-        var result = (OmniTone)method.Invoke(null, [(ProjectServerType)99])!;
-        Assert.Equal(OmniTone.Neutral, result);
+        var result = (LyraTone)method.Invoke(null, [(ProjectServerType)99])!;
+        Assert.Equal(LyraTone.Neutral, result);
     }
 
     [Theory]
-    [InlineData(ServerStatus.Online, OmniTone.Success)]
-    [InlineData(ServerStatus.Offline, OmniTone.Danger)]
-    public void GetStatusBadge_ReturnsExpected(ServerStatus status, OmniTone expected)
+    [InlineData(ServerStatus.Online, LyraTone.Success)]
+    [InlineData(ServerStatus.Offline, LyraTone.Danger)]
+    public void GetStatusBadge_ReturnsExpected(ServerStatus status, LyraTone expected)
     {
         var method = SectionType.GetMethod("GetStatusBadge", PrivStatic)!;
-        var result = (OmniTone)method.Invoke(null, [(ServerStatus?)status])!;
+        var result = (LyraTone)method.Invoke(null, [(ServerStatus?)status])!;
         Assert.Equal(expected, result);
     }
 
@@ -146,8 +146,8 @@ public class ProjectServersSectionTemplateTests : BunitContext
     public void GetStatusBadge_Null_ReturnsLight()
     {
         var method = SectionType.GetMethod("GetStatusBadge", PrivStatic)!;
-        var result = (OmniTone)method.Invoke(null, [(ServerStatus?)null])!;
-        Assert.Equal(OmniTone.Neutral, result);
+        var result = (LyraTone)method.Invoke(null, [(ServerStatus?)null])!;
+        Assert.Equal(LyraTone.Neutral, result);
     }
 
     [Fact]

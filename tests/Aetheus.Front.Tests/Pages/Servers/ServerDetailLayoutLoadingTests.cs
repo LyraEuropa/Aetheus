@@ -23,8 +23,8 @@ public class ServerDetailLayoutLoadingTests : BunitContext
 
     private IRenderedComponent<ServerDetailLayout> RenderOnServicesPage(ServerDetailDto? server = null, bool loadCompleted = false)
     {
-        // The trail is route-derived until the layout names the server: let OE's trail service see the route.
-        Services.GetRequiredService<OmniBreadcrumbService>();
+        // The trail is route-derived until the layout names the server: let LE's trail service see the route.
+        Services.GetRequiredService<LyraBreadcrumbService>();
         Services.GetRequiredService<Bunit.TestDoubles.BunitNavigationManager>().NavigateTo("/servers/5/services");
         var loader = Services.GetRequiredService<ServerDetailLoader>();
         typeof(ServerDetailLoader).GetProperty(nameof(ServerDetailLoader.Server))!.SetValue(loader, server);
@@ -50,13 +50,13 @@ public class ServerDetailLayoutLoadingTests : BunitContext
     {
         var cut = RenderOnServicesPage();
 
-        var items = cut.FindAll(".omni-page-header__trail .omni-breadcrumb__item");
+        var items = cut.FindAll(".lyra-page-header__trail .lyra-breadcrumb__item");
         Assert.Equal(3, items.Count);
         Assert.Contains("Servers", items[0].TextContent, StringComparison.Ordinal);
-        Assert.Contains("omni-page-header__crumb-loading", items[1].ClassList);
-        Assert.NotNull(items[1].QuerySelector(".omni-skeleton"));
+        Assert.Contains("lyra-page-header__crumb-loading", items[1].ClassList);
+        Assert.NotNull(items[1].QuerySelector(".lyra-skeleton"));
         Assert.Contains("ServerApplicationsManagement", items[2].TextContent, StringComparison.Ordinal);
-        Assert.All(items, item => Assert.True(item.TextContent.Trim().Length > 0 || item.QuerySelector(".omni-skeleton") is not null));
+        Assert.All(items, item => Assert.True(item.TextContent.Trim().Length > 0 || item.QuerySelector(".lyra-skeleton") is not null));
     }
 
     [Fact]
@@ -64,15 +64,15 @@ public class ServerDetailLayoutLoadingTests : BunitContext
     {
         var cut = RenderOnServicesPage();
 
-        Assert.Equal(OmniDetailState.Loading, cut.Instance.DetailState);
-        Assert.Equal("true", cut.Find(".omni-detail-shell").GetAttribute("aria-busy"));
-        Assert.NotNull(cut.Find(".omni-detail-shell__loading.omni-skeleton"));
+        Assert.Equal(LyraDetailState.Loading, cut.Instance.DetailState);
+        Assert.Equal("true", cut.Find(".lyra-detail-shell").GetAttribute("aria-busy"));
+        Assert.NotNull(cut.Find(".lyra-detail-shell__loading.lyra-skeleton"));
         Assert.Empty(cut.FindAll(".aetheus-loader"));
-        var content = cut.Find(".omni-detail-shell__content");
+        var content = cut.Find(".lyra-detail-shell__content");
         Assert.True(content.HasAttribute("hidden"));
         Assert.NotNull(content.QuerySelector("#body"));
         // The server's own actions wait for the server.
-        Assert.Empty(cut.FindAll(".omni-page-header__actions"));
+        Assert.Empty(cut.FindAll(".lyra-page-header__actions"));
     }
 
     [Fact]
@@ -80,27 +80,27 @@ public class ServerDetailLayoutLoadingTests : BunitContext
     {
         var cut = RenderOnServicesPage(Server(), loadCompleted: true);
 
-        Assert.Equal(OmniDetailState.Found, cut.Instance.DetailState);
-        var items = cut.FindAll(".omni-page-header__trail .omni-breadcrumb__item");
+        Assert.Equal(LyraDetailState.Found, cut.Instance.DetailState);
+        var items = cut.FindAll(".lyra-page-header__trail .lyra-breadcrumb__item");
         Assert.Contains("mail-srv", items[1].TextContent, StringComparison.Ordinal);
-        Assert.Empty(cut.FindAll(".omni-page-header__crumb-loading"));
-        Assert.Empty(cut.FindAll(".omni-detail-shell__loading"));
-        Assert.False(cut.Find(".omni-detail-shell__content").HasAttribute("hidden"));
+        Assert.Empty(cut.FindAll(".lyra-page-header__crumb-loading"));
+        Assert.Empty(cut.FindAll(".lyra-detail-shell__loading"));
+        Assert.False(cut.Find(".lyra-detail-shell__content").HasAttribute("hidden"));
     }
 
     [Fact]
     public void WhenTheTrailIsResetAfterTheLayoutNamedTheServer_TheServerIsNamedAgain()
     {
         // /servers/{id}/updates redirects from another layout to a server section while the loader holds the server:
-        // this layout mounts and names the server, then OE's trail service resets the trail for the new path.
+        // this layout mounts and names the server, then LE's trail service resets the trail for the new path.
         var cut = RenderOnServicesPage(Server(), loadCompleted: true);
-        Assert.Empty(cut.FindAll(".omni-page-header__crumb-loading"));
+        Assert.Empty(cut.FindAll(".lyra-page-header__crumb-loading"));
 
-        cut.InvokeAsync(() => Services.GetRequiredService<OmniBreadcrumbService>().Reset());
+        cut.InvokeAsync(() => Services.GetRequiredService<LyraBreadcrumbService>().Reset());
 
-        var items = cut.FindAll(".omni-page-header__trail .omni-breadcrumb__item");
+        var items = cut.FindAll(".lyra-page-header__trail .lyra-breadcrumb__item");
         Assert.Contains("mail-srv", items[1].TextContent, StringComparison.Ordinal);
-        Assert.Empty(cut.FindAll(".omni-page-header__crumb-loading"));
+        Assert.Empty(cut.FindAll(".lyra-page-header__crumb-loading"));
     }
 
     [Fact]
@@ -108,10 +108,10 @@ public class ServerDetailLayoutLoadingTests : BunitContext
     {
         var cut = RenderOnServicesPage(loadCompleted: true);
 
-        Assert.Equal(OmniDetailState.NotFound, cut.Instance.DetailState);
-        Assert.Contains("ServerNotFound", cut.Find(".omni-detail-shell__not-found").TextContent, StringComparison.Ordinal);
-        Assert.Contains("BackToServers", cut.Find(".omni-detail-shell__not-found button").TextContent, StringComparison.Ordinal);
-        Assert.Empty(cut.FindAll(".omni-page-header"));
-        Assert.True(cut.Find(".omni-detail-shell__content").HasAttribute("hidden"));
+        Assert.Equal(LyraDetailState.NotFound, cut.Instance.DetailState);
+        Assert.Contains("ServerNotFound", cut.Find(".lyra-detail-shell__not-found").TextContent, StringComparison.Ordinal);
+        Assert.Contains("BackToServers", cut.Find(".lyra-detail-shell__not-found button").TextContent, StringComparison.Ordinal);
+        Assert.Empty(cut.FindAll(".lyra-page-header"));
+        Assert.True(cut.Find(".lyra-detail-shell__content").HasAttribute("hidden"));
     }
 }

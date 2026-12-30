@@ -390,6 +390,109 @@ public class PipelineRepositoryTests : IDisposable
         Assert.Null(skipped.CompletedAt);
     }
 
+    /// <summary>A trigger step skipped for lack of agent starts from nothing at the retry: no reason, no outputs of the skip
+    /// (the cap of the candidate's grade among them), no link to its cancelled child, whose idempotency key is released so
+    /// the retry launches a new child; the run no longer warns about that skip. A step that already succeeded with the
+    /// outputs of the skip (a security run told that the Windows CI did not run) is replayed with it.</summary>
+    [Fact]
+    public async Task ResetFailedStepRunsAsync_AStepSkippedForLackOfAgent_KeepsNothingOfItsSkip_AndWhatUsedItsOutputsIsReplayed()
+    {
+        const string yaml = """
+            name: P
+            stages:
+              - name: Windows CI
+                steps:
+                  - name: Build
+                    type: trigger
+                    pipeline: C
+                    skip_without_agent:
+                      os: windows
+                      outputs:
+                        WIN_SKIPPED: "true"
+              - name: Security
+                steps:
+                  - name: Scan
+                    type: trigger
+                    pipeline: S
+                    variables:
+                      WIN_SKIPPED: "$(WIN_SKIPPED)"
+              - name: Quality
+                steps:
+                  - name: Measure
+                    type: trigger
+                    pipeline: Q
+            """;
+        var ct = TestContext.Current.CancellationToken;
+        var p = new Pipeline { Name = "P", YamlDefinition = yaml };
+        _db.Pipelines.Add(p);
+        await _db.SaveChangesAsync(ct);
+        var warning = StoredProblem.Compose(
+            new ProblemDto("TriggerSkippedChildCancelled", new Dictionary<string, string> { ["step"] = "Build" }), "skipped");
+        var run = new PipelineRun
+        {
+            PipelineId = p.Id,
+            Status = PipelineStatus.Failed,
+            StartedAt = DateTime.UtcNow,
+            CompletedAt = DateTime.UtcNow,
+            YamlSnapshot = yaml,
+            WarningsJson = System.Text.Json.JsonSerializer.Serialize(new[] { warning, "another warning" })
+        };
+        _db.PipelineRuns.Add(run);
+        await _db.SaveChangesAsync(ct);
+        PipelineStepRun Step(string stage, string name, TaskExecutionStatus status, int order) => new()
+        {
+            PipelineRunId = run.Id,
+            StageName = stage,
+            StepName = name,
+            Status = status,
+            Order = order,
+            CompletedAt = DateTime.UtcNow
+        };
+        var skipped = Step("Windows CI", "Build", TaskExecutionStatus.Skipped, 0);
+        skipped.SkippedReason = warning;
+        skipped.OutputVariablesJson = "{\"WIN_SKIPPED\":\"true\"}";
+        var security = Step("Security", "Scan", TaskExecutionStatus.Success, 1);
+        security.OutputVariablesJson = "{\"ANALYSIS_SECURITY_GRADE\":\"B\"}";
+        var quality = Step("Quality", "Measure", TaskExecutionStatus.Success, 2);
+        quality.OutputVariablesJson = "{\"ANALYSIS_QUALITY_GRADE\":\"A\"}";
+        var failed = Step("After", "ko", TaskExecutionStatus.Failed, 3);
+        _db.PipelineStepRuns.AddRange(skipped, security, quality, failed);
+        await _db.SaveChangesAsync(ct);
+        PipelineRun Child(PipelineStepRun step, PipelineStatus status) => new()
+        {
+            PipelineId = p.Id,
+            Status = status,
+            StartedAt = DateTime.UtcNow,
+            IdempotencyKey = $"trigger-step:{run.Id}:{step.Id}"
+        };
+        var (cancelledChild, scannedChild, measuredChild) =
+            (Child(skipped, PipelineStatus.Cancelled), Child(security, PipelineStatus.Success), Child(quality, PipelineStatus.Success));
+        _db.PipelineRuns.AddRange(cancelledChild, scannedChild, measuredChild);
+        await _db.SaveChangesAsync(ct);
+        (skipped.TriggeredRunId, security.TriggeredRunId, quality.TriggeredRunId) = (cancelledChild.Id, scannedChild.Id, measuredChild.Id);
+        await _db.SaveChangesAsync(ct);
+
+        Assert.Equal(3, await _repo.ResetFailedStepRunsAsync(run.Id, ct: ct));
+
+        _db.ChangeTracker.Clear();
+        var steps = await _db.PipelineStepRuns.AsNoTracking().Where(s => s.PipelineRunId == run.Id).ToDictionaryAsync(s => s.StepName, ct);
+        foreach (var name in new[] { "Build", "Scan" })
+        {
+            Assert.Equal(TaskExecutionStatus.Pending, steps[name].Status);
+            Assert.Null(steps[name].SkippedReason);
+            Assert.Null(steps[name].OutputVariablesJson);
+            Assert.Null(steps[name].TriggeredRunId);
+        }
+        Assert.Equal(TaskExecutionStatus.Success, steps["Measure"].Status);
+        Assert.Equal(measuredChild.Id, steps["Measure"].TriggeredRunId);
+        var keys = await _db.PipelineRuns.AsNoTracking().ToDictionaryAsync(r => r.Id, r => r.IdempotencyKey, ct);
+        Assert.Null(keys[cancelledChild.Id]);
+        Assert.Null(keys[scannedChild.Id]);
+        Assert.NotNull(keys[measuredChild.Id]);
+        var warnings = (await _db.PipelineRuns.AsNoTracking().SingleAsync(r => r.Id == run.Id, ct)).WarningsJson;
+        Assert.Equal("[\"another warning\"]", warnings);
+    }
+
     /// <summary>A trigger step its timeout ended goes back to Running when the rest of the timeout failed, so the next
     /// sweep applies it again; a step in any other state, or already reopened, does not move.</summary>
     [Fact]

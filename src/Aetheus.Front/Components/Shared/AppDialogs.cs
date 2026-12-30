@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: EUPL-1.2
-using OmniEurope.Blazor.Components;
+using LyraEuropa.Blazor.Components;
 
 namespace Aetheus.Front.Components.Shared;
 
-/// <summary>Open components through the shared scoped OmniOverlayService and App.razor host so
+/// <summary>Open components through the shared scoped LyraOverlayService and App.razor host so
 /// dialogs use standard widths and report outcomes through Close.</summary>
-public sealed class AppDialogs(OmniOverlayService overlay, IStringLocalizer<AppStrings> localizer)
+public sealed class AppDialogs(LyraOverlayService overlay, IStringLocalizer<AppStrings> localizer)
 {
     /// <summary>
     /// Opens <typeparamref name="TComponent"/> with <paramref name="parameters"/> and waits for the
@@ -20,7 +20,7 @@ public sealed class AppDialogs(OmniOverlayService overlay, IStringLocalizer<AppS
         where TComponent : IComponent
     {
         options ??= new AppDialogOptions();
-        return overlay.OpenDialogAsync(new OmniDialogRequest(title, Content<TComponent>(parameters, options))
+        return overlay.OpenDialogAsync(new LyraDialogRequest(title, Content<TComponent>(parameters, options))
         {
             CloseOnBackdrop = options.CloseOnBackdropClick,
             Dismissible = options.Dismissible,
@@ -30,7 +30,7 @@ public sealed class AppDialogs(OmniOverlayService overlay, IStringLocalizer<AppS
             Resizable = options.Resizable,
             Intent = options.Intent,
             // No field takes the focus when a dialog opens; the first Tab reaches it.
-            InitialFocus = OmniDialogInitialFocus.Panel
+            InitialFocus = LyraDialogInitialFocus.Panel
         });
     }
 
@@ -57,20 +57,20 @@ public sealed class AppDialogs(OmniOverlayService overlay, IStringLocalizer<AppS
         string? confirmText = null,
         string? cancelText = null,
         bool destructive = false,
-        OmniIconName? confirmIcon = null)
+        LyraIconName? confirmIcon = null)
     {
         if (string.IsNullOrWhiteSpace(confirmText))
             throw new ArgumentException(
                 "A confirmation names its verb (recette R-407, STD-BTN), never a generic \"Valider\".",
                 nameof(confirmText));
 
-        return overlay.ConfirmAsync(new OmniConfirmRequest(title, message)
+        return overlay.ConfirmAsync(new LyraConfirmRequest(title, message)
         {
             ConfirmText = confirmText,
             CancelText = string.IsNullOrWhiteSpace(cancelText) ? localizer["GoBack"].Value : cancelText,
-            ConfirmVariant = destructive ? OmniButtonVariant.Danger : OmniButtonVariant.Primary,
-            CancelVariant = OmniButtonVariant.Secondary,
-            ConfirmIcon = confirmIcon ?? (destructive ? OmniIconName.Delete : OmniIconName.Check)
+            ConfirmVariant = destructive ? LyraButtonVariant.Danger : LyraButtonVariant.Primary,
+            CancelVariant = LyraButtonVariant.Secondary,
+            ConfirmIcon = confirmIcon ?? (destructive ? LyraIconName.Delete : LyraIconName.Check)
         });
     }
 

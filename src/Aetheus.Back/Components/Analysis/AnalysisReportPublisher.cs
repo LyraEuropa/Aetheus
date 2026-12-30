@@ -14,6 +14,7 @@ internal sealed class AnalysisReportPublisher(
     IAnalysisRepository repository,
     AnalysisIngestGate ingestGate,
     AnalysisPolicyEngine policyEngine,
+    IRunQualitySettingsReader qualitySettings,
     TimeProvider timeProvider,
     IDbTransactionScope transaction,
     IEntityChangeNotifier notifier,
@@ -136,6 +137,8 @@ internal sealed class AnalysisReportPublisher(
                 request.PipelineArtifactId.Value, runId, ct).ConfigureAwait(false))
             throw new BadRequestException("The report artifact does not belong to this pipeline run.");
 
+        // Read once for the whole analysis: its findings, its gate and its grade share these values.
+        context = context with { Quality = await qualitySettings.ReadAsync(context, ct).ConfigureAwait(false) };
         var now = timeProvider.GetUtcNow().UtcDateTime;
         var report = CreateReport(context, runId, request, payloadHash, bytes.LongLength);
         AnalysisEvaluation? evaluation = null;

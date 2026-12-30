@@ -12,7 +12,6 @@ public class PluginServiceTests
 {
     private readonly IPluginRepository _repoMock = Substitute.For<IPluginRepository>();
     private readonly IAuditService _auditMock = Substitute.For<IAuditService>();
-    private readonly IOrganizationRepository _orgRepoMock = Substitute.For<IOrganizationRepository>();
     private readonly PluginService _sut;
 
     public PluginServiceTests()
@@ -20,9 +19,7 @@ public class PluginServiceTests
         _auditMock.LogAsync(Arg.Any<string>(), Arg.Any<string>(),
             Arg.Any<int?>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
             .Returns(Task.CompletedTask);
-        _orgRepoMock.GetDefaultOrganizationIdAsync(Arg.Any<CancellationToken>())
-            .Returns(1);
-        _sut = new PluginService(_repoMock, _auditMock, _orgRepoMock, TimeProvider.System, Substitute.For<IAdminChangeNotifier>());
+        _sut = new PluginService(_repoMock, _auditMock, TimeProvider.System, Substitute.For<IAdminChangeNotifier>());
     }
 
     [Fact]
@@ -62,7 +59,7 @@ public class PluginServiceTests
     {
         _repoMock.AddAsync(Arg.Any<PluginRegistration>(), TestContext.Current.CancellationToken).Returns(Task.CompletedTask);
 
-        var request = new RegisterPluginRequest { Name = "Monitor", Version = "1.0", Type = PluginType.Notifier };
+        var request = new RegisterPluginRequest { OrganizationId = 1, Name = "Monitor", Version = "1.0", Type = PluginType.Notifier };
         var result = await _sut.RegisterPluginAsync(request, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal("Monitor", result.Name);

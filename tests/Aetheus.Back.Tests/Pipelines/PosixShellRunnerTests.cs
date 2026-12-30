@@ -17,7 +17,7 @@ namespace Aetheus.Back.Tests.Pipelines;
 /// (<see cref="ExecutorType.PosixShell"/>), never a PowerShell rewrite; a Windows agent without that bash never takes it:
 /// the stage goes to a runner that has one, waits for it, or is unmatched when none is configured. Real resolver,
 /// selector and task builder over an in-memory database, with the fleet of the production installation: the Linux VPS
-/// (server 5) and the Windows workstation DESKTOP-G3DN2PK (server 6).
+/// (server 5) and the Windows workstation WORKSTATION-01 (server 6).
 /// </summary>
 public sealed class PosixShellRunnerTests : IDisposable
 {
@@ -45,7 +45,7 @@ public sealed class PosixShellRunnerTests : IDisposable
     private async Task SeedAsync(bool linux, bool linuxOnline, bool windowsOnline, bool windowsGitBash, bool windowsDocker = true)
     {
         if (linux) _db.Servers.Add(Runner(LinuxId, "vps-linux", OsType.Linux, linuxOnline, posixShell: false, docker: true));
-        _db.Servers.Add(Runner(WindowsId, "DESKTOP-G3DN2PK", OsType.Windows, windowsOnline, windowsGitBash, windowsDocker));
+        _db.Servers.Add(Runner(WindowsId, "WORKSTATION-01", OsType.Windows, windowsOnline, windowsGitBash, windowsDocker));
         await _db.SaveChangesAsync(Ct);
     }
 
@@ -140,7 +140,7 @@ public sealed class PosixShellRunnerTests : IDisposable
 
         Assert.NotNull(refusal);
         Assert.Contains("demands 'shell.posix'", refusal, StringComparison.Ordinal);
-        Assert.Contains("DESKTOP-G3DN2PK", refusal, StringComparison.Ordinal);
+        Assert.Contains("WORKSTATION-01", refusal, StringComparison.Ordinal);
         Assert.DoesNotContain("shell.posix", PipelineRunHelpers.CheckIsolationPolicy(container.Name, container, windows) ?? string.Empty, StringComparison.Ordinal);
     }
 
@@ -190,7 +190,7 @@ public sealed class PosixShellRunnerTests : IDisposable
     private Task<Server?> ResolveWorkspaceAsync(string yaml)
     {
         var workspace = PipelineWorkspaceRunnerStage.For(
-            YamlParsingHelper.Deserializer.Deserialize<PipelineYamlDefinition>(yaml))!;
+            YamlParsingHelper.Deserializer.Deserialize<PipelineYamlDefinition>(yaml), new Dictionary<string, string>())!;
         return _resolver.ResolveServerForTargetAsync(
             workspace, new Dictionary<string, string>(), OrganizationId, deploymentStage: false, projectId: null, Ct);
     }

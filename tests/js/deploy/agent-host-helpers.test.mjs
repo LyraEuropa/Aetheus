@@ -45,7 +45,7 @@ function setUp(helper, { stubs = {}, rewrite = text => text } = {}) {
   const source = readFileSync(join(helpersRoot, helper), "utf8")
     .replace(/^#\{include:(.+)\}#$/gm, (_, path) => readFileSync(join(helpersRoot, path), "utf8").replace(/\n$/, ""));
   const text = rewrite(source)
-    .replace(/#\{ACME_WEBROOT\}#/g, `${root}/var/www/acme`)
+    .replace(/#\{ACME_WEBROOT_QUOTED\}#/g, `'${root}/var/www/acme'`)
     .replace(/(?<=^|[\s"'=(])\/usr\/sbin\/(ufw|sshd)\b/gm, `${bin}/$1`)
     .replace(/(?<=^|[\s"'=(])\/(etc|var|opt)\//gm, `${root}/$1/`)
     // A path the helper itself checks character by character is given in the shell's form (no drive colon on Windows).
@@ -469,9 +469,9 @@ test("aetheus-certbot-manage announces its helper version, marker and verb agree
   try {
     const result = env.run(["version"]);
     assert.equal(result.status, 0, result.stderr);
-    assert.equal(result.stdout.trim(), "aetheus-certbot-helper-version: 11");
+    assert.equal(result.stdout.trim(), "aetheus-certbot-helper-version: 12");
     const script = readFileSync(join(helpersRoot, "certbot/aetheus-certbot-manage"), "utf8");
-    assert.match(script, /^# aetheus-certbot-helper-version: 11$/m);
+    assert.match(script, /^# aetheus-certbot-helper-version: 12$/m);
   } finally { env.cleanup(); }
 });
 
@@ -598,6 +598,39 @@ test("normalize rewrites the ACME conf, tests Apache, reloads it, then converts 
       env.index("a2enconf aetheus-acme-webroot"), env.index("apache2ctl configtest"),
       env.index("systemctl reload apache2"), env.index("certbot reconfigure --cert-name shop.example.com")];
     assert.ok(enable >= 0 && check > enable && reload > check && convert > reload, env.calls().join("\n"));
+  } finally { env.cleanup(); }
+});
+
+test("normalize-own converts the certificates of a former Aetheus web root and no other", () => {
+  const env = normalizeSetUp();
+  try {
+    env.write("/etc/letsencrypt/renewal/own.example.com.conf", "[renewalparams]\nauthenticator = webroot\nwebroot_path = /srv/former-acme,\n");
+    env.write("/etc/letsencrypt/renewal/admin.example.com.conf", "[renewalparams]\nauthenticator = webroot\nwebroot_path = /srv/site,\n");
+    env.write("/var/lib/aetheus-certbot/acme-webroot", `${env.root}/var/www/acme\n/srv/former-acme\n`);
+    const result = env.run(["normalize-own"]);
+    assert.equal(result.status, 0, result.stderr);
+    const converted = env.calls().filter(call => call.startsWith("certbot reconfigure --cert-name"));
+    assert.equal(converted.length, 1, converted.join("\n"));
+    assert.match(converted[0], /--cert-name own\.example\.com /);
+    assert.match(result.stdout, /shop\.example\.com: not issued by the agent/);
+    assert.match(result.stdout, /admin\.example\.com: not issued by the agent/);
+  } finally { env.cleanup(); }
+});
+
+test("a certificate that cannot follow to the new web root keeps the former one, and so do those already moved", () => {
+  const renewal = root => `[renewalparams]\nauthenticator = webroot\nwebroot_path = ${root},\n`;
+  const certbot = `case "$*" in *"--cert-name b.example.com"*) exit 1 ;; *"--cert-name a.example.com"*) echo moved > "$(dirname "$0")/../etc/letsencrypt/renewal/a.example.com.conf" ;; esac`;
+  const env = normalizeSetUp({ stubs: { certbot } });
+  try {
+    for (const name of ["a", "b"]) env.write(`/etc/letsencrypt/renewal/${name}.example.com.conf`, renewal("/var/www/aetheus-acme"));
+    env.write("/var/lib/aetheus-certbot/acme-webroot", `${env.root}/var/www/acme\n/var/www/aetheus-acme\n`);
+    const result = env.run(["normalize-own"]);
+    assert.equal(result.status, 1, result.stdout);
+    assert.match(result.stdout, /a\.example\.com: now renews through/, "a had moved before b failed");
+    assert.match(result.stderr, /could not move to .*: b\.example\.com: the web root stays \/var\/www\/aetheus-acme/);
+    assert.equal(readFileSync(env.file(acmeConfPath), "utf8"), staleAcmeConf);
+    for (const name of ["a", "b"]) assert.equal(readFileSync(env.file(`/etc/letsencrypt/renewal/${name}.example.com.conf`), "utf8"), renewal("/var/www/aetheus-acme"));
+    assert.equal(env.calls().filter(call => call === "systemctl reload apache2").length, 2);
   } finally { env.cleanup(); }
 });
 
@@ -1370,16 +1403,18 @@ test("aetheus-agent-read-grant leaves a file alone when its owner is not the exp
     env.write("/home/alice/.ssh/authorized_keys", "x\n");
     chmodSync(env.file("/home/alice/.ssh"), 0o700);
     chmodSync(env.file("/home/alice/.ssh/authorized_keys"), 0o600);
-    // /etc/ssh files must be owned by root: here they belong to the test account.
+    // /etc/ssh files must be owned by the uid the helper expects for root's: they belong to the test account, so the
+    // helper is told another one (0, or a made-up uid when the test account is root itself).
+    const expected = ownUid === 0 ? 4244 : 0;
     env.write("/etc/ssh/sshd_config", "x\n");
     chmodSync(env.file("/etc/ssh/sshd_config"), 0o600);
     const script = `${env.root}/aetheus-agent-read-grant`;
-    writeFileSync(script, readFileSync(script, "utf8").replace(`f ${ownUid} r`, "f 0 r"));
+    writeFileSync(script, readFileSync(script, "utf8").replace(`f ${ownUid} r`, `f ${expected} r`));
     const result = env.run([]);
     assert.equal(result.status, 0, result.stderr);
     assert.equal((result.stderr.match(/is not owned by uid/g) ?? []).length, 3, result.stderr);
     assert.match(result.stderr, new RegExp(`alice/\\.ssh is not owned by uid ${stranger}`));
-    assert.match(result.stderr, /sshd_config is not owned by uid 0/);
+    assert.match(result.stderr, new RegExp(`sshd_config is not owned by uid ${expected}\\b`));
     assert.deepEqual(grantCalls(env), []);
   } finally { env.cleanup(); }
 });
@@ -1445,8 +1480,18 @@ test("aetheus-agent-read-grant --revoke removes the agent entry from the same fi
     assert.equal(result.status, 0, result.stderr);
     const calls = grantCalls(env);
     // sshd_config, the two drop-ins (the world-readable one too: a revoke does not look at the mode), .ssh, authorized_keys.
-    assert.equal(calls.length, 5);
-    for (const call of calls) assert.equal(call, "setfacl -x u:aetheus-agent /proc/self/fd/3");
+    // Each time the agent's entry, then, no other account being named there, the mask setfacl had added with it.
+    assert.equal(calls.length, 10);
+    calls.forEach((call, i) => assert.equal(call, i % 2 ? "setfacl -b /proc/self/fd/3" : "setfacl -x u:aetheus-agent /proc/self/fd/3"));
+  } finally { env.cleanup(); }
+});
+
+test("aetheus-agent-read-grant --revoke keeps the entries another account has on the same files", () => {
+  const env = setUpGrant({ stubs: { getfacl: "printf 'user::rw-\\nuser:backup:r--\\nmask::r--\\n'" } });
+  try {
+    grantTree(env);
+    assert.equal(env.run(["--revoke"]).status, 0);
+    assert.deepEqual([...new Set(grantCalls(env))], ["setfacl -x u:aetheus-agent /proc/self/fd/3"]);
   } finally { env.cleanup(); }
 });
 
@@ -1742,14 +1787,16 @@ posixTest("teamspeak-setup refuses an install path with a symbolic link deeper o
 const updateLog = "/var/lib/aetheus-system-update/last-run.log";
 const installStep = "apt-get -q -y --no-download -o DPkg::Lock::Timeout=600 -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold upgrade --with-new-pkgs";
 
-function systemUpdate({ aptGet = "exit 0", timeout = 'shift 2; exec "$@"', dpkg = "exit 0" } = {}) {
+function systemUpdate({ aptGet = "exit 0", timeout = 'shift 2; exec "$@"', dpkg = "exit 0", check } = {}) {
   return setUp("system-update/aetheus-system-update", {
     stubs: {
+      ...(check ? { "nightly-reboot-check": check } : {}),
       timeout, "apt-get": aptGet, dpkg, sleep: "exit 0",
       date: 'f="$(dirname "$0")/clock"; n=$(cat "$f" 2>/dev/null || echo 1000); echo $((n + 200)) > "$f"; echo "$n"'
     },
     // The stand-ins come first on the helper's own PATH (sleep, date), and in place of its absolute paths.
     rewrite: text => text
+      .replace("NIGHTLY_REBOOT_CHECK=/usr/local/lib/aetheus/", check ? "NIGHTLY_REBOOT_CHECK=@SHROOT@/bin/" : "NIGHTLY_REBOOT_CHECK=@SHROOT@/none/")
       .replace(/^PATH=/m, "PATH=@SHROOT@/bin:")
       .replace(/\/usr\/bin\/(timeout|dpkg|apt-get)\b/g, "@SHROOT@/bin/$1")
   });
@@ -1862,5 +1909,240 @@ test("aetheus-system-update says which bounded step reached its time limit, and 
     const log = readFileSync(env.file(updateLog), "utf8");
     assert.match(log, /apt-get upgrade \(download\) stopped after its limit of 1200 s\naetheus-system-update: exit 124\n$/);
     assert.ok(!env.calls().includes(installStep), "no installation after a cut download");
+  } finally { env.cleanup(); }
+});
+
+// The clock of these runs starts at 1000 and moves on 200 s at each reading: 1000 when the run starts, 1200 before the
+// interrupted dpkg, else before the installation.
+test("aetheus-system-update does not start the installation within 10 minutes of the nightly reboot", () => {
+  const env = systemUpdate({ check: "echo 1800" });
+  try {
+    const result = env.run([]);
+    assert.equal(result.status, 75);
+    const log = readFileSync(env.file(updateLog), "utf8");
+    assert.match(log, /apt-get upgrade \(install\) not started: the nightly reboot of this server comes within 10 minutes\naetheus-system-update: exit 75\n$/);
+    assert.ok(env.calls().some(call => call.includes(" -d ")), "the download went on");
+    assert.ok(!env.calls().includes(installStep));
+  } finally { env.cleanup(); }
+});
+
+test("aetheus-system-update does not start to repair dpkg within 10 minutes of the nightly reboot either", () => {
+  const env = systemUpdate({ check: "echo 1800" });
+  try {
+    env.write("/var/lib/dpkg/updates/0001", "x");
+    const result = env.run([]);
+    assert.equal(result.status, 75);
+    assert.ok(!env.calls().some(call => /^(dpkg|apt-get) /.test(call)));
+    assert.match(readFileSync(env.file(updateLog), "utf8"), /dpkg --configure -a not started: the nightly reboot/);
+  } finally { env.cleanup(); }
+});
+
+for (const [label, check] of [["the nightly reboot is further away", "echo 1801"], ["no nightly reboot is armed", "exit 1"]]) {
+  test(`aetheus-system-update installs when ${label}`, () => {
+    const env = systemUpdate({ check });
+    try {
+      assert.equal(env.run([]).status, 0);
+      assert.ok(env.calls().includes(installStep));
+    } finally { env.cleanup(); }
+  });
+}
+
+// ADR-066: reboot-timer runs as root for the agent, so what it refuses and the two files it writes are the boundary. The
+// real systemd, sudo and sandbox are proved by tests/nightly-reboot/run.sh; here systemctl keeps its state in files.
+const unitDirectory = "/etc/systemd/system";
+const nightly = "aetheus-nightly-reboot";
+
+function rebootTimer({ systemd = 255 } = {}) {
+  const env = setUp("reboot/reboot-timer", {
+    stubs: {
+      flock: "exit 0",
+      sync: "exit 0",
+      "systemd-analyze": "exit 0",
+      "nightly-reboot-check": "echo 4242",
+      systemctl: `d="$(dirname "$0")"
+case "$*" in
+  --version) echo "systemd ${systemd} (test)" ;;
+  "show --property=NeedDaemonReload"*) echo NeedDaemonReload=no ;;
+  "enable --quiet "*) : > "$d/armed" ;;
+  "disable --quiet --now "*) rm -f "$d/armed" ;;
+  is-enabled*|is-active*) [ -f "$d/armed" ] ;;
+esac`
+    },
+    rewrite: text => text
+      .replace(/^PATH=/m, "PATH=@SHROOT@/bin:")
+      .replace("CHECK=/usr/local/lib/aetheus/", "CHECK=@SHROOT@/bin/")
+      .replace("ZONEINFO=/usr/share/zoneinfo", "ZONEINFO=@SHROOT@/zoneinfo")
+      .replace("! -user 0 ", '! -user "$(id -u)" ')
+  });
+  // The names of the last two, and "Etc/../UTC", reach a real zone: only the name can refuse them.
+  for (const zone of ["Europe/Paris", "America/Argentina/Ushuaia", "UTC", "right/Europe/Paris", "Etc/Zz x"]) env.write(`/zoneinfo/${zone}`, "TZif2");
+  env.write("/zoneinfo/Etc/zz_note", "not a zone");
+  env.directory(unitDirectory);
+  env.write("/var/lib/aetheus-nightly-reboot/lock", "");
+  return { ...env, units: () => readdirSync(env.file(unitDirectory)).sort(), unit: name => readFileSync(env.file(`${unitDirectory}/${nightly}.${name}`), "utf8") };
+}
+
+for (const [label, status, args] of [
+  ["no argument", 64, []],
+  ["an unknown verb", 64, ["write", "02:00", "Europe/Paris"]],
+  ["a missing zone", 64, ["apply", "02:00"]],
+  ["one value too many", 64, ["apply", "02:00", "Europe/Paris", "x"]],
+  ["remove with a value", 64, ["remove", "cron.service"]],
+  ["24:00", 65, ["apply", "24:00", "Europe/Paris"]],
+  ["2:00", 65, ["apply", "2:00", "Europe/Paris"]],
+  ["an hour with a pattern", 65, ["apply", "*:00", "Europe/Paris"]],
+  ["an hour followed by a line break", 65, ["apply", "02:00\nOnBootSec=1", "Europe/Paris"]],
+  ["an hour after a line break", 65, ["apply", "x\n02:00", "Europe/Paris"]],
+  ["a zone followed by a line break", 65, ["apply", "02:00", "Europe/Paris\nUnit=x.service"]],
+  ["a zone followed by a carriage return", 65, ["apply", "02:00", "Europe/Paris\r"]],
+  ["a zone with a space", 65, ["apply", "02:00", "Etc/Zz x"]],
+  ["a zone that climbs", 65, ["apply", "02:00", "Etc/../UTC"]],
+  ["an absolute zone", 65, ["apply", "02:00", "/etc/passwd"]],
+  ["a command as zone", 65, ["apply", "02:00", "$(id)"]],
+  ["an option as zone", 65, ["apply", "02:00", "--version"]],
+  ["an unknown zone", 65, ["apply", "02:00", "Europe/Atlantis"]],
+  ["a file that is not a zone", 65, ["apply", "02:00", "Etc/zz_note"]],
+  ["a leap second zone", 65, ["apply", "02:00", "right/Europe/Paris"]]
+]) {
+  test(`reboot-timer refuses ${label}`, () => {
+    const env = rebootTimer();
+    try {
+      const result = env.run(args);
+      assert.equal(result.status, status, result.stdout + result.stderr);
+      assert.match(result.stderr, /^reboot-timer: [^\n]+\n$/, "one line, without the refused value");
+      assert.deepEqual(env.units(), []);
+      assert.ok(!env.calls().some(call => /enable|reload|start/.test(call)), env.calls().join(" | "));
+    } finally { env.cleanup(); }
+  });
+}
+
+test("reboot-timer writes the hour and its zone, a direct reboot, and arms the timer", () => {
+  const env = rebootTimer();
+  try {
+    const result = env.run(["apply", "08:30", "America/Argentina/Ushuaia"]);
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.stdout, "reboot-timer: applied 08:30 America/Argentina/Ushuaia next=4242\n");
+    assert.deepEqual(env.units(), [`${nightly}.service`, `${nightly}.timer`], "no copy left behind");
+    const settings = text => text.split("\n").filter(line => line && !line.startsWith("#"));
+    assert.deepEqual(settings(env.unit("timer")), [
+      "[Unit]", "Description=Aetheus nightly reboot at 08:30 (America/Argentina/Ushuaia)",
+      "[Timer]", "OnCalendar=*-*-* 08:30:00 America/Argentina/Ushuaia", "OnCalendar=*-*-* 09:00:01 America/Argentina/Ushuaia",
+      "AccuracySec=1s", "Persistent=false", "[Install]", "WantedBy=timers.target"
+    ]);
+    assert.deepEqual(settings(env.unit("service")).filter(line => line.startsWith("Exec")), [
+      "ExecCondition=/usr/local/lib/aetheus/nightly-reboot-check due",
+      "ExecStartPre=-/usr/bin/timeout --kill-after=10 930 /usr/local/lib/aetheus/nightly-reboot-check wait-packages",
+      "ExecStart=/bin/systemctl reboot"
+    ]);
+    assert.ok(env.calls().includes(`systemctl restart ${nightly}.timer`));
+  } finally { env.cleanup(); }
+});
+
+test("reboot-timer applied twice changes nothing the second time, and the last hour of the day wraps", () => {
+  const env = rebootTimer();
+  try {
+    assert.equal(env.run(["apply", "23:45", "Europe/Paris"]).status, 0);
+    assert.match(env.unit("timer"), /^OnCalendar=\*-\*-\* 00:00:01 Europe\/Paris$/m);
+    const before = env.calls().length;
+    const again = env.run(["apply", "23:45", "Europe/Paris"]);
+    assert.equal(again.stdout, "reboot-timer: unchanged 23:45 Europe/Paris next=4242\n");
+    assert.ok(!env.calls().slice(before).some(call => /restart|reload|enable --quiet/.test(call.replace("is-enabled", ""))));
+    assert.deepEqual(env.units(), [`${nightly}.service`, `${nightly}.timer`]);
+  } finally { env.cleanup(); }
+});
+
+test("reboot-timer removes both units, then says there is none", () => {
+  const env = rebootTimer();
+  try {
+    assert.equal(env.run(["apply", "02:00", "Europe/Paris"]).status, 0);
+    assert.equal(env.run(["remove"]).stdout, "reboot-timer: removed\n");
+    assert.deepEqual(env.units(), []);
+    assert.ok(env.calls().includes(`systemctl stop ${nightly}.service`), "a reboot that waits for packages is called off");
+    assert.equal(env.run(["remove"]).stdout, "reboot-timer: absent\n");
+  } finally { env.cleanup(); }
+});
+
+test("reboot-timer refuses a systemd without ExecCondition=, which would reboot twice", () => {
+  const env = rebootTimer({ systemd: 242 });
+  try {
+    assert.equal(env.run(["apply", "02:00", "Europe/Paris"]).status, 69);
+    assert.deepEqual(env.units(), []);
+  } finally { env.cleanup(); }
+});
+
+posixTest("reboot-timer refuses a link in place of its unit and leaves the target alone", () => {
+  const env = rebootTimer();
+  try {
+    env.write("/etc/target", "kept");
+    shell(`ln -s "${env.shRoot}/etc/target" "${env.shRoot}${unitDirectory}/${nightly}.timer"`);
+    for (const args of [["apply", "02:00", "Europe/Paris"], ["remove"]]) assert.equal(env.run(args).status, 73);
+    assert.equal(readFileSync(env.file("/etc/target"), "utf8"), "kept");
+  } finally { env.cleanup(); }
+});
+
+posixTest("reboot-timer refuses a unit directory that others can change", () => {
+  const env = rebootTimer();
+  try {
+    chmodSync(env.file(unitDirectory), 0o777);
+    assert.equal(env.run(["apply", "02:00", "Europe/Paris"]).status, 73);
+    assert.deepEqual(env.units(), []);
+  } finally { env.cleanup(); }
+});
+
+// The decisions of the night, on the system's own time zones: only the present instant is a stand-in.
+const needsZones = posixFiles ? false : "needs POSIX file modes and a time zone database (Git for Windows has none; ylaunch runs it in a Linux container)";
+
+function nightlyCheck(time) {
+  const env = setUp("reboot/nightly-reboot-check", {
+    stubs: { systemctl: "case \"$1\" in show) echo ActiveState=inactive ;; esac", date: 'if [ "$*" = +%s ]; then echo "$NOW"; else exec /usr/bin/date "$@"; fi' },
+    rewrite: text => text.replace(/^PATH=/m, "PATH=@SHROOT@/bin:")
+  });
+  env.write(`${unitDirectory}/${nightly}.timer`, `[Timer]\nOnCalendar=*-*-* ${time}:00 Europe/Paris\nOnCalendar=*-*-* 03:00:01 Europe/Paris\n`);
+  shell(`touch -d 2026-01-01 "${env.shRoot}${unitDirectory}/${nightly}.timer"`);
+  env.directory("/var/lib/aetheus-nightly-reboot");
+  const ask = (verb, instant) => env.run([verb], { env: { NOW: String(Date.parse(instant) / 1000) } });
+  return { ...env, ask, due: instant => ask("due", instant).status };
+}
+
+test("the night is due once per local day, both clock changes included", { skip: needsZones }, () => {
+  const env = nightlyCheck("02:00");
+  try {
+    assert.equal(env.due("2027-02-10T00:59:00Z"), 1, "one minute early");
+    assert.equal(env.due("2027-02-10T01:00:00Z"), 0, "02:00 in winter");
+    assert.equal(env.due("2027-02-10T01:00:30Z"), 1, "twice");
+    assert.equal(env.due("2027-02-10T02:00:01Z"), 1, "the second line of the timer, an ordinary night");
+    assert.equal(env.due("2027-02-11T13:00:00Z"), 1, "a machine that wakes up in the day");
+    assert.equal(env.due("2027-03-28T01:00:01Z"), 0, "spring: 02:00 does not exist, 03:00 stands in");
+    assert.equal(env.due("2027-03-29T00:00:00Z"), 0, "02:00 in summer");
+    assert.equal(env.due("2027-10-31T00:00:00Z"), 0, "autumn: the first 02:00");
+    assert.equal(env.due("2027-10-31T01:00:00Z"), 1, "autumn: the second 02:00");
+    assert.equal(env.due("2027-11-01T01:00:00Z"), 0, "the day after");
+  } finally { env.cleanup(); }
+});
+
+test("an hour in the middle of the missing one is due when the clocks have jumped", { skip: needsZones }, () => {
+  const env = nightlyCheck("02:30");
+  try {
+    assert.equal(env.ask("next", "2027-03-27T20:00:00Z").stdout.trim(), String(Date.parse("2027-03-28T01:00:00Z") / 1000));
+    assert.equal(env.due("2027-03-28T01:00:01Z"), 0);
+    assert.equal(env.due("2027-03-28T01:30:00Z"), 1, "03:30 the same day");
+  } finally { env.cleanup(); }
+});
+
+test("an hour set after it had passed waits for the next day", { skip: needsZones }, () => {
+  const env = nightlyCheck("02:00");
+  try {
+    shell(`touch -d 2027-02-10T01:05:00Z "${env.shRoot}${unitDirectory}/${nightly}.timer"`);
+    assert.equal(env.due("2027-02-10T01:06:00Z"), 1);
+    assert.equal(env.due("2027-02-11T01:00:00Z"), 0);
+  } finally { env.cleanup(); }
+});
+
+test("next passes over a day already done", { skip: needsZones }, () => {
+  const env = nightlyCheck("02:00");
+  try {
+    assert.equal(env.ask("next", "2027-02-09T20:00:00Z").stdout.trim(), String(Date.parse("2027-02-10T01:00:00Z") / 1000));
+    env.write("/var/lib/aetheus-nightly-reboot/last", "2027-02-10 1\n");
+    assert.equal(env.ask("next", "2027-02-09T20:00:00Z").stdout.trim(), String(Date.parse("2027-02-11T01:00:00Z") / 1000));
   } finally { env.cleanup(); }
 });

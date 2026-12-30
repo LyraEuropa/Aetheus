@@ -6,19 +6,30 @@ namespace Aetheus.Back.Components.Git;
 
 internal static class GitSmartHttpRequestBody
 {
+    /// <summary>Bound of the decompressed negotiation of a clone or fetch.</summary>
     internal const long MaximumDecompressedBytes = 512L * 1024 * 1024;
 
-    public static Stream Open(HttpRequest request) =>
-        Open(request.Body, request.Headers.ContentEncoding.ToString(), MaximumDecompressedBytes);
+    /// <summary>The most one push may hold (decompressed bytes). The Apache in front of the API refuses a request
+    /// body over its default <c>LimitRequestBody</c>, 1 GiB, which no virtual host of Aetheus changes, and git then
+    /// shows only an HTTP status. Staying 24 MiB under it lets Aetheus refuse first, with its own sentence.</summary>
+    internal const long MaximumPushBytes = 1000L * 1024 * 1024;
 
-    internal static Stream Open(Stream body, string? contentEncoding, long maximumDecompressedBytes)
+    /// <summary>How much of a refused push is still received and thrown away: git reads the answer only once it has
+    /// sent everything, so closing earlier would show it a broken connection instead of the reason.</summary>
+    internal const long MaximumRefusedPushBytes = 8L * 1024 * 1024 * 1024;
+
+    public static Stream Open(HttpRequest request, long maximumDecompressedBytes) =>
+        Open(request.Body, request.Headers.ContentEncoding.ToString(), maximumDecompressedBytes, request.ContentLength);
+
+    internal static Stream Open(
+        Stream body, string? contentEncoding, long maximumDecompressedBytes, long? declaredBytes = null)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(maximumDecompressedBytes, 1);
 
         if (string.IsNullOrWhiteSpace(contentEncoding)
             || string.Equals(contentEncoding.Trim(), "identity", StringComparison.OrdinalIgnoreCase))
         {
-            return new BoundedReadStream(body, maximumDecompressedBytes, disposeInner: false);
+            return new BoundedReadStream(body, maximumDecompressedBytes, declaredBytes, disposeInner: false);
         }
 
         if (!string.Equals(contentEncoding.Trim(), "gzip", StringComparison.OrdinalIgnoreCase))
@@ -29,12 +40,17 @@ internal static class GitSmartHttpRequestBody
         }
 
         var gzip = new GZipStream(body, CompressionMode.Decompress, leaveOpen: true);
-        return new BoundedReadStream(gzip, maximumDecompressedBytes, disposeInner: true);
+        return new BoundedReadStream(gzip, maximumDecompressedBytes, declaredBytes, disposeInner: true);
     }
 
-    private sealed class BoundedReadStream(Stream inner, long maximumBytes, bool disposeInner) : Stream
+    internal sealed class BoundedReadStream(Stream inner, long maximumBytes, long? declaredBytes, bool disposeInner) : Stream
     {
         private long _bytesRead;
+
+        public long MaximumBytes => maximumBytes;
+
+        /// <summary>The request announced (<c>Content-Length</c>) more than the limit: no need to read it to know.</summary>
+        public bool DeclaresTooMuch => declaredBytes > maximumBytes;
 
         public override bool CanRead => inner.CanRead;
         public override bool CanSeek => false;
@@ -147,10 +163,7 @@ internal static class GitSmartHttpRequestBody
                 ThrowTooLarge();
         }
 
-        private static void ThrowTooLarge() =>
-            throw new BadHttpRequestException(
-                "The decompressed Git request body exceeds the permitted size.",
-                StatusCodes.Status413PayloadTooLarge);
+        private static void ThrowTooLarge() => throw new GitRequestTooLargeException();
 
         private static BadHttpRequestException InvalidCompressedBody(InvalidDataException inner) =>
             new(

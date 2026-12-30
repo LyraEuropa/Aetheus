@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: EUPL-1.2
 using System.Collections.Concurrent;
+using Aetheus.Back.Components.Servers;
 using Aetheus.Back.Data.Entities;
 using Aetheus.Back.Services;
 using Microsoft.Extensions.Options;
@@ -32,6 +33,9 @@ public sealed class PipelineTriggerReconcileService(
     /// <summary>Attempts spent per stranded run. The service is a singleton, so this survives sweeps.</summary>
     private readonly ConcurrentDictionary<int, int> _strandedAttempts = new();
 
+    /// <summary>skip_without_agent: the absences of agents the sweeps watch, kept from one sweep to the next.</summary>
+    private readonly PipelineTriggerAgentAbsence _agentAbsences = new();
+
     private readonly TimeSpan _interval = options.Value.TriggerReconcileInterval;
     private readonly TimeSpan _grace = options.Value.TriggerStepGrace;
     private readonly TimeSpan _schedulerGrace = options.Value.SchedulerRecoveryGrace;
@@ -40,6 +44,8 @@ public sealed class PipelineTriggerReconcileService(
 
     protected override async Task RunLeaderLoopAsync(CancellationToken stoppingToken)
     {
+        // Leadership may come back after a time during which this instance watched nothing.
+        _agentAbsences.Forget();
         using var timer = new PeriodicTimer(_interval);
         // do..while: sweep immediately on startup (recovers events lost across the restart), then per interval.
         do
@@ -67,8 +73,13 @@ public sealed class PipelineTriggerReconcileService(
         var repo = scope.ServiceProvider.GetRequiredService<IPipelineRepository>();
 
         var now = timeProvider.GetUtcNow().UtcDateTime;
-        await ReconcileTriggerStepsAsync(scope, repo, now, ct).ConfigureAwait(false);
-        await ReleaseUnstartedTriggerStepsAsync(scope, repo, now, ct).ConfigureAwait(false);
+        var agentWaits = new PipelineTriggerAgentWait(
+            repo, scope.ServiceProvider.GetRequiredService<IPipelineRunDefinitionParser>(),
+            scope.ServiceProvider.GetRequiredService<IPipelineRunService>(), _agentAbsences, logger,
+            scope.ServiceProvider.GetService<IServerRebootProgressReader>());
+        await WatchTriggerStepsAsync(scope, repo, agentWaits, now, ct).ConfigureAwait(false);
+        await agentWaits.CancelAbandonedChildrenAsync(ct).ConfigureAwait(false);
+        await agentWaits.TakeOnSkippedRunsAsync(ct).ConfigureAwait(false);
         await ReconcileStalledCancellationsAsync(scope, repo, now, ct).ConfigureAwait(false);
         await ReconcileStalledSchedulingAsync(scope, repo, now, ct).ConfigureAwait(false);
         await FailStuckRunsAsync(scope, repo, now, ct).ConfigureAwait(false);
@@ -78,6 +89,25 @@ public sealed class PipelineTriggerReconcileService(
         await ExpireStaleApprovalsAsync(scope, repo, now, ct).ConfigureAwait(false);
         await ResolveStrandedApprovalsAsync(scope, repo, ct).ConfigureAwait(false);
         await CloseExpiredResumeWaitsAsync(scope, repo, now, ct).ConfigureAwait(false);
+    }
+
+    // The two passes that read the agents. When one fails (the database is gone), the steps it did not read were not watched:
+    // the absences are forgotten, so the time of the failure is never counted as one without an agent.
+    private async Task WatchTriggerStepsAsync(
+        AsyncServiceScope scope, IPipelineRepository repo, PipelineTriggerAgentWait agentWaits, DateTime now, CancellationToken ct)
+    {
+        var watched = false;
+        try
+        {
+            await ReconcileTriggerStepsAsync(scope, repo, agentWaits, now, ct).ConfigureAwait(false);
+            await ReleaseUnstartedTriggerStepsAsync(scope, repo, agentWaits, now, ct).ConfigureAwait(false);
+            watched = true;
+        }
+        finally
+        {
+            if (watched) _agentAbsences.EndSweep();
+            else _agentAbsences.Forget();
+        }
     }
 
     /// <summary>R-39: a run waiting for a resume past its window ends. The previous version kept serving
@@ -265,7 +295,8 @@ public sealed class PipelineTriggerReconcileService(
 
     // Pass 1: self-heal trigger steps whose child run already reached a terminal state (lost completion
     // event), and backstop-fail those whose child chain is itself wedged past the hard ceiling.
-    private async Task ReconcileTriggerStepsAsync(AsyncServiceScope scope, IPipelineRepository repo, DateTime now, CancellationToken ct)
+    private async Task ReconcileTriggerStepsAsync(
+        AsyncServiceScope scope, IPipelineRepository repo, PipelineTriggerAgentWait agentWaits, DateTime now, CancellationToken ct)
     {
         var steps = await repo.GetStuckRunningTriggerStepsAsync(now - _grace, ct).ConfigureAwait(false);
         if (steps.Count == 0) return;
@@ -275,7 +306,7 @@ public sealed class PipelineTriggerReconcileService(
 
         var runService = scope.ServiceProvider.GetRequiredService<IPipelineRunService>();
         var timeouts = new PipelineTriggerStepTimeout(
-            repo, scope.ServiceProvider.GetRequiredService<IPipelineRunDefinitionParser>(), runService, logger);
+            repo, scope.ServiceProvider.GetRequiredService<IPipelineRunDefinitionParser>(), runService, logger, _stuckTimeout);
         var childOutputs = new Dictionary<int, IReadOnlyDictionary<string, string>>();
         foreach (var step in steps)
         {
@@ -283,16 +314,15 @@ public sealed class PipelineTriggerReconcileService(
             try
             {
                 var childExists = childStatuses.TryGetValue(childId, out var childStatus);
-                // A child still in flight past the step's own timeout_seconds: the step times out and the child is
-                // cancelled. A child that ended is mirrored below as before, whatever its duration.
-                if (childExists && !childStatus.IsTerminal()
-                    && await timeouts.ExceededTimeoutSecondsAsync(step, now, ct).ConfigureAwait(false) is { } timeoutSeconds)
+                var countedFrom = step.StartedAt;
+                if (childExists && !childStatus.IsTerminal())
                 {
-                    await timeouts.TimeOutAsync(step, timeoutSeconds, childId, now, ct).ConfigureAwait(false);
-                    continue;
+                    (var settled, countedFrom) = await ReadChildInFlightAsync(step, childId, agentWaits, timeouts, now, ct)
+                        .ConfigureAwait(false);
+                    if (settled) continue;
                 }
 
-                var resolved = ResolveTriggerStatus(step, childId, childExists, childStatus, now);
+                var resolved = ResolveTriggerStatus(step, childId, childExists, childStatus, countedFrom, now);
 
                 if (resolved is null) continue;
                 var outputs = await ReadChildOutputsAsync(
@@ -326,12 +356,14 @@ public sealed class PipelineTriggerReconcileService(
     // (the completion of the agent task no longer does). Past the grace, such a step in a run still Running lost its
     // worker (a restart in between): it goes back to Pending and the run is re-driven, which dispatches the step again.
     // The child keeps the idempotency key of the step, so a start that did happen is found, never started twice.
+    // A step that declares skip_without_agent is read at every sweep, before the grace too: it has no child because no agent
+    // of its system is online. It is kept while that lasts, skipped once it has lasted, and released when an agent is back.
     private async Task ReleaseUnstartedTriggerStepsAsync(
-        AsyncServiceScope scope, IPipelineRepository repo, DateTime now, CancellationToken ct)
+        AsyncServiceScope scope, IPipelineRepository repo, PipelineTriggerAgentWait agentWaits, DateTime now, CancellationToken ct)
     {
         var cutoff = now - _grace;
         await CancelUnstartedTriggerStepsOfEndedRunsAsync(repo, now, cutoff, ct).ConfigureAwait(false);
-        var steps = await repo.GetUnstartedTriggerStepsAsync(cutoff, ct).ConfigureAwait(false);
+        var steps = await repo.GetUnstartedTriggerStepsAsync(now, ct).ConfigureAwait(false);
         if (steps.Count == 0) return;
 
         var runService = scope.ServiceProvider.GetRequiredService<IPipelineRunService>();
@@ -339,6 +371,7 @@ public sealed class PipelineTriggerReconcileService(
         {
             try
             {
+                if (await agentWaits.DecideAsync(step, now, ct).ConfigureAwait(false) != AgentWaitDecision.Proceed) continue;
                 if (!await repo.TryReleaseUnstartedTriggerStepAsync(step.Id, cutoff, ct).ConfigureAwait(false)) continue;
                 logger.LogWarning(
                     "Trigger step {StepId} (run {RunId}) was recorded as starting a child run and no worker started it; released it and re-driving the run",
@@ -385,10 +418,33 @@ public sealed class PipelineTriggerReconcileService(
         }
     }
 
-    private TaskExecutionStatus? ResolveTriggerStatus(
-        PipelineStepRun step, int childId, bool childExists, PipelineStatus childStatus, DateTime now)
+    /// <summary>One reading of a step whose child is still in flight: settled when the step was skipped or timed out here,
+    /// otherwise the instant its hard backstop counts from. A child that ended is mirrored by the sweep, whatever its
+    /// duration.</summary>
+    private async Task<(bool Settled, DateTime? CountedFrom)> ReadChildInFlightAsync(
+        PipelineStepRun step, int childId, PipelineTriggerAgentWait agentWaits, PipelineTriggerStepTimeout timeouts,
+        DateTime now, CancellationToken ct)
     {
-        // A Rejected child ran to the end (recette R1-80): its trigger step completes, as on the live path.
+        // skip_without_agent: a child no agent picked, with no agent of its system online for the wait, is cancelled and the
+        // step skipped, before any timeout of the step applies.
+        if (await agentWaits.DecideAsync(step, now, ct).ConfigureAwait(false) == AgentWaitDecision.Settled)
+            return (true, null);
+        // Past the step's own timeout_seconds: the step times out and the child is cancelled.
+        if (await timeouts.ExceededTimeoutSecondsAsync(step, childId, now, ct).ConfigureAwait(false) is { } timeoutSeconds)
+        {
+            await timeouts.TimeOutAsync(step, timeoutSeconds, childId, now, ct).ConfigureAwait(false);
+            return (true, null);
+        }
+        // The backstop too leaves out the wait of the child for a place on a server (D21-27).
+        return step.StartedAt is { } startedAt && now - startedAt > _stuckTimeout
+            ? (false, await timeouts.CountFromAsync(startedAt, childId, now, ct).ConfigureAwait(false))
+            : (false, step.StartedAt);
+    }
+
+    private TaskExecutionStatus? ResolveTriggerStatus(
+        PipelineStepRun step, int childId, bool childExists, PipelineStatus childStatus, DateTime? countedFrom, DateTime now)
+    {
+        // A Rejected child (a run ended before PIPE-28) ran to the end: its trigger step completes, as on the live path.
         if (childExists && childStatus is PipelineStatus.Success or PipelineStatus.Rejected) return TaskExecutionStatus.Success;
         // A Partial child finished with a failure inside it, so the waiting trigger step fails too:
         // the same rule ResolveCompletedTriggerStepAsync applies on the live path.
@@ -399,7 +455,7 @@ public sealed class PipelineTriggerReconcileService(
                 step.Id, step.PipelineRunId, childId);
             return TaskExecutionStatus.Failed;
         }
-        if (step.StartedAt is not { } startedAt || (now - startedAt) <= _stuckTimeout) return null;
+        if (countedFrom is not { } from || now - from <= _stuckTimeout) return null;
         logger.LogWarning("Trigger step {StepId} (run {ParentRun}) exceeded {Hours}h waiting on child run {ChildRun} ({ChildStatus}); failing it",
             step.Id, step.PipelineRunId, _stuckTimeout.TotalHours, childId, childStatus);
         return TaskExecutionStatus.Failed;

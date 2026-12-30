@@ -40,9 +40,9 @@ public class SystemLogsExclusionTests : BunitContext
 
         foreach (var button in cut.FindAll("button[title='ViewMessage']"))
         {
-            Assert.Contains("omni-button--primary", button.ClassName, StringComparison.Ordinal);
-            Assert.DoesNotContain("omni-button--danger", button.ClassName, StringComparison.Ordinal);
-            Assert.DoesNotContain("omni-button--ghost", button.ClassName, StringComparison.Ordinal);
+            Assert.Contains("lyra-button--primary", button.ClassName, StringComparison.Ordinal);
+            Assert.DoesNotContain("lyra-button--danger", button.ClassName, StringComparison.Ordinal);
+            Assert.DoesNotContain("lyra-button--ghost", button.ClassName, StringComparison.Ordinal);
         }
     }
 

@@ -23,15 +23,15 @@ public sealed class PipelineSetupCapabilityTilesTests : BunitContext
     public PipelineSetupCapabilityTilesTests()
     {
         _handler = BunitTestHelper.RegisterServices(this);
-        Services.AddScoped<OmniDialogService>(services => new RecordingDialogService(
-            services.GetRequiredService<AppDialogs>(), services.GetRequiredService<OmniOverlayService>()));
+        Services.AddScoped<LyraDialogService>(services => new RecordingDialogService(
+            services.GetRequiredService<AppDialogs>(), services.GetRequiredService<LyraOverlayService>()));
     }
 
-    private sealed class RecordingDialogService(AppDialogs dialogs, OmniOverlayService overlay) : OmniDialogService(dialogs, overlay)
+    private sealed class RecordingDialogService(AppDialogs dialogs, LyraOverlayService overlay) : LyraDialogService(dialogs, overlay)
     {
         public List<(string Title, string Message, string? OkText)> Alerts { get; } = [];
 
-        public override Task Alert(string message, string title, OmniAlertOptions? options = null)
+        public override Task Alert(string message, string title, LyraAlertOptions? options = null)
         {
             Alerts.Add((title, message, options?.OkButtonText));
             return Task.CompletedTask;
@@ -195,13 +195,13 @@ public sealed class PipelineSetupCapabilityTilesTests : BunitContext
     public async Task EveryTile_HasAQuestionMark_ThatOpensItsExplanationInADialog_WithoutTogglingTheTile()
     {
         var cut = await OpenCapabilitiesAsync();
-        var dialogs = (RecordingDialogService)Services.GetRequiredService<OmniDialogService>();
+        var dialogs = (RecordingDialogService)Services.GetRequiredService<LyraDialogService>();
 
-        var cards = cut.FindAll(".pipeline-setup-tile > .omni-selectable-card");
+        var cards = cut.FindAll(".pipeline-setup-tile > .lyra-selectable-card");
         Assert.NotEmpty(cards);
         Assert.Equal(cards.Count, cut.FindAll(".pipeline-setup-tile > .pipeline-setup-tile__help").Count);
         // The "?" is the card's sibling, never inside the card (a card is one button and holds nothing interactive).
-        Assert.Empty(cut.FindAll(".omni-selectable-card .pipeline-setup-tile__help, .omni-selectable-card button"));
+        Assert.Empty(cut.FindAll(".lyra-selectable-card .pipeline-setup-tile__help, .lyra-selectable-card button"));
 
         var before = IsChecked(cut, "ci");
         await cut.Find("[data-testid='setup-help-ci']").ClickAsync(new MouseEventArgs());
@@ -217,7 +217,7 @@ public sealed class PipelineSetupCapabilityTilesTests : BunitContext
     public async Task TheStrategyTiles_AndTheLanguageTiles_HaveTheirOwnQuestionMark()
     {
         var cut = await OpenCapabilitiesAsync();
-        var dialogs = (RecordingDialogService)Services.GetRequiredService<OmniDialogService>();
+        var dialogs = (RecordingDialogService)Services.GetRequiredService<LyraDialogService>();
 
         await cut.Find("[data-testid='setup-help-strategy-bluegreen']").ClickAsync(new MouseEventArgs());
         await cut.Find("[data-testid='setup-help-deploy-approval']").ClickAsync(new MouseEventArgs());

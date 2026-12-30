@@ -8,7 +8,7 @@ namespace Aetheus.Front.Components.Shared;
 public static class AppTelemetryMarkdownExport
 {
     /// <summary>The header lines of a Logs export: the application and the period the grid reads.</summary>
-    public static IReadOnlyList<OmniTableExportField> LogsFields(int appId, string? appName, int hours, Func<string, string> text)
+    public static IReadOnlyList<LyraTableExportField> LogsFields(int appId, string? appName, int hours, Func<string, string> text)
     {
         ArgumentNullException.ThrowIfNull(text);
         return
@@ -19,7 +19,7 @@ public static class AppTelemetryMarkdownExport
     }
 
     /// <summary>The header lines of an Errors export: the application and the groups it holds.</summary>
-    public static IReadOnlyList<OmniTableExportField> ErrorsFields(int appId, string? appName, Func<string, string> text)
+    public static IReadOnlyList<LyraTableExportField> ErrorsFields(int appId, string? appName, Func<string, string> text)
     {
         ArgumentNullException.ThrowIfNull(text);
         return
@@ -32,7 +32,7 @@ public static class AppTelemetryMarkdownExport
     /// <summary>The header lines of a Performance export, everything the tab shows above the table
     /// (when the figures were sent and since when they count, the three figures, how the
     /// percentiles are taken), timestamps in UTC ISO 8601.</summary>
-    public static IReadOnlyList<OmniTableExportField> PerformanceFields(
+    public static IReadOnlyList<LyraTableExportField> PerformanceFields(
         int appId, string? appName, AppPerformanceReportDto report, Func<string, string> text)
     {
         ArgumentNullException.ThrowIfNull(report);

@@ -8,6 +8,7 @@ namespace Aetheus.Back.Components.Pipelines;
 [ApiController]
 [Route("api/admin/pipeline-run-identity-backfill")]
 [Authorize(Roles = "Admin")]
+[NotOrganizationScoped("A one-time repair of the platform data.")]
 public class PipelineRunIdentityBackfillController(IPipelineRunIdentityProgressService progress) : ControllerBase
 {
     [HttpGet]

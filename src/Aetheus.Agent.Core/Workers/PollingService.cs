@@ -33,6 +33,7 @@ public sealed class PollingService(
 
     private readonly SemaphoreSlim _concurrencyGate = new(options.Value.MaxConcurrentTasks);
     internal readonly ConcurrentDictionary<int, TrackedTask> _runningTasks = new();
+    private readonly ClaimHandBack _handBack = new(apiClient, logger);
 
     // R-12: stop reports still being sent for tasks that already left _runningTasks (the report goes out
     // after the task left the table). Registered before the task leaves it, so the drain never misses one.
@@ -40,8 +41,13 @@ public sealed class PollingService(
 
     private readonly ConcurrentDictionary<OperationKind, IOperationExecutor?> _operationExecutorCache = new();
 
+    /// <param name="IsExclusive">Nothing else is claimed while it runs (<see cref="TakesTheAgentAlone"/>).</param>
     internal sealed record TrackedTask(
-        Task Execution, CancellationTokenSource Cts, bool IsSelfUpdate = false, int? PipelineRunId = null);
+        Task Execution, CancellationTokenSource Cts, bool IsExclusive = false, int? PipelineRunId = null);
+
+    /// <summary>The operations that end the agent's process or its host: a task claimed beside one would be cut.</summary>
+    private static bool TakesTheAgentAlone(OperationKind operation) =>
+        operation is OperationKind.AgentSelfUpdate or OperationKind.ServerReboot;
 
     private static readonly HashSet<string> TerminalStatuses =
         [nameof(TaskExecutionStatus.Success), nameof(TaskExecutionStatus.Failed),
@@ -141,9 +147,9 @@ public sealed class PollingService(
         await ReplayDeploymentBuildRefusalsAsync(stoppingToken).ConfigureAwait(false);
         await ReconcileRunningTasksAsync(stoppingToken).ConfigureAwait(false);
 
-        // While a self-update runs the process is about to be replaced, so it asks for nothing
-        // else; a task claimed now would be cut by the exit and end as a timeout.
-        var freeSlots = _runningTasks.Values.Any(tracked => tracked.IsSelfUpdate)
+        // While a self-update runs the process is about to be replaced, and while a reboot order runs the host is about to
+        // restart, so it asks for nothing else; a task claimed now would be cut and end as a timeout.
+        var freeSlots = _runningTasks.Values.Any(tracked => tracked.IsExclusive)
             ? 0
             : Math.Max(0, _options.MaxConcurrentTasks - _runningTasks.Count);
         // Incident of 2026-11-27: below the memory threshold no new task starts beside a running one, and beside a
@@ -158,6 +164,8 @@ public sealed class PollingService(
             agentState.ServerId!.Value,
             freeSlots,
             excludeBuildWork: dockerStorageMaintenance.BuildLeaseBusy,
+            // Only this loop adds to the table, so a task handed to an earlier poll is in it, or is over.
+            heldTaskIds: [.. _runningTasks.Keys],
             stoppingToken).ConfigureAwait(false);
         runtimeHealth.MarkPollingSuccess();
         // After the claim and best effort: a control plane that cannot be told never costs the poll its work.
@@ -197,7 +205,7 @@ public sealed class PollingService(
                 logger.LogInformation(
                     "Task {TaskId} is returning to the queue: a cancelled task of run {RunId} is still stopping",
                     task.Id, task.PipelineRunId);
-                await apiClient.ReleaseTaskAsync(task.Id, stoppingToken).ConfigureAwait(false);
+                await _handBack.TryAsync(task.Id, stoppingToken).ConfigureAwait(false);
                 continue;
             }
 
@@ -211,7 +219,7 @@ public sealed class PollingService(
                 // table, so hand the claim back instead of letting that window decide a run's fate.
                 logger.LogInformation(
                     "Task {TaskId} is returning to the queue: no free execution slot right now", task.Id);
-                await apiClient.ReleaseTaskAsync(task.Id, stoppingToken).ConfigureAwait(false);
+                await _handBack.TryAsync(task.Id, stoppingToken).ConfigureAwait(false);
                 continue;
             }
 
@@ -222,7 +230,7 @@ public sealed class PollingService(
             var registered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             var executionTask = TrackTaskAsync(task, cts, registered.Task, stoppingToken);
             _runningTasks.TryAdd(task.Id, new TrackedTask(
-                executionTask, cts, task.Operation == OperationKind.AgentSelfUpdate, task.PipelineRunId));
+                executionTask, cts, TakesTheAgentAlone(task.Operation), task.PipelineRunId));
             MarkTaskActivity();
             registered.SetResult();
         }
@@ -579,7 +587,7 @@ public sealed class PollingService(
                         "Task {TaskId} is returning to the queue: the local build lease stayed held for {Budget}",
                         task.Id,
                         BuildLeaseWaitBudget);
-                    await apiClient.ReleaseTaskAsync(task.Id, ct).ConfigureAwait(false);
+                    await _handBack.TryAsync(task.Id, ct).ConfigureAwait(false);
                     return;
                 }
             }

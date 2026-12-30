@@ -241,7 +241,7 @@ public sealed class AnalysisProjectLatestCandidateGradeTests : IDisposable
     [Fact]
     public async Task ThePortfolio_GradesAndCountsOnlyTheGradedBranch_AFindingSeenOnlyOnAnOldMainAnalysisNoLongerWeighs()
     {
-        // The OE case: two open findings seen once by an analysis of main, every later analysis on develop. They stay
+        // The LE case: two open findings seen once by an analysis of main, every later analysis on develop. They stay
         // open and listed, but neither the portfolio grade nor its counts take them; the develop finding still does.
         GivenAnOrganization();
         Run(940, _now.AddHours(-1), branch: "develop");
@@ -295,7 +295,7 @@ public sealed class AnalysisProjectLatestCandidateGradeTests : IDisposable
     /// <summary>The portfolio reads the project's organization name.</summary>
     private void GivenAnOrganization()
     {
-        var organization = new Organization { Id = 1, Name = "OmniEurope", Slug = "omnieurope" };
+        var organization = new Organization { Id = 1, Name = "LyraEuropa", Slug = "lyraeuropa" };
         _db.Organizations.Add(organization);
         _db.Projects.Local.Single(project => project.Id == ProjectId).Organization = organization;
     }

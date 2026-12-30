@@ -68,8 +68,8 @@ public class ServerPortsentrySectionTests : BunitContext
             Version = "1.2.3",
             BlockedCount = 2
         });
-        Assert.DoesNotContain("Installed", cut.FindAll(".omni-badge").Select(b => b.TextContent.Trim()));
-        Assert.DoesNotContain("Running", cut.FindAll(".omni-badge").Select(b => b.TextContent.Trim()));
+        Assert.DoesNotContain("Installed", cut.FindAll(".lyra-badge").Select(b => b.TextContent.Trim()));
+        Assert.DoesNotContain("Running", cut.FindAll(".lyra-badge").Select(b => b.TextContent.Trim()));
         Assert.DoesNotContain("1.2.3", cut.Markup, StringComparison.Ordinal);
         Assert.DoesNotContain("2 BlockedIps", cut.Markup, StringComparison.Ordinal);
     }
@@ -78,7 +78,7 @@ public class ServerPortsentrySectionTests : BunitContext
     public void Renders_InstalledButStopped_SaysStopped()
     {
         var cut = RenderInstalled(new PortsentryDataDto { IsInstalled = true, IsRunning = false, Mode = "atcp" });
-        Assert.Contains("Stopped", cut.FindAll(".omni-badge").Select(b => b.TextContent.Trim()));
+        Assert.Contains("Stopped", cut.FindAll(".lyra-badge").Select(b => b.TextContent.Trim()));
         Assert.Contains("PortsentryMode_atcp", cut.Markup, StringComparison.Ordinal);
     }
 
@@ -201,7 +201,7 @@ public class ServerPortsentrySectionTests : BunitContext
     {
         var cut = RenderInstalled();
 
-        var standalone = cut.FindAll("button:not(.omni-menu__item)").Select(b => b.TextContent.Trim()).ToList();
+        var standalone = cut.FindAll("button:not(.lyra-menu__item)").Select(b => b.TextContent.Trim()).ToList();
         Assert.Contains("Restart", standalone);
         Assert.DoesNotContain("Start", standalone);
         Assert.DoesNotContain("Stop", standalone);

@@ -27,7 +27,7 @@ public sealed class RecetteDialogsAndPagesTests : BunitContext
         var cut = Render<LogsPage>();
 
         // The header keeps the title; the task field and Watch are page content under it.
-        var header = cut.Find(".omni-page-header__row");
+        var header = cut.Find(".lyra-page-header__row");
         Assert.Empty(header.QuerySelectorAll("input"));
         Assert.DoesNotContain(header.QuerySelectorAll("button"), b => b.TextContent.Contains("Watch"));
 
@@ -35,7 +35,7 @@ public sealed class RecetteDialogsAndPagesTests : BunitContext
         Assert.NotNull(watchRow.QuerySelector("input#live-logs-task-id"));
         Assert.Contains("TaskId", watchRow.QuerySelector("label")!.TextContent);
         var watch = watchRow.QuerySelectorAll("button").Single(b => b.TextContent.Contains("Watch"));
-        Assert.Contains("omni-button--primary", watch.ClassList);
+        Assert.Contains("lyra-button--primary", watch.ClassList);
         Assert.False(watch.HasAttribute("disabled"));
         Assert.Contains("LiveLogsDescription", cut.Markup);
     }
@@ -54,8 +54,8 @@ public sealed class RecetteDialogsAndPagesTests : BunitContext
 
         // No truncated "Tout marquer" button beside the heading; the action is in the menu.
         Assert.DoesNotContain(cut.FindAll("button"), b => b.TextContent.Contains("MarkAllRead"));
-        cut.Find(".omni-overflow-menu__trigger").Click();
-        cut.FindAll("button.omni-menu__item").Single(b => b.TextContent.Contains("ClearRecentAlerts")).Click();
+        cut.Find(".lyra-overflow-menu__trigger").Click();
+        cut.FindAll("button.lyra-menu__item").Single(b => b.TextContent.Contains("ClearRecentAlerts")).Click();
 
         Assert.Empty(alerts.Recent);
         cut.WaitForAssertion(() => Assert.DoesNotContain("cpu high", cut.Markup));

@@ -13,7 +13,7 @@ public sealed class VaultEditKeyLinkTests : BunitContext
     public VaultEditKeyLinkTests()
     {
         _handler = BunitTestHelper.RegisterServices(this);
-        _handler.SetJsonResponse("api/projects", new PaginatedResult<ProjectDto> { Items = [], TotalCount = 0 });
+        _handler.SetPaginatedJsonResponse("api/projects", new List<ProjectDto> { new() { Id = 1, Name = "Alpha", Tags = [] } });
     }
 
     private IRenderedComponent<VaultEdit> RenderLinked(string key, params string[] existingKeys)

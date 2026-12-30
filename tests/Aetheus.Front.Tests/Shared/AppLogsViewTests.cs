@@ -38,7 +38,7 @@ public sealed class AppLogsViewTests : BunitContext
         Assert.Contains(cut.FindAll(".app-log-cell-text"),
             cell => cell.GetAttribute("title") == "Received HTTP response headers after 14.64ms - 200");
         // The badge names the class of the severity number (the test localizer answers the key).
-        Assert.Equal("LogSeverityInfo", cut.Find("td[data-omni-col='Severity'] .omni-badge").TextContent.Trim());
+        Assert.Equal("LogSeverityInfo", cut.Find("td[data-lyra-col='Severity'] .lyra-badge").TextContent.Trim());
         Assert.DoesNotContain("NoLogsYet", cut.Markup, StringComparison.Ordinal);
     }
 
@@ -153,7 +153,7 @@ public sealed class AppLogsViewTests : BunitContext
         cut.WaitForAssertion(() => Assert.Contains("LoadFailed", cut.Markup, StringComparison.Ordinal));
         Assert.DoesNotContain("NoLogsYet", cut.Markup, StringComparison.Ordinal);
         // The grid stays on screen under the alert, with its Retry.
-        Assert.NotEmpty(cut.FindAll("table.omni-data-grid__table"));
+        Assert.NotEmpty(cut.FindAll("table.lyra-data-grid__table"));
         Assert.Single(cut.FindAll("button"), b => b.TextContent.Contains("Retry", StringComparison.Ordinal));
     }
 
@@ -170,7 +170,7 @@ public sealed class AppLogsViewTests : BunitContext
         Assert.DoesNotContain("NoLogsYet", cut.Markup, StringComparison.Ordinal);
         // One alert, the view's: the grid's own load alert is not drawn on top of it.
         Assert.DoesNotContain("GridLoadFailed", cut.Markup, StringComparison.Ordinal);
-        Assert.NotEmpty(cut.FindAll("table.omni-data-grid__table"));
+        Assert.NotEmpty(cut.FindAll("table.lyra-data-grid__table"));
     }
 
     [Fact]
@@ -189,7 +189,7 @@ public sealed class AppLogsViewTests : BunitContext
         // Neither the failure nor the empty state: the grid is there, headers included, and says it loads.
         cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("[data-testid='app-logs-loading']")));
         Assert.Contains("LogsLoading", cut.Find("[data-testid='app-logs-loading']").TextContent, StringComparison.Ordinal);
-        Assert.NotEmpty(cut.FindAll("table.omni-data-grid__table"));
+        Assert.NotEmpty(cut.FindAll("table.lyra-data-grid__table"));
         Assert.DoesNotContain("NoLogsYet", cut.Markup, StringComparison.Ordinal);
         Assert.DoesNotContain("LoadFailed", cut.Markup, StringComparison.Ordinal);
 
@@ -217,17 +217,17 @@ public sealed class AppLogsViewTests : BunitContext
         return handler;
     }
 
-    /// <summary>The file goes to the browser through the OE download helper module.</summary>
+    /// <summary>The file goes to the browser through the LE download helper module.</summary>
     private BunitJSModuleInterop DownloadModule()
     {
-        var module = JSInterop.SetupModule("./_content/OmniEurope.Blazor/omni-document-editor.js");
+        var module = JSInterop.SetupModule("./_content/LyraEuropa.Blazor/lyra-document-editor.js");
         module.SetupVoid("download", _ => true).SetVoidResult();
         return module;
     }
 
     /// <summary>The Markdown button of the grid's export bar (Markdown, then CSV).</summary>
     private static AngleSharp.Dom.IElement MarkdownExportButton(IRenderedComponent<AppLogsView> cut) =>
-        cut.FindAll(".omni-data-grid__export-button")[0];
+        cut.FindAll(".lyra-data-grid__export-button")[0];
 
     [Fact]
     public void R2011_NoLevelDropdownNorSearchBoxNorButtonAboveTheGrid_TheExportBarIsUnderIt()
@@ -240,11 +240,11 @@ public sealed class AppLogsViewTests : BunitContext
         cut.WaitForAssertion(() => Assert.Contains("line 1", cut.Markup, StringComparison.Ordinal));
         Assert.Empty(cut.FindAll("#app-logs-level"));
         Assert.Empty(cut.FindAll("#app-logs-search"));
-        Assert.Empty(cut.FindComponents<OmniMarkdownExportButton<AppLogEntryDto>>());
-        Assert.Single(cut.FindAll(".omni-data-grid__export-button"));
+        Assert.Empty(cut.FindComponents<LyraMarkdownExportButton<AppLogEntryDto>>());
+        Assert.Single(cut.FindAll(".lyra-data-grid__export-button"));
         // Under the table: the bar follows the grid's table in the markup.
         var markup = cut.Markup;
-        Assert.True(markup.IndexOf("omni-data-grid__export", StringComparison.Ordinal)
+        Assert.True(markup.IndexOf("lyra-data-grid__export", StringComparison.Ordinal)
                     > markup.IndexOf("<table", StringComparison.Ordinal));
         // Filtering travels through column filters rather than separate level or search parameters.
         Assert.DoesNotContain(handler.Requests, request => request.Url.Contains("minSeverity", StringComparison.Ordinal)
@@ -267,9 +267,9 @@ public sealed class AppLogsViewTests : BunitContext
         var download = module.Invocations["download"].Single();
         var fileName = Assert.IsType<string>(download.Arguments[0]);
         var raw = System.Text.Encoding.UTF8.GetString(Assert.IsType<byte[]>(download.Arguments[2]));
-        // OE 1.14 writes the data inert; assert what a Markdown viewer shows.
+        // LE 1.14 writes the data inert; assert what a Markdown viewer shows.
         var markdown = Aetheus.Front.Tests.Shared.MarkdownExportText.AsRead(raw);
-        // The application's name, then the content; OE appends its generation time once.
+        // The application's name, then the content; LE appends its generation time once.
         Assert.Matches(@"^aetheus-logs-\d{4}-\d{2}-\d{2}-\d{4}\.md$", fileName);
         // Both pages, with the grid's sort, and every line once.
         Assert.Contains(handler.Requests, request => request.Url.Contains("page=1&pageSize=200", StringComparison.Ordinal)
@@ -315,14 +315,14 @@ public sealed class AppLogsViewTests : BunitContext
         var cut = Render<AppLogsView>(parameters => parameters.Add(component => component.AppId, 3));
 
         cut.WaitForAssertion(() => Assert.Contains("disk almost full", cut.Markup, StringComparison.Ordinal));
-        // OE 1.4.0 keeps the declared order (it sorted alphabetically: DEBUG, ERROR, FATAL, INFO...).
-        var options = cut.FindAll("th[data-omni-col='Severity'] .omni-multi-select__option")
+        // LE 1.4.0 keeps the declared order (it sorted alphabetically: DEBUG, ERROR, FATAL, INFO...).
+        var options = cut.FindAll("th[data-lyra-col='Severity'] .lyra-multi-select__option")
             .Select(option => option.TextContent.Trim()).ToArray();
         Assert.Equal(
             ["LogSeverityTrace", "LogSeverityDebug", "LogSeverityInfo", "LogSeverityWarn", "LogSeverityError", "LogSeverityFatal"],
             options);
         // The badge of the line and the filter say the same word, not the raw SeverityText.
-        var badge = cut.Find("td[data-omni-col='Severity'] .omni-badge").TextContent.Trim();
+        var badge = cut.Find("td[data-lyra-col='Severity'] .lyra-badge").TextContent.Trim();
         Assert.Equal("LogSeverityWarn", badge);
         Assert.Contains(badge, options);
     }
@@ -335,7 +335,7 @@ public sealed class AppLogsViewTests : BunitContext
         var cut = Render<AppLogsView>(parameters => parameters.Add(component => component.AppId, 3));
 
         cut.WaitForAssertion(() => Assert.Contains("line 1", cut.Markup, StringComparison.Ordinal));
-        var severity = Assert.Single(cut.FindComponents<OmniDataGridColumn<AppLogEntryDto>>(),
+        var severity = Assert.Single(cut.FindComponents<LyraDataGridColumn<AppLogEntryDto>>(),
             column => column.Instance.Key == "Severity");
         Assert.Equal(["TRACE", "DEBUG", "INFO", "WARN", "ERROR", "FATAL"], severity.Instance.FilterValues!);
         Assert.Equal("LogSeverityWarn", severity.Instance.FormatFilterValue!("WARN"));
@@ -349,13 +349,13 @@ public sealed class AppLogsViewTests : BunitContext
         var cut = Render<AppLogsView>(parameters => parameters.Add(component => component.AppId, 3));
 
         cut.WaitForAssertion(() => Assert.Contains("line 1", cut.Markup, StringComparison.Ordinal));
-        var buttons = cut.FindComponents<OmniButton>()
-            .Where(button => button.Instance.Class?.Contains("omni-data-grid__export-button", StringComparison.Ordinal) == true)
+        var buttons = cut.FindComponents<LyraButton>()
+            .Where(button => button.Instance.Class?.Contains("lyra-data-grid__export-button", StringComparison.Ordinal) == true)
             .ToArray();
         // The export bar offers a single primary Markdown action with its format icon.
         var button = Assert.Single(buttons);
-        Assert.Equal(OmniButtonVariant.Primary, button.Instance.Variant);
-        Assert.Equal(OmniIconName.FileMd, button.FindComponent<OmniIcon>().Instance.Name);
-        Assert.Single(cut.FindAll(".omni-data-grid__export .omni-button--primary"));
+        Assert.Equal(LyraButtonVariant.Primary, button.Instance.Variant);
+        Assert.Equal(LyraIconName.FileMd, button.FindComponent<LyraIcon>().Instance.Name);
+        Assert.Single(cut.FindAll(".lyra-data-grid__export .lyra-button--primary"));
     }
 }

@@ -19,12 +19,12 @@ public static class DisplayFormatting
     public static string BadgeCount(int count) =>
         count > 9 ? "9+" : count.ToString(CultureInfo.CurrentCulture);
 
-    public static OmniTone TaskLogBadge(TaskLogLevel level) => level switch
+    public static LyraTone TaskLogBadge(TaskLogLevel level) => level switch
     {
-        TaskLogLevel.Error => OmniTone.Danger,
-        TaskLogLevel.Warning => OmniTone.Warning,
-        TaskLogLevel.Info => OmniTone.Accent,
-        _ => OmniTone.Neutral
+        TaskLogLevel.Error => LyraTone.Danger,
+        TaskLogLevel.Warning => LyraTone.Warning,
+        TaskLogLevel.Info => LyraTone.Accent,
+        _ => LyraTone.Neutral
     };
 
     /// <summary>The one size format of the site (recette R-37, R-47): French units o, Ko, Mo and Go, base 1024

@@ -13,9 +13,9 @@ public class ButtonFamilyAndGridNavigationAuditTests
     private static readonly IReadOnlyDictionary<string, string> CanonicalActionVariants =
         new Dictionary<string, string>(StringComparer.Ordinal)
         {
-            ["Add"] = "OmniButtonVariant.Primary",
-            ["Create"] = "OmniButtonVariant.Primary",
-            ["Delete"] = "OmniButtonVariant.Danger"
+            ["Add"] = "LyraButtonVariant.Primary",
+            ["Create"] = "LyraButtonVariant.Primary",
+            ["Delete"] = "LyraButtonVariant.Danger"
         };
 
     [Fact]
@@ -34,7 +34,7 @@ public class ButtonFamilyAndGridNavigationAuditTests
         }
 
         Assert.True(violations.Count == 0,
-            "Recurring OE button actions must use the shared semantic family:\n  "
+            "Recurring LE button actions must use the shared semantic family:\n  "
             + string.Join("\n  ", violations));
     }
 
@@ -66,7 +66,7 @@ public class ButtonFamilyAndGridNavigationAuditTests
             var filterMode = Attribute(tag, "FilterMode");
             if (sorting is "false"
                 || filtering is "false"
-                || filterMode is not null and not "OmniDataGridFilterMode.Simple" and not "@FilterMode")
+                || filterMode is not null and not "LyraDataGridFilterMode.Simple" and not "@FilterMode")
                 violations.Add(file);
         }
 
@@ -107,7 +107,7 @@ public class ButtonFamilyAndGridNavigationAuditTests
             FindRepoRoot(), "src", "Aetheus.Front", "Components", "Shared", "AetheusDataGrid.razor.cs"));
         Assert.Contains("public bool AllowSorting { get; set; } = true;", sharedSource);
         Assert.Contains("public bool AllowFiltering { get; set; } = true;", sharedSource);
-        Assert.Contains("public OmniDataGridFilterMode FilterMode { get; set; } = OmniDataGridFilterMode.Simple;", sharedSource);
+        Assert.Contains("public LyraDataGridFilterMode FilterMode { get; set; } = LyraDataGridFilterMode.Simple;", sharedSource);
         Assert.True(violations.Count == 0,
             "Shared grids must keep sorting and advanced filtering unless their paged endpoint cannot express them:\n  "
             + string.Join("\n  ", violations));
@@ -122,12 +122,12 @@ public class ButtonFamilyAndGridNavigationAuditTests
         {
             // Omitted grid density uses the registered Compact preset, which raw grids must retain.
             var density = Attribute(tag, "Density");
-            if (density is not null and not "OmniDensity.Compact" and not "@Density")
+            if (density is not null and not "LyraDensity.Compact" and not "@Density")
                 violations.Add(file);
         }
 
         Assert.True(violations.Count == 0,
-            "Every OE data grid must use the shared compact row density:\n  "
+            "Every LE data grid must use the shared compact row density:\n  "
             + string.Join("\n  ", violations.Distinct()));
     }
 
@@ -138,8 +138,8 @@ public class ButtonFamilyAndGridNavigationAuditTests
             FindRepoRoot(), "src", "Aetheus.Front", "wwwroot", "css", "app.css"))
             .Replace("\r\n", "\n", StringComparison.Ordinal);
 
-        Assert.Contains(".pipeline-name-link,\n.server-name-link,\n.omni-data-grid tr[data-omni-row-index] a:not(.omni-button)", css);
-        Assert.Contains(".omni-data-grid tr[data-omni-row-index] a:not(.omni-button):hover", css);
+        Assert.Contains(".pipeline-name-link,\n.server-name-link,\n.lyra-data-grid tr[data-lyra-row-index] a:not(.lyra-button)", css);
+        Assert.Contains(".lyra-data-grid tr[data-lyra-row-index] a:not(.lyra-button):hover", css);
     }
 
 
@@ -150,7 +150,7 @@ public class ButtonFamilyAndGridNavigationAuditTests
         {
             var source = File.ReadAllText(file);
             foreach (Match match in Regex.Matches(source,
-                         @"<OmniButton\b(?:(?:""[^""]*"")|[^>])*?>.*?</OmniButton>", RegexOptions.Singleline))
+                         @"<LyraButton\b(?:(?:""[^""]*"")|[^>])*?>.*?</LyraButton>", RegexOptions.Singleline))
                 yield return (Path.GetRelativePath(front, file), match.Value);
         }
     }
@@ -161,7 +161,7 @@ public class ButtonFamilyAndGridNavigationAuditTests
         foreach (var file in RepositoryScan.Enumerate(front, "*.razor"))
         {
             var source = File.ReadAllText(file);
-            foreach (Match match in Regex.Matches(source, @"<OmniDataGrid(?!Column)\b(?:(?:""[^""]*"")|[^>])*?>", RegexOptions.Singleline))
+            foreach (Match match in Regex.Matches(source, @"<LyraDataGrid(?!Column)\b(?:(?:""[^""]*"")|[^>])*?>", RegexOptions.Singleline))
                 yield return (Path.GetRelativePath(front, file), match.Value);
         }
     }

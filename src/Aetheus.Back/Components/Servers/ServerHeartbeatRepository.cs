@@ -29,6 +29,17 @@ namespace Aetheus.Back.Components.Servers;
 /// </summary>
 public sealed class ServerHeartbeatRepository(AppDbContext db) : IServerHeartbeatRepository
 {
+    public async Task SettleScheduledRebootAsync(
+        int serverId, HostRebootVerdict hostRebooted, string? agentSessionId, DateTime reportedAtUtc, CancellationToken ct = default)
+    {
+        var schedule = await db.ServerRebootSchedules
+            .FirstOrDefaultAsync(candidate => candidate.ServerId == serverId && candidate.LastOccurrenceUtc != null, ct).ConfigureAwait(false);
+        if (schedule?.LastOccurrenceUtc is { } occurrence
+            && await ServerRebootHoldQueries.ReadOrderEndAsync(db, serverId, occurrence, schedule.LastTaskId, ct).ConfigureAwait(false)
+                is { } order)
+            RebootOrderEnds.TryRecordRestart(schedule, order, hostRebooted, agentSessionId, reportedAtUtc);
+    }
+
     public async Task<List<DateTime>> GetRecentMetricTimestampsAsync(int serverId, DateTime since, CancellationToken ct = default)
     {
         return await db.ServerMetrics

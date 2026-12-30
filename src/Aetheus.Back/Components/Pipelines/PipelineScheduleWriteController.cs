@@ -18,15 +18,8 @@ public sealed class PipelineScheduleWriteController(
     public async Task<ActionResult<PipelineDto>> UpdateSchedule(
         int id, [FromBody] UpdatePipelineScheduleRequest request, CancellationToken ct)
     {
-        if (!await authz.HasPermissionAsync(User, ResourceType.Pipeline, id, Permission.Write, ct))
-            return Forbid();
-
-        var existing = await pipelineService.GetPipelineAsync(id, ct);
-        if (existing is null) return NotFound();
-        if (!await authz.CanCreateInProjectAsync(User, ResourceType.Pipeline, existing.ProjectId, ct))
-            return Forbid();
-        if (!await ownerAuthz.CanOwnAsync(User, existing.ProjectId, existing.EnvironmentId, existing.ProjectServerId, ct))
-            return Forbid();
+        var access = await AuthorizeWriteAsync(id, requireRun: false, ct);
+        if (access.Value is not { } existing) return access;
 
         // Turning a schedule on starts runs on its own: it takes the right to run the pipeline. Same rule as
         // PUT api/pipelines/{id}. Moving an enabled schedule or disabling it takes write only.
@@ -47,17 +40,8 @@ public sealed class PipelineScheduleWriteController(
     public async Task<ActionResult<PipelineDto>> UpdateAfter(
         int id, [FromBody] UpdatePipelineAfterRequest request, CancellationToken ct)
     {
-        if (!await authz.HasPermissionAsync(User, ResourceType.Pipeline, id, Permission.Write, ct))
-            return Forbid();
-
-        var existing = await pipelineService.GetPipelineAsync(id, ct);
-        if (existing is null) return NotFound();
-        if (!await authz.CanCreateInProjectAsync(User, ResourceType.Pipeline, existing.ProjectId, ct))
-            return Forbid();
-        if (!await ownerAuthz.CanOwnAsync(User, existing.ProjectId, existing.EnvironmentId, existing.ProjectServerId, ct))
-            return Forbid();
-        if (!await authz.HasPermissionAsync(User, PermissionKeys.PipelineRun, id, ct))
-            return Forbid();
+        var access = await AuthorizeWriteAsync(id, requireRun: true, ct);
+        if (access.Value is not { } existing) return access;
 
         const string UpstreamNotFound = "The pipeline to start after was not found among the pipelines you can read in this organization.";
         if (!await authz.HasPermissionAsync(User, ResourceType.Pipeline, request.UpstreamPipelineId, Permission.Read, ct))
@@ -76,6 +60,18 @@ public sealed class PipelineScheduleWriteController(
     public async Task<ActionResult<PipelineDto>> UpdateSourceBranch(
         int id, [FromBody] UpdatePipelineSourceBranchRequest request, CancellationToken ct)
     {
+        var access = await AuthorizeWriteAsync(id, requireRun: true, ct);
+        if (access.Value is not { } existing) return access;
+
+        return Ok(await writer.ChangeSourceBranchAsync(existing, request.Branch, request.ExpectedBranch, ct));
+    }
+
+    /// <summary>The rights every endpoint of this controller checks, in this order: write on the pipeline, write on
+    /// pipelines in the organization of its project, the rights over its owner, and, when <paramref name="requireRun"/>,
+    /// the run right on the pipeline. Returns the pipeline when they all hold, otherwise the refusal (Forbid, or NotFound
+    /// for a pipeline that does not exist once the write right on its id is granted).</summary>
+    private async Task<ActionResult<PipelineDto>> AuthorizeWriteAsync(int id, bool requireRun, CancellationToken ct)
+    {
         if (!await authz.HasPermissionAsync(User, ResourceType.Pipeline, id, Permission.Write, ct))
             return Forbid();
 
@@ -85,9 +81,9 @@ public sealed class PipelineScheduleWriteController(
             return Forbid();
         if (!await ownerAuthz.CanOwnAsync(User, existing.ProjectId, existing.EnvironmentId, existing.ProjectServerId, ct))
             return Forbid();
-        if (!await authz.HasPermissionAsync(User, PermissionKeys.PipelineRun, id, ct))
+        if (requireRun && !await authz.HasPermissionAsync(User, PermissionKeys.PipelineRun, id, ct))
             return Forbid();
 
-        return Ok(await writer.ChangeSourceBranchAsync(existing, request.Branch, request.ExpectedBranch, ct));
+        return existing;
     }
 }

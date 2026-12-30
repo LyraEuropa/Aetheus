@@ -9,7 +9,7 @@ public partial class GitRepositories : IAsyncDisposable
     [Inject] private ApiClient Api { get; set; } = default!;
     [Inject] private NavigationManager Nav { get; set; } = default!;
     [Inject] private NotifyHelper Toast { get; set; } = default!;
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
     [Inject] private BreadcrumbService Breadcrumb { get; set; } = default!;
     [Inject] private PermissionService Permissions { get; set; } = default!;
@@ -172,9 +172,13 @@ public partial class GitRepositories : IAsyncDisposable
                 () => _repos.Select(repository => repository.Id).ToList(),
                 () => _hub?.State == HubConnectionState.Connected);
         }
-        catch (Exception ex) when (ex is Microsoft.AspNetCore.SignalR.HubException or InvalidOperationException
-            or OperationCanceledException or HttpRequestException)
+        catch (Exception ex) when (ExpectedFailures.IsRealtime(ex))
         {
+            if (_lifetime.IsCancellationRequested)
+            {
+                Logger.LogRealtimeUnavailable(ex, "GitRepositories.JoinVisibleRepositoryGroups");
+                return;
+            }
             Logger.LogWarning(ex, "Git repository groups could not be synchronized; the next sync retries them");
         }
     }
@@ -347,7 +351,7 @@ public partial class GitRepositories : IAsyncDisposable
         var created = await Dialog.OpenAsync<GitRepositoryCreateDialog>(
             L["NewRepository"].Value,
             new Dictionary<string, object?> { { "ProjectId", _projectFilter.Value } },
-            new OmniDialogOptions { Width = "500px", AutoFocusFirstElement = false });
+            new LyraDialogOptions { Width = "500px", AutoFocusFirstElement = false });
 
         if (GitRepositoryCreateDialog.RepositoryPageHref(created, returnUrl, Nav) is not { } href) return false;
         Nav.NavigateTo(href);
@@ -361,15 +365,16 @@ public partial class GitRepositories : IAsyncDisposable
         var confirmed = await Dialog.Confirm(
             string.Format(L["DeleteConfirm"].Value, repo.Name),
             L["Delete"].Value,
-            new OmniConfirmOptions { Destructive = true, OkButtonText = L["Delete"].Value, CancelButtonText = L["GoBack"].Value });
+            new LyraConfirmOptions { Destructive = true, OkButtonText = L["Delete"].Value, CancelButtonText = L["GoBack"].Value });
         if (confirmed != true) return;
 
         await Veil.RunAsync(async () =>
         {
             var result = await Api.Git.DeleteGitRepoAsync(repo.Id);
-            if (result)
+            if (result is not null)
             {
-                Toast.Success("Deleted", repo.Name);
+                if (result.Warning is null) Toast.Success("Deleted", repo.Name);
+                else Toast.Warning("Deleted", "RepositoryFolderLeftOnDisk", repo.Name);
                 // R-10: the repository is out of the grid at once, the read behind it confirms.
                 if (_grid is not null) await _grid.HideRowAsync(repo);
                 else await ResetAndReloadAsync();

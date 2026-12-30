@@ -10,7 +10,7 @@ namespace Aetheus.Front.Tests.Pages.PackageFeeds;
 /// counts, not rows, so it stays a read and is not covered here.</summary>
 public sealed class PackageFeedPackagesDialogRowChangesTests : BunitContext
 {
-    private const string Bar = "thead > tr.omni-data-grid__progress .omni-loading-bar";
+    private const string Bar = "thead > tr.lyra-data-grid__progress .lyra-loading-bar";
     private const string FeedUrl = "api/package-feeds/3";
     private readonly BunitTestHelper.TestHandler _handler;
 
@@ -83,7 +83,7 @@ public sealed class PackageFeedPackagesDialogRowChangesTests : BunitContext
 
         Assert.DoesNotContain(GridRows(cut), row => row.Contains("Polly", StringComparison.Ordinal));
         Assert.Contains("Serilog", cut.Markup, StringComparison.Ordinal);
-        Assert.Contains(Services.Toasts(), toast => toast.Severity == OmniSeverity.Danger && toast.Detail == "SaveFailed");
+        Assert.Contains(Services.Toasts(), toast => toast.Severity == LyraSeverity.Danger && toast.Detail == "SaveFailed");
         Assert.Equal(readsBefore, FeedReads());
     }
 }

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: EUPL-1.2
-using OmniEurope.Diagnostics;
+using LyraEuropa.Diagnostics;
 
 namespace Aetheus.Back.Components.SystemLogs;
 

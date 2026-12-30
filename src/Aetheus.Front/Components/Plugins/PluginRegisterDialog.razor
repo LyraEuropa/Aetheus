@@ -1,34 +1,35 @@
 @* SPDX-License-Identifier: EUPL-1.2 *@
 
-<OmniTemplateForm TModel="RegisterPluginRequest" Model="@_model" OnValidSubmit="@SubmitAsync">
-    <OmniDataAnnotationsValidator Localizer="@L" />
-    <OmniStack Gap="OmniSpacing.Large">
-        <OmniRow Gap="OmniSpacing.Large">
-            <OmniColumn Span="12" SmallSpan="6">
-                <OmniFormField For="oe-pages-plugins-pluginregisterdialog-1" Class="omni-u-w-100"><LabelContent>@L["PluginName"]</LabelContent><ChildContent>
-                    <OmniTextBox @bind-Value="_model.Name" Id="oe-pages-plugins-pluginregisterdialog-1" />
+<LyraTemplateForm TModel="RegisterPluginRequest" Model="@_model" OnValidSubmit="@SubmitAsync">
+    <LyraDataAnnotationsValidator Localizer="@L" />
+    <LyraStack Gap="LyraSpacing.Large">
+        <CreationOrganizationField Id="plugin-register-organization" ResourceType="@ResourceType.Project" @bind-Value="_organizationId" ShowRequired="@_organizationMissing" />
+        <LyraRow Gap="LyraSpacing.Large">
+            <LyraColumn Span="12" SmallSpan="6">
+                <LyraFormField For="oe-pages-plugins-pluginregisterdialog-1" Class="lyra-u-w-100"><LabelContent>@L["PluginName"]</LabelContent><ChildContent>
+                    <LyraTextBox @bind-Value="_model.Name" Id="oe-pages-plugins-pluginregisterdialog-1" />
                     <ValidationMessage For="@(() => _model.Name)" />
-                </ChildContent></OmniFormField>
-            </OmniColumn>
-            <OmniColumn Span="12" SmallSpan="6">
-                <OmniFormField For="oe-pages-plugins-pluginregisterdialog-2" Class="omni-u-w-100"><LabelContent>@L["Version"]</LabelContent><ChildContent>
-                    <OmniTextBox @bind-Value="_model.Version" Id="oe-pages-plugins-pluginregisterdialog-2" />
+                </ChildContent></LyraFormField>
+            </LyraColumn>
+            <LyraColumn Span="12" SmallSpan="6">
+                <LyraFormField For="oe-pages-plugins-pluginregisterdialog-2" Class="lyra-u-w-100"><LabelContent>@L["Version"]</LabelContent><ChildContent>
+                    <LyraTextBox @bind-Value="_model.Version" Id="oe-pages-plugins-pluginregisterdialog-2" />
                     <ValidationMessage For="@(() => _model.Version)" />
-                </ChildContent></OmniFormField>
-            </OmniColumn>
-            <OmniColumn Span="12" SmallSpan="6">
-                <OmniFormField For="oe-pages-plugins-pluginregisterdialog-3" Class="omni-u-w-100"><LabelContent>@L["Author"]</LabelContent><ChildContent>
-                    <OmniTextBox @bind-Value="_model.Author" Id="oe-pages-plugins-pluginregisterdialog-3" />
-                </ChildContent></OmniFormField>
-            </OmniColumn>
-            <OmniColumn Span="12" SmallSpan="6">
-                <OmniFormField Label="@L["PluginType"]" Class="omni-u-w-100" For="oe-formfield-pages-plugins-pluginregisterdialog-1">
-                    <OmniDropDown Id="oe-formfield-pages-plugins-pluginregisterdialog-1" @bind-Value="_model.Type" Options="@TypeOptions" />
-                </OmniFormField>
-            </OmniColumn>
-        </OmniRow>
+                </ChildContent></LyraFormField>
+            </LyraColumn>
+            <LyraColumn Span="12" SmallSpan="6">
+                <LyraFormField For="oe-pages-plugins-pluginregisterdialog-3" Class="lyra-u-w-100"><LabelContent>@L["Author"]</LabelContent><ChildContent>
+                    <LyraTextBox @bind-Value="_model.Author" Id="oe-pages-plugins-pluginregisterdialog-3" />
+                </ChildContent></LyraFormField>
+            </LyraColumn>
+            <LyraColumn Span="12" SmallSpan="6">
+                <LyraFormField Label="@L["PluginType"]" Class="lyra-u-w-100" For="oe-formfield-pages-plugins-pluginregisterdialog-1">
+                    <LyraDropDown Id="oe-formfield-pages-plugins-pluginregisterdialog-1" @bind-Value="_model.Type" Options="@TypeOptions" />
+                </LyraFormField>
+            </LyraColumn>
+        </LyraRow>
         <DialogFooter OnCancel="@Cancel">
-            <OmniButton Variant="OmniButtonVariant.Primary" ButtonType="OmniButtonType.Submit" Class="@(_busy ? "btn-busy" : null)" Busy="@(_busy)"><Icon><OmniIcon Name="OmniIconName.Save" /></Icon><ChildContent><span>@L["Register"]</span></ChildContent></OmniButton>
+            <LyraButton Variant="LyraButtonVariant.Primary" ButtonType="LyraButtonType.Submit" Class="@(_busy ? "btn-busy" : null)" Busy="@(_busy)"><Icon><LyraIcon Name="LyraIconName.Save" /></Icon><ChildContent><span>@L["Register"]</span></ChildContent></LyraButton>
         </DialogFooter>
-    </OmniStack>
-</OmniTemplateForm>
+    </LyraStack>
+</LyraTemplateForm>

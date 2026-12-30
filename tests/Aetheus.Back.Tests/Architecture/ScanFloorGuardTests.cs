@@ -18,8 +18,6 @@ public sealed class ScanFloorGuardTests
     /// </summary>
     private static readonly HashSet<string> Allowed = new(StringComparer.OrdinalIgnoreCase)
     {
-        // The floor helper itself is where the raw call has to live.
-        "RepositoryScan.cs",
         // This guard names the raw API in the string literals it hunts for; matching itself would make
         // it permanently red for the wrong reason.
         "ScanFloorGuardTests.cs",

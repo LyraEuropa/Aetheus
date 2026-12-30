@@ -12,6 +12,7 @@ public class TeamspeakServiceTokenTests
 {
     private readonly ITeamspeakRepository _repo = Substitute.For<ITeamspeakRepository>();
     private readonly IAuditService _audit = Substitute.For<IAuditService>();
+    private readonly Aetheus.Back.Components.Logs.ILogService _logs = Substitute.For<Aetheus.Back.Components.Logs.ILogService>();
     private readonly TeamspeakService _sut;
 
     public TeamspeakServiceTokenTests()
@@ -19,7 +20,23 @@ public class TeamspeakServiceTokenTests
         var encryption = Substitute.For<IEncryptionService>();
         encryption.EncryptValue(Arg.Any<string>()).Returns(ci => "ENC:" + ci.Arg<string>());
         var serverRepo = Substitute.For<Aetheus.Back.Components.Servers.IServerRepository>();
-        _sut = new TeamspeakService(_repo, serverRepo, _audit, encryption, Substitute.For<Aetheus.Back.Components.Tasks.ITaskService>());
+        _sut = new TeamspeakService(_repo, serverRepo, _audit, encryption, Substitute.For<Aetheus.Back.Components.Tasks.ITaskService>(), _logs);
+    }
+
+    // A1206-3: only the log of a token command of this server is given unmasked, and each read is audited.
+    [Fact]
+    public async Task GetTokenResult_OfAnotherTask_ReadsNothing_AndOfATokenTask_IsAudited()
+    {
+        _repo.IsTokenTaskAsync(1, 8, Arg.Any<CancellationToken>()).Returns(true);
+        List<TaskLogDto> lines = [new() { TaskId = 8, Message = "token=zzKey" }];
+        _logs.GetTaskLogsUnmaskedAsync(8, null, Arg.Any<CancellationToken>()).Returns(lines);
+
+        Assert.Null(await _sut.GetTokenResultAsync(1, 7, TestContext.Current.CancellationToken));
+        Assert.Empty(_logs.ReceivedCalls());
+        await _audit.DidNotReceiveWithAnyArgs().LogAsync(default!, default!, default, default, TestContext.Current.CancellationToken);
+
+        Assert.Same(lines, await _sut.GetTokenResultAsync(1, 8, TestContext.Current.CancellationToken));
+        await _audit.Received(1).LogAsync("TeamspeakTokenRead", "Teamspeak", 1, "task=8", Arg.Any<CancellationToken>());
     }
 
     [Fact]

@@ -71,7 +71,7 @@ public sealed class AppTelemetryPanelLogsTabTests : BunitContext
             var panel = PanelOf(cut, "Logs");
             Assert.False(panel.HasAttribute("hidden"));
             Assert.Contains("NoLogsYet", panel.TextContent, StringComparison.Ordinal);
-            Assert.NotEmpty(panel.QuerySelectorAll("table.omni-data-grid__table"));
+            Assert.NotEmpty(panel.QuerySelectorAll("table.lyra-data-grid__table"));
             Assert.DoesNotContain("LoadFailed", panel.TextContent, StringComparison.Ordinal);
         });
     }
@@ -107,7 +107,7 @@ public sealed class AppTelemetryPanelLogsTabTests : BunitContext
             var panel = PanelOf(cut, "Logs");
             Assert.Contains("LoadFailed", panel.TextContent, StringComparison.Ordinal);
             Assert.DoesNotContain("NoLogsYet", panel.TextContent, StringComparison.Ordinal);
-            Assert.NotEmpty(panel.QuerySelectorAll("table.omni-data-grid__table"));
+            Assert.NotEmpty(panel.QuerySelectorAll("table.lyra-data-grid__table"));
             Assert.Single(panel.QuerySelectorAll("button"), b => b.TextContent.Contains("Retry", StringComparison.Ordinal));
         });
     }
@@ -131,7 +131,7 @@ public sealed class AppTelemetryPanelLogsTabTests : BunitContext
             Assert.False(panel.HasAttribute("hidden"));
             Assert.Contains("log line 1", panel.TextContent, StringComparison.Ordinal);
             Assert.Contains("log line 2", panel.TextContent, StringComparison.Ordinal);
-            Assert.NotEmpty(panel.QuerySelectorAll("table.omni-data-grid__table"));
+            Assert.NotEmpty(panel.QuerySelectorAll("table.lyra-data-grid__table"));
         });
         Assert.Equal(readsBefore, LogReads);
     }

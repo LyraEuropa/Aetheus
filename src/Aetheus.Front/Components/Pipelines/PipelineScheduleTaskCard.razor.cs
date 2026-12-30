@@ -36,10 +36,10 @@ public partial class PipelineScheduleTaskCard
     [Parameter] public EventCallback<SourceBranchChoice> OnSourceBranchChosen { get; set; }
 
     /// <summary>The branches the card offers: the two the planner can read, and the pipeline's own when it is another one.</summary>
-    private IReadOnlyList<OmniOption<string>> SourceOptions =>
+    private IReadOnlyList<LyraOption<string>> SourceOptions =>
     [
         .. ScheduleDefaults.SourceBranchChoices.Concat(Item.OwnSourceBranch is { Length: > 0 } own ? [own] : [])
-            .Distinct(StringComparer.Ordinal).Select(branch => new OmniOption<string>(branch, branch))
+            .Distinct(StringComparer.Ordinal).Select(branch => new LyraOption<string>(branch, branch))
     ];
 
     private string SourceText => PipelineScheduleSourceText.Label(L, Item);

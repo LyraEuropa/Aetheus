@@ -451,8 +451,8 @@ case "$cmd" in
       if ss -ltnH "sport = :80" 2>/dev/null | grep -q .; then
         [ -f /etc/apache2/conf-enabled/aetheus-acme-webroot.conf ] \
           || die "port 80 is busy and the Aetheus ACME alias is not enabled: obtain the certificate from the Certbot tab, then install it"
-        mkdir -p #{ACME_WEBROOT}#/.well-known/acme-challenge
-        certbot certonly --webroot --webroot-path #{ACME_WEBROOT}# --non-interactive --agree-tos \
+        mkdir -p #{ACME_WEBROOT_QUOTED}#/.well-known/acme-challenge
+        certbot certonly --webroot --webroot-path #{ACME_WEBROOT_QUOTED}# --non-interactive --agree-tos \
           --keep-until-expiring -m "$email" -d "$host" || die "certbot ACME validation failed for $host"
       else
         certbot certonly --standalone --non-interactive --agree-tos \

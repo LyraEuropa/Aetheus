@@ -2,6 +2,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using Aetheus.Back.Components.Pipelines;
+using Aetheus.Back.Seeding;
 
 namespace Aetheus.Back.Tests.Pipelines;
 
@@ -26,6 +27,7 @@ public sealed class PublishedTemplateImmutabilityTests
             ["application-candidate-v7.yaml"] = "00A18239F6D3BD4508076EBBD61680334BC402558B1A854C0B509DBCF9D89B79",
             ["application-candidate-v8.yaml"] = "09511F5E87DC08BBEA60B9E170D5753616B0E19B3A60C14E559759D0C126446B",
             ["application-candidate-v9.yaml"] = "61A0F8CA00C171AA041B95A96376791376922DA8667ADB1382D0E1C45C059155",
+            ["application-candidate-v10.yaml"] = "21FF9ED1F53EFD54C050E8A3E3ABB2AA7149E92F154A749B85709B9147670B3F",
             ["application-light-v1.yaml"] = "05CF7FA9DE68651E16B44788DA4C58636811F8AE3C01792BACB3AABE3F316E19",
             ["application-promotion-v1.yaml"] = "02FFED7982ADE22B01B722F7FD312B348C66871D7FD03D8B2C9E58A9EA05B78C",
             ["host-bluegreen-deploy-v1.yaml"] = "04722E3C4E8C9CC766C597B43CE71207B2BA92E1C3CCF04E1127050D0E884723",
@@ -56,6 +58,19 @@ public sealed class PublishedTemplateImmutabilityTests
             .ToArray();
 
         Assert.Empty(edited);
+    }
+
+    /// <summary>The column holds 500 characters (PipelineTemplateConfigurations): a longer entry stops the application as it
+    /// seeds its templates at startup.</summary>
+    [Fact]
+    public void WhatAVersionChanges_FitsItsColumn()
+    {
+        var tooLong = DeliveryTemplateCatalog.Definitions
+            .SelectMany(entry => Enumerable.Range(1, entry.Value.Resources.Count()).Select(version => (Name: entry.Key, Version: version)))
+            .Where(entry => DeliveryPipelineTemplateSeeder.GetChangelogEntry(entry.Name, entry.Version).Length > 500)
+            .ToArray();
+
+        Assert.Empty(tooLong);
     }
 
     private static string Digest(string yaml) =>

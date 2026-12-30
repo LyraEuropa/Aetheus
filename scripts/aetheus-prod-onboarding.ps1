@@ -36,6 +36,12 @@ function Get-AllPage([string]$Path) {
     return , $all.ToArray()
 }
 
+# The pipelines the project itself owns, whose names are unique. The list of a project also holds those of its environments
+# and servers (projectId null), which may carry the same name.
+function Get-ProjectOwnedPipelineList([int]$ProjectId) {
+    return , @(Get-AllPage "/api/Pipelines?projectId=$ProjectId" | ForEach-Object { $_ } | Where-Object { $_.projectId -eq $ProjectId })
+}
+
 function Get-ProjectList { return Get-AllPage '/api/Projects' }
 
 function Get-RepositoryList([int]$ProjectId = 0) {
@@ -134,7 +140,24 @@ function New-ProjectRepository([int]$ProjectId, [string]$RepositoryName) {
 function Invoke-RepositoryCreate {
     Assert-Argument (-not [string]::IsNullOrWhiteSpace($Name)) 'repo-create needs -Name <repository name>.'
     $target = Resolve-Project $Project
+    if ($WhatIf) {
+        Write-Output "WhatIf: POST /api/git/repos not sent: repository '$Name' in project $($target.id) '$($target.name)', default branch $Branch$(if ($Description) { ", description '$Description'" })."
+        return
+    }
     New-ProjectRepository ([int]$target.id) $Name
+}
+
+# The organization a new project goes to. With several the server refuses a project that names none (ORG25-2): said
+# here before anything is sent, with the ids to choose from.
+function Resolve-CreationOrganization {
+    $organizations = @(Invoke-AetheusApi -Path '/api/organizations/administered' | ForEach-Object { $_ } | Sort-Object -Property id)
+    $choices = ($organizations | ForEach-Object { "$($_.id) $($_.name)" }) -join ', '
+    if ($Organization -gt 0) {
+        Assert-Argument (@($organizations | Where-Object { [int]$_.id -eq $Organization }).Count -eq 1) "No organization $Organization. Organizations: $choices."
+        return $Organization
+    }
+    Assert-Argument ($organizations.Count -eq 1) "project-create needs -Organization <id>: the platform has $($organizations.Count) organizations ($choices)."
+    return [int]$organizations[0].id
 }
 
 function Invoke-ProjectCreate {
@@ -143,10 +166,10 @@ function Invoke-ProjectCreate {
     Assert-Argument (-not $external -or $Repository -match '^https://') "-Repository is 'aetheus' or the https address of an external repository, got '$Repository'."
     $taken = @(Get-ProjectList | Where-Object { [string]::Equals($_.name, $Name, [StringComparison]::OrdinalIgnoreCase) })
     Assert-Argument ($taken.Count -eq 0) "A project named '$Name' already exists (id $($taken | ForEach-Object { $_.id }))."
+    $organizationId = Resolve-CreationOrganization
 
-    $body = [ordered]@{ name = $Name; description = $(if ($Description) { $Description } else { '' }); defaultBranch = $Branch }
+    $body = [ordered]@{ name = $Name; description = $(if ($Description) { $Description } else { '' }); defaultBranch = $Branch; organizationId = $organizationId }
     if ($external) { $body.repositoryUrl = $Repository }
-    if ($Organization -gt 0) { $body.organizationId = $Organization }
     $created = Invoke-AetheusApi -Method POST -Path '/api/Projects' -Body $body
     Write-Output "Project $($created.id) '$($created.name)' created (organization $($created.organizationId), default branch $($created.defaultBranch))"
     Write-Output "Project id: $($created.id)"
@@ -196,6 +219,7 @@ $NoCredentialHelper = @('-c', 'credential.helper=')
 function Invoke-Git {
     param([Parameter(Mandatory)][string[]]$Arguments, [switch]$Quiet, [switch]$WithoutCredentialHelper)
     $all = if ($WithoutCredentialHelper) { @($NoCredentialHelper) + $Arguments } else { $Arguments }
+    if ($WhatIf) { throw [AetheusApiException]::new("git $($Arguments[0]) not run: $Command was called with -WhatIf and tried to write. This is a defect of the script.", 0, $false) }
     $output = & git @all 2>&1
     $code = $LASTEXITCODE
     if (-not $Quiet -or $code -ne 0) {
@@ -239,6 +263,19 @@ function Clear-RepositoryPushState([hashtable]$Saved, [string]$WorkDirectory) {
     return , $failures.ToArray()
 }
 
+# repo-push -WhatIf: the refs a push would send, read from the source alone (nothing is cloned, no PAT is given to git).
+function Write-RepositoryPushPlan([string]$CloneUrl) {
+    $lines = @(& git ls-remote $Source 'refs/heads/*' 'refs/tags/*' 2>&1)
+    if ($LASTEXITCODE -ne 0) { throw [AetheusApiException]::new("git ls-remote $Source failed: $($lines -join ' ')", 0, $false) }
+    $refs = Get-GitRefTable $lines
+    Assert-Argument ($refs.ContainsKey("refs/heads/$Branch")) "$Source has no branch '$Branch' to push first (-Branch)."
+    $first = "refs/heads/$Branch"
+    $names = @($first) + @($refs.Keys | Where-Object { $_ -cne $first } | Sort-Object)
+    foreach ($name in $names) { Write-Output "  $name $($refs[$name])" }
+    $tags = @($names | Where-Object { $_ -like 'refs/tags/*' }).Count
+    Write-Output "WhatIf: nothing pushed to ${CloneUrl}: $($names.Count - $tags) branch(es) and $tags tag(s) of $Source would be sent."
+}
+
 # Pushes every branch and tag of -Source (a repository URL, using the user's own Git credentials, or a local path)
 # into the Aetheus repository -Repo: -Branch first, so the pipelines its .pipeline/ files create are bound to it,
 # then every branch, then every tag; then compares both sides ref by ref.
@@ -248,6 +285,10 @@ function Invoke-RepositoryPush {
     $target = Invoke-AetheusApi -Path "/api/git/repos/$Repo"
     Assert-Argument (-not $target.isExternalMirror) "repository $Repo is the mirror of an external repository: it is fetched, never pushed to."
     $cloneUrl = [string]$target.cloneUrl
+    if ($WhatIf) {
+        Write-RepositoryPushPlan $cloneUrl
+        return
+    }
     $user = Invoke-AetheusApi -Path '/api/Users/me'
     $token = Get-PatToken
 
@@ -393,7 +434,7 @@ function Register-RepositoryPipeline($TargetProject) {
         return
     }
     $existing = @{}
-    foreach ($pipeline in (Get-AllPage "/api/Pipelines?projectId=$projectId")) { $existing[([string]$pipeline.name).ToLowerInvariant()] = $pipeline }
+    foreach ($pipeline in (Get-ProjectOwnedPipelineList $projectId)) { $existing[([string]$pipeline.name).ToLowerInvariant()] = $pipeline }
     foreach ($file in $files) {
         $path = [Uri]::EscapeDataString(".pipeline/$($file.name)")
         $blob = Invoke-AetheusApi -Path "/api/git/repos/$($repository.id)/blob?ref=$branchQuery&path=$path"
@@ -461,7 +502,7 @@ function Invoke-PipelineCopy {
     $sourcePrefix = if ($SourcePrefix) { $SourcePrefix } else { ConvertTo-PipelinePrefix $source.name }
     $ids = @()
     if ($Only.Count -gt 0) {
-        $sourcePipelines = Get-AllPage "/api/Pipelines?projectId=$($source.id)"
+        $sourcePipelines = Get-ProjectOwnedPipelineList $source.id
         foreach ($wanted in ($Only -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ })) {
             $match = @($sourcePipelines | Where-Object { [string]::Equals($_.name, $wanted, [StringComparison]::OrdinalIgnoreCase) })
             Assert-Argument ($match.Count -eq 1) "project '$($source.name)' has no pipeline named '$wanted'."
@@ -490,9 +531,24 @@ function Invoke-PipelineCopy {
     }
 }
 
+# -Status of the main script also holds the release statuses (releases, release-status): findings refuses them.
+$FindingStatuses = @('Open', 'Fixed', 'Accepted', 'FalsePositive', 'Mitigated')
+
+# Where a finding is: the file and line of its latest occurrence, else its package or image.
+function Get-FindingLocation($Item) {
+    $occurrence = $Item.latestOccurrence
+    if ($null -ne $occurrence -and $occurrence.filePath) {
+        if ($null -ne $occurrence.startLine) { return "$($occurrence.filePath):$($occurrence.startLine)" }
+        return $occurrence.filePath
+    }
+    if ($null -ne $occurrence -and $occurrence.symbol) { return $occurrence.symbol }
+    return '-'
+}
+
 # The findings of a project (api/Analysis/projects/{id}/findings), Open by default: what lies behind the open, critical and
 # high counts of the grades command.
 function Show-FindingList {
+    Assert-Argument ($Status -in $FindingStatuses) "findings: -Status must be one of $($FindingStatuses -join ', '), not '$Status'."
     $target = Resolve-Project $Project
     $query = "/api/Analysis/projects/$($target.id)/findings?status=$Status"
     if ($Severity) { $query += "&severity=$Severity" }
@@ -505,14 +561,111 @@ function Show-FindingList {
     foreach ($item in $findings) {
         $occurrence = $item.latestOccurrence
         $scanner = if ($null -ne $occurrence -and $occurrence.scannerKey) { $occurrence.scannerKey } else { '-' }
-        $location = '-'
-        if ($null -ne $occurrence -and $occurrence.filePath) {
-            $location = if ($null -ne $occurrence.startLine) { "$($occurrence.filePath):$($occurrence.startLine)" } else { $occurrence.filePath }
-        }
-        elseif ($null -ne $occurrence -and $occurrence.symbol) { $location = $occurrence.symbol }
+        $location = Get-FindingLocation $item
         Write-Output ('{0,7}  {1,-8} {2,-13} {3,-18} {4,-40} {5,-45} {6,-23} {7}' -f $item.id, $item.severity, $item.category, $scanner, $item.ruleId, $location, (Format-Time $item.firstSeenAt), $item.status)
         Write-Output "         $($item.title)"
     }
     $bySeverity = ($findings | Group-Object -Property severity | Sort-Object -Property Name | ForEach-Object { "$($_.Count) $($_.Name)" }) -join ', '
     Write-Output "$($findings.Count) finding(s) $Status of project '$($target.name)': $bySeverity"
+}
+
+# finding-accept records an accepted risk (POST api/Analysis/findings/{id}/decisions, Project.Admin) on open findings:
+# only what the user decided. The limits of the reason are those of CreateAnalysisFindingDecisionRequest, and a finding
+# of the CVE watch is left out because its acceptance needs a length (AcceptedRiskDuration). A test compares them.
+$AcceptReasonMinLength = 10
+$AcceptReasonMaxLength = 2000
+$CveWatchScannerKey = 'cve-watch'
+
+# -Finding as ids. They are split here: `pwsh -File` delivers "1,2" as one string, which [int] would read as 12.
+function ConvertTo-FindingIdList([string[]]$Values) {
+    $ids = @(foreach ($entry in ($Values -split ',')) {
+            $digits = $entry.Trim()
+            Assert-Argument ($digits -match '^[1-9][0-9]{0,8}$') "finding-accept: -Finding takes finding ids, not '$entry'."
+            [int]$digits
+        })
+    return , @($ids | Select-Object -Unique)
+}
+
+# Every id is checked against the project's open findings before the first write: one refusal writes nothing.
+function Invoke-FindingAccept {
+    Assert-Argument ($Finding.Count -gt 0) 'finding-accept needs -Finding <id[,id...]>.'
+    $ids = ConvertTo-FindingIdList $Finding
+    $why = $Text.Trim()
+    Assert-Argument ($why.Length -ge $AcceptReasonMinLength -and $why.Length -le $AcceptReasonMaxLength) "finding-accept: -Text, the reason, needs $AcceptReasonMinLength to $AcceptReasonMaxLength characters (got $($why.Length))."
+    $target = Resolve-Project $Project
+    $open = @{}
+    foreach ($item in (Get-AllPage "/api/Analysis/projects/$($target.id)/findings?status=Open" | ForEach-Object { $_ })) {
+        $open[[int]$item.id] = $item
+    }
+    $refusals = @(foreach ($id in $ids) {
+            if (-not $open.ContainsKey($id)) { "$id is not an open finding of project '$($target.name)'"; continue }
+            $item = $open[$id]
+            if ($item.severity -in 'Critical', 'High') { "$id is $($item.severity)" }
+            elseif ($null -ne $item.latestOccurrence -and $item.latestOccurrence.scannerKey -eq $CveWatchScannerKey) {
+                "$id belongs to the CVE watch, whose acceptance needs a length"
+            }
+        })
+    Assert-Argument ($refusals.Count -eq 0) "finding-accept: nothing written: $($refusals -join '; ')."
+
+    Write-Output "Project $($target.id) '$($target.name)': $($ids.Count) open finding(s) to accept"
+    foreach ($id in $ids) {
+        $item = $open[$id]
+        Write-Output ('  {0,7}  {1,-8} {2,-40} {3}' -f $id, $item.severity, $item.ruleId, (Get-FindingLocation $item))
+    }
+    Write-Output "  reason: $why"
+    if ($WhatIf) {
+        Write-Output "WhatIf: $($ids.Count) decision(s) not sent."
+        return
+    }
+
+    $accepted = [System.Collections.Generic.List[int]]::new()
+    $others = [System.Collections.Generic.List[int]]::new()
+    foreach ($id in $ids) {
+        try {
+            $decision = Invoke-AetheusApi -Method POST -Path "/api/Analysis/findings/$id/decisions" -Body ([ordered]@{ status = 'Accepted'; reason = $why })
+            if ($decision.status -ne 'Accepted') { throw [AetheusApiException]::new('the answer holds no Accepted decision', 0, $false) }
+            $accepted.Add($id)
+            Write-Output "  ${id}: accepted"
+        }
+        catch {
+            # Reported, never dropped: the other ids are still tried and the command ends in failure.
+            $others.Add($id)
+            Write-Output "  ${id}: NOT confirmed: $($_.Exception.Message)"
+        }
+    }
+    $done = if ($accepted.Count -gt 0) { $accepted -join ', ' } else { 'none' }
+    if ($others.Count -gt 0) {
+        throw [AetheusApiException]::new("finding-accept: accepted: $done; not accepted or not confirmed: $($others -join ', ') (check their finding page).", 0, $false)
+    }
+    Write-Output "Accepted: $done"
+}
+
+# VER-27: the package a library project publishes on nuget.org. -Name sets it, -Disable clears it, neither only shows it.
+# The server reads the latest stable version at once, so the line read back says what the project now shows.
+function Invoke-ProjectNuGetPackage {
+    $stored = Resolve-Project $Project
+    Assert-Argument (-not ($Disable -and $Name)) 'project-nuget takes -Name <package id> or -Disable, not both.'
+    if (-not $Disable -and -not $Name) {
+        Write-ProjectNuGetPackage $stored
+        return
+    }
+    $packageId = if ($Disable) { $null } else { $Name }
+    $path = "/api/Projects/$($stored.id)/nuget-package"
+    if ($WhatIf) {
+        Write-ProjectNuGetPackage $stored
+        Write-Output "WhatIf: PUT $path not sent; packageId would be $(if ($packageId) { "'$packageId'" } else { '(none)' })."
+        return
+    }
+    [void](Invoke-AetheusApi -Method PUT -Path $path -Body @{ packageId = $packageId })
+    Write-ProjectNuGetPackage (Invoke-AetheusApi -Path "/api/Projects/$($stored.id)")
+}
+
+function Write-ProjectNuGetPackage($Stored) {
+    $package = $Stored.nuGetPackage
+    if ($null -eq $package) {
+        Write-Output "Project $($Stored.id) '$($Stored.name)': no published package."
+        return
+    }
+    $version = if ($package.version) { $package.version } else { 'unknown' }
+    Write-Output "Project $($Stored.id) '$($Stored.name)': package $($package.packageId), version $version, state $($package.state), read $(Format-Time $package.checkedAt)."
 }

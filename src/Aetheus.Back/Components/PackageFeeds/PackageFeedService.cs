@@ -12,12 +12,13 @@ public class PackageFeedService(
     IAdminChangeNotifier notifier) : IPackageFeedService
 {
     public async Task<PaginatedResult<PackageFeedDto>> GetFeedsAsync(
-        int? projectId, PaginationRequest request, CancellationToken ct = default)
+        int? projectId, PaginationRequest request, CancellationToken ct = default,
+        IReadOnlyCollection<int>? accessibleProjectIds = null)
     {
         var (page, pageSize) = request.Normalize();
         var (items, total) = await repo.GetPagedFeedsAsync(
             projectId, request.Search, page, pageSize,
-            request.SortBy, request.SortDescending, ct, request.Filters).ConfigureAwait(false);
+            request.SortBy, request.SortDescending, ct, request.Filters, accessibleProjectIds).ConfigureAwait(false);
         return new PaginatedResult<PackageFeedDto>
         {
             Items = items,

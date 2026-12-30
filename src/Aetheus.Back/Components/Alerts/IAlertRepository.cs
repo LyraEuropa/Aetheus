@@ -5,7 +5,7 @@ namespace Aetheus.Back.Components.Alerts;
 
 public interface IAlertRepository
 {
-    Task<List<AlertRule>> GetAllAsync(CancellationToken ct = default);
+    Task<List<AlertRule>> GetAllAsync(CancellationToken ct = default, IReadOnlyCollection<int>? serverIds = null);
     Task<List<AlertRule>> GetEnabledAsync(CancellationToken ct = default);
     Task<AlertRule?> GetByIdAsync(int id, CancellationToken ct = default);
     Task<AlertRule?> FindAsync(int id, CancellationToken ct = default);

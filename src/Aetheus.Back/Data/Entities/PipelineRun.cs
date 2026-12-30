@@ -110,6 +110,15 @@ public class PipelineRun
     public bool RunToEnd { get; set; }
 
     /// <summary>
+    /// PIPE-28 (user decision of 2026-12-28): the run went to its end and one of its controls refuses what it built: failing
+    /// tests, or the candidate's seal (<c>PipelineControlVerdict</c>). Such a run ends <see cref="PipelineStatus.Success"/> with
+    /// its grade (F with failing tests), and this flag keeps it from being taken for a clean one: it starts no
+    /// <c>on_success</c> follow-up, so no deployment, and nothing reuses it as a validated run. False on every other run; a
+    /// run ended before the flag existed carries the same fact as <see cref="PipelineStatus.Rejected"/>.
+    /// </summary>
+    public bool ResultRefused { get; set; }
+
+    /// <summary>
     /// R-72: the user who deployed this run's release despite the quality gate (the launch's
     /// <c>GateOverride</c>), null for every run launched without it. With it, the control-plane grade gate
     /// lets the run start; the artifact check and the approval stages still apply.

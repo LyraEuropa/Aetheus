@@ -66,7 +66,7 @@ public class UsersActiveSwitchTests : BunitContext
         _handler.SetJsonResponse(HttpMethod.Put, "api/users/2", new UserDto { Id = 2, Username = "bob", IsActive = false });
         var cut = await RenderPageAsync();
         _handler.SetJsonResponse("api/pipelines/ownership/owned", new List<PipelineOwnershipDto> { new() { PipelineId = 7, PipelineName = "build", OwnerUsername = "bob" } });
-        var dialog = Services.GetRequiredService<OmniDialogService>();
+        var dialog = Services.GetRequiredService<LyraDialogService>();
         Type? opened = null;
         dialog.OnOpen += (_, type, _, _) => opened = type;
 
@@ -88,7 +88,7 @@ public class UsersActiveSwitchTests : BunitContext
     {
         var cut = await RenderPageAsync();
         _handler.SetJsonResponse("api/pipelines/ownership/owned", new List<PipelineOwnershipDto> { new() { PipelineId = 7, PipelineName = "build", OwnerUsername = "bob" } });
-        var dialog = Services.GetRequiredService<OmniDialogService>();
+        var dialog = Services.GetRequiredService<LyraDialogService>();
         Type? opened = null;
         dialog.OnOpen += (_, type, _, _) => opened = type;
 
@@ -159,7 +159,7 @@ public class UsersActiveSwitchTests : BunitContext
         // The read behind the save is still running: what is on screen came from the answer of the save.
         Assert.False(grid.BackgroundRefresh.IsCompleted);
         Assert.Contains("alice", cut.Markup, StringComparison.Ordinal);
-        Assert.Empty(cut.FindAll("thead > tr.omni-data-grid__progress .omni-loading-bar"));
+        Assert.Empty(cut.FindAll("thead > tr.lyra-data-grid__progress .lyra-loading-bar"));
 
         gate.SetResult(UsersWith(bobActive: false));
         await cut.InvokeAsync(() => grid.BackgroundRefresh);
@@ -178,7 +178,7 @@ public class UsersActiveSwitchTests : BunitContext
         await cut.InvokeAsync(() => grid.BackgroundRefresh);
         cut.WaitForAssertion(() => Assert.True(IsOn(SwitchOf(cut, "bob"))));
         Assert.Contains("alice", cut.Markup, StringComparison.Ordinal);
-        Assert.Contains(Services.Toasts(), toast => toast.Severity == OmniEurope.Blazor.Components.OmniSeverity.Danger);
+        Assert.Contains(Services.Toasts(), toast => toast.Severity == LyraEuropa.Blazor.Components.LyraSeverity.Danger);
     }
 
     private static AngleSharp.Dom.IElement SwitchOf(IRenderedComponent<UsersPage> cut, string username)

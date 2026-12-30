@@ -1,12 +1,12 @@
 @* SPDX-License-Identifier: EUPL-1.2 *@
-<OmniRow Gap="OmniSpacing.XSmall">
-    <OmniBadge Icon="@(BadgeIcon.ForState(IsActive ? OmniTone.Success : OmniTone.Neutral))" Fill="OmniFill.Solid" Tone="@(IsActive ? OmniTone.Success : OmniTone.Neutral)">@(IsActive ? L["Active"] : L["Inactive"])</OmniBadge>
+<LyraRow Gap="LyraSpacing.XSmall">
+    <LyraBadge Icon="@(BadgeIcon.ForState(IsActive ? LyraTone.Success : LyraTone.Neutral))" Fill="LyraFill.Solid" Tone="@(IsActive ? LyraTone.Success : LyraTone.Neutral)">@(IsActive ? L["Active"] : L["Inactive"])</LyraBadge>
     @if (Source == MailRecordSource.Adopted)
     {
-        <OmniBadge Icon="@(BadgeIcon.For(OmniTone.Accent))" Fill="OmniFill.Solid" Tone="OmniTone.Accent">@L["MailRecordAdopted"]</OmniBadge>
+        <LyraBadge Icon="@(BadgeIcon.For(LyraTone.Accent))" Fill="LyraFill.Solid" Tone="LyraTone.Accent">@L["MailRecordAdopted"]</LyraBadge>
     }
     @if (MissingSince is not null)
     {
-        <OmniBadge Icon="@(BadgeIcon.For(OmniTone.Warning))" Fill="OmniFill.Solid" Tone="OmniTone.Warning" title="@MissingSince.Value.ToString("g")">@L["MailRecordMissing"]</OmniBadge>
+        <LyraBadge Icon="@(BadgeIcon.For(LyraTone.Warning))" Fill="LyraFill.Solid" Tone="LyraTone.Warning" title="@MissingSince.Value.ToString("g")">@L["MailRecordMissing"]</LyraBadge>
     }
-</OmniRow>
+</LyraRow>

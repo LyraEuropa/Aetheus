@@ -60,14 +60,18 @@ internal static class PublishedAgentReleaseArchive
     }
 
     /// <summary>Unpacks the archives <paramref name="manifest"/> declares into
-    /// <paramref name="directory"/> (replaced whole), each one checked for its declared size and
-    /// SHA-256 and, when it carries one, for its signature (ADR-063, R-20). Nothing is left behind when a check fails.</summary>
+    /// <paramref name="directory"/>, each one checked for its declared size and SHA-256 and, when it carries
+    /// one, for its signature (ADR-063, R-20). Nothing is left behind when a check fails.
+    /// <para>The directory belongs to this one call: the caller picks a name nothing else uses and serves it only
+    /// once this returns, so it is written in place. It used to be a staging directory renamed at the end, and
+    /// Windows refuses to rename a directory while any process (an antivirus, an indexer) reads a file in it: a
+    /// valid release was then skipped until the next refresh (2026-12-29).</para></summary>
     public static async Task ExtractAsync(
         Stream artifact, AgentReleaseManifestDto manifest, string directory, AgentReleaseTrust trust, CancellationToken ct)
     {
         VerifyScannerManifest(manifest, trust);
-        var staging = $"{directory}.staging-{Guid.NewGuid():N}";
-        Directory.CreateDirectory(staging);
+        Directory.CreateDirectory(directory);
+        var complete = false;
         try
         {
             using (var zip = new ZipArchive(artifact, ZipArchiveMode.Read, leaveOpen: false))
@@ -75,19 +79,17 @@ internal static class PublishedAgentReleaseArchive
                 foreach (var archive in manifest.Archives)
                 {
                     await using var target = new FileStream(
-                        Path.Combine(staging, archive.FileName), FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, useAsync: true);
+                        Path.Combine(directory, archive.FileName), FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, useAsync: true);
                     await CopyArchiveAsync(zip, manifest, archive, target, trust, ct).ConfigureAwait(false);
                 }
             }
 
-            if (Directory.Exists(directory))
-                Directory.Delete(directory, recursive: true);
-            Directory.Move(staging, directory);
+            complete = true;
         }
         finally
         {
-            if (Directory.Exists(staging))
-                Directory.Delete(staging, recursive: true);
+            if (!complete)
+                Directory.Delete(directory, recursive: true);
         }
     }
 

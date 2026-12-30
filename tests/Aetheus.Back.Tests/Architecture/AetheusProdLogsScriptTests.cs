@@ -20,8 +20,8 @@ public sealed class AetheusProdLogsScriptTests
         var output = await RunAsync("one-step");
 
         Assert.Contains("OUT: Run 5403  oe-mail-ci #3  Success", output, StringComparison.Ordinal);
-        Assert.Contains("OUT: Step: Build / Run project CI commands (Windows)  Success (exit 0) on DESKTOP, task 62279: last 2 log line(s)", output, StringComparison.Ordinal);
-        Assert.Contains("OUT:   | task 62279 line 2", output, StringComparison.Ordinal);
+        Assert.Contains("OUT: Step: Build / Run project CI commands (Windows)  Success (exit 0) on DESKTOP, task 62279: last 2 log line(s), times in UTC", output, StringComparison.Ordinal);
+        Assert.Contains("OUT:   | 2026-12-29 22:00:01.500 UTC | task 62279 line 2", output, StringComparison.Ordinal);
         Assert.Contains("GET /api/logs/task/62279?maxLines=2", output, StringComparison.Ordinal);
         Assert.DoesNotContain("62280", output, StringComparison.Ordinal);
         Assert.Contains("OUTCOME: completed", output, StringComparison.Ordinal);
@@ -35,8 +35,8 @@ public sealed class AetheusProdLogsScriptTests
         var output = await RunAsync("all-steps");
 
         Assert.Contains("OUT: Step: Build / Run project CI commands  Skipped, no task: no log.", output, StringComparison.Ordinal);
-        Assert.Contains("OUT:   | task 62279 line 1", output, StringComparison.Ordinal);
-        Assert.Contains("OUT:   | task 62280 line 1", output, StringComparison.Ordinal);
+        Assert.Contains("OUT:   | 2026-12-29 21:59:58.123 UTC | task 62279 line 1", output, StringComparison.Ordinal);
+        Assert.Contains("OUT:   | 2026-12-29 21:59:58.123 UTC | task 62280 line 1", output, StringComparison.Ordinal);
         Assert.Contains("WRITES: 0", output, StringComparison.Ordinal);
     }
 

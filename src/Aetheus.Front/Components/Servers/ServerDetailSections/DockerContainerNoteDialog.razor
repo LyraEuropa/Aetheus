@@ -1,13 +1,13 @@
 @* SPDX-License-Identifier: EUPL-1.2 *@
 @* Recette R-80: the comment kept on a container that can reach the host. *@
-<OmniTemplateForm TModel="DockerContainerNoteDialogModel" Model="@_model" OnValidSubmit="@((EditContext context) => Submit((DockerContainerNoteDialogModel)context.Model))">
-    <OmniDataAnnotationsValidator Localizer="@L" />
-    <OmniStack Gap="OmniSpacing.Small">
-        <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted">@ContainerName</OmniText>
-        <OmniFormField For="docker-container-note-comment" Label="@L["DockerContainerNote"]" Help="@L["DockerContainerNoteHelp"]">
-            <OmniTextArea @bind-Value="_model.Comment" Id="docker-container-note-comment" Rows="5"
+<LyraTemplateForm TModel="DockerContainerNoteDialogModel" Model="@_model" OnValidSubmit="@((EditContext context) => Submit((DockerContainerNoteDialogModel)context.Model))">
+    <LyraDataAnnotationsValidator Localizer="@L" />
+    <LyraStack Gap="LyraSpacing.Small">
+        <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted">@ContainerName</LyraText>
+        <LyraFormField For="docker-container-note-comment" Label="@L["DockerContainerNote"]" Help="@L["DockerContainerNoteHelp"]">
+            <LyraTextArea @bind-Value="_model.Comment" Id="docker-container-note-comment" Rows="5"
                 MaxLength="@DockerContainerNoteLimits.CommentMaxLength" ShowCount="true" />
-        </OmniFormField>
-    </OmniStack>
-    <DialogFooter OnCancel="@(() => Dialog.Close())"><OmniButton Variant="OmniButtonVariant.Primary" ButtonType="OmniButtonType.Submit"><Icon><OmniIcon Name="OmniIconName.Check" /></Icon><ChildContent><span>@L["Save"]</span></ChildContent></OmniButton></DialogFooter>
-</OmniTemplateForm>
+        </LyraFormField>
+    </LyraStack>
+    <DialogFooter OnCancel="@(() => Dialog.Close())"><LyraButton Variant="LyraButtonVariant.Primary" ButtonType="LyraButtonType.Submit"><Icon><LyraIcon Name="LyraIconName.Check" /></Icon><ChildContent><span>@L["Save"]</span></ChildContent></LyraButton></DialogFooter>
+</LyraTemplateForm>

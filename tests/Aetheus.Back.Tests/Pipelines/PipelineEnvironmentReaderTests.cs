@@ -74,6 +74,21 @@ public sealed class PipelineEnvironmentReaderTests : IDisposable
             (await facade.GetEnvironmentChecksAsync(10, Ct)).Select(check => check.Id));
     }
 
+    /// <summary>DEPLOY-29: whatever the case of the name, and never a shared environment nor another project's.</summary>
+    [Fact]
+    public async Task TheProductionEnvironments_AreTheProjectsOwn_WhateverTheCaseOfTheirName()
+    {
+        await SeedAsync();
+        _db.Environments.AddRange(
+            new Data.Entities.Environment { Id = 14, Name = "Production", ProjectId = 1 },
+            new Data.Entities.Environment { Id = 15, Name = "preprod", ProjectId = 1 });
+        await _db.SaveChangesAsync(Ct);
+
+        Assert.Equal([10, 14], (await new PipelineEnvironmentRepository(_db).FindProductionEnvironmentsAsync(1, Ct)).Select(found => found.Id));
+        Assert.Equal([11], (await Facade().FindProductionEnvironmentsAsync(2, Ct)).Select(found => found.Id));
+        Assert.Empty(await Facade().FindProductionEnvironmentsAsync(3, Ct));
+    }
+
     /// <summary>2026-11-22: the production server the wizard recorded is read from the project's own library
     /// <c>&lt;slug&gt;.prod</c> only: never another project's library of the same name, never an environment's library, never
     /// another key; an empty entry names nothing. The facade answers the same.</summary>

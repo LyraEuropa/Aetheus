@@ -22,7 +22,7 @@ public sealed class NextReleaseVersionTests : BunitContext
 
     private BunitTestHelper.TestHandler _handler = null!;
 
-    private ImmediateDialogService DialogService => (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+    private ImmediateDialogService DialogService => (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
 
     private void Setup(bool isAdmin)
     {
@@ -48,8 +48,8 @@ public sealed class NextReleaseVersionTests : BunitContext
 
     private static void OpenSplitMenu(IRenderedComponent<ContainerFragment> cut)
     {
-        cut.WaitForElement(".omni-split-button__toggle").Click();
-        cut.WaitForElement(".omni-menu__item");
+        cut.WaitForElement(".lyra-split-button__toggle").Click();
+        cut.WaitForElement(".lyra-menu__item");
     }
 
     [Fact]
@@ -58,10 +58,10 @@ public sealed class NextReleaseVersionTests : BunitContext
         Setup(isAdmin: true);
         var cut = RenderInProjectHost();
 
-        var main = cut.WaitForElement(".omni-split-button__main");
+        var main = cut.WaitForElement(".lyra-split-button__main");
         Assert.Equal("SyncReleases", main.GetAttribute("aria-label"));
         OpenSplitMenu(cut);
-        Assert.Contains(cut.FindAll(".omni-menu__item"), item => item.TextContent.Contains("SetNextVersion", StringComparison.Ordinal));
+        Assert.Contains(cut.FindAll(".lyra-menu__item"), item => item.TextContent.Contains("SetNextVersion", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -71,7 +71,7 @@ public sealed class NextReleaseVersionTests : BunitContext
         var cut = RenderInProjectHost();
 
         cut.WaitForState(() => cut.Markup.Contains("SyncReleases", StringComparison.Ordinal));
-        Assert.Empty(cut.FindAll(".omni-split-button__toggle"));
+        Assert.Empty(cut.FindAll(".lyra-split-button__toggle"));
         Assert.DoesNotContain("SetNextVersion", cut.Markup, StringComparison.Ordinal);
     }
 
@@ -83,7 +83,7 @@ public sealed class NextReleaseVersionTests : BunitContext
         var cut = RenderInProjectHost();
 
         OpenSplitMenu(cut);
-        cut.FindAll(".omni-menu__item").First(item => item.TextContent.Contains("SetNextVersion", StringComparison.Ordinal)).Click();
+        cut.FindAll(".lyra-menu__item").First(item => item.TextContent.Contains("SetNextVersion", StringComparison.Ordinal)).Click();
 
         cut.WaitForAssertion(() => Assert.Equal(typeof(NextReleaseVersionDialog), DialogService.LastComponent));
         var known = Assert.IsType<List<ProjectReleaseSeriesDto>>(DialogService.LastParameters!["KnownSeries"]);
@@ -100,7 +100,7 @@ public sealed class NextReleaseVersionTests : BunitContext
         var cut = RenderInProjectHost();
 
         OpenSplitMenu(cut);
-        cut.FindAll(".omni-menu__item").First(item => item.TextContent.Contains("SetNextVersion", StringComparison.Ordinal)).Click();
+        cut.FindAll(".lyra-menu__item").First(item => item.TextContent.Contains("SetNextVersion", StringComparison.Ordinal)).Click();
 
         cut.WaitForAssertion(() => Assert.Equal(typeof(NextReleaseVersionDialog), DialogService.LastComponent));
         Assert.DoesNotContain(_handler.RequestDetails, r => r.Method == "PUT");
@@ -153,7 +153,7 @@ public sealed class NextReleaseVersionTests : BunitContext
         cut.Find("form").Submit();
 
         cut.WaitForAssertion(() => Assert.Contains("NextVersionAlreadyUsedSuggest", cut.Markup, StringComparison.Ordinal));
-        Assert.NotEmpty(cut.FindAll(".omni-alert"));
+        Assert.NotEmpty(cut.FindAll(".lyra-alert"));
         Assert.Equal(0, DialogService.CloseCount);
         Assert.Null(DialogService.LastCloseResult);
         Assert.NotNull(cut.Find("form"));

@@ -29,6 +29,20 @@ internal static class RunnerLoadOrdering
             .Where(NotUpdatingSystem);
 
     /// <summary>
+    /// The pipeline runners that are there, whether or not they can take a stage now: online and enabled, with an agent that
+    /// can build, even one reserved for its own update or busy with its system updates. Tells an absent agent from a busy one
+    /// (skip_without_agent), never chooses where a stage goes.
+    /// </summary>
+    public static IQueryable<Server> WhereOnlinePipelineRunner(this IQueryable<Server> servers) =>
+        servers.WherePipelineRunner().Where(server => server.Status == ServerStatus.Online);
+
+    /// <summary>The servers that may run pipelines, online or not: enabled as a runner, their agent able to build.</summary>
+    public static IQueryable<Server> WherePipelineRunner(this IQueryable<Server> servers) =>
+        servers
+            .Where(server => server.PipelineRunnerEnabled)
+            .WhereAgentSupports(AgentCapabilities.PipelineBuild);
+
+    /// <summary>
     /// O-31b: <see cref="WhereAvailableRunner"/> narrowed to what a stage needs: its OS, Docker, a POSIX shell, and the
     /// containers-only policy of a runner (<see cref="Server.RequireContainerIsolation"/>), which takes only a
     /// container-isolated stage. The same checks the placement applies to its first choice

@@ -26,11 +26,11 @@ public partial class AlertOccurrenceDetail : IAsyncDisposable
 
     private string Title => _alert is null ? string.Empty : _alert.Operator is not null ? _alert.RuleName : MetricText;
 
-    private OmniTone SeverityTone => _alert?.Severity switch
+    private LyraTone SeverityTone => _alert?.Severity switch
     {
-        AlertSeverity.Critical => OmniTone.Danger,
-        AlertSeverity.Warning => OmniTone.Warning,
-        _ => OmniTone.Accent
+        AlertSeverity.Critical => LyraTone.Danger,
+        AlertSeverity.Warning => LyraTone.Warning,
+        _ => LyraTone.Accent
     };
 
     /// <summary>A rule alert words its metric from the enum; a host check (OOM kill, sudoers drift...) from its own key.</summary>
@@ -69,11 +69,11 @@ public partial class AlertOccurrenceDetail : IAsyncDisposable
     private static string OperatorSymbol(ComparisonOperator? comparison) =>
         comparison is { } known ? AlertThresholdUnit.Symbol(known) : string.Empty;
 
-    private OmniTone RuleStateTone => _alert?.RuleIsEnabled switch
+    private LyraTone RuleStateTone => _alert?.RuleIsEnabled switch
     {
-        true => OmniTone.Success,
-        false => OmniTone.Neutral,
-        _ => OmniTone.Warning
+        true => LyraTone.Success,
+        false => LyraTone.Neutral,
+        _ => LyraTone.Warning
     };
 
     private string RuleStateText => _alert?.RuleIsEnabled switch
@@ -131,8 +131,7 @@ public partial class AlertOccurrenceDetail : IAsyncDisposable
             await hub.StartAsync();
             await hub.InvokeAsync("JoinAlertGroup");
         }
-        catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException or TaskCanceledException
-            or Microsoft.AspNetCore.SignalR.HubException)
+        catch (Exception ex) when (ExpectedFailures.IsRealtime(ex))
         {
             // Hub unavailable or refused: the page keeps what it loaded.
             Logger.LogRealtimeUnavailable(ex, "AlertOccurrenceDetail.OnAfterRenderAsync");
@@ -166,13 +165,7 @@ public partial class AlertOccurrenceDetail : IAsyncDisposable
         _alertsHub = null;
         if (hub is not null)
         {
-            try { await hub.InvokeAsync("LeaveAlertGroup"); }
-            catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException or TaskCanceledException
-                or Microsoft.AspNetCore.SignalR.HubException)
-            {
-                // Leaving the group is best effort: the connection is disposed just below anyway.
-                Logger.LogRealtimeUnavailable(ex, "AlertOccurrenceDetail.DisposeAsync");
-            }
+            await hub.LeaveBestEffortAsync("LeaveAlertGroup");
             await hub.DisposeAsync();
         }
         GC.SuppressFinalize(this);

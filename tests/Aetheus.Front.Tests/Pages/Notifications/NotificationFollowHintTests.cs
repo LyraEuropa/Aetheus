@@ -134,14 +134,14 @@ public sealed class NotificationFollowHintTests : BunitContext
         Assert.Equal(group, NotificationPreferencesPanel.GroupKey(eventType));
 
     [Theory]
-    [InlineData(NotificationEventTypes.ReleaseDeployed, OmniIconName.CloudArrowUp)]
-    [InlineData(NotificationEventTypes.AgentUpdateCompleted, OmniIconName.Upgrade)]
-    [InlineData(NotificationEventTypes.AgentUpdateFailed, OmniIconName.Error)]
-    [InlineData(NotificationEventTypes.PipelineApprovalRequested, OmniIconName.Stamp)]
-    [InlineData("pipeline.other", OmniIconName.RocketLaunch)]
-    [InlineData("analysis.gate.blocked", OmniIconName.ShieldWarning)]
-    [InlineData("analysis.report.completed", OmniIconName.ShieldCheck)]
-    [InlineData("custom.unknown", OmniIconName.Bell)]
-    public void EventIcon_ExactTypeFirst_ThenTheMostSpecificFamily(string eventType, OmniIconName expected) =>
+    [InlineData(NotificationEventTypes.ReleaseDeployed, LyraIconName.CloudArrowUp)]
+    [InlineData(NotificationEventTypes.AgentUpdateCompleted, LyraIconName.Upgrade)]
+    [InlineData(NotificationEventTypes.AgentUpdateFailed, LyraIconName.Error)]
+    [InlineData(NotificationEventTypes.PipelineApprovalRequested, LyraIconName.Stamp)]
+    [InlineData("pipeline.other", LyraIconName.RocketLaunch)]
+    [InlineData("analysis.gate.blocked", LyraIconName.ShieldWarning)]
+    [InlineData("analysis.report.completed", LyraIconName.ShieldCheck)]
+    [InlineData("custom.unknown", LyraIconName.Bell)]
+    public void EventIcon_ExactTypeFirst_ThenTheMostSpecificFamily(string eventType, LyraIconName expected) =>
         Assert.Equal(expected, NotificationLabels.EventIcon(eventType));
 }

@@ -2,7 +2,7 @@
 @* R-28: the exclusion rules of the organization. A rule moves the log lines it matches to the page's second tab;
    it filters the view only, nothing is removed. Opened from the page's menu (all the rules) or from a log line
    (the new rule is pre-filled from that line). No field takes the focus on open. *@
-<OmniStack Gap="OmniSpacing.Medium">
+<LyraStack Gap="LyraSpacing.Medium">
     @if (_organizationId is null)
     {
         @* R-34: the organization is chosen in the dialog itself; the rules load once it is. *@
@@ -10,27 +10,27 @@
     }
     else
     {
-        <OmniTemplateForm TModel="SystemLogRuleModel" Model="@_model" OnValidSubmit="@AddAsync">
-            <OmniDataAnnotationsValidator Localizer="@L" />
-            <OmniFormField Label="@L["SystemLogRulePattern"]" Help="@L["SystemLogRulePatternHelp"]" For="system-log-rule-pattern" Required="true">
-                <OmniTextBox Id="system-log-rule-pattern" @bind-Value="_model.Pattern" />
-            </OmniFormField>
+        <LyraTemplateForm TModel="SystemLogRuleModel" Model="@_model" OnValidSubmit="@AddAsync">
+            <LyraDataAnnotationsValidator Localizer="@L" />
+            <LyraFormField Label="@L["SystemLogRulePattern"]" Help="@L["SystemLogRulePatternHelp"]" For="system-log-rule-pattern" Required="true">
+                <LyraTextBox Id="system-log-rule-pattern" @bind-Value="_model.Pattern" />
+            </LyraFormField>
             <ValidationMessage For="@(() => _model.Pattern)" />
-            <OmniFormField Label="@L["SystemLogRuleCategory"]" Help="@L["SystemLogRuleCategoryHelp"]" For="system-log-rule-category">
-                <OmniTextBox Id="system-log-rule-category" @bind-Value="_model.Category" />
-            </OmniFormField>
+            <LyraFormField Label="@L["SystemLogRuleCategory"]" Help="@L["SystemLogRuleCategoryHelp"]" For="system-log-rule-category">
+                <LyraTextBox Id="system-log-rule-category" @bind-Value="_model.Category" />
+            </LyraFormField>
             <ValidationMessage For="@(() => _model.Category)" />
-            <OmniButton Variant="OmniButtonVariant.Primary" ButtonType="OmniButtonType.Submit" Busy="@_saving"><Icon><OmniIcon Name="OmniIconName.Add" /></Icon><ChildContent><span>@L["SystemLogRuleAdd"]</span></ChildContent></OmniButton>
-        </OmniTemplateForm>
+            <LyraButton Variant="LyraButtonVariant.Primary" ButtonType="LyraButtonType.Submit" Busy="@_saving"><Icon><LyraIcon Name="LyraIconName.Add" /></Icon><ChildContent><span>@L["SystemLogRuleAdd"]</span></ChildContent></LyraButton>
+        </LyraTemplateForm>
 
         @if (_error is not null)
         {
-            <OmniAlert Severity="OmniSeverity.Danger">@_error</OmniAlert>
+            <LyraAlert Severity="LyraSeverity.Danger">@_error</LyraAlert>
         }
 
         @if (_loadFailed)
         {
-            <OmniAlert Severity="OmniSeverity.Danger">@L["LoadFailed"]</OmniAlert>
+            <LyraAlert Severity="LyraSeverity.Danger">@L["LoadFailed"]</LyraAlert>
         }
         else if (_rules.Count == 0)
         {
@@ -38,23 +38,23 @@
         }
         else
         {
-            <OmniStack Gap="OmniSpacing.Small" Class="system-log-rules">
+            <LyraStack Gap="LyraSpacing.Small" Class="system-log-rules">
                 @foreach (var rule in _rules)
                 {
                     var current = rule;
-                    <OmniRow Align="OmniAlignment.Center" Justify="OmniJustification.Between" Gap="OmniSpacing.Small" Class="system-log-rule">
-                        <OmniSwitch TValue="bool" Value="@current.Enabled" ValueChanged="@(enabled => SetEnabledAsync(current, enabled))" Id="@($"system-log-rule-{current.Id}")">
+                    <LyraRow Align="LyraAlignment.Center" Justify="LyraJustification.Between" Gap="LyraSpacing.Small" Class="system-log-rule">
+                        <LyraSwitch TValue="bool" Value="@current.Enabled" ValueChanged="@(enabled => SetEnabledAsync(current, enabled))" Id="@($"system-log-rule-{current.Id}")">
                             <span title="@current.Pattern">@current.Pattern</span>
                             @if (current.Category.Length > 0)
                             {
-                                <OmniBadge Icon="@(BadgeIcon.ForState(OmniTone.Neutral))" Fill="OmniFill.Solid" Tone="OmniTone.Neutral">@current.Category</OmniBadge>
+                                <LyraBadge Icon="@(BadgeIcon.ForState(LyraTone.Neutral))" Fill="LyraFill.Solid" Tone="LyraTone.Neutral">@current.Category</LyraBadge>
                             }
-                        </OmniSwitch>
-                        <OmniButton Variant="OmniButtonVariant.Danger" OnClick="@(() => DeleteAsync(current))" Label="@L["SystemLogRuleDelete"]" title="@L["SystemLogRuleDelete"]"><Icon><OmniIcon Name="OmniIconName.Delete" /></Icon></OmniButton>
-                    </OmniRow>
+                        </LyraSwitch>
+                        <LyraButton Variant="LyraButtonVariant.Danger" OnClick="@(() => DeleteAsync(current))" Label="@L["SystemLogRuleDelete"]" title="@L["SystemLogRuleDelete"]"><Icon><LyraIcon Name="LyraIconName.Delete" /></Icon></LyraButton>
+                    </LyraRow>
                 }
-            </OmniStack>
+            </LyraStack>
         }
     }
     <DialogFooter CancelText="@L["Close"]" OnCancel="@(() => Dialog.Close())" />
-</OmniStack>
+</LyraStack>

@@ -8,25 +8,25 @@
    instead of an absent block (a tab never disappears), and nothing at all when the back could not answer. *@
 @if (_schema is { LastGate: { } lastGate } schema)
 {
-    <OmniStack data-testid="environment-schema-tracking">
+    <LyraStack data-testid="environment-schema-tracking">
         @if (ShowTitle)
         {
-            <OmniHeading Level="OmniHeadingLevel.H5">@L["EnvironmentSchemaTrackingTitle"]</OmniHeading>
+            <LyraHeading Level="LyraHeadingLevel.H5">@L["EnvironmentSchemaTrackingTitle"]</LyraHeading>
         }
         <PipelineRunMigrationGate Gates="@(new[] { lastGate })" />
-        <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="omni-u-text-muted">
+        <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted" Class="lyra-u-text-muted">
             <a href="@RunHref(lastGate)" data-testid="environment-schema-run-link">@string.Format(L["EnvironmentSchemaLastGateRun"].Value, lastGate.RunNumber)</a>
-        </OmniText>
+        </LyraText>
         <SchemaPendingContractions Contractions="@schema.PendingContractions" />
-    </OmniStack>
+    </LyraStack>
 }
 else if (_schema is not null)
 {
-    <OmniStack data-testid="environment-schema-tracking-empty">
+    <LyraStack data-testid="environment-schema-tracking-empty">
         @if (ShowTitle)
         {
-            <OmniHeading Level="OmniHeadingLevel.H5">@L["EnvironmentSchemaTrackingTitle"]</OmniHeading>
+            <LyraHeading Level="LyraHeadingLevel.H5">@L["EnvironmentSchemaTrackingTitle"]</LyraHeading>
         }
-        <OmniEmptyState Title="@L["SchemaTrackingNoVerdictTitle"]" Description="@L["SchemaTrackingNoVerdictEnvironment"]" />
-    </OmniStack>
+        <LyraEmptyState Title="@L["SchemaTrackingNoVerdictTitle"]" Description="@L["SchemaTrackingNoVerdictEnvironment"]" />
+    </LyraStack>
 }

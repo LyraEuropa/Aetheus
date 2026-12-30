@@ -64,7 +64,7 @@ public class ServerRkhunterSectionRenderTests : BunitContext
     {
         var cut = RenderInstalled(new RkhunterDataDto { IsInstalled = true, Version = "1.4.6", LastScanStatus = "none" });
 
-        Assert.Contains(cut.FindAll(".omni-badge"), badge => badge.TextContent.Trim() == "LastScan: RkhunterStatusNone");
+        Assert.Contains(cut.FindAll(".lyra-badge"), badge => badge.TextContent.Trim() == "LastScan: RkhunterStatusNone");
         Assert.DoesNotContain("RkhunterStatusUnknown", cut.Markup, StringComparison.Ordinal);
         // No scan yet: no warning count either ("Aucun scan (0 avertissements)" read as a scan result).
         Assert.DoesNotContain("(0 Warnings)", cut.Markup, StringComparison.Ordinal);
@@ -74,13 +74,13 @@ public class ServerRkhunterSectionRenderTests : BunitContext
     public void Renders_InstalledState_ShowsInstalledBadgeAndScanActions_WithoutTitleHeading()
     {
         var cut = RenderInstalled();
-        Assert.Contains(cut.FindAll(".omni-badge"), badge => badge.TextContent.Trim() == "Installed");
+        Assert.Contains(cut.FindAll(".lyra-badge"), badge => badge.TextContent.Trim() == "Installed");
         Assert.Contains("RunScan", cut.Markup, StringComparison.Ordinal);
         // R3-42: Scan is the zone's only button; the logs sit in its split-button menu.
-        Assert.Single(cut.FindAll(".test-outlet > .omni-split-button"));
-        Assert.Empty(cut.Find(".test-outlet").QuerySelectorAll("button.omni-button").Where(b => !b.ClassName!.Contains("omni-split-button", StringComparison.Ordinal)).Select(b => b.OuterHtml[..Math.Min(300, b.OuterHtml.Length)]));
-        cut.Find(".omni-split-button__toggle").Click();
-        Assert.Contains(cut.FindAll(".omni-split-button__menu .omni-menu__item"),
+        Assert.Single(cut.FindAll(".test-outlet > .lyra-split-button"));
+        Assert.Empty(cut.Find(".test-outlet").QuerySelectorAll("button.lyra-button").Where(b => !b.ClassName!.Contains("lyra-split-button", StringComparison.Ordinal)).Select(b => b.OuterHtml[..Math.Min(300, b.OuterHtml.Length)]));
+        cut.Find(".lyra-split-button__toggle").Click();
+        Assert.Contains(cut.FindAll(".lyra-split-button__menu .lyra-menu__item"),
             item => item.TextContent.Contains("ViewLogs", StringComparison.Ordinal));
         // The page header already shows the title: the section no longer repeats it.
         Assert.DoesNotContain("RKHunter", cut.Markup, StringComparison.Ordinal);
@@ -347,12 +347,12 @@ public class ServerRkhunterSectionRenderTests : BunitContext
     }
 
     [Theory]
-    [InlineData("clean", OmniTone.Success)]
-    [InlineData("warning", OmniTone.Warning)]
-    [InlineData("other", OmniTone.Neutral)]
-    public void GetScanBadgeStyle_ReturnsCorrectStyle(string status, OmniTone expected)
+    [InlineData("clean", LyraTone.Success)]
+    [InlineData("warning", LyraTone.Warning)]
+    [InlineData("other", LyraTone.Neutral)]
+    public void GetScanBadgeStyle_ReturnsCorrectStyle(string status, LyraTone expected)
     {
         var method = typeof(ServerRkhunterSection).GetMethod("GetScanBadgeStyle", StaticPriv)!;
-        Assert.Equal(expected, (OmniTone)method.Invoke(null, [status])!);
+        Assert.Equal(expected, (LyraTone)method.Invoke(null, [status])!);
     }
 }

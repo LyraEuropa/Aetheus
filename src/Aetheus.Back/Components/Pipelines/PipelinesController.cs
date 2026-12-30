@@ -102,6 +102,7 @@ public class PipelinesController(
             return Forbid();
         if (!await ownerAuthz.CanOwnAsync(User, request.ProjectId, request.EnvironmentId, request.ProjectServerId, ct))
             return Forbid();
+        await authz.RequireOwnerInChosenOrganizationAsync(request.ProjectId, request.EnvironmentId, request.ProjectServerId, ct);
 
         // Reject invalid YAML at save time with the concrete errors (same contract as
         // TriggerRun/Preflight) so the editor can surface them instead of failing generically.
@@ -130,6 +131,7 @@ public class PipelinesController(
         if (!await ownerAuthz.CanOwnAsync(User, existing.ProjectId, existing.EnvironmentId, existing.ProjectServerId, ct)
             || !await ownerAuthz.CanOwnAsync(User, request.ProjectId, request.EnvironmentId, request.ProjectServerId, ct))
             return Forbid();
+        await authz.RequireOwnerKeptAsync(ResourceType.Pipeline, id, request.ProjectId, request.EnvironmentId, request.ProjectServerId, ct);
 
         // Turning a schedule on starts runs on its own: it takes the right to run the pipeline, whoever ends
         // up owning it. Same rule as PUT api/pipelines/{id}/schedule.
@@ -224,6 +226,7 @@ public class PipelinesController(
     /// <summary>The launch options this instance offers for a manual run, so the run dialog shows only
     /// what the backend will accept.</summary>
     [HttpGet("run-options")]
+    [NotOrganizationScoped("A launch option of the platform.")]
     public async Task<ActionResult<PipelineRunOptionsDto>> GetRunOptions(CancellationToken ct) =>
         Ok(new PipelineRunOptionsDto { RunToEndAllowed = await runToEnd.IsAllowedAsync(ct) });
 
@@ -321,7 +324,7 @@ public class PipelinesController(
     public async Task<ActionResult<YamlValidationResultDto>> ValidateYaml(
         [FromBody] ValidateYamlRequest request, CancellationToken ct)
     {
-        int? organizationId = request.OrganizationId;
+        int? organizationId = request.OrganizationId ?? authz.SelectedOrganizationId;
         if (!User.IsInRole("Admin"))
         {
             // ADR-059: membership alone grants nothing; a role must let the caller read pipelines there.

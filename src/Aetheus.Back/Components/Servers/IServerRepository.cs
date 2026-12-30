@@ -118,9 +118,11 @@ public interface IServerRepository
         CancellationToken ct = default);
 
     /// <summary>Returns a filtered and sorted page of the server task log, newest first when no
-    /// sort is supplied.</summary>
+    /// sort is supplied. The lines <paramref name="reader"/> may not read are neither listed, nor counted, nor
+    /// reachable by a filter.</summary>
     Task<(List<TaskLog> Items, int TotalCount)> GetLogsPagedAsync(
         int serverId,
+        TaskLogReader reader,
         int page,
         int pageSize,
         IReadOnlyList<GridFilter>? filters = null,

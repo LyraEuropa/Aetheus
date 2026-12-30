@@ -2,8 +2,8 @@
 using System.Reflection;
 using Aetheus.Front.Components.Dashboards;
 using Bunit;
+using LyraEuropa.Blazor.Components;
 using Microsoft.Extensions.DependencyInjection;
-using OmniEurope.Blazor.Components;
 
 namespace Aetheus.Front.Tests.Pages.Dashboard;
 
@@ -75,10 +75,10 @@ public class HomeDeepTests : BunitContext
             Assert.Equal(degraded, summary.DegradedCount);
         });
 
-        // OmniTone.Warning is unique to the Degraded badge in the app-summary row (Up=Success, Down=Danger,
+        // LyraTone.Warning is unique to the Degraded badge in the app-summary row (Up=Success, Down=Danger,
         // Unknown=Neutral). Matched on its own label so the first-run onboarding card, which also renders
         // warning badges, cannot satisfy the assertion in its place.
-        var degradedBadge = cut.FindAll(".omni-badge--warning")
+        var degradedBadge = cut.FindAll(".lyra-badge--warning")
             .SingleOrDefault(badge => badge.TextContent.Contains("AppHealthDegraded", StringComparison.Ordinal));
         Assert.Equal(expectBadge, degradedBadge is not null);
         if (expectBadge)
@@ -92,7 +92,6 @@ public class HomeDeepTests : BunitContext
         _handler.SetJsonResponse(HttpMethod.Get, "api/appmonitoring/summary",
             new AppMonitoringSummaryDto
             {
-                TotalCount = 2,
                 UpCount = 2,
                 Applications =
                 [
@@ -112,7 +111,7 @@ public class HomeDeepTests : BunitContext
         var cut = Render<Home>();
         cut.WaitForAssertion(() => Assert.Contains("healthy-with-analytics", cut.Markup));
 
-        var grid = Assert.Single(cut.FindComponents<OmniDataGrid<MonitoredAppStatusDto>>());
+        var grid = Assert.Single(cut.FindComponents<LyraDataGrid<MonitoredAppStatusDto>>());
         Assert.Equal(2, grid.Instance.Items.Count);
         Assert.Contains("healthy-without-analytics", cut.Markup);
         Assert.Contains("CurrentVisitors", cut.Markup);
@@ -133,7 +132,6 @@ public class HomeDeepTests : BunitContext
         _handler.SetJsonResponse(HttpMethod.Get, "api/appmonitoring/summary",
             new AppMonitoringSummaryDto
             {
-                TotalCount = 1,
                 UpCount = 1,
                 Applications =
                 [
@@ -148,7 +146,7 @@ public class HomeDeepTests : BunitContext
         var cut = Render<Home>();
         cut.WaitForAssertion(() => Assert.Contains("w1", cut.Markup));
 
-        var grid = Assert.Single(cut.FindComponents<OmniDataGrid<MonitoredAppStatusDto>>());
+        var grid = Assert.Single(cut.FindComponents<LyraDataGrid<MonitoredAppStatusDto>>());
         Assert.Contains("CurrentVisitors", cut.Markup);
         Assert.Equal("0", grid.Find("[data-testid='online-audience-count']").TextContent.Trim());
         Assert.Empty(grid.FindAll("[data-testid='online-audience-waiting']"));
@@ -163,7 +161,6 @@ public class HomeDeepTests : BunitContext
         _handler.SetJsonResponse(HttpMethod.Get, "api/appmonitoring/summary",
             new AppMonitoringSummaryDto
             {
-                TotalCount = 1,
                 UpCount = 1,
                 Applications =
                 [
@@ -209,16 +206,16 @@ public class HomeDeepTests : BunitContext
     public void GetRunBadge_Success_ReturnsBadgeStyle()
     {
         var method = typeof(Home).GetMethod("GetRunBadge", BindingFlags.NonPublic | BindingFlags.Static)!;
-        var result = (OmniTone)method.Invoke(null, [PipelineStatus.Success])!;
-        Assert.Equal(OmniTone.Success, result);
+        var result = (LyraTone)method.Invoke(null, [PipelineStatus.Success])!;
+        Assert.Equal(LyraTone.Success, result);
     }
 
     [Fact]
     public void GetRunBadge_Failed_ReturnsDanger()
     {
         var method = typeof(Home).GetMethod("GetRunBadge", BindingFlags.NonPublic | BindingFlags.Static)!;
-        var result = (OmniTone)method.Invoke(null, [PipelineStatus.Failed])!;
-        Assert.Equal(OmniTone.Danger, result);
+        var result = (LyraTone)method.Invoke(null, [PipelineStatus.Failed])!;
+        Assert.Equal(LyraTone.Danger, result);
     }
 
     [Fact]

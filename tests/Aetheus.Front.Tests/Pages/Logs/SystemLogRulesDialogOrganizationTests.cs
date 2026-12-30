@@ -21,7 +21,7 @@ public sealed class SystemLogRulesDialogOrganizationTests : BunitContext
         BunitTestHelper.UseImmediateDialogs(this);
         Services.AddSingleton<IStringLocalizer<Aetheus.Front.Resources.AppStrings>>(ResxLocalizer.English());
         _handler.SetJsonResponse("api/organizations/me", new List<MyOrganizationDto>());
-        _handler.SetJsonResponse("api/organizations/administered", new List<AdministeredOrganizationDto> { new(7, "Acme", []) });
+        _handler.SetJsonResponse("api/organizations/administered", new List<AdministeredOrganizationDto> { new(7, "Acme", []), new(8, "Other", []) });
         _handler.SetJsonResponse("api/system-log-rules?organizationId=7", new List<SystemLogExclusionRuleDto>());
     }
 

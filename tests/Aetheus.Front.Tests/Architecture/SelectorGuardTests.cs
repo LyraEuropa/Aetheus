@@ -19,7 +19,7 @@ namespace Aetheus.Front.Tests.Architecture;
 ///    referenced by a test is a stale selector that would time out; this fails the build
 ///    instead, pointing at the offending file:line.
 ///
-/// Framework classes with the <c>rz-</c> or <c>omni-</c> prefixes are intentionally excluded:
+/// Framework classes with the <c>rz-</c> or <c>lyra-</c> prefixes are intentionally excluded:
 /// they live in packages, not in <c>src/</c>, so they cannot be resolved against app source.
 ///
 /// The scan reads the .cs files from disk (no Roslyn dependency) and resolves the repo
@@ -119,7 +119,7 @@ public class SelectorGuardTests
                 foreach (var cls in ExtractTargetedClasses(StripLineComment(lines[i])))
                 {
                     if (cls.StartsWith("rz-", StringComparison.Ordinal)
-                        || cls.StartsWith("omni-", StringComparison.Ordinal)) continue;
+                        || cls.StartsWith("lyra-", StringComparison.Ordinal)) continue;
                     classesChecked++;
 
                     if (!frontClasses.Contains(cls))

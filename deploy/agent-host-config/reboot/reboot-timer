@@ -1,0 +1,162 @@
+#!/bin/sh
+# SPDX-License-Identifier: EUPL-1.2
+# Aetheus nightly reboot timer (ADR-066) - root-owned, run by the agent through /etc/sudoers.d/aetheus-reboot-timer.
+#   reboot-timer apply HH:MM ZONE   the server restarts every night at that hour of that IANA time zone
+#   reboot-timer remove             it no longer does
+# The only writer of aetheus-nightly-reboot.timer and .service in /etc/systemd/system. The two values are re-validated
+# here, whatever the caller checked, and nothing else of the units can be chosen: their only command is a reboot.
+# Success: exit 0 and one line on stdout,
+#   reboot-timer: applied HH:MM ZONE next=EPOCH     written and armed
+#   reboot-timer: unchanged HH:MM ZONE next=EPOCH   already so, nothing touched
+#   reboot-timer: removed | reboot-timer: absent    there was one | there was none
+# Failure: one line on stderr and 64 (usage), 65 (hour or time zone refused), 69 (systemd too old), 70 (systemd did not
+# apply it), 73 (a file or directory is not as root left it), 75 (another call is running).
+set -eu
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+LC_ALL=C
+export PATH LC_ALL
+umask 022
+
+UNIT_DIR=/etc/systemd/system
+TIMER=aetheus-nightly-reboot.timer
+SERVICE=aetheus-nightly-reboot.service
+STATE_DIR=/var/lib/aetheus-nightly-reboot
+CHECK=/usr/local/lib/aetheus/nightly-reboot-check
+ZONEINFO=/usr/share/zoneinfo
+new_timer=""
+new_service=""
+
+stop() { _code="$1"; shift; echo "reboot-timer: $*" >&2; exit "$_code"; }
+# systemd's tools read many environment variables (unit paths, pager, bus): they get none of the caller's.
+clean() { env -i PATH="$PATH" LC_ALL=C TZ=UTC "$@"; }
+is_link_or_not_a_file() { [ -L "$1" ] || { [ -e "$1" ] && [ ! -f "$1" ]; }; }
+
+# A case pattern judges the whole argument, line breaks included (grep would judge each line on its own).
+valid_time() { case "$1" in [01][0-9]:[0-5][0-9]|2[0-3]:[0-5][0-9]) return 0 ;; *) return 1 ;; esac; }
+
+# An Area/City name of the system's own database: no dot (so no ".."), no leading slash, no space, at most three parts.
+# right/ counts leap seconds, and localtime, posixrules, posix/ and Factory are not places.
+valid_zone() {
+    [ "${#1}" -le 64 ] || return 1
+    case "$1" in
+        ''|*[!A-Za-z0-9_+/-]*|/*|*/|*//*|*/*/*/*) return 1 ;;
+        right/*|posix/*|localtime|posixrules|Factory) return 1 ;;
+    esac
+    case "${1%%/*}" in *[!A-Za-z_]*) return 1 ;; esac
+    [ -f "$ZONEINFO/$1" ] && [ "$(head -c 4 "$ZONEINFO/$1" | tr -d '\0')" = TZif ]
+}
+
+# A directory only root can change: nobody else can then swap a file of it between two steps below.
+require_root_directory() {
+    [ -d "$1" ] && [ ! -L "$1" ] \
+        && [ -z "$(find "$1" -maxdepth 0 \( ! -user 0 -o -perm -g+w -o -perm -o+w \) -print)" ] \
+        || stop 73 "refused: $1 is not a directory that root alone can change"
+}
+
+# One call at a time. The lock file is root's alone (0600): no other account can hold it. It is opened read-only, because
+# the agent's sandbox leaves only $UNIT_DIR writable.
+take_lock() {
+    if is_link_or_not_a_file "$STATE_DIR/lock" || [ ! -e "$STATE_DIR/lock" ]; then
+        stop 73 "refused: $STATE_DIR/lock is not the file the agent installer created, run the installer again"
+    fi
+    exec 9<"$STATE_DIR/lock"
+    flock -w 30 9 || stop 75 "busy: another call is still running"
+}
+
+# A link there is not ours: a masked unit is a link to /dev/null, the administrator's refusal.
+refuse_foreign_units() {
+    for _unit in "$TIMER" "$SERVICE"; do
+        if is_link_or_not_a_file "$UNIT_DIR/$_unit"; then
+            stop 73 "refused: $UNIT_DIR/$_unit is not a regular file (masked by the administrator?)"
+        fi
+    done
+}
+
+forget_copies() {
+    [ -z "$new_timer" ] || rm -f -- "${new_timer:?}"
+    [ -z "$new_service" ] || rm -f -- "${new_service:?}"
+}
+
+# The copy $1, complete and on disk, takes the place of the unit $2 in one rename, which follows no link.
+install_unit() {
+    chmod 644 "$1"
+    sync "$1"
+    mv -fT -- "$1" "$UNIT_DIR/$2"
+}
+
+armed() {
+    clean systemctl is-enabled --quiet "$TIMER" && clean systemctl is-active --quiet "$TIMER" \
+        && [ "$(clean systemctl show --property=NeedDaemonReload "$TIMER" "$SERVICE" | sort -u | tr -d '\n')" = NeedDaemonReload=no ]
+}
+
+report() {
+    _next="$("$CHECK" next)" || stop 70 "failed: $TIMER is armed but its next reboot cannot be read"
+    echo "reboot-timer: $1 $time $zone next=$_next"
+}
+
+apply() {
+    time="$1"
+    zone="$2"
+    valid_time "$time" || stop 65 "refused: the hour must be HH:MM, from 00:00 to 23:59"
+    valid_zone "$zone" || stop 65 "refused: the time zone is not one of $ZONEINFO"
+    # ExecCondition= (once per day) exists from systemd 243: an older one would ignore it and reboot twice.
+    _version="$(clean systemctl --version | awk 'NR == 1 { print $2 + 0 }')"
+    [ "$_version" -ge 243 ] || stop 69 "refused: systemd $_version is older than 243"
+    _hour="${time%%:*}"
+    next_hour="$(printf '%02d' "$(( (${_hour#0} + 1) % 24 ))")"
+    clean systemd-analyze calendar "*-*-* $time:00 $zone" "*-*-* $next_hour:00:01 $zone" >/dev/null 2>&1 \
+        || stop 65 "refused: systemd does not accept this hour and time zone"
+
+    require_root_directory "$UNIT_DIR"
+    require_root_directory "$STATE_DIR"
+    take_lock
+    refuse_foreign_units
+    trap forget_copies EXIT
+    # Names systemd ignores (no unit suffix), in the same directory so that the rename is atomic.
+    new_timer="$(mktemp "$UNIT_DIR/.$TIMER.XXXXXX")"
+    new_service="$(mktemp "$UNIT_DIR/.$SERVICE.XXXXXX")"
+    cat >"$new_timer" <<UNIT
+#{include:reboot/aetheus-nightly-reboot.timer}#
+UNIT
+    cat >"$new_service" <<'UNIT'
+#{include:reboot/aetheus-nightly-reboot.service}#
+UNIT
+    if cmp -s "$new_timer" "$UNIT_DIR/$TIMER" && cmp -s "$new_service" "$UNIT_DIR/$SERVICE" && armed; then
+        report unchanged
+        return
+    fi
+    install_unit "$new_service" "$SERVICE"
+    install_unit "$new_timer" "$TIMER"
+    { clean systemctl daemon-reload \
+        && clean systemctl enable --quiet "$TIMER" \
+        && clean systemctl restart "$TIMER" \
+        && armed; } || stop 70 "failed: systemd did not arm $TIMER; the same call can be made again"
+    report applied
+}
+
+remove() {
+    require_root_directory "$UNIT_DIR"
+    require_root_directory "$STATE_DIR"
+    take_lock
+    refuse_foreign_units
+    if [ ! -e "$UNIT_DIR/$TIMER" ] && [ ! -e "$UNIT_DIR/$SERVICE" ]; then
+        echo "reboot-timer: absent"
+        return
+    fi
+    if [ -e "$UNIT_DIR/$TIMER" ]; then
+        clean systemctl disable --quiet --now "$TIMER" || stop 70 "failed: systemd did not disarm $TIMER"
+    fi
+    # A reboot still waiting for packages is called off too.
+    if [ -e "$UNIT_DIR/$SERVICE" ]; then
+        clean systemctl stop "$SERVICE" || stop 70 "failed: systemd did not stop $SERVICE"
+    fi
+    rm -f -- "${UNIT_DIR:?}/${TIMER:?}" "${UNIT_DIR:?}/${SERVICE:?}"
+    clean systemctl daemon-reload || stop 70 "failed: systemd did not reload its units"
+    echo "reboot-timer: removed"
+}
+
+case "${1:-}" in
+    apply) [ "$#" -eq 3 ] || stop 64 "usage: reboot-timer apply HH:MM ZONE | remove"; apply "$2" "$3" ;;
+    remove) [ "$#" -eq 1 ] || stop 64 "usage: reboot-timer apply HH:MM ZONE | remove"; remove ;;
+    *) stop 64 "usage: reboot-timer apply HH:MM ZONE | remove" ;;
+esac

@@ -66,7 +66,7 @@ public sealed class PipelineSetupProductionTemplatesBlockTests : BunitContext
     }
 
     private static bool FinishDisabled(IRenderedComponent<PipelineSetupWizard> cut) =>
-        cut.Find(".omni-wizard__actions button.omni-wizard__finish").HasAttribute("disabled");
+        cut.Find(".lyra-wizard__actions button.lyra-wizard__finish").HasAttribute("disabled");
 
     private int Posts(string urlEnd) => _handler.RequestDetails.Count(request =>
         request.Method == HttpMethod.Post.Method && request.Url.EndsWith(urlEnd, StringComparison.OrdinalIgnoreCase));
@@ -101,7 +101,7 @@ public sealed class PipelineSetupProductionTemplatesBlockTests : BunitContext
             Assert.False(FinishDisabled(cut));
         });
         Assert.True(Posts(Analysis) > analysesBefore);
-        await cut.Find(".omni-wizard__actions button.omni-wizard__finish").ClickAsync(new MouseEventArgs());
+        await cut.Find(".lyra-wizard__actions button.lyra-wizard__finish").ClickAsync(new MouseEventArgs());
         cut.WaitForAssertion(() => Assert.Equal(7, Posts("api/pipelines")));
         Assert.Equal(1, Posts(Apply));
     }

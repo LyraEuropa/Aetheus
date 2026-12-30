@@ -4,6 +4,10 @@ namespace Aetheus.Back.Data.Entities;
 
 public class PipelineApproval
 {
+    /// <summary>Delay of a pending approval that carries none and names no environment. The gate never
+    /// raises one (a pipeline approval always has its own delay); a day, like an environment's default.</summary>
+    public const int DefaultTimeoutMinutes = 1440;
+
     public int Id { get; set; }
     public int PipelineRunId { get; set; }
     public string StageName { get; set; } = string.Empty;

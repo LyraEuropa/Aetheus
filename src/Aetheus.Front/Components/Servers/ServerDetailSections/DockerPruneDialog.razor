@@ -1,12 +1,12 @@
 @* SPDX-License-Identifier: EUPL-1.2 *@
-<OmniTemplateForm TModel="DockerPruneDialogModel" Model="@_model" OnValidSubmit="@((EditContext context) => Submit((DockerPruneDialogModel)context.Model))">
-    <OmniDataAnnotationsValidator Localizer="@L" />
-    <OmniStack Gap="OmniSpacing.Medium">
-        <OmniCheckBox TValue="bool" Value="@SelectAll" ValueExpression="@(() => SelectAll)" ValueChanged="@SetAll">@L["DockerPruneSelectAll"]</OmniCheckBox>
-        <OmniCheckBox @bind-Value="_model.Containers"><OmniIcon Name="OmniIconName.Archive" /> @L["DockerPruneStoppedContainers"]</OmniCheckBox>
-        <OmniCheckBox @bind-Value="_model.Images"><OmniIcon Name="OmniIconName.Image" /> @L["DockerPruneUnusedImages"]</OmniCheckBox>
-        <OmniCheckBox @bind-Value="_model.Volumes"><OmniIcon Name="OmniIconName.Database" /> @L["DockerPruneUnusedVolumes"]</OmniCheckBox>
-        <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="prune-summary">@string.Format(L["PruneSummary"], SelectedCount)</OmniText>
-    </OmniStack>
-    <DialogFooter OnCancel="@(() => Dialog.Close())"><OmniButton Variant="OmniButtonVariant.Danger" Disabled="@(SelectedCount == 0)" ButtonType="OmniButtonType.Submit"><Icon><OmniIcon Name="OmniIconName.Broom" /></Icon><ChildContent><span>@L["DockerPrune"]</span></ChildContent></OmniButton></DialogFooter>
-</OmniTemplateForm>
+<LyraTemplateForm TModel="DockerPruneDialogModel" Model="@_model" OnValidSubmit="@((EditContext context) => Submit((DockerPruneDialogModel)context.Model))">
+    <LyraDataAnnotationsValidator Localizer="@L" />
+    <LyraStack Gap="LyraSpacing.Medium">
+        <LyraCheckBox TValue="bool" Value="@SelectAll" ValueExpression="@(() => SelectAll)" ValueChanged="@SetAll">@L["DockerPruneSelectAll"]</LyraCheckBox>
+        <LyraCheckBox @bind-Value="_model.Containers"><LyraIcon Name="LyraIconName.Archive" /> @L["DockerPruneStoppedContainers"]</LyraCheckBox>
+        <LyraCheckBox @bind-Value="_model.Images"><LyraIcon Name="LyraIconName.Image" /> @L["DockerPruneUnusedImages"]</LyraCheckBox>
+        <LyraCheckBox @bind-Value="_model.Volumes"><LyraIcon Name="LyraIconName.Database" /> @L["DockerPruneUnusedVolumes"]</LyraCheckBox>
+        <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted" Class="prune-summary">@string.Format(L["PruneSummary"], SelectedCount)</LyraText>
+    </LyraStack>
+    <DialogFooter OnCancel="@(() => Dialog.Close())"><LyraButton Variant="LyraButtonVariant.Danger" Disabled="@(SelectedCount == 0)" ButtonType="LyraButtonType.Submit"><Icon><LyraIcon Name="LyraIconName.Broom" /></Icon><ChildContent><span>@L["DockerPrune"]</span></ChildContent></LyraButton></DialogFooter>
+</LyraTemplateForm>

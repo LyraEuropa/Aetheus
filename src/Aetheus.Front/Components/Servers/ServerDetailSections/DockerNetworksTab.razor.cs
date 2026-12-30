@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: EUPL-1.2
-using OmniEurope.Blazor.Components;
+using LyraEuropa.Blazor.Components;
 
 namespace Aetheus.Front.Components.Servers.ServerDetailSections;
 
@@ -20,12 +20,12 @@ public partial class DockerNetworksTab
     private string _networkSearch = string.Empty;
 
     // Each heartbeat brings a new network list; networks that were not there read bold.
-    private OmniDataGrid<DockerNetworkDto>? _grid;
+    private LyraDataGrid<DockerNetworkDto>? _grid;
     private readonly LiveGridRows _liveRows = new();
 
     protected override Task OnParametersSetAsync() => _liveRows.ObserveAsync(_grid, Networks);
 
-    private IReadOnlyList<OmniDataGridGroup> _networkGroups =
+    private IReadOnlyList<LyraDataGridGroup> _networkGroups =
     [
         new(nameof(DockerNetworkDto.Project), false)
     ];

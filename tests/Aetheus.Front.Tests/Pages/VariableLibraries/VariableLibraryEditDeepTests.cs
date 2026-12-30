@@ -2,8 +2,8 @@
 using System.Reflection;
 using Aetheus.Front.Components.VariableLibraries;
 using Bunit;
+using LyraEuropa.Blazor.Components;
 using Microsoft.Extensions.DependencyInjection;
-using OmniEurope.Blazor.Components;
 
 namespace Aetheus.Front.Tests.Pages.VarLibDeepCoverage;
 
@@ -196,6 +196,7 @@ public class VariableLibraryEditDeepTests : BunitContext
 
         var model = typeof(VariableLibraryEdit).GetField("_model", Priv)!.GetValue(cut.Instance)!;
         model.GetType().GetProperty("Name")!.SetValue(model, "New Library");
+        await cut.ChooseOwningProjectAsync();
 
         var nav = Services.GetRequiredService<Microsoft.AspNetCore.Components.NavigationManager>();
         var method = typeof(VariableLibraryEdit).GetMethod("OnSubmit", Priv)!;
@@ -217,13 +218,13 @@ public class VariableLibraryEditDeepTests : BunitContext
         var cut = Render<VariableLibraryEdit>(p => p.Add(x => x.Id, 1));
         cut.WaitForState(() => !cut.Markup.Contains("rz-progressbar"));
 
-        var notif = Services.GetRequiredService<OmniOverlayService>();
+        var notif = Services.GetRequiredService<LyraOverlayService>();
         var method = typeof(VariableLibraryEdit).GetMethod("OnSubmit", Priv)!;
         await cut.InvokeAsync(async () => await (Task)method.Invoke(cut.Instance, [])!);
 
         // Update succeeded → busy flag released and a "Saved" success toast surfaced.
         Assert.False((bool)typeof(VariableLibraryEdit).GetField("_saving", Priv)!.GetValue(cut.Instance)!);
-        Assert.Contains(notif.Toasts(), m => m.Severity == OmniSeverity.Success);
+        Assert.Contains(notif.Toasts(), m => m.Severity == LyraSeverity.Success);
     }
 
     [Fact]
@@ -239,7 +240,7 @@ public class VariableLibraryEditDeepTests : BunitContext
         await cut.InvokeAsync(() => (Task)method.Invoke(cut.Instance, [])!);
 
         Assert.DoesNotContain(Services.Toasts(),
-            message => message.Severity == OmniSeverity.Success);
+            message => message.Severity == LyraSeverity.Success);
         Assert.False((bool)typeof(VariableLibraryEdit).GetField("_saving", Priv)!.GetValue(cut.Instance)!);
     }
 
@@ -252,7 +253,7 @@ public class VariableLibraryEditDeepTests : BunitContext
         var cut = Render<VariableLibraryEdit>(p => p.Add(x => x.Id, 1));
         cut.WaitForState(() => !cut.Markup.Contains("rz-progressbar"));
         var nav = Services.GetRequiredService<Bunit.TestDoubles.BunitNavigationManager>();
-        var dialog = Services.GetRequiredService<OmniDialogService>();
+        var dialog = Services.GetRequiredService<LyraDialogService>();
         var method = typeof(VariableLibraryEdit).GetMethod("OnDelete", Priv)!;
 
         var task = cut.InvokeAsync(() => (Task)method.Invoke(cut.Instance, [])!);
@@ -261,9 +262,9 @@ public class VariableLibraryEditDeepTests : BunitContext
 
         Assert.False(nav.Uri.EndsWith("/variable-libraries", StringComparison.Ordinal));
         Assert.Contains(Services.Toasts(),
-            message => message.Severity == OmniSeverity.Danger);
+            message => message.Severity == LyraSeverity.Danger);
         Assert.DoesNotContain(Services.Toasts(),
-            message => message.Severity == OmniSeverity.Success);
+            message => message.Severity == LyraSeverity.Success);
     }
 
     [Fact]
@@ -273,6 +274,7 @@ public class VariableLibraryEditDeepTests : BunitContext
         _handler.SetRawResponse("api/variable-libraries", "{");
         var cut = Render<VariableLibraryEdit>(parameters => parameters.Add(component => component.Id, 0));
         cut.WaitForState(() => !cut.Markup.Contains("rz-progressbar"));
+        await cut.ChooseOwningProjectAsync();
         var method = typeof(VariableLibraryEdit).GetMethod("OnSubmit", Priv)!;
 
         await Assert.ThrowsAsync<System.Text.Json.JsonException>(() =>
@@ -314,7 +316,7 @@ public class VariableLibraryEditDeepTests : BunitContext
         var cut = Render<VariableLibraryEdit>(p => p.Add(x => x.Id, 1));
         cut.WaitForState(() => !cut.Markup.Contains("rz-progressbar"));
 
-        var notif = Services.GetRequiredService<OmniOverlayService>();
+        var notif = Services.GetRequiredService<LyraOverlayService>();
         SetFormValue(cut.Instance, "_newEntry", "Key", "   ");
         SetFormValue(cut.Instance, "_newEntry", "Value", "v");
         await cut.InvokeAsync(() => InvokeFormSubmitAsync(cut.Instance, "AddEntry", "_newEntry"));
@@ -335,7 +337,7 @@ public class VariableLibraryEditDeepTests : BunitContext
         var cut = Render<VariableLibraryEdit>(p => p.Add(x => x.Id, 1));
         cut.WaitForState(() => !cut.Markup.Contains("rz-progressbar"));
 
-        var notif = Services.GetRequiredService<OmniOverlayService>();
+        var notif = Services.GetRequiredService<LyraOverlayService>();
         SetFormValue(cut.Instance, "_newEntry", "Key", "MY_KEY");
         SetFormValue(cut.Instance, "_newEntry", "Value", "my_value");
         await cut.InvokeAsync(() => InvokeFormSubmitAsync(cut.Instance, "AddEntry", "_newEntry"));
@@ -343,7 +345,7 @@ public class VariableLibraryEditDeepTests : BunitContext
         // Entry created → key/value inputs reset and a success toast surfaces.
         Assert.Equal(string.Empty, GetFormValue<string>(cut.Instance, "_newEntry", "Key"));
         Assert.Single(notif.Toasts());
-        Assert.Equal(OmniSeverity.Success, notif.Toasts()[0].Severity);
+        Assert.Equal(LyraSeverity.Success, notif.Toasts()[0].Severity);
     }
 
     // ── EditEntry - sets edit fields ──────────────────────────────────────────
@@ -375,14 +377,14 @@ public class VariableLibraryEditDeepTests : BunitContext
         var cut = Render<VariableLibraryEdit>(p => p.Add(x => x.Id, 1));
         cut.WaitForState(() => !cut.Markup.Contains("rz-progressbar"));
 
-        var notif = Services.GetRequiredService<OmniOverlayService>();
+        var notif = Services.GetRequiredService<LyraOverlayService>();
         var entry = new VariableEntryDto { Id = 10, Key = "K", Value = "V" };
         var method = typeof(VariableLibraryEdit).GetMethod("OnEntryUpdate", Priv)!;
         await cut.InvokeAsync(async () => await (Task)method.Invoke(cut.Instance, [entry])!);
 
         // OnEntryUpdate persists then raises a "Saved" success toast.
         Assert.Single(notif.Toasts());
-        Assert.Equal(OmniSeverity.Success, notif.Toasts()[0].Severity);
+        Assert.Equal(LyraSeverity.Success, notif.Toasts()[0].Severity);
     }
 
     [Fact]
@@ -402,9 +404,9 @@ public class VariableLibraryEditDeepTests : BunitContext
         await cut.InvokeAsync(() => (Task)method.Invoke(cut.Instance, [entry])!);
 
         Assert.Contains(Services.Toasts(),
-            message => message.Severity == OmniSeverity.Danger);
+            message => message.Severity == LyraSeverity.Danger);
         Assert.DoesNotContain(Services.Toasts(),
-            message => message.Severity == OmniSeverity.Success);
+            message => message.Severity == LyraSeverity.Success);
     }
 
     [Fact]
@@ -418,7 +420,7 @@ public class VariableLibraryEditDeepTests : BunitContext
             System.Net.HttpStatusCode.Conflict);
         var cut = Render<VariableLibraryEdit>(p => p.Add(x => x.Id, 1));
         cut.WaitForState(() => !cut.Markup.Contains("rz-progressbar"));
-        var dialog = Services.GetRequiredService<OmniDialogService>();
+        var dialog = Services.GetRequiredService<LyraDialogService>();
         var method = typeof(VariableLibraryEdit).GetMethod("DeleteEntry", Priv)!;
 
         var task = cut.InvokeAsync(() => (Task)method.Invoke(cut.Instance, [new VariableEntryDto { Id = 10, Key = "DB_URL", Value = "postgres://localhost" }])!);
@@ -426,9 +428,9 @@ public class VariableLibraryEditDeepTests : BunitContext
         await task;
 
         Assert.Contains(Services.Toasts(),
-            message => message.Severity == OmniSeverity.Danger);
+            message => message.Severity == LyraSeverity.Danger);
         Assert.DoesNotContain(Services.Toasts(),
-            message => message.Severity == OmniSeverity.Success);
+            message => message.Severity == LyraSeverity.Success);
     }
 
     // ── ReloadDetail ──────────────────────────────────────────────────────────

@@ -115,7 +115,7 @@ public sealed class ServerTaskGroupFollowTests : BunitContext
     // The bar's project picker, then its one visible action (Restart) or a menu item.
     private static async Task BulkAsync(IRenderedComponent<DockerContainersTab> cut, string project, string actionTitle)
     {
-        var picker = cut.FindComponents<OmniDropDown<string>>().Single(drop => drop.Instance.Id == "docker-bulk-project");
+        var picker = cut.FindComponents<LyraDropDown<string>>().Single(drop => drop.Instance.Id == "docker-bulk-project");
         await cut.InvokeAsync(() => picker.Instance.ValueChanged.InvokeAsync(project));
         await cut.InvokeAsync(() => cut.Find($"[title='{actionTitle}']").Click());
     }

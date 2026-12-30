@@ -16,7 +16,7 @@ internal static class StorageKeys
     public const string ThemePreset = P + "theme_preset";
     public const string ThemePalette = P + "theme_palette";
     public const string Density = P + "density";
-    // The font and the text size and control size scales (1 to 10) of OE's appearance window.
+    // The font and the text size and control size scales (1 to 10) of LE's appearance window.
     public const string ThemeFont = P + "theme_font";
     public const string TextSize = P + "text_size";
     public const string ControlSize = P + "control_size";

@@ -101,7 +101,11 @@ internal sealed class AnalysisMetricConfiguration : IEntityTypeConfiguration<Ana
         builder.Property(e => e.FilePath).HasMaxLength(1000);
         builder.Property(e => e.Symbol).HasMaxLength(500);
         builder.Property(e => e.ToolName).HasMaxLength(200).IsRequired();
+        // Superseded by the next index; it stays until a reviewed contract migration drops it (expand-only rule).
         builder.HasIndex(e => e.OrganizationId);
+        // The rows of each project, for the storage budget (D23-7b): about 7 bytes a row once deduplicated, where the
+        // index that starts by ProjectId carries the metric key and is several times larger to read.
+        builder.HasIndex(e => new { e.OrganizationId, e.ProjectId });
         builder.HasIndex(e => new { e.ProjectId, e.Key, e.CreatedAt });
         builder.HasIndex(e => new { e.AnalysisReportId, e.Key });
         // Only the per-file and per-symbol rows the detail retention purges: "does this report still hold detail"
@@ -212,7 +216,8 @@ internal sealed class AnalysisEvaluationConfiguration : IEntityTypeConfiguration
     {
         builder.Property(e => e.PolicySnapshotJson).HasMaxLength(100_000).IsRequired();
         builder.Property(e => e.PolicySnapshotHash).HasMaxLength(64).IsRequired();
-        builder.Property(e => e.GradeSnapshotJson).HasMaxLength(100_000).IsRequired();
+        // No limit: the length follows the rules the pipeline writes, and a grade cut short would be another grade.
+        builder.Property(e => e.GradeSnapshotJson).IsRequired();
         builder.Property(e => e.GradeSnapshotHash).HasMaxLength(64).IsRequired();
         builder.HasIndex(e => e.OrganizationId);
         builder.HasIndex(e => e.AnalysisReportId).IsUnique();

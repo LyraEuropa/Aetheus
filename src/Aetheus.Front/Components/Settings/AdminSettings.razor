@@ -3,106 +3,107 @@
 
 <PageTitle>@L["PlatformSettings"] - Aetheus</PageTitle>
 
-<OmniPageHeader Title="@L["PlatformSettings"]" ShowBack="true" Subtitle="@Breadcrumb.Subtitle()">
-    <Icon><OmniIcon Name="@MaterialIconMap.Resolve("tune")" /></Icon>
-</OmniPageHeader>
+<LyraPageHeader Title="@L["PlatformSettings"]" ShowBack="true" Subtitle="@Breadcrumb.Subtitle()">
+    <Icon><LyraIcon Name="@MaterialIconMap.Resolve("tune")" /></Icon>
+</LyraPageHeader>
 
 <UrlSyncedTabs Slugs="@(new[] { "general", "quality-gates", "email", "daily-recap", "certificate-alerts", "secrets", "tokens" })">
     <Tabs>
-        <OmniTabsItem Key="general" Title="@L["General"]"><Icon><OmniIcon Name="@MaterialIconMap.Resolve("tune")" /></Icon><ChildContent>
+        <LyraTabsItem Key="general" Title="@L["General"]"><Icon><LyraIcon Name="@MaterialIconMap.Resolve("tune")" /></Icon><ChildContent>
             @* R-14: the card and the section are separated by this stack's gap, not by a margin of their own. *@
-            <OmniStack>
-            <OmniCard>
+            <LyraStack>
+            <LyraCard>
                 @foreach (var setting in TextSettings)
                 {
-                    <OmniRow Gap="OmniSpacing.Large" Align="OmniAlignment.Center" Class="omni-u-mb-sm">
-                        <OmniColumn Span="12" MediumSpan="4">
-                            <OmniLabel For="@($"platform-setting-{setting.Key}")">@L[setting.Key]</OmniLabel>
-                        </OmniColumn>
-                        <OmniColumn Span="12" MediumSpan="6">
-                            <OmniTextBox Id="@($"platform-setting-{setting.Key}")" Value="@_editBuffer[setting.Key]"
+                    <LyraRow Gap="LyraSpacing.Large" Align="LyraAlignment.Center" Class="lyra-u-mb-sm">
+                        <LyraColumn Span="12" MediumSpan="4">
+                            <LyraLabel For="@($"platform-setting-{setting.Key}")">@L[setting.Key]</LyraLabel>
+                        </LyraColumn>
+                        <LyraColumn Span="12" MediumSpan="6">
+                            <LyraTextBox Id="@($"platform-setting-{setting.Key}")" Value="@_editBuffer[setting.Key]"
                                 ValueChanged="@(value => _editBuffer[setting.Key] = value)"
-                                ValueExpression="@(() => setting.Value)" Class="omni-u-w-100" />
-                        </OmniColumn>
-                        <OmniColumn Span="12" MediumSpan="2">
-                            <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@(() => SaveSetting(setting.Key))" Class="@(_savingKeys.Contains(setting.Key) ? "btn-busy" : null)" Busy="@(_savingKeys.Contains(setting.Key))"><Icon><OmniIcon Name="OmniIconName.Save" /></Icon><ChildContent><span>@L["Save"]</span></ChildContent></OmniButton>
-                        </OmniColumn>
-                    </OmniRow>
+                                ValueExpression="@(() => setting.Value)" Class="lyra-u-w-100" />
+                        </LyraColumn>
+                        <LyraColumn Span="12" MediumSpan="2">
+                            <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@(() => SaveSetting(setting.Key))" Class="@(_savingKeys.Contains(setting.Key) ? "btn-busy" : null)" Busy="@(_savingKeys.Contains(setting.Key))"><Icon><LyraIcon Name="LyraIconName.Save" /></Icon><ChildContent><span>@L["Save"]</span></ChildContent></LyraButton>
+                        </LyraColumn>
+                    </LyraRow>
                 }
-            </OmniCard>
+            </LyraCard>
             @* A switch, saved as soon as it changes: "run to end" is a safety choice, not free text. *@
-            <OmniSettingsSection Title="@L["Pipelines"]">
-                <OmniSettingsTile Title="@L["AllowRunToEnd"]" Description="@L["AllowRunToEndDescription"]">
-                    <OmniSwitch Value="@_allowRunToEnd" ValueExpression="@(() => _allowRunToEnd)"
+            <LyraSettingsSection Title="@L["Pipelines"]">
+                <LyraSettingsTile Title="@L["AllowRunToEnd"]" Description="@L["AllowRunToEndDescription"]">
+                    <LyraSwitch Value="@_allowRunToEnd" ValueExpression="@(() => _allowRunToEnd)"
                                 ValueChanged="@((bool value) => SaveRunToEndAsync(value))" Disabled="@_savingRunToEnd"
                                 aria-label="@L["AllowRunToEnd"]" />
-                </OmniSettingsTile>
-            </OmniSettingsSection>
-            </OmniStack>
-        </ChildContent></OmniTabsItem>
+                </LyraSettingsTile>
+            </LyraSettingsSection>
+            </LyraStack>
+        </ChildContent></LyraTabsItem>
 
-        <OmniTabsItem Key="quality-gates" Title="@L["QualityGates"]"><Icon><OmniIcon Name="@MaterialIconMap.Resolve(("rule"))" /></Icon><ChildContent>
+        <LyraTabsItem Key="quality-gates" Title="@L["QualityGates"]"><Icon><LyraIcon Name="@MaterialIconMap.Resolve(("rule"))" /></Icon><ChildContent>
             <QualityGatePolicyEditor Scope="AnalysisPolicyScope.Global" CanEdit="true" />
-        </ChildContent></OmniTabsItem>
+        </ChildContent></LyraTabsItem>
 
         @* The platform e-mail sender, default no-reply mailbox or custom SMTP server. *@
-        <OmniTabsItem Key="email" Title="@L["EmailSenderTab"]"><Icon><OmniIcon Name="OmniIconName.Envelope" /></Icon><ChildContent>
+        <LyraTabsItem Key="email" Title="@L["EmailSenderTab"]"><Icon><LyraIcon Name="LyraIconName.Envelope" /></Icon><ChildContent>
             <EmailSenderSettingsPanel />
-        </ChildContent></OmniTabsItem>
+        </ChildContent></LyraTabsItem>
 
         @* The daily recap e-mail, sent every morning by the platform sender. *@
-        <OmniTabsItem Key="daily-recap" Title="@L["DailyRecapTab"]"><Icon><OmniIcon Name="@MaterialIconMap.Resolve("schedule")" /></Icon><ChildContent>
+        <LyraTabsItem Key="daily-recap" Title="@L["DailyRecapTab"]"><Icon><LyraIcon Name="@MaterialIconMap.Resolve("schedule")" /></Icon><ChildContent>
             <DailyRecapSettingsPanel />
-        </ChildContent></OmniTabsItem>
+        </ChildContent></LyraTabsItem>
 
         @* R-69: when to alert before a certificate expires. *@
-        <OmniTabsItem Key="certificate-alerts" Title="@L["CertificateAlertsTab"]"><Icon><OmniIcon Name="OmniIconName.Lock" /></Icon><ChildContent>
+        <LyraTabsItem Key="certificate-alerts" Title="@L["CertificateAlertsTab"]"><Icon><LyraIcon Name="LyraIconName.Lock" /></Icon><ChildContent>
             <CertificateAlertSettingsPanel />
-        </ChildContent></OmniTabsItem>
+        </ChildContent></LyraTabsItem>
 
-        <OmniTabsItem Key="secrets" Title="@L["Secrets"]"><Icon><OmniIcon Name="@MaterialIconMap.Resolve("lock")" /></Icon><ChildContent>
-            <OmniCard>
-                <OmniRow Gap="OmniSpacing.Small" Align="OmniAlignment.End" Class="omni-u-mb-lg">
-                    <OmniFormField Label="@L["Key"]" For="oe-formfield-pages-settings-adminsettings-1">
-                        <OmniTextBox Id="oe-formfield-pages-settings-adminsettings-1" @bind-Value="_newSecretKey" />
-                    </OmniFormField>
-                    <OmniFormField Label="@L["Value"]" For="oe-formfield-pages-settings-adminsettings-2">
-                        <OmniPassword Id="oe-formfield-pages-settings-adminsettings-2" @bind-Value="_newSecretValue" />
-                    </OmniFormField>
-                    <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@AddSecret"><Icon><OmniIcon Name="OmniIconName.Add" /></Icon><ChildContent><span>@L["Add"]</span></ChildContent></OmniButton>
-                </OmniRow>
+        <LyraTabsItem Key="secrets" Title="@L["Secrets"]"><Icon><LyraIcon Name="@MaterialIconMap.Resolve("lock")" /></Icon><ChildContent>
+            <LyraCard>
+                <LyraRow Gap="LyraSpacing.Small" Align="LyraAlignment.End" Class="lyra-u-mb-lg">
+                    <LyraFormField Label="@L["Key"]" For="oe-formfield-pages-settings-adminsettings-1">
+                        <LyraTextBox Id="oe-formfield-pages-settings-adminsettings-1" @bind-Value="_newSecretKey" />
+                    </LyraFormField>
+                    <LyraFormField Label="@L["Value"]" For="oe-formfield-pages-settings-adminsettings-2">
+                        <LyraPassword Id="oe-formfield-pages-settings-adminsettings-2" @bind-Value="_newSecretValue" />
+                    </LyraFormField>
+                    <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@AddSecret"><Icon><LyraIcon Name="LyraIconName.Add" /></Icon><ChildContent><span>@L["Add"]</span></ChildContent></LyraButton>
+                </LyraRow>
 
                 @* The secret's value is not in SecretDto: the cell is a placeholder, an export could only write the key and the dates. *@
                 <AetheusDataGrid @ref="_secretsGrid" FullHeight="true" Data="@_secretRows" Count="@_secretCount" LoadData="@LoadSecretsAsync" ExportRead="@ReadSecretsExportAsync"
-                                 VirtualData="@(() => new OmniDataGridResult<SecretDto>(_secretRows, _secretCount))" ExportName="@L["Secrets"]" TItem="SecretDto"
+                                 VirtualData="@(() => new LyraDataGridResult<SecretDto>(_secretRows, _secretCount))" ExportName="@L["Secrets"]" TItem="SecretDto"
                                  EmptyText="@L["NoRecords"]" Virtualize="@AetheusGrid.RemoteVirtualization">
                     <Columns>
-                        <OmniDataGridColumn Frozen="true" TItem="SecretDto" Property="Key" Title="@L["Key"]" Filterable="true" />
-                        <OmniDataGridColumn TItem="SecretDto" Title="@L["Value"]" Width="12.5rem" Sortable="false">
+                        <LyraDataGridColumn Frozen="true" TItem="SecretDto" Property="Key" Title="@L["Key"]" Filterable="true" />
+                        <LyraDataGridColumn TItem="SecretDto" Title="@L["Value"]" Width="12.5rem" Sortable="false">
                             <Template Context="secret">
-                                <OmniText Element="OmniTextElement.Paragraph">--------</OmniText>
+                                <LyraText Element="LyraTextElement.Paragraph">--------</LyraText>
                             </Template>
-                        </OmniDataGridColumn>
-                        <OmniDataGridColumn TItem="SecretDto" Property="UpdatedAt" Title="@L["Updated"]" FormatString="{0:g}" Width="10rem" Filterable="true" />
-                        <OmniDataGridColumn TItem="SecretDto" Title="" Width="6.25rem" Sortable="false">
+                        </LyraDataGridColumn>
+                        <LyraDataGridColumn TItem="SecretDto" Property="UpdatedAt" Title="@L["Updated"]" FormatString="{0:g}" Width="10rem" Filterable="true" />
+                        <LyraDataGridColumn TItem="SecretDto" Title="" Width="6.25rem" Sortable="false">
                             <Template Context="secret">
-                                <OmniButton Variant="OmniButtonVariant.Danger" OnClick="@(() => DeleteSecret(secret))" title="@L["DeleteSecret"]" Label="@L["DeleteSecret"]"><Icon><OmniIcon Name="OmniIconName.Delete" /></Icon></OmniButton>
+                                <LyraButton Variant="LyraButtonVariant.Danger" OnClick="@(() => DeleteSecret(secret))" title="@L["DeleteSecret"]" Label="@L["DeleteSecret"]"><Icon><LyraIcon Name="LyraIconName.Delete" /></Icon></LyraButton>
                             </Template>
-                        </OmniDataGridColumn>
+                        </LyraDataGridColumn>
                     </Columns>
                 </AetheusDataGrid>
-            </OmniCard>
-        </ChildContent></OmniTabsItem>
+            </LyraCard>
+        </ChildContent></LyraTabsItem>
 
-        <OmniTabsItem Key="tokens" Title="@L["RegistrationTokens"]"><Icon><OmniIcon Name="@MaterialIconMap.Resolve("vpn_key")" /></Icon><ChildContent>
-            <OmniCard>
-                <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@GenerateToken" Class="omni-u-mb-lg" title="@L["GenerateToken"]"><Icon><OmniIcon Name="OmniIconName.Add" /></Icon><ChildContent><span>@L["Generate"]</span></ChildContent></OmniButton>
+        <LyraTabsItem Key="tokens" Title="@L["RegistrationTokens"]"><Icon><LyraIcon Name="@MaterialIconMap.Resolve("vpn_key")" /></Icon><ChildContent>
+            <LyraCard>
+                <CreationOrganizationField Id="registration-token-organization" ResourceType="@ResourceType.Server" @bind-Value="_tokenOrganizationId" ShowRequired="@_tokenOrganizationMissing" />
+                <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@GenerateToken" Class="lyra-u-mb-lg" title="@L["GenerateToken"]"><Icon><LyraIcon Name="LyraIconName.Add" /></Icon><ChildContent><span>@L["Generate"]</span></ChildContent></LyraButton>
 
                 <AetheusDataGrid @ref="_tokensGrid" ExportMarkdown="false" FullHeight="true" Data="@_tokenRows" Count="@_tokenCount" LoadData="@LoadTokensAsync"
-                                 VirtualData="@(() => new OmniDataGridResult<RegistrationTokenDto>(_tokenRows, _tokenCount))" TItem="RegistrationTokenDto"
+                                 VirtualData="@(() => new LyraDataGridResult<RegistrationTokenDto>(_tokenRows, _tokenCount))" TItem="RegistrationTokenDto"
                                  EmptyText="@L["NoRecords"]" class="aetheus-grid-fullheight" Virtualize="@AetheusGrid.RemoteVirtualization">
                     <Columns>
-                        <OmniDataGridColumn Frozen="true" TItem="RegistrationTokenDto" Property="Token" Title="@L["Token"]" Filterable="true">
+                        <LyraDataGridColumn Frozen="true" TItem="RegistrationTokenDto" Property="Token" Title="@L["Token"]" Filterable="true">
                             <Template Context="t">
                                 @if (_revealedTokens.Contains(t.Id))
                                 {
@@ -112,19 +113,19 @@
                                 {
                                     <code class="token-code">----------------</code>
                                 }
-                                <OmniButton Variant="OmniButtonVariant.Secondary" OnClick="@(() => ToggleTokenReveal(t.Id))" title="@(_revealedTokens.Contains(t.Id) ? L["HideToken"].Value : L["ShowToken"].Value)" Label="@(_revealedTokens.Contains(t.Id) ? L["HideToken"].Value : L["ShowToken"].Value)"><Icon><OmniIcon Name="@MaterialIconMap.Resolve((_revealedTokens.Contains(t.Id) ? "visibility_off" : "visibility"))" /></Icon></OmniButton>
-                                <OmniButton Variant="OmniButtonVariant.Secondary" OnClick="@(() => CopyToken(t.Token))" title="@L["CopyToken"]" Label="@L["CopyToken"]"><Icon><OmniIcon Name="OmniIconName.Copy" /></Icon></OmniButton>
+                                <LyraButton Variant="LyraButtonVariant.Secondary" OnClick="@(() => ToggleTokenReveal(t.Id))" title="@(_revealedTokens.Contains(t.Id) ? L["HideToken"].Value : L["ShowToken"].Value)" Label="@(_revealedTokens.Contains(t.Id) ? L["HideToken"].Value : L["ShowToken"].Value)"><Icon><LyraIcon Name="@MaterialIconMap.Resolve((_revealedTokens.Contains(t.Id) ? "visibility_off" : "visibility"))" /></Icon></LyraButton>
+                                <LyraButton Variant="LyraButtonVariant.Secondary" OnClick="@(() => CopyToken(t.Token))" title="@L["CopyToken"]" Label="@L["CopyToken"]"><Icon><LyraIcon Name="LyraIconName.Copy" /></Icon></LyraButton>
                             </Template>
-                        </OmniDataGridColumn>
-                        <OmniDataGridColumn TItem="RegistrationTokenDto" Property="IsUsed" Title="@L["Used"]" Width="7.5rem" Filterable="true" FilterType="OmniDataGridColumnFilterType.Select" FilterValues="@GridFilterText.Booleans" FormatFilterValue="@UsedText">
+                        </LyraDataGridColumn>
+                        <LyraDataGridColumn TItem="RegistrationTokenDto" Property="IsUsed" Title="@L["Used"]" Width="7.5rem" Filterable="true" FilterType="LyraDataGridColumnFilterType.Select" FilterValues="@GridFilterText.Booleans" FormatFilterValue="@UsedText">
                             <Template Context="t">
-                                <OmniBadge Icon="@(BadgeIcon.ForState(t.IsUsed ? OmniTone.Neutral : OmniTone.Success))" Fill="OmniFill.Solid" Tone="@(t.IsUsed ? OmniTone.Neutral : OmniTone.Success)">@(t.IsUsed ? L["Used"].Value : L["Available"].Value)</OmniBadge>
+                                <LyraBadge Icon="@(BadgeIcon.ForState(t.IsUsed ? LyraTone.Neutral : LyraTone.Success))" Fill="LyraFill.Solid" Tone="@(t.IsUsed ? LyraTone.Neutral : LyraTone.Success)">@(t.IsUsed ? L["Used"].Value : L["Available"].Value)</LyraBadge>
                             </Template>
-                        </OmniDataGridColumn>
-                        <OmniDataGridColumn TItem="RegistrationTokenDto" Property="ExpiresAt" Title="@L["Expires"]" FormatString="{0:g}" Width="10rem" Filterable="true" />
+                        </LyraDataGridColumn>
+                        <LyraDataGridColumn TItem="RegistrationTokenDto" Property="ExpiresAt" Title="@L["Expires"]" FormatString="{0:g}" Width="10rem" Filterable="true" />
                     </Columns>
                 </AetheusDataGrid>
-            </OmniCard>
-        </ChildContent></OmniTabsItem>
+            </LyraCard>
+        </ChildContent></LyraTabsItem>
     </Tabs>
 </UrlSyncedTabs>

@@ -93,6 +93,23 @@ public class TeamspeakServerQueryOperationExecutorTests
         Assert.Equal(exitCode, result.ExitCode);
     }
 
+    // A1206-3: a secret in an ordinary answer never leaves the server; the answer to the command sent to fetch it does,
+    // for the backend to store it masked and give it to an administrator only.
+    [Theory]
+    [InlineData("serverinfo", "virtualserver_name=zz virtualserver_password=zzHash", "virtualserver_name=zz virtualserver_password=***")]
+    [InlineData("privilegekeylist", "token=zzKey token_type=0", "token=*** token_type=0")]
+    [InlineData("tokenlist", "token=zzKey token_type=0", "token=zzKey token_type=0")]
+    [InlineData("serversnapshotcreate", "hash=zz password=zzHash", "hash=zz password=zzHash")]
+    public async Task RunQueryAsync_MasksEverySecretButTheRequestedOne(string command, string answer, string logged)
+    {
+        var log = new List<string>();
+
+        await new TeamspeakServerQueryOperationExecutor(new StubQueryClient($"{answer}\nerror id=0 msg=ok")).RunQueryAsync(
+            10011, "pass", command, (line, _) => { log.Add(line); return Task.CompletedTask; }, TestContext.Current.CancellationToken);
+
+        Assert.Equal($"{logged}\nerror id=0 msg=ok", Assert.Single(log));
+    }
+
     [PlatformFact("windows")]
     public async Task ExecuteAsync_OutsideLinux_IsRefusedBeforeAnyQuery()
     {

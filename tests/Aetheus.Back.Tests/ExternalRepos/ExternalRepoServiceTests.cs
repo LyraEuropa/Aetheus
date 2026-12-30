@@ -24,7 +24,9 @@ public sealed class ExternalRepoServiceTests
     private readonly IGitLightRepository _light = Substitute.For<IGitLightRepository>();
     private readonly IServiceConnectionRepository _connections = Substitute.For<IServiceConnectionRepository>();
     private readonly IExternalRepoMirrorService _mirror = Substitute.For<IExternalRepoMirrorService>();
+    private readonly IExternalMirrorRefresher _refresher = Substitute.For<IExternalMirrorRefresher>();
     private readonly IEncryptionService _encryption = Substitute.For<IEncryptionService>();
+    private readonly IDbTransactionScope _transaction = Substitute.For<IDbTransactionScope>();
     private readonly IAuditService _audit = Substitute.For<IAuditService>();
     private readonly IEntityChangeNotifier _notifier = Substitute.For<IEntityChangeNotifier>();
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 7, 14, 10, 0, 0, TimeSpan.Zero));
@@ -280,6 +282,25 @@ public sealed class ExternalRepoServiceTests
         await _notifier.Received(1).BroadcastAsync(ResourceType.Project, 1, EntityChangeOps.Updated, Arg.Any<CancellationToken>(), 3);
     }
 
+    [Theory]
+    [InlineData(true, 3, typeof(ConflictException), "already exists")]
+    [InlineData(false, 100, typeof(BadRequestException), "100 characters")]
+    public async Task AttachAsync_ACredentialNameThatCannotBeStored_SaysWhy_BeforeContactingTheRemote(
+        bool taken, int length, Type expected, string cause)
+    {
+        _projects.FindProjectAsync(1, Arg.Any<CancellationToken>()).Returns(new Project { Id = 1 });
+        _connections.NameExistsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(taken);
+
+        var error = await Assert.ThrowsAsync(expected, () => Build().AttachAsync(
+            ValidRequest() with { RepositoryName = new string('a', length) }, ct: TestContext.Current.CancellationToken));
+
+        Assert.Contains(cause, error.Message, StringComparison.Ordinal);
+        await _connections.DidNotReceive().AddAsync(Arg.Any<ServiceConnection>(), Arg.Any<CancellationToken>());
+        await _mirror.DidNotReceive().TestConnectivityAsync(
+            Arg.Any<GitProviderType>(), Arg.Any<string?>(), Arg.Any<string>(), Arg.Any<string>(),
+            Arg.Any<GitAuthType>(), Arg.Any<GitCredentialPayload?>(), Arg.Any<CancellationToken>());
+    }
+
     [Fact]
     public async Task SyncNowAsync_CompleteAttachment_SyncsAndReturnsFreshState()
     {
@@ -289,14 +310,13 @@ public sealed class ExternalRepoServiceTests
         _projects.FindProjectAsync(1, Arg.Any<CancellationToken>()).Returns(project);
         _git.FindConnectionAsync(9, Arg.Any<CancellationToken>()).Returns(connection);
         _light.GetByProjectAsync(1, Arg.Any<CancellationToken>()).Returns([mirrorRepo]);
-        _mirror.SyncAsync(connection, mirrorRepo, Arg.Any<CancellationToken>()).Returns(GitMirrorStatus.Ready);
 
         var dto = await Build().SyncNowAsync(1, ct: TestContext.Current.CancellationToken);
 
         Assert.NotNull(dto);
         Assert.Equal(GitAuthType.HttpsToken, dto.AuthType);
-        await _git.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
-        await _light.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+        // The fetch and what it stores are the refresher's; on a real database: ExternalRepoSyncIntegrationTests.
+        await _refresher.Received(1).RefreshRepositoryAsync(4, Arg.Any<CancellationToken>());
         await _notifier.Received(1).BroadcastAsync(ResourceType.Project, 1, EntityChangeOps.Updated, Arg.Any<CancellationToken>(), 7);
     }
 
@@ -304,25 +324,47 @@ public sealed class ExternalRepoServiceTests
     public async Task DetachAsync_FullAttachment_RemovesMirrorConnectionAndCredentialDurably()
     {
         var project = new Project { Id = 1, OrganizationId = 5, GitConnectionId = 9, RepositoryUrl = "clone" };
-        var connection = new GitConnection { Id = 9, ProjectId = 1, ServiceConnectionId = 12 };
+        var connection = new GitConnection
+        {
+            Id = 9,
+            ProjectId = 1,
+            ServiceConnectionId = 12,
+            ProviderType = GitProviderType.GitHub,
+            OwnerOrGroup = "team",
+            RepositoryName = "api"
+        };
         var mirrorRepo = new GitInternalRepo { Id = 4, GitConnectionId = 9, Slug = "api" };
         var credential = new ServiceConnection { Id = 12 };
         _projects.FindProjectAsync(1, Arg.Any<CancellationToken>()).Returns(project);
         _git.FindConnectionAsync(9, Arg.Any<CancellationToken>()).Returns(connection);
+        // The list is read without tracking: what is removed is the row read again by its id.
+        var trackedMirror = new GitInternalRepo { Id = 4, GitConnectionId = 9, Slug = "api" };
         _light.GetByProjectAsync(1, Arg.Any<CancellationToken>()).Returns([mirrorRepo]);
+        _light.FindByIdAsync(4, Arg.Any<CancellationToken>()).Returns(trackedMirror);
         _connections.FindAsync(12, Arg.Any<CancellationToken>()).Returns(credential);
         _mirror.ResolveMirrorPath(1, "api").Returns(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N")));
 
         var detached = await Build().DetachAsync(1, ct: TestContext.Current.CancellationToken);
 
-        Assert.True(detached);
+        Assert.Null(Assert.IsType<RepositoryRemovalDto>(detached).Warning);
         Assert.Null(project.GitConnectionId);
         Assert.Null(project.RepositoryUrl);
-        await _light.Received(1).RemoveAsync(mirrorRepo, Arg.Any<CancellationToken>());
+        await _light.Received(1).RemoveAsync(trackedMirror, Arg.Any<CancellationToken>());
         await _git.Received(1).RemoveConnectionAsync(connection, Arg.Any<CancellationToken>());
         await _connections.Received(1).RemoveAsync(credential, Arg.Any<CancellationToken>());
-        await _connections.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
-        await _audit.Received(1).LogAsync("Detached", "ExternalRepo", 9, null, Arg.Any<CancellationToken>());
+        // Every row and the audit line in one transaction, the copy on disk only once it is stored.
+        Received.InOrder(() =>
+        {
+            _transaction.BeginTransactionAsync(Arg.Any<CancellationToken>());
+            _projects.SaveChangesAsync(Arg.Any<CancellationToken>());
+            _light.RemoveAsync(trackedMirror, Arg.Any<CancellationToken>());
+            _git.RemoveConnectionAsync(connection, Arg.Any<CancellationToken>());
+            _connections.RemoveAsync(credential, Arg.Any<CancellationToken>());
+            _audit.LogAsync("Detached", "ExternalRepo", 9, "https://github.com/team/api.git (api)", Arg.Any<CancellationToken>());
+            _transaction.CommitAsync(Arg.Any<CancellationToken>());
+            _mirror.ResolveMirrorPath(1, "api");
+        });
+        await _audit.Received(1).LogAsync("Detached", "ExternalRepo", 9, "https://github.com/team/api.git (api)", Arg.Any<CancellationToken>());
         await _notifier.Received(1).BroadcastAsync(ResourceType.Project, 1, EntityChangeOps.Updated, Arg.Any<CancellationToken>(), 5);
     }
 
@@ -348,14 +390,15 @@ public sealed class ExternalRepoServiceTests
     public async Task DetachAsync_AnAdditionalSource_RemovesItsMirror_AndLeavesTheProjectSourceAlone()
     {
         var project = new Project { Id = 1, RepositoryUrl = "https://api.example/git/1/api.git" };
-        var connection = new GitConnection { Id = 8, ProjectId = 1, ProviderType = GitProviderType.GitHub };
+        var connection = new GitConnection { Id = 8, ProjectId = 1, ProviderType = GitProviderType.GitHub, OwnerOrGroup = "team", RepositoryName = "api-public" };
         var mirrorRepo = AdditionalMirror(project, connectionId: 8, slug: "api-public");
         _projects.FindProjectAsync(1, Arg.Any<CancellationToken>()).Returns(project);
         _git.FindConnectionAsync(8, Arg.Any<CancellationToken>()).Returns(connection);
         _light.GetByProjectAsync(1, Arg.Any<CancellationToken>()).Returns([InternalRepo(project), mirrorRepo]);
+        _light.FindByIdAsync(mirrorRepo.Id, Arg.Any<CancellationToken>()).Returns(mirrorRepo);
         _mirror.ResolveMirrorPath(1, "api-public").Returns(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N")));
 
-        Assert.True(await Build().DetachAsync(1, ct: TestContext.Current.CancellationToken));
+        Assert.NotNull(await Build().DetachAsync(1, ct: TestContext.Current.CancellationToken));
 
         Assert.Equal("https://api.example/git/1/api.git", project.RepositoryUrl);
         await _projects.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
@@ -368,7 +411,7 @@ public sealed class ExternalRepoServiceTests
     {
         _projects.FindProjectAsync(1, Arg.Any<CancellationToken>()).Returns(new Project { Id = 1 });
 
-        Assert.False(await Build().DetachAsync(1, ct: TestContext.Current.CancellationToken));
+        Assert.Null(await Build().DetachAsync(1, ct: TestContext.Current.CancellationToken));
 
         await _projects.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
         await _audit.DidNotReceive().LogAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<int?>(), Arg.Any<string?>(), Arg.Any<CancellationToken>());
@@ -383,7 +426,7 @@ public sealed class ExternalRepoServiceTests
             })
             .Build();
         return new ExternalRepoService(
-            _projects, _git, _light, _connections, _mirror, _encryption, _audit, _notifier,
+            _projects, _git, _light, _connections, _mirror, new ExternalMirrorGate(LeaderLeaseDouble.Leader()), _refresher, _encryption, _transaction, _audit, _notifier,
             Substitute.For<IHttpContextAccessor>(), config,
             _time, NullLogger<ExternalRepoService>.Instance);
     }

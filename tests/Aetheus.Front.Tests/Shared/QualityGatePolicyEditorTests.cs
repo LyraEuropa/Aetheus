@@ -54,7 +54,7 @@ public sealed class QualityGatePolicyEditorTests : BunitContext
         Assert.Single(cut.FindAll("button[title='QualityGateOverride']"));
         Assert.Single(cut.FindAll("button[title='Edit']"));
         Assert.Contains("QualityGateOptionalTitle", cut.Markup);
-        Assert.NotNull(cut.Find(".omni-code-block.quality-gate-yaml-panel figcaption button")); // The YAML example and its copy button
+        Assert.NotNull(cut.Find(".lyra-code-block.quality-gate-yaml-panel figcaption button")); // The YAML example and its copy button
         Assert.Contains("analysis_preset: recommended", cut.Markup);
 
         // STD-BTN detection 11: history, duplicate, presets, import and export sit in "More actions" menus.
@@ -71,12 +71,12 @@ public sealed class QualityGatePolicyEditorTests : BunitContext
     private static List<string> MenuEntries(IRenderedComponent<QualityGatePolicyEditor> cut)
     {
         var labels = new List<string>();
-        var count = cut.FindAll(".omni-overflow-menu__trigger").Count;
+        var count = cut.FindAll(".lyra-overflow-menu__trigger").Count;
         for (var index = 0; index < count; index++)
         {
-            cut.FindAll(".omni-overflow-menu__trigger")[index].Click();
-            labels.AddRange(cut.FindAll(".omni-menu__item .omni-menu__label").Select(label => label.TextContent.Trim()));
-            cut.FindAll(".omni-overflow-menu__trigger")[index].Click();
+            cut.FindAll(".lyra-overflow-menu__trigger")[index].Click();
+            labels.AddRange(cut.FindAll(".lyra-menu__item .lyra-menu__label").Select(label => label.TextContent.Trim()));
+            cut.FindAll(".lyra-overflow-menu__trigger")[index].Click();
         }
 
         return labels;

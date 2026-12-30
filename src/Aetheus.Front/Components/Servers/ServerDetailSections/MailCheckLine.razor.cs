@@ -17,7 +17,7 @@ public partial class MailCheckLine
 
     private string State => IsOk switch { true => "ok", false => "fail", _ => "unchecked" };
 
-    private OmniTone Tone => IsOk switch { true => OmniTone.Success, false => OmniTone.Danger, _ => OmniTone.Neutral };
+    private LyraTone Tone => IsOk switch { true => LyraTone.Success, false => LyraTone.Danger, _ => LyraTone.Neutral };
 
     private string BadgeText => IsOk switch
     {

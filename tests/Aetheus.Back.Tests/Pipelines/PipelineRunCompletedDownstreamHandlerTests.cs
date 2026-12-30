@@ -104,6 +104,25 @@ public sealed class PipelineRunCompletedDownstreamHandlerTests
     }
 
     [Fact]
+    public async Task PIPE28_A_candidate_that_ended_success_with_failed_tests_starts_no_deployment_and_says_why()
+    {
+        // The gate between a candidate and its deployment: the run is a Success graded F.
+        Arrange(runPipelineId: 1, additionalVarsJson: "{}", targetB: new Pipeline { Id = 2, Name = "B" });
+        _repo.GetSuccessfulStepOutputsAsync(99, Arg.Any<CancellationToken>()).Returns(
+            [new StepOutputProjection("QA", "Validate V", """{"QA_CURRENT_E2E_GATE_STATUS":"1"}""")]);
+
+        await _sut.HandleAsync(
+            new PipelineRunCompletedEvent(99, PipelineStatus.Success, ResultRefused: true), ct: TestContext.Current.CancellationToken);
+
+        await _runService.DidNotReceive().TriggerChainedRunAsync(
+            Arg.Any<int>(), Arg.Any<Dictionary<string, string>>(), Arg.Any<CancellationToken>());
+        await _repo.Received(1).AppendRunWarningsAsync(99,
+            Arg.Is<IReadOnlyCollection<string>>(w => w.Count == 1 && w.Single().Contains("QA_CURRENT_E2E_GATE_STATUS=1")
+                && w.Single().Contains("nothing is deployed from it automatically")),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task Labels_the_downstream_run_with_the_run_that_started_it()
     {
         // Without this the child reads the static trigger of its own definition.

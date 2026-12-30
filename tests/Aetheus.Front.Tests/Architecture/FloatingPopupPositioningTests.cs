@@ -59,28 +59,28 @@ public class FloatingPopupPositioningTests
         Assert.Contains("position: absolute", rule.Groups["body"].Value, StringComparison.Ordinal);
     }
 
-    /// <summary>OE's overflow-menu script owns viewport-clamped positioning. Application CSS must
+    /// <summary>LE's overflow-menu script owns viewport-clamped positioning. Application CSS must
     /// not override those coordinates or require CSS anchor positioning.</summary>
     [Fact]
     public void RunActionsMenu_IsTheOeOverflowMenu_AndAppCssNeverMovesItsPopup()
     {
         var header = File.ReadAllText(Path.Combine(
             RepositoryScan.Root, "src", "Aetheus.Front", "Components", "Pipelines", "PipelineRunHeader.razor"));
-        // The run's "..." menu is the page header's own (OmniPageHeader.MenuContent), which OE
-        // draws as its OmniOverflowMenu.
+        // The run's "..." menu is the page header's own (LyraPageHeader.MenuContent), which LE
+        // draws as its LyraOverflowMenu.
         Assert.Contains("<MenuContent>", header, StringComparison.Ordinal);
-        Assert.DoesNotContain("OmniPopover", header, StringComparison.Ordinal);
+        Assert.DoesNotContain("LyraPopover", header, StringComparison.Ordinal);
 
         var css = Regex.Replace(File.ReadAllText(Path.Combine(
             RepositoryScan.Root, "src", "Aetheus.Front", "wwwroot", "css", "app.css")), @"/\*.*?\*/", string.Empty, RegexOptions.Singleline);
-        var offenders = Regex.Matches(css, @"(?<selector>[^{}]*omni-overflow-menu__popup[^{}]*)\{(?<body>[^}]*)\}")
+        var offenders = Regex.Matches(css, @"(?<selector>[^{}]*lyra-overflow-menu__popup[^{}]*)\{(?<body>[^}]*)\}")
             .Where(rule => Regex.IsMatch(rule.Groups["body"].Value,
                 @"(?<![-\w])(position|left|right|top|bottom|inset|inset-inline|inset-block|transform|translate|margin|margin-inline|margin-left|margin-right|position-anchor|position-try|position-try-fallbacks)\s*:"))
             .Select(rule => rule.Groups["selector"].Value.Trim())
             .ToList();
 
         Assert.True(offenders.Count == 0,
-            "OE places the overflow menu from script, clamped inside the window; these app.css rules move it: "
+            "LE places the overflow menu from script, clamped inside the window; these app.css rules move it: "
             + string.Join(", ", offenders));
     }
 
@@ -94,7 +94,7 @@ public class FloatingPopupPositioningTests
             RepositoryScan.Root, "src", "Aetheus.Front", "wwwroot", "css", "app.css")), @"/\*.*?\*/", string.Empty, RegexOptions.Singleline);
 
         // The page-header frame must not clip overflowing menus.
-        var frames = Regex.Matches(css, @"(?<selector>[^{}]*omni-page-header__(?:frame|row)[^{}]*)\{(?<body>[^}]*)\}")
+        var frames = Regex.Matches(css, @"(?<selector>[^{}]*lyra-page-header__(?:frame|row)[^{}]*)\{(?<body>[^}]*)\}")
             .Select(rule => rule.Groups["body"].Value)
             .ToList();
 

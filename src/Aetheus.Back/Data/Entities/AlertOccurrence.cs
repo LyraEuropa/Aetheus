@@ -36,8 +36,9 @@ public class AlertOccurrence
     public string? Subject { get; set; }
 
     /// <summary>When the alert was notified to the users and the channels; null when the notification was held back
-    /// because the same alert was notified within the notification interval (user decision 2026-12-07), and for the
-    /// alerts stored before that decision.</summary>
+    /// because the same alert was notified within the notification interval (user decision 2026-12-07), when only the
+    /// in-app notification was written (container risk on a development workstation, ALR-27), and for the alerts stored
+    /// before the 2026-12-07 decision.</summary>
     public DateTime? NotifiedAt { get; set; }
 
     public AlertRule? AlertRule { get; set; }

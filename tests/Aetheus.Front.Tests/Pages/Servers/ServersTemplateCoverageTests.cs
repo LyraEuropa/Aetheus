@@ -2,7 +2,7 @@
 using System.Reflection;
 using Aetheus.Front.Tests.TestDoubles;
 using Bunit;
-using OmniEurope.Blazor.Components;
+using LyraEuropa.Blazor.Components;
 using ServersPage = Aetheus.Front.Components.Servers.Servers;
 
 namespace Aetheus.Front.Tests.Pages.Servers;
@@ -281,9 +281,9 @@ public class ServersTemplateCoverageTests : BunitContext
         Assert.DoesNotContain("ClearFilters", cut.Markup, StringComparison.Ordinal);
         cut.WaitForAssertion(() =>
         {
-            Assert.NotEmpty(cut.FindAll("th[data-omni-col='Status'] .omni-multi-select__option"));
-            Assert.NotEmpty(cut.FindAll("th[data-omni-col='Type'] .omni-multi-select__option"));
-            Assert.NotEmpty(cut.FindAll("th[data-omni-col='LastHeartbeat'] .omni-data-grid__date-range"));
+            Assert.NotEmpty(cut.FindAll("th[data-lyra-col='Status'] .lyra-multi-select__option"));
+            Assert.NotEmpty(cut.FindAll("th[data-lyra-col='Type'] .lyra-multi-select__option"));
+            Assert.NotEmpty(cut.FindAll("th[data-lyra-col='LastHeartbeat'] .lyra-data-grid__date-range"));
         });
     }
 
@@ -309,7 +309,7 @@ public class ServersTemplateCoverageTests : BunitContext
         cut.WaitForState(() => cut.Markup.Contains("server-9"));
 
         // No write permission → read-only "lock" icon renders next to the server name.
-        Assert.Contains(cut.FindComponents<OmniIcon>(), icon => icon.Instance.Name == OmniIconName.Lock);
+        Assert.Contains(cut.FindComponents<LyraIcon>(), icon => icon.Instance.Name == LyraIconName.Lock);
     }
 
     /// <summary>
@@ -334,7 +334,7 @@ public class ServersTemplateCoverageTests : BunitContext
             .Append(cut.Find(".tag-more-details summary"))
             .Append(cut.Find("button[title='ContactAgent']"))
             // STD-BTN detection 11: RetireServer sits in the row's "More actions" menu, beside ContactAgent.
-            .Append(cut.Find("button[title='ContactAgent']").ParentElement!.QuerySelector(".omni-overflow-menu__trigger")!)
+            .Append(cut.Find("button[title='ContactAgent']").ParentElement!.QuerySelector(".lyra-overflow-menu__trigger")!)
             .ToList();
         Assert.Equal(6, controls.Count);
         foreach (var control in controls)

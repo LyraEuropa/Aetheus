@@ -2,8 +2,8 @@
 using Aetheus.Front.Components.Pipelines;
 using Aetheus.Front.Tests.TestDoubles;
 using Bunit;
+using LyraEuropa.Blazor.Components;
 using Microsoft.Extensions.DependencyInjection;
-using OmniEurope.Blazor.Components;
 
 namespace Aetheus.Front.Tests.Pages;
 
@@ -21,7 +21,7 @@ public sealed class PipelineFleetSelectionTests : BunitContext
         BunitTestHelper.UseImmediateDialogs(this);
     }
 
-    private ImmediateDialogService Dialog => (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+    private ImmediateDialogService Dialog => (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
 
     private static PipelineFleetItemDto Row(int id, string name, PipelineFleetFreshness freshness, int? latest = 2) => new()
     {
@@ -44,14 +44,14 @@ public sealed class PipelineFleetSelectionTests : BunitContext
     {
         var cut = RenderActions([Row(1, "a", PipelineFleetFreshness.Outdated)], _ => { });
 
-        var split = cut.FindComponent<OmniSplitButton>();
-        Assert.Equal(OmniButtonVariant.Primary, split.Instance.Variant);
+        var split = cut.FindComponent<LyraSplitButton>();
+        Assert.Equal(LyraButtonVariant.Primary, split.Instance.Variant);
         Assert.Equal("FleetSelectionUpdate", split.Instance.Text);
         // The menu draws its entries once opened.
-        cut.Find("button.omni-split-button__toggle").Click();
-        var deleteItem = cut.FindComponent<OmniMenuItem>();
-        Assert.Equal(OmniTone.Danger, deleteItem.Instance.Tone);
-        Assert.Single(cut.FindComponents<OmniMenuItem>());
+        cut.Find("button.lyra-split-button__toggle").Click();
+        var deleteItem = cut.FindComponent<LyraMenuItem>();
+        Assert.Equal(LyraTone.Danger, deleteItem.Instance.Tone);
+        Assert.Single(cut.FindComponents<LyraMenuItem>());
     }
 
     [Fact]
@@ -72,7 +72,7 @@ public sealed class PipelineFleetSelectionTests : BunitContext
         var request = Assert.Single(_handler.RequestDetails, item => item.Method == "POST");
         Assert.Contains("\"pipelineIds\":[2]", request.Body, StringComparison.OrdinalIgnoreCase);
         Assert.NotNull(report);
-        Assert.Equal(OmniSeverity.Warning, report.Severity);
+        Assert.Equal(LyraSeverity.Warning, report.Severity);
         Assert.Equal(2, report.Lines.Count);
     }
 
@@ -91,7 +91,7 @@ public sealed class PipelineFleetSelectionTests : BunitContext
         await cut.InvokeAsync(cut.Instance.UpdateAsync);
 
         Assert.NotNull(report);
-        Assert.Equal(OmniSeverity.Warning, report.Severity);
+        Assert.Equal(LyraSeverity.Warning, report.Severity);
         // One line for the refusal, one for the pipeline the backend left out (the test localizer drops the arguments).
         Assert.Equal(2, report.Lines.Count);
     }
@@ -107,7 +107,7 @@ public sealed class PipelineFleetSelectionTests : BunitContext
         Assert.Equal(0, Dialog.OpenCount);
         Assert.DoesNotContain(_handler.RequestDetails, request => request.Method == "POST");
         Assert.NotNull(report);
-        Assert.Equal(OmniSeverity.Info, report.Severity);
+        Assert.Equal(LyraSeverity.Info, report.Severity);
         Assert.Single(report.Lines);
     }
 
@@ -122,7 +122,7 @@ public sealed class PipelineFleetSelectionTests : BunitContext
         await cut.InvokeAsync(cut.Instance.UpdateAsync);
 
         Assert.DoesNotContain(_handler.RequestDetails, request => request.Method == "POST");
-        Assert.Equal(OmniSeverity.Info, report!.Severity);
+        Assert.Equal(LyraSeverity.Info, report!.Severity);
     }
 
     [Fact]
@@ -161,7 +161,7 @@ public sealed class PipelineFleetSelectionTests : BunitContext
         var request = Assert.Single(_handler.RequestDetails, item => item.Method == "POST");
         Assert.Contains("\"pipelineIds\":[3,4]", request.Body, StringComparison.OrdinalIgnoreCase);
         Assert.NotNull(report);
-        Assert.Equal(OmniSeverity.Warning, report.Severity);
+        Assert.Equal(LyraSeverity.Warning, report.Severity);
         Assert.Single(report.Lines);
     }
 
@@ -178,7 +178,7 @@ public sealed class PipelineFleetSelectionTests : BunitContext
 
         await cut.InvokeAsync(cut.Instance.DeleteAsync);
 
-        Assert.Equal(OmniSeverity.Success, report!.Severity);
+        Assert.Equal(LyraSeverity.Success, report!.Severity);
         Assert.Empty(report.Lines);
     }
 

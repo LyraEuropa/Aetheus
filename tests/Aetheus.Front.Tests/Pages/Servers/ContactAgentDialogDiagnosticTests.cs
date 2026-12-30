@@ -36,7 +36,7 @@ public class ContactAgentDialogDiagnosticTests : BunitContext
         var instance = new ContactAgentDialog();
 
         var api = Services.GetRequiredService<ApiClient>();
-        var dialog = Services.GetRequiredService<OmniDialogService>();
+        var dialog = Services.GetRequiredService<LyraDialogService>();
         var localizer = new BunitTestHelper.StubLocalizer();
         var hubFactory = Services.GetRequiredService<HubConnectionFactory>();
 

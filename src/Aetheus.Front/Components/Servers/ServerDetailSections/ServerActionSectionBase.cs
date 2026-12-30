@@ -5,7 +5,7 @@ public abstract class ServerActionSectionBase : ComponentBase
 {
     [Inject] protected NotifyHelper Toast { get; set; } = default!;
     [Inject] protected IStringLocalizer<AppStrings> L { get; set; } = default!;
-    [Inject] protected OmniDialogService Dialog { get; set; } = default!;
+    [Inject] protected LyraDialogService Dialog { get; set; } = default!;
     [Inject] protected BusyVeil Veil { get; set; } = default!;
 
     [Parameter, EditorRequired] public ServerDetailDto Server { get; set; } = default!;
@@ -67,16 +67,16 @@ public abstract class ServerActionSectionBase : ComponentBase
         AskThenRunAsync(title, message, action, verb, destructive: false, icon: null);
 
     /// <summary>STD-BTN: a destructive confirmation, whose confirm button is red and says <paramref name="verb"/>.</summary>
-    protected Task ShowDestructiveConfirm(string title, string message, Func<Task> action, string verb, OmniIconName? icon = null) =>
+    protected Task ShowDestructiveConfirm(string title, string message, Func<Task> action, string verb, LyraIconName? icon = null) =>
         AskThenRunAsync(title, message, action, verb, destructive: true, icon);
 
     // Every confirmation names its verb (never "Valider"), and "Revenir" dismisses it. The question
     // is the application's one confirmation dialog (STD-DIALOG), not a panel of this page.
     private async Task AskThenRunAsync(
-        string title, string message, Func<Task> action, string verb, bool destructive, OmniIconName? icon)
+        string title, string message, Func<Task> action, string verb, bool destructive, LyraIconName? icon)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(verb);
-        var confirmed = await Dialog.Confirm(message, title, new OmniConfirmOptions
+        var confirmed = await Dialog.Confirm(message, title, new LyraConfirmOptions
         {
             Destructive = destructive,
             OkButtonText = verb,

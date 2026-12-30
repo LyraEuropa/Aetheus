@@ -8,7 +8,7 @@ namespace Aetheus.Front.Components.Releases;
 /// the project's newest one, with the number it hands out next.</summary>
 public partial class NextReleaseVersionDialog
 {
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private ApiClient Api { get; set; } = default!;
     [Inject] private NotifyHelper Toast { get; set; } = default!;
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;

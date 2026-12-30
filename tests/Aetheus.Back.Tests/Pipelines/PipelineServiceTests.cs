@@ -21,10 +21,12 @@ public class PipelineServiceTests
     private readonly IHttpContextAccessor _httpContextAccessorMock = Substitute.For<IHttpContextAccessor>();
     private readonly IOrganizationRepository _organizationRepository = Substitute.For<IOrganizationRepository>();
     private readonly IEntityChangeNotifier _notifier = Substitute.For<IEntityChangeNotifier>();
+    private readonly IPipelineDeletionGuardRepository _deletionGuard = Substitute.For<IPipelineDeletionGuardRepository>();
     private readonly PipelineService _sut;
 
     public PipelineServiceTests()
     {
+        _deletionGuard.GetPackageVersionsLeftDeployableAsync(Arg.Any<int>(), Arg.Any<int?>(), Arg.Any<CancellationToken>()).Returns([]);
         _pipelineGitMock.WriteProjectPipelineYamlAsync(Arg.Any<int>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns((GitWriteOutcome.Committed, (string?)null));
         _pipelineGitMock.ApplyProjectPipelineChangeAsync(
@@ -35,7 +37,7 @@ public class PipelineServiceTests
         _sut = new PipelineService(
             _repoMock, _pipelineGitMock, _auditMock, _loggerMock, _notifier,
             _httpContextAccessorMock, TimeProvider.System,
-            new PipelineTemplateResolver(_repoMock), _organizationRepository);
+            new PipelineTemplateResolver(_repoMock), _organizationRepository, _deletionGuard);
     }
 
     // F-EXEC-1b: simulate the authenticated principal behind a pipeline create/update.
@@ -1065,6 +1067,25 @@ public class PipelineServiceTests
         Assert.True(result);
         await _repoMock.Received(1).RemovePipelineAsync(existing, Arg.Any<CancellationToken>());
         await _auditMock.Received(1).LogAsync("Deleted", "Pipeline", 1, "ToDelete", Arg.Any<CancellationToken>());
+    }
+
+    // A29-7: the refusal comes before anything is touched, the definition in the git repository included.
+    [Fact]
+    public async Task DeletePipelineAsync_PackagesStillKept_RefusesBeforeTouchingGitOrTheDatabase()
+    {
+        var existing = new Pipeline { Id = 1, Name = "lib-validation", ProjectId = 7, YamlDefinition = "name: lib-validation", Runs = [] };
+        _repoMock.FindPipelineAsync(1, Arg.Any<CancellationToken>()).Returns(existing);
+        _deletionGuard.GetPackageVersionsLeftDeployableAsync(1, 7, Arg.Any<CancellationToken>()).Returns(["2.0", "1.9"]);
+
+        var refusal = await Assert.ThrowsAsync<ConflictException>(
+            () => _sut.DeletePipelineAsync(1, ct: TestContext.Current.CancellationToken));
+
+        Assert.Equal(PipelineErrorCodes.PackagesStillKept, refusal.Code);
+        Assert.Contains("2.0", refusal.Message, StringComparison.Ordinal);
+        await _pipelineGitMock.DidNotReceive().ApplyProjectPipelineChangeAsync(
+            Arg.Any<PipelineGitDefinitionLocation?>(), Arg.Any<PipelineGitDefinitionLocation?>(), Arg.Any<string?>(),
+            Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await _repoMock.DidNotReceive().RemovePipelineAsync(Arg.Any<Pipeline>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]

@@ -24,10 +24,10 @@ public sealed class PackagePipelineVariableGridFilterTests : BunitContext
         new() { Skip = 0, Top = 25, Filters = filters };
 
     private static GridFilterDescriptor Ticked(string property, params string[] values) =>
-        new(property, OmniDataGridFilterValues.Join(values), OmniDataGridFilterOperator.In);
+        new(property, LyraDataGridFilterValues.Join(values), LyraDataGridFilterOperator.In);
 
     private static GridFilterDescriptor Between(string property, string from, string to) =>
-        new(property, from, OmniDataGridFilterOperator.GreaterThanOrEquals, OmniDataGridFilterOperator.LessThan, to);
+        new(property, from, LyraDataGridFilterOperator.GreaterThanOrEquals, LyraDataGridFilterOperator.LessThan, to);
 
     private static async Task LoadAsync<T>(IRenderedComponent<T> cut, string method, GridLoadArgs args) where T : Microsoft.AspNetCore.Components.IComponent
     {
@@ -208,7 +208,7 @@ public sealed class PackagePipelineVariableGridFilterTests : BunitContext
         var cut = Render<VariableLibraryEdit>(parameters => parameters.Add(page => page.Id, 1));
 
         await LoadAsync(cut, "LoadEntriesAsync",
-            Filtered(new GridFilterDescriptor("Key", "DOMAIN", OmniDataGridFilterOperator.Contains)));
+            Filtered(new GridFilterDescriptor("Key", "DOMAIN", LyraDataGridFilterOperator.Contains)));
 
         AssertFilterSent("api/variable-libraries/1/entries", "Key", "Contains");
     }

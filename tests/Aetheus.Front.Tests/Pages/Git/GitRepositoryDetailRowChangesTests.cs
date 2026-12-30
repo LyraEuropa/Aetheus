@@ -2,9 +2,9 @@
 using System.Net;
 using Aetheus.Front.Tests.TestDoubles;
 using Bunit;
+using LyraEuropa.Blazor.Components;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
-using OmniEurope.Blazor.Components;
 
 namespace Aetheus.Front.Tests.Pages.Git;
 
@@ -12,7 +12,7 @@ namespace Aetheus.Front.Tests.Pages.Git;
 /// read again and without the grid's blocking bar; a refused deletion keeps the row.</summary>
 public sealed class GitRepositoryDetailRowChangesTests : BunitContext
 {
-    private const string Bar = "thead > tr.omni-data-grid__progress .omni-loading-bar";
+    private const string Bar = "thead > tr.lyra-data-grid__progress .lyra-loading-bar";
     private readonly BunitTestHelper.TestHandler _handler;
     private readonly ImmediateDialogService _dialogs;
 
@@ -20,7 +20,7 @@ public sealed class GitRepositoryDetailRowChangesTests : BunitContext
     {
         _handler = BunitTestHelper.RegisterServices(this);
         BunitTestHelper.UseImmediateDialogs(this);
-        _dialogs = (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+        _dialogs = (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
         _dialogs.ConfirmResult = true;
         _handler.SetJsonResponse("api/git/repos/1", new GitLightRepoDto
         {

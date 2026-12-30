@@ -3,8 +3,8 @@ using System.Collections.Concurrent;
 
 namespace Aetheus.Back.Components.Projects;
 
-/// <summary> Recette R-74: the project deletions this backend runs in the background, the same pattern as
-/// <see cref="ReclaimSpaceTracker"/>. A singleton: the work outlives the request that started it. The persisted mark
+/// <summary> Recette R-74: the project deletions this backend runs in the background. A singleton: the work
+/// outlives the request that started it. The persisted mark
 /// (<c>Project.DeletionStartedAt</c>) is what the users see; this only knows what runs in this process. </summary>
 public sealed class ProjectDeletionTracker
 {

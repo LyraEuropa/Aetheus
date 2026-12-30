@@ -4,74 +4,74 @@
 
 <PageTitle>@L["AiRunnerProfiles"] - Aetheus</PageTitle>
 
-<OmniPageHeader Title="@L["AiRunnerProfiles"]" Subtitle="@Breadcrumb.Subtitle()">
-    <Icon><OmniIcon Name="@MaterialIconMap.Resolve("smart_toy")" /></Icon>
+<LyraPageHeader Title="@L["AiRunnerProfiles"]" Subtitle="@Breadcrumb.Subtitle()">
+    <Icon><LyraIcon Name="@MaterialIconMap.Resolve("smart_toy")" /></Icon>
     <ActionsContent>
-        <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@(() => OpenDialogAsync(null))" Label="@L["Create"]" title="@L["Create"]"><Icon><OmniIcon Name="OmniIconName.Add" /></Icon><ChildContent><span>@L["Create"]</span></ChildContent></OmniButton>
+        <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@(() => OpenDialogAsync(null))" Label="@L["Create"]" title="@L["Create"]"><Icon><LyraIcon Name="LyraIconName.Add" /></Icon><ChildContent><span>@L["Create"]</span></ChildContent></LyraButton>
     </ActionsContent>
-</OmniPageHeader>
+</LyraPageHeader>
 
 @* Keep the grid mounted while IsLoading indicates progress to avoid restarting its initial fetch
    on each render. Show failures with a Retry action. *@
-<OmniStack Class="page-fill-body">
+<LyraStack Class="page-fill-body">
 @* R-12: every profile belongs to an organization; the site Admin narrows the list to one of them. *@
 <AdministrationOrganizationSwitcher Changed="@ReloadPageAsync" />
 @if (_loadFailed)
 {
-    <OmniAlert Severity="OmniSeverity.Danger">
+    <LyraAlert Severity="LyraSeverity.Danger">
         @L["LoadFailed"]
-        <OmniButton Variant="OmniButtonVariant.Secondary" OnClick="@ReloadPageAsync"><Icon><OmniIcon Name="OmniIconName.Refresh" /></Icon><ChildContent><span>@L["Retry"]</span></ChildContent></OmniButton>
-    </OmniAlert>
+        <LyraButton Variant="LyraButtonVariant.Secondary" OnClick="@ReloadPageAsync"><Icon><LyraIcon Name="LyraIconName.Refresh" /></Icon><ChildContent><span>@L["Retry"]</span></ChildContent></LyraButton>
+    </LyraAlert>
 }
     <AetheusDataGrid FullHeight="true" @ref="_grid" RowClick="@(profile => OpenDialogAsync(profile))" Data="@_profiles" Count="@_totalCount"
                 TItem="AiRunnerProfileDto" PageSize="25"
                 LoadData="@LoadDataAsync" ExportRead="@ReadExportAsync" IsLoading="@_loading"
                 Virtualize="@AetheusGrid.RemoteVirtualization"
-                VirtualData="@(() => new OmniDataGridResult<AiRunnerProfileDto>(_profiles, _totalCount))"
-                class="omni-u-w-100">
+                VirtualData="@(() => new LyraDataGridResult<AiRunnerProfileDto>(_profiles, _totalCount))"
+                class="lyra-u-w-100">
         <EmptyTemplate>
             <EmptyState Icon="smart_toy" Title="@L["NoAiRunnerProfiles"]"
                         Description="@L["NoAiRunnerProfilesDescription"]">
                 <ActionContent>
-                    <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@(() => OpenDialogAsync(null))"><Icon><OmniIcon Name="OmniIconName.Add" /></Icon><ChildContent><span>@L["Create"]</span></ChildContent></OmniButton>
+                    <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@(() => OpenDialogAsync(null))"><Icon><LyraIcon Name="LyraIconName.Add" /></Icon><ChildContent><span>@L["Create"]</span></ChildContent></LyraButton>
                 </ActionContent>
             </EmptyState>
         </EmptyTemplate>
         <Columns>
-            <OmniDataGridColumn Frozen="true" TItem="AiRunnerProfileDto" Property="Name" Title="@L["Name"]" Filterable="true" />
-            <OmniDataGridColumn TItem="AiRunnerProfileDto" Property="Priority" Title="@L["AiProfilePriority"]" Width="110px" SortOrder="OmniDataGridSortOrder.Ascending" Filterable="true" FilterType="OmniDataGridColumnFilterType.Number" FilterOperators="@GridFilterText.NumberOperators" />
-            <OmniDataGridColumn TItem="AiRunnerProfileDto" Property="Provider" Title="@L["Provider"]" Width="200px" Sortable="false" Filterable="false">
+            <LyraDataGridColumn Frozen="true" TItem="AiRunnerProfileDto" Property="Name" Title="@L["Name"]" Filterable="true" />
+            <LyraDataGridColumn TItem="AiRunnerProfileDto" Property="Priority" Title="@L["AiProfilePriority"]" Width="110px" SortOrder="LyraDataGridSortOrder.Ascending" Filterable="true" FilterType="LyraDataGridColumnFilterType.Number" FilterOperators="@GridFilterText.NumberOperators" />
+            <LyraDataGridColumn TItem="AiRunnerProfileDto" Property="Provider" Title="@L["Provider"]" Width="200px" Sortable="false" Filterable="false">
                 <Template Context="profile">
                     @if (profile.NeedsReconfiguration)
                     {
-                        <OmniBadge Icon="@(BadgeIcon.For(OmniTone.Warning))" Fill="OmniFill.Solid" Tone="OmniTone.Warning" title="@L["AiProfileNeedsReconfiguration"]">@L["AiToReconfigure"]</OmniBadge>
+                        <LyraBadge Icon="@(BadgeIcon.For(LyraTone.Warning))" Fill="LyraFill.Solid" Tone="LyraTone.Warning" title="@L["AiProfileNeedsReconfiguration"]">@L["AiToReconfigure"]</LyraBadge>
                     }
                     else
                     {
                         @ProviderName(profile.Provider)
                     }
                 </Template>
-            </OmniDataGridColumn>
-            <OmniDataGridColumn TItem="AiRunnerProfileDto" Property="Model" Title="@L["AiModel"]" Filterable="true" FilterType="OmniDataGridColumnFilterType.MultiSelect" FilterValues="@_models" FilterSearchable="true" >
+            </LyraDataGridColumn>
+            <LyraDataGridColumn TItem="AiRunnerProfileDto" Property="Model" Title="@L["AiModel"]" Filterable="true" FilterType="LyraDataGridColumnFilterType.MultiSelect" FilterValues="@_models" FilterSearchable="true" >
                 <Template Context="profile"><code>@profile.Model</code></Template>
-            </OmniDataGridColumn>
-            <OmniDataGridColumn TItem="AiRunnerProfileDto" Property="TimeoutSeconds" Title="@L["Timeout"]" Width="110px" Filterable="true" FilterType="OmniDataGridColumnFilterType.Number" FilterOperators="@GridFilterText.NumberOperators" >
+            </LyraDataGridColumn>
+            <LyraDataGridColumn TItem="AiRunnerProfileDto" Property="TimeoutSeconds" Title="@L["Timeout"]" Width="110px" Filterable="true" FilterType="LyraDataGridColumnFilterType.Number" FilterOperators="@GridFilterText.NumberOperators" >
                 <Template Context="profile">@profile.TimeoutSeconds s</Template>
-            </OmniDataGridColumn>
-            <OmniDataGridColumn TItem="AiRunnerProfileDto" Property="SendsDataExternally" Title="@L["ExternalData"]" Width="130px" Filterable="true" FilterType="OmniDataGridColumnFilterType.Select" FilterValues="@GridFilterText.Booleans" FormatFilterValue="@YesNoText" >
+            </LyraDataGridColumn>
+            <LyraDataGridColumn TItem="AiRunnerProfileDto" Property="SendsDataExternally" Title="@L["ExternalData"]" Width="130px" Filterable="true" FilterType="LyraDataGridColumnFilterType.Select" FilterValues="@GridFilterText.Booleans" FormatFilterValue="@YesNoText" >
                 <Template Context="profile">
-                    <OmniBadge Icon="@(BadgeIcon.ForState(profile.SendsDataExternally ? OmniTone.Warning : OmniTone.Success))" Fill="OmniFill.Solid" Tone="@(profile.SendsDataExternally ? OmniTone.Warning : OmniTone.Success)">@(profile.SendsDataExternally ? L["Yes"] : L["No"])</OmniBadge>
+                    <LyraBadge Icon="@(BadgeIcon.ForState(profile.SendsDataExternally ? LyraTone.Warning : LyraTone.Success))" Fill="LyraFill.Solid" Tone="@(profile.SendsDataExternally ? LyraTone.Warning : LyraTone.Success)">@(profile.SendsDataExternally ? L["Yes"] : L["No"])</LyraBadge>
                 </Template>
-            </OmniDataGridColumn>
-            <OmniDataGridColumn TItem="AiRunnerProfileDto" Title="@L["Actions"]" Width="120px"
-                                  Sortable="false" Filterable="false" TextAlign="OmniAlignment.Center">
+            </LyraDataGridColumn>
+            <LyraDataGridColumn TItem="AiRunnerProfileDto" Title="@L["Actions"]" Width="120px"
+                                  Sortable="false" Filterable="false" TextAlign="LyraAlignment.Center">
                 <Template Context="profile">
                     <span @onclick:stopPropagation="true" @onkeydown:stopPropagation="true">
-                    <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@(() => OpenDialogAsync(profile))" Label="@L["Edit"]" title="@L["Edit"]"><Icon><OmniIcon Name="OmniIconName.Edit" /></Icon></OmniButton>
-                    <OmniButton Variant="OmniButtonVariant.Danger" OnClick="@(() => DeleteAsync(profile))" Label="@L["Delete"]" title="@L["Delete"]"><Icon><OmniIcon Name="OmniIconName.Delete" /></Icon></OmniButton>
+                    <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@(() => OpenDialogAsync(profile))" Label="@L["Edit"]" title="@L["Edit"]"><Icon><LyraIcon Name="LyraIconName.Edit" /></Icon></LyraButton>
+                    <LyraButton Variant="LyraButtonVariant.Danger" OnClick="@(() => DeleteAsync(profile))" Label="@L["Delete"]" title="@L["Delete"]"><Icon><LyraIcon Name="LyraIconName.Delete" /></Icon></LyraButton>
                     </span>
                 </Template>
-            </OmniDataGridColumn>
+            </LyraDataGridColumn>
         </Columns>
     </AetheusDataGrid>
-</OmniStack>
+</LyraStack>

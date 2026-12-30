@@ -61,6 +61,8 @@ public static class PipelineFunctions
         new RunQaE2eSuiteFunction(),
         new RebaseCoverageSourcesFunction(),
         new MergeRoslynSecuritySarifFunction(),
+        // ADR-067
+        new CollectBuildWarningsFunction(),
         new PublishFailedTestsFunction(),
         new WriteIntegrationManifestFunction(),
         new GenerateDeliveryContractFunction(),
@@ -71,6 +73,7 @@ public static class PipelineFunctions
         new VerifyPublicDistributionFunction(),
         // Recette R-23 (W8)
         new GradeCandidateFromGatesFunction(),
+        new CapAnalysisGradeFunction(),
         // Recette R-90
         new ScanDotnetRuntimeCveFunction()
     ];

@@ -422,44 +422,17 @@ public sealed record AppProbeResultDto
 /// <summary>Global monitoring summary for the dashboard tile.</summary>
 public sealed record AppMonitoringSummaryDto
 {
-    public int TotalCount { get; init; }
     public int UpCount { get; init; }
     public int DownCount { get; init; }
     public int DegradedCount { get; init; }
     public int UnknownCount { get; init; }
-    /// <summary>Physical PostgreSQL bytes used by app telemetry tables; observable growth signal.</summary>
-    public long TelemetryStorageBytes { get; init; }
+    /// <summary>Physical PostgreSQL bytes used by app telemetry tables; observable growth signal. Null while a space
+    /// rewrite holds one of them.</summary>
+    public long? TelemetryStorageBytes { get; init; }
     /// <summary>Every enabled monitored application visible to the caller.</summary>
     public IReadOnlyList<MonitoredAppStatusDto> Applications { get; init; } = [];
     /// <summary>Backward-compatible subset retained for clients that only surface unhealthy applications.</summary>
     public IReadOnlyList<MonitoredAppStatusDto> Troubled { get; init; } = [];
-    /// <summary>The audience of every application visible to the caller, added up. Null when none
-    /// of them measures its audience.</summary>
-    public AppAudienceTotalsDto? Audience { get; init; }
-}
-
-/// <summary> The audience figures of several applications added up. A sum, not a number of people:
-/// the visitor pseudonyms are derived per application, so someone who visits two applications
-/// counts once in each. </summary>
-public sealed record AppAudienceTotalsDto
-{
-    /// <summary>Applications that measure their audience and are counted here.</summary>
-    public int ApplicationCount { get; init; }
-    /// <summary>Sessions seen in the last five minutes.</summary>
-    public int OnlineVisitors { get; init; }
-
-    /// <summary>R-23: whether <see cref="OnlineVisitors"/> was measured (some application ingested in the window or
-    /// shows visitors) or every application is still waiting for data, so a total of zero is not shown as measured.</summary>
-    public OnlineAudienceState OnlineVisitorState { get; init; } = OnlineAudienceState.Unavailable;
-
-    /// <summary>R-23: the latest web analytics ingestion of the counted applications (UTC); null when none ever ingested.</summary>
-    public DateTime? OnlineVisitorLastEventAt { get; init; }
-    public int VisitorsToday { get; init; }
-    public int VisitorsThisWeek { get; init; }
-    public int VisitorsThisMonth { get; init; }
-    public int AuthenticatedVisitorsThisMonth { get; init; }
-    public int SessionsThisMonth { get; init; }
-    public long PageViewsThisMonth { get; init; }
 }
 
 /// <summary>Compact status line for a monitored application on the dashboard.</summary>

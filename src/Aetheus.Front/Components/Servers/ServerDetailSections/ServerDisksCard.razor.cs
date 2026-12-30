@@ -23,7 +23,7 @@ public partial class ServerDisksCard
         string UsedText,
         string BarClass,
         string FileCountText,
-        OmniTextTone FileCountTone);
+        LyraTextTone FileCountTone);
 
     private IReadOnlyList<DiskRow> Rows => BuildRows(Server, L);
 
@@ -55,8 +55,8 @@ public partial class ServerDisksCard
             MetricThresholdHelper.BarClass(percent),
             files.Text,
             files.Percent is { } p && MetricThresholdHelper.BarClass(p) == "metric-bar-danger"
-                ? OmniTextTone.Danger
-                : OmniTextTone.Muted);
+                ? LyraTextTone.Danger
+                : LyraTextTone.Muted);
     }
 
     /// <summary>"412 Go libres sur 796 Go": what is left first, then what the disk holds.</summary>

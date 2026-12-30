@@ -4,7 +4,7 @@ namespace Aetheus.Front.Components.Pipelines;
 
 public partial class ExtractPipelineTemplateDialog : PipelineTemplateExtractionBase
 {
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Parameter] public string SuggestedName { get; set; } = string.Empty;
     [Parameter] public string SourceYaml { get; set; } = string.Empty;
     private (int PipelineId, string SuggestedName, string SourceYaml)? _initializedKey;

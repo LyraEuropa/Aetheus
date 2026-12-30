@@ -4,59 +4,59 @@
 @* R1-32: the overview is split in tabs kept in the URL (?tab=), like the mail page: the essentials first, the rest by theme. *@
 <UrlSyncedTabs Slugs="@TabSlugs">
     <Tabs>
-        <OmniTabsItem Key="essential" Title="@L["OverviewTabEssential"]"><Icon><OmniIcon Name="OmniIconName.Info" /></Icon><ChildContent>
-<OmniStack>
-        <OmniCard>
-            <OmniText Element="OmniTextElement.Title" Class="omni-u-mb-md">@L["Essentials"]</OmniText>
+        <LyraTabsItem Key="essential" Title="@L["OverviewTabEssential"]"><Icon><LyraIcon Name="LyraIconName.Info" /></Icon><ChildContent>
+<LyraStack>
+        <LyraCard>
+            <LyraText Element="LyraTextElement.Title" Class="lyra-u-mb-md">@L["Essentials"]</LyraText>
             <div class="essentials-grid">
                 <div class="essential-item">
-                    <OmniIcon Name="OmniIconName.Broadcast" Class="essential-icon" />
+                    <LyraIcon Name="LyraIconName.Broadcast" Class="essential-icon" />
                     <div class="essential-text">
                         <span class="essential-label">@L["Status"]</span>
                         <span class="essential-value">
-                            <OmniBadge Icon="@(BadgeIcon.ForState(Server.Status == ServerStatus.Online ? OmniTone.Success : Server.Status == ServerStatus.Offline ? OmniTone.Danger : OmniTone.Neutral))" Fill="OmniFill.Solid" Tone="@(Server.Status == ServerStatus.Online ? OmniTone.Success : Server.Status == ServerStatus.Offline ? OmniTone.Danger : OmniTone.Neutral)">@L.Localize(Server.Status)</OmniBadge>
+                            <LyraBadge Icon="@(BadgeIcon.ForState(Server.Status == ServerStatus.Online ? LyraTone.Success : Server.Status == ServerStatus.Offline ? LyraTone.Danger : LyraTone.Neutral))" Fill="LyraFill.Solid" Tone="@(Server.Status == ServerStatus.Online ? LyraTone.Success : Server.Status == ServerStatus.Offline ? LyraTone.Danger : LyraTone.Neutral)">@L.Localize(Server.Status)</LyraBadge>
                         </span>
                         <ServerReachabilityBadge Server="Server" ShowDetail="true" />
                     </div>
                 </div>
                 <div class="essential-item">
-                    <OmniIcon Name="@MaterialIconMap.Resolve(ServerTypeHelper.GetIcon(Server.Type))" Class="essential-icon" />
+                    <LyraIcon Name="@MaterialIconMap.Resolve(ServerTypeHelper.GetIcon(Server.Type))" Class="essential-icon" />
                     <div class="essential-text">
                         <span class="essential-label">@L["Type"]</span>
                         <span class="essential-value">
-                            <OmniBadge Icon="@(BadgeIcon.For(ServerTypeHelper.GetBadgeStyle(Server.Type)))" Fill="OmniFill.Solid" Tone="@ServerTypeHelper.GetBadgeStyle(Server.Type)">@L.Localize(Server.Type)</OmniBadge>
+                            <LyraBadge Icon="@(BadgeIcon.For(ServerTypeHelper.GetBadgeStyle(Server.Type)))" Fill="LyraFill.Solid" Tone="@ServerTypeHelper.GetBadgeStyle(Server.Type)">@L.Localize(Server.Type)</LyraBadge>
                         </span>
                     </div>
                 </div>
                 <div class="essential-item">
-                    <OmniIcon Name="OmniIconName.Graph" Class="essential-icon" />
+                    <LyraIcon Name="LyraIconName.Graph" Class="essential-icon" />
                     <div class="essential-text">
                         <span class="essential-label">@L["IpAddress"]</span>
                         <span class="essential-value">@Server.IpAddress</span>
                     </div>
                 </div>
                 <div class="essential-item">
-                    <OmniIcon Name="OmniIconName.Database" Class="essential-icon" />
+                    <LyraIcon Name="LyraIconName.Database" Class="essential-icon" />
                     <div class="essential-text">
                         <span class="essential-label">@L["Hostname"]</span>
                         <span class="essential-value">@Server.Hostname</span>
                     </div>
                 </div>
                 <div class="essential-item">
-                    <OmniIcon Name="OmniIconName.Monitor" Class="essential-icon" />
+                    <LyraIcon Name="LyraIconName.Monitor" Class="essential-icon" />
                     <div class="essential-text">
                         <span class="essential-label">@L["OperatingSystem"]</span>
                         <span class="essential-value">@Server.OsDescription</span>
                     </div>
                 </div>
                 <div class="essential-item">
-                    <OmniIcon Name="OmniIconName.Package" Class="essential-icon" />
+                    <LyraIcon Name="LyraIconName.Package" Class="essential-icon" />
                     <div class="essential-text">
                         <span class="essential-label">@L["AgentVersion"]</span>
                         <span class="essential-value">@FormatAgentVersionWithTarget()</span>
                         @if (InstalledAgentUnsigned || UnsignedAgentUpdateTarget is not null)
                         {
-                            <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.XSmall">
+                            <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.XSmall">
                                 @if (InstalledAgentUnsigned)
                                 {
                                     <AgentReleaseUnsignedBadge />
@@ -65,57 +65,57 @@
                                 {
                                     <AgentReleaseUnsignedBadge TargetVersion="@unsignedTarget" />
                                 }
-                            </OmniStack>
+                            </LyraStack>
                         }
                         @* The update is asked where its need is read, under the version. *@
                         @{ var agentUpdate = AgentUpdateState; }
                         @if (ShowAgentUpdateButton)
                         {
-                            <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.XSmall">
-                                <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@UpdateAgentAsync" Disabled="@AgentOffline" Busy="@(_agentUpdateBusy || agentUpdate.InProgress)" title="@L["UpdateAgent"]"><Icon><OmniIcon Name="OmniIconName.Download" /></Icon><ChildContent><span>@L["Update"]</span></ChildContent></OmniButton>
-                            </OmniStack>
+                            <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.XSmall">
+                                <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@UpdateAgentAsync" Disabled="@AgentOffline" Busy="@(_agentUpdateBusy || agentUpdate.InProgress)" title="@L["UpdateAgent"]"><Icon><LyraIcon Name="LyraIconName.Download" /></Icon><ChildContent><span>@L["Update"]</span></ChildContent></LyraButton>
+                            </LyraStack>
                         }
                         @* From the confirmation until the agent reports the new version, or the failure
                            and its reason. *@
                         @if (agentUpdate.InProgress)
                         {
-                            <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="agent-update-overview-state" role="status">@string.Format(L["AgentUpdateInProgressTo"], agentUpdate.InProgressTarget)</OmniText>
+                            <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted" Class="agent-update-overview-state" role="status">@string.Format(L["AgentUpdateInProgressTo"], agentUpdate.InProgressTarget)</LyraText>
                         }
                         else if (agentUpdate.Failed)
                         {
-                            <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Danger" Class="agent-update-overview-state" role="alert">@(string.IsNullOrWhiteSpace(agentUpdate.FailureDiagnostic) ? L["AgentUpdateFailed"].Value : string.Format(L["AgentUpdateFailedWithReason"], AgentUpdateDiagnosticText.Localize(agentUpdate.FailureCode, agentUpdate.FailureDiagnostic, L)))</OmniText>
+                            <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Danger" Class="agent-update-overview-state" role="alert">@(string.IsNullOrWhiteSpace(agentUpdate.FailureDiagnostic) ? L["AgentUpdateFailed"].Value : string.Format(L["AgentUpdateFailedWithReason"], AgentUpdateDiagnosticText.Localize(agentUpdate.FailureCode, agentUpdate.FailureDiagnostic, L)))</LyraText>
                         }
                     </div>
                 </div>
                 <div class="essential-item">
-                    <OmniIcon Name="OmniIconName.Sync" Class="essential-icon" />
+                    <LyraIcon Name="LyraIconName.Sync" Class="essential-icon" />
                     <div class="essential-text">
                         <span class="essential-label">@L["LastUpdate"]</span>
                         <span class="essential-value" title="@(Server.AgentInstalledAt?.ToString("F") ?? L["AgentInstalledAtNullHint"])">
                             @(Server.AgentInstalledAt is { } iat ? RelativeTime.FormatAgo(L, iat, Clock) : "-")
                             @if (Server.AgentInstalledAt is { } iat2 && (Clock.NowLike(iat2) - iat2).TotalDays > 90)
                             {
-                                <OmniBadge Icon="@(BadgeIcon.For(OmniTone.Warning))" Fill="OmniFill.Solid" Tone="OmniTone.Warning" Class="badge-xs">@L["Stale"]</OmniBadge>
+                                <LyraBadge Icon="@(BadgeIcon.For(LyraTone.Warning))" Fill="LyraFill.Solid" Tone="LyraTone.Warning" Class="badge-xs">@L["Stale"]</LyraBadge>
                             }
                         </span>
                     </div>
                 </div>
                 <div class="essential-item">
-                    <OmniIcon Name="OmniIconName.Heartbeat" Class="essential-icon" />
+                    <LyraIcon Name="LyraIconName.Heartbeat" Class="essential-icon" />
                     <div class="essential-text">
                         <span class="essential-label">@L["LastHeartbeat"]</span>
                         <span class="essential-value">@(Server.LastHeartbeat == default ? "-" : Server.LastHeartbeat.ToString("g"))</span>
                     </div>
                 </div>
                 <div class="essential-item">
-                    <OmniIcon Name="OmniIconName.Timer" Class="essential-icon" />
+                    <LyraIcon Name="LyraIconName.Timer" Class="essential-icon" />
                     <div class="essential-text">
                         <span class="essential-label">@L["ClockOffset"]</span>
                         <span class="essential-value clock-offset-value" title="@L["ClockOffsetHint"]">@ClockOffsetText</span>
                     </div>
                 </div>
                 <div class="essential-item">
-                    <OmniIcon Name="OmniIconName.CalendarBlank" Class="essential-icon" />
+                    <LyraIcon Name="LyraIconName.CalendarBlank" Class="essential-icon" />
                     <div class="essential-text">
                         <span class="essential-label">@L["Created"]</span>
                         <span class="essential-value">@Server.CreatedAt.ToString("g")</span>
@@ -124,105 +124,105 @@
             </div>
             @if (Server.Tags.Count > 0)
             {
-                <OmniRow Gap="OmniSpacing.XSmall" Class="omni-u-mt-md">
+                <LyraRow Gap="LyraSpacing.XSmall" Class="lyra-u-mt-md">
                     @foreach (var tag in Server.Tags)
                     {
-                        <OmniBadge Icon="@(BadgeIcon.For(OmniTone.Neutral))" Fill="OmniFill.Solid" Tone="OmniTone.Neutral">@tag</OmniBadge>
+                        <LyraBadge Icon="@(BadgeIcon.For(LyraTone.Neutral))" Fill="LyraFill.Solid" Tone="LyraTone.Neutral">@tag</LyraBadge>
                     }
-                </OmniRow>
+                </LyraRow>
             }
-        </OmniCard>
+        </LyraCard>
 
         @* Live metrics tiles - placed directly under Essentials so the at-a-glance health
            numbers sit above the (less frequently touched) runner / isolation posture cards. *@
-        <OmniTileGrid Columns="5" Class="metric-tile-grid">
-            <OmniCard>
+        <LyraTileGrid Columns="5" Class="metric-tile-grid">
+            <LyraCard>
                 <HeartbeatPulse Server="Server" LastUpdated="LastUpdated" />
-            </OmniCard>
-            <OmniCard>
-                <OmniText Element="OmniTextElement.Strong" Class="omni-u-text-muted">@L["CPU"]</OmniText>
+            </LyraCard>
+            <LyraCard>
+                <LyraText Element="LyraTextElement.Strong" Class="lyra-u-text-muted">@L["CPU"]</LyraText>
                 @if (MetricsReceived && Server.CpuPercent is { } cpuPercent)
                 {
-                    <OmniHeading Level="OmniHeadingLevel.H5" Class="metric-value">@cpuPercent.ToString("F1")%</OmniHeading>
-                    <OmniProgressBar Value="@cpuPercent" Maximum="100" ShowValue="false"
+                    <LyraHeading Level="LyraHeadingLevel.H5" Class="metric-value">@cpuPercent.ToString("F1")%</LyraHeading>
+                    <LyraProgressBar Value="@cpuPercent" Maximum="100" ShowValue="false"
                         Class="@($"metric-bar metric-bar-thin {MetricThresholdHelper.BarClass(cpuPercent)}")" />
                 }
                 else if (MetricsReceived)
                 {
                     @* Recette R-21: the agent could not read it; that is not 0 %. *@
-                    <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-text-muted omni-u-m-0">@L["NotMeasured"]</OmniText>
+                    <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-text-muted lyra-u-m-0">@L["NotMeasured"]</LyraText>
                 }
                 else if (MetricsLoadCompleted)
                 {
                     @* SITE-FUNC-METRICS-001: the load is over and the agent never reported this metric. *@
-                    <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-text-muted omni-u-m-0">@L["Unavailable"]</OmniText>
+                    <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-text-muted lyra-u-m-0">@L["Unavailable"]</LyraText>
                 }
                 else
                 {
                     <ZoneVeil />
                 }
-            </OmniCard>
-            <OmniCard>
-                <OmniText Element="OmniTextElement.Strong" Class="omni-u-text-muted">@L["Memory"]</OmniText>
+            </LyraCard>
+            <LyraCard>
+                <LyraText Element="LyraTextElement.Strong" Class="lyra-u-text-muted">@L["Memory"]</LyraText>
                 @if (MetricsReceived && Server is { MemoryUsedMb: { } memoryUsed, MemoryTotalMb: { } memoryTotal })
                 {
-                    <OmniHeading Level="OmniHeadingLevel.H5" Class="metric-value">@DisplayFormatting.SizeFromMo(memoryUsed) / @DisplayFormatting.SizeFromMo(memoryTotal)</OmniHeading>
-                    <OmniProgressBar Value="@memoryUsed" Maximum="@Math.Max(1, memoryTotal)" ShowValue="false"
+                    <LyraHeading Level="LyraHeadingLevel.H5" Class="metric-value">@DisplayFormatting.SizeFromMo(memoryUsed) / @DisplayFormatting.SizeFromMo(memoryTotal)</LyraHeading>
+                    <LyraProgressBar Value="@memoryUsed" Maximum="@Math.Max(1, memoryTotal)" ShowValue="false"
                         Class="@($"metric-bar metric-bar-thin {MetricThresholdHelper.BarClass(MetricThresholdHelper.Percent(memoryUsed, memoryTotal))}")" />
                     @if (Server.OomKillsSinceBoot > 0)
                     {
-                        <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Danger" Class="omni-u-m-0">@OomKillText</OmniText>
+                        <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Danger" Class="lyra-u-m-0">@OomKillText</LyraText>
                     }
                 }
                 else if (MetricsReceived)
                 {
                     @* Recette R-21: the agent could not read it; that is not 0 Mo. *@
-                    <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-text-muted omni-u-m-0">@L["NotMeasured"]</OmniText>
+                    <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-text-muted lyra-u-m-0">@L["NotMeasured"]</LyraText>
                     @if (Server.OomKillsSinceBoot > 0)
                     {
-                        <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Danger" Class="omni-u-m-0">@OomKillText</OmniText>
+                        <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Danger" Class="lyra-u-m-0">@OomKillText</LyraText>
                     }
                 }
                 else if (MetricsLoadCompleted)
                 {
                     @* SITE-FUNC-METRICS-001: the load is over and the agent never reported this metric. *@
-                    <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-text-muted omni-u-m-0">@L["Unavailable"]</OmniText>
+                    <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-text-muted lyra-u-m-0">@L["Unavailable"]</LyraText>
                 }
                 else
                 {
                     <ZoneVeil />
                 }
-            </OmniCard>
-            <OmniCard>
-                <OmniText Element="OmniTextElement.Strong" Class="omni-u-text-muted">@L["Disk"]</OmniText>
+            </LyraCard>
+            <LyraCard>
+                <LyraText Element="LyraTextElement.Strong" Class="lyra-u-text-muted">@L["Disk"]</LyraText>
                 @if (MetricsReceived && Server is { DiskUsedGb: { } diskUsed, DiskTotalGb: { } diskTotal })
                 {
-                    <OmniHeading Level="OmniHeadingLevel.H5" Class="metric-value">@ServerDisksCard.FreeOfTotal(diskUsed, diskTotal, L)</OmniHeading>
-                    <OmniProgressBar Value="@diskUsed" Maximum="@Math.Max(1, diskTotal)" ShowValue="false"
+                    <LyraHeading Level="LyraHeadingLevel.H5" Class="metric-value">@ServerDisksCard.FreeOfTotal(diskUsed, diskTotal, L)</LyraHeading>
+                    <LyraProgressBar Value="@diskUsed" Maximum="@Math.Max(1, diskTotal)" ShowValue="false"
                         Class="@($"metric-bar metric-bar-thin {MetricThresholdHelper.BarClass(MetricThresholdHelper.Percent(diskUsed, diskTotal))}")" />
                 }
                 else if (MetricsReceived)
                 {
                     @* Recette R-21: the agent reported no disk; that is not a 0 Go disk. *@
-                    <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-text-muted omni-u-m-0">@L["NotMeasured"]</OmniText>
+                    <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-text-muted lyra-u-m-0">@L["NotMeasured"]</LyraText>
                 }
                 else if (MetricsLoadCompleted)
                 {
                     @* SITE-FUNC-METRICS-001: the load is over and the agent never reported this metric. *@
-                    <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-text-muted omni-u-m-0">@L["Unavailable"]</OmniText>
+                    <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-text-muted lyra-u-m-0">@L["Unavailable"]</LyraText>
                 }
                 else
                 {
                     <ZoneVeil />
                 }
-            </OmniCard>
-            @* The tile is itself the link to the services (OmniCard.Href), not wrapped in one. *@
-            <OmniCard Href="@($"/servers/{Server.Id}/services")" Class="server-services-tile">
-                <OmniText Element="OmniTextElement.Strong" Class="omni-u-text-muted">@L["Services"]</OmniText>
-                <OmniHeading Level="OmniHeadingLevel.H5" Class="metric-value">@(Server.Services?.Count(s => s.IsRunning) ?? 0) / @(Server.Services?.Count ?? 0)</OmniHeading>
-                <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-text-muted">@L["Running"]</OmniText>
-            </OmniCard>
-        </OmniTileGrid>
+            </LyraCard>
+            @* The tile is itself the link to the services (LyraCard.Href), not wrapped in one. *@
+            <LyraCard Href="@($"/servers/{Server.Id}/services")" Class="server-services-tile">
+                <LyraText Element="LyraTextElement.Strong" Class="lyra-u-text-muted">@L["Services"]</LyraText>
+                <LyraHeading Level="LyraHeadingLevel.H5" Class="metric-value">@(Server.Services?.Count(s => s.IsRunning) ?? 0) / @(Server.Services?.Count ?? 0)</LyraHeading>
+                <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-text-muted">@L["Running"]</LyraText>
+            </LyraCard>
+        </LyraTileGrid>
         @* R15-8: the on-demand package update, Linux servers only (nothing is updated on Windows for now). *@
         @if (!IsWindows)
         {
@@ -230,27 +230,27 @@
         }
         <AgentConfigurationCard Configuration="@Server.AgentConfiguration" />
         <ZombieProcessesCard Status="@Server.ZombieProcesses" />
-</OmniStack>
-        </ChildContent></OmniTabsItem>
+</LyraStack>
+        </ChildContent></LyraTabsItem>
 
-        <OmniTabsItem Key="storage" Title="@L["OverviewTabStorage"]"><Icon><OmniIcon Name="OmniIconName.HardDrive" /></Icon><ChildContent>
-<OmniStack>
+        <LyraTabsItem Key="storage" Title="@L["OverviewTabStorage"]"><Icon><LyraIcon Name="LyraIconName.HardDrive" /></Icon><ChildContent>
+<LyraStack>
         @if (MetricsReceived)
         {
             <ServerDisksCard Server="Server" />
         }
-        <OmniCard Class="storage-overview-card">
-            <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Medium" Align="OmniAlignment.Center" Class="omni-u-mb-md">
-                <OmniIcon Name="OmniIconName.HardDrive" Class="omni-u-text-muted" />
-                <OmniText Element="OmniTextElement.Strong" Class="omni-u-m-0 flex-1">@L["StorageDiagnostics"]</OmniText>
+        <LyraCard Class="storage-overview-card">
+            <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.Medium" Align="LyraAlignment.Center" Class="lyra-u-mb-md">
+                <LyraIcon Name="LyraIconName.HardDrive" Class="lyra-u-text-muted" />
+                <LyraText Element="LyraTextElement.Strong" Class="lyra-u-m-0 flex-1">@L["StorageDiagnostics"]</LyraText>
                 @if (StorageCollected)
                 {
-                    <OmniBadge Icon="@(BadgeIcon.ForState(Server.StorageDiagnostics.DryRun ? OmniTone.Warning : OmniTone.Success))" Fill="OmniFill.Solid" Tone="@(Server.StorageDiagnostics.DryRun ? OmniTone.Warning : OmniTone.Success)">@(Server.StorageDiagnostics.DryRun ? L["DryRun"] : L["CleanupApplyMode"])</OmniBadge>
+                    <LyraBadge Icon="@(BadgeIcon.ForState(Server.StorageDiagnostics.DryRun ? LyraTone.Warning : LyraTone.Success))" Fill="LyraFill.Solid" Tone="@(Server.StorageDiagnostics.DryRun ? LyraTone.Warning : LyraTone.Success)">@(Server.StorageDiagnostics.DryRun ? L["DryRun"] : L["CleanupApplyMode"])</LyraBadge>
                 }
-            </OmniStack>
+            </LyraStack>
             @if (!StorageCollected && Metrics.Count == 0)
             {
-                <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-text-muted omni-u-m-0">@L["StorageDiagnosticsUnavailable"]</OmniText>
+                <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-text-muted lyra-u-m-0">@L["StorageDiagnosticsUnavailable"]</LyraText>
             }
             else
             {
@@ -265,7 +265,7 @@
                     </div>
                     <div>
                         <span class="essential-label">@L["Growth24Hours"]</span>
-                        <span class="essential-value @(BuildCacheGrowthBytes > 0 ? "omni-u-text-warning" : BuildCacheGrowthBytes < 0 ? "omni-u-text-success" : string.Empty)">
+                        <span class="essential-value @(BuildCacheGrowthBytes > 0 ? "lyra-u-text-warning" : BuildCacheGrowthBytes < 0 ? "lyra-u-text-success" : string.Empty)">
                             @FormatTrend(BuildCacheGrowthBytes)
                         </span>
                     </div>
@@ -283,176 +283,195 @@
                         <span class="essential-value">@(StorageCollected ? FormatBytes(Server.StorageDiagnostics.AgentWorkDirectoryBytes + Server.StorageDiagnostics.AgentInstallDirectoryBytes + Server.StorageDiagnostics.NuGetCacheBytes) : L["Unavailable"])</span>
                     </div>
                 </div>
-                <OmniText Element="OmniTextElement.Caption" Tone="OmniTextTone.Muted" Class="omni-u-text-muted omni-u-mt-md omni-u-mb-0">
+                <LyraText Element="LyraTextElement.Caption" Tone="LyraTextTone.Muted" Class="lyra-u-text-muted lyra-u-mt-md lyra-u-mb-0">
                     @string.Format(L["StorageDiagnosticsCollectedAt"], StorageCollected ? Server.StorageDiagnostics.CollectedAtUtc.ToLocalTime().ToString("g") : L["Never"])
-                </OmniText>
+                </LyraText>
             }
-        </OmniCard>
-</OmniStack>
-        </ChildContent></OmniTabsItem>
+        </LyraCard>
+</LyraStack>
+        </ChildContent></LyraTabsItem>
 
-        <OmniTabsItem Key="runner" Title="@L["OverviewTabRunner"]"><Icon><OmniIcon Name="OmniIconName.Wrench" /></Icon><ChildContent>
-<OmniStack>
+        <LyraTabsItem Key="runner" Title="@L["OverviewTabRunner"]"><Icon><LyraIcon Name="LyraIconName.Wrench" /></Icon><ChildContent>
+<LyraStack>
         @* Pipeline runner + Container isolation, side by side as two equal-height tiles.
            Both are secure-by-default posture cards: visible to all readers (transparency) but
            only flipped by Server.Admin; enabling either is confirmed inline before it takes effect. *@
-        <OmniTileGrid Columns="2" Gap="OmniSpacing.Large">
-                <OmniCard Class="overview-feature-card">
-                    <OmniStack Orientation="OmniOrientation.Vertical" Gap="OmniSpacing.Medium">
-                        <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Medium" Align="OmniAlignment.Center">
-                            <OmniIcon Name="@MaterialIconMap.Resolve(Server.PipelineRunnerEnabled == true ? "play_circle" : "pause_circle")" Class="@(Server.PipelineRunnerEnabled == true ? "pipeline-runner-icon-on" : "pipeline-runner-icon-off")" />
-                            <OmniText Element="OmniTextElement.Strong" Class="omni-u-m-0 flex-1">@L["PipelineRunner"]</OmniText>
-                            <OmniBadge Icon="@(BadgeIcon.ForState(Server.PipelineRunnerEnabled == true ? OmniTone.Success : OmniTone.Neutral))" Fill="OmniFill.Solid" Tone="@(Server.PipelineRunnerEnabled == true ? OmniTone.Success : OmniTone.Neutral)">@(Server.PipelineRunnerEnabled == true ? L["Enabled"] : L["Disabled"])</OmniBadge>
-                        </OmniStack>
-                        <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-text-muted omni-u-m-0">
+        <LyraTileGrid Columns="2" Gap="LyraSpacing.Large">
+                <LyraCard Class="overview-feature-card">
+                    <LyraStack Orientation="LyraOrientation.Vertical" Gap="LyraSpacing.Medium">
+                        <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.Medium" Align="LyraAlignment.Center">
+                            <LyraIcon Name="@MaterialIconMap.Resolve(Server.PipelineRunnerEnabled == true ? "play_circle" : "pause_circle")" Class="@(Server.PipelineRunnerEnabled == true ? "pipeline-runner-icon-on" : "pipeline-runner-icon-off")" />
+                            <LyraText Element="LyraTextElement.Strong" Class="lyra-u-m-0 flex-1">@L["PipelineRunner"]</LyraText>
+                            <LyraBadge Icon="@(BadgeIcon.ForState(Server.PipelineRunnerEnabled == true ? LyraTone.Success : LyraTone.Neutral))" Fill="LyraFill.Solid" Tone="@(Server.PipelineRunnerEnabled == true ? LyraTone.Success : LyraTone.Neutral)">@(Server.PipelineRunnerEnabled == true ? L["Enabled"] : L["Disabled"])</LyraBadge>
+                        </LyraStack>
+                        <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-text-muted lyra-u-m-0">
                             @(Server.PipelineRunnerEnabled == true ? L["PipelineRunnerEnabledHint"] : L["PipelineRunnerDisabledHint"])
-                        </OmniText>
+                        </LyraText>
                         @* TC8R: capability (auto-detected toolchain) shown alongside, and distinct from, the
                            authorization badge. PipelineRunnerAvailable is nullable - null = unknown (legacy agent). *@
-                        <OmniStack Orientation="OmniOrientation.Horizontal" Align="OmniAlignment.Center" Gap="OmniSpacing.Small"
+                        <LyraStack Orientation="LyraOrientation.Horizontal" Align="LyraAlignment.Center" Gap="LyraSpacing.Small"
                                      title="@L["PipelineToolchainHint"]">
-                            <OmniIcon Name="@MaterialIconMap.Resolve(PipelineRunnerAvailable == true ? "build" : PipelineRunnerAvailable == false ? "build_circle" : "help")" Class="omni-u-text-muted" />
-                            <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="omni-u-text-muted omni-u-m-0">@L["PipelineToolchain"]</OmniText>
-                            <OmniBadge Icon="@(BadgeIcon.Of(PipelineRunnerAvailable == true ? OmniIconName.Check : PipelineRunnerAvailable == false ? OmniIconName.Warning : OmniIconName.Question))" Fill="OmniFill.Solid" Tone="@(PipelineRunnerAvailable == true ? OmniTone.Accent : PipelineRunnerAvailable == false ? OmniTone.Warning : OmniTone.Neutral)">@(PipelineRunnerAvailable == true ? L["ToolchainInstalled"] : PipelineRunnerAvailable == false ? L["ToolchainMissing"] : L["ToolchainUnknown"])</OmniBadge>
-                        </OmniStack>
+                            <LyraIcon Name="@MaterialIconMap.Resolve(PipelineRunnerAvailable == true ? "build" : PipelineRunnerAvailable == false ? "build_circle" : "help")" Class="lyra-u-text-muted" />
+                            <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted" Class="lyra-u-text-muted lyra-u-m-0">@L["PipelineToolchain"]</LyraText>
+                            <LyraBadge Icon="@(BadgeIcon.Of(PipelineRunnerAvailable == true ? LyraIconName.Check : PipelineRunnerAvailable == false ? LyraIconName.Warning : LyraIconName.Question))" Fill="LyraFill.Solid" Tone="@(PipelineRunnerAvailable == true ? LyraTone.Accent : PipelineRunnerAvailable == false ? LyraTone.Warning : LyraTone.Neutral)">@(PipelineRunnerAvailable == true ? L["ToolchainInstalled"] : PipelineRunnerAvailable == false ? L["ToolchainMissing"] : L["ToolchainUnknown"])</LyraBadge>
+                        </LyraStack>
                         @* DPB7: surface the deploy-target capability (DeploymentTargetAvailable) on the detail
                            overview too, not just the servers list - mirrors the list badge. Capability-only
                            (no admin toggle): it is derived from the server-management sudoers posture. *@
-                        <OmniStack Orientation="OmniOrientation.Horizontal" Align="OmniAlignment.Center" Gap="OmniSpacing.Small"
+                        <LyraStack Orientation="LyraOrientation.Horizontal" Align="LyraAlignment.Center" Gap="LyraSpacing.Small"
                                      title="@L["DeploymentTargetHint"]">
-                            <OmniIcon Name="@MaterialIconMap.Resolve(Server.DeploymentTargetAvailable == true ? "cloud_upload" : "cloud_off")" Class="omni-u-text-muted" />
-                            <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="omni-u-text-muted omni-u-m-0">@L["DeploymentTarget"]</OmniText>
-                            <OmniBadge Icon="@(BadgeIcon.ForState(Server.DeploymentTargetAvailable == true ? OmniTone.Accent : OmniTone.Neutral))" Fill="OmniFill.Solid" Tone="@(Server.DeploymentTargetAvailable == true ? OmniTone.Accent : OmniTone.Neutral)">@(Server.DeploymentTargetAvailable == true ? L["DeploymentTargetBadge"] : L["DeploymentTargetUnavailable"])</OmniBadge>
-                        </OmniStack>
+                            <LyraIcon Name="@MaterialIconMap.Resolve(Server.DeploymentTargetAvailable == true ? "cloud_upload" : "cloud_off")" Class="lyra-u-text-muted" />
+                            <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted" Class="lyra-u-text-muted lyra-u-m-0">@L["DeploymentTarget"]</LyraText>
+                            <LyraBadge Icon="@(BadgeIcon.ForState(Server.DeploymentTargetAvailable == true ? LyraTone.Accent : LyraTone.Neutral))" Fill="LyraFill.Solid" Tone="@(Server.DeploymentTargetAvailable == true ? LyraTone.Accent : LyraTone.Neutral)">@(Server.DeploymentTargetAvailable == true ? L["DeploymentTargetBadge"] : L["DeploymentTargetUnavailable"])</LyraBadge>
+                        </LyraStack>
                         @* S-TECH-CDUI: surface the agent's capability diagnostics (a drop-in unreadable, a sudo probe
                            that failed) so an operator sees WHY a capability is OFF, without SSHing to the box. *@
                         @if (Server.CapabilityDiagnostics.Count > 0)
                         {
                             @* The icon sits on the middle of the hint it marks, the diagnostics under
                                them. *@
-                            <OmniStack Orientation="OmniOrientation.Vertical" Gap="OmniSpacing.ExtraLarge">
-                                <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Small" Align="OmniAlignment.Center">
-                                    <OmniIcon Name="OmniIconName.Info" Class="omni-u-text-warning" />
-                                    <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="omni-u-text-muted omni-u-m-0">@L["CapabilityDiagnosticsHint"]</OmniText>
-                                </OmniStack>
+                            <LyraStack Orientation="LyraOrientation.Vertical" Gap="LyraSpacing.ExtraLarge">
+                                <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.Small" Align="LyraAlignment.Center">
+                                    <LyraIcon Name="LyraIconName.Info" Class="lyra-u-text-warning" />
+                                    <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted" Class="lyra-u-text-muted lyra-u-m-0">@L["CapabilityDiagnosticsHint"]</LyraText>
+                                </LyraStack>
                                 @foreach (var diag in Server.CapabilityDiagnostics)
                                 {
-                                    <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="omni-u-m-0">@diag</OmniText>
+                                    <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted" Class="lyra-u-m-0">@diag</LyraText>
                                 }
-                            </OmniStack>
+                            </LyraStack>
                         }
                         @if (CanAdmin)
                         {
-                            <OmniButton Variant="@(Server.PipelineRunnerEnabled == true ? OmniButtonVariant.Danger : OmniButtonVariant.Primary)" OnClick="@TogglePipelineRunnerAsync" Class="@(_runnerBusy ? "btn-busy" : null)" Busy="@(_runnerBusy)"><Icon><OmniIcon Name="@MaterialIconMap.Resolve((Server.PipelineRunnerEnabled == true ? "toggle_on" : "toggle_off"))" /></Icon><ChildContent><span>@(Server.PipelineRunnerEnabled == true ? L["Disable"] : L["Enable"])</span></ChildContent></OmniButton>
+                            <LyraButton Variant="@(Server.PipelineRunnerEnabled == true ? LyraButtonVariant.Danger : LyraButtonVariant.Primary)" OnClick="@TogglePipelineRunnerAsync" Class="@(_runnerBusy ? "btn-busy" : null)" Busy="@(_runnerBusy)"><Icon><LyraIcon Name="@MaterialIconMap.Resolve((Server.PipelineRunnerEnabled == true ? "toggle_on" : "toggle_off"))" /></Icon><ChildContent><span>@(Server.PipelineRunnerEnabled == true ? L["Disable"] : L["Enable"])</span></ChildContent></LyraButton>
                         }
-                    </OmniStack>
-                </OmniCard>
+                    </LyraStack>
+                </LyraCard>
                 @* Container-isolation: surfaces the auto-detected Docker capability and the "containers only"
                    admin policy. Without Docker, a pipeline stage that requests `isolation: container` is blocked. *@
-                <OmniCard Class="overview-feature-card">
-                    <OmniStack Orientation="OmniOrientation.Vertical" Gap="OmniSpacing.Medium">
-                        <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Medium" Align="OmniAlignment.Center">
-                            <OmniIcon Name="@MaterialIconMap.Resolve(Server.DockerAvailable ? "verified" : "block")" Class="@(Server.DockerAvailable ? "pipeline-runner-icon-on" : "pipeline-runner-icon-off")" />
-                            <OmniText Element="OmniTextElement.Strong" Class="omni-u-m-0 flex-1">@L["ContainerIsolation"]</OmniText>
-                            <OmniBadge Icon="@(BadgeIcon.Of(Server.RequireContainerIsolation ? OmniIconName.Lock : OmniIconName.LockOpen))" Fill="OmniFill.Solid" Tone="@(Server.RequireContainerIsolation ? OmniTone.Warning : OmniTone.Neutral)">@(Server.RequireContainerIsolation ? L["ContainersOnly"] : L["ContainersOptional"])</OmniBadge>
-                        </OmniStack>
-                        <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-text-muted omni-u-m-0">
+                <LyraCard Class="overview-feature-card">
+                    <LyraStack Orientation="LyraOrientation.Vertical" Gap="LyraSpacing.Medium">
+                        <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.Medium" Align="LyraAlignment.Center">
+                            <LyraIcon Name="@MaterialIconMap.Resolve(Server.DockerAvailable ? "verified" : "block")" Class="@(Server.DockerAvailable ? "pipeline-runner-icon-on" : "pipeline-runner-icon-off")" />
+                            <LyraText Element="LyraTextElement.Strong" Class="lyra-u-m-0 flex-1">@L["ContainerIsolation"]</LyraText>
+                            <LyraBadge Icon="@(BadgeIcon.Of(Server.RequireContainerIsolation ? LyraIconName.Lock : LyraIconName.LockOpen))" Fill="LyraFill.Solid" Tone="@(Server.RequireContainerIsolation ? LyraTone.Warning : LyraTone.Neutral)">@(Server.RequireContainerIsolation ? L["ContainersOnly"] : L["ContainersOptional"])</LyraBadge>
+                        </LyraStack>
+                        <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-text-muted lyra-u-m-0">
                             @(Server.DockerAvailable ? L["DockerAvailableHint"] : L["DockerUnavailableHint"])
-                        </OmniText>
-                        <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.ExtraLarge" Align="OmniAlignment.Center">
-                            <OmniIcon Name="@MaterialIconMap.Resolve(Server.DockerAvailable ? "deployed_code" : "block")" Class="omni-u-text-muted" />
-                            <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="omni-u-text-muted omni-u-m-0">@L["ContainerIsolation"]</OmniText>
-                            <OmniBadge Icon="@(BadgeIcon.ForState(Server.DockerAvailable ? OmniTone.Accent : OmniTone.Neutral))" Fill="OmniFill.Solid" Tone="@(Server.DockerAvailable ? OmniTone.Accent : OmniTone.Neutral)">@(Server.DockerAvailable ? L["DockerReady"] : L["DockerMissing"])</OmniBadge>
-                        </OmniStack>
+                        </LyraText>
+                        <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.ExtraLarge" Align="LyraAlignment.Center">
+                            <LyraIcon Name="@MaterialIconMap.Resolve(Server.DockerAvailable ? "deployed_code" : "block")" Class="lyra-u-text-muted" />
+                            <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted" Class="lyra-u-text-muted lyra-u-m-0">@L["ContainerIsolation"]</LyraText>
+                            <LyraBadge Icon="@(BadgeIcon.ForState(Server.DockerAvailable ? LyraTone.Accent : LyraTone.Neutral))" Fill="LyraFill.Solid" Tone="@(Server.DockerAvailable ? LyraTone.Accent : LyraTone.Neutral)">@(Server.DockerAvailable ? L["DockerReady"] : L["DockerMissing"])</LyraBadge>
+                        </LyraStack>
                         @if (CanAdmin)
                         {
-                            <OmniButton Variant="@(Server.RequireContainerIsolation ? OmniButtonVariant.Danger : OmniButtonVariant.Primary)" OnClick="@ToggleContainerIsolationAsync" Disabled="@(!Server.DockerAvailable && !Server.RequireContainerIsolation)" Class="@(_isolationBusy ? "btn-busy" : null)" Busy="@(_isolationBusy)"><Icon><OmniIcon Name="@MaterialIconMap.Resolve((Server.RequireContainerIsolation ? "lock" : "lock_open"))" /></Icon><ChildContent><span>@(Server.RequireContainerIsolation ? L["Relax"] : L["Enforce"])</span></ChildContent></OmniButton>
+                            <LyraButton Variant="@(Server.RequireContainerIsolation ? LyraButtonVariant.Danger : LyraButtonVariant.Primary)" OnClick="@ToggleContainerIsolationAsync" Disabled="@(!Server.DockerAvailable && !Server.RequireContainerIsolation)" Class="@(_isolationBusy ? "btn-busy" : null)" Busy="@(_isolationBusy)"><Icon><LyraIcon Name="@MaterialIconMap.Resolve((Server.RequireContainerIsolation ? "lock" : "lock_open"))" /></Icon><ChildContent><span>@(Server.RequireContainerIsolation ? L["Relax"] : L["Enforce"])</span></ChildContent></LyraButton>
                         }
-                    </OmniStack>
-                </OmniCard>
+                    </LyraStack>
+                </LyraCard>
                 @* User decision 2026-12-11: a development workstation, where people run test suites by hand. Only effect:
                    the Testcontainers reaper (Ryuk) of those runs is recognised outside a pipeline task; any other risky
                    container is still reported. Withdrawing is not destructive, hence grey, not red. *@
-                <OmniCard Class="overview-feature-card" data-development-workstation="@Server.DevelopmentWorkstation">
-                    <OmniStack Orientation="OmniOrientation.Vertical" Gap="OmniSpacing.Medium">
-                        <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Medium" Align="OmniAlignment.Center">
-                            <OmniIcon Name="@MaterialIconMap.Resolve("computer")" Class="omni-u-text-muted" />
-                            <OmniText Element="OmniTextElement.Strong" Class="omni-u-m-0 flex-1">@L["DevelopmentWorkstation"]</OmniText>
-                            <OmniBadge Icon="@(BadgeIcon.ForState(Server.DevelopmentWorkstation ? OmniTone.Info : OmniTone.Neutral))" Fill="OmniFill.Solid" Tone="@(Server.DevelopmentWorkstation ? OmniTone.Info : OmniTone.Neutral)">@(Server.DevelopmentWorkstation ? L["DevelopmentWorkstationDeclared"] : L["DevelopmentWorkstationNotDeclared"])</OmniBadge>
-                        </OmniStack>
-                        <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-text-muted omni-u-m-0">@L["DevelopmentWorkstationHint"]</OmniText>
+                <LyraCard Class="overview-feature-card" data-development-workstation="@Server.DevelopmentWorkstation">
+                    <LyraStack Orientation="LyraOrientation.Vertical" Gap="LyraSpacing.Medium">
+                        <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.Medium" Align="LyraAlignment.Center">
+                            <LyraIcon Name="@MaterialIconMap.Resolve("computer")" Class="lyra-u-text-muted" />
+                            <LyraText Element="LyraTextElement.Strong" Class="lyra-u-m-0 flex-1">@L["DevelopmentWorkstation"]</LyraText>
+                            <LyraBadge Icon="@(BadgeIcon.ForState(Server.DevelopmentWorkstation ? LyraTone.Info : LyraTone.Neutral))" Fill="LyraFill.Solid" Tone="@(Server.DevelopmentWorkstation ? LyraTone.Info : LyraTone.Neutral)">@(Server.DevelopmentWorkstation ? L["DevelopmentWorkstationDeclared"] : L["DevelopmentWorkstationNotDeclared"])</LyraBadge>
+                        </LyraStack>
+                        <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-text-muted lyra-u-m-0">@L["DevelopmentWorkstationHint"]</LyraText>
                         @if (CanAdmin)
                         {
-                            <OmniButton Variant="@(Server.DevelopmentWorkstation ? OmniButtonVariant.Secondary : OmniButtonVariant.Primary)" OnClick="@ToggleDevelopmentWorkstationAsync" Class="@(_workstationBusy ? "btn-busy" : null)" Busy="@(_workstationBusy)"><Icon><OmniIcon Name="@MaterialIconMap.Resolve(Server.DevelopmentWorkstation ? "toggle_on" : "toggle_off")" /></Icon><ChildContent><span>@(Server.DevelopmentWorkstation ? L["DevelopmentWorkstationWithdraw"] : L["DevelopmentWorkstationDeclare"])</span></ChildContent></OmniButton>
+                            <LyraButton Variant="@(Server.DevelopmentWorkstation ? LyraButtonVariant.Secondary : LyraButtonVariant.Primary)" OnClick="@ToggleDevelopmentWorkstationAsync" Class="@(_workstationBusy ? "btn-busy" : null)" Busy="@(_workstationBusy)"><Icon><LyraIcon Name="@MaterialIconMap.Resolve(Server.DevelopmentWorkstation ? "toggle_on" : "toggle_off")" /></Icon><ChildContent><span>@(Server.DevelopmentWorkstation ? L["DevelopmentWorkstationWithdraw"] : L["DevelopmentWorkstationDeclare"])</span></ChildContent></LyraButton>
                         }
-                    </OmniStack>
-                </OmniCard>
-        </OmniTileGrid>
+                    </LyraStack>
+                </LyraCard>
+                @* User decision 2026-12-21 (D21-27): how many pipeline runs execute steps on this machine at once. With 1,
+                   steps of independent runs never overlap here; they run side by side only across several agents. *@
+                <LyraCard Class="overview-feature-card" data-pipeline-concurrency="@Server.MaxConcurrentPipelineRuns">
+                    <LyraStack Orientation="LyraOrientation.Vertical" Gap="LyraSpacing.Medium">
+                        <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.Medium" Align="LyraAlignment.Center">
+                            <LyraIcon Name="@MaterialIconMap.Resolve("layers")" Class="lyra-u-text-muted" />
+                            <LyraText Element="LyraTextElement.Strong" Class="lyra-u-m-0 flex-1">@L["PipelineConcurrency"]</LyraText>
+                            <LyraBadge Icon="@(BadgeIcon.ForState(LyraTone.Neutral))" Fill="LyraFill.Solid" Tone="LyraTone.Neutral">@string.Format(L["PipelineConcurrencyBadge"], Server.MaxConcurrentPipelineRuns)</LyraBadge>
+                        </LyraStack>
+                        <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-text-muted lyra-u-m-0">@L["PipelineConcurrencyHint"]</LyraText>
+                        @if (CanAdmin)
+                        {
+                            <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.Medium" Align="LyraAlignment.End">
+                                <LyraFormField For="server-pipeline-concurrency"><LabelContent>@L["PipelineConcurrencyLabel"]</LabelContent><ChildContent><LyraNumeric @bind-Value="_concurrencyDraft" Minimum="@ServerPipelineConcurrency.Minimum" Maximum="@ServerPipelineConcurrency.Maximum" Clamp="true" Id="server-pipeline-concurrency" /></ChildContent></LyraFormField>
+                                <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@SavePipelineConcurrencyAsync" Disabled="@(_concurrencyDraft == Server.MaxConcurrentPipelineRuns)" Class="@(_concurrencyBusy ? "btn-busy" : null)" Busy="@(_concurrencyBusy)"><Icon><LyraIcon Name="LyraIconName.Save" /></Icon><ChildContent><span>@L["Save"]</span></ChildContent></LyraButton>
+                            </LyraStack>
+                        }
+                    </LyraStack>
+                </LyraCard>
+        </LyraTileGrid>
 
-        <OmniCard>
-            <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Small" Align="OmniAlignment.Center" Class="omni-u-mb-md">
-                <OmniIcon Name="OmniIconName.ShieldCheck" Class="omni-u-text-muted" />
-                <OmniText Element="OmniTextElement.Strong" Class="omni-u-m-0">@L["AnalysisScannerCapabilities"]</OmniText>
-            </OmniStack>
+        <LyraCard>
+            <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.Small" Align="LyraAlignment.Center" Class="lyra-u-mb-md">
+                <LyraIcon Name="LyraIconName.ShieldCheck" Class="lyra-u-text-muted" />
+                <LyraText Element="LyraTextElement.Strong" Class="lyra-u-m-0">@L["AnalysisScannerCapabilities"]</LyraText>
+            </LyraStack>
             @if (Server.ScannerCapabilities.Count == 0)
             {
-                <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-text-muted omni-u-m-0">@L["AnalysisScannerCapabilitiesUnknown"]</OmniText>
+                <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-text-muted lyra-u-m-0">@L["AnalysisScannerCapabilitiesUnknown"]</LyraText>
             }
             else
             {
-                    <OmniDataGrid Items="@Server.ScannerCapabilities" ExportTitle="@ExportContext.Title(L["AnalysisScannerCapabilities"])" ExportFields="@ExportContext.Fields()" TItem="string" Class="analysis-table" ScrollMode="OmniDataGridScrollMode.Virtual" VirtualizationOverscanCount="3" MaxHeight="@AetheusGrid.ScrollMaxHeight">
+                    <LyraDataGrid Items="@Server.ScannerCapabilities" ExportTitle="@ExportContext.Title(L["AnalysisScannerCapabilities"])" ExportFields="@ExportContext.Fields()" TItem="string" Class="analysis-table" ScrollMode="LyraDataGridScrollMode.Virtual" VirtualizationOverscanCount="3" MaxHeight="@AetheusGrid.ScrollMaxHeight">
                     <Columns>
-                        <OmniDataGridColumn Frozen="true" TItem="string" Key="ScannerState" ExportValue="@ScannerStateExport" Title="@L["Status"]" Width="9rem" Sortable="false" Filterable="true" FilterType="OmniDataGridColumnFilterType.MultiSelect" FilterValues="@ScannerStates" FormatFilterValue="@ScannerStateText" FilterPredicate="@MatchesScannerState"><Template Context="diagnostic"><OmniBadge Icon="@(BadgeIcon.ForState(ScannerDiagnosticStyle(diagnostic)))" Fill="OmniFill.Solid" Tone="@ScannerDiagnosticStyle(diagnostic)">@ScannerDiagnosticState(diagnostic)</OmniBadge></Template></OmniDataGridColumn>
-                        <OmniDataGridColumn TItem="string" ExportValue="@ScannerDetailsExport" Title="@L["Details"]" Sortable="false"><Template Context="diagnostic">@diagnostic</Template></OmniDataGridColumn>
+                        <LyraDataGridColumn Frozen="true" TItem="string" Key="ScannerState" ExportValue="@ScannerStateExport" Title="@L["Status"]" Width="9rem" Sortable="false" Filterable="true" FilterType="LyraDataGridColumnFilterType.MultiSelect" FilterValues="@ScannerStates" FormatFilterValue="@ScannerStateText" FilterPredicate="@MatchesScannerState"><Template Context="diagnostic"><LyraBadge Icon="@(BadgeIcon.ForState(ScannerDiagnosticStyle(diagnostic)))" Fill="LyraFill.Solid" Tone="@ScannerDiagnosticStyle(diagnostic)">@ScannerDiagnosticState(diagnostic)</LyraBadge></Template></LyraDataGridColumn>
+                        <LyraDataGridColumn TItem="string" ExportValue="@ScannerDetailsExport" Title="@L["Details"]" Sortable="false"><Template Context="diagnostic">@diagnostic</Template></LyraDataGridColumn>
                     </Columns>
-                </OmniDataGrid>
+                </LyraDataGrid>
             }
-        </OmniCard>
-</OmniStack>
-        </ChildContent></OmniTabsItem>
+        </LyraCard>
+</LyraStack>
+        </ChildContent></LyraTabsItem>
 
-        <OmniTabsItem Key="ssh" Title="@L["OverviewTabSsh"]"><Icon><OmniIcon Name="OmniIconName.Key" /></Icon><ChildContent>
-<OmniStack>
+        <LyraTabsItem Key="ssh" Title="@L["OverviewTabSsh"]"><Icon><LyraIcon Name="LyraIconName.Key" /></Icon><ChildContent>
+<LyraStack>
         @* PLAN-010 lot 1: SSH configuration watch. *@
         <ServerSshConfigCard Status="@Server.SshConfig" />
-</OmniStack>
-        </ChildContent></OmniTabsItem>
+</LyraStack>
+        </ChildContent></LyraTabsItem>
 
         @* R15-7: the quality and security state of the host system. *@
-        <OmniTabsItem Key="quality" Title="@L["OverviewTabQuality"]"><Icon><OmniIcon Name="OmniIconName.ShieldCheck" /></Icon><ChildContent>
-<OmniStack>
+        <LyraTabsItem Key="quality" Title="@L["OverviewTabQuality"]"><Icon><LyraIcon Name="LyraIconName.ShieldCheck" /></Icon><ChildContent>
+<LyraStack>
         <ServerOverviewQualityTab ServerId="@Server.Id" />
-</OmniStack>
-        </ChildContent></OmniTabsItem>
+</LyraStack>
+        </ChildContent></LyraTabsItem>
 
-        <OmniTabsItem Key="tasks" Title="@L["OverviewTabTasks"]"><Icon><OmniIcon Name="OmniIconName.Document" /></Icon><ChildContent>
-<OmniStack>
+        <LyraTabsItem Key="tasks" Title="@L["OverviewTabTasks"]"><Icon><LyraIcon Name="LyraIconName.Document" /></Icon><ChildContent>
+<LyraStack>
         @* H / E2: fill the bottom of the overview with the server's most recent tasks (was empty space). *@
-        <OmniCard>
-            <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Small" Align="OmniAlignment.Center" Class="omni-u-mb-md">
-                <OmniIcon Name="OmniIconName.Document" Class="omni-u-text-muted" />
-                <OmniText Element="OmniTextElement.Strong" Class="omni-u-m-0">@L["RecentTasks"]</OmniText>
-            </OmniStack>
+        <LyraCard>
+            <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.Small" Align="LyraAlignment.Center" Class="lyra-u-mb-md">
+                <LyraIcon Name="LyraIconName.Document" Class="lyra-u-text-muted" />
+                <LyraText Element="LyraTextElement.Strong" Class="lyra-u-m-0">@L["RecentTasks"]</LyraText>
+            </LyraStack>
             @if (Server.RecentTasks.Count == 0)
             {
                 <EmptyState Icon="receipt_long" Description="@L["NoRecentTasks"]" />
             }
             else
             {
-                <OmniStack Orientation="OmniOrientation.Vertical" Gap="OmniSpacing.Small">
+                <LyraStack Orientation="LyraOrientation.Vertical" Gap="LyraSpacing.Small">
                     @foreach (var task in Server.RecentTasks.Take(5))
                     {
-                        <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Small" Align="OmniAlignment.Center" Class="task-row">
-                            <OmniBadge Icon="@(BadgeIcon.ForState(Aetheus.Front.Components.Tasks.TaskListView.GetTaskBadge(task.Status)))" Fill="OmniFill.Solid" Tone="@Aetheus.Front.Components.Tasks.TaskListView.GetTaskBadge(task.Status)">@L.Localize(task.Status)</OmniBadge>
-                            <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-m-0 omni-u-grow">@task.Name</OmniText>
-                            <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="omni-u-text-muted omni-u-m-0"
-                                title="@task.CreatedAt.ToString("F")">@RelativeTime.FormatAgo(L, task.CreatedAt, Clock)</OmniText>
-                        </OmniStack>
+                        <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.Small" Align="LyraAlignment.Center" Class="task-row">
+                            <LyraBadge Icon="@(BadgeIcon.ForState(Aetheus.Front.Components.Tasks.TaskListView.GetTaskBadge(task.Status)))" Fill="LyraFill.Solid" Tone="@Aetheus.Front.Components.Tasks.TaskListView.GetTaskBadge(task.Status)">@L.Localize(task.Status)</LyraBadge>
+                            <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-m-0 lyra-u-grow">@task.Name</LyraText>
+                            <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted" Class="lyra-u-text-muted lyra-u-m-0"
+                                title="@task.CreatedAt.ToString("F")">@RelativeTime.FormatAgo(L, task.CreatedAt, Clock)</LyraText>
+                        </LyraStack>
                     }
-                </OmniStack>
+                </LyraStack>
             }
-        </OmniCard>
-</OmniStack>
-        </ChildContent></OmniTabsItem>
+        </LyraCard>
+</LyraStack>
+        </ChildContent></LyraTabsItem>
     </Tabs>
 </UrlSyncedTabs>

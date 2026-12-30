@@ -11,7 +11,7 @@ public sealed class FrontendCachePolicyAuditTests
             RepoRoot(), "deploy", "docker", "StaticServer.Program.cs"));
 
         Assert.Contains("text/html", program, StringComparison.Ordinal);
-        Assert.Contains("/_content/OmniEurope.Blazor", program, StringComparison.Ordinal);
+        Assert.Contains("/_content/LyraEuropa.Blazor", program, StringComparison.Ordinal);
 
         // The HTML shell is revalidated, never forbidden from storage: no-store keeps the page out of
         // the browser's back/forward cache (user-approved policy, 2026-10-22). Pragma and Expires are
@@ -151,11 +151,11 @@ public sealed class FrontendCachePolicyAuditTests
     [InlineData("/_framework/dotnet.alj2l7iu23.js", true)]
     [InlineData("/_framework/dotnet.native.5rph5qyqlw.wasm", true)]
     [InlineData("/_framework/dotnet.runtime.uyfhwbfd13.js", true)]
-    [InlineData("/_framework/bg/OmniEurope.Blazor.resources.hdxnafpg7m.wasm", true)]
+    [InlineData("/_framework/bg/LyraEuropa.Blazor.resources.hdxnafpg7m.wasm", true)]
     [InlineData("/_framework/blazor.webassembly.js", false)]
     [InlineData("/_framework/dotnet.js", false)]
     [InlineData("/_framework/Aetheus.Front.wasm", false)]
-    [InlineData("/_framework/bg/OmniEurope.Blazor.resources.wasm", false)]
+    [InlineData("/_framework/bg/LyraEuropa.Blazor.resources.wasm", false)]
     [InlineData("/_framework/Microsoft.Extensions.Logging.wasm", false)]
     [InlineData("/_framework/Aetheus.Front.Q1W2E3R4T5.wasm", false)]
     [InlineData("/js/layout.q1w2e3r4t5.js", false)]

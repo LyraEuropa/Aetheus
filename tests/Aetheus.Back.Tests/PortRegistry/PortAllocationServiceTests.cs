@@ -121,6 +121,8 @@ public sealed class PortAllocationServiceTests : IDisposable
         public Task CommitAsync(CancellationToken ct = default) => Task.CompletedTask;
 
         public Task RollbackAsync(CancellationToken ct = default) => Task.CompletedTask;
+
+        public bool TryRunBeforeCommit(Func<CancellationToken, Task> work) => false;
     }
 
     [Fact]

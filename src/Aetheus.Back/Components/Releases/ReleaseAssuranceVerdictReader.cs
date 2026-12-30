@@ -15,11 +15,17 @@ public sealed record AssuranceVerdict(
 /// <c>.pipeline/aetheus-candidate.yaml</c>), the same output-variable scan
 /// <see cref="PipelineRunGradeAggregation"/> already uses for the run list's grade column. Extracted out
 /// of <see cref="ReleaseService"/> (over the file-size budget), not for reuse elsewhere yet.
+/// <para>PIPE-28: a test suite with failures (its <c>*_GATE_STATUS</c> is not 0, published by the run or handed up by a run it
+/// triggered) makes the release an F that is not deployable, whatever letter the run published: a candidate template or an
+/// agent older than that decision graded a candidate from its analysis gates alone, because a red test stopped the run.</para>
 /// </summary>
 public static class ReleaseAssuranceVerdictReader
 {
-    /// <summary>Returns null when the run carries none of the three variables (a legacy release, or one
-    /// published outside the candidate pipeline) or when <paramref name="pipelineRepo"/> is null.</summary>
+    // The word the platform's own seal writes for a suite with failures ("currentE2E=Failed").
+    private const string FailedStatus = "Failed";
+
+    /// <summary>Returns null when the run carries none of the three variables and no failed test suite (a legacy release, or
+    /// one published outside the candidate pipeline) or when <paramref name="pipelineRepo"/> is null.</summary>
     public static async Task<AssuranceVerdict?> ReadAsync(
         IPipelineRepository? pipelineRepo, int pipelineRunId, CancellationToken ct)
     {
@@ -29,7 +35,11 @@ public static class ReleaseAssuranceVerdictReader
         var vars = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var step in stepOutputs)
             foreach (var (key, value) in PipelineRunHelpers.DeserializeResolvedVariables(step.OutputVariablesJson))
-                vars.TryAdd(key, value);
+                if (PipelineControlVerdict.IsFailedSuite(key, value)) vars[key] = value;
+                else vars.TryAdd(key, value);
+
+        var failedSuites = PipelineControlVerdict.FailedSuites(vars);
+        if (failedSuites.Count > 0) return FailedTests(vars, failedSuites);
 
         if (!vars.TryGetValue("CANDIDATE_ASSURANCE_GRADE", out var gradeLetter)
             && !vars.ContainsKey("CANDIDATE_DEPLOYABLE"))
@@ -47,5 +57,20 @@ public static class ReleaseAssuranceVerdictReader
             : null;
 
         return new AssuranceVerdict(grade, deployable, blockingCount, ReleaseAssuranceReasons.From(vars, grade, deployable));
+    }
+
+    /// <summary>The F of a run with failing suites. The suites the run's seal did not list as blocking are added to its list,
+    /// so the release names every one of them.</summary>
+    private static AssuranceVerdict FailedTests(Dictionary<string, string> vars, IReadOnlyList<string> failedSuites)
+    {
+        var blocking = vars.GetValueOrDefault("CANDIDATE_BLOCKING_TESTS", string.Empty)
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .ToList();
+        blocking.AddRange(failedSuites
+            .Where(suite => !blocking.Any(entry => entry.StartsWith(suite + "=", StringComparison.OrdinalIgnoreCase)))
+            .Select(suite => suite + "=" + FailedStatus));
+        vars["CANDIDATE_BLOCKING_TESTS"] = string.Join(',', blocking);
+        return new AssuranceVerdict(
+            AnalysisGrade.F, false, blocking.Count, ReleaseAssuranceReasons.From(vars, AnalysisGrade.F, false));
     }
 }

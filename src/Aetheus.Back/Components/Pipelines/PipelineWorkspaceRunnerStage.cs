@@ -7,31 +7,51 @@ namespace Aetheus.Back.Components.Pipelines;
 /// of their own (no pool, environment or agent, no native deploy step) run where the workspace is, through the run's
 /// affinity; placing the clone by the first stage alone would let an OS-less first stage take a Windows runner and
 /// strand a later <c>os: linux</c> stage on another machine, without the checkout. So the clone is placed with the
-/// first stage's selector plus what every such stage needs: their one OS family, and Docker when one of them needs it.
+/// first stage's selector plus what every such stage needs: their one OS family, and Docker or a POSIX shell when one of
+/// them needs it. A stage whose condition is certainly false on the run's variables never runs, so it asks for neither
+/// (application-qa demands Docker only with a COMPOSE_FILE); a condition that cannot be decided yet keeps its needs. The
+/// OS family counts every stage, whatever its condition: the launch authorizes the run on it before the variables are
+/// resolved, and the preview, the preflight and the dispatch must read the same one.
 /// A pipeline whose affinity stages ask for two OS families keeps the first stage alone, as before: it mixes systems
 /// on purpose and moves its outputs with artifacts.
 /// </summary>
 internal static class PipelineWorkspaceRunnerStage
 {
-    /// <summary>The first stage, widened to the needs of the stages that follow the workspace; null without stages.
-    /// The first stage itself (same instance) when nothing has to be added.</summary>
-    public static PipelineStageDefinition? For(PipelineYamlDefinition definition) => For(YamlParsingHelper.FlattenJobs(definition));
-
-    /// <summary><see cref="For(PipelineYamlDefinition)"/> over stages the caller already flattened.</summary>
-    public static PipelineStageDefinition? For(IReadOnlyList<PipelineStageDefinition> stages)
+    /// <summary>The first stage that follows the workspace and may run on <paramref name="resolvedVariables"/> (the run's:
+    /// project, inherited, overridden and launch values), widened to the needs of the others that may run; null without
+    /// stages. The stage itself (same instance) when nothing has to be added.</summary>
+    /// <remarks>A variable that is absent, still references another one, is set by the control plane or is published by a
+    /// step decides nothing, and neither does a status function such as <c>failed()</c>: the stage's needs are kept
+    /// (<see cref="PipelineStepReach"/>).</remarks>
+    public static PipelineStageDefinition? For(
+        PipelineYamlDefinition definition, IReadOnlyDictionary<string, string> resolvedVariables)
     {
-        var first = stages.FirstOrDefault();
-        if (first is null || !FollowsWorkspace(first)) return first;
+        var setDuringTheRun = PipelineUnresolvedVariableGuard.BuildNamesSetDuringTheRun(definition);
+        return Widen(
+            YamlParsingHelper.FlattenJobs(definition),
+            stage => !PipelineStepReach.StageNeverRuns(stage, resolvedVariables, setDuringTheRun));
+    }
 
-        var followers = stages.Where(FollowsWorkspace).ToList();
-        var families = followers
-            .Select(stage => OsTypeHelper.Parse(RunnerDemands.EffectiveOs(stage.Os, stage.Demands)))
-            .Where(os => os != OsType.Unknown)
-            .Distinct()
-            .ToList();
-        if (families.Count > 1) return first;
+    private static PipelineStageDefinition? Widen(
+        IReadOnlyList<PipelineStageDefinition> stages, Func<PipelineStageDefinition, bool> mayRun)
+    {
+        var declaredFirst = stages.FirstOrDefault();
+        if (declaredFirst is null || !FollowsWorkspace(declaredFirst)) return declaredFirst;
 
-        var os = families.Count == 1 ? OsTypeHelper.ToToken(families[0]) : RunnerDemands.EffectiveOs(first.Os, first.Demands);
+        var families = FollowerOsFamilies(stages);
+        if (families.Count > 1) return declaredFirst;
+
+        var followers = stages.Where(stage => FollowsWorkspace(stage) && mayRun(stage)).ToList();
+        var first = followers.FirstOrDefault() ?? declaredFirst;
+        var os = families.Count == 1
+            ? OsTypeHelper.ToToken(families[0])
+            : RunnerDemands.EffectiveOs(declaredFirst.Os, declaredFirst.Demands);
+        return WithNeedsOf(followers, first, os);
+    }
+
+    private static PipelineStageDefinition WithNeedsOf(
+        List<PipelineStageDefinition> followers, PipelineStageDefinition first, string? os)
+    {
         var addDocker = followers.Any(PipelineStageDockerNeeds.RequiresDocker) && !PipelineStageDockerNeeds.RequiresDocker(first);
         // L51: a Windows runner without Git's bash would strand a later shell.posix stage away from the checkout.
         var addPosixShell = followers.Any(PipelineStagePosixShellNeeds.RequiresHostPosixShell)
@@ -50,14 +70,10 @@ internal static class PipelineWorkspaceRunnerStage
     /// </summary>
     public static string? WorkspaceOs(IReadOnlyList<PipelineStageDefinition> stages)
     {
-        var workspace = For(stages);
-        if (workspace is null) return null;
-        var families = stages.Where(FollowsWorkspace)
-            .Select(stage => OsTypeHelper.Parse(RunnerDemands.EffectiveOs(stage.Os, stage.Demands)))
-            .Where(os => os != OsType.Unknown)
-            .Distinct()
-            .Count();
-        return families > 1 ? null : RunnerDemands.EffectiveOs(workspace.Os, workspace.Demands);
+        var workspace = Widen(stages, _ => true);
+        return workspace is null || FollowerOsFamilies(stages).Count > 1
+            ? null
+            : RunnerDemands.EffectiveOs(workspace.Os, workspace.Demands);
     }
 
     /// <summary>
@@ -82,6 +98,12 @@ internal static class PipelineWorkspaceRunnerStage
     public static bool FollowersRunScanners(PipelineYamlDefinition definition) =>
         YamlParsingHelper.FlattenJobs(definition)
             .Any(stage => FollowsWorkspace(stage) && PipelineStageDockerNeeds.FirstScannerStep(stage) is not null);
+
+    private static List<OsType> FollowerOsFamilies(IReadOnlyList<PipelineStageDefinition> stages) =>
+        [.. stages.Where(FollowsWorkspace)
+            .Select(stage => OsTypeHelper.Parse(RunnerDemands.EffectiveOs(stage.Os, stage.Demands)))
+            .Where(os => os != OsType.Unknown)
+            .Distinct()];
 
     // A stage that runs where the workspace is: it names no runner of its own and deploys nothing across agents.
     private static bool FollowsWorkspace(PipelineStageDefinition stage) =>

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: EUPL-1.2
 using Aetheus.Back.Components.AppMonitoring;
+using Aetheus.Back.Components.Audit;
 using Aetheus.Back.Components.Notifications;
 using Aetheus.Back.Data.Entities;
 using Aetheus.Back.Exceptions;
@@ -15,6 +16,7 @@ public sealed class AppMonitoringServiceCrudTests
     private readonly IAppMonitoringRepository _repo = Substitute.For<IAppMonitoringRepository>();
     private readonly INotificationService _notifications = Substitute.For<INotificationService>();
     private readonly IEntityChangeNotifier _notifier = Substitute.For<IEntityChangeNotifier>();
+    private readonly IAuditService _audit = Substitute.For<IAuditService>();
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 7, 14, 12, 0, 0, TimeSpan.Zero));
     private readonly AppMonitoringService _service;
 
@@ -28,7 +30,24 @@ public sealed class AppMonitoringServiceCrudTests
                 Arg.Any<CancellationToken>())
             .Returns(new Dictionary<int, AppUptimeWindowCounts>());
         _service = new AppMonitoringService(
-            _repo, _notifications, _notifier, _time, NullLogger<AppMonitoringService>.Instance);
+            _repo, _notifications, _notifier, _time, NullLogger<AppMonitoringService>.Instance, _audit);
+    }
+
+    [Theory]
+    [InlineData("OE", "LE", 1)]
+    [InlineData("LE", "LE", 0)]
+    public async Task FollowProjectRename_RenamesTheApplicationsThatCarryTheFormerName(string previous, string renamed, int saves)
+    {
+        var app = new MonitoredApp { Id = 10, ProjectId = 30, Name = previous };
+        _repo.GetAppsNamedForUpdateAsync(30, previous, Arg.Any<CancellationToken>()).Returns([app]);
+
+        await _service.FollowProjectRenameAsync(30, previous, renamed, TestContext.Current.CancellationToken);
+
+        Assert.Equal(renamed, app.Name);
+        await _repo.Received(saves).SaveChangesAsync(Arg.Any<CancellationToken>());
+        await _audit.Received(saves).LogAsync("Renamed", "MonitoredApp", 10, $"{previous} -> {renamed}", Arg.Any<CancellationToken>());
+        // The caller tells the project's change once its transaction is committed.
+        Assert.Empty(_notifier.ReceivedCalls());
     }
 
     [Fact]
@@ -338,8 +357,6 @@ public sealed class AppMonitoringServiceCrudTests
         _repo.GetActiveVisitorCountsAsync(
                 Arg.Any<IReadOnlyCollection<int>>(), now.AddMinutes(-5), Arg.Any<CancellationToken>())
             .Returns(new Dictionary<int, int> { [4] = 2 });
-        _repo.GetAudienceTotalsAsync(default!, default, default, default, TestContext.Current.CancellationToken)
-            .ReturnsForAnyArgs(new List<AppAudiencePeriodTotal>());
 
         var summary = await _service.GetSummaryAsync(null, ct: TestContext.Current.CancellationToken);
 
@@ -351,19 +368,16 @@ public sealed class AppMonitoringServiceCrudTests
         Assert.Equal(0, summary.Applications.Single(app => app.Name == "quiet").OnlineVisitorCount);
         Assert.Equal(OnlineAudienceState.Measured, StateOf("busy"));
         Assert.Equal(OnlineAudienceState.Unavailable, StateOf("off"));
-        // The total is measured as soon as one application is.
-        Assert.Equal(OnlineAudienceState.Measured, summary.Audience!.OnlineVisitorState);
         // R-23: the wait has a starting point: the last audience ingestion, null when none ever arrived or the counter is off.
         DateTime? LastEventOf(string name) => summary.Applications.Single(app => app.Name == name).OnlineVisitorLastEventAt;
         Assert.Null(LastEventOf("never"));
         Assert.Equal(now.AddHours(-25), LastEventOf("stale"));
         Assert.Equal(now.AddMinutes(-1), LastEventOf("quiet"));
         Assert.Null(LastEventOf("off"));
-        Assert.Equal(now.AddMinutes(-1), summary.Audience.OnlineVisitorLastEventAt);
     }
 
     [Fact]
-    public async Task GetSummary_ADownApplication_ShowsNoAudienceCounter_AndStaysOutOfTheOnlineTotal()
+    public async Task GetSummary_ADownApplication_ShowsNoAudienceCounter()
     {
         // User decision 2026-12-17: an application that is down ("Hors service") draws no audience counter.
         var now = _time.GetUtcNow().UtcDateTime;
@@ -376,8 +390,6 @@ public sealed class AppMonitoringServiceCrudTests
         _repo.GetActiveVisitorCountsAsync(
                 Arg.Any<IReadOnlyCollection<int>>(), now.AddMinutes(-5), Arg.Any<CancellationToken>())
             .Returns(new Dictionary<int, int> { [1] = 5, [2] = 3 });
-        _repo.GetAudienceTotalsAsync(default!, default, default, default, TestContext.Current.CancellationToken)
-            .ReturnsForAnyArgs(new List<AppAudiencePeriodTotal>());
 
         var summary = await _service.GetSummaryAsync(null, ct: TestContext.Current.CancellationToken);
 
@@ -386,57 +398,13 @@ public sealed class AppMonitoringServiceCrudTests
         Assert.Null(down.OnlineVisitorCount);
         Assert.Null(down.OnlineVisitorLastEventAt);
         Assert.Equal(OnlineAudienceState.Measured, summary.Applications.Single(app => app.Name == "up").OnlineVisitorState);
-        // The online total counts the application in service only, and is measured by it.
-        Assert.Equal(3, summary.Audience!.OnlineVisitors);
-        Assert.Equal(OnlineAudienceState.Measured, summary.Audience.OnlineVisitorState);
-    }
-
-    [Fact]
-    public async Task GetSummary_EveryMeasuringApplicationDown_MakesTheOnlineTotalUnavailable()
-    {
-        var now = _time.GetUtcNow().UtcDateTime;
-        var apps = new List<MonitoredApp>
-        {
-            new() { Id = 1, ProjectId = 4, Name = "down", CurrentStatus = AppHealthStatus.Down, AnalyticsEnabled = true, AnalyticsLastIngestAt = now.AddMinutes(-1) }
-        };
-        _repo.GetAppsForSummaryAsync(null, Arg.Any<CancellationToken>()).Returns(apps);
-        _repo.GetActiveVisitorCountsAsync(
-                Arg.Any<IReadOnlyCollection<int>>(), now.AddMinutes(-5), Arg.Any<CancellationToken>())
-            .Returns(new Dictionary<int, int> { [1] = 5 });
-        _repo.GetAudienceTotalsAsync(default!, default, default, default, TestContext.Current.CancellationToken)
-            .ReturnsForAnyArgs(new List<AppAudiencePeriodTotal>());
-
-        var summary = await _service.GetSummaryAsync(null, ct: TestContext.Current.CancellationToken);
-
-        Assert.Equal(OnlineAudienceState.Unavailable, summary.Audience!.OnlineVisitorState);
-        Assert.Equal(0, summary.Audience.OnlineVisitors);
-    }
-
-    [Fact]
-    public async Task GetSummary_NoApplicationEverDelivered_MakesTheTotalNoDataReceived()
-    {
-        var apps = new List<MonitoredApp>
-        {
-            new() { Id = 1, ProjectId = 4, Name = "w1", CurrentStatus = AppHealthStatus.Up, AnalyticsEnabled = true }
-        };
-        _repo.GetAppsForSummaryAsync(null, Arg.Any<CancellationToken>()).Returns(apps);
-        _repo.GetActiveVisitorCountsAsync(Arg.Any<IReadOnlyCollection<int>>(), Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
-            .Returns(new Dictionary<int, int>());
-        _repo.GetAudienceTotalsAsync(default!, default, default, default, TestContext.Current.CancellationToken)
-            .ReturnsForAnyArgs(new List<AppAudiencePeriodTotal>());
-
-        var summary = await _service.GetSummaryAsync(null, ct: TestContext.Current.CancellationToken);
-
-        Assert.Equal(OnlineAudienceState.NoDataReceived, summary.Audience!.OnlineVisitorState);
-        Assert.Equal(0, summary.Audience.OnlineVisitors);
-        Assert.Null(summary.Audience.OnlineVisitorLastEventAt);
     }
 
     [Fact]
     public async Task GetSummary_EmptyScopeShortCircuits_OtherwiseReturnsEveryAppAndAvailableVisitors()
     {
         var empty = await _service.GetSummaryAsync([], ct: TestContext.Current.CancellationToken);
-        Assert.Equal(0, empty.TotalCount);
+        Assert.Empty(empty.Applications);
         await _repo.DidNotReceive().GetAppsForSummaryAsync(Arg.Any<List<int>?>(), Arg.Any<CancellationToken>());
 
         var apps = new List<MonitoredApp>
@@ -452,11 +420,9 @@ public sealed class AppMonitoringServiceCrudTests
                 _time.GetUtcNow().UtcDateTime.AddMinutes(-5),
                 Arg.Any<CancellationToken>())
             .Returns(new Dictionary<int, int> { [1] = 3 });
-        _repo.GetAudienceTotalsAsync(default!, default, default, default, TestContext.Current.CancellationToken).ReturnsForAnyArgs(new List<AppAudiencePeriodTotal>());
 
         var summary = await _service.GetSummaryAsync(null, ct: TestContext.Current.CancellationToken);
 
-        Assert.Equal(4, summary.TotalCount);
         Assert.Equal(1, summary.UpCount);
         Assert.Equal(1, summary.DownCount);
         Assert.Equal(1, summary.DegradedCount);
@@ -466,47 +432,6 @@ public sealed class AppMonitoringServiceCrudTests
         Assert.Null(summary.Applications.Single(app => app.Name == "unknown").OnlineVisitorCount);
         Assert.Equal(["degraded-new", "down-old"], summary.Troubled.Select(x => x.Name));
         Assert.Equal("Web", summary.Troubled[0].ProjectName);
-    }
-
-    [Fact]
-    public async Task R468_GetSummary_AddsUpTheAudienceOfTheApplicationsThatMeasureIt()
-    {
-        var now = _time.GetUtcNow().UtcDateTime;
-        _repo.GetAppsForSummaryAsync(null, Arg.Any<CancellationToken>()).Returns(
-        [
-            new MonitoredApp { Id = 1, ProjectId = 1, Name = "site", AnalyticsEnabled = true },
-            new MonitoredApp { Id = 2, ProjectId = 2, Name = "shop", AnalyticsEnabled = true },
-            new MonitoredApp { Id = 3, ProjectId = 2, Name = "api" }
-        ]);
-        _repo.GetActiveVisitorCountsAsync(
-                Arg.Is<IReadOnlyCollection<int>>(ids => ids.SequenceEqual(new[] { 1, 2 })), Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
-            .Returns(new Dictionary<int, int> { [1] = 3, [2] = 4 });
-        _repo.GetAudienceTotalsAsync(
-                Arg.Is<IReadOnlyCollection<int>>(ids => ids.SequenceEqual(new[] { 1, 2 })),
-                DateOnly.FromDateTime(now), AppWebAnalyticsRepository.WeekStart(now), new DateOnly(now.Year, now.Month, 1),
-                Arg.Any<CancellationToken>())
-            .Returns(
-            [
-                new AppAudiencePeriodTotal(AnalyticsPeriodKind.Day, 5, 1, 6, 20),
-                new AppAudiencePeriodTotal(AnalyticsPeriodKind.Month, 40, 7, 90, 600)
-            ]);
-
-        var audience = (await _service.GetSummaryAsync(null, ct: TestContext.Current.CancellationToken)).Audience;
-
-        Assert.NotNull(audience);
-        Assert.Equal((2, 7, 5, 0, 40), (audience.ApplicationCount, audience.OnlineVisitors, audience.VisitorsToday, audience.VisitorsThisWeek, audience.VisitorsThisMonth));
-        Assert.Equal((7, 90, 600L), (audience.AuthenticatedVisitorsThisMonth, audience.SessionsThisMonth, audience.PageViewsThisMonth));
-    }
-
-    [Fact]
-    public async Task R468_GetSummary_HasNoAudience_WhenNoApplicationMeasuresIt()
-    {
-        _repo.GetAppsForSummaryAsync(null, Arg.Any<CancellationToken>()).Returns([new MonitoredApp { Id = 3, ProjectId = 2, Name = "api" }]);
-
-        var summary = await _service.GetSummaryAsync(null, ct: TestContext.Current.CancellationToken);
-
-        Assert.Null(summary.Audience);
-        await _repo.DidNotReceiveWithAnyArgs().GetAudienceTotalsAsync(default!, default, default, default, TestContext.Current.CancellationToken);
     }
 
     [Fact]

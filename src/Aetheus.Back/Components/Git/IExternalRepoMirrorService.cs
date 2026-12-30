@@ -25,6 +25,15 @@ public interface IExternalRepoMirrorService
     /// </summary>
     Task<GitMirrorStatus> SyncAsync(GitConnection connection, GitInternalRepo mirror, CancellationToken ct = default);
 
+    /// <summary>Clones a public repository, read anonymously, as a mirror into <paramref name="path"/>, which must not exist.
+    /// Touches no other mirror and no row. Returns null on success, else the reason.</summary>
+    Task<string?> CloneAsync(
+        GitProviderType provider, string? baseUrl, string ownerOrGroup, string repositoryName, string path, CancellationToken ct = default);
+
+    /// <summary>Writes on the rows what the mirror in place holds, as after a successful fetch: status, dates, default branch.
+    /// Caller persists the entities.</summary>
+    Task RecordFetchAsync(GitConnection connection, GitInternalRepo mirror, CancellationToken ct = default);
+
     /// <summary>Resolves the on-disk bare path of a mirror, with the path-traversal guard.</summary>
     string ResolveMirrorPath(int projectId, string slug);
 }

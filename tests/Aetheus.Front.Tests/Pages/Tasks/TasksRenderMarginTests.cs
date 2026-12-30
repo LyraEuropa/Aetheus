@@ -2,7 +2,7 @@
 using System.Reflection;
 using Aetheus.Front.Components.Tasks;
 using Bunit;
-using OmniEurope.Blazor.Components;
+using LyraEuropa.Blazor.Components;
 using TasksPage = Aetheus.Front.Components.Tasks.Tasks;
 
 namespace Aetheus.Front.Tests.Pages;
@@ -55,7 +55,7 @@ public class TasksRenderMarginTests : BunitContext
         cut.WaitForState(() => !cut.Markup.Contains("rz-progressbar"));
         Assert.DoesNotContain("deploy", cut.Markup);
         Assert.DoesNotContain("backup", cut.Markup);
-        Assert.Contains(cut.FindComponents<OmniIcon>(), icon => icon.Instance.Name == OmniIconName.Filter);
+        Assert.Contains(cut.FindComponents<LyraIcon>(), icon => icon.Instance.Name == LyraIconName.Filter);
     }
 
     [Fact]
@@ -78,14 +78,14 @@ public class TasksRenderMarginTests : BunitContext
     }
 
     [Theory]
-    [InlineData(TaskExecutionStatus.Success, OmniTone.Success)]
-    [InlineData(TaskExecutionStatus.Failed, OmniTone.Danger)]
-    [InlineData(TaskExecutionStatus.Timeout, OmniTone.Danger)]
-    [InlineData(TaskExecutionStatus.Running, OmniTone.Accent)]
-    [InlineData(TaskExecutionStatus.Pending, OmniTone.Neutral)]
-    [InlineData(TaskExecutionStatus.Cancelled, OmniTone.Warning)]
-    [InlineData(TaskExecutionStatus.Assigned, OmniTone.Neutral)]
-    public void GetTaskBadge_AllStatuses(TaskExecutionStatus status, OmniTone expected)
+    [InlineData(TaskExecutionStatus.Success, LyraTone.Success)]
+    [InlineData(TaskExecutionStatus.Failed, LyraTone.Danger)]
+    [InlineData(TaskExecutionStatus.Timeout, LyraTone.Danger)]
+    [InlineData(TaskExecutionStatus.Running, LyraTone.Accent)]
+    [InlineData(TaskExecutionStatus.Pending, LyraTone.Neutral)]
+    [InlineData(TaskExecutionStatus.Cancelled, LyraTone.Warning)]
+    [InlineData(TaskExecutionStatus.Assigned, LyraTone.Neutral)]
+    public void GetTaskBadge_AllStatuses(TaskExecutionStatus status, LyraTone expected)
     {
         Assert.Equal(expected, TaskListView.GetTaskBadge(status));
     }

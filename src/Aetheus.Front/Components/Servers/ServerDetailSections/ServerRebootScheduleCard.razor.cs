@@ -12,7 +12,7 @@ public partial class ServerRebootScheduleCard
 {
     [Inject] private ILogger<ServerRebootScheduleCard> Logger { get; set; } = default!;
     [Inject] private ApiClient Api { get; set; } = default!;
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private NotifyHelper Toast { get; set; } = default!;
     [Inject] private PermissionService Permissions { get; set; } = default!;
     [Inject] private BusyVeil Veil { get; set; } = default!;
@@ -80,7 +80,7 @@ public partial class ServerRebootScheduleCard
         var result = await Dialog.OpenAsync<ServerRebootScheduleDialog>(
             L[current is null ? "ServerRebootDialogCreateTitle" : "ServerRebootDialogEditTitle"],
             new Dictionary<string, object?> { ["Schedule"] = current },
-            new OmniDialogOptions { Width = "28rem", CloseDialogOnOverlayClick = false, AutoFocusFirstElement = false });
+            new LyraDialogOptions { Width = "28rem", CloseDialogOnOverlayClick = false, AutoFocusFirstElement = false });
         if (result is SaveServerRebootScheduleRequest request) await SaveAsync(request);
     }
 
@@ -117,7 +117,7 @@ public partial class ServerRebootScheduleCard
         var confirmed = await Dialog.Confirm(
             string.Format(L["ServerRebootDeleteConfirm"].Value, ServerName),
             L["ServerRebootDeleteAction"],
-            new OmniConfirmOptions { Destructive = true, OkButtonText = L["Delete"], CancelButtonText = L["GoBack"] });
+            new LyraConfirmOptions { Destructive = true, OkButtonText = L["Delete"], CancelButtonText = L["GoBack"] });
         if (confirmed != true) return;
 
         _busy = true;

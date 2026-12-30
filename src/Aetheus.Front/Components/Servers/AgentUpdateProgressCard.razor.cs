@@ -286,12 +286,12 @@ public partial class AgentUpdateProgressCard : IAsyncDisposable
         _ => "agent-update-phase-active"
     };
 
-    private static OmniTone PhaseBadge(AgentUpdatePhase? phase) => phase switch
+    private static LyraTone PhaseBadge(AgentUpdatePhase? phase) => phase switch
     {
-        AgentUpdatePhase.Done => OmniTone.Success,
-        AgentUpdatePhase.Failed => OmniTone.Danger,
-        AgentUpdatePhase.AgentOffline => OmniTone.Warning,
-        _ => OmniTone.Accent
+        AgentUpdatePhase.Done => LyraTone.Success,
+        AgentUpdatePhase.Failed => LyraTone.Danger,
+        AgentUpdatePhase.AgentOffline => LyraTone.Warning,
+        _ => LyraTone.Accent
     };
 
     /// <summary>

@@ -6,7 +6,7 @@ namespace Aetheus.Front.Components.Pipelines;
 public partial class PipelineLaunchDialog
 {
     private readonly object _formModel = new();
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
 
     [Parameter] public List<GitLightBranchDto> Branches { get; set; } = [];

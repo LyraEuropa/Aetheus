@@ -3,133 +3,133 @@
 {
     @if (DnsRecords is not null)
     {
-        <OmniStack Gap="OmniSpacing.Medium">
+        <LyraStack Gap="LyraSpacing.Medium">
             @foreach (var record in DnsRecordList)
             {
-                @* Each record in OE's code block (its name, the copy button, then the value). *@
-                <OmniCodeBlock Code="@record.Value" Title="@record.Label" Wrap="true" />
+                @* Each record in LE's code block (its name, the copy button, then the value). *@
+                <LyraCodeBlock Code="@record.Value" Title="@record.Label" Wrap="true" />
             }
             @if (DkimUnavailableReason is { } reason)
             {
                 @* SITE-OFFLINE-001: the key is read from the server; without it no DKIM value is shown as if it were one. *@
-                <OmniAlert Severity="OmniSeverity.Warning" Title="@DkimRecordLabel" Class="mail-dkim-unavailable">@reason</OmniAlert>
+                <LyraAlert Severity="LyraSeverity.Warning" Title="@DkimRecordLabel" Class="mail-dkim-unavailable">@reason</LyraAlert>
             }
-        </OmniStack>
+        </LyraStack>
     }
     <DialogFooter CancelText="@L["Close"]" OnCancel="@(() => Dialog.Close())" />
 }
 else
 {
-    <OmniTemplateForm TModel="MailDialogModel" Model="@_model" OnValidSubmit="@((EditContext context) => Submit((MailDialogModel)context.Model))">
-        <OmniDataAnnotationsValidator Localizer="@L" />
-        <OmniStack Gap="OmniSpacing.Medium">
+    <LyraTemplateForm TModel="MailDialogModel" Model="@_model" OnValidSubmit="@((EditContext context) => Submit((MailDialogModel)context.Model))">
+        <LyraDataAnnotationsValidator Localizer="@L" />
+        <LyraStack Gap="LyraSpacing.Medium">
             @if (Mode == MailDialogMode.AddDomain)
             {
-                <OmniStack Gap="OmniSpacing.Small">
-                    <OmniFormField Label="@L["DomainName"]" Help="@L["MailDomainHelp"]" For="oe-formfield-pages-servers-serverdetailsections-mailoperationdialog-1"><OmniTextBox Id="oe-formfield-pages-servers-serverdetailsections-mailoperationdialog-1" @bind-Value="_model.Domain" Placeholder="@L["PlaceholderDomain"]" /></OmniFormField><ValidationMessage For="@(() => _model.Domain)" />
-                    <OmniFormField Label="@L["DkimSelector"]" Help="@L["MailDkimSelectorHelp"]" For="oe-formfield-pages-servers-serverdetailsections-mailoperationdialog-2"><OmniTextBox Id="oe-formfield-pages-servers-serverdetailsections-mailoperationdialog-2" @bind-Value="_model.DkimSelector" Placeholder="default" /></OmniFormField>
-                </OmniStack>
+                <LyraStack Gap="LyraSpacing.Small">
+                    <LyraFormField Label="@L["DomainName"]" Help="@L["MailDomainHelp"]" For="oe-formfield-pages-servers-serverdetailsections-mailoperationdialog-1"><LyraTextBox Id="oe-formfield-pages-servers-serverdetailsections-mailoperationdialog-1" @bind-Value="_model.Domain" Placeholder="@L["PlaceholderDomain"]" /></LyraFormField><ValidationMessage For="@(() => _model.Domain)" />
+                    <LyraFormField Label="@L["DkimSelector"]" Help="@L["MailDkimSelectorHelp"]" For="oe-formfield-pages-servers-serverdetailsections-mailoperationdialog-2"><LyraTextBox Id="oe-formfield-pages-servers-serverdetailsections-mailoperationdialog-2" @bind-Value="_model.DkimSelector" Placeholder="default" /></LyraFormField>
+                </LyraStack>
             }
             else if (Mode is MailDialogMode.AddAccount or MailDialogMode.ChangePassword)
             {
                 @* The name before the @ is enough, completed with the domain shown (or picked)
                    after the field. A password change names the account in the dialog title instead. *@
-                <OmniStack Gap="OmniSpacing.Small">
+                <LyraStack Gap="LyraSpacing.Small">
                     @if (Mode == MailDialogMode.AddAccount)
                     {
-                        <OmniFormField Label="@L["Email"]" Help="@L["MailAccountAddressHelp"]" For="oe-formfield-pages-servers-serverdetailsections-mailoperationdialog-3" Class="mail-account-address">
-                            <ChildContent><OmniTextBox Id="oe-formfield-pages-servers-serverdetailsections-mailoperationdialog-3" @bind-Value="_model.Email" Placeholder="contact" /></ChildContent>
+                        <LyraFormField Label="@L["Email"]" Help="@L["MailAccountAddressHelp"]" For="oe-formfield-pages-servers-serverdetailsections-mailoperationdialog-3" Class="mail-account-address">
+                            <ChildContent><LyraTextBox Id="oe-formfield-pages-servers-serverdetailsections-mailoperationdialog-3" @bind-Value="_model.Email" Placeholder="contact" /></ChildContent>
                             <EndContent>
                                 @if (AccountDomainOptions.Count > 1)
                                 {
-                                    <OmniDropDown TValue="string" Options="@AccountDomainOptions" @bind-Value="_model.Domain" Label="@L["MailAccountDomain"]" Class="mail-account-domain" />
+                                    <LyraDropDown TValue="string" Options="@AccountDomainOptions" @bind-Value="_model.Domain" Label="@L["MailAccountDomain"]" Class="mail-account-domain" />
                                 }
                                 else if (AccountDomainOptions.Count == 1)
                                 {
-                                    <OmniText Tone="OmniTextTone.Muted" Class="mail-account-domain">@AccountDomainOptions[0].Text</OmniText>
+                                    <LyraText Tone="LyraTextTone.Muted" Class="mail-account-domain">@AccountDomainOptions[0].Text</LyraText>
                                 }
                             </EndContent>
-                        </OmniFormField><ValidationMessage For="@(() => _model.Email)" />
+                        </LyraFormField><ValidationMessage For="@(() => _model.Email)" />
                     }
                     @* Typed by the user, or generated by Aetheus and kept in a vault the user writes (never shown). *@
-                    <OmniFormField Label="@L["MailPasswordSource"]" Help="@L["MailPasswordSourceHelp"]" For="oe-formfield-pages-servers-serverdetailsections-mailoperationdialog-23"><OmniSelectBar TValue="bool" Id="oe-formfield-pages-servers-serverdetailsections-mailoperationdialog-23" Options="@PasswordSourceOptions" @bind-Value="_model.GeneratePassword" /></OmniFormField>
+                    <LyraFormField Label="@L["MailPasswordSource"]" Help="@L["MailPasswordSourceHelp"]" For="oe-formfield-pages-servers-serverdetailsections-mailoperationdialog-23"><LyraSelectBar TValue="bool" Id="oe-formfield-pages-servers-serverdetailsections-mailoperationdialog-23" Options="@PasswordSourceOptions" @bind-Value="_model.GeneratePassword" /></LyraFormField>
                     @if (_model.GeneratePassword)
                     {
                         @if (WritableVaults.Count == 0)
                         {
-                            <OmniAlert Severity="OmniSeverity.Info" Class="mail-vault-none">@L["MailVaultNoneWritable"]</OmniAlert>
+                            <LyraAlert Severity="LyraSeverity.Info" Class="mail-vault-none">@L["MailVaultNoneWritable"]</LyraAlert>
                         }
                         else
                         {
-                            <OmniFormField Label="@L["MailVaultForPassword"]" Required="true" Help="@L["MailVaultForPasswordHelp"]" For="oe-formfield-pages-servers-serverdetailsections-mailoperationdialog-24"><OmniDropDown TValue="int" Id="oe-formfield-pages-servers-serverdetailsections-mailoperationdialog-24" Options="@VaultOptions" AllowEmpty="@(WritableVaults.Count > 1)" Placeholder="@L["MailVaultPick"]" @bind-Value="_model.VaultId" /></OmniFormField><ValidationMessage For="@(() => _model.VaultId)" />
-                            <OmniFormField Label="@L["MailVaultKey"]" Required="true" Help="@VaultKeyHelp" For="oe-formfield-pages-servers-serverdetailsections-mailoperationdialog-25"><OmniTextBox Id="oe-formfield-pages-servers-serverdetailsections-mailoperationdialog-25" @bind-Value="_model.VaultKey" /></OmniFormField><ValidationMessage For="@(() => _model.VaultKey)" />
+                            <LyraFormField Label="@L["MailVaultForPassword"]" Required="true" Help="@L["MailVaultForPasswordHelp"]" For="oe-formfield-pages-servers-serverdetailsections-mailoperationdialog-24"><LyraDropDown TValue="int" Id="oe-formfield-pages-servers-serverdetailsections-mailoperationdialog-24" Options="@VaultOptions" AllowEmpty="@(WritableVaults.Count > 1)" Placeholder="@L["MailVaultPick"]" @bind-Value="_model.VaultId" /></LyraFormField><ValidationMessage For="@(() => _model.VaultId)" />
+                            <LyraFormField Label="@L["MailVaultKey"]" Required="true" Help="@VaultKeyHelp" For="oe-formfield-pages-servers-serverdetailsections-mailoperationdialog-25"><LyraTextBox Id="oe-formfield-pages-servers-serverdetailsections-mailoperationdialog-25" @bind-Value="_model.VaultKey" /></LyraFormField><ValidationMessage For="@(() => _model.VaultKey)" />
                         }
                     }
                     else
                     {
                         @* The password rule in plain words behind the "?", before the user meets it as an error. *@
-                        <OmniFormField Label="@L["Password"]" Help="@string.Format(L["MailPasswordRule"], PasswordPolicy.MinimumLength, PasswordPolicy.MaximumLength)" For="oe-formfield-pages-servers-serverdetailsections-mailoperationdialog-4"><OmniPassword Id="oe-formfield-pages-servers-serverdetailsections-mailoperationdialog-4" @bind-Value="_model.Password" /></OmniFormField><ValidationMessage For="@(() => _model.Password)" />
+                        <LyraFormField Label="@L["Password"]" Help="@string.Format(L["MailPasswordRule"], PasswordPolicy.MinimumLength, PasswordPolicy.MaximumLength)" For="oe-formfield-pages-servers-serverdetailsections-mailoperationdialog-4"><LyraPassword Id="oe-formfield-pages-servers-serverdetailsections-mailoperationdialog-4" @bind-Value="_model.Password" /></LyraFormField><ValidationMessage For="@(() => _model.Password)" />
                     }
                     @if (Mode == MailDialogMode.AddAccount)
                     {
-                        <OmniFormField For="oe-pages-servers-serverdetailsections-mailoperationdialog-numeric-1"><LabelContent>@($"{L["Quota"]} (Mo)")</LabelContent><ChildContent><OmniNumeric @bind-Value="_model.QuotaMb" Minimum="10" Maximum="102400" Id="oe-pages-servers-serverdetailsections-mailoperationdialog-numeric-1" /></ChildContent></OmniFormField>
+                        <LyraFormField For="oe-pages-servers-serverdetailsections-mailoperationdialog-numeric-1"><LabelContent>@($"{L["Quota"]} (Mo)")</LabelContent><ChildContent><LyraNumeric @bind-Value="_model.QuotaMb" Minimum="10" Maximum="102400" Id="oe-pages-servers-serverdetailsections-mailoperationdialog-numeric-1" /></ChildContent></LyraFormField>
                     }
-                </OmniStack>
+                </LyraStack>
             }
             else if (Mode == MailDialogMode.AddAlias)
             {
-                <OmniStack Gap="OmniSpacing.Small">
-                    <OmniFormField Label="@L["Source"]" For="oe-formfield-pages-servers-serverdetailsections-mailoperationdialog-5"><OmniTextBox Id="oe-formfield-pages-servers-serverdetailsections-mailoperationdialog-5" @bind-Value="_model.Source" Placeholder="alias@example.com" /></OmniFormField><ValidationMessage For="@(() => _model.Source)" />
-                    <OmniFormField Label="@L["Destination"]" For="oe-formfield-pages-servers-serverdetailsections-mailoperationdialog-6"><OmniTextBox Id="oe-formfield-pages-servers-serverdetailsections-mailoperationdialog-6" @bind-Value="_model.Destination" Placeholder="user@example.com" /></OmniFormField><ValidationMessage For="@(() => _model.Destination)" />
-                    <OmniFormField Label="@L["DomainName"]" For="oe-formfield-pages-servers-serverdetailsections-mailoperationdialog-7"><OmniDropDown Id="oe-formfield-pages-servers-serverdetailsections-mailoperationdialog-7" Options="@(Domains.ToOptions(item => (int)item.Id, item => item.Name))" @bind-Value="_model.DomainId" TValue="int" /></OmniFormField>
-                </OmniStack>
+                <LyraStack Gap="LyraSpacing.Small">
+                    <LyraFormField Label="@L["Source"]" For="oe-formfield-pages-servers-serverdetailsections-mailoperationdialog-5"><LyraTextBox Id="oe-formfield-pages-servers-serverdetailsections-mailoperationdialog-5" @bind-Value="_model.Source" Placeholder="alias@example.com" /></LyraFormField><ValidationMessage For="@(() => _model.Source)" />
+                    <LyraFormField Label="@L["Destination"]" For="oe-formfield-pages-servers-serverdetailsections-mailoperationdialog-6"><LyraTextBox Id="oe-formfield-pages-servers-serverdetailsections-mailoperationdialog-6" @bind-Value="_model.Destination" Placeholder="user@example.com" /></LyraFormField><ValidationMessage For="@(() => _model.Destination)" />
+                    <LyraFormField Label="@L["DomainName"]" For="oe-formfield-pages-servers-serverdetailsections-mailoperationdialog-7"><LyraDropDown Id="oe-formfield-pages-servers-serverdetailsections-mailoperationdialog-7" Options="@(Domains.ToOptions(item => (int)item.Id, item => item.Name))" @bind-Value="_model.DomainId" TValue="int" /></LyraFormField>
+                </LyraStack>
             }
             else if (Mode == MailDialogMode.RotateDkim)
             {
-                <OmniAlert Severity="OmniSeverity.Warning">@L["DkimRotationWarning"]</OmniAlert>
-                <OmniStack Gap="OmniSpacing.Small">
-                    <OmniFormField Label="@L["DomainName"]" For="oe-formfield-pages-servers-serverdetailsections-mailoperationdialog-8"><OmniTextBox Id="oe-formfield-pages-servers-serverdetailsections-mailoperationdialog-8" Value="@_model.Domain" ReadOnly="true"  ValueExpression="@(() => _model.Domain)"/></OmniFormField>
-                    <OmniFormField Label="@L["CurrentSelector"]" For="oe-formfield-pages-servers-serverdetailsections-mailoperationdialog-9"><OmniTextBox Id="oe-formfield-pages-servers-serverdetailsections-mailoperationdialog-9" Value="@_model.CurrentSelector" ReadOnly="true"  ValueExpression="@(() => _model.CurrentSelector)"/></OmniFormField>
-                    <OmniFormField Label="@L["NewSelector"]" For="oe-formfield-pages-servers-serverdetailsections-mailoperationdialog-10"><OmniTextBox Id="oe-formfield-pages-servers-serverdetailsections-mailoperationdialog-10" @bind-Value="_model.NewSelector" Placeholder="mail2025" /></OmniFormField><ValidationMessage For="@(() => _model.NewSelector)" />
-                </OmniStack>
+                <LyraAlert Severity="LyraSeverity.Warning">@L["DkimRotationWarning"]</LyraAlert>
+                <LyraStack Gap="LyraSpacing.Small">
+                    <LyraFormField Label="@L["DomainName"]" For="oe-formfield-pages-servers-serverdetailsections-mailoperationdialog-8"><LyraTextBox Id="oe-formfield-pages-servers-serverdetailsections-mailoperationdialog-8" Value="@_model.Domain" ReadOnly="true"  ValueExpression="@(() => _model.Domain)"/></LyraFormField>
+                    <LyraFormField Label="@L["CurrentSelector"]" For="oe-formfield-pages-servers-serverdetailsections-mailoperationdialog-9"><LyraTextBox Id="oe-formfield-pages-servers-serverdetailsections-mailoperationdialog-9" Value="@_model.CurrentSelector" ReadOnly="true"  ValueExpression="@(() => _model.CurrentSelector)"/></LyraFormField>
+                    <LyraFormField Label="@L["NewSelector"]" For="oe-formfield-pages-servers-serverdetailsections-mailoperationdialog-10"><LyraTextBox Id="oe-formfield-pages-servers-serverdetailsections-mailoperationdialog-10" @bind-Value="_model.NewSelector" Placeholder="mail2025" /></LyraFormField><ValidationMessage For="@(() => _model.NewSelector)" />
+                </LyraStack>
             }
             else if (Mode == MailDialogMode.RequestCertificate)
             {
-                <OmniAlert Severity="OmniSeverity.Info">@string.Format(L["MailCertificateHint"], _model.Hostname)</OmniAlert>
-                <OmniFormField Label="@L["MailAcmeEmail"]" Help="@L["MailAcmeEmailHelp"]" For="oe-formfield-pages-servers-serverdetailsections-mailoperationdialog-16"><OmniTextBox Id="oe-formfield-pages-servers-serverdetailsections-mailoperationdialog-16" @bind-Value="_model.Email" Placeholder="admin@example.com" /></OmniFormField><ValidationMessage For="@(() => _model.Email)" />
+                <LyraAlert Severity="LyraSeverity.Info">@string.Format(L["MailCertificateHint"], _model.Hostname)</LyraAlert>
+                <LyraFormField Label="@L["MailAcmeEmail"]" Help="@L["MailAcmeEmailHelp"]" For="oe-formfield-pages-servers-serverdetailsections-mailoperationdialog-16"><LyraTextBox Id="oe-formfield-pages-servers-serverdetailsections-mailoperationdialog-16" @bind-Value="_model.Email" Placeholder="admin@example.com" /></LyraFormField><ValidationMessage For="@(() => _model.Email)" />
             }
             else if (Mode == MailDialogMode.SpamThresholds)
             {
-                <OmniStack Gap="OmniSpacing.Small">
-                    <OmniFormField Label="@L["MailGreylistScore"]" For="oe-formfield-pages-servers-serverdetailsections-mailoperationdialog-17"><OmniNumeric Id="oe-formfield-pages-servers-serverdetailsections-mailoperationdialog-17" @bind-Value="_model.GreylistScore" Minimum="0" Maximum="999" Step="0.5" /></OmniFormField>
-                    <OmniFormField Label="@L["MailAddHeaderScore"]" For="oe-formfield-pages-servers-serverdetailsections-mailoperationdialog-18"><OmniNumeric Id="oe-formfield-pages-servers-serverdetailsections-mailoperationdialog-18" @bind-Value="_model.AddHeaderScore" Minimum="0" Maximum="999" Step="0.5" /></OmniFormField>
-                    <OmniFormField Label="@L["MailRejectScore"]" For="oe-formfield-pages-servers-serverdetailsections-mailoperationdialog-19"><OmniNumeric Id="oe-formfield-pages-servers-serverdetailsections-mailoperationdialog-19" @bind-Value="_model.RejectScore" Minimum="0" Maximum="999" Step="0.5" /></OmniFormField><ValidationMessage For="@(() => _model.RejectScore)" />
-                </OmniStack>
+                <LyraStack Gap="LyraSpacing.Small">
+                    <LyraFormField Label="@L["MailGreylistScore"]" For="oe-formfield-pages-servers-serverdetailsections-mailoperationdialog-17"><LyraNumeric Id="oe-formfield-pages-servers-serverdetailsections-mailoperationdialog-17" @bind-Value="_model.GreylistScore" Minimum="0" Maximum="999" Step="0.5" /></LyraFormField>
+                    <LyraFormField Label="@L["MailAddHeaderScore"]" For="oe-formfield-pages-servers-serverdetailsections-mailoperationdialog-18"><LyraNumeric Id="oe-formfield-pages-servers-serverdetailsections-mailoperationdialog-18" @bind-Value="_model.AddHeaderScore" Minimum="0" Maximum="999" Step="0.5" /></LyraFormField>
+                    <LyraFormField Label="@L["MailRejectScore"]" For="oe-formfield-pages-servers-serverdetailsections-mailoperationdialog-19"><LyraNumeric Id="oe-formfield-pages-servers-serverdetailsections-mailoperationdialog-19" @bind-Value="_model.RejectScore" Minimum="0" Maximum="999" Step="0.5" /></LyraFormField><ValidationMessage For="@(() => _model.RejectScore)" />
+                </LyraStack>
             }
             else if (Mode == MailDialogMode.LearnSpam)
             {
-                <OmniCheckBox @bind-Value="_model.IsSpam">@L["MailIsSpam"]</OmniCheckBox>
-                <OmniFormField Label="@L["MailRawMessage"]" For="oe-formfield-pages-servers-serverdetailsections-mailoperationdialog-20"><OmniTextArea Id="oe-formfield-pages-servers-serverdetailsections-mailoperationdialog-20" @bind-Value="_model.RawMessage" Rows="10" /></OmniFormField><ValidationMessage For="@(() => _model.RawMessage)" />
+                <LyraCheckBox @bind-Value="_model.IsSpam">@L["MailIsSpam"]</LyraCheckBox>
+                <LyraFormField Label="@L["MailRawMessage"]" For="oe-formfield-pages-servers-serverdetailsections-mailoperationdialog-20"><LyraTextArea Id="oe-formfield-pages-servers-serverdetailsections-mailoperationdialog-20" @bind-Value="_model.RawMessage" Rows="10" /></LyraFormField><ValidationMessage For="@(() => _model.RawMessage)" />
             }
             else if (Mode == MailDialogMode.TestDelivery)
             {
                 @* Recette R3-47: the sender is one of the accounts of the server; typed only when the list could not be read. *@
-                <OmniStack Gap="OmniSpacing.Small">
+                <LyraStack Gap="LyraSpacing.Small">
                     @if (SenderOptions.Count > 0)
                     {
-                        <OmniFormField Label="@L["Sender"]" Required="true" For="oe-formfield-pages-servers-serverdetailsections-mailoperationdialog-21"><OmniDropDown TValue="string" Id="oe-formfield-pages-servers-serverdetailsections-mailoperationdialog-21" Options="@SenderOptions" @bind-Value="_model.Source" /></OmniFormField>
+                        <LyraFormField Label="@L["Sender"]" Required="true" For="oe-formfield-pages-servers-serverdetailsections-mailoperationdialog-21"><LyraDropDown TValue="string" Id="oe-formfield-pages-servers-serverdetailsections-mailoperationdialog-21" Options="@SenderOptions" @bind-Value="_model.Source" /></LyraFormField>
                     }
                     else
                     {
-                        <OmniFormField Label="@L["Sender"]" Required="true" For="oe-formfield-pages-servers-serverdetailsections-mailoperationdialog-21"><OmniTextBox Id="oe-formfield-pages-servers-serverdetailsections-mailoperationdialog-21" @bind-Value="_model.Source" Placeholder="admin@example.com" /></OmniFormField>
+                        <LyraFormField Label="@L["Sender"]" Required="true" For="oe-formfield-pages-servers-serverdetailsections-mailoperationdialog-21"><LyraTextBox Id="oe-formfield-pages-servers-serverdetailsections-mailoperationdialog-21" @bind-Value="_model.Source" Placeholder="admin@example.com" /></LyraFormField>
                     }<ValidationMessage For="@(() => _model.Source)" />
                     @* Recette R3-47: the recipient is typed freely, the accounts of the server offered as suggestions. *@
-                    <OmniFormField Label="@L["Recipient"]" Required="true" For="oe-formfield-pages-servers-serverdetailsections-mailoperationdialog-22"><OmniAutocomplete TValue="string" Id="oe-formfield-pages-servers-serverdetailsections-mailoperationdialog-22" @bind-Value="_model.Destination" Search="SearchRecipientsAsync" AllowFreeText="true" MinimumLength="0" ShowToggle="@(SenderOptions.Count > 0)" Placeholder="someone@example.org" /></OmniFormField><ValidationMessage For="@(() => _model.Destination)" />
-                </OmniStack>
+                    <LyraFormField Label="@L["Recipient"]" Required="true" For="oe-formfield-pages-servers-serverdetailsections-mailoperationdialog-22"><LyraAutocomplete TValue="string" Id="oe-formfield-pages-servers-serverdetailsections-mailoperationdialog-22" @bind-Value="_model.Destination" Search="SearchRecipientsAsync" AllowFreeText="true" MinimumLength="0" ShowToggle="@(SenderOptions.Count > 0)" Placeholder="someone@example.org" /></LyraFormField><ValidationMessage For="@(() => _model.Destination)" />
+                </LyraStack>
             }
-        </OmniStack>
+        </LyraStack>
         <DialogFooter OnCancel="@(() => Dialog.Close())">
-            <OmniButton Variant="OmniButtonVariant.Primary" ButtonType="OmniButtonType.Submit"><Icon><OmniIcon Name="OmniIconName.Check" /></Icon><ChildContent><span>@SubmitText</span></ChildContent></OmniButton>
+            <LyraButton Variant="LyraButtonVariant.Primary" ButtonType="LyraButtonType.Submit"><Icon><LyraIcon Name="LyraIconName.Check" /></Icon><ChildContent><span>@SubmitText</span></ChildContent></LyraButton>
         </DialogFooter>
-    </OmniTemplateForm>
+    </LyraTemplateForm>
 }

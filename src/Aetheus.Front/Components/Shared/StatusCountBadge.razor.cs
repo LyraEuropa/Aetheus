@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: EUPL-1.2
 using System.Globalization;
-using OmniEurope.Blazor.Components;
+using LyraEuropa.Blazor.Components;
 
 namespace Aetheus.Front.Components.Shared;
 
@@ -12,13 +12,13 @@ public partial class StatusCountBadge
     /// <summary>The localized status name: the visible text and the tooltip.</summary>
     [Parameter, EditorRequired] public string Label { get; set; } = string.Empty;
 
-    [Parameter] public OmniTone Tone { get; set; } = OmniTone.Neutral;
+    [Parameter] public LyraTone Tone { get; set; } = LyraTone.Neutral;
 
     [Parameter] public string? Class { get; set; }
 
     /// <summary>R14-6: the icon that stands for the status name when the badge's dashboard tile is narrow. Null
     /// (the default) keeps the name visible at every width, as the badge rule of 2026-10-25 says.</summary>
-    [Parameter] public OmniIconName? Icon { get; set; }
+    [Parameter] public LyraIconName? Icon { get; set; }
 
     private string CountText => Count.ToString(CultureInfo.CurrentCulture);
 

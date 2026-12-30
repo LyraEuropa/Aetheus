@@ -283,9 +283,9 @@ public sealed class IdentityAdministrationMatrixIntegrationTests(PostgresFixture
         Assert.Equal(OrganizationRole.Member, await LevelAsync(factory, memberOfB.Id, b.OrganizationId));
     }
 
-    /// <summary>A role holding org.members.manage alone (no other organization administration key) adds members and
-    /// moves them between Member and Maintainer, but never gives the Owner level (to itself included), never takes it
-    /// from an Owner, and never creates an account holding Organization Admin: each would give it more than it holds.</summary>
+    /// <summary>A role holding org.members.manage alone (no other organization administration key) adds members at the
+    /// Member level, but never gives Maintainer nor the Owner level (to itself included), never takes the latter from an
+    /// Owner, and never creates an account holding Organization Admin: each would give it more than it holds.</summary>
     [Fact]
     public async Task MembersManagerAlone_NeverGivesNorTakesTheOwnerLevel()
     {
@@ -301,10 +301,11 @@ public sealed class IdentityAdministrationMatrixIntegrationTests(PostgresFixture
             new AddOrganizationMemberRequest { UserLogin = newcomer.Username, Role = OrganizationRole.Member }, Ct);
         Assert.Equal(HttpStatusCode.OK, added.StatusCode);
         var member = (await added.Content.ReadFromJsonAsync<OrganizationMemberDto>(IntegrationJsonOptions.Default, Ct))!;
-        Assert.Equal(HttpStatusCode.OK, (await client.PutAsJsonAsync($"/api/organizations/{a.OrganizationId}/members/{member.Id}",
-            new UpdateOrganizationMemberRequest { Role = OrganizationRole.Maintainer }, Ct)).StatusCode);
+        // Owner decision 2026-12-24: Maintainer gives write rights it does not hold.
+        await AssertRefusedAsync("give Maintainer", await client.PutAsJsonAsync($"/api/organizations/{a.OrganizationId}/members/{member.Id}",
+            new UpdateOrganizationMemberRequest { Role = OrganizationRole.Maintainer }, Ct), OrganizationErrorCodes.RoleRightsNotHeld);
 
-        // What it may not: the Owner level, given or taken, its own included.
+        // What it may not either: the Owner level, given or taken, its own included.
         var self = await MemberIdAsync(factory, manager.Id, a.OrganizationId);
         var ownerMember = await MemberIdAsync(factory, owner.Id, a.OrganizationId);
         var refusals = new (string Label, Func<Task<HttpResponseMessage>> Send)[]
@@ -333,7 +334,7 @@ public sealed class IdentityAdministrationMatrixIntegrationTests(PostgresFixture
             new AddOrganizationMemberRequest { UserLogin = other.Username, Role = OrganizationRole.Owner }, Ct)).StatusCode);
 
         Assert.Equal(OrganizationRole.Member, await LevelAsync(factory, manager.Id, a.OrganizationId));
-        Assert.Equal(OrganizationRole.Maintainer, await LevelAsync(factory, newcomer.Id, a.OrganizationId));
+        Assert.Equal(OrganizationRole.Member, await LevelAsync(factory, newcomer.Id, a.OrganizationId));
         Assert.Equal(OrganizationRole.Owner, await LevelAsync(factory, owner.Id, a.OrganizationId));
         Assert.Null(await LevelAsync(factory, other.Id, a.OrganizationId));
     }
@@ -359,7 +360,7 @@ public sealed class IdentityAdministrationMatrixIntegrationTests(PostgresFixture
     /// e-mail it controls) holding the organization's own role that carries org.roles.manage; that account built a role
     /// with every key, gave it to itself, and then held full administration (the Owner level next). A caller now gives,
     /// takes, writes or deletes only a role whose permissions it holds itself in that organization, and removes only a
-    /// member whose roles it could have given; the membership levels Member and Maintainer stay the members manager's.
+    /// member whose roles it could have given; of the membership levels, only Member (belonging) stays the members manager's.
     /// </summary>
     [Fact]
     public async Task NoCaller_GivesTakesOrWritesARoleWithRightsItDoesNotHold()
@@ -375,7 +376,7 @@ public sealed class IdentityAdministrationMatrixIntegrationTests(PostgresFixture
         await AssertRefusedAsync("create an account with a role carrying rights the caller lacks", await managerClient.PostAsJsonAsync("/api/users",
             NewUser("m-hop1", null, (a.OrganizationId, rolesRole.Name)), IntegrationJsonOptions.Default, Ct),
             OrganizationErrorCodes.RoleRightsNotHeld);
-        // The membership levels stay its own to give.
+        // Belonging (the Member level, Reader) stays its own to give.
         await CreatedAsync(await managerClient.PostAsJsonAsync("/api/users",
             NewUser("m-reader", null, (a.OrganizationId, RoleNames.Reader)), IntegrationJsonOptions.Default, Ct));
 

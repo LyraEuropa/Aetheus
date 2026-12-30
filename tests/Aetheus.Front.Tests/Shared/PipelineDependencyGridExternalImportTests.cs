@@ -55,7 +55,7 @@ public class PipelineDependencyGridExternalImportTests : BunitContext
 
         cut.WaitForAssertion(() =>
         {
-            var badges = cut.FindAll(".omni-badge").Where(badge => badge.TextContent.Contains("ReadOnly", StringComparison.Ordinal)).ToList();
+            var badges = cut.FindAll(".lyra-badge").Where(badge => badge.TextContent.Contains("ReadOnly", StringComparison.Ordinal)).ToList();
             Assert.Single(badges);
             Assert.Contains("ExternalPipelineImportedTooltip", cut.Markup, StringComparison.Ordinal);
         });

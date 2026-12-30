@@ -58,7 +58,7 @@ public sealed class ConfirmationVerbGuardTests
             .ToList();
 
         Assert.True(violations.Count == 0,
-            "R-114: a form or dialog dismiss button (OmniButton text or DialogFooter CancelText) says \"Revenir\" (L[\"GoBack\"]), "
+            "R-114: a form or dialog dismiss button (LyraButton text or DialogFooter CancelText) says \"Revenir\" (L[\"GoBack\"]), "
             + "never \"Annuler\" (L[\"Cancel\"]). Reviewed exceptions go in CancelLabelAllowList:\n  " + string.Join("\n  ", violations));
     }
 

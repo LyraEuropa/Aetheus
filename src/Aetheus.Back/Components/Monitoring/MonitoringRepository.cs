@@ -19,12 +19,11 @@ public class MonitoringRepository(AppDbContext db) : IMonitoringRepository
         var query = db.Servers.AsNoTracking().AsQueryable();
         if (accessibleIds is not null)
             query = query.Where(s => accessibleIds.Contains(s.Id));
-        // Only the columns the tile shows, ordered by the database (online first, then the most
-        // recently active). The server row also carries inventory, capability and sudoers JSON the
-        // dashboard never reads.
+        // Only the columns the tile shows, alphabetical by host name (case-insensitive, then by id so the order is
+        // stable): a heartbeat or a status change never moves a row. The server row also carries inventory,
+        // capability and sudoers JSON the dashboard never reads.
         return await query
-            .OrderByDescending(s => s.Status == ServerStatus.Online)
-            .ThenByDescending(s => s.LastHeartbeat)
+            .OrderBy(s => s.Hostname.ToLower())
             .ThenBy(s => s.Id)
             .Select(s => new ServerDto
             {
@@ -48,6 +47,7 @@ public class MonitoringRepository(AppDbContext db) : IMonitoringRepository
                 DockerAvailable = s.DockerAvailable,
                 RequireContainerIsolation = s.RequireContainerIsolation,
                 DevelopmentWorkstation = s.DevelopmentWorkstation,
+                MaxConcurrentPipelineRuns = s.MaxConcurrentPipelineRuns,
                 InsecureTls = s.InsecureTls
             })
             .ToListAsync(ct).ConfigureAwait(false);
@@ -93,23 +93,32 @@ public class MonitoringRepository(AppDbContext db) : IMonitoringRepository
     }
 
     /// <summary>
-    /// The ids of the first <paramref name="groupCount"/> root runs (no readable run triggered them), the ones in progress
-    /// first then the most recently finished, and of the runs they triggered, down to <see cref="MaxTriggerDepth"/> levels. Ids only: the rows
-    /// are projected once, afterwards.
+    /// The ids of the first <paramref name="groupCount"/> root runs (no readable run triggered them) and of the runs they triggered,
+    /// down to <see cref="MaxTriggerDepth"/> levels. The groups still in progress come first (a root whose own run, or a run
+    /// it triggered, is pending, running or waiting for approval: a finished candidate whose chained deployment is running
+    /// is in progress), then the most recently finished roots. Ids only: the rows are projected once, afterwards.
     /// </summary>
     private async Task<List<int>> GetRunGroupIdsAsync(IQueryable<PipelineRun> accessible, int groupCount, CancellationToken ct)
     {
         var accessibleIds = accessible.Select(run => run.Id);
-        var rootIds = await accessible
-            .Where(run => !db.PipelineStepRuns.Any(step => step.TriggeredRunId == run.Id
-                && accessibleIds.Contains(step.PipelineRunId)))
-            // Runs in progress first (newest start first), then the finished ones, the most recently finished first.
-            .OrderByDescending(run => !PipelineStatusFacts.Terminal.Contains(run.Status))
-            .ThenByDescending(run => PipelineStatusFacts.Terminal.Contains(run.Status) ? run.CompletedAt ?? run.StartedAt : run.StartedAt)
-            .ThenByDescending(run => run.Id)
-            .Take(Math.Max(0, groupCount))
-            .Select(run => run.Id)
-            .ToListAsync(ct).ConfigureAwait(false);
+        var roots = accessible.Where(run => !db.PipelineStepRuns.Any(step => step.TriggeredRunId == run.Id
+            && accessibleIds.Contains(step.PipelineRunId)));
+        var take = Math.Max(0, groupCount);
+
+        var activeRootIds = await ActiveRootIdsAsync(accessible, roots, take, ct).ConfigureAwait(false);
+        var rootIds = activeRootIds;
+        if (rootIds.Count < take)
+        {
+            // The finished groups, the most recently finished first, fill what the groups in progress leave.
+            var finishedRootIds = await roots
+                .Where(run => !activeRootIds.Contains(run.Id))
+                .OrderByDescending(run => run.CompletedAt ?? run.StartedAt)
+                .ThenByDescending(run => run.Id)
+                .Take(take - rootIds.Count)
+                .Select(run => run.Id)
+                .ToListAsync(ct).ConfigureAwait(false);
+            rootIds = [.. activeRootIds, .. finishedRootIds];
+        }
 
         var shown = new HashSet<int>(rootIds);
         var parents = rootIds;
@@ -125,6 +134,38 @@ public class MonitoringRepository(AppDbContext db) : IMonitoringRepository
             parents = childIds.Where(shown.Add).ToList();
         }
         return [.. shown];
+    }
+
+    /// <summary>The first <paramref name="take"/> root runs whose group is still in progress (newest start first): the roots that
+    /// are themselves in progress, and the roots of the in-progress runs they triggered, found by climbing from each
+    /// in-progress run up to <see cref="MaxTriggerDepth"/> levels.</summary>
+    private async Task<List<int>> ActiveRootIdsAsync(IQueryable<PipelineRun> accessible, IQueryable<PipelineRun> roots, int take, CancellationToken ct)
+    {
+        var reached = new HashSet<int>(await accessible
+            .Where(run => !PipelineStatusFacts.Terminal.Contains(run.Status))
+            .Select(run => run.Id)
+            .ToListAsync(ct).ConfigureAwait(false));
+        var level = reached.ToList();
+        for (var depth = 0; depth < MaxTriggerDepth && level.Count > 0; depth++)
+        {
+            var childIds = level;
+            var parentIds = await db.PipelineStepRuns.AsNoTracking()
+                .Where(step => step.TriggeredRunId != null && childIds.Contains(step.TriggeredRunId.Value))
+                .Select(step => step.PipelineRunId)
+                .Distinct()
+                .ToListAsync(ct).ConfigureAwait(false);
+            level = parentIds.Where(reached.Add).ToList();
+        }
+        if (reached.Count == 0 || take == 0) return [];
+
+        var candidateIds = reached.ToList();
+        return await roots
+            .Where(run => candidateIds.Contains(run.Id))
+            .OrderByDescending(run => run.StartedAt)
+            .ThenByDescending(run => run.Id)
+            .Take(take)
+            .Select(run => run.Id)
+            .ToListAsync(ct).ConfigureAwait(false);
     }
 
     public async Task<int> CountProjectsAsync(List<int>? accessibleProjectIds = null, CancellationToken ct = default)

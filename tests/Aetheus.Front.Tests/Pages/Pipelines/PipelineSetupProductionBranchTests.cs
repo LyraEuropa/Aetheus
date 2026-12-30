@@ -87,7 +87,7 @@ public sealed class PipelineSetupProductionBranchTests : BunitContext
     {
         var cut = await OpenSummaryAsync();
 
-        await cut.Find(".omni-wizard__actions button.omni-wizard__finish").ClickAsync(new MouseEventArgs());
+        await cut.Find(".lyra-wizard__actions button.lyra-wizard__finish").ClickAsync(new MouseEventArgs());
         cut.WaitForAssertion(() => Assert.Equal(7, PostBodies("api/pipelines").Count()));
 
         // The reading and the setup are asked for develop, the branch the pipelines are written on, not the default one.

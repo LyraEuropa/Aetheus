@@ -3,26 +3,26 @@
 @* R-26: what the setup prepared and what is still missing to receive each signal. Shown only while a line is missing. *@
 @if (_loaded && HasMissing)
 {
-    <OmniCard data-testid="collection-checklist">
-        <OmniStack Gap="OmniSpacing.Medium">
-            <OmniStack Gap="OmniSpacing.Small">
-                <OmniHeading Level="OmniHeadingLevel.H5">@L["CollectionChecklistTitle"]</OmniHeading>
-                <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted">@L["CollectionChecklistIntro"]</OmniText>
-            </OmniStack>
+    <LyraCard data-testid="collection-checklist">
+        <LyraStack Gap="LyraSpacing.Medium">
+            <LyraStack Gap="LyraSpacing.Small">
+                <LyraHeading Level="LyraHeadingLevel.H5">@L["CollectionChecklistTitle"]</LyraHeading>
+                <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted">@L["CollectionChecklistIntro"]</LyraText>
+            </LyraStack>
             @foreach (var group in Groups)
             {
-                <OmniStack Gap="OmniSpacing.Small" data-testid="collection-group">
-                    <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-m-0"><strong>@group.Title</strong></OmniText>
+                <LyraStack Gap="LyraSpacing.Small" data-testid="collection-group">
+                    <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-m-0"><strong>@group.Title</strong></LyraText>
                     @foreach (var line in group.Lines)
                     {
-                        <OmniStack Orientation="OmniOrientation.Horizontal" Align="OmniAlignment.Center" Gap="OmniSpacing.Small"
+                        <LyraStack Orientation="LyraOrientation.Horizontal" Align="LyraAlignment.Center" Gap="LyraSpacing.Small"
                                    data-testid="collection-line" data-status="@line.Status">
-                            <OmniBadge Icon="@(BadgeIcon.ForState(Tone(line.Status)))" Fill="OmniFill.Solid" Tone="@Tone(line.Status)">@StatusText(line.Status)</OmniBadge>
-                            <OmniText>@line.Text</OmniText>
-                        </OmniStack>
+                            <LyraBadge Icon="@(BadgeIcon.ForState(Tone(line.Status)))" Fill="LyraFill.Solid" Tone="@Tone(line.Status)">@StatusText(line.Status)</LyraBadge>
+                            <LyraText>@line.Text</LyraText>
+                        </LyraStack>
                     }
-                </OmniStack>
+                </LyraStack>
             }
-        </OmniStack>
-    </OmniCard>
+        </LyraStack>
+    </LyraCard>
 }

@@ -6,6 +6,9 @@ namespace Aetheus.Back.Components.Pipelines;
 
 public sealed record StepOutputProjection(string StageName, string StepName, string? OutputVariablesJson);
 
+/// <summary>A child run still active although the trigger step that launched it was skipped.</summary>
+public sealed record AbandonedSkippedChild(int ChildRunId, int ParentRunId, string StageName, string StepName);
+
 /// <summary>A failed step of a run, with what it recorded about its failure (the task's own failure fields first).</summary>
 public sealed record StepFailureProjection(
     string StageName, string StepName, string? MatrixLeg, int? ExitCode, string? FailureCode, string? FailureReason);
@@ -246,6 +249,27 @@ public interface IPipelineRepository
     /// cancelling its child or advancing its stage failed: the next reconciliation sweep applies the timeout again.</summary>
     Task<bool> TryReopenTimedOutTriggerStepAsync(int stepId, CancellationToken ct = default);
 
+    /// <summary>D21-27: when an agent was first handed a step of a triggered run (or of a run it triggered itself), and
+    /// how long it waited for a place on an agent that polled, before and since. The timeouts of the trigger step leave
+    /// that wait out.</summary>
+    Task<TriggeredChildStart?> GetTriggeredChildStartAsync(int childRunId, DateTime now, CancellationToken ct = default);
+
+    /// <summary>skip_without_agent: ends a trigger step as Skipped, with its reason and its declared outputs, in one
+    /// statement that holds only while the step is Running with that child run (or none) and no agent has picked a task of
+    /// the child. False when something else came first; nothing is changed then.</summary>
+    Task<bool> TrySkipTriggerStepAsync(
+        int stepId, int? childRunId, string? outputVariablesJson, string reason, DateTime completedAt, CancellationToken ct = default);
+
+    /// <summary>skip_without_agent: the active child runs of skipped trigger steps that nobody asked to cancel yet.</summary>
+    Task<List<AbandonedSkippedChild>> GetAbandonedSkippedChildrenAsync(CancellationToken ct = default);
+
+    /// <summary>skip_without_agent: the Running runs with a step skipped for lack of agent, no step left to run and no work in
+    /// flight: the engine stopped, or the advance failed, after a skip that ended the run's last step.</summary>
+    Task<List<int>> GetRunsLeftAfterAgentSkipAsync(CancellationToken ct = default);
+
+    /// <summary>skip_without_agent: whether an agent has picked a task of the run (a task of it left Pending).</summary>
+    Task<bool> HasRunClaimedAgentWorkAsync(int runId, CancellationToken ct = default);
+
     /// <summary>Direct child runs launched by trigger steps of the supplied parent run.</summary>
     Task<List<int>> GetTriggeredChildRunIdsAsync(int parentRunId, CancellationToken ct = default);
 
@@ -342,8 +366,9 @@ public interface IPipelineRepository
     /// <param name="artifactCollectionFailed">What the caller has just read from
     /// <see cref="HasFailedArtifactCollectionAsync"/> for this run, so that the terminal status is not decided
     /// on a second identical read; null when the caller has not read it.</param>
+    /// <param name="resultRefused">Written as <see cref="PipelineRun.ResultRefused"/> when the run ends Success.</param>
     Task UpdatePipelineRunStatusAsync(
-        int runId, PipelineStatus status, CancellationToken ct = default, bool? artifactCollectionFailed = null);
+        int runId, PipelineStatus status, CancellationToken ct = default, bool? artifactCollectionFailed = null, bool resultRefused = false);
     Task<bool> TryTransitionPipelineRunStatusAsync(int runId, PipelineStatus expectedStatus, PipelineStatus newStatus, CancellationToken ct = default);
 
     /// <summary>Appends warnings to a run's <c>WarningsJson</c> via a tracked entity and persists immediately.

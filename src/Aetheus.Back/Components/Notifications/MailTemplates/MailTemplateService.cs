@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: EUPL-1.2
 using Aetheus.Back.Data.Entities;
 using Aetheus.Back.Services.Email;
-using OmniEurope.Blazor.Components;
+using LyraEuropa.Blazor.Components;
 
 namespace Aetheus.Back.Components.Notifications.MailTemplates;
 
@@ -180,7 +180,7 @@ public sealed class MailTemplateService(
             Kind = kind,
             Language = language,
             Subject = subject,
-            Body = body,
+            Body = MailTemplateClassNames.Current(body),
             IsCustomized = row is not null,
             UpdatedAt = row?.UpdatedAt,
             UpdatedBy = row?.UpdatedBy,
@@ -206,8 +206,8 @@ public sealed class MailTemplateService(
     private static void EnsureOfferedVariables(MailTemplateKind kind, SaveMailTemplateRequest request)
     {
         var offered = MailTemplateCatalog.VariableNames(kind);
-        var unknown = OmniMailRenderer.FindVariables(request.Subject)
-            .Concat(OmniMailRenderer.FindVariables(request.Body))
+        var unknown = LyraMailRenderer.FindVariables(request.Subject)
+            .Concat(LyraMailRenderer.FindVariables(request.Body))
             .Distinct(StringComparer.Ordinal)
             .Where(name => !offered.Contains(name, StringComparer.Ordinal))
             .ToList();

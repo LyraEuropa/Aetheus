@@ -66,6 +66,48 @@ public sealed class PendingHoldDiagnosticsTests : IDisposable
         Assert.Contains("blockers=none", diagnosis.Summary, StringComparison.Ordinal);
     }
 
+    // D21-27: a step of a run waiting while another run holds the only run slot of the server says so.
+    [Fact]
+    public void AnotherRunHoldingTheOnlyRunSlot_IsNamedAsTheLikelyBlocker()
+    {
+        var active = new[] { new PendingHoldActiveTask(9000, TaskExecutionStatus.Running, OperationKind.None, Now - TimeSpan.FromMinutes(20), 77) };
+        var server = Server(lease: Now + TimeSpan.FromMinutes(1), active: active) with { MaxConcurrentPipelineRuns = 1 };
+
+        var diagnosis = Diagnose(Task(), server);
+
+        Assert.Contains("pipeline-run limit likely reached (1 other run(s) active, limit 1", diagnosis.Summary, StringComparison.Ordinal);
+    }
+
+    // The same run already executing here is not held by the limit, and a limit of 2 leaves room for a second run.
+    [Theory]
+    [InlineData(1352, 1)]
+    [InlineData(77, 2)]
+    public void NoRunSlotShortage_NamesNoRunLimit(int activeRun, int limit)
+    {
+        var active = new[] { new PendingHoldActiveTask(9000, TaskExecutionStatus.Running, OperationKind.None, Now - TimeSpan.FromMinutes(20), activeRun) };
+        var server = Server(lease: Now + TimeSpan.FromMinutes(1), active: active) with { MaxConcurrentPipelineRuns = limit };
+
+        var diagnosis = Diagnose(Task(), server);
+
+        Assert.DoesNotContain("pipeline-run limit", diagnosis.Summary, StringComparison.Ordinal);
+    }
+
+    // D21-27: a deployment under way keeps the server; its own run and the child runs it waits for are not held.
+    [Theory]
+    [InlineData(1352, false)]
+    [InlineData(77, true)]
+    public void ADeploymentUnderWayOnTheServer_IsNamedForTheOtherRunsOnly(int deployingRun, bool held)
+    {
+        var server = Server(lease: Now + TimeSpan.FromMinutes(1)) with
+        {
+            Deployments = [new StartedDeployment(70, "aetheus-deploy-prod", 41, new HashSet<int> { 70, deployingRun })]
+        };
+
+        var diagnosis = Diagnose(Task(), server);
+
+        Assert.Equal(held, diagnosis.Summary.Contains("server kept for deployment aetheus-deploy-prod #41", StringComparison.Ordinal));
+    }
+
     [Fact]
     public void TaskAgeAgainstTheGrace_IsReported()
     {

@@ -7,11 +7,11 @@ internal static class EnvironmentHelper
     /// <summary>Badge style for an environment type - red for production, amber for staging, blue for
     /// testing, neutral otherwise. Consolidates the badge mapping that was duplicated (and divergent)
     /// across the global page and the project section.</summary>
-    internal static OmniTone TypeStyle(EnvironmentType type) => type switch
+    internal static LyraTone TypeStyle(EnvironmentType type) => type switch
     {
-        EnvironmentType.Production => OmniTone.Danger,
-        EnvironmentType.Staging => OmniTone.Warning,
-        EnvironmentType.Testing => OmniTone.Accent,
-        _ => OmniTone.Success
+        EnvironmentType.Production => LyraTone.Danger,
+        EnvironmentType.Staging => LyraTone.Warning,
+        EnvironmentType.Testing => LyraTone.Accent,
+        _ => LyraTone.Success
     };
 }

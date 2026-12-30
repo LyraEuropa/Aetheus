@@ -9,10 +9,6 @@ namespace Aetheus.Back.Components.Pipelines;
 /// delegates to them.</summary>
 internal sealed class PipelineApprovalRepository(AppDbContext db) : IPipelineApprovalRepository
 {
-    /// <summary>Delay of a pending approval that carries none and names no environment. The gate never
-    /// raises one (a pipeline approval always has its own delay); a day, like an environment's default.</summary>
-    private const int DefaultApprovalTimeoutMinutes = 1440;
-
     public async Task<List<PipelineApproval>> GetApprovalsAsync(int runId, CancellationToken ct = default)
     {
         return await db.PipelineApprovals
@@ -76,7 +72,7 @@ internal sealed class PipelineApprovalRepository(AppDbContext db) : IPipelineApp
             {
                 a.Id,
                 a.RequestedAt,
-                Timeout = a.TimeoutMinutes ?? (a.Environment != null ? a.Environment.ApprovalTimeoutMinutes : DefaultApprovalTimeoutMinutes)
+                Timeout = a.TimeoutMinutes ?? (a.Environment != null ? a.Environment.ApprovalTimeoutMinutes : PipelineApproval.DefaultTimeoutMinutes)
             })
             .Where(x => x.RequestedAt.AddMinutes(x.Timeout) < now)
             .Select(x => x.Id)

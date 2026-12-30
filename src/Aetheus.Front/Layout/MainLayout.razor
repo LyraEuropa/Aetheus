@@ -13,25 +13,25 @@
 <a href="#main-content" class="skip-link">@L["SkipToContent"]</a>
 
 @* The package tooltip for every title attribute, instead of the browser box. *@
-<OmniTitleTooltips />
+<LyraTitleTooltips />
 
-<OmniLayout data-testid="blazor-ready"
+<LyraLayout data-testid="blazor-ready"
               data-viewport="@(_viewportKnown ? "ready" : "pending")"
               Class="@(_viewportKnown ? "viewport-ready" : "viewport-pending")">
-    <OmniHeader>
-        <OmniStack Orientation="OmniOrientation.Horizontal" Align="OmniAlignment.Center"
-                   Gap="OmniSpacing.None" Class="header-bar">
+    <LyraHeader>
+        <LyraStack Orientation="LyraOrientation.Horizontal" Align="LyraAlignment.Center"
+                   Gap="LyraSpacing.None" Class="header-bar">
             @if (AuthenticatedChromeReady)
             {
-                @* STD-SHELL: OE shows the menu glyph for a pushed sidebar and a close glyph for an
+                @* STD-SHELL: LE shows the menu glyph for a pushed sidebar and a close glyph for an
                    overlay drawer. *@
-                <OmniSidebarToggle Controls="app-sidebar" Open="@_sidebarExpanded" Reveal="@SidebarReveal"
+                <LyraSidebarToggle Controls="app-sidebar" Open="@_sidebarExpanded" Reveal="@SidebarReveal"
                                    OpenChanged="@OnSidebarOpenChanged"
                                    Label="@L["ToggleSidebar"]" />
             }
             <a href="/" class="app-home-link" aria-label="@L["Aetheus"]">
                 <img src="aetheus-icon.svg" alt="" class="app-header-icon" />
-                <OmniText Class="app-title">@L["Aetheus"]</OmniText>
+                <LyraText Class="app-title">@L["Aetheus"]</LyraText>
             </a>
             <div class="flex-spacer"></div>
             @if (!_isProduction)
@@ -40,32 +40,32 @@
                    app.css) so it stays mid-bar whatever the left/right content widths are -
                    a single chip lands dead-centre too. Order: environment, then label, then
                    branch; each chip shows only when its value is present. *@
-                <OmniStack Orientation="OmniOrientation.Horizontal" Align="OmniAlignment.Center"
-                           Gap="OmniSpacing.Small" Class="dev-env-banner">
+                <LyraStack Orientation="LyraOrientation.Horizontal" Align="LyraAlignment.Center"
+                           Gap="LyraSpacing.Small" Class="dev-env-banner">
                     <span class="dev-env-chip dev-env-chip-env" title="@L["DevBannerEnvTooltip"]">
-                        <OmniIcon Name="OmniIconName.Database" Class="dev-env-chip-icon" />
+                        <LyraIcon Name="LyraIconName.Database" Class="dev-env-chip-icon" />
                         <span class="dev-env-chip-text" title="@_envName">@_envName</span>
                     </span>
                     @if (!string.IsNullOrWhiteSpace(_devLabel))
                     {
                         <span class="dev-env-chip dev-env-chip-label" title="@L["DevBannerLabelTooltip"]">
-                            <OmniIcon Name="OmniIconName.Tag" Class="dev-env-chip-icon" />
+                            <LyraIcon Name="LyraIconName.Tag" Class="dev-env-chip-icon" />
                             <span class="dev-env-chip-text" title="@_devLabel">@_devLabel</span>
                         </span>
                     }
                     @if (!string.IsNullOrWhiteSpace(_devBranch))
                     {
                         <span class="dev-env-chip dev-env-chip-branch" title="@L["DevBannerBranchTooltip"]">
-                            <OmniIcon Name="OmniIconName.Graph" Class="dev-env-chip-icon" />
+                            <LyraIcon Name="LyraIconName.Graph" Class="dev-env-chip-icon" />
                             <span class="dev-env-chip-text" title="@_devBranch">@_devBranch</span>
                         </span>
                     }
-                </OmniStack>
+                </LyraStack>
             }
             @if (AuthenticatedChromeReady)
             {
-                <OmniStack Orientation="OmniOrientation.Horizontal" Align="OmniAlignment.Center"
-                           Gap="OmniSpacing.XSmall" Class="header-actions">
+                <LyraStack Orientation="LyraOrientation.Horizontal" Align="LyraAlignment.Center"
+                           Gap="LyraSpacing.XSmall" Class="header-actions">
                     @{
                         var connected = BackendConnected;
                         // The first connection, started without holding the page, reads as an attempt in progress like a reconnection.
@@ -73,23 +73,23 @@
                             or Microsoft.AspNetCore.SignalR.Client.HubConnectionState.Connecting;
                         var connClass = connected ? "header-conn-online" : reconnecting ? "header-conn-warning" : "header-conn-offline";
                     }
-                    <OmniIcon Name="@(connected ? OmniIconName.WifiHigh : OmniIconName.WifiSlash)"
+                    <LyraIcon Name="@(connected ? LyraIconName.WifiHigh : LyraIconName.WifiSlash)"
                                 title="@(connected ? L["ConnectedToBackend"] : L["NotConnectedToBackend"])"
                                 Label="@(connected ? L["ConnectedToBackend"] : L["NotConnectedToBackend"])"
                                 Class="@($"header-conn-icon {connClass}")" />
                     @* Global search is not wired yet: the field and its mobile overlay were removed rather
                        than ship a dead control (SR7M). Reinstate the input here once search is implemented. *@
-                    <OmniButton Variant="OmniButtonVariant.Ghost" OnClick="NavigateToHelp"
+                    <LyraButton Variant="LyraButtonVariant.Ghost" OnClick="NavigateToHelp"
                                 title="@L["Help"]" Label="@L["Help"]" Class="header-action-btn">
-                        <Icon><OmniIcon Name="OmniIconName.Question" /></Icon>
-                    </OmniButton>
+                        <Icon><LyraIcon Name="LyraIconName.Question" /></Icon>
+                    </LyraButton>
                     <PendingApprovalsIndicator />
                     <TaskTrackerWidget />
                     @* Notification bell, next to the task tracker and built like it. *@
                     <Aetheus.Front.Components.Notifications.NotificationBell />
                     @* STD-SHELL: the shared application menu groups account, organisation,
                        language, appearance, settings, version and sign-out actions. *@
-                    <OmniAppMenu Class="header-app-menu" Open="@_userMenuOpen" OpenChanged="@(open => _userMenuOpen = open)"
+                    <LyraAppMenu Class="header-app-menu" Open="@_userMenuOpen" OpenChanged="@(open => _userMenuOpen = open)"
                                  UserName="@Auth.Username" Role="@(Auth.IsAdmin ? L["Admin"] : L["User"])"
                                  Label="@L["AppMenuOfUser", Auth.Username ?? string.Empty]"
                                  Languages="@Languages" Language="@CurrentLanguage" LanguageChanged="@OnLanguageChanged"
@@ -99,80 +99,79 @@
                            and the whole list, not a fixed badge. *@
                         @if (Orgs.IsLoaded && (Orgs.Available.Count > 0 || Orgs.CanChooseAll))
                         {
-                            <OmniText Tone="OmniTextTone.Muted" Class="user-menu-caption">@L["Organization"]</OmniText>
+                            <LyraText Tone="LyraTextTone.Muted" Class="user-menu-caption">@L["Organization"]</LyraText>
                             <ActiveOrganizationPicker OfferAll="true" OnSelected="@(id => OnActiveOrgChanged(id))" Class="user-menu-org-picker" />
                         }
-                    <AudienceMeasurementMenuLink />
-                    </OmniAppMenu>
-                </OmniStack>
+                    </LyraAppMenu>
+                </LyraStack>
             }
             else if (!Auth.IsAuthenticated || OnSetPasswordPage)
             {
                 @* Signed out (the login page): the same menu without an account, its trigger an
                    icon; the mode, the theme and the language stay at the right of the bar. *@
-                <OmniAppMenu Class="header-app-menu" Open="@_userMenuOpen" OpenChanged="@(open => _userMenuOpen = open)"
+                <LyraAppMenu Class="header-app-menu" Open="@_userMenuOpen" OpenChanged="@(open => _userMenuOpen = open)"
                              Languages="@Languages" Language="@CurrentLanguage" LanguageChanged="@OnLanguageChanged"
                              OnThemeOpen="@OnThemeMenuClick">
                 <AudienceMeasurementMenuLink />
-            </OmniAppMenu>
+            </LyraAppMenu>
             }
-        </OmniStack>
+        </LyraStack>
         <PageLoadProgressBar />
-    </OmniHeader>
+    </LyraHeader>
 
-    <OmniBody>
+    <LyraBody>
     @if (AuthenticatedChromeReady && !Auth.MustChangePassword)
     {
-        <OmniSidebar Id="app-sidebar" Open="@_sidebarExpanded" OpenChanged="@OnSidebarOpenChanged"
-                     Placement="OmniSidebarPlacement.Start"
+        <LyraSidebar Id="app-sidebar" Open="@_sidebarExpanded" OpenChanged="@OnSidebarOpenChanged"
+                     Placement="LyraSidebarPlacement.Start"
                      Reveal="@SidebarReveal"
-                     Collapse="@(_isMobile ? OmniSidebarCollapse.Hidden : OmniSidebarCollapse.Icons)"
-                     Transition="OmniSidebarTransition.Smooth"
+                     Collapse="@(_isMobile ? LyraSidebarCollapse.Hidden : LyraSidebarCollapse.Icons)"
+                     Transition="LyraSidebarTransition.Smooth"
                      Backdrop="@_isMobile" Class="sidebar-width" Label="@L["MainNavigation"]"
                      CloseLabel="@L["CloseSidebar"]">
-            @* The mobile drawer overlays the app bar and exposes its own close button and logo. OE
+            @* The mobile drawer overlays the app bar and exposes its own close button and logo. LE
                hides this header when the desktop sidebar is pushed. *@
             <HeaderContent>
-                <OmniStack Orientation="OmniOrientation.Horizontal" Align="OmniAlignment.Center"
-                           Gap="OmniSpacing.None" Class="header-bar sidebar-drawer-header">
-                    <OmniSidebarToggle Controls="app-sidebar" Open="@_sidebarExpanded" Reveal="@SidebarReveal"
+                <LyraStack Orientation="LyraOrientation.Horizontal" Align="LyraAlignment.Center"
+                           Gap="LyraSpacing.None" Class="header-bar sidebar-drawer-header">
+                    <LyraSidebarToggle Controls="app-sidebar" Open="@_sidebarExpanded" Reveal="@SidebarReveal"
                                        OpenChanged="@OnSidebarOpenChanged" Label="@L["CloseSidebar"]" />
                     <a href="/" class="app-home-link" aria-label="@L["Aetheus"]">
                         <img src="aetheus-icon.svg" alt="" class="app-header-icon" />
-                        <OmniText Class="app-title">@L["Aetheus"]</OmniText>
+                        <LyraText Class="app-title">@L["Aetheus"]</LyraText>
                     </a>
-                </OmniStack>
+                </LyraStack>
             </HeaderContent>
             <ChildContent>
-                @* OE closes a floating drawer itself when an entry is chosen (any navigation), on its veil
+                @* LE closes a floating drawer itself when an entry is chosen (any navigation), on its veil
                    and on Escape, through OpenChanged. *@
                 <NavMenu />
             </ChildContent>
-        </OmniSidebar>
+        </LyraSidebar>
     }
 
     @* The centred column the user can choose in the Theme window (R1-25); full width, the default, makes
-       OmniMain ignore ContentWidth. *@
-    <OmniMain Id="main-content" Scrollable="true" ContentWidth="OmniLayoutWidth.Wide">
+       LyraMain ignore ContentWidth. *@
+    <LyraMain Id="main-content" Scrollable="true" ContentWidth="LyraLayoutWidth.Wide">
         @* R-1, R-36: loading level 2, the veil of the content area (level 1 is the boot splash, level 3 a ZoneVeil on one
-           component; docs/architecture/omnieurope-ui-customizations.md, "Niveaux de chargement"). OE's OmniPageVeil lies over
+           component; docs/architecture/lyraeuropa-ui-customizations.md, "Niveaux de chargement"). LE's LyraPageVeil lies over
            the content of the page (the header and the menu stay usable) while an action runs, a page reads its data or the
            session starts (BusyVeil, VeilHold, SessionBootstrapping); the page stays mounted under it. Its colour is
            constant; the site's plane, the splash's own drawing and size, is kept at the middle of the window (site-content-veil
            in app.css) where the splash had it, so the hand-over from the splash moves nothing. *@
-        <OmniPageVeil Busy="ContentVeilBusy" Class="site-content-veil"><Logo><AetheusMark /></Logo></OmniPageVeil>
-        <div class="omni-u-py-md app-body-wrapper" aria-busy="@(ContentVeilBusy ? "true" : "false")" inert="@ContentVeilBusy" data-testid="app-body-wrapper">
+        <LyraPageVeil Busy="ContentVeilBusy" Class="site-content-veil"><Logo><AetheusMark /></Logo></LyraPageVeil>
+        <div class="lyra-u-py-md app-body-wrapper" aria-busy="@(ContentVeilBusy ? "true" : "false")" inert="@ContentVeilBusy" data-testid="app-body-wrapper">
             @if (_newVersionAvailable)
             {
-                <OmniAlert Severity="OmniSeverity.Success" Class="version-alert-bar">
-                    <Icon><OmniIcon Name="OmniIconName.Refresh" /></Icon>
+                <LyraAlert Severity="LyraSeverity.Success" Class="version-alert-bar">
+                    <Icon><LyraIcon Name="LyraIconName.Refresh" /></Icon>
                     <ChildContent>
-                        <OmniText Class="version-alert-bar-text">@L["NewVersionAvailable"]</OmniText>
-                        <OmniButton Variant="OmniButtonVariant.Primary" OnClick="OnReloadClick">
-                            <Icon><OmniIcon Name="OmniIconName.Refresh" /></Icon><ChildContent>@L["ReloadNow"]</ChildContent>
-                        </OmniButton>
+                        <LyraText Class="version-alert-bar-text">@L["NewVersionAvailable"]</LyraText>
+                        <LyraButton Variant="LyraButtonVariant.Primary" OnClick="OnReloadClick">
+                            <Icon><LyraIcon Name="LyraIconName.Refresh" /></Icon><ChildContent>@L["ReloadNow"]</ChildContent>
+                        </LyraButton>
                     </ChildContent>
-                </OmniAlert>
+                </LyraAlert>
             }
             @* R-38: a forced password change never starts the session (SITE-SEC-001), so it never waits for it:
                the change page shows at once, without the chrome. *@
@@ -188,24 +187,24 @@
                 {
                     <LoggedErrorBoundary @ref="_errorBoundary">
                         <ChildContent>
-                            @Body
+                            <OrganizationObjectGate>@Body</OrganizationObjectGate>
                         </ChildContent>
                         <ErrorContent Context="exception">
                             <div class="error-card-host">
-                            <OmniCard Class="error-card">
-                                <OmniStack Align="OmniAlignment.Center" Gap="OmniSpacing.Medium">
-                                    <OmniIcon Name="OmniIconName.Error" Class="error-icon" />
-                                    <OmniHeading Level="OmniHeadingLevel.H5">@L["ErrorOccurred"]</OmniHeading>
-                                    <OmniText Tone="OmniTextTone.Muted">@L["ErrorMessage"]</OmniText>
+                            <LyraCard Class="error-card">
+                                <LyraStack Align="LyraAlignment.Center" Gap="LyraSpacing.Medium">
+                                    <LyraIcon Name="LyraIconName.Error" Class="error-icon" />
+                                    <LyraHeading Level="LyraHeadingLevel.H5">@L["ErrorOccurred"]</LyraHeading>
+                                    <LyraText Tone="LyraTextTone.Muted">@L["ErrorMessage"]</LyraText>
                                     @if (HostEnv.Environment == "Development")
                                     {
                                         <pre class="dev-exception-pre">@exception.ToString()</pre>
                                     }
-                                    <OmniButton Variant="OmniButtonVariant.Primary" OnClick="RecoverError">
-                                        <Icon><OmniIcon Name="OmniIconName.Refresh" /></Icon><ChildContent>@L["Recover"]</ChildContent>
-                                    </OmniButton>
-                                </OmniStack>
-                            </OmniCard>
+                                    <LyraButton Variant="LyraButtonVariant.Primary" OnClick="RecoverError">
+                                        <Icon><LyraIcon Name="LyraIconName.Refresh" /></Icon><ChildContent>@L["Recover"]</ChildContent>
+                                    </LyraButton>
+                                </LyraStack>
+                            </LyraCard>
                             </div>
                         </ErrorContent>
                     </LoggedErrorBoundary>
@@ -216,11 +215,11 @@
                 }
             }
         </div>
-    </OmniMain>
-    </OmniBody>
+    </LyraMain>
+    </LyraBody>
     @* The window the user menu's "Theme" opens (theme, palette, density). *@
     <Aetheus.Front.Components.Settings.SiteAppearanceWindow @ref="_appearanceWindow" />
-</OmniLayout>
+</LyraLayout>
 
 <ConnectionLostDialog Visible="@_showOfflineDialog"
                       ReconnectCountdown="@_countdown.Remaining"

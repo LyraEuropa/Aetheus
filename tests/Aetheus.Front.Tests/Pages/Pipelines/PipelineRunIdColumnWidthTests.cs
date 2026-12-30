@@ -17,8 +17,8 @@ public sealed class PipelineRunIdColumnWidthTests
             new PipelineRunDto { Id = 24690, BuildNumber = 24690, Status = PipelineStatus.Success }
         ]);
 
-        Assert.Equal("calc(max(3ch, 2.5rem) + 2 * var(--omni-space-md))", shortIds);
-        Assert.Equal("calc(max(7ch, 2.5rem) + 2 * var(--omni-space-md))", longIds);
+        Assert.Equal("calc(max(3ch, 2.5rem) + 2 * var(--lyra-space-md))", shortIds);
+        Assert.Equal("calc(max(7ch, 2.5rem) + 2 * var(--lyra-space-md))", longIds);
     }
 
     [Theory]
@@ -33,8 +33,8 @@ public sealed class PipelineRunIdColumnWidthTests
         ]);
 
         // The row actions have their own column at the right end of the row.
-        Assert.Equal("calc(max(6ch, 2.5rem) + 2 * var(--omni-space-md))", width);
-        Assert.DoesNotContain("--omni-badge-height", width, StringComparison.Ordinal);
+        Assert.Equal("calc(max(6ch, 2.5rem) + 2 * var(--lyra-space-md))", width);
+        Assert.DoesNotContain("--lyra-badge-height", width, StringComparison.Ordinal);
     }
 
     [Fact]

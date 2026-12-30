@@ -15,7 +15,7 @@ public class ClipboardService(IJSRuntime js, NotifyHelper toast)
         try
         {
             await js.InvokeVoidAsync("navigator.clipboard.writeText", text ?? string.Empty);
-            toast.Notify(OmniSeverity.Success, "Copied", successDetail ?? string.Empty);
+            toast.Notify(LyraSeverity.Success, "Copied", successDetail ?? string.Empty);
         }
         catch (Exception ex)
         {

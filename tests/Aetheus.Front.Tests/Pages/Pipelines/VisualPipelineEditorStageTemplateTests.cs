@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: EUPL-1.2
 using Aetheus.Front.Components.Pipelines;
 using Bunit;
+using LyraEuropa.Blazor.Components;
 using Microsoft.Extensions.DependencyInjection;
-using OmniEurope.Blazor.Components;
 
 namespace Aetheus.Front.Tests.Pages.Pipelines;
 
@@ -47,7 +47,7 @@ public sealed class VisualPipelineEditorStageTemplateTests : BunitContext
             .Add(x => x.AvailableLibraries, [])
             .Add(x => x.AvailableVaults, []));
         cut.WaitForAssertion(() => Assert.Contains(_handler.Requests, r => r.Url.EndsWith("api/pipelines/templates", StringComparison.Ordinal)));
-        var picker = cut.FindComponent<OmniDropDown<int?>>();
+        var picker = cut.FindComponent<LyraDropDown<int?>>();
         await cut.InvokeAsync(() => picker.Instance.ValueChanged.InvokeAsync(pick));
     }
 

@@ -4,8 +4,16 @@
    the one sentence that mattered lived in a step log. *@
 @if (Verdict is { Deployable: false })
 {
-    <OmniAlert Severity="OmniSeverity.Warning" Title="@L["CandidateNotDeployableTitle"]">
+    <LyraAlert Severity="LyraSeverity.Warning" Title="@L["CandidateNotDeployableTitle"]">
         <div>@L["CandidateNotDeployableDetail"]</div>
         <PipelineRunBlockingTests Tests="Verdict.BlockingTests" ViewingRunId="@ViewingRunId" />
-    </OmniAlert>
+    </LyraAlert>
+}
+else if (Verdict is { TestsFailed: true })
+{
+    @* PIPE-28: red tests no longer fail the run, so its page names them instead of looking all green. *@
+    <LyraAlert Severity="LyraSeverity.Warning" Title="@L["RunTestsFailedTitle"]" data-testid="run-tests-failed">
+        <div>@L["RunTestsFailedDetail"]</div>
+        <PipelineRunBlockingTests Tests="Verdict.BlockingTests" ViewingRunId="@ViewingRunId" />
+    </LyraAlert>
 }

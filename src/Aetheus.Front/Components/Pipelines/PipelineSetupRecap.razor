@@ -1,28 +1,28 @@
 @* SPDX-License-Identifier: EUPL-1.2 *@
-@* R2-17 / R2-24: the summary step in one reading order, one OE card per subject so the subjects are told apart.
+@* R2-17 / R2-24: the summary step in one reading order, one LE card per subject so the subjects are told apart.
    First what will be created (the project, its type and the pipelines, whose list is folded away by default;
-   OE's description list draws a rule between the lines), then what is to do before creating (the repository and
+   LE's description list draws a rule between the lines), then what is to do before creating (the repository and
    the libraries and vaults) and, last, the other findings. All of it lives in the step's body. *@
-<OmniStack Gap="OmniSpacing.Medium" data-testid="setup-recap">
-    <OmniCard data-testid="setup-summary">
+<LyraStack Gap="LyraSpacing.Medium" data-testid="setup-recap">
+    <LyraCard data-testid="setup-summary">
         <HeaderContent><strong>@L["PipelineSetupRecapCreateTitle"]</strong></HeaderContent>
         <ChildContent>
-            <OmniDescriptionList>
-                <OmniDescriptionItem Term="@L["Project"]"><strong>@ProjectName</strong></OmniDescriptionItem>
-                <OmniDescriptionItem Term="@L["PipelineArchitectureTitle"]">@ArchitectureSummary</OmniDescriptionItem>
-                <OmniDescriptionItem Term="@L["Pipelines"]">
-                    <OmniStack Gap="OmniSpacing.Medium">
-                        <OmniFieldset Collapsible="true" Expanded="false" data-testid="setup-pipelines-list">
+            <LyraDescriptionList>
+                <LyraDescriptionItem Term="@L["Project"]"><strong>@ProjectName</strong></LyraDescriptionItem>
+                <LyraDescriptionItem Term="@L["PipelineArchitectureTitle"]">@ArchitectureSummary</LyraDescriptionItem>
+                <LyraDescriptionItem Term="@L["Pipelines"]">
+                    <LyraStack Gap="LyraSpacing.Medium">
+                        <LyraFieldset Collapsible="true" Expanded="false" data-testid="setup-pipelines-list">
                             <Legend>@string.Format(L["PipelineSetupRecapPipelineCount"], SummaryItems.Count)</Legend>
                             <ChildContent>
                                 <div class="pipeline-setup-summary">
                                     @foreach (var item in SummaryItems)
                                     {
-                                        <div><OmniIcon Name="OmniIconName.Graph" /><strong>@item.Name</strong><span>@item.TemplateName</span></div>
+                                        <div><LyraIcon Name="LyraIconName.Graph" /><strong>@item.Name</strong><span>@item.TemplateName</span></div>
                                     }
                                 </div>
                             </ChildContent>
-                        </OmniFieldset>
+                        </LyraFieldset>
                         @* R-60: said in the summary, so nobody finds out at the first deployment whether production waits for them. *@
                         @if (ApprovalOffered)
                         {
@@ -50,28 +50,28 @@
                         @* R-38: a pipeline of the same name already in the project is kept, never recreated; said by name. *@
                         @if (ExistingNames.Count > 0)
                         {
-                            <OmniAlert Severity="OmniSeverity.Warning" data-testid="setup-existing-pipelines">
+                            <LyraAlert Severity="LyraSeverity.Warning" data-testid="setup-existing-pipelines">
                                 @string.Format(L[SummaryItems.All(item => item.Exists) ? "PipelineSetupExistingAll" : "PipelineSetupExistingSome"], string.Join(", ", ExistingNames))
-                            </OmniAlert>
+                            </LyraAlert>
                         }
                         @* A kept coordinator (the candidate, the nightly) is brought in line with the new choices: said by name, with how. *@
                         @if (ReconcileItems.Count > 0)
                         {
-                            <OmniAlert Severity="OmniSeverity.Info" Title="@L["PipelineSetupReconcileTitle"]" data-testid="setup-reconcile">
-                                <OmniStack Gap="OmniSpacing.Small">
+                            <LyraAlert Severity="LyraSeverity.Info" Title="@L["PipelineSetupReconcileTitle"]" data-testid="setup-reconcile">
+                                <LyraStack Gap="LyraSpacing.Small">
                                     @foreach (var item in ReconcileItems)
                                     {
                                         <span data-testid="setup-reconcile-item" data-pipeline="@item.PipelineName" data-outcome="@item.Outcome">@PipelineSetupReconcileText.Sentence(L, item)</span>
                                     }
-                                </OmniStack>
-                            </OmniAlert>
+                                </LyraStack>
+                            </LyraAlert>
                         }
                         <PipelineSetupTemplateUpdates ProjectId="@ProjectId" />
-                    </OmniStack>
-                </OmniDescriptionItem>
-            </OmniDescriptionList>
+                    </LyraStack>
+                </LyraDescriptionItem>
+            </LyraDescriptionList>
         </ChildContent>
-    </OmniCard>
+    </LyraCard>
 
     @* R-18: no rule between the summary and what is left to do (replaces R2-24). *@
     <PipelineSetupReadinessPanel ProjectId="@ProjectId" Readiness="@Readiness" Loading="@ReadinessLoading"
@@ -81,20 +81,20 @@
     @* R-69: an external repository that gave no Compose file: production and QA are not created, and the cause is told. *@
     @if (ExternalDeployBlocked is { } blocked)
     {
-        <OmniAlert Severity="OmniSeverity.Warning" Title="@L["ExternalDeployNotCreated"]" data-testid="setup-external-deploy-blocked">
-            <OmniStack Gap="OmniSpacing.Small">
+        <LyraAlert Severity="LyraSeverity.Warning" Title="@L["ExternalDeployNotCreated"]" data-testid="setup-external-deploy-blocked">
+            <LyraStack Gap="LyraSpacing.Small">
                 <span>@L[blocked.ExternalCauseKey]</span>
                 <span>@L["ExternalDeployNotCreatedDetail"]</span>
                 <div>
-                    <OmniButton Variant="OmniButtonVariant.Primary" Busy="@blocked.Loading" OnClick="@(() => blocked.ReloadAsync())"
-                                data-testid="setup-external-deploy-retry"><Icon><OmniIcon Name="OmniIconName.Refresh" /></Icon><ChildContent><span>@L["Retry"]</span></ChildContent></OmniButton>
+                    <LyraButton Variant="LyraButtonVariant.Primary" Busy="@blocked.Loading" OnClick="@(() => blocked.ReloadAsync())"
+                                data-testid="setup-external-deploy-retry"><Icon><LyraIcon Name="LyraIconName.Refresh" /></Icon><ChildContent><span>@L["Retry"]</span></ChildContent></LyraButton>
                 </div>
-            </OmniStack>
-        </OmniAlert>
+            </LyraStack>
+        </LyraAlert>
     }
     @* ADR-057: the production deployment read from the Compose file, only when its pipeline is selected. *@
     @if (ProductionSetup is not null)
     {
         <PipelineProductionPanel Setup="@ProductionSetup" />
     }
-</OmniStack>
+</LyraStack>

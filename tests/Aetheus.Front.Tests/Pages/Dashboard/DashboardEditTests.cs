@@ -70,14 +70,14 @@ public class DashboardEditTests : BunitContext
     /// "More actions" menu (STD-BTN detection 11), opened here the way a user does.</summary>
     private static AngleSharp.Dom.IElement RowButton(IRenderedComponent<DashboardEdit> cut, int index, string label)
     {
-        AngleSharp.Dom.IElement? MenuEntry() => Row(cut, index).QuerySelectorAll(".omni-menu__item")
+        AngleSharp.Dom.IElement? MenuEntry() => Row(cut, index).QuerySelectorAll(".lyra-menu__item")
             .SingleOrDefault(item => item.TextContent.Trim() == label);
 
-        var visible = Row(cut, index).QuerySelectorAll("button:not(.omni-menu__item)")
+        var visible = Row(cut, index).QuerySelectorAll("button:not(.lyra-menu__item)")
             .SingleOrDefault(button => button.TextContent.Trim() == label);
         if (visible is not null) return visible;
         if (MenuEntry() is { } open) return open;
-        Row(cut, index).QuerySelector(".omni-overflow-menu__trigger")!.Click();
+        Row(cut, index).QuerySelector(".lyra-overflow-menu__trigger")!.Click();
         return MenuEntry() ?? throw new InvalidOperationException($"No row action {label}.");
     }
 
@@ -179,8 +179,8 @@ public class DashboardEditTests : BunitContext
         await Row(cut, 0).TriggerEventAsync("ondragstart", new DragEventArgs());
 
         // The dragged row is the one framed with the accent border.
-        Assert.Contains("omni-u-border-accent", Row(cut, 0).InnerHtml);
-        Assert.DoesNotContain("omni-u-border-accent", Row(cut, 1).InnerHtml);
+        Assert.Contains("lyra-u-border-accent", Row(cut, 0).InnerHtml);
+        Assert.DoesNotContain("lyra-u-border-accent", Row(cut, 1).InnerHtml);
     }
 
     [Fact]
@@ -188,11 +188,11 @@ public class DashboardEditTests : BunitContext
     {
         var cut = RenderDashboard();
         await Row(cut, 1).TriggerEventAsync("ondragstart", new DragEventArgs());
-        Assert.Contains("omni-u-border-accent", Row(cut, 1).InnerHtml);
+        Assert.Contains("lyra-u-border-accent", Row(cut, 1).InnerHtml);
 
         await Row(cut, 1).TriggerEventAsync("ondragend", new DragEventArgs());
 
-        Assert.DoesNotContain("omni-u-border-accent", cut.Markup);
+        Assert.DoesNotContain("lyra-u-border-accent", cut.Markup);
     }
 
     [Fact]
@@ -206,7 +206,7 @@ public class DashboardEditTests : BunitContext
         // FRONTTEST-006: the dragged widget (Servers) now follows Pipelines, and the rows follow the
         // new order (read from the saved request); resetting the drag alone would leave both untouched.
         Assert.Equal(["Pipelines", "Servers"], Titles(cut));
-        Assert.DoesNotContain("omni-u-border-accent", cut.Markup);
+        Assert.DoesNotContain("lyra-u-border-accent", cut.Markup);
         var saved = await SaveAndReadRequestAsync(cut);
         Assert.Equal([("Pipelines", 0), ("Servers", 1)], saved.Widgets);
     }
@@ -298,8 +298,8 @@ public class DashboardEditTests : BunitContext
         var cut = RenderLoaded(1);
 
         // The widget's card shows its type's icon (second icon of the card, after the drag handle).
-        var card = cut.FindComponents<OmniCard>()[1];
-        Assert.Equal(MaterialIconMap.Resolve(expectedIcon), card.FindComponents<OmniIcon>()[1].Instance.Name);
+        var card = cut.FindComponents<LyraCard>()[1];
+        Assert.Equal(MaterialIconMap.Resolve(expectedIcon), card.FindComponents<LyraIcon>()[1].Instance.Name);
     }
 
     [Fact]
@@ -315,7 +315,7 @@ public class DashboardEditTests : BunitContext
         // not left busy, and the user is told a field is required.
         Assert.DoesNotContain(_handler.Requests.Skip(requestsBefore), r => r.Method == "PUT" || r.Method == "POST");
         Assert.DoesNotContain("btn-busy", SaveButton(cut).ClassName);
-        Assert.Contains(Services.Toasts(), toast => toast.Severity == OmniEurope.Blazor.Components.OmniSeverity.Warning && toast.Detail == "RequiredFields");
+        Assert.Contains(Services.Toasts(), toast => toast.Severity == LyraEuropa.Blazor.Components.LyraSeverity.Warning && toast.Detail == "RequiredFields");
     }
 
     [Fact]

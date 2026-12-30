@@ -42,7 +42,7 @@ public partial class RunParameterFields
     /// </summary>
     private readonly Dictionary<string, bool?> _bools = new(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>The id of a parameter's field, whose Help text OE renders as <c>{id}-help-content</c>.</summary>
+    /// <summary>The id of a parameter's field, whose Help text LE renders as <c>{id}-help-content</c>.</summary>
     internal static string FieldId(string parameterName) => $"run-param-{parameterName}-field";
 
     /// <summary>The id of a parameter's description behind the "?" of its field, named by the control's

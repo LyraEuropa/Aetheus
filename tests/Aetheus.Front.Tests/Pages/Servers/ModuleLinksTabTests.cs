@@ -104,10 +104,10 @@ public class ModuleLinksTabTests : BunitContext
     }
 
     [Theory]
-    [InlineData(ModuleLinkType.Docker, OmniTone.Accent)]
-    [InlineData(ModuleLinkType.Apache, OmniTone.Warning)]
-    [InlineData(ModuleLinkType.Certbot, OmniTone.Success)]
-    public void GetTypeBadge_ReturnsExpected(ModuleLinkType type, OmniTone expected)
+    [InlineData(ModuleLinkType.Docker, LyraTone.Accent)]
+    [InlineData(ModuleLinkType.Apache, LyraTone.Warning)]
+    [InlineData(ModuleLinkType.Certbot, LyraTone.Success)]
+    public void GetTypeBadge_ReturnsExpected(ModuleLinkType type, LyraTone expected)
     {
         var result = ModuleLinksTab.GetTypeBadge(type);
         Assert.Equal(expected, result);
@@ -165,7 +165,7 @@ public class ModuleLinksTabTests : BunitContext
         // Rule 1-3: never WaitForState on dialog content; start OpenAsync un-awaited,
         // assert OnOpen fired, then close immediately and await the captured task.
         var cut = RenderTab();
-        var dialog = Services.GetRequiredService<OmniDialogService>();
+        var dialog = Services.GetRequiredService<LyraDialogService>();
         var opened = false;
         dialog.OnOpen += (_, _, _, _) => opened = true;
 

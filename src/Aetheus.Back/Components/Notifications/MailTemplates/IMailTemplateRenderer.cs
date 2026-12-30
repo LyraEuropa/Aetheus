@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: EUPL-1.2
-using OmniEurope.Blazor.Components;
+using LyraEuropa.Blazor.Components;
 
 namespace Aetheus.Back.Components.Notifications.MailTemplates;
 
@@ -19,9 +19,9 @@ public interface IMailTemplateRenderer
     /// <summary>
     /// Renders the template of the kind in the style's language (the administrator's version, else the
     /// default one) with the values and the blocks (HTML fragments placed by their token). A variable the
-    /// template uses but no value carries renders nothing and is listed in <see cref="OmniMailRenderResult.MissingVariables"/>.
+    /// template uses but no value carries renders nothing and is listed in <see cref="LyraMailRenderResult.MissingVariables"/>.
     /// </summary>
-    Task<OmniMailRenderResult> RenderAsync(
+    Task<LyraMailRenderResult> RenderAsync(
         MailTemplateKind kind, MailTemplateData data, MailRecipientStyle style, CancellationToken ct = default);
 
     /// <summary>
@@ -29,6 +29,6 @@ public interface IMailTemplateRenderer
     /// version of the kind comes first, then the platform's, then the default. A null organization is the
     /// form above.
     /// </summary>
-    Task<OmniMailRenderResult> RenderAsync(
+    Task<LyraMailRenderResult> RenderAsync(
         MailTemplateKind kind, MailTemplateData data, MailRecipientStyle style, int? organizationId, CancellationToken ct = default);
 }

@@ -32,13 +32,13 @@ internal static class GitRepositoryViewHelpers
 
     public static string FormatSize(long bytes) => DisplayFormatting.Size(bytes);
 
-    public static OmniTone GetPullRequestStatusBadge(PullRequestStatus status) => status switch
+    public static LyraTone GetPullRequestStatusBadge(PullRequestStatus status) => status switch
     {
-        PullRequestStatus.Open => OmniTone.Success,
-        PullRequestStatus.Merged => OmniTone.Accent,
-        PullRequestStatus.Closed => OmniTone.Danger,
-        PullRequestStatus.Draft => OmniTone.Neutral,
-        _ => OmniTone.Neutral
+        PullRequestStatus.Open => LyraTone.Success,
+        PullRequestStatus.Merged => LyraTone.Accent,
+        PullRequestStatus.Closed => LyraTone.Danger,
+        PullRequestStatus.Draft => LyraTone.Neutral,
+        _ => LyraTone.Neutral
     };
 
     public static string InferLanguage(string path)

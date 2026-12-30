@@ -579,6 +579,92 @@ public class PipelineRunServiceTests
         _repoMock.Received(3).TrackPipelineStepRun(Arg.Any<PipelineStepRun>());
     }
 
+    /// <summary>Orchestrator decision 2026-12-22: the Windows CI a project declares, emptied at the launch, caps the candidate
+    /// as a skipped one does. The run keeps what the conditions of application-candidate@10 read.</summary>
+    [Theory]
+    // Emptied: directly, through the variable it is declared from, blank, and with the mark lowered by hand.
+    [InlineData("demo-ci-windows", "APPLICATION_WINDOWS_CI_PIPELINE=", "true", "windows-ci-emptied-at-launch")]
+    [InlineData("demo-ci-windows", "application_windows_ci_pipeline= ", "true", "windows-ci-emptied-at-launch")]
+    [InlineData("$(DESKTOP_CI)", "DESKTOP_CI=", "true", "windows-ci-emptied-at-launch")]
+    [InlineData("demo-ci-windows", "APPLICATION_WINDOWS_CI_PIPELINE=;APPLICATION_WINDOWS_CI_SKIPPED=false", "true", "windows-ci-emptied-at-launch")]
+    // Kept, replaced, or never declared: nothing is written.
+    [InlineData("demo-ci-windows", "", null, null)]
+    [InlineData("demo-ci-windows", "APPLICATION_WINDOWS_CI_PIPELINE=other-ci-windows", null, null)]
+    [InlineData("", "", null, null)]
+    [InlineData("", "APPLICATION_WINDOWS_CI_PIPELINE=", null, null)]
+    // Launched again with the pipeline from a run that had emptied it: the mark goes, one set by hand stays.
+    [InlineData("demo-ci-windows",
+        "APPLICATION_WINDOWS_CI_PIPELINE=demo-ci-windows;APPLICATION_WINDOWS_CI_SKIPPED=true;CANDIDATE_GRADE_CAP_REASON=windows-ci-emptied-at-launch", null, null)]
+    [InlineData("demo-ci-windows", "APPLICATION_WINDOWS_CI_SKIPPED=true", "true", null)]
+    public async Task TriggerRunAsync_WindowsCiEmptiedAtLaunch_IsMarkedOnTheRun_WhenTheProjectDeclaresOne(
+        string declared, string launchVariables, string? skipped, string? reason)
+    {
+        var kept = await LaunchedVariablesAsync($"""
+            name: demo-candidate
+            trigger: manual
+            variables:
+              DESKTOP_CI: demo-ci-windows
+              APPLICATION_WINDOWS_CI_PIPELINE: "{declared}"
+              APPLICATION_WINDOWS_CI_SKIPPED: "false"
+              CANDIDATE_GRADE_CAP_REASON: windows-ci-declared-skipped
+            stages:
+              - name: build
+                agent: linux-01
+                steps:
+                  - name: compile
+                    shell: echo build
+            """, launchVariables);
+
+        Assert.Equal(skipped, kept.GetValueOrDefault("APPLICATION_WINDOWS_CI_SKIPPED"));
+        Assert.Equal(reason, kept.GetValueOrDefault("CANDIDATE_GRADE_CAP_REASON"));
+    }
+
+    [Fact]
+    public async Task TriggerRunAsync_WindowsCiEmptiedAtLaunch_OnADefinitionWithoutTheCap_WritesNothing()
+    {
+        var kept = await LaunchedVariablesAsync("""
+            name: demo-candidate
+            trigger: manual
+            variables:
+              APPLICATION_WINDOWS_CI_PIPELINE: demo-ci-windows
+            stages:
+              - name: build
+                agent: linux-01
+                steps:
+                  - name: compile
+                    shell: echo build
+            """, "APPLICATION_WINDOWS_CI_PIPELINE=");
+
+        Assert.False(kept.ContainsKey("APPLICATION_WINDOWS_CI_SKIPPED"));
+        Assert.False(kept.ContainsKey("CANDIDATE_GRADE_CAP_REASON"));
+    }
+
+    /// <summary>The variables the run launched with <paramref name="launchVariables"/> (NAME=value;...) keeps.</summary>
+    private async Task<Dictionary<string, string>> LaunchedVariablesAsync(string yaml, string launchVariables)
+    {
+        PipelineRun? launched = null;
+        _repoMock.FindPipelineAsync(1, Arg.Any<CancellationToken>())
+            .Returns(new Pipeline { Id = 1, Name = "Candidate", YamlDefinition = yaml, Runs = [] });
+        _repoMock.AddPipelineRunAsync(Arg.Do<PipelineRun>(run => launched = run), Arg.Any<CancellationToken>())
+            .Returns(Task.CompletedTask);
+        _repoMock.GetPendingStepRunsAsync(Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns([]);
+        _repoMock.GetRunDetailAsync(Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(new PipelineRun
+        {
+            Id = 1,
+            PipelineId = 1,
+            Status = PipelineStatus.Running,
+            Pipeline = new Pipeline { Name = "Candidate" },
+            StepRuns = []
+        });
+
+        Assert.NotNull(await _sut.TriggerRunAsync(
+            1,
+            launchVariables.Split(';', StringSplitOptions.RemoveEmptyEntries).Select(pair => pair.Split('=', 2))
+                .ToDictionary(pair => pair[0], pair => pair[1], StringComparer.OrdinalIgnoreCase),
+            ct: TestContext.Current.CancellationToken));
+        return PipelineRunHelpers.DeserializeResolvedVariables(Assert.IsType<PipelineRun>(launched).AdditionalVariablesJson);
+    }
+
     /// <summary> A definition carrying keys this backend does not know yet still launches, and the
     /// run's warnings name every skipped key. </summary>
     [Fact]
@@ -1823,9 +1909,9 @@ public class PipelineRunServiceTests
     [InlineData("""{"CANDIDATE_DEPLOYABLE":"true"}""", false)]
     // An advisory smoke probe records findings without refusing anything.
     [InlineData("""{"SMOKE_GATE_STATUS":"1"}""", false)]
-    public void R1_80_RejectsResult_ReadsTheSealsRequiredGatesOnly(string outputsJson, bool rejected)
+    public void R1_80_RefusesResult_ReadsTheSealsRequiredGatesOnly(string outputsJson, bool refused)
     {
-        Assert.Equal(rejected, PipelineControlVerdict.RejectsResult(PipelineRunHelpers.DeserializeResolvedVariables(outputsJson)));
+        Assert.Equal(refused, PipelineControlVerdict.RefusesResult(PipelineRunHelpers.DeserializeResolvedVariables(outputsJson)));
     }
 
     // --- AdvanceStageAsync ---
@@ -1884,6 +1970,8 @@ public class PipelineRunServiceTests
         await _sut.AdvanceStageAsync(1, "build", ct: TestContext.Current.CancellationToken);
 
         await _repoMock.Received(1).UpdatePipelineRunStatusAsync(1, PipelineStatus.Success, Arg.Any<CancellationToken>(), Arg.Any<bool?>());
+        // R-10: one pass asks once whether a cancelled task of the run is still stopping.
+        await _repoMock.Received(1).GetCancelledTaskStopWaitAsync(1, Arg.Any<DateTime>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -8258,18 +8346,90 @@ public class PipelineRunServiceTests
             InvokeDecideFinalStatus(cancelled: false, blockingFailure: false, swallowedFailure: true));
     }
 
-    /// <summary>A run whose own assurance verdict refuses delivery finishes Rejected.</summary>
-    [Fact]
-    public void DecideFinalStatus_IsRejected_WhenTheRunRefusedItsResult_AndNothingBlockingFailed()
+    /// <summary>PIPE-28: failing tests, or a seal that refuses the package, end the run Success with its result refused.</summary>
+    [Theory]
+    [InlineData("""{"UNIT_TEST_GATE_STATUS":"1","UNIT_TEST_FAILED_TESTS":"A.B.Fails"}""", true)]
+    [InlineData("""{"QA_CURRENT_E2E_GATE_STATUS":"2"}""", true)]
+    [InlineData("""{"CANDIDATE_DEPLOYABLE":"false"}""", true)]
+    [InlineData("""{"UNIT_TEST_GATE_STATUS":"0"}""", false)]
+    public async Task PIPE28_ARunWhoseControlsFoundFailures_EndsSuccess_WithItsResultRefused(string outputs, bool refused)
     {
-        Assert.Equal(PipelineStatus.Rejected,
-            InvokeDecideFinalStatus(cancelled: false, blockingFailure: false, swallowedFailure: true, rejected: true));
+        ArrangeFinishedRun(outputs);
+        _repoMock.GetFailedStepRunsInStageAsync(1, "build", Arg.Any<CancellationToken>()).Returns([]);
+
+        await _sut.AdvanceStageAsync(1, "build", ct: TestContext.Current.CancellationToken);
+
+        await _repoMock.Received(1).UpdatePipelineRunStatusAsync(
+            1, PipelineStatus.Success, Arg.Any<CancellationToken>(), Arg.Any<bool?>(), refused);
+        await _repoMock.DidNotReceive().UpdatePipelineRunStatusAsync(
+            1, PipelineStatus.Rejected, Arg.Any<CancellationToken>(), Arg.Any<bool?>(), Arg.Any<bool>());
+    }
+
+    /// <summary>PIPE-28: a step that broke (here a build that does not compile) still fails the run, failing tests beside it or not.</summary>
+    [Fact]
+    public async Task PIPE28_ACompileFailure_StillEndsFailed()
+    {
+        ArrangeFinishedRun("""{"UNIT_TEST_GATE_STATUS":"1"}""");
+        _repoMock.GetFailedStepRunsInStageAsync(1, "build", Arg.Any<CancellationToken>())
+            .Returns([new PipelineStepRun { Id = 1, StageName = "build", StepName = "compile", Status = TaskExecutionStatus.Failed, RetryCount = 0, ContinueOnError = false }]);
+        _repoMock.HasAnyFailedStepInRunAsync(1, Arg.Any<CancellationToken>()).Returns(true);
+
+        await _sut.AdvanceStageAsync(1, "build", ct: TestContext.Current.CancellationToken);
+
+        await _repoMock.Received(1).UpdatePipelineRunStatusAsync(
+            1, PipelineStatus.Failed, Arg.Any<CancellationToken>(), Arg.Any<bool?>(), false);
+    }
+
+    /// <summary>PIPE-28: red tests beside an optional step that failed. Partial carries no refusal: the run must not lose its F.</summary>
+    [Theory]
+    [InlineData("""{"UNIT_TEST_GATE_STATUS":"1"}""", PipelineStatus.Success, true)]
+    [InlineData("""{"UNIT_TEST_GATE_STATUS":"0"}""", PipelineStatus.Partial, false)]
+    public async Task PIPE28_RedTestsBesideAnOptionalFailedStep_StayRefused(string outputs, PipelineStatus status, bool refused)
+    {
+        ArrangeFinishedRun(outputs);
+        _repoMock.GetFailedStepRunsInStageAsync(1, "build", Arg.Any<CancellationToken>()).Returns([]);
+        _repoMock.GetRunFailuresAsync(1, Arg.Any<CancellationToken>()).Returns(new PipelineRunFailures(false,
+            [new PipelineStepRun { Id = 2, StageName = "build", StepName = "optional", Status = TaskExecutionStatus.Failed, ContinueOnError = true }]));
+
+        await _sut.AdvanceStageAsync(1, "build", ct: TestContext.Current.CancellationToken);
+
+        await _repoMock.Received(1).UpdatePipelineRunStatusAsync(
+            1, status, Arg.Any<CancellationToken>(), Arg.Any<bool?>(), refused);
+    }
+
+    /// <summary>A refused result wins over an allowed failure, never over a real failure nor a cancellation.</summary>
+    [Fact]
+    public void PIPE28_DecideFinalStatus_ARefusedResultWinsOverAnAllowedFailureOnly()
+    {
+        Assert.Equal(PipelineStatus.Success,
+            InvokeDecideFinalStatus(cancelled: false, blockingFailure: false, swallowedFailure: true, resultRefused: true));
         Assert.Equal(PipelineStatus.Failed,
-            InvokeDecideFinalStatus(cancelled: false, blockingFailure: true, swallowedFailure: false, rejected: true));
+            InvokeDecideFinalStatus(cancelled: false, blockingFailure: true, swallowedFailure: false, resultRefused: true));
         Assert.Equal(PipelineStatus.Cancelled,
-            InvokeDecideFinalStatus(cancelled: true, blockingFailure: false, swallowedFailure: false, rejected: true));
+            InvokeDecideFinalStatus(cancelled: true, blockingFailure: false, swallowedFailure: false, resultRefused: true));
+        // The runs that ended Rejected before PIPE-28 stay ended, and are no success.
         Assert.True(PipelineStatus.Rejected.IsTerminal());
         Assert.True(PipelineStatus.Rejected.IsUnsuccessful());
+    }
+
+    private void ArrangeFinishedRun(string outputs)
+    {
+        const string yaml = """
+            name: ci
+            trigger: manual
+            stages:
+              - name: build
+                agent: linux-01
+                steps:
+                  - name: compile
+                    shell: dotnet build
+            """;
+        _repoMock.AreAllStepsInStageCompletedAsync(1, "build", Arg.Any<CancellationToken>()).Returns(true);
+        _repoMock.GetPipelineRunWithPipelineAsync(1, Arg.Any<CancellationToken>())
+            .Returns(new PipelineRun { Id = 1, PipelineId = 1, Pipeline = new Pipeline { YamlDefinition = yaml } });
+        _repoMock.GetPendingStepRunsAsync(1, Arg.Any<CancellationToken>()).Returns([]);
+        _repoMock.GetSuccessfulStepOutputsAsync(1, Arg.Any<CancellationToken>())
+            .Returns([new StepOutputProjection("build", "compile", outputs)]);
     }
 
     [Fact]
@@ -9499,6 +9659,52 @@ public class PipelineRunServiceTests
         Assert.Equal(2, preview.Items.Count(item => !item.ReuseCandidate && item.RunId is null));
     }
 
+    /// <summary>W4: a security run told that the Windows CI had been skipped is refused at launch once that CI runs, so the
+    /// preview says so: with a Windows agent online the new run will launch it. With none, or when the replayed variables say
+    /// again that it is skipped, the checkpoint stays a candidate.</summary>
+    [Theory]
+    [InlineData("true", true, null, false)]
+    [InlineData("true", false, null, true)]
+    [InlineData("true", true, "true", true)]
+    [InlineData("false", true, null, true)]
+    [InlineData(null, true, null, true)]
+    public async Task GetCheckpointResumePreview_ASecurityWithoutItsDesktopCheck_IsReplayedWhenAWindowsAgentIsOnline(
+        string? thenSkipped, bool agentOnline, string? replayedByHand, bool expected)
+    {
+        var resolved = new Dictionary<string, string>();
+        if (thenSkipped is not null) resolved["APPLICATION_WINDOWS_CI_SKIPPED"] = thenSkipped;
+        var replayed = new Dictionary<string, string>();
+        if (replayedByHand is not null) replayed["APPLICATION_WINDOWS_CI_SKIPPED"] = replayedByHand;
+        _repoMock.GetRunDetailAsync(5, Arg.Any<CancellationToken>()).Returns(new PipelineRun
+        {
+            Id = 5,
+            PipelineId = 1,
+            Pipeline = new Pipeline { Id = 1, Name = "aetheus-candidate" },
+            AdditionalVariablesJson = JsonSerializer.Serialize(replayed)
+        });
+        _repoMock.GetPipelineOrganizationIdAsync(1, Arg.Any<CancellationToken>()).Returns(3);
+        _repoMock.HasOnlinePipelineRunnerAsync(OsType.Windows, 3, null, Arg.Any<CancellationToken>()).Returns(agentOnline);
+        _repoMock.FindTriggeredRunIdByPipelineNameAsync(5, "aetheus-security", Arg.Any<CancellationToken>()).Returns(8);
+        _repoMock.GetRunDetailAsync(8, Arg.Any<CancellationToken>()).Returns(new PipelineRun
+        {
+            Id = 8,
+            Status = PipelineStatus.Success,
+            StepRuns = [new PipelineStepRun { Task = new ServerTask { AssignedAgentVersion = "1.2.3" } }],
+            Pipeline = new Pipeline { Name = "aetheus-security" },
+            ResolvedVariablesJson = JsonSerializer.Serialize(resolved)
+        });
+        _artifactRepoMock.GetByRunAsync(8, Arg.Any<CancellationToken>()).Returns(
+            [new PipelineArtifact { Sha256 = new string('a', 64) }]);
+
+        var preview = await _sut.GetCheckpointResumePreviewAsync(5, TestContext.Current.CancellationToken);
+
+        Assert.NotNull(preview);
+        var security = Assert.Single(preview.Items, item => item.PipelineName == "aetheus-security");
+        Assert.Equal(8, security.RunId);
+        Assert.Equal(expected, security.ReuseCandidate);
+        Assert.Equal(!expected, security.Reason.Contains("Windows CI", StringComparison.Ordinal));
+    }
+
     [Fact]
     public async Task GetCheckpointResumePreview_ChildWithoutAgentTask_IsNeverReusable()
     {
@@ -9534,7 +9740,7 @@ public class PipelineRunServiceTests
 
         var reused = await _checkpoints.TryReuseCheckpointAsync(
             fixture.CurrentParent, fixture.Target, fixture.Target.Name, fixture.Preparation,
-            new Dictionary<string, string>(), fixture.TriggerStep, fixture.Now,
+            new Dictionary<string, string>(), new Dictionary<string, string>(), fixture.TriggerStep, fixture.Now,
             TestContext.Current.CancellationToken);
 
         Assert.True(reused);
@@ -9562,7 +9768,7 @@ public class PipelineRunServiceTests
 
         var reused = await _checkpoints.TryReuseCheckpointAsync(
             fixture.CurrentParent, fixture.Target, fixture.Target.Name, fixture.Preparation,
-            new Dictionary<string, string>(), fixture.TriggerStep, fixture.Now,
+            new Dictionary<string, string>(), new Dictionary<string, string>(), fixture.TriggerStep, fixture.Now,
             TestContext.Current.CancellationToken);
 
         Assert.False(reused);
@@ -9580,7 +9786,7 @@ public class PipelineRunServiceTests
 
         var reused = await _checkpoints.TryReuseCheckpointAsync(
             fixture.CurrentParent, fixture.Target, fixture.Target.Name, fixture.Preparation,
-            new Dictionary<string, string>(), fixture.TriggerStep, fixture.Now,
+            new Dictionary<string, string>(), new Dictionary<string, string>(), fixture.TriggerStep, fixture.Now,
             TestContext.Current.CancellationToken);
 
         Assert.False(reused);
@@ -9598,7 +9804,7 @@ public class PipelineRunServiceTests
 
         var reused = await _checkpoints.TryReuseCheckpointAsync(
             fixture.CurrentParent, fixture.Target, fixture.Target.Name, fixture.Preparation,
-            new Dictionary<string, string>(), fixture.TriggerStep, fixture.Now,
+            new Dictionary<string, string>(), new Dictionary<string, string>(), fixture.TriggerStep, fixture.Now,
             TestContext.Current.CancellationToken);
 
         Assert.False(reused);
@@ -9619,7 +9825,7 @@ public class PipelineRunServiceTests
 
         var reused = await _checkpoints.TryReuseCheckpointAsync(
             fixture.CurrentParent, fixture.Target, fixture.Target.Name, fixture.Preparation,
-            new Dictionary<string, string>(), fixture.TriggerStep, fixture.Now,
+            new Dictionary<string, string>(), new Dictionary<string, string>(), fixture.TriggerStep, fixture.Now,
             TestContext.Current.CancellationToken);
 
         Assert.False(reused);
@@ -9634,11 +9840,40 @@ public class PipelineRunServiceTests
 
         var reused = await _checkpoints.TryReuseCheckpointAsync(
             fixture.CurrentParent, fixture.Target, fixture.Target.Name, fixture.Preparation,
-            new Dictionary<string, string>(), fixture.TriggerStep, fixture.Now,
+            new Dictionary<string, string>(), new Dictionary<string, string>(), fixture.TriggerStep, fixture.Now,
             TestContext.Current.CancellationToken);
 
         Assert.False(reused);
         _artifactStorageMock.DidNotReceive().OpenArtifact(Arg.Any<string>());
+    }
+
+    /// <summary>User decision 2026-12-21: a security run told that the Windows CI had been skipped did not check the desktop
+    /// .NET runtime, so it stands only while that CI is still skipped.</summary>
+    [Theory]
+    [InlineData("true", "false", false)]
+    [InlineData("true", null, false)]
+    [InlineData("true", "true", true)]
+    [InlineData("false", "false", true)]
+    [InlineData(null, "false", true)]
+    public async Task TryReuseCheckpoint_ASecurityWithoutItsDesktopCheck_IsReplayedOnceTheWindowsCiRan(
+        string? thenSkipped, string? nowSkipped, bool expected)
+    {
+        var fixture = await ArrangeCheckpointReuseAsync(targetName: "portfolio-security", templateReference: "application-security");
+        if (thenSkipped is not null)
+        {
+            var resolved = PipelineRunService.DeserializeResolvedVariablesStatic(fixture.Checkpoint.ResolvedVariablesJson);
+            resolved["APPLICATION_WINDOWS_CI_SKIPPED"] = thenSkipped;
+            fixture.Checkpoint.ResolvedVariablesJson = JsonSerializer.Serialize(resolved);
+        }
+        var variables = new Dictionary<string, string>();
+        if (nowSkipped is not null) variables["APPLICATION_WINDOWS_CI_SKIPPED"] = nowSkipped;
+
+        var reused = await _checkpoints.TryReuseCheckpointAsync(
+            fixture.CurrentParent, fixture.Target, fixture.Target.Name, fixture.Preparation,
+            new Dictionary<string, string>(), variables, fixture.TriggerStep, fixture.Now,
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(expected, reused);
     }
 
     /// <summary>A wizard-created project names its children after itself; the role comes from the
@@ -9654,7 +9889,7 @@ public class PipelineRunServiceTests
 
         var reused = await _checkpoints.TryReuseCheckpointAsync(
             fixture.CurrentParent, fixture.Target, fixture.Target.Name, fixture.Preparation,
-            new Dictionary<string, string>(), fixture.TriggerStep, fixture.Now,
+            new Dictionary<string, string>(), new Dictionary<string, string>(), fixture.TriggerStep, fixture.Now,
             TestContext.Current.CancellationToken);
 
         Assert.True(reused);
@@ -9669,7 +9904,7 @@ public class PipelineRunServiceTests
 
         var reused = await _checkpoints.TryReuseCheckpointAsync(
             fixture.CurrentParent, fixture.Target, fixture.Target.Name, fixture.Preparation,
-            new Dictionary<string, string>(), fixture.TriggerStep, fixture.Now,
+            new Dictionary<string, string>(), new Dictionary<string, string>(), fixture.TriggerStep, fixture.Now,
             TestContext.Current.CancellationToken);
 
         Assert.False(reused);
@@ -9716,7 +9951,7 @@ public class PipelineRunServiceTests
 
         var reused = await _checkpoints.TryReuseCheckpointAsync(
             fixture.CurrentParent, fixture.Target, fixture.Target.Name, fixture.Preparation,
-            new Dictionary<string, string>(), fixture.TriggerStep, fixture.Now,
+            new Dictionary<string, string>(), new Dictionary<string, string>(), fixture.TriggerStep, fixture.Now,
             TestContext.Current.CancellationToken);
 
         Assert.False(reused);
@@ -9999,8 +10234,8 @@ public class PipelineRunServiceTests
         => PipelineRunHelpers.ResolveLegVariables(stageVars, legKey, matrixLegs);
 
     private static PipelineStatus InvokeDecideFinalStatus(
-        bool cancelled, bool blockingFailure, bool swallowedFailure, bool rolledBack = false, bool rejected = false)
-        => PipelineRunScheduler.DecideFinalStatus(cancelled, blockingFailure, swallowedFailure, rolledBack, rejected);
+        bool cancelled, bool blockingFailure, bool swallowedFailure, bool rolledBack = false, bool resultRefused = false)
+        => PipelineRunScheduler.DecideFinalStatus(cancelled, blockingFailure, swallowedFailure, rolledBack, resultRefused);
 
     private static bool InvokeHasNonContinuableFailures(List<PipelineStepRun> failedSteps)
     {

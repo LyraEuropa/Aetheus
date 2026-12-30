@@ -23,7 +23,7 @@ public class AgentUpdateProgressCardTimerTests
         CardType.GetProperty("L", Priv)!.SetValue(instance, localizer);
         instance.Clock = new Microsoft.Extensions.Time.Testing.FakeTimeProvider();
         CardType.GetProperty("Toast", Priv)!.SetValue(instance,
-            new Aetheus.Front.Components.Shared.NotifyHelper(new OmniEurope.Blazor.Components.OmniOverlayService(new Microsoft.Extensions.Time.Testing.FakeTimeProvider()), localizer));
+            new Aetheus.Front.Components.Shared.NotifyHelper(new LyraEuropa.Blazor.Components.LyraOverlayService(new Microsoft.Extensions.Time.Testing.FakeTimeProvider()), localizer));
         return instance;
     }
 

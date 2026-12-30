@@ -1,0 +1,10 @@
+@* SPDX-License-Identifier: EUPL-1.2 *@
+@namespace Aetheus.Front.Components.Shared
+@* ORG25-2: in an empty list, tells a site Admin looking at one organization where the elements that belong to none are. *@
+@if (Auth.IsAdmin && Orgs.Active is not null)
+{
+    <LyraText Tone="LyraTextTone.Muted" Class="empty-state-description">@L["WholePlatformElsewhere"]</LyraText>
+    <div class="empty-state-actions">
+        <LyraButton Variant="LyraButtonVariant.Secondary" OnClick="@(() => Orgs.SetActiveAsync(ActiveOrganizationService.AllOrganizationsId))"><Icon><LyraIcon Name="@MaterialIconMap.Resolve("apartment")" /></Icon><ChildContent><span>@L["WholePlatformShow"]</span></ChildContent></LyraButton>
+    </div>
+}

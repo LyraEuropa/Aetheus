@@ -5,6 +5,7 @@ using Aetheus.Back.Components.Notifications;
 using Aetheus.Back.Data;
 using Aetheus.Back.Data.Entities;
 using Aetheus.Back.Services;
+using Aetheus.Tests.Shared;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using NSubstitute;
@@ -266,6 +267,7 @@ public sealed class AnalysisPlatformIntegrationTests(PostgresFixture fixture) : 
             repository,
             new AnalysisIngestGate(runtime),
             new AnalysisPolicyEngine(repository),
+            RunQualitySettingsKit.ReaderOf(db),
             TimeProvider.System,
             Substitute.For<IAuditService>(),
             new DbTransactionScope(db),
@@ -386,6 +388,7 @@ public sealed class AnalysisPlatformIntegrationTests(PostgresFixture fixture) : 
             repository,
             new AnalysisIngestGate(runtime),
             new AnalysisPolicyEngine(repository),
+            RunQualitySettingsKit.ReaderOf(db),
             TimeProvider.System,
             Substitute.For<IAuditService>(),
             new CoordinatedTransactionScope(new DbTransactionScope(db), gate),
@@ -404,6 +407,7 @@ public sealed class AnalysisPlatformIntegrationTests(PostgresFixture fixture) : 
             repository,
             new AnalysisIngestGate(runtime),
             new AnalysisPolicyEngine(repository),
+            RunQualitySettingsKit.ReaderOf(db),
             TimeProvider.System,
             Substitute.For<IAuditService>(),
             new DbTransactionScope(db),
@@ -481,5 +485,6 @@ public sealed class AnalysisPlatformIntegrationTests(PostgresFixture fixture) : 
         }
         public Task CommitAsync(CancellationToken ct = default) => inner.CommitAsync(ct);
         public Task RollbackAsync(CancellationToken ct = default) => inner.RollbackAsync(ct);
+        public bool TryRunBeforeCommit(Func<CancellationToken, Task> work) => inner.TryRunBeforeCommit(work);
     }
 }

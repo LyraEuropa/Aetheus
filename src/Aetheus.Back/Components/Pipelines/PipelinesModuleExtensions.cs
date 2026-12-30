@@ -2,6 +2,7 @@
 using System.Net;
 using System.Net.Sockets;
 using Aetheus.Back.Components.Audit;
+using Aetheus.Back.Components.Servers;
 using Aetheus.Back.Seeding;
 using Aetheus.Back.Services;
 using Aetheus.Back.Services.DomainEvents;
@@ -16,11 +17,13 @@ public static class PipelinesModuleExtensions
         services.AddScoped<IAgentMemoryWaitRecorder, PipelineRunAgentMemoryWaitRepository>();
         services.AddScoped<AgentMemoryHoldService>();
         services.AddScoped<IPipelineRunLineageReader, PipelineRunLineageRepository>();
+        services.AddScoped<IServerRebootRunCanceller, PipelineServerRebootRunCanceller>();
         services.AddScoped<IPipelineRunLookupReader, PipelineRunLookupRepository>();
         services.AddScoped<IPipelineTemplateRepository, PipelineTemplateRepository>();
         services.AddScoped<IPipelineRunnerTargetReader, PipelineServerResolver>();
         services.AddScoped<IPipelineAutoTriggerRepository, PipelineAutoTriggerRepository>();
         services.AddScoped<IPipelineAfterTriggerRepository, PipelineAfterTriggerRepository>();
+        services.AddScoped<IPipelineDeletionGuardRepository, PipelineDeletionGuardRepository>();
         services.AddScoped<IPipelineApprovalRepository, PipelineApprovalRepository>();
         services.AddScoped<IPipelineQualityResultRepository, PipelineCoverageRepository>();
         services.AddScoped<IPipelineArtifactRepository, PipelineArtifactRepository>();
@@ -50,6 +53,10 @@ public static class PipelinesModuleExtensions
         services.AddScoped<IPipelineExternalImportRepository, PipelineExternalImportRepository>();
         services.AddScoped<PipelineExternalMirrorReader>();
         services.AddScoped<IPipelineExternalImportService, PipelineExternalImportService>();
+        services.AddScoped<IProjectPipelineUsageRepository, ProjectPipelineUsageRepository>();
+        services.AddScoped<IProjectPipelineUsageReader, ProjectPipelineUsageReader>();
+        services.AddScoped<IRepositoryPipelineReader, RepositoryPipelineReader>();
+        services.AddScoped<IGitRepositoryDeletionService, GitRepositoryDeletionService>();
         services.AddHostedService<TaskTimeoutService>();
         services.AddScoped<IPipelineRunIdentityBackfillRepository, PipelineRunIdentityBackfillRepository>();
         services.AddScoped<IPipelineRunIdentityProgressService, PipelineRunIdentityProgressService>();

@@ -81,14 +81,14 @@ public sealed class FrontHostSetupTests
         Assert.NotNull(provider.GetRequiredService<ApplicationVersionState>());
     }
 
-    // R1-41: GET api/users/me/preferences made 45 % of the measured requests; the OE default (one minute)
+    // R1-41: GET api/users/me/preferences made 45 % of the measured requests; the LE default (one minute)
     // is relaxed to the Aetheus period, and polling is never switched off (a tab shown again still syncs).
     [Fact]
     public void ThePreferencesSynchronization_UsesTheLongerAetheusPeriod()
     {
         using var provider = Configure("Development").BuildServiceProvider();
 
-        var interval = provider.GetRequiredService<IOptions<OmniPreferencesOptions>>().Value.SyncInterval;
+        var interval = provider.GetRequiredService<IOptions<LyraPreferencesOptions>>().Value.SyncInterval;
 
         Assert.Equal(FrontHostSetup.PreferencesSyncInterval, interval);
         Assert.True(interval > TimeSpan.FromMinutes(1));
@@ -102,9 +102,9 @@ public sealed class FrontHostSetupTests
         var services = Configure("Development");
         using var provider = services.BuildServiceProvider();
 
-        Assert.True(provider.GetRequiredService<IOptions<OmniPreferencesOptions>>().Value.PersistGridState);
+        Assert.True(provider.GetRequiredService<IOptions<LyraPreferencesOptions>>().Value.PersistGridState);
         Assert.Equal(typeof(ApiPreferenceStore),
-            services.Last(descriptor => descriptor.ServiceType == typeof(IOmniPreferenceStore)).ImplementationType);
+            services.Last(descriptor => descriptor.ServiceType == typeof(ILyraPreferenceStore)).ImplementationType);
     }
 
     private static ServiceLifetime Lifetime<TService>(IServiceCollection services) =>

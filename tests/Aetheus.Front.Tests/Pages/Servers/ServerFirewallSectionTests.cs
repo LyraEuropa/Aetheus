@@ -54,14 +54,14 @@ public class ServerFirewallSectionTests : BunitContext
         Assert.Contains("22", cut.Markup);
         Assert.Contains("8080", cut.Markup);
         Assert.Contains("FirewallActive", cut.Markup);
-        Assert.Contains(cut.FindComponents<OmniIcon>(), icon => icon.Instance.Name == OmniIconName.LockOpen); // add-rule form present when capable
+        Assert.Contains(cut.FindComponents<LyraIcon>(), icon => icon.Instance.Name == LyraIconName.LockOpen); // add-rule form present when capable
     }
 
     [Fact]
     public async Task RuleForm_IsFoldedByDefault_AndOpensOnDemand()
     {
         var cut = RenderWith(Firewall(active: true, cap: true), cap: true);
-        var fieldset = cut.FindComponent<OmniFieldset>();
+        var fieldset = cut.FindComponent<LyraFieldset>();
 
         Assert.False(fieldset.Instance.Expanded);
         Assert.False(cut.Find(".firewall-rule-form details").HasAttribute("open"));
@@ -78,9 +78,9 @@ public class ServerFirewallSectionTests : BunitContext
         var cut = RenderWith(Firewall(active: true, cap: false), cap: false);
 
         Assert.Contains("FirewallManageDisabledHint", cut.Markup);
-        // The add-rule form is absent. Read by its buttons, not by the LockOpen icon: the OE grid now
+        // The add-rule form is absent. Read by its buttons, not by the LockOpen icon: the LE grid now
         // draws one too, on its frozen-column toggle.
-        Assert.DoesNotContain(cut.FindComponents<OmniButton>(), button => button.Markup.Contains("FirewallAddRule", StringComparison.Ordinal));
+        Assert.DoesNotContain(cut.FindComponents<LyraButton>(), button => button.Markup.Contains("FirewallAddRule", StringComparison.Ordinal));
     }
 
     // R-11 (owner decision 2026-10-28): a Contributor (Server Write, no server.firewall.manage) reads the
@@ -95,7 +95,7 @@ public class ServerFirewallSectionTests : BunitContext
             .Add(c => c.FirewallManagementAvailable, true));
 
         cut.WaitForAssertion(() => Assert.Contains("8080", cut.Markup));
-        Assert.DoesNotContain(cut.FindComponents<OmniButton>(), button => button.Markup.Contains("FirewallAddRule", StringComparison.Ordinal));
+        Assert.DoesNotContain(cut.FindComponents<LyraButton>(), button => button.Markup.Contains("FirewallAddRule", StringComparison.Ordinal));
         Assert.DoesNotContain("FirewallManageDisabledHint", cut.Markup, StringComparison.Ordinal);
     }
 
@@ -110,7 +110,7 @@ public class ServerFirewallSectionTests : BunitContext
 
         // One submit button; Autoriser and Refuser are the options of the action selector.
         Assert.Single(form.QuerySelectorAll("button[type=submit]"));
-        var options = form.QuerySelectorAll(".omni-select-bar__item");
+        var options = form.QuerySelectorAll(".lyra-select-bar__item");
         Assert.Equal(["FirewallAllow", "FirewallDeny"], options.Select(o => o.TextContent.Trim()).ToArray());
         await options[option].ClickAsync(new());
         await cut.Find("form").SubmitAsync();
@@ -171,7 +171,7 @@ public class ServerFirewallSectionTests : BunitContext
     }
 
     private ImmediateDialogService ImmediateDialogs() =>
-        (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+        (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
 
     private static Task ClickAsync<T>(IRenderedComponent<T> cut, string label) where T : Microsoft.AspNetCore.Components.IComponent =>
         cut.FindAll("button").First(button => button.TextContent.Contains(label, StringComparison.Ordinal)).ClickAsync(new());
@@ -196,7 +196,7 @@ public class ServerFirewallSectionTests : BunitContext
         if (expectedPosts == 1)
         {
             Assert.Contains("\"enabled\":false", posts[0].Body, StringComparison.OrdinalIgnoreCase);
-            Assert.Contains(Services.Toasts(), toast => toast.Severity == OmniSeverity.Success && toast.Detail == "FirewallDisableQueued");
+            Assert.Contains(Services.Toasts(), toast => toast.Severity == LyraSeverity.Success && toast.Detail == "FirewallDisableQueued");
         }
     }
 
@@ -227,7 +227,7 @@ public class ServerFirewallSectionTests : BunitContext
         Assert.Equal(0, dialogs.OpenCount);
         var post = Assert.Single(_handler.RequestDetails, request => request.Method == "POST" && request.Url.Contains("firewall/toggle"));
         Assert.Contains("\"enabled\":true", post.Body, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains(Services.Toasts(), toast => toast.Severity == OmniSeverity.Danger && toast.Detail == "FirewallActionFailed");
-        Assert.DoesNotContain(Services.Toasts(), toast => toast.Severity == OmniSeverity.Success);
+        Assert.Contains(Services.Toasts(), toast => toast.Severity == LyraSeverity.Danger && toast.Detail == "FirewallActionFailed");
+        Assert.DoesNotContain(Services.Toasts(), toast => toast.Severity == LyraSeverity.Success);
     }
 }

@@ -6,6 +6,7 @@ using Aetheus.Back.Components.Pipelines.Events;
 using Aetheus.Back.Data;
 using Aetheus.Back.Data.Entities;
 using Aetheus.Back.Services;
+using Aetheus.Tests.Shared;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -61,6 +62,7 @@ public sealed class AnalysisUnrunScannerClosureTests : IDisposable
             repository,
             new AnalysisIngestGate(Options.Create(new AnalysisPlatformOptions())),
             new AnalysisPolicyEngine(repository),
+            RunQualitySettingsKit.ReaderOf(_db),
             time,
             Substitute.For<IAuditService>(),
             Substitute.For<IDbTransactionScope>(),
@@ -111,6 +113,31 @@ public sealed class AnalysisUnrunScannerClosureTests : IDisposable
         Assert.Null(finding.ResolvedByAnalysisReportId);
         // Never deleted: the finding keeps its history.
         Assert.Single(await _db.AnalysisFindingOccurrences.AsNoTracking().ToListAsync(Ct));
+    }
+
+    /// <summary>N24-2: the other pipeline's file was analysed on Windows, then on Linux without the finding: that file
+    /// is one source, its latest report no longer carries the finding.</summary>
+    [Theory]
+    [InlineData(@"reports\ruff.sarif", "reports/ruff.sarif")]
+    [InlineData(@"reports\net/ruff.sarif", "reports/net/ruff.sarif")]
+    [InlineData("reports/net/ruff.sarif", @"reports\net/ruff.sarif")]
+    public async Task ASourceWhoseFileMovedToTheOtherOs_IsReadFromItsLatestReport(string before, string after)
+    {
+        await _service.PublishReportAsync(1, Ruff(1), Ct);
+        await _service.PublishReportAsync(3, Ruff(3) with { ReportPath = before }, Ct);
+        await _service.PublishReportAsync(3, Ruff(3) with
+        {
+            ReportPath = after,
+            Status = AnalysisReportStatus.Passed,
+            ReportContent = EmptyRuffSarif,
+            CompletedAt = _now.AddMinutes(4)
+        }, Ct);
+        await AssertStillOpenAsync();
+
+        await _service.PublishReportAsync(2, Jscpd(2), Ct);
+        await CompleteAsync(2, PipelineStatus.Success, ("Measure duplication", TaskExecutionStatus.Success));
+
+        Assert.Equal(AnalysisFindingResolution.ScannerNoLongerRun, (await SingleFindingAsync()).Resolution);
     }
 
     [Theory]
@@ -251,6 +278,27 @@ public sealed class AnalysisUnrunScannerClosureTests : IDisposable
         await _service.PublishReportAsync(2, Jscpd(2), Ct);
         await CompleteAsync(2, PipelineStatus.Failed, PipelineStatus.Success, new CompletedRunScope(Quality, 1, "main"),
             ("Measure duplication", TaskExecutionStatus.Success), ("Lint Python", TaskExecutionStatus.Skipped));
+
+        await AssertStillOpenAsync();
+    }
+
+    /// <summary>PIPE-28: a run whose tests failed ends Success with its result refused, and closes nothing, as when it ended
+    /// Rejected: told by the completion, or read back on the stored run.</summary>
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task PIPE28_ASuccessWhoseResultIsRefused_ResolvesNothing(bool toldByTheCompletion, bool stored)
+    {
+        await _service.PublishReportAsync(1, Ruff(1), Ct);
+        await _service.PublishReportAsync(2, Jscpd(2), Ct);
+        var run = await _db.PipelineRuns.SingleAsync(item => item.Id == 2, Ct);
+        run.Status = PipelineStatus.Success;
+        run.ResultRefused = stored;
+        await _db.SaveChangesAsync(Ct);
+        _db.ChangeTracker.Clear();
+
+        await _closure.HandleAsync(new PipelineRunCompletedEvent(2, PipelineStatus.Success, ResultRefused: toldByTheCompletion), Ct);
 
         await AssertStillOpenAsync();
     }

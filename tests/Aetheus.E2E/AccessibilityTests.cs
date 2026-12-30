@@ -65,7 +65,7 @@ public class AccessibilityTests : E2ETestBase
     }
 
     /// <summary>
-    /// A content-sized grid has its rows hidden until OE has measured it (up to 5 s on a loaded agent), and its
+    /// A content-sized grid has its rows hidden until LE has measured it (up to 5 s on a loaded agent), and its
     /// viewport used to keep scrolling over those hidden rows: a scroll region with nothing a keyboard
     /// can reach (scrollable-region-focusable). The dashboard calls are held so the scan lands on that
     /// window, whatever the speed of the machine, and the test checks the tables really are hidden then.
@@ -84,10 +84,10 @@ public class AccessibilityTests : E2ETestBase
         try
         {
             await Page.ReloadAsync(new() { WaitUntil = WaitUntilState.DOMContentLoaded });
-            var bars = Page.Locator(".dashboard-tile thead > tr.omni-data-grid__progress .omni-loading-bar--active");
+            var bars = Page.Locator(".dashboard-tile thead > tr.lyra-data-grid__progress .lyra-loading-bar--active");
             await Expect(bars).ToHaveCountAsync(4, new() { Timeout = PlaywrightConfig.AppReadyTimeoutMs });
 
-            var hiddenTables = Page.Locator(".dashboard-tile table.omni-data-grid__table[data-omni-sizing='content']:not([data-omni-sized])");
+            var hiddenTables = Page.Locator(".dashboard-tile table.lyra-data-grid__table[data-lyra-sizing='content']:not([data-lyra-sized])");
             var hiddenBefore = await HiddenTableCountAsync();
             var result = await Page.RunAxe(ScanOptions);
             var hiddenAfter = await HiddenTableCountAsync();
@@ -100,8 +100,8 @@ public class AccessibilityTests : E2ETestBase
                 .ToList();
             AssertNoBlockingViolation(blocking.Count == 0 ? [] : [BuildFailureMessage("/ (grids loading)", blocking)]);
 
-            // OE 1.10.0 hides the rows of such a table (tbody, tfoot) and keeps the table itself, with its
-            // progress bar, visible; OE 1.9.4 hid the whole table. The rows are what a user cannot reach.
+            // LE 1.10.0 hides the rows of such a table (tbody, tfoot) and keeps the table itself, with its
+            // progress bar, visible; LE 1.9.4 hid the whole table. The rows are what a user cannot reach.
             async Task<int> HiddenTableCountAsync() => await hiddenTables.EvaluateAllAsync<int>(
                 "tables => tables.filter(table => { const rows = table.querySelector(':scope > tbody, :scope > tfoot'); "
                 + "return rows !== null && getComputedStyle(rows).visibility === 'hidden'; }).length");

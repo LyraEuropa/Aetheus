@@ -4,10 +4,10 @@ using System.Net;
 using Aetheus.Front.Components.Pipelines;
 using Aetheus.Front.Tests.TestDoubles;
 using Bunit;
+using LyraEuropa.Blazor.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Time.Testing;
-using OmniEurope.Blazor.Components;
 
 namespace Aetheus.Front.Tests.Pages.Pipelines;
 
@@ -85,18 +85,18 @@ public sealed class PipelineScheduleActionMoveTests : BunitContext
     {
         await Services.GetRequiredService<ActiveOrganizationService>().RefreshAsync();
         var cut = Render<PipelineSchedule>();
-        cut.WaitForState(() => cut.FindAll("[data-omni-scheduler-appointment]").Count > 0, BunitTestHelper.AsyncRenderWait);
+        cut.WaitForState(() => cut.FindAll("[data-lyra-scheduler-appointment]").Count > 0, BunitTestHelper.AsyncRenderWait);
         return cut;
     }
 
     private async Task DropAsync(IRenderedComponent<PipelineSchedule> cut, string actionId, DateTimeOffset newStart)
     {
-        var block = cut.Find($"[data-omni-scheduler-appointment^='{actionId}|']");
+        var block = cut.Find($"[data-lyra-scheduler-appointment^='{actionId}|']");
         var start = DateTimeOffset.Parse(block.GetAttribute("data-start")!, CultureInfo.InvariantCulture);
         var end = DateTimeOffset.Parse(block.GetAttribute("data-end")!, CultureInfo.InvariantCulture);
-        var appointment = new OmniSchedulerAppointment(block.GetAttribute("data-omni-scheduler-appointment")!, "block", start, end);
-        var move = new OmniSchedulerAppointmentMove(appointment, newStart, newStart + (end - start));
-        await cut.InvokeAsync(() => cut.FindComponent<OmniScheduler>().Instance.OnAppointmentMove.InvokeAsync(move));
+        var appointment = new LyraSchedulerAppointment(block.GetAttribute("data-lyra-scheduler-appointment")!, "block", start, end);
+        var move = new LyraSchedulerAppointmentMove(appointment, newStart, newStart + (end - start));
+        await cut.InvokeAsync(() => cut.FindComponent<LyraScheduler>().Instance.OnAppointmentMove.InvokeAsync(move));
     }
 
     private static DateTimeOffset Local(int day, int hour, int minute) => new(2026, 11, day, hour, minute, 0, PlusOne);
@@ -104,7 +104,7 @@ public sealed class PipelineScheduleActionMoveTests : BunitContext
     private IReadOnlyList<(string Url, string? Body)> Writes() =>
         [.. _handler.RequestDetails.Where(request => request.Method == "PUT").Select(request => (request.Url, request.Body))];
 
-    private IReadOnlyList<OmniNotificationMessage> Toasts() => [.. Services.GetRequiredService<OmniOverlayService>().Notifications];
+    private IReadOnlyList<LyraNotificationMessage> Toasts() => [.. Services.GetRequiredService<LyraOverlayService>().Notifications];
 
     [Fact]
     public async Task DroppingAnAiTask_WritesItsSixFieldScheduleInUtc_ThroughItsOwnEndpoint()
@@ -118,7 +118,7 @@ public sealed class PipelineScheduleActionMoveTests : BunitContext
         var write = Assert.Single(Writes());
         Assert.EndsWith("api/ai/tasks/3/schedule", write.Url, StringComparison.Ordinal);
         Assert.Contains("\"schedule\":\"0 30 4 * * *\"", write.Body, StringComparison.Ordinal);
-        var toast = Assert.Single(Toasts(), notification => notification.Severity == OmniSeverity.Success);
+        var toast = Assert.Single(Toasts(), notification => notification.Severity == LyraSeverity.Success);
         Assert.Contains("AI task review", toast.Message, StringComparison.Ordinal);
         Assert.Equal("Undo", toast.ActionText);
     }
@@ -135,7 +135,7 @@ public sealed class PipelineScheduleActionMoveTests : BunitContext
         var write = Assert.Single(Writes());
         Assert.EndsWith("api/backups/5/schedule", write.Url, StringComparison.Ordinal);
         Assert.Contains("\"scheduleCron\":\"45 2 * * *\"", write.Body, StringComparison.Ordinal);
-        Assert.Contains("Backup orders", Assert.Single(Toasts(), notification => notification.Severity == OmniSeverity.Success).Message, StringComparison.Ordinal);
+        Assert.Contains("Backup orders", Assert.Single(Toasts(), notification => notification.Severity == LyraSeverity.Success).Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -186,6 +186,6 @@ public sealed class PipelineScheduleActionMoveTests : BunitContext
         await DropAsync(cut, "ai:3", Local(3, 5, 30));
 
         Assert.Single(Writes());
-        Assert.DoesNotContain(Toasts(), notification => notification.Severity == OmniSeverity.Success);
+        Assert.DoesNotContain(Toasts(), notification => notification.Severity == LyraSeverity.Success);
     }
 }

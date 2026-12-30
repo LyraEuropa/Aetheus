@@ -33,7 +33,7 @@ public sealed class MailTemplatesPageTests : BunitContext
     private IRenderedComponent<MailTemplates> RenderLoaded()
     {
         var cut = Render<MailTemplates>();
-        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll(".omni-mail-template-editor")));
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll(".lyra-mail-template-editor")));
         return cut;
     }
 
@@ -44,8 +44,8 @@ public sealed class MailTemplatesPageTests : BunitContext
 
         var cut = RenderLoaded();
 
-        Assert.Equal(2, cut.FindAll(".omni-mail-template-editor__variable").Count);
-        Assert.Equal("[Aetheus] {{ChannelName}}", cut.Find(".omni-mail-template-editor__subject input").GetAttribute("value"));
+        Assert.Equal(2, cut.FindAll(".lyra-mail-template-editor__variable").Count);
+        Assert.Equal("[Aetheus] {{ChannelName}}", cut.Find(".lyra-mail-template-editor__subject input").GetAttribute("value"));
         Assert.Contains("MailTemplateDefault", cut.Find(".mail-template-state").TextContent);
         Assert.True(cut.Find(".mail-template-save").HasAttribute("disabled"));
         // Every mail written from a template is offered: the channel test, the event notifications, the daily recap.
@@ -71,17 +71,17 @@ public sealed class MailTemplatesPageTests : BunitContext
 
         var cut = RenderLoaded();
 
-        // OE offers one action button per link variable; text and block variables are not button targets.
-        var button = Assert.Single(cut.FindAll(".omni-mail-template-editor__button"));
-        Assert.Equal("Link", button.GetAttribute("data-omni-button"));
-        Assert.Equal(3, cut.FindAll(".omni-mail-template-editor__variable").Count);
+        // LE offers one action button per link variable; text and block variables are not button targets.
+        var button = Assert.Single(cut.FindAll(".lyra-mail-template-editor__button"));
+        Assert.Equal("Link", button.GetAttribute("data-lyra-button"));
+        Assert.Equal(3, cut.FindAll(".lyra-mail-template-editor__variable").Count);
     }
 
     [Theory]
-    [InlineData(MailTemplateVariableKind.Text, OmniMailVariableKind.Text)]
-    [InlineData(MailTemplateVariableKind.Link, OmniMailVariableKind.Link)]
-    [InlineData(MailTemplateVariableKind.Block, OmniMailVariableKind.Block)]
-    public void EachVariableKind_IsPassedToTheEditor(MailTemplateVariableKind kind, OmniMailVariableKind expected) =>
+    [InlineData(MailTemplateVariableKind.Text, LyraMailVariableKind.Text)]
+    [InlineData(MailTemplateVariableKind.Link, LyraMailVariableKind.Link)]
+    [InlineData(MailTemplateVariableKind.Block, LyraMailVariableKind.Block)]
+    public void EachVariableKind_IsPassedToTheEditor(MailTemplateVariableKind kind, LyraMailVariableKind expected) =>
         Assert.Equal(expected, MailTemplates.KindOf(kind));
 
     [Fact]
@@ -91,7 +91,7 @@ public sealed class MailTemplatesPageTests : BunitContext
         _handler.SetJsonResponse(HttpMethod.Put, "api/mail-templates/NotificationChannelTest/", Template(customized: true, subject: "Alert: {{ChannelName}}"));
         var cut = RenderLoaded();
 
-        cut.Find(".omni-mail-template-editor__subject input").Input("Alert: {{ChannelName}}");
+        cut.Find(".lyra-mail-template-editor__subject input").Input("Alert: {{ChannelName}}");
         cut.WaitForAssertion(() => Assert.False(cut.Find(".mail-template-save").HasAttribute("disabled")));
         cut.Find(".mail-template-save").Click();
 
@@ -113,14 +113,14 @@ public sealed class MailTemplatesPageTests : BunitContext
             new MailTemplateTestResultDto { Status = NotificationTestStatus.Sent, To = "admin@example.org", Message = "Accepted" });
         var cut = RenderLoaded();
 
-        cut.Find(".omni-mail-template-editor__send-test").Click();
+        cut.Find(".lyra-mail-template-editor__send-test").Click();
 
         cut.WaitForAssertion(() =>
         {
             var post = Assert.Single(_handler.RequestDetails, request => request.Method == "POST");
             Assert.Matches("api/mail-templates/NotificationChannelTest/(en|fr)/test$", post.Url);
             Assert.Contains("\"subject\":\"[Aetheus] {{ChannelName}}\"", post.Body, StringComparison.OrdinalIgnoreCase);
-            Assert.Contains(Services.Toasts(), toast => toast.Severity == OmniSeverity.Success);
+            Assert.Contains(Services.Toasts(), toast => toast.Severity == LyraSeverity.Success);
         });
     }
 
@@ -132,10 +132,10 @@ public sealed class MailTemplatesPageTests : BunitContext
             new MailTemplateTestResultDto { Status = NotificationTestStatus.Failed, To = "admin@example.org", Message = "550 mailbox unavailable" });
         var cut = RenderLoaded();
 
-        cut.Find(".omni-mail-template-editor__send-test").Click();
+        cut.Find(".lyra-mail-template-editor__send-test").Click();
 
         cut.WaitForAssertion(() => Assert.Contains(Services.Toasts(),
-            toast => toast.Severity == OmniSeverity.Danger && toast.ToString().Contains("550 mailbox unavailable", StringComparison.Ordinal)));
+            toast => toast.Severity == LyraSeverity.Danger && toast.ToString().Contains("550 mailbox unavailable", StringComparison.Ordinal)));
     }
 
     [Fact]

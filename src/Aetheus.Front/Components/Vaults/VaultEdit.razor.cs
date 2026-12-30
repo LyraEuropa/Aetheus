@@ -18,7 +18,7 @@ public partial class VaultEdit : IAsyncDisposable
     [Inject] private ApiClient Api { get; set; } = default!;
     [Inject] private NavigationManager Nav { get; set; } = default!;
     [Inject] private NotifyHelper Toast { get; set; } = default!;
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
     [Inject] private IJSRuntime JS { get; set; } = default!;
     [Inject] private ClipboardService Clipboard { get; set; } = default!;
@@ -216,8 +216,12 @@ public partial class VaultEdit : IAsyncDisposable
             "vaults", "/vaults", current);
     }
 
+    private OwnerTypeSelector? _owner;
+    private bool? SavedOwnerless => _detail is null ? null : _detail is { ProjectId: null, EnvironmentId: null, ProjectServerId: null };
+
     private async Task OnSubmit()
     {
+        if (_owner?.Validate() == false) return;
         _saving = true;
         if (_isNew)
         {
@@ -260,7 +264,7 @@ public partial class VaultEdit : IAsyncDisposable
     private async Task OnDelete()
     {
         var confirmed = await Dialog.Confirm(L["DeleteVaultConfirm"].Value, L["Delete"].Value,
-            new OmniConfirmOptions { Destructive = true, OkButtonText = L["Delete"].Value, CancelButtonText = L["GoBack"].Value });
+            new LyraConfirmOptions { Destructive = true, OkButtonText = L["Delete"].Value, CancelButtonText = L["GoBack"].Value });
         if (confirmed != true) return;
 
         await Veil.RunAsync(async () =>
@@ -351,7 +355,7 @@ public partial class VaultEdit : IAsyncDisposable
         var newValue = await Dialog.OpenAsync<SecretValueDialog>(
             string.Format(L["UpdateSecretValue"], secret.Key),
             new Dictionary<string, object?> { { "SecretKey", secret.Key } },
-            new OmniDialogOptions { Width = "400px", AutoFocusFirstElement = false });
+            new LyraDialogOptions { Width = "400px", AutoFocusFirstElement = false });
 
         if (newValue is string value && !string.IsNullOrEmpty(value))
         {
@@ -378,13 +382,13 @@ public partial class VaultEdit : IAsyncDisposable
         var confirmed = await Dialog.Confirm(
             string.Format(L["RotateSecretConfirm"], secret.Key),
             L["Rotate"].Value,
-            new OmniConfirmOptions { OkButtonText = L["Rotate"].Value, CancelButtonText = L["GoBack"].Value });
+            new LyraConfirmOptions { OkButtonText = L["Rotate"].Value, CancelButtonText = L["GoBack"].Value });
         if (confirmed != true) return;
 
         var newValue = await Dialog.OpenAsync<SecretValueDialog>(
             string.Format(L["RotateSecretValue"], secret.Key),
             new Dictionary<string, object?> { { "SecretKey", secret.Key } },
-            new OmniDialogOptions { Width = "400px", AutoFocusFirstElement = false });
+            new LyraDialogOptions { Width = "400px", AutoFocusFirstElement = false });
 
         if (newValue is string value && !string.IsNullOrEmpty(value))
         {
@@ -407,7 +411,7 @@ public partial class VaultEdit : IAsyncDisposable
     private async Task DeleteSecret(int secretId)
     {
         var confirmed = await Dialog.Confirm(L["DeleteSecretConfirm"].Value, L["DeleteSecret"].Value,
-            new OmniConfirmOptions { Destructive = true, OkButtonText = L["Delete"].Value, CancelButtonText = L["GoBack"].Value });
+            new LyraConfirmOptions { Destructive = true, OkButtonText = L["Delete"].Value, CancelButtonText = L["GoBack"].Value });
         if (confirmed != true) return;
 
         await Veil.RunAsync(async () =>
@@ -430,7 +434,7 @@ public partial class VaultEdit : IAsyncDisposable
         await Dialog.OpenAsync<SecretVersionHistoryDialog>(
             string.Format(L["VersionHistory"], secret.Key),
             new Dictionary<string, object?> { { "Versions", versions } },
-            new OmniDialogOptions { Width = "500px", AutoFocusFirstElement = false });
+            new LyraDialogOptions { Width = "500px", AutoFocusFirstElement = false });
     }
 
     private async Task ExportKeys()
@@ -446,7 +450,7 @@ public partial class VaultEdit : IAsyncDisposable
         var json = await Dialog.OpenAsync<ImportJsonDialog>(
             L["ImportSecrets"].Value,
             new Dictionary<string, object?>(),
-            new OmniDialogOptions { Width = "500px", AutoFocusFirstElement = false });
+            new LyraDialogOptions { Width = "500px", AutoFocusFirstElement = false });
 
         if (json is not string content || string.IsNullOrWhiteSpace(content)) return;
 
@@ -546,7 +550,7 @@ public partial class VaultEdit : IAsyncDisposable
             var confirmed = await Dialog.Confirm(
                 L["AgentSigningKeyReplaceConfirm"].Value,
                 L["AgentSigningKeyReplaceTitle"].Value,
-                new OmniConfirmOptions { Destructive = true, OkButtonText = L["AgentSigningKeyReplace"].Value, CancelButtonText = L["GoBack"].Value });
+                new LyraConfirmOptions { Destructive = true, OkButtonText = L["AgentSigningKeyReplace"].Value, CancelButtonText = L["GoBack"].Value });
             if (confirmed != true) return;
         }
 
@@ -631,12 +635,12 @@ public partial class VaultEdit : IAsyncDisposable
         await InvokeAsync(StateHasChanged);
     }
 
-    private static OmniTone GetExpiryBadge(DateTime expiresAt, TimeProvider clock)
+    private static LyraTone GetExpiryBadge(DateTime expiresAt, TimeProvider clock)
     {
         var daysLeft = (expiresAt - clock.LocalNow()).TotalDays;
-        if (daysLeft <= 0) return OmniTone.Danger;
-        if (daysLeft <= 14) return OmniTone.Warning;
-        return OmniTone.Neutral;
+        if (daysLeft <= 0) return LyraTone.Danger;
+        if (daysLeft <= 14) return LyraTone.Warning;
+        return LyraTone.Neutral;
     }
 
     private sealed class NewSecretModel

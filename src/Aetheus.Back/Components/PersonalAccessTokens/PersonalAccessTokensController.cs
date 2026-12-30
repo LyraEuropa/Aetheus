@@ -15,6 +15,7 @@ namespace Aetheus.Back.Components.PersonalAccessTokens;
 [ApiController]
 [Route("api/personal-access-tokens")]
 [Authorize]
+[NotOrganizationScoped("The caller's own tokens, valid in every organization.")]
 public sealed class PersonalAccessTokensController(IPersonalAccessTokenService service) : ControllerBase
 {
     [HttpGet]

@@ -100,7 +100,7 @@ public sealed class DemoContentSeederTests
         Assert.NotNull(seed);
         var git = Substitute.For<IGitLightService>();
         git.GetRepositoriesAsync(seed.TotoProjectId, Arg.Any<CancellationToken>()).Returns([]);
-        git.CreateRepositoryAsync(Arg.Any<CreateGitLightRepoRequest>(), Arg.Any<CancellationToken>()).Returns(call =>
+        git.CreateSeedRepositoryAsync(Arg.Any<CreateGitLightRepoRequest>(), Arg.Any<CancellationToken>()).Returns(call =>
         {
             var tracked = new GitInternalRepo { ProjectId = seed.TotoProjectId, Name = "toto", Slug = "toto", DefaultBranch = "main", IsEmpty = true };
             db.GitInternalRepos.Add(tracked);
@@ -142,7 +142,7 @@ public sealed class DemoContentSeederTests
         Assert.NotNull(seed);
         var git = Substitute.For<IGitLightService>();
         git.GetRepositoriesAsync(seed.TotoProjectId, Arg.Any<CancellationToken>()).Returns([]);
-        git.CreateRepositoryAsync(Arg.Any<CreateGitLightRepoRequest>(), Arg.Any<CancellationToken>()).Returns(call =>
+        git.CreateSeedRepositoryAsync(Arg.Any<CreateGitLightRepoRequest>(), Arg.Any<CancellationToken>()).Returns(call =>
         {
             var tracked = new GitInternalRepo { ProjectId = seed.TotoProjectId, Name = "toto", Slug = "toto", DefaultBranch = "main", IsEmpty = true };
             db.GitInternalRepos.Add(tracked);

@@ -2,8 +2,8 @@
 using System.Net;
 using Aetheus.Front.Tests.TestDoubles;
 using Bunit;
+using LyraEuropa.Blazor.Components;
 using Microsoft.Extensions.DependencyInjection;
-using OmniEurope.Blazor.Components;
 
 namespace Aetheus.Front.Tests.Pages.Pipelines;
 
@@ -21,8 +21,8 @@ public sealed class PipelineRunsGridCancelTests : BunitContext
         BunitTestHelper.UseImmediateDialogs(this);
     }
 
-    private ImmediateDialogService Dialog => (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
-    private OmniOverlayService Toasts => Services.GetRequiredService<OmniOverlayService>();
+    private ImmediateDialogService Dialog => (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
+    private LyraOverlayService Toasts => Services.GetRequiredService<LyraOverlayService>();
 
     private IRenderedComponent<PipelineRunsGrid> RenderGrid(PipelineStatus status = PipelineStatus.Running) =>
         Render<PipelineRunsGrid>(p => p
@@ -45,7 +45,7 @@ public sealed class PipelineRunsGridCancelTests : BunitContext
         await ClickCancelAsync(cut);
 
         Assert.Contains(_handler.Requests, request => request.Method == "POST" && request.Url.Contains(CancelUrl, StringComparison.Ordinal));
-        Assert.Equal(OmniSeverity.Info, Assert.Single(Toasts.Toasts()).Severity);
+        Assert.Equal(LyraSeverity.Info, Assert.Single(Toasts.Toasts()).Severity);
         Assert.Equal(1, _refreshes);
     }
 
@@ -61,7 +61,7 @@ public sealed class PipelineRunsGridCancelTests : BunitContext
         await ClickCancelAsync(cut);
 
         var toast = Assert.Single(Toasts.Toasts());
-        Assert.Equal(OmniSeverity.Danger, toast.Severity);
+        Assert.Equal(LyraSeverity.Danger, toast.Severity);
         Assert.Equal(detail, toast.Detail);
         Assert.Equal(0, _refreshes);
     }
@@ -78,7 +78,7 @@ public sealed class PipelineRunsGridCancelTests : BunitContext
         await ClickCancelAsync(cut);
 
         var toast = Assert.Single(Toasts.Toasts());
-        Assert.Equal(OmniSeverity.Warning, toast.Severity);
+        Assert.Equal(LyraSeverity.Warning, toast.Severity);
         Assert.Equal("RunNoLongerCancellable", toast.Detail);
         Assert.Equal(1, _refreshes);
         Assert.DoesNotContain(_handler.RequestsSnapshot(), request => request.Url.Contains("api/client-errors", StringComparison.Ordinal));

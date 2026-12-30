@@ -4,7 +4,7 @@ using System.Text;
 namespace Aetheus.Front.Tests.Shared;
 
 /// <summary>
-/// OE 1.14 writes every data text of a Markdown export inert (OmniTableExporter, audit of 2026-11-13): the ASCII
+/// LE 1.14 writes every data text of a Markdown export inert (LyraTableExporter, audit of 2026-11-13): the ASCII
 /// punctuation Markdown reads is escaped with a backslash, and <c>&amp;</c>, <c>&lt;</c>, <c>&gt;</c> become
 /// character references. <see cref="AsRead"/> gives the text back as a Markdown viewer shows it, so a test asserts
 /// what the reader sees; the tests that assert the escaping itself read the raw file.

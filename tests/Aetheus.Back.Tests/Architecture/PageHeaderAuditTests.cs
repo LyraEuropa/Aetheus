@@ -4,7 +4,7 @@ using System.Text.RegularExpressions;
 
 namespace Aetheus.Back.Tests.Architecture;
 
-/// <summary>Routed pages use OmniPageHeader directly or through their layout for consistent
+/// <summary>Routed pages use LyraPageHeader directly or through their layout for consistent
 /// geometry.</summary>
 public sealed class PageHeaderAuditTests
 {
@@ -31,7 +31,7 @@ public sealed class PageHeaderAuditTests
             .ToList();
 
         Assert.True(offenders.Count == 0,
-            $"These pages write their own title instead of using OmniPageHeader: {string.Join(", ", offenders)}");
+            $"These pages write their own title instead of using LyraPageHeader: {string.Join(", ", offenders)}");
     }
 
     [Fact]
@@ -42,25 +42,25 @@ public sealed class PageHeaderAuditTests
 
         var offenders = pages
             .Where(page => !ChromelessPages.Contains(page.Name, StringComparer.Ordinal))
-            .Where(page => !page.Text.Contains("<OmniPageHeader", StringComparison.Ordinal)
+            .Where(page => !page.Text.Contains("<LyraPageHeader", StringComparison.Ordinal)
                 && !HeaderOwningLayouts.Any(layout => Regex.IsMatch(page.Text, @"@layout\s+([A-Za-z]+\.)*" + layout + @"\b"))
                 && !HeaderRenderingComponents.Any(component => page.Text.Contains($"<{component}", StringComparison.Ordinal)))
             .Select(page => page.Name)
             .ToList();
 
         Assert.True(offenders.Count == 0,
-            $"These routed pages render no OmniPageHeader and no header-owning layout: {string.Join(", ", offenders)}");
+            $"These routed pages render no LyraPageHeader and no header-owning layout: {string.Join(", ", offenders)}");
     }
 
     [Fact]
     public void PagesInsideAHeaderOwningLayout_DoNotStackASecondHeader()
     {
         // The other half of "exactly one": the layout already draws the frame and the whole trail, so
-        // a page routed inside it that adds its own OmniPageHeader shows both twice.
+        // a page routed inside it that adds its own LyraPageHeader shows both twice.
         var offenders = RoutedPages()
             .Where(page => HeaderOwningLayouts.Any(layout =>
                 Regex.IsMatch(page.Text, @"@layout\s+([A-Za-z]+\.)*" + layout + @"\b")))
-            .Where(page => Regex.IsMatch(page.Text, @"<OmniPageHeader\b"))
+            .Where(page => Regex.IsMatch(page.Text, @"<LyraPageHeader\b"))
             .Select(page => page.Name)
             .ToList();
 

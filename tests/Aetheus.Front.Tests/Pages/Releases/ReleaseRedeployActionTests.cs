@@ -28,7 +28,7 @@ public sealed class ReleaseRedeployActionTests : BunitContext
     {
         _handler = BunitTestHelper.RegisterServices(this);
         BunitTestHelper.UseImmediateDialogs(this);
-        _dialog = (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+        _dialog = (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
         _handler.SetPaginatedJsonResponse("api/git/repos", Array.Empty<GitLightRepoDto>());
         _handler.SetJsonResponse("api/projects", new PaginatedResult<ProjectDto>
         {
@@ -57,7 +57,17 @@ public sealed class ReleaseRedeployActionTests : BunitContext
             _handler.SetJsonResponse($"api/pipelines/{id}/preflight", preflight);
             _handler.SetJsonResponse(HttpMethod.Post, $"api/pipelines/{id}/run", new PipelineRunDto { Id = 900 + id, PipelineId = id });
         }
-        _handler.SetPaginatedJsonResponse("api/pipelines", pipelines);
+        _handler.SetProjectPipelines(1, [.. pipelines]);
+    }
+
+    /// <summary>A pipeline of an environment or of a server of the project, as the list returns it: it names no project. It
+    /// takes a version too.</summary>
+    private PipelineDto ForeignDeployment(int id, bool ofAServer = false)
+    {
+        _handler.SetJsonResponse($"api/pipelines/{id}/parameters", DeploymentParameters());
+        _handler.SetJsonResponse($"api/pipelines/{id}/preflight", new PipelinePreflightDto());
+        _handler.SetJsonResponse(HttpMethod.Post, $"api/pipelines/{id}/run", new PipelineRunDto { Id = 900 + id, PipelineId = id });
+        return new PipelineDto { Id = id, Name = "demo-deploy", EnvironmentId = ofAServer ? null : 4, ProjectServerId = ofAServer ? 5 : null };
     }
 
     private static ReleaseDto Release(
@@ -113,7 +123,7 @@ public sealed class ReleaseRedeployActionTests : BunitContext
 
         Assert.DoesNotContain(cut.FindAll("button"), button =>
             button.TextContent.Contains("Redeploy", StringComparison.Ordinal)
-            && !button.ClassList.Contains("omni-menu__item"));
+            && !button.ClassList.Contains("lyra-menu__item"));
     }
 
     [Fact]
@@ -216,10 +226,50 @@ public sealed class ReleaseRedeployActionTests : BunitContext
         cut.FindMenuItem("Redeploy")!.Click();
 
         cut.WaitForAssertion(() => Assert.Contains(Services.Toasts(), toast =>
-            toast.Severity == OmniSeverity.Warning
+            toast.Severity == LyraSeverity.Warning
             && (toast.Summary + toast.Detail).Contains("NoDeployPipelineFound", StringComparison.Ordinal)));
         Assert.Equal(0, _dialog.OpenCount);
         Assert.False(Sent("POST", "/run"));
+    }
+
+    /// <summary>DET-30: the list of a project's pipelines also holds those of its environments and servers.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ReleasePage_OnlyAnEnvironmentOrAServerHoldsADeploymentPipeline_NothingIsChosen(bool ofAServer)
+    {
+        _handler.SetProjectPipelines(1, ForeignDeployment(50, ofAServer));
+        _dialog.OpenResult = new Dictionary<string, string> { ["candidateVersion"] = "c-old", ["deployServer"] = "vps-1" };
+        var cut = RenderDetail(Release());
+
+        cut.FindMenuItem("Redeploy")!.Click();
+
+        cut.WaitForAssertion(() => Assert.True(_dialog.OpenCount > 0 || Services.Toasts().Any()));
+        Assert.Equal(0, _dialog.OpenCount);
+        Assert.False(Sent("POST", "/run"));
+        Assert.Contains(Services.Toasts(), toast =>
+            (toast.Summary + toast.Detail).Contains("NoDeployPipelineFound", StringComparison.Ordinal));
+    }
+
+    /// <summary>DET-30: the project's own pipeline is found behind a full page of the others.</summary>
+    [Fact]
+    public void ReleasePage_TheProjectsPipelineIsOnTheSecondPage_ItIsTheOneLaunched()
+    {
+        WirePipelines(40);
+        var foreign = ForeignDeployment(50);
+        _handler.SetPaginatedJsonResponse("api/pipelines", [foreign]);
+        _handler.SetJsonResponse(HttpMethod.Get, "api/pipelines?page=1&pageSize=200&projectId=1",
+            new PaginatedResult<PipelineDto> { Items = [foreign], TotalCount = 201, Page = 1, PageSize = 200 });
+        _handler.SetJsonResponse(HttpMethod.Get, "api/pipelines?page=2&pageSize=200&projectId=1",
+            new PaginatedResult<PipelineDto> { Items = [new PipelineDto { Id = 40, Name = "demo-deploy", ProjectId = 1 }], TotalCount = 201, Page = 2, PageSize = 200 });
+        _dialog.OpenResult = new Dictionary<string, string> { ["candidateVersion"] = "c-old", ["deployServer"] = "vps-1" };
+        var cut = RenderDetail(Release());
+
+        cut.FindMenuItem("Redeploy")!.Click();
+
+        cut.WaitForAssertion(() => Assert.True(Sent("POST", "/run")));
+        Assert.True(Sent("POST", "api/pipelines/40/run"));
+        Assert.False(Sent("POST", "api/pipelines/50/run"));
     }
 
     // ---------- the release list ----------
@@ -277,7 +327,7 @@ public sealed class ReleaseRedeployActionTests : BunitContext
         Assert.Equal("c-old", cut.Find("input#candidateVersion").GetAttribute("value"));
         await cut.Find("form").SubmitAsync();
 
-        var dialog = (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+        var dialog = (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
         cut.WaitForAssertion(() => Assert.Equal(1, dialog.CloseCount));
         var answer = Assert.IsType<Dictionary<string, string>>(dialog.LastCloseResult);
         Assert.Equal("c-old", answer["candidateVersion"]);
@@ -295,7 +345,7 @@ public sealed class ReleaseRedeployActionTests : BunitContext
             Services.GetRequiredService<ApiClient>(),
             Services.GetRequiredService<PipelineRunGate>(),
             Services.GetRequiredService<PipelineRunDialogCoordinator>(),
-            Services.GetRequiredService<OmniDialogService>(),
+            Services.GetRequiredService<LyraDialogService>(),
             Services.GetRequiredService<NotifyHelper>(),
             Services.GetRequiredService<NavigationManager>(),
             Services.GetRequiredService<Microsoft.Extensions.Localization.IStringLocalizer<Aetheus.Front.Resources.AppStrings>>());
@@ -316,7 +366,7 @@ public sealed class ReleaseRedeployActionTests : BunitContext
         // a 40 ms window that a loaded machine can let pass between two starts.
         var twoInFlight = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var pipelines = Enumerable.Range(100, pipelineCount).Select(id => new PipelineDto { Id = id, Name = $"p-{id}", ProjectId = 1 }).ToList();
-        _handler.SetPaginatedJsonResponse("api/pipelines", pipelines);
+        _handler.SetProjectPipelines(1, [.. pipelines]);
         foreach (var pipeline in pipelines)
         {
             _handler.SetAsyncJsonResponse(HttpMethod.Get, $"api/pipelines/{pipeline.Id}/parameters", async ct =>
@@ -337,7 +387,7 @@ public sealed class ReleaseRedeployActionTests : BunitContext
             Services.GetRequiredService<ApiClient>(),
             Services.GetRequiredService<PipelineRunGate>(),
             Services.GetRequiredService<PipelineRunDialogCoordinator>(),
-            Services.GetRequiredService<OmniDialogService>(),
+            Services.GetRequiredService<LyraDialogService>(),
             Services.GetRequiredService<NotifyHelper>(),
             Services.GetRequiredService<NavigationManager>(),
             Services.GetRequiredService<Microsoft.Extensions.Localization.IStringLocalizer<Aetheus.Front.Resources.AppStrings>>());
@@ -357,7 +407,7 @@ public sealed class ReleaseRedeployActionTests : BunitContext
             Services.GetRequiredService<ApiClient>(),
             Services.GetRequiredService<PipelineRunGate>(),
             Services.GetRequiredService<PipelineRunDialogCoordinator>(),
-            Services.GetRequiredService<OmniDialogService>(),
+            Services.GetRequiredService<LyraDialogService>(),
             Services.GetRequiredService<NotifyHelper>(),
             Services.GetRequiredService<NavigationManager>(),
             Services.GetRequiredService<Microsoft.Extensions.Localization.IStringLocalizer<Aetheus.Front.Resources.AppStrings>>());

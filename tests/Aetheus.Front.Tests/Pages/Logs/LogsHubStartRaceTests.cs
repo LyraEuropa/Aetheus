@@ -51,6 +51,20 @@ public sealed class LogsHubStartRaceTests : BunitContext
         Assert.Single(Hubs.Created);
     }
 
+    // A1206-2: the server refuses the live stream of a task that prints secrets; the page says so and keeps working.
+    [Fact]
+    public async Task ARefusedTask_IsNotWatched_AndThePageSaysSo()
+    {
+        var cut = Render<LogsPage>();
+        var watching = Watch(cut, 7);
+        await Hubs.WhenStartingAsync(0);
+        Hubs.Created[0].Refusal = new Microsoft.AspNetCore.SignalR.HubException("Access denied.");
+        Hubs.Created[0].ReleaseStart();
+        await watching;
+
+        Assert.Contains(Services.Toasts(), toast => toast.Detail == "TaskLogUnavailable");
+    }
+
     [Fact]
     public async Task WatchingTwice_WhileTheHubStarts_OpensOneConnection_AndJoinsOnceAfterTheStart()
     {

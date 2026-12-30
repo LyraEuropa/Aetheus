@@ -12,6 +12,11 @@ public interface IReclaimSpaceRepository
     /// the table for its whole duration.</summary>
     Task VacuumFullAsync(string table, CancellationToken ct = default);
 
+    /// <summary>The stored queue and history of the requests, in the order they were made.</summary>
+    Task<List<ReclaimSpaceTaskDto>> GetTasksAsync(CancellationToken ct = default);
+
+    Task SaveTasksAsync(IReadOnlyList<ReclaimSpaceTaskDto> tasks, DateTime nowUtc, CancellationToken ct = default);
+
     /// <summary>Pipeline runs that have not ended.</summary>
     Task<int> CountActiveRunsAsync(CancellationToken ct = default);
 }

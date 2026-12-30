@@ -278,4 +278,21 @@ public sealed class AlertOccurrenceServiceTests : IDisposable
         Severity = AlertSeverity.Critical,
         TriggeredAt = Now
     };
+
+    [Fact]
+    public async Task RecordAsync_WithoutNotification_IsStoredNotNotified_AndHoldsNothingBack()
+    {
+        var ct = TestContext.Current.CancellationToken;
+
+        var silent = await _sut.RecordAsync(Occurrence() with { WithoutNotification = true }, ct);
+        var next = await _sut.RecordAsync(Occurrence(), ct);
+        var again = await _sut.RecordAsync(Occurrence() with { WithoutNotification = true }, ct);
+
+        Assert.False(silent.Throttled);
+        Assert.False(next.Throttled);
+        Assert.False(again.Throttled);
+        Assert.Null((await _db.AlertOccurrences.SingleAsync(item => item.Id == silent.Id, ct)).NotifiedAt);
+        Assert.Null((await _db.AlertOccurrences.SingleAsync(item => item.Id == again.Id, ct)).NotifiedAt);
+        Assert.Equal(Now, (await _db.AlertOccurrences.SingleAsync(item => item.Id == next.Id, ct)).NotifiedAt);
+    }
 }

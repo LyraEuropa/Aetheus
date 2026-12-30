@@ -5,11 +5,11 @@
 // "one visible main action, the rest in a menu" (detection 11, docs/code-rules.md).
 // Copy it into a test project next to ButtonConventionGuardTests.cs and adapt only the namespace;
 // keep the kit-model line so verify-rules.ps1 (STD-KITCOPY) reports the copy when this model moves.
-// Version 4: reads OmniEurope.Blazor buttons (OmniButton, Variant) instead of the former library's, and offers
+// Version 4: reads LyraEuropa.Blazor buttons (LyraButton, Variant) instead of the former library's, and offers
 // RequireButtons so a guard fails when it scanned no button at all instead of passing empty.
 //
-// Aetheus copy: recognize OE button tags, Variant colours and their defaults: Primary for OmniButton and
-// Secondary for OmniSplitButton. ZoneWalker and StartsBranch keep each method within the cyclomatic
+// Aetheus copy: recognize LE button tags, Variant colours and their defaults: Primary for LyraButton and
+// Secondary for LyraSplitButton. ZoneWalker and StartsBranch keep each method within the cyclomatic
 // complexity threshold of 15.
 
 using System.Text.RegularExpressions;
@@ -25,8 +25,8 @@ namespace Aetheus.Front.Tests.Architecture;
 /// </summary>
 internal static class ButtonZoneScanner
 {
-    /// <summary>The button tags of this app: OE's button and split button.</summary>
-    private static readonly HashSet<string> ButtonTags = new(StringComparer.Ordinal) { "OmniButton", "OmniSplitButton" };
+    /// <summary>The button tags of this app: LE's button and split button.</summary>
+    private static readonly HashSet<string> ButtonTags = new(StringComparer.Ordinal) { "LyraButton", "LyraSplitButton" };
 
     /// <param name="Row">The grid whose row shows the button (its nearest <c>*DataGrid</c> element, reached
     /// through a <c>*DataGridColumn</c> and no template other than <c>Template</c>), 0 off a grid row.</param>
@@ -294,8 +294,8 @@ internal static class ButtonZoneScanner
         a.Branches.Any(x => b.Branches.Any(y => y.If == x.If && y.Branch != x.Branch));
 
     /// <summary>
-    /// True when the button renders blue (the main action) whatever its state: <c>OmniButtonVariant.Primary</c>,
-    /// or no <c>Variant</c> at all on an <c>OmniButton</c> (OE's default is Primary; an <c>OmniSplitButton</c>
+    /// True when the button renders blue (the main action) whatever its state: <c>LyraButtonVariant.Primary</c>,
+    /// or no <c>Variant</c> at all on an <c>LyraButton</c> (LE's default is Primary; an <c>LyraSplitButton</c>
     /// defaults to Secondary). A variant computed per state is a toggle, not a main action; an <c>Inline</c>
     /// button has no fill.
     /// </summary>
@@ -309,8 +309,8 @@ internal static class ButtonZoneScanner
 
         var variant = VariantAttr.Match(button.Markup);
         return variant.Success
-            ? variant.Groups["v"].Value is "OmniButtonVariant.Primary" or "Primary"
-            : !button.Markup.StartsWith("<OmniSplitButton", StringComparison.Ordinal);
+            ? variant.Groups["v"].Value is "LyraButtonVariant.Primary" or "Primary"
+            : !button.Markup.StartsWith("<LyraSplitButton", StringComparison.Ordinal);
     }
 
     /// <summary>

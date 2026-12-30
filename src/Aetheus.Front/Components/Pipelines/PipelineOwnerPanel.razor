@@ -1,17 +1,17 @@
 @* SPDX-License-Identifier: EUPL-1.2 *@
 @* The owner chained runs are authorized against, on the pipeline settings tab. *@
-<OmniStack Gap="OmniSpacing.XSmall" Class="pipeline-owner-panel">
-    <OmniText Element="OmniTextElement.Strong">@L["PipelineOwner"]</OmniText>
-    <OmniStack Orientation="OmniOrientation.Horizontal" Wrap="true" Align="OmniAlignment.Center" Gap="OmniSpacing.Small">
-        <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-m-0 pipeline-owner-name">@(Pipeline.OwnerUsername ?? L["PipelineOwnerMissing"].Value)</OmniText>
+<LyraStack Gap="LyraSpacing.XSmall" Class="pipeline-owner-panel">
+    <LyraText Element="LyraTextElement.Strong">@L["PipelineOwner"]</LyraText>
+    <LyraStack Orientation="LyraOrientation.Horizontal" Wrap="true" Align="LyraAlignment.Center" Gap="LyraSpacing.Small">
+        <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-m-0 pipeline-owner-name">@(Pipeline.OwnerUsername ?? L["PipelineOwnerMissing"].Value)</LyraText>
         <PipelineOwnerBadge OwnerUsername="@Pipeline.OwnerUsername" OwnerInactive="@Pipeline.OwnerInactive" />
         @if (Auth.IsAdmin)
         {
-            <OmniButton Variant="OmniButtonVariant.Secondary" OnClick="@OnChangeOwnerAsync"><Icon><OmniIcon Name="OmniIconName.UserPlus" /></Icon><ChildContent><span>@L["ChangeOwner"]</span></ChildContent></OmniButton>
+            <LyraButton Variant="LyraButtonVariant.Secondary" OnClick="@OnChangeOwnerAsync"><Icon><LyraIcon Name="LyraIconName.UserPlus" /></Icon><ChildContent><span>@L["ChangeOwner"]</span></ChildContent></LyraButton>
         }
-    </OmniStack>
+    </LyraStack>
     @if (Pipeline.OwnerInactive)
     {
-        <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="omni-u-m-0">@string.Format(L["PipelineOwnerInactiveHint"].Value, Pipeline.OwnerUsername ?? L["PipelineOwnerMissing"].Value)</OmniText>
+        <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted" Class="lyra-u-m-0">@string.Format(L["PipelineOwnerInactiveHint"].Value, Pipeline.OwnerUsername ?? L["PipelineOwnerMissing"].Value)</LyraText>
     }
-</OmniStack>
+</LyraStack>

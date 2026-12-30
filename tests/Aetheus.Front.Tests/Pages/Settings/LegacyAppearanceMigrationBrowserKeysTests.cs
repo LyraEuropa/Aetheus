@@ -26,7 +26,7 @@ public sealed class LegacyAppearanceMigrationBrowserKeysTests : BunitContext
         JSInterop.Setup<string?>("localStorage.getItem", StorageKeys.BackdropMotion).SetResult("off");
     }
 
-    private OmniAppearanceState State => Services.GetRequiredService<OmniAppearanceState>();
+    private LyraAppearanceState State => Services.GetRequiredService<LyraAppearanceState>();
 
     private LegacyAppearanceMigration Migration => Services.GetRequiredService<LegacyAppearanceMigration>();
 
@@ -35,8 +35,8 @@ public sealed class LegacyAppearanceMigrationBrowserKeysTests : BunitContext
     {
         await Migration.RunAsync(Xunit.TestContext.Current.CancellationToken);
 
-        Assert.Equal(OmniAppearance.System, State.Appearance);
-        Assert.Equal(OmniDensity.Comfortable, State.Density);
+        Assert.Equal(LyraAppearance.System, State.Appearance);
+        Assert.Equal(LyraDensity.Comfortable, State.Density);
         Assert.True(State.BackdropMotion);
         Assert.True(State.FullWidth);
     }
@@ -57,8 +57,8 @@ public sealed class LegacyAppearanceMigrationBrowserKeysTests : BunitContext
 
         await Migration.RunAsync(Xunit.TestContext.Current.CancellationToken);
 
-        Assert.Equal(OmniAppearance.System, State.Appearance);
-        Assert.Equal(OmniDensity.Spacious, State.Density);
+        Assert.Equal(LyraAppearance.System, State.Appearance);
+        Assert.Equal(LyraDensity.Spacious, State.Density);
         Assert.True(State.BackdropMotion);
     }
 }

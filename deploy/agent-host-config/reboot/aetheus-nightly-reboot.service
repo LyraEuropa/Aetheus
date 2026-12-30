@@ -1,0 +1,15 @@
+# Written by /usr/local/lib/aetheus/reboot-timer (ADR-066). Started by aetheus-nightly-reboot.timer, with neither Aetheus
+# nor its agent: the server restarts at its hour even when both are down.
+[Unit]
+Description=Aetheus nightly reboot
+
+[Service]
+Type=oneshot
+# Once per local day, and only at the hour of the timer.
+ExecCondition=/usr/local/lib/aetheus/nightly-reboot-check due
+# Packages being installed get 15 minutes to finish. Whatever this wait returns ("-", timeout), the reboot follows.
+ExecStartPre=-/usr/bin/timeout --kill-after=10 930 /usr/local/lib/aetheus/nightly-reboot-check wait-packages
+# Direct, never behind a script: the agent recognises a reboot timer by this line.
+ExecStart=/bin/systemctl reboot
+# The wait above is the only long step and has its own limit; a limit here would cancel the reboot.
+TimeoutStartSec=infinity

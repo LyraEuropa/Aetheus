@@ -100,7 +100,8 @@ public sealed class PipelineScannerTaskFactory(
             PipelineRunId = runId,
             PipelineStepRunId = stepRun.Id,
             EnvironmentVariables = TaskEnvProtection.Protect(encryption, JsonSerializer.Serialize(scannerVars)),
-            TimeoutSeconds = stepDef.EffectiveTimeoutSeconds(),
+            // The wait for a scanner slot on the server has its own limit, beside the step's (PipelineScannerTimeouts).
+            TimeoutSeconds = PipelineScannerTimeouts.TaskTimeoutSeconds(stepDef.EffectiveTimeoutSeconds()),
             Operation = OperationKind.PipelineRunScanner
         };
         repo.TrackTask(task);
@@ -156,6 +157,7 @@ public sealed class PipelineScannerTaskFactory(
             ["AETHEUS_RUN_ID"] = runId.ToString(),
             ["AETHEUS_STAGE_NAME"] = stageDef.Name,
             ["AETHEUS_STEP_NAME"] = stepDef.Name,
+            [PipelineScannerTimeouts.ScanTimeoutVariable] = stepDef.EffectiveTimeoutSeconds().ToString(CultureInfo.InvariantCulture),
             ["AETHEUS_WORKING_DIR"] = legVars.GetValueOrDefault("WORKSPACE", ""),
             ["AETHEUS_WORKSPACE_MODE"] = stageIsContainer ? "container" : "process",
             ["AETHEUS_SCANNER_TARGET_URL"] = resolvedStep.TargetUrl ?? string.Empty,
@@ -180,7 +182,8 @@ public sealed class PipelineScannerTaskFactory(
         IDictionary<string, string> scannerVars)
     {
         var leaseToken = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(32));
-        var leaseLifetime = TimeSpan.FromSeconds(Math.Clamp(stepDef.EffectiveTimeoutSeconds() + 900, 900, 86_400));
+        var leaseLifetime = TimeSpan.FromSeconds(Math.Clamp(
+            PipelineScannerTimeouts.TaskTimeoutSeconds(stepDef.EffectiveTimeoutSeconds()) + 900, 900, 86_400));
         var now = timeProvider.GetUtcNow().UtcDateTime;
         var leaseExpiresAt = now + leaseLifetime;
         repo.TrackDastExecutionLease(new DastExecutionLease

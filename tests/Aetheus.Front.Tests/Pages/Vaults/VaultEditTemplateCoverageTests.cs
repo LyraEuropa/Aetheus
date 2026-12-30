@@ -29,8 +29,8 @@ public class VaultEditTemplateCoverageTests : BunitContext
         var method = typeof(VaultEdit).GetMethod("GetExpiryBadge",
             BindingFlags.NonPublic | BindingFlags.Static)!;
         var past = DateTime.UtcNow.AddDays(-1);
-        var result = (OmniTone)method.Invoke(null, [past, TimeProvider.System])!;
-        Assert.Equal(OmniTone.Danger, result);
+        var result = (LyraTone)method.Invoke(null, [past, TimeProvider.System])!;
+        Assert.Equal(LyraTone.Danger, result);
     }
 
     [Fact]
@@ -39,8 +39,8 @@ public class VaultEditTemplateCoverageTests : BunitContext
         var method = typeof(VaultEdit).GetMethod("GetExpiryBadge",
             BindingFlags.NonPublic | BindingFlags.Static)!;
         var soon = DateTime.UtcNow.AddDays(7);
-        var result = (OmniTone)method.Invoke(null, [soon, TimeProvider.System])!;
-        Assert.Equal(OmniTone.Warning, result);
+        var result = (LyraTone)method.Invoke(null, [soon, TimeProvider.System])!;
+        Assert.Equal(LyraTone.Warning, result);
     }
 
     [Fact]
@@ -49,8 +49,8 @@ public class VaultEditTemplateCoverageTests : BunitContext
         var method = typeof(VaultEdit).GetMethod("GetExpiryBadge",
             BindingFlags.NonPublic | BindingFlags.Static)!;
         var later = DateTime.UtcNow.AddDays(30);
-        var result = (OmniTone)method.Invoke(null, [later, TimeProvider.System])!;
-        Assert.Equal(OmniTone.Neutral, result);
+        var result = (LyraTone)method.Invoke(null, [later, TimeProvider.System])!;
+        Assert.Equal(LyraTone.Neutral, result);
     }
 
     // ── Template: new vault ───────────────────────────────────────────────────
@@ -247,8 +247,8 @@ public class VaultEditTemplateCoverageTests : BunitContext
         var method = typeof(VaultEdit).GetMethod("GetExpiryBadge",
             BindingFlags.NonPublic | BindingFlags.Static)!;
         var exactlyFourteen = DateTime.UtcNow.AddDays(14);
-        var result = (OmniTone)method.Invoke(null, [exactlyFourteen, TimeProvider.System])!;
-        Assert.Equal(OmniTone.Warning, result);
+        var result = (LyraTone)method.Invoke(null, [exactlyFourteen, TimeProvider.System])!;
+        Assert.Equal(LyraTone.Warning, result);
     }
 
     /// <summary>

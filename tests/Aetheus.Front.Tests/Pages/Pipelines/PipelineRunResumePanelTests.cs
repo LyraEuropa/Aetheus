@@ -5,10 +5,10 @@ using Aetheus.Front.Components.Shared;
 using Aetheus.Front.Resources;
 using Aetheus.Front.Tests.TestDoubles;
 using Bunit;
+using LyraEuropa.Blazor.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
 using NSubstitute;
-using OmniEurope.Blazor.Components;
 
 namespace Aetheus.Front.Tests.Pages.Pipelines;
 
@@ -39,7 +39,7 @@ public sealed class PipelineRunResumePanelTests : BunitContext
         _handler.SetResponse(HttpMethod.Post, CancelUrl, HttpStatusCode.NoContent);
     }
 
-    private ImmediateDialogService Dialog => (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+    private ImmediateDialogService Dialog => (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
 
     private bool Posted(string url) =>
         _handler.Requests.Any(request => request.Method == "POST" && request.Url.Contains(url, StringComparison.Ordinal));
@@ -64,13 +64,13 @@ public sealed class PipelineRunResumePanelTests : BunitContext
     }
 
     /// <summary>The Cancel entry of the resume button's menu, the menu opened as the chevron does.</summary>
-    private static IRenderedComponent<OmniMenuItem> ResumeMenuCancel(IRenderedComponent<PipelineRun> cut)
+    private static IRenderedComponent<LyraMenuItem> ResumeMenuCancel(IRenderedComponent<PipelineRun> cut)
     {
         var panel = cut.FindComponent<PipelineRunResumePanel>();
-        var split = panel.FindComponent<OmniSplitButton>();
-        if (split.FindComponents<OmniMenuItem>().Count == 0)
+        var split = panel.FindComponent<LyraSplitButton>();
+        if (split.FindComponents<LyraMenuItem>().Count == 0)
             split.Find("button[aria-haspopup]").Click();
-        return Assert.Single(split.FindComponents<OmniMenuItem>(), item => item.Instance.Class == "run-resume-cancel");
+        return Assert.Single(split.FindComponents<LyraMenuItem>(), item => item.Instance.Class == "run-resume-cancel");
     }
 
     [Fact]
@@ -81,8 +81,8 @@ public sealed class PipelineRunResumePanelTests : BunitContext
         var alert = cut.Find("[data-testid='run-awaiting-resume']");
         Assert.Contains("RunAwaitingResumeTitle", alert.TextContent, StringComparison.Ordinal);
         Assert.Contains($"until {Deadline.ToLocalTime():g}", alert.TextContent, StringComparison.Ordinal);
-        var split = cut.FindComponent<OmniSplitButton>();
-        Assert.Equal(OmniButtonVariant.Primary, split.Instance.Variant);
+        var split = cut.FindComponent<LyraSplitButton>();
+        Assert.Equal(LyraButtonVariant.Primary, split.Instance.Variant);
         Assert.Equal("ResumeRun", split.Instance.Text);
     }
 
@@ -103,11 +103,11 @@ public sealed class PipelineRunResumePanelTests : BunitContext
         var cut = RenderRun(PipelineStatus.AwaitingResume, Deadline);
         var readsBefore = RunReads();
 
-        await cut.InvokeAsync(() => cut.FindComponent<OmniSplitButton>().Instance.OnClick.InvokeAsync());
+        await cut.InvokeAsync(() => cut.FindComponent<LyraSplitButton>().Instance.OnClick.InvokeAsync());
 
         Assert.True(Posted(ResumeUrl));
         Assert.True(RunReads() > readsBefore, "A resume reloads the run.");
-        Assert.Contains(Services.Toasts(), toast => toast.Severity == OmniSeverity.Info);
+        Assert.Contains(Services.Toasts(), toast => toast.Severity == LyraSeverity.Info);
     }
 
     [Fact]
@@ -117,9 +117,9 @@ public sealed class PipelineRunResumePanelTests : BunitContext
         var cut = RenderRun(PipelineStatus.AwaitingResume, Deadline);
         var readsBefore = RunReads();
 
-        await cut.InvokeAsync(() => cut.FindComponent<OmniSplitButton>().Instance.OnClick.InvokeAsync());
+        await cut.InvokeAsync(() => cut.FindComponent<LyraSplitButton>().Instance.OnClick.InvokeAsync());
 
-        Assert.Contains(Services.Toasts(), toast => toast.Severity == OmniSeverity.Danger);
+        Assert.Contains(Services.Toasts(), toast => toast.Severity == LyraSeverity.Danger);
         Assert.True(RunReads() > readsBefore, "The page catches up with the state the server kept.");
     }
 
@@ -136,7 +136,7 @@ public sealed class PipelineRunResumePanelTests : BunitContext
         Assert.True(Dialog.LastConfirmOptions.Destructive);
         Assert.Equal("Stop", Dialog.LastConfirmOptions.OkButtonText);
         Assert.Equal("GoBack", Dialog.LastConfirmOptions.CancelButtonText);
-        Assert.Equal(OmniTone.Danger, ResumeMenuCancel(cut).Instance.Tone);
+        Assert.Equal(LyraTone.Danger, ResumeMenuCancel(cut).Instance.Tone);
         Assert.True(Posted(CancelUrl));
         Assert.False(Posted(ResumeUrl));
     }
@@ -161,12 +161,12 @@ public sealed class PipelineRunResumePanelTests : BunitContext
 
         await cut.InvokeAsync(() => ResumeMenuCancel(cut).Instance.OnClick.InvokeAsync());
 
-        Assert.Contains(Services.Toasts(), toast => toast.Severity == OmniSeverity.Danger);
+        Assert.Contains(Services.Toasts(), toast => toast.Severity == LyraSeverity.Danger);
     }
 
     [Fact]
     public void TheWaitingStatus_ReadsAsAWarning()
     {
-        Assert.Equal(OmniTone.Warning, PipelineHelper.GetRunBadge(PipelineStatus.AwaitingResume));
+        Assert.Equal(LyraTone.Warning, PipelineHelper.GetRunBadge(PipelineStatus.AwaitingResume));
     }
 }

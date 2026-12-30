@@ -170,6 +170,34 @@ public sealed class ServerHeartbeatDockerMemoryTests
     }
 
     [Fact]
+    public async Task DevelopmentWorkstation_RaisesNoWithoutALimitAlert_ButStillAlertsANearLimitContainer()
+    {
+        _server.DevelopmentWorkstation = true;
+
+        await HeartbeatAsync(Container("atlas-db-1", 300, 0), Container("atlas-back-1", 950, OneGiB));
+        await HeartbeatAsync(Container("atlas-db-1", 300, 0), Container("atlas-back-1", 950, OneGiB));
+
+        var alert = Assert.Single(MemoryAlerts());
+        Assert.Contains("atlas-back-1", alert.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("without a memory limit", alert.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ADeclaredDevelopmentWorkstation_ClearsTheStoredWithoutALimitState()
+    {
+        await HeartbeatAsync(Container("atlas-db-1", 300, 0));
+        Assert.Single(MemoryAlerts());
+        Assert.NotNull(_server.DockerMemoryAlertedJson);
+
+        // The memory figure moved, so the heartbeat is evaluated again (an unchanged inventory is skipped).
+        _server.DevelopmentWorkstation = true;
+        await HeartbeatAsync(Container("atlas-db-1", 310, 0));
+
+        Assert.Single(MemoryAlerts());
+        Assert.Null(_server.DockerMemoryAlertedJson);
+    }
+
+    [Fact]
     public async Task ANewContainerWithoutALimit_RaisesTheGroupedAlertAgainOnce()
     {
         await HeartbeatAsync(Container("atlas-back-1", 300, 0), Container("atlas-db-1", 200, 0));

@@ -19,7 +19,7 @@ public class ServerDockerSectionTemplateBranchTests : BunitContext
 
     public ServerDockerSectionTemplateBranchTests()
     {
-        _handler = BunitTestHelper.RegisterServices(this);
+        _handler = BunitTestHelper.RegisterServices(this, extraPermissionKeys: [PermissionKeys.ServerDockerContainerEnvView]);
         BunitTestHelper.UseImmediateDialogs(this);
     }
 
@@ -271,8 +271,8 @@ public class ServerDockerSectionTemplateBranchTests : BunitContext
         typeof(DockerContainersTab).GetField("_inspectContent", Priv)!.SetValue(tab.Instance, "{\"Id\":\"abc\"}");
         cut.Render();
 
-        // The inspect result is OE's code block, whose header carries the copy button.
-        var block = cut.Find(".omni-code-block.docker-logs");
+        // The inspect result is LE's code block, whose header carries the copy button.
+        var block = cut.Find(".lyra-code-block.docker-logs");
         Assert.Contains("\"Id\":\"abc\"", block.QuerySelector("pre")!.TextContent, StringComparison.Ordinal);
         Assert.NotNull(block.QuerySelector("figcaption button"));
     }
@@ -324,7 +324,7 @@ public class ServerDockerSectionTemplateBranchTests : BunitContext
         typeof(DockerContainersTab).GetField("_envContent", Priv)!.SetValue(tab.Instance, "[\"PATH=/usr/local/sbin:/usr/bin\",\"HOME=/root\",\"USER=app\"]");
         cut.Render();
 
-        Assert.Contains("omni-data-grid__table", cut.Markup);
+        Assert.Contains("lyra-data-grid__table", cut.Markup);
         Assert.Contains("PATH", cut.Markup);
         Assert.Contains("HOME", cut.Markup);
     }
@@ -345,7 +345,7 @@ public class ServerDockerSectionTemplateBranchTests : BunitContext
 
         Assert.Contains("browse-target", cut.Markup);
         // At root path, the "arrow_upward" (go-parent) button must NOT appear
-        Assert.DoesNotContain(cut.FindComponents<OmniIcon>(), icon => icon.Instance.Name == OmniIconName.Upgrade);
+        Assert.DoesNotContain(cut.FindComponents<LyraIcon>(), icon => icon.Instance.Name == LyraIconName.Upgrade);
     }
 
     // ── TEST 14: Browse panel - content → pre ───
@@ -394,8 +394,8 @@ public class ServerDockerSectionTemplateBranchTests : BunitContext
         Assert.DoesNotContain("RequestingCompose", cut.Markup);
 
         // Edit compose sits in the stack row's "More actions" menu (STD-BTN detection 11).
-        cut.Find(".omni-overflow-menu__trigger").Click();
-        await cut.Find(".omni-menu__item[title='EditCompose']").ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
+        cut.Find(".lyra-overflow-menu__trigger").Click();
+        await cut.Find(".lyra-menu__item[title='EditCompose']").ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
 
         // compose/file mock returns true ⇒ the success branch leaves the panel in its loading state.
         Assert.Contains("RequestingCompose", cut.Markup);
@@ -431,7 +431,7 @@ public class ServerDockerSectionTemplateBranchTests : BunitContext
         var cut = RenderSection(BuildServer(docker));
         var tab = cut.FindComponent<DockerContainersTab>();
 
-        var dialog = (Aetheus.Front.Tests.TestDoubles.ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+        var dialog = (Aetheus.Front.Tests.TestDoubles.ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
         var method = typeof(DockerContainersTab).GetMethod("OpenProjectZoom", Priv)!;
         await cut.InvokeAsync(() => (Task)method.Invoke(tab.Instance, ["zoomapp"])!);
 
@@ -460,7 +460,7 @@ public class ServerDockerSectionTemplateBranchTests : BunitContext
         var cut = RenderSection(BuildServer(docker));
         var tab = cut.FindComponent<DockerContainersTab>();
 
-        var dialog = (Aetheus.Front.Tests.TestDoubles.ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+        var dialog = (Aetheus.Front.Tests.TestDoubles.ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
         var method = typeof(DockerContainersTab).GetMethod("OpenResourceLimitsDialog", Priv)!;
         await cut.InvokeAsync(() => (Task)method.Invoke(tab.Instance, ["limitctr000limit"])!);
 
@@ -477,7 +477,7 @@ public class ServerDockerSectionTemplateBranchTests : BunitContext
         var cut = RenderSection();
         var tab = cut.FindComponent<DockerContainersTab>();
 
-        var dialog = (Aetheus.Front.Tests.TestDoubles.ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+        var dialog = (Aetheus.Front.Tests.TestDoubles.ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
         var method = typeof(DockerContainersTab).GetMethod("ConfirmRemoveContainerAsync", Priv)!;
         await cut.InvokeAsync(() => (Task)method.Invoke(tab.Instance, ["ctrid000000remov", "doomed-ctr"])!);
 

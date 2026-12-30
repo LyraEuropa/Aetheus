@@ -56,7 +56,7 @@ public sealed class PipelineSetupSourceBranchTests : BunitContext
 
     private async Task<CreatePipelineRequest[]> FinishAsync(IRenderedComponent<PipelineSetupWizard> cut)
     {
-        await cut.Find(".omni-wizard__actions button.omni-wizard__finish").ClickAsync(new MouseEventArgs());
+        await cut.Find(".lyra-wizard__actions button.lyra-wizard__finish").ClickAsync(new MouseEventArgs());
         cut.WaitForAssertion(() => Assert.Equal(7, Created().Length));
         return Created();
     }
@@ -188,7 +188,7 @@ public sealed class PipelineSetupSourceBranchTests : BunitContext
             var alert = cut.Find("[data-testid='setup-source-branch-missing']");
             Assert.Contains("PipelineSourceBranchMissing", alert.TextContent, StringComparison.Ordinal);
         });
-        Assert.DoesNotContain(cut.FindComponents<OmniDropDown<string>>(), item => item.Instance.Id == BranchField);
+        Assert.DoesNotContain(cut.FindComponents<LyraDropDown<string>>(), item => item.Instance.Id == BranchField);
     }
 
     [Theory]
@@ -228,8 +228,8 @@ public sealed class PipelineSetupSourceBranchTests : BunitContext
         Assert.Empty(cut.FindAll("[data-testid='setup-source-branch-missing']"));
     }
 
-    private static IRenderedComponent<OmniDropDown<string>> BranchDropdown(IRenderedComponent<PipelineSetupWizard> cut) =>
-        cut.FindComponents<OmniDropDown<string>>().Single(item => item.Instance.Id == BranchField);
+    private static IRenderedComponent<LyraDropDown<string>> BranchDropdown(IRenderedComponent<PipelineSetupWizard> cut) =>
+        cut.FindComponents<LyraDropDown<string>>().Single(item => item.Instance.Id == BranchField);
 
     private static async Task PickAsync(IRenderedComponent<PipelineSetupWizard> cut, string branch)
     {

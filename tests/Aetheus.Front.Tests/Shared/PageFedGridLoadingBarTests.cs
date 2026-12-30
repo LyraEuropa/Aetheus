@@ -1,17 +1,24 @@
 // SPDX-License-Identifier: EUPL-1.2
 using Aetheus.Front.Tests.TestDoubles;
 using Bunit;
-using OmniEurope.Blazor.Components;
+using LyraEuropa.Blazor.Components;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Aetheus.Front.Tests.Shared;
 
-/// <summary>Page-fed grids retain headers and existing rows beneath OE's loading bar; unloaded
+/// <summary>Page-fed grids retain headers and existing rows beneath LE's loading bar; unloaded
 /// grids must not announce an empty result.</summary>
 public sealed class PageFedGridLoadingBarTests : BunitContext
 {
-    private const string Bar = "thead > tr.omni-data-grid__progress .omni-loading-bar--active";
+    private const string Bar = GridLoadingBarClock.ActiveBar;
+    private const string BarRow = "thead > tr.lyra-data-grid__progress";
+    private readonly GridLoadingBarClock _clock = new();
 
-    public PageFedGridLoadingBarTests() => BunitTestHelper.RegisterServices(this);
+    public PageFedGridLoadingBarTests()
+    {
+        BunitTestHelper.RegisterServices(this);
+        Services.AddSingleton<TimeProvider>(_clock);
+    }
 
     [Fact]
     public void PipelineRunsGrid_PageLoad_ShowsTheBarOverTheRowsItHolds()
@@ -25,14 +32,17 @@ public sealed class PageFedGridLoadingBarTests : BunitContext
 
         cut.Render(parameters => parameters.Add(p => p.Items, runs).Add(p => p.IsLoading, true));
 
-        Assert.True(cut.FindComponent<OmniDataGrid<PipelineRunTableItem>>().Instance.Busy);
-        Assert.Single(cut.FindAll(Bar));
+        Assert.True(cut.FindComponent<LyraDataGrid<PipelineRunTableItem>>().Instance.Busy);
+        _clock.LetTheLoadLast();
+        cut.WaitForAssertion(() => Assert.Single(cut.FindAll(Bar)));
         Assert.Contains("#10", cut.Markup, StringComparison.Ordinal);
         Assert.Empty(cut.FindAll(".aetheus-loader"));
 
         cut.Render(parameters => parameters.Add(p => p.Items, runs).Add(p => p.IsLoading, false));
 
         Assert.Empty(cut.FindAll(Bar));
+        _clock.LetTheBarFinish();
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll(BarRow)));
         Assert.Contains("#10", cut.Markup, StringComparison.Ordinal);
     }
 
@@ -41,9 +51,10 @@ public sealed class PageFedGridLoadingBarTests : BunitContext
     {
         var cut = Render<MonitoredAppsStatusGrid>(parameters => parameters.Add(p => p.IsLoading, true));
 
-        Assert.True(cut.FindComponent<OmniDataGrid<MonitoredAppStatusDto>>().Instance.Busy);
+        Assert.True(cut.FindComponent<LyraDataGrid<MonitoredAppStatusDto>>().Instance.Busy);
         Assert.NotEmpty(cut.FindAll("thead th"));
-        Assert.Single(cut.FindAll(Bar));
+        _clock.LetTheLoadLast();
+        cut.WaitForAssertion(() => Assert.Single(cut.FindAll(Bar)));
         Assert.Empty(cut.FindAll(".empty-state"));
         Assert.Empty(cut.FindAll(".aetheus-loader"));
 
@@ -56,6 +67,8 @@ public sealed class PageFedGridLoadingBarTests : BunitContext
             Assert.Empty(cut.FindAll(Bar));
             Assert.Single(cut.FindAll(".empty-state"));
         });
+        _clock.LetTheBarFinish();
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll(BarRow)));
     }
 
     [Fact]
@@ -69,8 +82,9 @@ public sealed class PageFedGridLoadingBarTests : BunitContext
             .Add(p => p.Applications, apps)
             .Add(p => p.IsLoading, true));
 
-        cut.WaitForAssertion(() => Assert.Contains("shop", cut.Markup, StringComparison.Ordinal));
-        Assert.Single(cut.FindAll(Bar));
+        _clock.LetTheLoadLast();
+        cut.WaitForAssertion(() => Assert.Single(cut.FindAll(Bar)));
+        Assert.Contains("shop", cut.Markup, StringComparison.Ordinal);
     }
 
     [Fact]

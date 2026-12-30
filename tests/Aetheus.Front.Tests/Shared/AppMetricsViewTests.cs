@@ -65,7 +65,7 @@ public sealed class AppMetricsViewTests : BunitContext
         Assert.Empty(cut.FindComponents<ZoneVeil>());
     }
 
-    /// <summary>Recette R-116: changing the period reads the series under OE's busy veil; the chart already on
+    /// <summary>Recette R-116: changing the period reads the series under LE's busy veil; the chart already on
     /// screen stays mounted underneath and no loader replaces it.</summary>
     [Fact]
     public void R116_ChangingThePeriod_VeilsTheChartZone_KeepsTheChart_AndAddsNoLoader()
@@ -118,7 +118,7 @@ public sealed class AppMetricsViewTests : BunitContext
             Assert.NotNull(cut.Find($"label[for='{id}']"));
             Assert.NotNull(cut.Find($"select#{id}"));
         }
-        // The metric picker filters as one types (OE autocomplete): its field carries its own name.
+        // The metric picker filters as one types (LE autocomplete): its field carries its own name.
         Assert.NotEmpty(cut.FindAll("[aria-label='Metric']"));
     }
 
@@ -141,7 +141,7 @@ public sealed class AppMetricsViewTests : BunitContext
         cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("[data-testid=telemetry-send-interval]")));
         Assert.DoesNotContain("TelemetrySendIntervalHourly", cut.Find("[data-testid=telemetry-send-interval]").TextContent);
 
-        // OmniDropDown options carry their index: 0 = 24h, 1 = 7d.
+        // LyraDropDown options carry their index: 0 = 24h, 1 = 7d.
         cut.Find("select#app-metrics-period").Change("1");
 
         cut.WaitForAssertion(() => Assert.Contains(

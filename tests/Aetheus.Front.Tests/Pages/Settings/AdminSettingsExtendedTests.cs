@@ -2,8 +2,8 @@
 using System.Reflection;
 using Aetheus.Front.Components.Settings;
 using Bunit;
+using LyraEuropa.Blazor.Components;
 using Microsoft.Extensions.DependencyInjection;
-using OmniEurope.Blazor.Components;
 
 namespace Aetheus.Front.Tests.Pages;
 
@@ -40,7 +40,7 @@ public class AdminSettingsExtendedTests : BunitContext
         var cut = Render<AdminSettings>();
         cut.WaitForState(() => cut.Markup.Length > 50);
 
-        var notif = Services.GetRequiredService<OmniOverlayService>();
+        var notif = Services.GetRequiredService<LyraOverlayService>();
         var method = typeof(AdminSettings).GetMethod("CopyToken", BindingFlags.NonPublic | BindingFlags.Instance)!;
         await cut.InvokeAsync(async () => await (Task)method.Invoke(cut.Instance, ["tok-abc-123"])!);
 
@@ -49,7 +49,7 @@ public class AdminSettingsExtendedTests : BunitContext
         var copy = JSInterop.Invocations.Single(i => i.Identifier == "navigator.clipboard.writeText");
         Assert.Equal("tok-abc-123", copy.Arguments[0]);
         Assert.Single(notif.Toasts());
-        Assert.Equal(OmniSeverity.Success, notif.Toasts()[0].Severity);
+        Assert.Equal(LyraSeverity.Success, notif.Toasts()[0].Severity);
     }
 
     [Fact]
@@ -61,7 +61,7 @@ public class AdminSettingsExtendedTests : BunitContext
         cut.WaitForState(() => cut.Markup.Length > 50);
 
         // Buffer is empty; key "NonExistent" is not in _editBuffer - covers the TryGetValue guard
-        var notif = Services.GetRequiredService<OmniOverlayService>();
+        var notif = Services.GetRequiredService<LyraOverlayService>();
         var method = typeof(AdminSettings).GetMethod("SaveSetting", BindingFlags.NonPublic | BindingFlags.Instance)!;
         await cut.InvokeAsync(async () => await (Task)method.Invoke(cut.Instance, ["NonExistent"])!);
 
@@ -78,13 +78,13 @@ public class AdminSettingsExtendedTests : BunitContext
         var cut = Render<AdminSettings>();
         cut.WaitForState(() => cut.Markup.Length > 50);
 
-        var notif = Services.GetRequiredService<OmniOverlayService>();
+        var notif = Services.GetRequiredService<LyraOverlayService>();
         var method = typeof(AdminSettings).GetMethod("SaveSetting", BindingFlags.NonPublic | BindingFlags.Instance)!;
         await cut.InvokeAsync(async () => await (Task)method.Invoke(cut.Instance, ["SiteName"])!);
 
         // API returns true → success toast surfaces "SettingSaved".
         Assert.Single(notif.Toasts());
-        Assert.Equal(OmniSeverity.Success, notif.Toasts()[0].Severity);
+        Assert.Equal(LyraSeverity.Success, notif.Toasts()[0].Severity);
         Assert.Equal("SettingSaved", notif.Toasts()[0].Detail);
     }
 
@@ -145,13 +145,13 @@ public class AdminSettingsExtendedTests : BunitContext
 
         _handler.SetResponse("api/auth/registration-tokens", System.Net.HttpStatusCode.NotFound);
 
-        var notif = Services.GetRequiredService<OmniOverlayService>();
+        var notif = Services.GetRequiredService<LyraOverlayService>();
         var method = typeof(AdminSettings).GetMethod("GenerateToken", BindingFlags.NonPublic | BindingFlags.Instance)!;
         await cut.InvokeAsync(async () => await (Task)method.Invoke(cut.Instance, [])!);
 
         // POST 404 → CreateRegistrationTokenAsync null → "SaveFailed" Error toast.
         Assert.Single(notif.Toasts());
-        Assert.Equal(OmniSeverity.Danger, notif.Toasts()[0].Severity);
+        Assert.Equal(LyraSeverity.Danger, notif.Toasts()[0].Severity);
     }
 
     [Fact]

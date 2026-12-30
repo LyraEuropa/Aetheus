@@ -13,7 +13,7 @@ internal static class PipelineSetupRoles
     public const string Qa = "qa";
     public const string QaExtended = "qa-extended";
     public const string SecurityHistory = "security-history";
-    public const string Candidate = "candidate";
+    public const string Candidate = UmbrellaPipelines.CandidateRole;
     public const string DeployProd = "deploy-prod";
     /// <summary>The production deployment of a monolith (the Full-stack tile): one host.</summary>
     public const string DeployProdTemplate = "application-deploy-prod";
@@ -29,6 +29,22 @@ internal static class PipelineSetupRoles
     /// Compose file: the Full-stack tile (<paramref name="fullStack"/> true) is a monolith, the other one a front and an API.</summary>
     public static string DeployProdTemplateFor(bool? fullStack) =>
         fullStack == true ? DeployProdTemplate : DeployProdFrontBackTemplate;
+
+    /// <summary>The name of the pipeline of this role, <c>&lt;prefix&gt;-&lt;suffix&gt;</c>. A project never put online names its umbrella
+    /// <c>&lt;prefix&gt;-validation</c> (<see cref="UmbrellaPipelines"/>): when it holds that one and no <c>&lt;prefix&gt;-candidate</c>,
+    /// that pipeline is the candidate role, so the wizard updates it instead of creating a candidate beside it.</summary>
+    /// <param name="existing">The names of the pipelines the project already holds.</param>
+    public static string NameIn(IReadOnlySet<string>? existing, string prefix, string suffix)
+    {
+        var name = $"{prefix}-{suffix}";
+        var validation = $"{prefix}-{UmbrellaPipelines.ValidationRole}";
+        return suffix == Candidate && existing is not null && !existing.Contains(name) && existing.Contains(validation) ? validation : name;
+    }
+
+    /// <summary>The umbrella the project holds under this prefix is a validation: nothing deploys what it builds, so no
+    /// deployment is chained to it.</summary>
+    public static bool HoldsValidationUmbrella(IReadOnlySet<string>? existing, string prefix) =>
+        UmbrellaPipelines.IsValidation(NameIn(existing, prefix, Candidate));
 
     public static bool IsDeployProdTemplate(string templateName) =>
         templateName is DeployProdTemplate or DeployProdFrontBackTemplate;

@@ -162,10 +162,15 @@ public sealed class MonitoringApi(HttpClient http) : ApiClientBase(http)
         return await Http.GetFromJsonAsync<ReclaimSpaceStatusDto>("api/data-storage/reclaim", JsonOptions.Web);
     }
 
-    /// <summary>Starts the VACUUM FULL of one purged table; refused (409) while a pipeline
-    /// runs.</summary>
-    public Task<ApiStatus> StartReclaimSpaceAsync(string table) =>
-        PostJsonNoBodyAsync("api/data-storage/reclaim", new ReclaimSpaceRequest { Table = table });
+    /// <summary>Queues the VACUUM FULL of one purged table (administrators); the view says a failure
+    /// itself.</summary>
+    public Task<ApiOutcome<ReclaimSpaceRequestResultDto, ApiError>> RequestReclaimSpaceAsync(string table) =>
+        SendForRefusalAsync<ReclaimSpaceRequestResultDto>(
+            HttpMethod.Post, "api/data-storage/reclaim", new ReclaimSpaceRequest { Table = table }, CancellationToken.None);
+
+    /// <summary>Takes a waiting request out of the queue (administrators); the view says a failure itself.</summary>
+    public Task<ApiOutcome<ApiDone, ApiError>> RemoveReclaimSpaceAsync(Guid id) =>
+        SendForRefusalAsync<ApiDone>(HttpMethod.Delete, $"api/data-storage/reclaim/{id}", null, CancellationToken.None);
 
     /// <summary>What each project the caller can read occupies, against its budget.</summary>
     public async Task<ProjectStorageReportDto?> GetProjectStorageAsync()

@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: EUPL-1.2
 using Aetheus.Front.Resources;
+using LyraEuropa.Blazor.Components;
 using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
-using OmniEurope.Blazor.Components;
 
 namespace Aetheus.Front.Tests.Services;
 
 public class UiActionsTests
 {
-    private readonly OmniOverlayService _overlay = new(new FakeTimeProvider());
+    private readonly LyraOverlayService _overlay = new(new FakeTimeProvider());
     private readonly NotifyHelper _toast;
     private readonly UiActions _sut;
 
@@ -32,7 +32,7 @@ public class UiActionsTests
             "Saved");
 
         Assert.True(result);
-        AssertToast(OmniSeverity.Success, "Saved", "Saved");
+        AssertToast(LyraSeverity.Success, "Saved", "Saved");
     }
 
     [Fact]
@@ -46,7 +46,7 @@ public class UiActionsTests
             onSuccess: _ => { called = true; return Task.CompletedTask; });
 
         Assert.True(called);
-        AssertToast(OmniSeverity.Success, "Saved", "Saved");
+        AssertToast(LyraSeverity.Success, "Saved", "Saved");
     }
 
     [Fact]
@@ -57,7 +57,7 @@ public class UiActionsTests
             "Saved");
 
         Assert.False(result);
-        AssertToast(OmniSeverity.Danger, "Error", "SaveFailed");
+        AssertToast(LyraSeverity.Danger, "Error", "SaveFailed");
     }
 
     [Fact]
@@ -71,7 +71,7 @@ public class UiActionsTests
             onSuccess: _ => { called = true; return Task.CompletedTask; });
 
         Assert.False(called);
-        AssertToast(OmniSeverity.Danger, "Error", "SaveFailed");
+        AssertToast(LyraSeverity.Danger, "Error", "SaveFailed");
     }
 
     // --- RunAsync (bool result) ---
@@ -84,7 +84,7 @@ public class UiActionsTests
             "Deleted");
 
         Assert.True(result);
-        AssertToast(OmniSeverity.Success, "Saved", "Deleted");
+        AssertToast(LyraSeverity.Success, "Saved", "Deleted");
     }
 
     [Fact]
@@ -98,7 +98,7 @@ public class UiActionsTests
             onSuccess: () => { called = true; return Task.CompletedTask; });
 
         Assert.True(called);
-        AssertToast(OmniSeverity.Success, "Saved", "Deleted");
+        AssertToast(LyraSeverity.Success, "Saved", "Deleted");
     }
 
     [Fact]
@@ -109,7 +109,7 @@ public class UiActionsTests
             "Deleted");
 
         Assert.False(result);
-        AssertToast(OmniSeverity.Danger, "Error", "SaveFailed");
+        AssertToast(LyraSeverity.Danger, "Error", "SaveFailed");
     }
 
     [Fact]
@@ -123,10 +123,10 @@ public class UiActionsTests
             onSuccess: () => { called = true; return Task.CompletedTask; });
 
         Assert.False(called);
-        AssertToast(OmniSeverity.Danger, "Error", "SaveFailed");
+        AssertToast(LyraSeverity.Danger, "Error", "SaveFailed");
     }
 
-    private void AssertToast(OmniSeverity severity, string summary, string detail)
+    private void AssertToast(LyraSeverity severity, string summary, string detail)
     {
         var message = Assert.Single(_overlay.Toasts());
         Assert.Equal(severity, message.Severity);

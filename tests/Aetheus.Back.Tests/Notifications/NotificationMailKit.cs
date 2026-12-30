@@ -10,7 +10,7 @@ using NSubstitute;
 namespace Aetheus.Back.Tests;
 
 /// <summary>
-/// Builds notification mails through the real template renderer (OmniMailRenderer), with a repository
+/// Builds notification mails through the real template renderer (LyraMailRenderer), with a repository
 /// that holds no stored template unless one is given and returns the recipient preferences given.
 /// </summary>
 internal static class NotificationMailKit

@@ -44,9 +44,9 @@ internal static class PipelineSetupReconcile
         var targets = new List<PipelineSetupReconcileTarget>();
         foreach (var role in selectedRoles.Where(role => Coordinators.Contains(role.Suffix)))
         {
-            var name = $"{choices.Prefix}-{role.Suffix}";
+            var name = NameOf(role.Suffix);
             if (!existing.Contains(name)) continue;
-            bool Present(string suffix) => created.Contains(suffix) || existing.Contains($"{choices.Prefix}-{suffix}");
+            bool Present(string suffix) => created.Contains(suffix) || existing.Contains(NameOf(suffix));
             targets.Add(new PipelineSetupReconcileTarget
             {
                 PipelineName = name,
@@ -56,9 +56,10 @@ internal static class PipelineSetupReconcile
                 [
                     .. PipelineSetupYamlBuilder.PipelineVariables(choices.AnalyticsPackageTemplate)
                         .Where(pair => Present(pair.Role))
-                        .Select(pair => new PipelineSetupReconcileVariable { Name = pair.Variable, Value = $"{choices.Prefix}-{pair.Role}" })
+                        .Select(pair => new PipelineSetupReconcileVariable { Name = pair.Variable, Value = NameOf(pair.Role) })
                 ],
-                DeployAfterSuccess = role.Suffix == PipelineSetupRoles.Candidate && choices.RunDeployAfterCandidate && Present(PipelineSetupRoles.DeployProd)
+                DeployAfterSuccess = role.Suffix == PipelineSetupRoles.Candidate && !UmbrellaPipelines.IsValidation(name)
+                    && choices.RunDeployAfterCandidate && Present(PipelineSetupRoles.DeployProd)
                     ? $"{choices.Prefix}-{PipelineSetupRoles.DeployProd}"
                     : null
             });
@@ -80,6 +81,8 @@ internal static class PipelineSetupReconcile
         }
 
         return targets;
+
+        string NameOf(string suffix) => PipelineSetupRoles.NameIn(existing, choices.Prefix, suffix);
     }
 
     private static bool HoldsServerChoice(string templateName) =>
@@ -134,12 +137,12 @@ internal sealed class PipelineSetupReconcileState(ApiClient api)
     {
         if (await ApplyAsync(projectId, targets) is not { } items)
         {
-            toast.Notify(OmniSeverity.Warning, "PipelineSetupReconcileTitle", localizer["PipelineSetupReconcileFailed"].Value);
+            toast.Notify(LyraSeverity.Warning, "PipelineSetupReconcileTitle", localizer["PipelineSetupReconcileFailed"].Value);
             return;
         }
 
         foreach (var item in items.Where(item => item.Outcome != PipelineSetupReconcileOutcome.Unchanged))
-            toast.Notify(item.Outcome == PipelineSetupReconcileOutcome.Updated ? OmniSeverity.Success : OmniSeverity.Warning,
+            toast.Notify(item.Outcome == PipelineSetupReconcileOutcome.Updated ? LyraSeverity.Success : LyraSeverity.Warning,
                 "PipelineSetupReconcileTitle", PipelineSetupReconcileText.Sentence(localizer, item));
     }
 

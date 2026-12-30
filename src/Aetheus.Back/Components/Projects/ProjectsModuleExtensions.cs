@@ -7,6 +7,8 @@ public static class ProjectsModuleExtensions
     {
         services.AddScoped<IProjectRepository, ProjectRepository>();
         services.AddScoped<IProjectService, ProjectService>();
+        services.AddScoped<IOrganizationOwnerRepository, OrganizationOwnerRepository>();
+        services.AddScoped<IOrganizationOwnerService, OrganizationOwnerService>();
         services.AddScoped<IProjectStatusRepository, ProjectStatusRepository>();
         services.AddScoped<IProjectStatusService, ProjectStatusService>();
         services.AddScoped<IProjectDeletionRepository, ProjectDeletionRepository>();
@@ -20,12 +22,21 @@ public static class ProjectsModuleExtensions
         services.AddScoped<IProjectServerCleanupService, ProjectServerCleanupService>();
         services.AddScoped<IProjectDataRetentionRepository, ProjectDataRetentionRepository>();
         services.AddScoped<IProjectDataRetentionService, ProjectDataRetentionService>();
+        services.AddScoped<IProjectNuGetPackageRepository, ProjectNuGetPackageRepository>();
+        services.AddScoped<IProjectNuGetPackageService, ProjectNuGetPackageService>();
+        services.AddHostedService<ProjectNuGetPackageWorker>();
         services.AddScoped<IProjectStorageRepository, ProjectStorageRepository>();
         services.AddScoped<IProjectStorageBudgetService, ProjectStorageBudgetService>();
         services.AddHostedService<ProjectStorageBudgetWorker>();
         services.AddScoped<IReclaimSpaceRepository, ReclaimSpaceRepository>();
         services.AddScoped<IReclaimSpaceService, ReclaimSpaceService>();
-        services.AddSingleton<ReclaimSpaceTracker>();
+        services.AddScoped<IReclaimSpaceRunner, ReclaimSpaceRunner>();
+        services.AddScoped<ReclaimSpaceQueue>();
+        services.AddSingleton<ReclaimSpaceSignal>();
+        services.AddSingleton<PurgedTablesTurn>();
+        services.AddSingleton<ProjectStorageStateCache>();
+        services.AddScoped<IPurgedTablesGate, PurgedTablesGate>();
+        services.AddHostedService<ReclaimSpaceQueueWorker>();
         return services;
     }
 }

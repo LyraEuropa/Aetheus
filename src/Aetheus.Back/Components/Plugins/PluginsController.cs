@@ -6,21 +6,21 @@ namespace Aetheus.Back.Components.Plugins;
 [ApiController]
 [Route("api/plugins")]
 [Authorize(Roles = "Admin")]
-public class PluginsController(IPluginService pluginService) : ControllerBase
+public class PluginsController(IPluginService pluginService, IResourceAuthorizationService authz) : ControllerBase
 {
     [HttpGet]
     public async Task<ActionResult<PaginatedResult<PluginRegistrationDto>>> GetPlugins(
         [FromQuery] PaginationRequest request, CancellationToken ct,
         [FromQuery, Range(1, int.MaxValue)] int? organizationId = null)
     {
-        // R-12: the Administration organization switcher narrows the list to one organization's plugins.
-        return Ok(await pluginService.GetPluginsPageAsync(request, ct, organizationId));
+        // R-12, ORG25-1: one organization's plugins, the one named or the one chosen for the site.
+        return Ok(await pluginService.GetPluginsPageAsync(request, ct, organizationId ?? authz.SelectedOrganizationId));
     }
 
     /// <summary>The authors the plugins list's Author column filter offers.</summary>
     [HttpGet("filter-values")]
     public async Task<ActionResult<PluginFilterValuesDto>> GetFilterValues(CancellationToken ct) =>
-        Ok(await pluginService.GetFilterValuesAsync(ct));
+        Ok(await pluginService.GetFilterValuesAsync(ct, authz.SelectedOrganizationId));
 
     [HttpGet("{id:int}")]
     public async Task<ActionResult<PluginRegistrationDto>> GetPlugin(int id, CancellationToken ct)
@@ -33,7 +33,8 @@ public class PluginsController(IPluginService pluginService) : ControllerBase
     [HttpPost]
     public async Task<ActionResult<PluginRegistrationDto>> RegisterPlugin([FromBody] RegisterPluginRequest request, CancellationToken ct)
     {
-        var result = await pluginService.RegisterPluginAsync(request, ct);
+        var organizationId = await authz.RequireCreationOrganizationAsync(User, ResourceType.Project, request.OrganizationId, ct);
+        var result = await pluginService.RegisterPluginAsync(request with { OrganizationId = organizationId }, ct);
         return CreatedAtAction(nameof(GetPlugin), new { id = result.Id }, result);
     }
 

@@ -9,7 +9,7 @@ namespace Aetheus.Front.Tests.Pages.Servers;
 /// nothing. </summary>
 public class ServerLiveGridRowsTests : BunitContext
 {
-    private const string NewRowClass = "omni-data-grid__row--new";
+    private const string NewRowClass = "lyra-data-grid__row--new";
 
     public ServerLiveGridRowsTests() => BunitTestHelper.RegisterServices(this);
 

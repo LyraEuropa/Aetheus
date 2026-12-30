@@ -7,53 +7,53 @@
 @* PLAN-005 lot 3, recette R-21: the organization's scheduled pipelines on one page, to see at a glance what runs
    when and what runs at the same time. Tiles, the night and week calendar (lot 4, a drop writes once) and the
    cards. One visible action, the rest in the menus; a write is held under the application's one veil. *@
-<OmniPageHeader Title="@L["PipelineSchedule"]" Subtitle="@L["PipelineScheduleSubtitle"]">
-    <Icon><OmniIcon Name="OmniIconName.CalendarBlank" /></Icon>
+<LyraPageHeader Title="@L["PipelineSchedule"]" Subtitle="@L["PipelineScheduleSubtitle"]">
+    <Icon><LyraIcon Name="LyraIconName.CalendarBlank" /></Icon>
     <ActionsContent>
-        <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@(() => OpenDialogAsync(null))" Disabled="@(!CanSchedule)"
-                    title="@(CanSchedule ? null : L["SchedulePermissionDenied"].Value)" data-testid="schedule-main-action" Label="@L["SchedulePipeline"]"><Icon><OmniIcon Name="OmniIconName.Add" /></Icon><ChildContent><span>@L["SchedulePipeline"]</span></ChildContent></OmniButton>
+        <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@(() => OpenDialogAsync(null))" Disabled="@(!CanSchedule)"
+                    title="@(CanSchedule ? null : L["SchedulePermissionDenied"].Value)" data-testid="schedule-main-action" Label="@L["SchedulePipeline"]"><Icon><LyraIcon Name="LyraIconName.Add" /></Icon><ChildContent><span>@L["SchedulePipeline"]</span></ChildContent></LyraButton>
     </ActionsContent>
     <MenuContent>
-        <OmniMenuItem OnClick="@ReloadAsync" data-testid="schedule-menu-refresh"><Icon><OmniIcon Name="OmniIconName.Refresh" /></Icon><ChildContent>@L["Refresh"]</ChildContent></OmniMenuItem>
-        <OmniMenuItem Href="pipelines" data-testid="schedule-menu-pipelines"><Icon><OmniIcon Name="OmniIconName.Graph" /></Icon><ChildContent>@L["ScheduleOpenPipelines"]</ChildContent></OmniMenuItem>
+        <LyraMenuItem OnClick="@ReloadAsync" data-testid="schedule-menu-refresh"><Icon><LyraIcon Name="LyraIconName.Refresh" /></Icon><ChildContent>@L["Refresh"]</ChildContent></LyraMenuItem>
+        <LyraMenuItem Href="pipelines" data-testid="schedule-menu-pipelines"><Icon><LyraIcon Name="LyraIconName.Graph" /></Icon><ChildContent>@L["ScheduleOpenPipelines"]</ChildContent></LyraMenuItem>
     </MenuContent>
-</OmniPageHeader>
+</LyraPageHeader>
 
-<OmniStack Gap="OmniSpacing.Large">
+<LyraStack Gap="LyraSpacing.Large">
     @if (_failure is { } failure)
     {
         <PipelineScheduleRefusal Status="@failure.Status" Message="@failure.Message" OnReload="@ReloadAsync" />
     }
 
-    @if (Organizations.Active is null)
+    @if (Organizations.OnlyOne is null)
     {
         @* R-34: no dead end, the organization is chosen right here. *@
         <OrganizationRequiredPrompt Message="@L["ScheduleNoOrganization"]" />
     }
     else if (_plan is not null && _summary is not null)
     {
-        <OmniTileGrid Columns="4">
-            <OmniStatTile Value="@_summary.EnabledCount.ToString(System.Globalization.CultureInfo.CurrentCulture)" Title="@L["ScheduleTileTasks"]" Detail="@TasksDetail" data-testid="schedule-tile-tasks">
-                <Icon><OmniIcon Name="OmniIconName.CalendarBlank" /></Icon>
-            </OmniStatTile>
-            <OmniStatTile Value="@_summary.TonightRuns.ToString(System.Globalization.CultureInfo.CurrentCulture)" Title="@L["ScheduleTileTonight"]" Detail="@TonightDetail" data-testid="schedule-tile-tonight">
-                <Icon><OmniIcon Name="OmniIconName.Layers" /></Icon>
-            </OmniStatTile>
-            <OmniStatTile Value="@_summary.Overlaps.Count.ToString(System.Globalization.CultureInfo.CurrentCulture)" Title="@L["ScheduleTileOverlaps"]" Detail="@OverlapsDetail"
+        <LyraTileGrid Columns="4">
+            <LyraStatTile Value="@_summary.EnabledCount.ToString(System.Globalization.CultureInfo.CurrentCulture)" Title="@L["ScheduleTileTasks"]" Detail="@TasksDetail" data-testid="schedule-tile-tasks">
+                <Icon><LyraIcon Name="LyraIconName.CalendarBlank" /></Icon>
+            </LyraStatTile>
+            <LyraStatTile Value="@_summary.TonightRuns.ToString(System.Globalization.CultureInfo.CurrentCulture)" Title="@L["ScheduleTileTonight"]" Detail="@TonightDetail" data-testid="schedule-tile-tonight">
+                <Icon><LyraIcon Name="LyraIconName.Layers" /></Icon>
+            </LyraStatTile>
+            <LyraStatTile Value="@_summary.Overlaps.Count.ToString(System.Globalization.CultureInfo.CurrentCulture)" Title="@L["ScheduleTileOverlaps"]" Detail="@OverlapsDetail"
                           OnClick="@ToggleOverlapFilter" data-testid="schedule-tile-overlaps">
-                <Icon><OmniIcon Name="@(_summary.Overlaps.Count > 0 ? OmniIconName.Warning : OmniIconName.CheckCircle)" /></Icon>
-            </OmniStatTile>
-            <OmniStatTile Value="@NextValue" Title="@L["ScheduleTileNext"]" Detail="@NextDetail" data-testid="schedule-tile-next">
-                <Icon><OmniIcon Name="OmniIconName.Timer" /></Icon>
-            </OmniStatTile>
-        </OmniTileGrid>
+                <Icon><LyraIcon Name="@(_summary.Overlaps.Count > 0 ? LyraIconName.Warning : LyraIconName.CheckCircle)" /></Icon>
+            </LyraStatTile>
+            <LyraStatTile Value="@NextValue" Title="@L["ScheduleTileNext"]" Detail="@NextDetail" data-testid="schedule-tile-next">
+                <Icon><LyraIcon Name="LyraIconName.Timer" /></Icon>
+            </LyraStatTile>
+        </LyraTileGrid>
 
         <PipelineScheduleFilters Plan="@_plan" Genres="@Genres" Server="@ServerFilter" Hidden="@_hidden" OnShow="@ShowAsync" OnShowAll="@ShowAllAsync" />
 
         <PipelineSchedulePlanView Plan="@ViewPlan" Zone="@Zone" NowUtc="@NowUtc" CanWrite="@CanWrite" LoadRange="@LoadRangeAsync" OnMove="@WriteMoveAsync" OnServerActionMove="@WriteServerActionMoveAsync" OnHide="@HideAsync" OnTaskAction="@HandleTaskActionAsync" />
 
 
-        <OmniHeading Level="OmniHeadingLevel.H2" Help="@TimeHelp">@L["ScheduleTasks"]</OmniHeading>
+        <LyraHeading Level="LyraHeadingLevel.H2" Help="@TimeHelp">@L["ScheduleTasks"]</LyraHeading>
 
         @if (VisibleTasks.Count == 0 && VisibleServerActions.Count == 0)
         {
@@ -61,7 +61,7 @@
         }
         else
         {
-            <OmniTileGrid Columns="3" MinColumnWidth="19rem" EqualHeights="false">
+            <LyraTileGrid Columns="3" MinColumnWidth="19rem" EqualHeights="false">
                 @foreach (var item in VisibleTasks)
                 {
                     <PipelineScheduleTaskCard @key="item.PipelineId" Item="@item" Summary="@_summary" Zone="@Zone" NowUtc="@NowUtc" WindowDays="@WindowDays"
@@ -71,7 +71,7 @@
                 {
                     <ServerActionScheduleCard @key="action.Id" Item="@action" Summary="@_summary" Zone="@Zone" NowUtc="@NowUtc" WindowDays="@WindowDays" />
                 }
-            </OmniTileGrid>
+            </LyraTileGrid>
         }
     }
-</OmniStack>
+</LyraStack>

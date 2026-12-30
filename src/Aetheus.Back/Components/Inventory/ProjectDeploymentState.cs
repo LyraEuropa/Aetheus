@@ -31,17 +31,11 @@ internal static class ProjectDeploymentState
     }
 
     /// <summary>
-    /// The candidate pipeline among a project's pipelines, by the rule the dependency updates follow
-    /// (<c>DependencyUpdateRoles.Candidate</c>): the first one extending the template <c>application-candidate</c>, else the
-    /// first one with no template whose name ends with <c>-candidate</c>. Pipelines come ordered by id.
+    /// The umbrella pipelines among a project's pipelines (<see cref="UmbrellaPipelines"/>), the candidate and the validation, by
+    /// the rule the dependency updates follow (<c>DependencyUpdateRoles.Candidate</c>). Both are read: a project that runs nowhere
+    /// would ship what the latest run of either built, and a validation is the only umbrella of what is never put online.
     /// </summary>
-    public static int? CandidatePipelineId(IEnumerable<(int Id, string Name, string? TemplateReferenceName)> pipelines)
-    {
-        var list = pipelines.ToList();
-        var byTemplate = list.FirstOrDefault(pipeline => DeliveryTemplateNames.Is(pipeline.TemplateReferenceName, DeliveryTemplateNames.Candidate));
-        if (byTemplate != default) return byTemplate.Id;
-        var byName = list.FirstOrDefault(pipeline => string.IsNullOrWhiteSpace(pipeline.TemplateReferenceName)
-            && pipeline.Name.EndsWith("-candidate", StringComparison.OrdinalIgnoreCase));
-        return byName == default ? null : byName.Id;
-    }
+    public static IReadOnlyList<int> CandidatePipelineIds(IEnumerable<(int Id, string Name, string? TemplateReferenceName)> pipelines) =>
+        [.. UmbrellaPipelines.Among(pipelines, pipeline => pipeline.Id, pipeline => pipeline.Name, pipeline => pipeline.TemplateReferenceName)
+            .Select(pipeline => pipeline.Id)];
 }

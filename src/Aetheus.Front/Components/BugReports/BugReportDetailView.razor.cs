@@ -25,7 +25,7 @@ public partial class BugReportDetailView
     private bool _changing;
     private (int Project, int Report)? _loaded;
 
-    private OmniTone StatusTone => _report?.Status == BugReportStatus.Open ? OmniTone.Warning : OmniTone.Success;
+    private LyraTone StatusTone => _report?.Status == BugReportStatus.Open ? LyraTone.Warning : LyraTone.Success;
 
     private string StatusText => _report?.Status == BugReportStatus.Open ? L["BugReportStatusOpen"] : L["BugReportStatusClosed"];
 

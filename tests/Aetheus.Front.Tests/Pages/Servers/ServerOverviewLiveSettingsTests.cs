@@ -36,7 +36,7 @@ public sealed class ServerOverviewLiveSettingsTests : BunitContext
         _handler.SetJsonResponse("api/monitoring/servers/1/metrics", new List<ServerMetricDto>());
     }
 
-    private ImmediateDialogService Dialog => (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+    private ImmediateDialogService Dialog => (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
 
     private async Task<ServerDetailLoader> LoaderAsync()
     {

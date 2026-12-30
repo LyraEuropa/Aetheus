@@ -18,11 +18,10 @@ public class ProjectServiceProjectServerTests
 
     public ProjectServiceProjectServerTests()
     {
-        var orgService = Substitute.For<IOrganizationService>();
-        orgService.GetDefaultOrganizationIdAsync(Arg.Any<CancellationToken>()).Returns(1);
         _sut = new ProjectService(_repo, Substitute.For<IAuditService>(), Substitute.For<IEntityChangeNotifier>(),
-            orgService, Substitute.For<IServerLifecycleService>(), TimeProvider.System, Substitute.For<IMemoryCache>(), Substitute.For<Aetheus.Back.Components.PortRegistry.IPortRegistryService>(),
-            Substitute.For<Aetheus.Back.Components.Notifications.IUserNotificationService>());
+            Substitute.For<IServerLifecycleService>(), TimeProvider.System, Substitute.For<IMemoryCache>(), Substitute.For<Aetheus.Back.Components.PortRegistry.IPortRegistryService>(),
+            Substitute.For<Aetheus.Back.Components.Notifications.IUserNotificationService>(),
+            Substitute.For<Aetheus.Back.Components.AppMonitoring.IAppMonitoringService>(), Substitute.For<IDbTransactionScope>());
     }
 
     private static ProjectServer Entity(int id = 1) =>

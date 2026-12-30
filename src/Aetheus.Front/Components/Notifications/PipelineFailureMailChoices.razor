@@ -4,16 +4,16 @@
    started by a schedule mails nothing on failure until the user turns it on. Nothing is drawn without a choice. *@
 @if (_choices.Count > 0)
 {
-    <OmniSettingsSection Title="@L["PipelineFailureMailsTitle"]" Description="@L["PipelineFailureMailsHint"]" Paired="true">
+    <LyraSettingsSection Title="@L["PipelineFailureMailsTitle"]" Description="@L["PipelineFailureMailsHint"]" Paired="true">
         @foreach (var choice in _choices)
         {
-            <OmniSettingsTile Title="@choice.PipelineName" Class="pipeline-failure-mail-choice">
-                <Icon><OmniIcon Name="@NotificationLabels.EventIcon(NotificationEventTypes.PipelineFailed)" /></Icon>
+            <LyraSettingsTile Title="@choice.PipelineName" Class="pipeline-failure-mail-choice">
+                <Icon><LyraIcon Name="@NotificationLabels.EventIcon(NotificationEventTypes.PipelineFailed)" /></Icon>
                 <ChildContent>
-                    <OmniSwitch Value="@choice.IsEnabled" ValueExpression="@(() => choice.IsEnabled)" aria-label="@choice.PipelineName"
+                    <LyraSwitch Value="@choice.IsEnabled" ValueExpression="@(() => choice.IsEnabled)" aria-label="@choice.PipelineName"
                                 ValueChanged="@((bool value) => SaveAsync(choice, value))" />
                 </ChildContent>
-            </OmniSettingsTile>
+            </LyraSettingsTile>
         }
-    </OmniSettingsSection>
+    </LyraSettingsSection>
 }

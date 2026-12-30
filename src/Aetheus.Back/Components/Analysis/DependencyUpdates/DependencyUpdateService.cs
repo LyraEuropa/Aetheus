@@ -346,13 +346,16 @@ internal sealed class DependencyUpdateService(
 }
 
 /// <summary>Which pipelines of a project are its CI, its QA and its candidate: by the template they extend, else by the name the setup
-/// wizard gives them (<c>&lt;prefix&gt;-ci</c>, <c>&lt;prefix&gt;-qa</c>, never <c>-qa-extended</c>, <c>&lt;prefix&gt;-candidate</c>). The
-/// first by id when several match. The CI and the QA run on the update's branch; the candidate never does: it runs on the integration
-/// branch once the update is merged there (decision of 2026-12-09, <see cref="DependencyUpdateAutoMerge"/>).</summary>
+/// wizard gives them (<c>&lt;prefix&gt;-ci</c>, <c>&lt;prefix&gt;-qa</c>, never <c>-qa-extended</c>). The first by id when several
+/// match. The candidate is the umbrella (<see cref="UmbrellaPipelines"/>): <c>-candidate</c> when the project has one, else
+/// <c>-validation</c>, so that the updates of a project never put online are followed and merged too. The CI and the QA run on the
+/// update's branch; the candidate never does: it runs on the integration branch once the update is merged there (decision of
+/// 2026-12-09, <see cref="DependencyUpdateAutoMerge"/>).</summary>
 internal static class DependencyUpdateRoles
 {
     public static DependencyUpdatePipeline? Candidate(IReadOnlyList<DependencyUpdatePipeline> pipelines) =>
-        Find(pipelines, DeliveryTemplateNames.Candidate, "-candidate");
+        UmbrellaPipelines.Among(pipelines, pipeline => pipeline.Id, pipeline => pipeline.Name, pipeline => pipeline.TemplateReferenceName)
+            .FirstOrDefault();
 
     public static DependencyUpdatePipeline? Ci(IReadOnlyList<DependencyUpdatePipeline> pipelines) =>
         Find(pipelines, DeliveryTemplateNames.Ci, "-ci");

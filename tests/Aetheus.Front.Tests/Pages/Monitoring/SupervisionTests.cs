@@ -24,7 +24,6 @@ public sealed class SupervisionTests : BunitContext
         var lastEvent = new DateTime(2026, 8, 28, 21, 57, 0, DateTimeKind.Utc);
         _handler.SetJsonResponse("api/appmonitoring/summary", new AppMonitoringSummaryDto
         {
-            TotalCount = 2,
             Applications =
             [
                 new MonitoredAppStatusDto { Id = 3, Name = "Aetheus", ProjectId = 1, ProjectName = "Aetheus", CurrentStatus = AppHealthStatus.Up, LastEventAt = lastEvent },
@@ -43,96 +42,19 @@ public sealed class SupervisionTests : BunitContext
     }
 
     [Fact]
-    public void R23_TheOnlineTotal_ShowsZero_AndKeepsTheWaitingHint_WhenEveryApplicationStillWaits()
+    public void D22_ThePageKeepsItsTitle_WithoutTilesNorTheAudienceNote()
     {
         _handler.SetJsonResponse("api/appmonitoring/summary", new AppMonitoringSummaryDto
         {
-            TotalCount = 1,
-            UpCount = 1,
-            Applications = [new MonitoredAppStatusDto { Id = 3, Name = "w1", ProjectId = 1, CurrentStatus = AppHealthStatus.Up, OnlineVisitorState = OnlineAudienceState.Waiting }],
-            Audience = new AppAudienceTotalsDto { ApplicationCount = 1, OnlineVisitors = 0, OnlineVisitorState = OnlineAudienceState.Waiting, OnlineVisitorLastEventAt = new DateTime(2026, 11, 5, 10, 0, 0, DateTimeKind.Utc) }
-        });
-
-        var cut = Render<Supervision>();
-
-        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("[data-testid='supervision-online-tile']")));
-        var tile = cut.Find("[data-testid='supervision-online-tile']");
-        Assert.Equal("0", tile.QuerySelector(".omni-stat-tile__value")!.TextContent.Trim());
-        Assert.Contains("OnlineUsersWaitingHint", tile.TextContent, StringComparison.Ordinal);
-        Assert.Contains("OnlineUsersWaitingLast", tile.TextContent, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void TheOnlineTotal_IsNotDrawn_WhenEveryMeasuringApplicationIsOutOfService()
-    {
-        // User decision 2026-12-17: the back reports Unavailable when every application that measures its audience is down.
-        _handler.SetJsonResponse("api/appmonitoring/summary", new AppMonitoringSummaryDto
-        {
-            TotalCount = 1,
-            DownCount = 1,
-            Applications = [new MonitoredAppStatusDto { Id = 3, Name = "w1", ProjectId = 1, CurrentStatus = AppHealthStatus.Down, OnlineVisitorState = OnlineAudienceState.Unavailable }],
-            Audience = new AppAudienceTotalsDto { ApplicationCount = 1, OnlineVisitors = 0, OnlineVisitorState = OnlineAudienceState.Unavailable, VisitorsThisMonth = 40 }
-        });
-
-        var cut = Render<Supervision>();
-
-        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll(".supervision-totals > .omni-stat-tile")));
-        Assert.Empty(cut.FindAll("[data-testid='supervision-online-tile']"));
-        Assert.Empty(cut.FindAll("[data-testid='online-audience']"));
-    }
-
-    [Fact]
-    public void R468_TheTotalsOfEveryApplication_SitAboveTheList()
-    {
-        _handler.SetJsonResponse("api/appmonitoring/summary", new AppMonitoringSummaryDto
-        {
-            TotalCount = 3,
             UpCount = 2,
-            DownCount = 1,
-            Applications = [new MonitoredAppStatusDto { Id = 3, Name = "Aetheus", ProjectId = 1, CurrentStatus = AppHealthStatus.Up }],
-            Audience = new AppAudienceTotalsDto
-            {
-                ApplicationCount = 2,
-                OnlineVisitors = 7,
-                OnlineVisitorState = OnlineAudienceState.Measured,
-                VisitorsToday = 5,
-                VisitorsThisWeek = 12,
-                VisitorsThisMonth = 40,
-                SessionsThisMonth = 90,
-                PageViewsThisMonth = 600
-            }
-        });
-
-        var cut = Render<Supervision>();
-
-        cut.WaitForAssertion(() => Assert.Equal(7, cut.FindAll(".supervision-totals > .omni-stat-tile").Count));
-        var tiles = cut.FindAll(".supervision-totals > .omni-stat-tile")
-            .ToDictionary(
-                tile => tile.QuerySelector(".omni-stat-tile__label")!.TextContent.Trim(),
-                tile => tile.QuerySelector(".omni-stat-tile__value")!.TextContent.Trim());
-        Assert.Equal("3", tiles["MonitoredApps"]);
-        Assert.Equal("7", tiles["CurrentVisitors"]);
-        Assert.Equal("5", tiles["UniqueVisitorsToday"]);
-        Assert.Equal("12", tiles["UniqueVisitorsThisWeek"]);
-        Assert.Equal("40", tiles["UniqueVisitorsThisMonth"]);
-        Assert.Equal("90", tiles["SessionsThisMonth"]);
-        Assert.Equal("600", tiles["PageViewsThisMonth"]);
-        // Two applications are added up: the page says a visitor of both counts in each.
-        Assert.Contains("SupervisionAudienceNote", cut.Markup, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void R468_WithoutAnAudience_OnlyTheApplicationsAreCounted()
-    {
-        _handler.SetJsonResponse("api/appmonitoring/summary", new AppMonitoringSummaryDto
-        {
-            TotalCount = 1,
             Applications = [new MonitoredAppStatusDto { Id = 3, Name = "Aetheus", ProjectId = 1, CurrentStatus = AppHealthStatus.Up }]
         });
 
         var cut = Render<Supervision>();
 
-        cut.WaitForAssertion(() => Assert.Single(cut.FindAll(".supervision-totals > .omni-stat-tile")));
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll(".supervision-projects-grid")));
+        Assert.Contains("Supervision", cut.Markup, StringComparison.Ordinal);
+        Assert.Empty(cut.FindAll(".lyra-stat-tile"));
         Assert.DoesNotContain("SupervisionAudienceNote", cut.Markup, StringComparison.Ordinal);
     }
 
@@ -155,7 +77,8 @@ public sealed class SupervisionTests : BunitContext
         var cut = Render<Supervision>();
 
         cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll(".supervision-projects-grid")));
-        Assert.DoesNotContain("ReclaimSpaceHelp", cut.Markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("ReclaimSpaceTab", cut.Markup, StringComparison.Ordinal);
+        Assert.Empty(cut.FindAll(".supervision-tabs"));
         Assert.DoesNotContain(_handler.Requests, request => request.Url.Contains("reclaim", StringComparison.Ordinal));
     }
 

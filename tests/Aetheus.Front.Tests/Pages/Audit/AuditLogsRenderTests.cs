@@ -82,7 +82,7 @@ public class AuditLogsRenderTests : BunitContext
             Filters =
             [
                 new GridFilterDescriptor(nameof(AuditLogDto.Timestamp), "2026-09-01T08:00:00Z",
-                    OmniDataGridFilterOperator.GreaterThanOrEquals, OmniDataGridFilterOperator.LessThan, "2026-09-02T18:30:00Z")
+                    LyraDataGridFilterOperator.GreaterThanOrEquals, LyraDataGridFilterOperator.LessThan, "2026-09-02T18:30:00Z")
             ]
         }));
 
@@ -102,20 +102,20 @@ public class AuditLogsRenderTests : BunitContext
     /// <summary>Every action takes the colour of the change it records, not only Created / Updated
     /// / Deleted; a failure or a deletion wins over any other word of the name.</summary>
     [Theory]
-    [InlineData("Created", OmniTone.Success)]
-    [InlineData("Updated", OmniTone.Accent)]
-    [InlineData("Deleted", OmniTone.Danger)]
-    [InlineData("Login", OmniTone.Success)]
-    [InlineData("LoginFailed.InvalidCredentials", OmniTone.Danger)]
-    [InlineData("DeletedSecret", OmniTone.Danger)]
-    [InlineData("CreatedSecret", OmniTone.Success)]
-    [InlineData("RevealedSecret", OmniTone.Warning)]
-    [InlineData("RotatedIngestKeyForDeploy", OmniTone.Warning)]
-    [InlineData("AgentUpdateConfirmationFailed", OmniTone.Danger)]
-    [InlineData("BlockedByPreflight", OmniTone.Danger)]
-    [InlineData("Role.PermissionsUpdated", OmniTone.Accent)]
-    [InlineData("DomainEvent", OmniTone.Neutral)]
-    public void ActionBadge_FollowsTheKindOfChange(string action, OmniTone expected)
+    [InlineData("Created", LyraTone.Success)]
+    [InlineData("Updated", LyraTone.Accent)]
+    [InlineData("Deleted", LyraTone.Danger)]
+    [InlineData("Login", LyraTone.Success)]
+    [InlineData("LoginFailed.InvalidCredentials", LyraTone.Danger)]
+    [InlineData("DeletedSecret", LyraTone.Danger)]
+    [InlineData("CreatedSecret", LyraTone.Success)]
+    [InlineData("RevealedSecret", LyraTone.Warning)]
+    [InlineData("RotatedIngestKeyForDeploy", LyraTone.Warning)]
+    [InlineData("AgentUpdateConfirmationFailed", LyraTone.Danger)]
+    [InlineData("BlockedByPreflight", LyraTone.Danger)]
+    [InlineData("Role.PermissionsUpdated", LyraTone.Accent)]
+    [InlineData("DomainEvent", LyraTone.Neutral)]
+    public void ActionBadge_FollowsTheKindOfChange(string action, LyraTone expected)
     {
         Assert.Equal(expected, AuditActionPresentation.Badge(action));
     }
@@ -154,9 +154,9 @@ public class AuditLogsRenderTests : BunitContext
         {
             Filters =
             [
-                new GridFilterDescriptor(nameof(AuditLogDto.Username), "admin", OmniDataGridFilterOperator.Contains),
-                new GridFilterDescriptor(nameof(AuditLogDto.Action), $"Created{separator}Deleted", OmniDataGridFilterOperator.In),
-                new GridFilterDescriptor(nameof(AuditLogDto.EntityType), "Server", OmniDataGridFilterOperator.In)
+                new GridFilterDescriptor(nameof(AuditLogDto.Username), "admin", LyraDataGridFilterOperator.Contains),
+                new GridFilterDescriptor(nameof(AuditLogDto.Action), $"Created{separator}Deleted", LyraDataGridFilterOperator.In),
+                new GridFilterDescriptor(nameof(AuditLogDto.EntityType), "Server", LyraDataGridFilterOperator.In)
             ]
         }));
 

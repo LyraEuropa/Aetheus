@@ -8,7 +8,7 @@ public partial class PipelineRunLineageTile
 {
     [Inject] private ApiClient Api { get; set; } = default!;
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
 
     /// <summary>The follow-up runs named in the tile; more open in a dialog.</summary>
     internal const int MaxShown = 3;
@@ -31,7 +31,7 @@ public partial class PipelineRunLineageTile
 
     internal const int WideActorLength = 14;
 
-    /// <summary>The marker class tests and the wide state share; the width itself is the OE tile's
+    /// <summary>The marker class tests and the wide state share; the width itself is the LE tile's
     /// <c>DoubleWidth</c>.</summary>
     private string TileClass => IsWide
         ? "run-lineage-tile run-lineage-tile--wide"
@@ -80,5 +80,5 @@ public partial class PipelineRunLineageTile
                     [nameof(PipelineRunLineageDialog.ProjectId)] = ProjectId,
                     [nameof(PipelineRunLineageDialog.ServerId)] = ServerId
                 },
-                new OmniDialogOptions { Width = "560px", AutoFocusFirstElement = false });
+                new LyraDialogOptions { Width = "560px", AutoFocusFirstElement = false });
 }

@@ -72,6 +72,7 @@ internal static class FunctionShell
         };
         foreach (var argument in arguments)
             startInfo.ArgumentList.Add(argument);
+        DotnetToolOutput.UseEnglishUtf8(startInfo);
         foreach (var (name, value) in context.RunVariables)
             startInfo.Environment[name] = value;
         return startInfo;

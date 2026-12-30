@@ -5,8 +5,8 @@
    and the headline and the folded detail are spaced by this stack's gap, not by a margin on the detail. *@
 @if (View is { } view)
 {
-    <OmniAlert Severity="@view.Severity" Title="@L["StepStopTitle"]" data-testid="step-stop-reason">
-        <OmniStack>
+    <LyraAlert Severity="@view.Severity" Title="@L["StepStopTitle"]" data-testid="step-stop-reason">
+        <LyraStack>
             <div>@view.Headline</div>
             @if (!string.IsNullOrWhiteSpace(LastErrorLine))
             {
@@ -14,11 +14,11 @@
             }
             @if (view.Detail is { } detail)
             {
-                <OmniFieldset Collapsible="true" Expanded="false" data-testid="step-stop-detail">
+                <LyraFieldset Collapsible="true" Expanded="false" data-testid="step-stop-detail">
                     <Legend>@L["StepStopDetail"]</Legend>
                     <ChildContent><code class="step-stop-detail-text">@detail</code></ChildContent>
-                </OmniFieldset>
+                </LyraFieldset>
             }
-        </OmniStack>
-    </OmniAlert>
+        </LyraStack>
+    </LyraAlert>
 }

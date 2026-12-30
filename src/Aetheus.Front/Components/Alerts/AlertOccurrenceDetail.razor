@@ -18,65 +18,65 @@ else if (_alert is null)
 else
 {
     @* Recette R-52: the page the notification mail's button opens. One main action, the server it is about. *@
-    <OmniPageHeader Title="@Title" ShowBack="true" Subtitle="@Breadcrumb.Subtitle()">
-        <Icon><OmniIcon Name="@MaterialIconMap.Resolve("notifications")" /></Icon>
+    <LyraPageHeader Title="@Title" ShowBack="true" Subtitle="@Breadcrumb.Subtitle()">
+        <Icon><LyraIcon Name="@MaterialIconMap.Resolve("notifications")" /></Icon>
         <Badges>
-            <OmniBadge Icon="@(BadgeIcon.ForState(SeverityTone))" Fill="OmniFill.Solid" Tone="@SeverityTone">@L.Localize(_alert.Severity)</OmniBadge>
+            <LyraBadge Icon="@(BadgeIcon.ForState(SeverityTone))" Fill="LyraFill.Solid" Tone="@SeverityTone">@L.Localize(_alert.Severity)</LyraBadge>
         </Badges>
         <ActionsContent>
             @if (_alert.ServerId is { } serverId)
             {
-                <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@(() => Nav.NavigateTo($"/servers/{serverId}/overview"))" Label="@L["ViewServer"]" title="@L["ViewServer"]"><Icon><OmniIcon Name="OmniIconName.HardDrive" /></Icon><ChildContent><span>@L["ViewServer"]</span></ChildContent></OmniButton>
+                <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@(() => Nav.NavigateTo($"/servers/{serverId}/overview"))" Label="@L["ViewServer"]" title="@L["ViewServer"]"><Icon><LyraIcon Name="LyraIconName.HardDrive" /></Icon><ChildContent><span>@L["ViewServer"]</span></ChildContent></LyraButton>
             }
         </ActionsContent>
-    </OmniPageHeader>
+    </LyraPageHeader>
 
-    <OmniStack>
+    <LyraStack>
     @if (_alert.Threshold is not null)
     {
-        <OmniTileGrid Columns="3" Gap="OmniSpacing.Large">
+        <LyraTileGrid Columns="3" Gap="LyraSpacing.Large">
             @if (_alert.ObservedValue is not null)
             {
-                <OmniStatTile Title="@L["AlertMeasuredValue"]" Value="@MeasuredValue" />
+                <LyraStatTile Title="@L["AlertMeasuredValue"]" Value="@MeasuredValue" />
             }
-            <OmniStatTile Title="@L["Threshold"]" Value="@ThresholdText" />
+            <LyraStatTile Title="@L["Threshold"]" Value="@ThresholdText" />
             @if (_alert.SustainedSeconds is { } seconds)
             {
-                <OmniStatTile Title="@L["Duration"]" Value="@DisplayFormatting.Duration(TimeSpan.FromSeconds(seconds))" />
+                <LyraStatTile Title="@L["Duration"]" Value="@DisplayFormatting.Duration(TimeSpan.FromSeconds(seconds))" />
             }
-        </OmniTileGrid>
+        </LyraTileGrid>
     }
 
-    <OmniCard>
-        <HeaderContent><OmniText Element="OmniTextElement.Strong" Class="omni-u-m-0">@L["Details"]</OmniText></HeaderContent>
+    <LyraCard>
+        <HeaderContent><LyraText Element="LyraTextElement.Strong" Class="lyra-u-m-0">@L["Details"]</LyraText></HeaderContent>
         <ChildContent>
-            <OmniDescriptionList Columns="2">
+            <LyraDescriptionList Columns="2">
                 @if (_alert.Operator is not null)
                 {
-                    <OmniDescriptionItem Term="@L["AlertRule"]">@_alert.RuleName</OmniDescriptionItem>
+                    <LyraDescriptionItem Term="@L["AlertRule"]">@_alert.RuleName</LyraDescriptionItem>
                 }
                 @if (_alert.ServerId is { } linkedServerId)
                 {
-                    <OmniDescriptionItem Term="@L["Server"]"><OmniLink Href="@($"/servers/{linkedServerId}/overview")">@_alert.ServerName</OmniLink></OmniDescriptionItem>
+                    <LyraDescriptionItem Term="@L["Server"]"><LyraLink Href="@($"/servers/{linkedServerId}/overview")">@_alert.ServerName</LyraLink></LyraDescriptionItem>
                 }
-                <OmniDescriptionItem Term="@L["Metric"]">@MetricText</OmniDescriptionItem>
-                <OmniDescriptionItem Term="@L["TriggeredAt"]">@TriggeredAtText</OmniDescriptionItem>
+                <LyraDescriptionItem Term="@L["Metric"]">@MetricText</LyraDescriptionItem>
+                <LyraDescriptionItem Term="@L["TriggeredAt"]">@TriggeredAtText</LyraDescriptionItem>
                 @if (_alert.Operator is not null)
                 {
-                    <OmniDescriptionItem Term="@L["AlertRuleState"]">
-                        <OmniBadge Icon="@(BadgeIcon.ForState(RuleStateTone))" Fill="OmniFill.Solid" Tone="@RuleStateTone">@RuleStateText</OmniBadge>
-                    </OmniDescriptionItem>
+                    <LyraDescriptionItem Term="@L["AlertRuleState"]">
+                        <LyraBadge Icon="@(BadgeIcon.ForState(RuleStateTone))" Fill="LyraFill.Solid" Tone="@RuleStateTone">@RuleStateText</LyraBadge>
+                    </LyraDescriptionItem>
                 }
-            </OmniDescriptionList>
+            </LyraDescriptionList>
         </ChildContent>
-    </OmniCard>
+    </LyraCard>
 
     @if (!string.IsNullOrWhiteSpace(_alert.Message))
     {
-        <OmniCard>
-            <HeaderContent><OmniText Element="OmniTextElement.Strong" Class="omni-u-m-0">@L["AlertMessage"]</OmniText></HeaderContent>
-            <ChildContent><OmniText Element="OmniTextElement.Paragraph" Class="omni-u-m-0">@_alert.Message</OmniText></ChildContent>
-        </OmniCard>
+        <LyraCard>
+            <HeaderContent><LyraText Element="LyraTextElement.Strong" Class="lyra-u-m-0">@L["AlertMessage"]</LyraText></HeaderContent>
+            <ChildContent><LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-m-0">@_alert.Message</LyraText></ChildContent>
+        </LyraCard>
     }
-    </OmniStack>
+    </LyraStack>
 }

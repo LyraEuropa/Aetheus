@@ -4,7 +4,7 @@ namespace Aetheus.Front.Components.Git;
 
 internal sealed class GitRepositoryDetailActions(
     ApiClient api,
-    OmniDialogService dialog,
+    LyraDialogService dialog,
     NotifyHelper toast,
     IStringLocalizer<AppStrings> localizer,
     BusyVeil veil)
@@ -42,7 +42,7 @@ internal sealed class GitRepositoryDetailActions(
                 ["RepoId"] = repositoryId,
                 ["Branches"] = await api.Git.GetGitBranchesAsync(repositoryId)
             },
-            new OmniDialogOptions { Width = width, AutoFocusFirstElement = false });
+            new LyraDialogOptions { Width = width, AutoFocusFirstElement = false });
         return result is true;
     }
 
@@ -67,7 +67,7 @@ internal sealed class GitRepositoryDetailActions(
                 ["RepoId"] = repositoryId,
                 ["Branches"] = await api.Git.GetGitBranchesAsync(repositoryId)
             },
-            new OmniDialogOptions { Width = "500px", AutoFocusFirstElement = false });
+            new LyraDialogOptions { Width = "500px", AutoFocusFirstElement = false });
         return result is true;
     }
 
@@ -77,7 +77,7 @@ internal sealed class GitRepositoryDetailActions(
         var confirmed = await dialog.Confirm(
             string.Format(localizer["MergeConfirm"].Value, pullRequest.Number),
             localizer["Merge"].Value,
-            new OmniConfirmOptions
+            new LyraConfirmOptions
             {
                 OkButtonText = localizer["Merge"].Value,
                 CancelButtonText = localizer["GoBack"].Value
@@ -94,10 +94,10 @@ internal sealed class GitRepositoryDetailActions(
         var confirmed = await dialog.Confirm(
             string.Format(localizer["CloseConfirm"].Value, pullRequest.Number),
             localizer["Close"].Value,
-            new OmniConfirmOptions
+            new LyraConfirmOptions
             {
                 Destructive = true,
-                ConfirmIcon = OmniIconName.Prohibit,
+                ConfirmIcon = LyraIconName.Prohibit,
                 OkButtonText = localizer["Close"].Value,
                 CancelButtonText = localizer["GoBack"].Value
             });
@@ -115,7 +115,7 @@ internal sealed class GitRepositoryDetailActions(
         var result = await dialog.OpenAsync<GitBranchProtectionDialog>(
             localizer["AddRule"].Value,
             new Dictionary<string, object?> { ["RepoId"] = repositoryId },
-            new OmniDialogOptions { Width = "450px", AutoFocusFirstElement = false });
+            new LyraDialogOptions { Width = "450px", AutoFocusFirstElement = false });
         return result is true;
     }
 
@@ -173,7 +173,7 @@ internal sealed class GitRepositoryDetailActions(
         await dialog.Confirm(
             string.Format(localizer["DeleteConfirm"].Value, name),
             localizer["Delete"].Value,
-            new OmniConfirmOptions
+            new LyraConfirmOptions
             {
                 Destructive = true,
                 OkButtonText = localizer["Delete"].Value,

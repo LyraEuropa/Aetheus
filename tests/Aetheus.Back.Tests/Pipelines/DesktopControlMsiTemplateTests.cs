@@ -8,13 +8,13 @@ namespace Aetheus.Back.Tests.Pipelines;
 
 /// <summary>
 /// D18-24f: the Linux pipeline of a desktop application (<c>&lt;app&gt;-ci</c>) builds a control MSI with
-/// <c>oe-installer msi</c> and reads it back with msitools in a container; the Windows pipeline builds the setup
+/// <c>lyra-installer msi</c> and reads it back with msitools in a container; the Windows pipeline builds the setup
 /// (<see cref="DesktopInstallerTemplateTests"/>). The template is resolved by the real <see cref="PipelineTemplateResolver"/>
-/// and the two commands are the template's own text run by the real bash. What is a stand-in: dotnet and oe-installer (they
+/// and the two commands are the template's own text run by the real bash. What is a stand-in: dotnet and lyra-installer (they
 /// write the files they are asked for), and apk and msiinfo for the validation, which print the tables the real msitools
 /// 0.103 prints (same layout, checked on a real MSI: two header lines, then the table name, one tab-separated line per
-/// row). The real oe-installer on Linux is not exercised: no published OmniEurope.Installer.Tool builds an MSI on Linux
-/// yet, which is why APPLICATION_INSTALLER_LINUX_TOOL_VERSION is empty by default and the build fails saying so.
+/// row). The real lyra-installer on Linux is not exercised here. APPLICATION_INSTALLER_LINUX_TOOL_VERSION is empty by
+/// default and the build fails saying so.
 /// </summary>
 public sealed class DesktopControlMsiTemplateTests
 {
@@ -49,7 +49,7 @@ public sealed class DesktopControlMsiTemplateTests
         Assert.True(validate.Isolation?.IsContainer);
         Assert.Contains("@sha256:", validate.Isolation!.Image, StringComparison.Ordinal);
         Assert.Contains("apk add --no-cache msitools=0.103-r0", Assert.Single(validate.Steps).Shell, StringComparison.Ordinal);
-        // Never wixl and never WiX: the MSI is written by oe-installer, only read back by msitools.
+        // Never wixl and never WiX: the MSI is written by lyra-installer, only read back by msitools.
         var text = string.Join('\n', build.Steps.Concat(validate.Steps).Select(step => step.Shell)) + variables["APPLICATION_DESKTOP_CONTROL_COMMANDS"];
         Assert.DoesNotContain("wixl", text, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("WixToolset", text, StringComparison.OrdinalIgnoreCase);
@@ -71,7 +71,7 @@ public sealed class DesktopControlMsiTemplateTests
     }
 
     [Fact]
-    public async Task WithoutALinuxToolVersion_TheBuildFails_AndSaysNoPublishedVersionBuildsAnMsiOnLinux()
+    public async Task WithoutALinuxToolVersion_TheBuildFails_AndAsksForThePin()
     {
         using var repository = await Repository.CreateAsync();
 
@@ -80,6 +80,36 @@ public sealed class DesktopControlMsiTemplateTests
         Assert.Equal(1, run.ExitCode);
         Assert.Contains("APPLICATION_INSTALLER_LINUX_TOOL_VERSION is empty", run.Errors, StringComparison.Ordinal);
         Assert.False(File.Exists(repository.InRoot($"{ControlDirectory}/Demo.Desktop-1.2.3.msi")));
+    }
+
+    [Theory]
+    [InlineData("OmniEurope.Installer.Tool")]
+    [InlineData("Another.Tool")]
+    public async Task AnyOtherInstallerToolPackage_FailsBeforeAnythingIsInstalled(string package)
+    {
+        using var repository = await Repository.CreateAsync();
+
+        var run = await repository.BuildAsync(new Dictionary<string, string>
+        {
+            ["APP_VERSION"] = "1.2.3",
+            ["APPLICATION_INSTALLER_TOOL_PACKAGE"] = package
+        });
+
+        Assert.Equal(1, run.ExitCode);
+        Assert.Contains($"APPLICATION_INSTALLER_TOOL_PACKAGE ({package}) is not served", run.Errors, StringComparison.Ordinal);
+        Assert.DoesNotContain(repository.Log(), call => call.StartsWith("dotnet tool install ", StringComparison.Ordinal));
+    }
+
+    /// <summary>No shipped delivery template may name a package, feed, image or repository of the former
+    /// organization: it is being deleted.</summary>
+    [Fact]
+    public void NoShippedTemplate_NamesAnOmniEuropeSource()
+    {
+        var naming = DeliveryTemplateCatalog.Definitions.Values
+            .SelectMany(definition => definition.Resources)
+            .Where(resource => DeliveryTemplateCatalog.ReadResource(resource).Contains("OmniEurope", StringComparison.OrdinalIgnoreCase));
+
+        Assert.Empty(naming);
     }
 
     [Fact]
@@ -94,8 +124,8 @@ public sealed class DesktopControlMsiTemplateTests
         Assert.Contains(log, call => call.StartsWith("dotnet publish src/Demo.Core.Host/Demo.Core.Host.csproj ", StringComparison.Ordinal)
             && call.Contains("--runtime win-x64 --self-contained false", StringComparison.Ordinal)
             && call.Contains("-p:Version=1.2.3", StringComparison.Ordinal));
-        Assert.Contains(log, call => call.StartsWith("dotnet tool install OmniEurope.Installer.Tool --version 1.1.0 ", StringComparison.Ordinal));
-        var msi = Assert.Single(log, call => call.StartsWith("oe-installer msi ", StringComparison.Ordinal));
+        Assert.Contains(log, call => call.StartsWith("dotnet tool install LyraEuropa.Installer.Tool --version 1.1.0 ", StringComparison.Ordinal));
+        var msi = Assert.Single(log, call => call.StartsWith("lyra-installer msi ", StringComparison.Ordinal));
         Assert.Contains("--definition src/Demo.Desktop/Installer/product.json", msi, StringComparison.Ordinal);
         Assert.Contains("--version 1.2.3", msi, StringComparison.Ordinal);
         Assert.Contains($"--output {ControlDirectory}/Demo.Desktop-1.2.3.msi", msi, StringComparison.Ordinal);
@@ -114,7 +144,7 @@ public sealed class DesktopControlMsiTemplateTests
 
         Assert.True(run.ExitCode == 0, run.Errors);
         Assert.Contains("WARNING: no release version", run.Errors, StringComparison.Ordinal);
-        Assert.Contains(repository.Log(), call => call.StartsWith("oe-installer msi ", StringComparison.Ordinal) && call.Contains("--version 0.0.0", StringComparison.Ordinal));
+        Assert.Contains(repository.Log(), call => call.StartsWith("lyra-installer msi ", StringComparison.Ordinal) && call.Contains("--version 0.0.0", StringComparison.Ordinal));
     }
 
     [Theory]
@@ -142,7 +172,7 @@ public sealed class DesktopControlMsiTemplateTests
 
         Assert.Equal(1, run.ExitCode);
         Assert.Contains("The published project holds no Demo.Desktop.exe", run.Errors, StringComparison.Ordinal);
-        Assert.DoesNotContain(repository.Log(), call => call.StartsWith("oe-installer", StringComparison.Ordinal));
+        Assert.DoesNotContain(repository.Log(), call => call.StartsWith("lyra-installer", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -243,15 +273,15 @@ public sealed class DesktopControlMsiTemplateTests
                   shift
                 done
                 mkdir -p "$TOOL_PATH"
-                cp "$FAKE_OE" "$TOOL_PATH/oe-installer"
-                chmod +x "$TOOL_PATH/oe-installer" ;;
+                cp "$FAKE_INSTALLER" "$TOOL_PATH/lyra-installer"
+                chmod +x "$TOOL_PATH/lyra-installer" ;;
               *) exit 0 ;;
             esac
             """;
 
-        private const string FakeOe = """
+        private const string FakeInstaller = """
             #!/bin/sh
-            echo "oe-installer $*" >> "$FAKE_LOG"
+            echo "$(basename "$0") $*" >> "$FAKE_LOG"
             while test "$#" -gt 0; do
               if test "$1" = "--output"; then OUT="$2"; fi
               shift
@@ -310,15 +340,15 @@ public sealed class DesktopControlMsiTemplateTests
             await File.WriteAllTextAsync(Path.Combine(root, "src", "Demo.Core.Host", "Demo.Core.Host.csproj"), "<Project Sdk=\"Microsoft.NET.Sdk\" />", ct);
             await File.WriteAllTextAsync(Path.Combine(root, "src", "Demo.Desktop", "Installer", "product.json"), $$"""
                 {
-                  // Comments are allowed by oe-installer.
+                  // Comments are allowed by lyra-installer.
                   "name": "Demo Desktop",
-                  "manufacturer": "OmniEurope",
+                  "manufacturer": "LyraEuropa",
                   "upgradeCode": "{{UpgradeCode}}",
                   "mainExecutable": "Demo.Desktop.exe",
-                  "installDirectory": ["OmniEurope", "Demo Desktop"]
+                  "installDirectory": ["LyraEuropa", "Demo Desktop"]
                 }
                 """, ct);
-            foreach (var (file, text) in new[] { ("fake-dotnet", FakeDotnet), ("fake-oe", FakeOe), ("apk", FakeApk), ("msiinfo", FakeMsiinfo) })
+            foreach (var (file, text) in new[] { ("fake-dotnet", FakeDotnet), ("fake-installer", FakeInstaller), ("apk", FakeApk), ("msiinfo", FakeMsiinfo) })
                 await WriteScriptAsync(Path.Combine(tools, file), text, ct);
             var defaults = new Dictionary<string, string>(StringComparer.Ordinal)
             {
@@ -326,10 +356,11 @@ public sealed class DesktopControlMsiTemplateTests
                 ["APPLICATION_DESKTOP_RUNTIME"] = variables["APPLICATION_DESKTOP_RUNTIME"],
                 ["APPLICATION_INSTALLER_DEFINITION"] = "src/Demo.Desktop/Installer/product.json",
                 ["APPLICATION_INSTALLER_NAME"] = "Demo.Desktop",
+                ["APPLICATION_INSTALLER_TOOL_PACKAGE"] = variables["APPLICATION_INSTALLER_TOOL_PACKAGE"],
                 ["APPLICATION_INSTALLER_LINUX_TOOL_VERSION"] = "1.1.0",
                 ["BUILD_SOURCEVERSION"] = Sha,
                 ["DOTNET"] = ToShellPath(Path.Combine(tools, "fake-dotnet")),
-                ["FAKE_OE"] = ToShellPath(Path.Combine(tools, "fake-oe")),
+                ["FAKE_INSTALLER"] = ToShellPath(Path.Combine(tools, "fake-installer")),
                 ["FAKE_LOG"] = ToShellPath(Path.Combine(tools, "calls.log")),
                 ["PATH"] = ToShellPath(tools) + ":" + Environment.GetEnvironmentVariable("PATH")
             };

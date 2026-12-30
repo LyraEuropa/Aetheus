@@ -34,6 +34,8 @@ function Format-Time($Value) { if ($null -eq $Value) { '-' } else { [string]$Val
 # Parameters of scripts/aetheus-prod.ps1 read by the server functions.
 $Server = ''
 $WhatIf = $false
+$Enable = $false
+$Disable = $false
 
 function New-Server([int]$Id, [string]$Name, [string]$Hostname, [string]$Status, [string]$Compatibility, $Request = $null) {
     [pscustomobject]@{
@@ -42,6 +44,7 @@ function New-Server([int]$Id, [string]$Name, [string]$Hostname, [string]$Status,
         lastHeartbeat = '2026-12-13T10:00:00Z'
         agentCompatibility = [pscustomobject]@{ status = $Compatibility; targetVersion = '1.7.22' }
         agentUpdateRequest = $Request
+        pipelineRunnerEnabled = $Id -ne 11
     }
 }
 
@@ -57,6 +60,29 @@ $Fleet = @(
     (New-Server 10 'busy' 'busy.example.invalid' 'Online' 'UpdateRecommended' $InFlight),
     (New-Server 11 'current' 'current.example.invalid' 'Online' 'UpToDate')
 )
+# ssh-config: a stored SSH report for server 5 only (invented values; server 11 never reported one).
+function New-Setting($Value, $Source, [bool]$InMatch) {
+    [pscustomobject]@{ value = $Value; source = $Source; overriddenInMatch = $InMatch }
+}
+$SshConfig = [pscustomobject]@{
+    snapshot = [pscustomobject]@{
+        collected = $true
+        passwordAuthentication = New-Setting 'no' '/etc/ssh/sshd_config.d/50-zz.conf:3' $true
+        permitRootLogin = New-Setting $null $null $false
+        authorizedKeysFile = New-Setting '.ssh/authorized_keys' 'default' $false
+        unreadableFiles = @('/etc/ssh/sshd_config.d/90-zz-closed.conf')
+        authorizedKeys = @(
+            [pscustomobject]@{ user = 'root'; path = '/root/.ssh/authorized_keys'; state = 'Unreadable'; keys = @() },
+            [pscustomobject]@{ user = 'zz-login'; path = '/home/zz-login/.ssh/authorized_keys'; state = 'Read'; keys = @(
+                    [pscustomobject]@{ keyType = 'ssh-ed25519'; fingerprint = 'SHA256:zz-never-printed' }) })
+    }
+    observedAt = '2026-12-10T08:00:00Z'
+    lastReportedAt = '2026-12-13T09:30:00Z'
+    recentChanges = @(1..6 | ForEach-Object {
+            [pscustomobject]@{ detectedAt = "2026-12-0$($_)T00:00:00Z"; severity = 'Warning'; message = "zz change $_" } })
+}
+$Fleet[0] | Add-Member -NotePropertyName sshConfig -NotePropertyValue $SshConfig
+$Fleet[5] | Add-Member -NotePropertyName sshConfig -NotePropertyValue $null
 $script:ApiCalls = [System.Collections.Generic.List[string]]::new()
 
 function Invoke-AetheusApi {
@@ -76,20 +102,34 @@ function Invoke-AetheusApi {
             status = 'WaitingForIdle'; blockingTaskCount = 1; existingRequest = $false; outcome = 'WaitingForIdle'
         }
     }
+    if ($Method -eq 'GET' -and $Path -match '^/api/pipelines/runs/active\?serverId=(\d+)$') {
+        $runs = if ([int]$Matches[1] -eq 10) { @([pscustomobject]@{ id = 640; pipelineName = 'demo-ci'; buildNumber = 12; status = 'Running' }) } else { @() }
+        return , $runs
+    }
+    # Server 9 answers the change without applying it: the read-back must notice.
+    if ($Method -eq 'POST' -and $Path -match '^/api/servers/(\d+)/pipeline-runner$') {
+        $target = @($Fleet | Where-Object { $_.id -eq [int]$Matches[1] })[0]
+        if ($target.id -ne 9) { $target.pipelineRunnerEnabled = $Body.enabled }
+        return $target
+    }
     throw "harness: no answer scripted for $Method $Path"
 }
 
 . $ServersScript
 
-# Scenario: <command>:<server>[:whatif]
+# Scenario: <command>:<server>[:whatif], or runner-show|runner-enable|runner-disable:<server>[:whatif]
 $parts = $Scenario.Split(':')
 $Server = $parts[1]
 $WhatIf = $parts.Count -gt 2 -and $parts[2] -eq 'whatif'
+$Enable = $parts[0] -eq 'runner-enable'
+$Disable = $parts[0] -eq 'runner-disable'
 try {
     switch ($parts[0]) {
+        { $_ -like 'runner-*' } { Invoke-PipelineRunner | ForEach-Object { Write-Host "OUT: $_" }; break }
         'resolve' { Write-Host "RESOLVED: $(Resolve-ServerId $Server)" }
         'update' { Invoke-AgentUpdate | ForEach-Object { Write-Host "OUT: $_" } }
         'version' { Show-AgentVersion | ForEach-Object { Write-Host "OUT: $_" } }
+        'ssh' { Show-SshConfig | ForEach-Object { Write-Host "OUT: $_" } }
         default { throw "harness: unknown scenario $Scenario" }
     }
     Write-Host 'OUTCOME: completed'

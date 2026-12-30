@@ -221,7 +221,7 @@ public class ServerDockerBulkActionTests : BunitContext
         var cut = RenderSection();
         var open = typeof(DockerContainersTab).GetMethod("OpenProjectZoom", Priv)!;
         await cut.InvokeAsync(() => (Task)open.Invoke(cut.Instance, ["myapp"])!);
-        var dialog = (Aetheus.Front.Tests.TestDoubles.ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+        var dialog = (Aetheus.Front.Tests.TestDoubles.ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
 
         Assert.Equal(typeof(DockerProjectDialog), dialog.LastComponent);
         Assert.Equal("myapp", dialog.LastParameters!["Project"]);
@@ -231,7 +231,7 @@ public class ServerDockerBulkActionTests : BunitContext
     public async Task OpenProjectZoom_ActionResult_RunsProjectBulkAction()
     {
         var cut = RenderSection();
-        var dialog = (Aetheus.Front.Tests.TestDoubles.ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+        var dialog = (Aetheus.Front.Tests.TestDoubles.ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
         dialog.OpenResult = DockerContainerAction.Stop;
         var open = typeof(DockerContainersTab).GetMethod("OpenProjectZoom", Priv)!;
         await cut.InvokeAsync(() => (Task)open.Invoke(cut.Instance, ["myapp"])!);

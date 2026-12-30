@@ -17,6 +17,7 @@ public sealed class PipelineFleetIntegrationTests(ApiSmokeFixture fixture)
         var suffix = Guid.NewGuid().ToString("N");
         var projectResponse = await client.PostAsJsonAsync("/api/projects", new CreateProjectRequest
         {
+            OrganizationId = fixture.DefaultOrganizationId,
             Name = $"promote-{suffix}",
             Description = "pipeline promotion integration"
         }, cancellationToken: TestContext.Current.CancellationToken);
@@ -44,6 +45,7 @@ public sealed class PipelineFleetIntegrationTests(ApiSmokeFixture fixture)
             var templateResponse = await client.PostAsJsonAsync("/api/pipelines/templates",
                 new CreatePipelineTemplateRequest
                 {
+                    OrganizationId = fixture.DefaultOrganizationId,
                     Name = $"promote-ci-{suffix}",
                     Category = "CI",
                     YamlContent = "name: promote-ci\nstages:\n  - name: build\n    agent: any\n    steps:\n      - name: compile\n        shell: dotnet --info",
@@ -124,6 +126,7 @@ public sealed class PipelineFleetIntegrationTests(ApiSmokeFixture fixture)
 
         var projectResponse = await client.PostAsJsonAsync("/api/projects", new CreateProjectRequest
         {
+            OrganizationId = fixture.DefaultOrganizationId,
             Name = $"fleet-{suffix}",
             Description = "pipeline fleet integration"
         }, cancellationToken: TestContext.Current.CancellationToken);
@@ -149,6 +152,7 @@ public sealed class PipelineFleetIntegrationTests(ApiSmokeFixture fixture)
             var templateResponse = await client.PostAsJsonAsync("/api/pipelines/templates",
                 new CreatePipelineTemplateRequest
                 {
+                    OrganizationId = fixture.DefaultOrganizationId,
                     Name = $"fleet-ci-{suffix}",
                     Category = "CI",
                     YamlContent = "name: fleet-ci\nstages:\n  - name: build\n    agent: any\n    steps:\n      - name: compile\n        shell: echo v1",
@@ -249,6 +253,7 @@ public sealed class PipelineFleetIntegrationTests(ApiSmokeFixture fixture)
         var suffix = Guid.NewGuid().ToString("N");
         var projectResponse = await client.PostAsJsonAsync("/api/projects", new CreateProjectRequest
         {
+            OrganizationId = fixture.DefaultOrganizationId,
             Name = $"required-{suffix}",
             Description = "fleet update with a required parameter"
         }, cancellationToken: ct);
@@ -263,6 +268,7 @@ public sealed class PipelineFleetIntegrationTests(ApiSmokeFixture fixture)
             var templateResponse = await client.PostAsJsonAsync("/api/pipelines/templates",
                 new CreatePipelineTemplateRequest
                 {
+                    OrganizationId = fixture.DefaultOrganizationId,
                     Name = $"required-deploy-{suffix}",
                     Category = "Deploy",
                     YamlContent = "name: required-deploy\nparameters:\n  - name: candidateVersion\n    required: true\nstages:\n  - name: deploy\n    agent: any\n    steps:\n      - name: restore\n        shell: echo ${{ parameters.candidateVersion }}",
@@ -306,6 +312,7 @@ public sealed class PipelineFleetIntegrationTests(ApiSmokeFixture fixture)
         const string templateName = "package-web-analytics-browser";
         var projectResponse = await client.PostAsJsonAsync("/api/projects", new CreateProjectRequest
         {
+            OrganizationId = fixture.DefaultOrganizationId,
             Name = $"bulk-{suffix}",
             Description = "generic template bulk update"
         }, cancellationToken: ct);
@@ -401,6 +408,7 @@ public sealed class PipelineFleetIntegrationTests(ApiSmokeFixture fixture)
         const string templateName = "package-web-analytics-browser";
         var projectResponse = await client.PostAsJsonAsync("/api/projects", new CreateProjectRequest
         {
+            OrganizationId = fixture.DefaultOrganizationId,
             Name = $"zz-imp-{suffix}",
             Description = "generic template bulk update, imported pipeline"
         }, cancellationToken: ct);

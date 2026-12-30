@@ -15,7 +15,7 @@ public partial class AppVisitorsView
     protected bool _loading = true;
     protected bool _loadFailed;
     protected List<ChartPoint> _points = [];
-    protected IReadOnlyList<OmniChartPoint> VisitorPoints => OmniChartData.Indexed(_points, point => point.UniqueVisitors, point => point.Label);
+    protected IReadOnlyList<LyraChartPoint> VisitorPoints => LyraChartData.Indexed(_points, point => point.UniqueVisitors, point => point.Label);
     private int _lastAppId = -1;
 
     protected override async Task OnParametersSetAsync()

@@ -93,17 +93,6 @@ public class GitLightController(IGitLightService service, IResourceAuthorization
         return Ok(result);
     }
 
-    [HttpDelete("{id:int}")]
-    public async Task<IActionResult> DeleteRepository(int id, CancellationToken ct)
-    {
-        var (ok, fail) = await CheckRepoAccessAsync(id, Permission.Admin, ct);
-        if (!ok) return fail!;
-
-        var deleted = await service.DeleteRepositoryAsync(id, ct);
-        if (!deleted) return NotFound();
-        return NoContent();
-    }
-
     // ── Commits ──────────────────────────────────────────────────────
 
     [HttpGet("{repoId:int}/commits")]

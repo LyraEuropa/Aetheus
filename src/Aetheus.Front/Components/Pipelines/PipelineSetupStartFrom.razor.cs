@@ -15,10 +15,10 @@ public partial class PipelineSetupStartFrom
     private string Templates => L["PipelineSetupStartTemplates"].Value;
     private string ExistingProject => L["PipelineSetupStartExistingProject"].Value;
 
-    private IReadOnlyList<OmniOption<string>> Options =>
+    private IReadOnlyList<LyraOption<string>> Options =>
     [
-        new OmniOption<string>(Templates, Templates),
-        new OmniOption<string>(ExistingProject, ExistingProject)
+        new LyraOption<string>(Templates, Templates),
+        new LyraOption<string>(ExistingProject, ExistingProject)
     ];
 
     private string Selected => CopyMode ? ExistingProject : Templates;

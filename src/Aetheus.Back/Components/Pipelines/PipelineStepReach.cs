@@ -20,6 +20,12 @@ internal static class PipelineStepReach
         return IsFalse(stage.Condition, scoped, deferred) || IsFalse(step.Condition, scoped, deferred);
     }
 
+    /// <summary>True when the stage is certain not to run on the variables of the run. Its condition is read as the planner
+    /// reads it: on the run's variables, never on the stage's own <c>variables:</c>.</summary>
+    public static bool StageNeverRuns(
+        PipelineStageDefinition stage, IReadOnlyDictionary<string, string> variables, IReadOnlySet<string> deferred) =>
+        IsFalse(stage.Condition, variables, deferred);
+
     /// <summary>The pipelines a definition triggers only from steps that are certain not to run on
     /// <paramref name="variables"/>. A pipeline that one step that may run also triggers is not in the set.</summary>
     public static IReadOnlySet<string> TriggeredOnlyByStepsThatNeverRun(
@@ -37,7 +43,7 @@ internal static class PipelineStepReach
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
     }
 
-    private static bool IsFalse(string? condition, Dictionary<string, string> variables, IReadOnlySet<string> deferred)
+    private static bool IsFalse(string? condition, IReadOnlyDictionary<string, string> variables, IReadOnlySet<string> deferred)
     {
         if (PipelineConditionEvaluator.FindComparedVariable(condition) is not { } name) return false;
         if (deferred.Contains(name)

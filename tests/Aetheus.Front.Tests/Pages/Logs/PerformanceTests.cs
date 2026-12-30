@@ -167,14 +167,14 @@ public sealed class PerformanceTests : BunitContext
         Assert.Equal(["slowest", "routes", "browser", "tables"], tabs.Select(tab => tab.GetAttribute("data-key")).ToArray());
         // Markdown alone under each of the three tables (second decision of 2026-10-05, no CSV); the former
         // whole-page Markdown button is gone.
-        Assert.Equal(3, cut.FindAll(".omni-data-grid__export-button").Count);
+        Assert.Equal(3, cut.FindAll(".lyra-data-grid__export-button").Count);
         Assert.DoesNotContain("PerformanceExportMarkdown", cut.Markup, StringComparison.Ordinal);
     }
 
     [Fact]
     public async Task R2124_EachTableExport_SaysInItsHeaderSinceWhenTheFiguresCount()
     {
-        var module = JSInterop.SetupModule("./_content/OmniEurope.Blazor/omni-document-editor.js");
+        var module = JSInterop.SetupModule("./_content/LyraEuropa.Blazor/lyra-document-editor.js");
         module.SetupVoid("download", _ => true).SetVoidResult();
         _handler.SetJsonResponse("api/admin/performance", new ApiPerformanceReportDto
         {
@@ -190,7 +190,7 @@ public sealed class PerformanceTests : BunitContext
         cut.WaitForAssertion(() => Assert.Contains("api/projects", cut.Markup, StringComparison.Ordinal));
 
         foreach (var index in new[] { 0, 1, 2 })
-            await cut.FindAll(".omni-data-grid__export-button")[index].ClickAsync(new());
+            await cut.FindAll(".lyra-data-grid__export-button")[index].ClickAsync(new());
 
         cut.WaitForAssertion(() => Assert.Equal(3, module.Invocations["download"].Count));
         foreach (var download in module.Invocations["download"])
@@ -237,14 +237,14 @@ public sealed class PerformanceTests : BunitContext
 
         cut.WaitForAssertion(() =>
         {
-            var tiles = cut.Find(".omni-tile-grid.tiles-above-grid");
+            var tiles = cut.Find(".lyra-tile-grid.tiles-above-grid");
             Assert.Contains("tiles-scroll-row", tiles.ClassName, StringComparison.Ordinal);
-            var figures = tiles.QuerySelectorAll(".omni-stat-tile");
+            var figures = tiles.QuerySelectorAll(".lyra-stat-tile");
             Assert.Equal(6, figures.Length);
-            Assert.Contains("omni-tile-grid--columns-6", tiles.ClassName, StringComparison.Ordinal);
-            Assert.All(figures, tile => Assert.Contains("omni-stat-tile--small", tile.ClassName, StringComparison.Ordinal));
+            Assert.Contains("lyra-tile-grid--columns-6", tiles.ClassName, StringComparison.Ordinal);
+            Assert.All(figures, tile => Assert.Contains("lyra-stat-tile--small", tile.ClassName, StringComparison.Ordinal));
         });
-        Assert.Empty(cut.FindAll(".omni-data-grid.omni-u-mb-lg"));
+        Assert.Empty(cut.FindAll(".lyra-data-grid.lyra-u-mb-lg"));
     }
 
     /// <summary>ADR-060: the end of the task backfill is proved from this page, zero included.</summary>

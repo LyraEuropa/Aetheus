@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: EUPL-1.2
 using Aetheus.Back.Components.Analysis;
 using Aetheus.Back.Components.AppMonitoring;
+using Aetheus.Back.Components.Audit;
 using Aetheus.Back.Components.Notifications;
 using Aetheus.Back.Components.Projects;
 using Aetheus.Back.Data;
 using Aetheus.Back.Data.Entities;
+using Aetheus.Back.Services;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 
@@ -48,13 +51,25 @@ public sealed class ProjectStorageBudgetIntegrationTests(PostgresFixture fixture
         Assert.Equal(100, (await check.Projects.SingleAsync(p => p.Id == over.ProjectId, ct)).StorageQuotaAlertLevel);
     }
 
-    private static ProjectStorageBudgetService Service(AppDbContext db) => new(
-        new ProjectStorageRepository(db),
-        new AnalysisDetailRetentionRepository(db),
-        Substitute.For<IAppTelemetryService>(),
-        Substitute.For<INotificationService>(),
-        new FixedTime(Now),
-        NullLogger<ProjectStorageBudgetService>.Instance);
+    private ProjectStorageBudgetService Service(AppDbContext db)
+    {
+        var lease = new PostgresLeaderLease(
+            new ConfigurationBuilder()
+                .AddInMemoryCollection(new Dictionary<string, string?> { ["ConnectionStrings:Default"] = ConnectionString })
+                .Build(),
+            NullLogger<PostgresLeaderLease>.Instance);
+        var queue = new ReclaimSpaceQueue(new ReclaimSpaceRepository(db), lease, TimeProvider.System,
+            Substitute.For<IAuditService>(), NullLogger<ReclaimSpaceQueue>.Instance);
+        return new ProjectStorageBudgetService(
+            new ProjectStorageRepository(db),
+            new AnalysisDetailRetentionRepository(db),
+            Substitute.For<IAppTelemetryService>(),
+            Substitute.For<INotificationService>(),
+            new PurgedTablesGate(queue, lease, new PurgedTablesTurn()),
+            new ProjectStorageStateCache(),
+            new FixedTime(Now),
+            NullLogger<ProjectStorageBudgetService>.Instance);
+    }
 
     private sealed record Seeded(int ProjectId, int AppId);
 

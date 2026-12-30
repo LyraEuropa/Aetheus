@@ -141,15 +141,15 @@ public partial class AppImmediateActions : IAsyncDisposable
 
     private void AnnounceSuccesses()
     {
-        if (_awaitProbe && AppImmediateActionText.Probe(L, _probe) is { Severity: OmniSeverity.Success } probe)
+        if (_awaitProbe && AppImmediateActionText.Probe(L, _probe) is { Severity: LyraSeverity.Success } probe)
         {
             _awaitProbe = false;
-            Toast.Notify(OmniSeverity.Success, "AppProbeNowTitle", probe.Text);
+            Toast.Notify(LyraSeverity.Success, "AppProbeNowTitle", probe.Text);
         }
-        if (_awaitTelemetry && AppImmediateActionText.Telemetry(L, _telemetry) is { Severity: OmniSeverity.Success } telemetry)
+        if (_awaitTelemetry && AppImmediateActionText.Telemetry(L, _telemetry) is { Severity: LyraSeverity.Success } telemetry)
         {
             _awaitTelemetry = false;
-            Toast.Notify(OmniSeverity.Success, "AppTelemetryNowTitle", telemetry.Text);
+            Toast.Notify(LyraSeverity.Success, "AppTelemetryNowTitle", telemetry.Text);
         }
     }
 

@@ -4,26 +4,26 @@
 @* R-56: the undefined variables as a table drawn like the empty values (R-10): one row per name, the variable (a link
    to its entry, or to the creation of its holder) and the library or vault to create it in, by name (a link that opens
    it). When the pipeline lists no holder of that kind, the cell says so instead of guessing one. *@
-<OmniDataGrid TItem="PipelineSetupReadinessUndefinedVariableDto" Items="@Ordered" Class="pipeline-readiness-empty-values"
+<LyraDataGrid TItem="PipelineSetupReadinessUndefinedVariableDto" Items="@Ordered" Class="pipeline-readiness-empty-values"
               ExportTitle="@ExportContext.Title(L["ReadinessUndefinedVariables"])" ExportFields="@ExportContext.Fields()"
-              ScrollMode="OmniDataGridScrollMode.All" MinHeight="0" MaxHeight="@AetheusGrid.ScrollMaxHeight"
+              ScrollMode="LyraDataGridScrollMode.All" MinHeight="0" MaxHeight="@AetheusGrid.ScrollMaxHeight"
               data-testid="setup-readiness-undefined-variables">
     <Columns>
-        <OmniDataGridColumn TItem="PipelineSetupReadinessUndefinedVariableDto" Key="name" Title="@L["ReadinessColumnUndefinedVariable"]" Property="Name">
+        <LyraDataGridColumn TItem="PipelineSetupReadinessUndefinedVariableDto" Key="name" Title="@L["ReadinessColumnUndefinedVariable"]" Property="Name">
             <Template Context="row">
                 @* R-24: every missing variable is a link: to its entry, or to the creation of a holder for it. *@
-                <OmniLink Href="@PipelineReadinessText.UndefinedNameHref(row, ProjectId, ReturnUrl)" data-testid="setup-readiness-undefined-name"><code>@row.Name</code></OmniLink>
+                <LyraLink Href="@PipelineReadinessText.UndefinedNameHref(row, ProjectId, ReturnUrl)" data-testid="setup-readiness-undefined-name"><code>@row.Name</code></LyraLink>
             </Template>
-        </OmniDataGridColumn>
-        <OmniDataGridColumn TItem="PipelineSetupReadinessUndefinedVariableDto" Key="owner" Title="@L["ReadinessColumnCreateIn"]" Property="OwnerName">
+        </LyraDataGridColumn>
+        <LyraDataGridColumn TItem="PipelineSetupReadinessUndefinedVariableDto" Key="owner" Title="@L["ReadinessColumnCreateIn"]" Property="OwnerName">
             <Template Context="row">
                 @if (row.ExistingHolderId is not null)
                 {
                     @* R-25: the key exists in a library or vault of the project that this pipeline does not declare: said
                        so, with the holder to open and the pipeline to open to declare it, never asked to be created again. *@
-                    <OmniStack Orientation="OmniOrientation.Horizontal" Align="OmniAlignment.Center" Gap="OmniSpacing.Small" Wrap="true">
+                    <LyraStack Orientation="LyraOrientation.Horizontal" Align="LyraAlignment.Center" Gap="LyraSpacing.Small" Wrap="true">
                         <span data-testid="setup-readiness-undefined-exists">@L[ExistsKey(row)]</span>
-                        <OmniLink Href="@PipelineReadinessText.UndefinedOwnerHref(row, ProjectId, ReturnUrl)" data-testid="setup-readiness-undefined-owner">@row.ExistingHolderName</OmniLink>
+                        <LyraLink Href="@PipelineReadinessText.UndefinedOwnerHref(row, ProjectId, ReturnUrl)" data-testid="setup-readiness-undefined-owner">@row.ExistingHolderName</LyraLink>
                         <span data-testid="setup-readiness-undefined-not-declared">@L[NotDeclaredKey(row)]</span>
                         @if (CanDeclare(row))
                         {
@@ -31,49 +31,49 @@
                                to do it by hand is the secondary entry of the menu, absent on the pipeline's own page. *@
                             @if (PipelineReadinessText.UndefinedPipelineHref(row, ReturnUrl) is { } openHref)
                             {
-                                <OmniSplitButton Text="@DeclareText(row)" Label="@DeclareText(row)" title="@DeclareText(row)" Variant="OmniButtonVariant.Primary" Size="OmniControlSize.Small"
+                                <LyraSplitButton Text="@DeclareText(row)" Label="@DeclareText(row)" title="@DeclareText(row)" Variant="LyraButtonVariant.Primary" Size="LyraControlSize.Small"
                                                  Busy="@IsDeclaring(row)" OnClick="@(() => DeclareAsync(row))"
                                                  data-testid="setup-readiness-undefined-declare-action">
-                                    <Icon><OmniIcon Name="OmniIconName.Add" /></Icon>
+                                    <Icon><LyraIcon Name="LyraIconName.Add" /></Icon>
                                     <ChildContent>
-                                        <OmniMenuItem Href="@openHref" data-testid="setup-readiness-undefined-declare">@L[DeclareKey(row)]</OmniMenuItem>
+                                        <LyraMenuItem Href="@openHref" data-testid="setup-readiness-undefined-declare">@L[DeclareKey(row)]</LyraMenuItem>
                                     </ChildContent>
-                                </OmniSplitButton>
+                                </LyraSplitButton>
                             }
                             else
                             {
-                                <OmniButton Variant="OmniButtonVariant.Primary" Size="OmniControlSize.Small" Label="@DeclareText(row)" title="@DeclareText(row)"
+                                <LyraButton Variant="LyraButtonVariant.Primary" Size="LyraControlSize.Small" Label="@DeclareText(row)" title="@DeclareText(row)"
                                             Busy="@IsDeclaring(row)" OnClick="@(() => DeclareAsync(row))"
-                                            data-testid="setup-readiness-undefined-declare-action"><Icon><OmniIcon Name="OmniIconName.Add" /></Icon><ChildContent>@DeclareText(row)</ChildContent></OmniButton>
+                                            data-testid="setup-readiness-undefined-declare-action"><Icon><LyraIcon Name="LyraIconName.Add" /></Icon><ChildContent>@DeclareText(row)</ChildContent></LyraButton>
                             }
                         }
                         else if (PipelineReadinessText.UndefinedPipelineHref(row, ReturnUrl) is { } pipelineHref)
                         {
-                            <OmniLink Href="@pipelineHref" data-testid="setup-readiness-undefined-declare">@L[DeclareKey(row)]</OmniLink>
+                            <LyraLink Href="@pipelineHref" data-testid="setup-readiness-undefined-declare">@L[DeclareKey(row)]</LyraLink>
                         }
-                    </OmniStack>
+                    </LyraStack>
                 }
                 else if (PipelineReadinessText.UndefinedOwnerHref(row, ProjectId, ReturnUrl) is { } href)
                 {
-                    <OmniStack Orientation="OmniOrientation.Horizontal" Align="OmniAlignment.Center" Gap="OmniSpacing.Small">
+                    <LyraStack Orientation="LyraOrientation.Horizontal" Align="LyraAlignment.Center" Gap="LyraSpacing.Small">
                         <span data-testid="setup-readiness-undefined-kind">@L[KindKey(row)]</span>
-                        <OmniLink Href="@href" data-testid="setup-readiness-undefined-owner">@row.OwnerName</OmniLink>
+                        <LyraLink Href="@href" data-testid="setup-readiness-undefined-owner">@row.OwnerName</LyraLink>
                         @if (row.OwnerId is null)
                         {
                             <span data-testid="setup-readiness-undefined-to-create">@L["ReadinessToCreate"]</span>
                         }
-                    </OmniStack>
+                    </LyraStack>
                 }
                 else
                 {
                     @* Nothing in the pipeline says where and nothing holds the key: said plainly, the page never invents a
                        library or a vault name, and R-24 offers the creation of one for the key, to declare afterwards. *@
-                    <OmniStack Orientation="OmniOrientation.Horizontal" Align="OmniAlignment.Center" Gap="OmniSpacing.Small" Wrap="true">
-                        <OmniLink Href="@PipelineReadinessText.UndefinedCreateHref(row, ProjectId, ReturnUrl)" data-testid="setup-readiness-undefined-create">@L[CreateKey(row)]</OmniLink>
+                    <LyraStack Orientation="LyraOrientation.Horizontal" Align="LyraAlignment.Center" Gap="LyraSpacing.Small" Wrap="true">
+                        <LyraLink Href="@PipelineReadinessText.UndefinedCreateHref(row, ProjectId, ReturnUrl)" data-testid="setup-readiness-undefined-create">@L[CreateKey(row)]</LyraLink>
                         <span data-testid="setup-readiness-undefined-none">@L[NoneKey(row)]</span>
-                    </OmniStack>
+                    </LyraStack>
                 }
             </Template>
-        </OmniDataGridColumn>
+        </LyraDataGridColumn>
     </Columns>
-</OmniDataGrid>
+</LyraDataGrid>

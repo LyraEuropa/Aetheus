@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: EUPL-1.2
 using Aetheus.Front.Tests.TestDoubles;
 using Bunit;
+using LyraEuropa.Blazor.Components;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
-using OmniEurope.Blazor.Components;
 using HelpCenterPage = Aetheus.Front.Components.Help.HelpCenter;
 using ProjectsPage = Aetheus.Front.Components.Projects.Projects;
 
@@ -23,7 +23,7 @@ public sealed class LinkRowKeyboardTests : BunitContext
     [Fact]
     public void HelpCard_IsARealLinkToTheArticle_SoTheBrowserOpensItOnEnter()
     {
-        // The card is itself the link (OmniCard.Href): a real, focusable anchor the browser opens on Enter,
+        // The card is itself the link (LyraCard.Href): a real, focusable anchor the browser opens on Enter,
         // not a div acting as a button with a key handler of its own.
         _handler.SetJsonResponse("help/help-", new List<HelpArticle> { new("servers", "Servers", "Manage servers", "rzi-server", []) });
         var cut = Render<HelpCenterPage>();
@@ -95,5 +95,20 @@ public sealed class LinkRowKeyboardTests : BunitContext
         await cut.Find("[data-testid='onboarding-step']").KeyDownAsync(new KeyboardEventArgs { Key = "Enter" });
 
         Assert.Equal(before, Nav.Uri);
+    }
+
+    [Fact]
+    public void OnboardingBadge_KeepsTheCheckMarkForWhatIsDone()
+    {
+        static OnboardingStep Step(OnboardingStepState state) => new() { Title = "Repo", Description = "Connect", Icon = "folder", State = state };
+        var cut = Render<OnboardingStepList>(p => p
+            .Add(c => c.Title, "Setup")
+            .Add(c => c.Description, "Steps")
+            .Add(c => c.Steps, [Step(OnboardingStepState.Todo), Step(OnboardingStepState.Done)]));
+
+        var icons = cut.FindAll("[data-testid='onboarding-step'] .lyra-badge .lyra-icon").Select(icon => icon.InnerHtml).ToList();
+
+        Assert.Equal(2, icons.Count);
+        Assert.NotEqual(icons[1], icons[0]);
     }
 }

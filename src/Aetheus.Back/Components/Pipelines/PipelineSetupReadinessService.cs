@@ -598,6 +598,7 @@ public sealed partial class PipelineSetupReadinessService(
         // its external source) is the one read.
         var repositories = (await git.GetRepositoriesAsync(projectId, ct).ConfigureAwait(false))
             .Where(item => !item.IsAdditionalSource && !item.IsConfiguration)
+            .OrderByDescending(item => item.IsChosenSource)
             .ToList();
         var repository = repositories.Find(item => !item.IsEmpty) ?? repositories.FirstOrDefault();
         var source = await gitRepositories.GetProjectRepositorySourceAsync(projectId, ct).ConfigureAwait(false);

@@ -52,6 +52,9 @@ public sealed class PackageVersionResolver(
         PackageFeedType feedType, string upstreamUrl, string packageName, CancellationToken ct = default)
         => lister.ListAsync(feedType, upstreamUrl, packageName, ct);
 
+    public Task<PackageResolveResult> ResolveLatestListedNuGetAsync(string packageName, CancellationToken ct = default)
+        => new NuGetListedVersionReader(httpClientFactory, lister, logger, timeProvider).ResolveLatestAsync(packageName, ct);
+
     private HttpClient Client() => httpClientFactory.CreateClient("package-feeds");
 
     private async Task<PackageResolveResult> ResolveNuGetAsync(string upstreamUrl, string name, CancellationToken ct)

@@ -59,7 +59,7 @@ public class ServerRkhunterSetupTests : BunitContext
     public async Task OpenSetupDialogAsync_Success_SubmitsDialogModel()
     {
         var cut = RenderNotInstalled();
-        var dialog = (Aetheus.Front.Tests.TestDoubles.ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+        var dialog = (Aetheus.Front.Tests.TestDoubles.ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
         dialog.OpenResult = new ServerSetupDialogModel { MailOnWarning = "ops@example.com" };
         var method = typeof(ServerRkhunterSection).GetMethod("OpenSetupDialogAsync", Priv)!;
         await cut.InvokeAsync(async () => await (Task)method.Invoke(cut.Instance, [])!);

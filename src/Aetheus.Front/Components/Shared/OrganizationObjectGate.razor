@@ -1,0 +1,17 @@
+@* SPDX-License-Identifier: EUPL-1.2 *@
+@namespace Aetheus.Front.Components.Shared
+@* ORG25-1: the page of an object of another organization than the one chosen. The rights allow it, but its lists follow
+   the choice and would show empty: the page says whose it is and offers to switch, instead of mixing the two. *@
+@if (_foreignOwner is { } owner)
+{
+    <EmptyState Icon="apartment" Title="@L["OrganizationObjectElsewhere", owner.OrganizationName]"
+                Description="@L["OrganizationObjectElsewhereHint", Orgs.Active?.Name ?? string.Empty]" data-testid="organization-object-elsewhere">
+        <ActionContent>
+            <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@(() => Orgs.SetActiveAsync(owner.OrganizationId))"><Icon><LyraIcon Name="@MaterialIconMap.Resolve("apartment")" /></Icon><ChildContent><span>@L["OrganizationObjectSwitch", owner.OrganizationName]</span></ChildContent></LyraButton>
+        </ActionContent>
+    </EmptyState>
+}
+else
+{
+    @ChildContent
+}

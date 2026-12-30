@@ -112,7 +112,7 @@ internal sealed class PipelineServerResolver(AppDbContext db) : IPipelineRunnerT
     public async Task<Server?> FindOnlineServerInEnvironmentAsync(
         string environmentName, int? projectId, OsType requiredOs = OsType.Unknown, CancellationToken ct = default)
         => await FindOnlineServerAsync(
-            EnvironmentMembers(environmentName, projectId),
+            PipelineEnvironmentMembers.Of(db, environmentName, projectId),
             requiredOs,
             organizationId: null,
             ct).ConfigureAwait(false);
@@ -120,31 +120,10 @@ internal sealed class PipelineServerResolver(AppDbContext db) : IPipelineRunnerT
     public async Task<Server?> FindOnlineServerInEnvironmentInOrganizationAsync(
         string environmentName, OsType requiredOs, int organizationId, int? projectId, CancellationToken ct = default)
         => await FindOnlineServerAsync(
-            EnvironmentMembers(environmentName, projectId),
+            PipelineEnvironmentMembers.Of(db, environmentName, projectId),
             requiredOs,
             organizationId,
             ct).ConfigureAwait(false);
-
-    /// <summary>
-    /// Neighbour of BACK-018: the servers of the environment a stage of <paramref name="projectId"/> means
-    /// by <paramref name="environmentName"/>. A name is unique per project only, so it is the project's own
-    /// environment first, then a shared one (no project), never another project's homonym, which the
-    /// organization filter alone let through. The same rule the approval, check and lock gates read
-    /// (<see cref="IPipelineEnvironmentReader.FindEnvironmentByNameAsync"/>); a null project sees shared ones only.
-    /// </summary>
-    private IQueryable<Server> EnvironmentMembers(string environmentName, int? projectId)
-    {
-        var environmentId = db.Environments
-            .Where(environment => environment.Name == environmentName
-                && (environment.ProjectId == null || environment.ProjectId == projectId))
-            .OrderBy(environment => environment.ProjectId == null)
-            .ThenBy(environment => environment.Id)
-            .Select(environment => environment.Id)
-            .Take(1);
-        return db.EnvironmentServers
-            .Where(item => environmentId.Contains(item.EnvironmentId))
-            .Select(item => item.Server);
-    }
 
     // Always-runnable fallback: any online pipeline-runner, scoped to the project's organization
     // when known. A project/environment pipeline must run regardless of whether a pool/environment/
@@ -279,7 +258,7 @@ internal sealed class PipelineServerResolver(AppDbContext db) : IPipelineRunnerT
                 pool, requiredOs, organizationId, deploymentStage, ct).ConfigureAwait(false);
         else if (!string.IsNullOrEmpty(environment))
             selectedIds = await FindCandidateIdsAsync(
-                EnvironmentMembers(environment, projectId), requiredOs, organizationId, deploymentStage, ct)
+                PipelineEnvironmentMembers.Of(db, environment, projectId), requiredOs, organizationId, deploymentStage, ct)
                 .ConfigureAwait(false);
         else if (hasAgentSelector)
             selectedIds = await FindAgentCandidateIdsAsync(
@@ -291,6 +270,11 @@ internal sealed class PipelineServerResolver(AppDbContext db) : IPipelineRunnerT
             requiredOs, organizationId, deploymentStage, ct).ConfigureAwait(false);
         return selectedIds.Union(fallbackIds).Distinct().ToList();
     }
+
+    public Task<DisabledRunnerCandidate[]> FindDisabledRunnerCandidatesAsync(
+        string? pool, string? environment, string? agent, OsType requiredOs, int? organizationId, int? projectId,
+        CancellationToken ct = default)
+        => new PipelineDisabledRunnerRepository(db).FindAsync(pool, environment, agent, requiredOs, organizationId, projectId, ct);
 
     private async Task<List<int>> FindPoolCandidateIdsAsync(
         string pool, OsType requiredOs, int? organizationId, bool deploymentStage, CancellationToken ct)
@@ -396,7 +380,7 @@ internal sealed class PipelineServerResolver(AppDbContext db) : IPipelineRunnerT
                 .WhereAgentCan(AgentCapabilities.Deployment)
                 .FirstOrDefaultAsync(ct).ConfigureAwait(false);
         else if (!string.IsNullOrEmpty(environment))
-            server = await EnvironmentMembers(environment, projectId)
+            server = await PipelineEnvironmentMembers.Of(db, environment, projectId)
                 .Where(s => s.Status == ServerStatus.Online && s.DeploymentTargetAvailable)
                 .Where(s => organizationId == null || s.OrganizationId == organizationId.Value)
                 .Where(s => requiredOs == OsType.Unknown || s.OsType == requiredOs)
@@ -448,6 +432,28 @@ internal sealed class PipelineServerResolver(AppDbContext db) : IPipelineRunnerT
             .ToListAsync(ct).ConfigureAwait(false);
 
     public Task<bool> IsUnderMaintenanceAsync(int serverId, CancellationToken ct = default) => db.IsUpdatingSystemAsync(serverId, ct);
+
+    public Task<bool> HasOnlinePipelineRunnerAsync(
+        OsType os, int? organizationId, int? linkedProjectId, CancellationToken ct = default) =>
+        PipelineRunnersOf(os, organizationId, linkedProjectId).AnyAsync(s => s.Status == ServerStatus.Online, ct);
+
+    public Task<List<int>> FindAbsentPipelineRunnerIdsAsync(
+        OsType os, int? organizationId, int? linkedProjectId, CancellationToken ct = default) =>
+        PipelineRunnersOf(os, organizationId, linkedProjectId)
+            .Where(s => s.Status != ServerStatus.Online)
+            .OrderBy(s => s.Id)
+            .Select(s => s.Id)
+            .ToListAsync(ct);
+
+    private IQueryable<Server> PipelineRunnersOf(OsType os, int? organizationId, int? linkedProjectId)
+    {
+        var query = db.Servers.AsNoTracking().WherePipelineRunner().Where(s => s.OsType == os);
+        if (organizationId is { } orgId)
+            query = query.Where(s => s.OrganizationId == orgId);
+        if (linkedProjectId is { } projectId)
+            query = query.Where(s => db.ProjectServers.Any(link => link.ProjectId == projectId && link.ServerId == s.Id));
+        return query;
+    }
 
     public async Task<Server?> FindAnyOnlineProjectRunnerAsync(
         int projectId, int? organizationId, OsType requiredOs = OsType.Unknown, CancellationToken ct = default)
@@ -627,7 +633,7 @@ internal sealed class PipelineServerResolver(AppDbContext db) : IPipelineRunnerT
     public async Task<List<int>> FindServerIdsInEnvironmentAsync(
         string environmentName, int? projectId, CancellationToken ct = default)
     {
-        return await EnvironmentMembers(environmentName, projectId)
+        return await PipelineEnvironmentMembers.Of(db, environmentName, projectId)
             .Select(server => server.Id)
             .Distinct()
             .ToListAsync(ct).ConfigureAwait(false);

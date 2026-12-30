@@ -6,59 +6,59 @@
    a project never keeps old versions without saying so. *@
 @if (Visible || _result is not null || ShowsOutdatedWarning)
 {
-    <OmniStack Gap="OmniSpacing.Medium">
+    <LyraStack Gap="LyraSpacing.Medium">
         @if (ShowsOutdatedWarning)
         {
-            <OmniAlert Severity="OmniSeverity.Warning" Title="@L["OutdatedTemplatePipelinesTitle", OutdatedPipelines.Count].Value"
+            <LyraAlert Severity="LyraSeverity.Warning" Title="@L["OutdatedTemplatePipelinesTitle", OutdatedPipelines.Count].Value"
                        data-testid="outdated-template-pipelines">
-                <OmniStack Gap="OmniSpacing.Small">
-                    <OmniText>@L["OutdatedTemplatePipelinesHint"]</OmniText>
+                <LyraStack Gap="LyraSpacing.Small">
+                    <LyraText>@L["OutdatedTemplatePipelinesHint"]</LyraText>
                     @foreach (var item in OutdatedPipelines.Take(MaxListedOutdated))
                     {
-                        <OmniText>@L["OutdatedTemplatePipelineItem", item.PipelineName, item.TemplateName ?? string.Empty, item.PinnedVersion ?? 0, item.LatestVersion ?? 0]</OmniText>
+                        <LyraText>@L["OutdatedTemplatePipelineItem", item.PipelineName, item.TemplateName ?? string.Empty, item.PinnedVersion ?? 0, item.LatestVersion ?? 0]</LyraText>
                     }
                     @if (OutdatedPipelines.Count > MaxListedOutdated)
                     {
-                        <OmniText>@L["OutdatedTemplatePipelinesMore", OutdatedPipelines.Count - MaxListedOutdated]</OmniText>
+                        <LyraText>@L["OutdatedTemplatePipelinesMore", OutdatedPipelines.Count - MaxListedOutdated]</LyraText>
                     }
-                </OmniStack>
-            </OmniAlert>
+                </LyraStack>
+            </LyraAlert>
         }
         @if (Visible)
         {
-            <OmniStack Orientation="OmniOrientation.Horizontal">
-                <OmniButton Variant="OmniButtonVariant.Secondary" OnClick="@RunAsync" Busy="@_running"
-                            data-testid="update-all-pipelines" title="@L["UpdateAllPipelines"]"><Icon><OmniIcon Name="OmniIconName.Download" /></Icon><ChildContent><span>@L["UpdateAllPipelinesShort"]</span></ChildContent></OmniButton>
+            <LyraStack Orientation="LyraOrientation.Horizontal">
+                <LyraButton Variant="LyraButtonVariant.Secondary" OnClick="@RunAsync" Busy="@_running"
+                            data-testid="update-all-pipelines" title="@L["UpdateAllPipelines"]"><Icon><LyraIcon Name="LyraIconName.Download" /></Icon><ChildContent><span>@L["UpdateAllPipelinesShort"]</span></ChildContent></LyraButton>
                 @if (_running && _total > ChunkSize)
                 {
-                    <OmniText data-testid="update-all-pipelines-progress">@L["UpdateAllPipelinesProgress", _done, _total]</OmniText>
+                    <LyraText data-testid="update-all-pipelines-progress">@L["UpdateAllPipelinesProgress", _done, _total]</LyraText>
                 }
-            </OmniStack>
+            </LyraStack>
         }
         @if (_failure is not null)
         {
-            <OmniAlert Severity="OmniSeverity.Danger" data-testid="update-all-pipelines-error">
-                <OmniText>@L["UpdateAllPipelinesFailed", _failure]</OmniText>
-            </OmniAlert>
+            <LyraAlert Severity="LyraSeverity.Danger" data-testid="update-all-pipelines-error">
+                <LyraText>@L["UpdateAllPipelinesFailed", _failure]</LyraText>
+            </LyraAlert>
         }
         @if (_result is not null && (_failure is null || _result.Items.Count > 0))
         {
-            <OmniAlert Severity="@ResultSeverity" Title="@ResultTitle" Dismissible="true" OnDismiss="@DismissResult"
+            <LyraAlert Severity="@ResultSeverity" Title="@ResultTitle" Dismissible="true" OnDismiss="@DismissResult"
                        data-testid="update-all-pipelines-result">
                 @if (_result.Items.Count == 0)
                 {
-                    <OmniText>@L["UpdateAllPipelinesNothing"]</OmniText>
+                    <LyraText>@L["UpdateAllPipelinesNothing"]</LyraText>
                 }
                 else
                 {
-                    <OmniStack Gap="OmniSpacing.Small">
+                    <LyraStack Gap="LyraSpacing.Small">
                         @foreach (var item in NotUpdated)
                         {
-                            <OmniText>@ItemText(item)</OmniText>
+                            <LyraText>@ItemText(item)</LyraText>
                         }
-                    </OmniStack>
+                    </LyraStack>
                 }
-            </OmniAlert>
+            </LyraAlert>
         }
-    </OmniStack>
+    </LyraStack>
 }

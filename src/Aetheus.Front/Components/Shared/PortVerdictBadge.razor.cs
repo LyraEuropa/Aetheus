@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: EUPL-1.2
 using System.Globalization;
-using OmniEurope.Blazor.Components;
+using LyraEuropa.Blazor.Components;
 
 namespace Aetheus.Front.Components.Shared;
 
@@ -10,12 +10,12 @@ public partial class PortVerdictBadge
 
     [Parameter, EditorRequired] public PortCheckEntryDto Entry { get; set; } = default!;
 
-    private OmniTone Variant => Entry.Verdict switch
+    private LyraTone Variant => Entry.Verdict switch
     {
-        PortCheckVerdict.UsedByThisProject => OmniTone.Success,
-        PortCheckVerdict.Free => OmniTone.Success,
-        PortCheckVerdict.ListeningUndeclared => OmniTone.Warning,
-        _ => OmniTone.Danger
+        PortCheckVerdict.UsedByThisProject => LyraTone.Success,
+        PortCheckVerdict.Free => LyraTone.Success,
+        PortCheckVerdict.ListeningUndeclared => LyraTone.Warning,
+        _ => LyraTone.Danger
     };
 
     private string Text => Entry.Verdict switch

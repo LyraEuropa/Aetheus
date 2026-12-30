@@ -5,13 +5,13 @@ using Microsoft.JSInterop;
 namespace Aetheus.Front.Tests.TestDoubles;
 
 /// <summary>
-/// The browser of a test that runs the real OmniPreferences (R1-66): OE's <c>omni-preferences.js</c> is
+/// The browser of a test that runs the real LyraPreferences (R1-66): LE's <c>lyra-preferences.js</c> is
 /// played over a dictionary standing for <c>localStorage</c> (get, set, entries, watch, unwatch), so the
 /// cache keeps what it is given as a browser would; every other call goes to bUnit's runtime.
 /// </summary>
 internal sealed class PreferenceStorageBrowser(IJSRuntime inner) : IJSRuntime
 {
-    private const string PreferencesModule = "./_content/OmniEurope.Blazor/omni-preferences.js";
+    private const string PreferencesModule = "./_content/LyraEuropa.Blazor/lyra-preferences.js";
 
     private readonly StorageModule _module = new();
 

@@ -31,19 +31,19 @@ public sealed class AnalysisFindingsGradeTests
     public void Compose_LowersTheBuildLetterByTheFindings_AndKeepsAnEmptyLetterEmpty()
     {
         var sealedA = new AnalysisGradeSummaryDto { OverallGrade = AnalysisGrade.A, LimitingDomain = AnalysisGradeDomain.Security };
-        var lowered = AnalysisDeployedQualification.Compose(sealedA, Deployed, Counts(high: 2))!;
+        var lowered = AnalysisDeployedQualification.Compose(sealedA, Deployed, Counts(high: 2), AnalysisFindingsGrade.AetheusScale)!;
         Assert.Equal(AnalysisGrade.D, lowered.OverallGrade);
         Assert.Equal(AnalysisGrade.D, lowered.Findings!.Grade);
         Assert.Null(lowered.LimitingDomain);
 
         // A build letter already worse than the findings stays, with its limiting domain.
         var sealedF = new AnalysisGradeSummaryDto { OverallGrade = AnalysisGrade.F, LimitingDomain = AnalysisGradeDomain.Security };
-        var kept = AnalysisDeployedQualification.Compose(sealedF, Deployed, Counts(medium: 1))!;
+        var kept = AnalysisDeployedQualification.Compose(sealedF, Deployed, Counts(medium: 1), AnalysisFindingsGrade.AetheusScale)!;
         Assert.Equal(AnalysisGrade.F, kept.OverallGrade);
         Assert.Equal(AnalysisGradeDomain.Security, kept.LimitingDomain);
 
         // No letter (no graded run): the findings do not invent one, the line is there all the same.
-        var none = AnalysisDeployedQualification.Compose(new AnalysisGradeSummaryDto(), Deployed, Counts(critical: 1))!;
+        var none = AnalysisDeployedQualification.Compose(new AnalysisGradeSummaryDto(), Deployed, Counts(critical: 1), AnalysisFindingsGrade.AetheusScale)!;
         Assert.Null(none.OverallGrade);
         Assert.Equal(AnalysisGrade.F, none.Findings!.Grade);
     }

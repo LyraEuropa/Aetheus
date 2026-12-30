@@ -32,7 +32,7 @@ public sealed class PackageFeedPackagesDialogTests : BunitContext
         var message = (string)typeof(PackageFeedPackagesDialog)
             .GetMethod("RemoveConfirmationMessage", BindingFlags.NonPublic | BindingFlags.Instance)!
             .Invoke(cut.Instance, [package])!;
-        var dialog = Services.GetRequiredService<OmniDialogService>();
+        var dialog = Services.GetRequiredService<LyraDialogService>();
         Assert.Contains("Serilog", message);
         Assert.Contains("corp-nuget", message);
 

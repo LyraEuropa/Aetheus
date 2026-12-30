@@ -5,13 +5,16 @@ namespace Aetheus.Back.Components.PackageFeeds;
 [ApiController]
 [Route("api/package-feeds")]
 [Authorize(Roles = "Admin")]
-public class PackageFeedsController(IPackageFeedService feedService) : ControllerBase
+public class PackageFeedsController(
+    IPackageFeedService feedService, IResourceAuthorizationService authz) : ControllerBase
 {
     [HttpGet]
     public async Task<ActionResult<PaginatedResult<PackageFeedDto>>> GetFeeds(
         [FromQuery] int? projectId, [FromQuery] PaginationRequest request, CancellationToken ct)
     {
-        return Ok(await feedService.GetFeedsAsync(projectId, request, ct));
+        // ORG25-1: the feeds of the readable projects, and the platform's own (no project), which serve every project.
+        var projectIds = await authz.GetAccessibleResourceIdsAsync(User, ResourceType.Project, Permission.Read, ct);
+        return Ok(await feedService.GetFeedsAsync(projectId, request, ct, projectIds));
     }
 
     [HttpGet("{id:int}")]
@@ -25,6 +28,7 @@ public class PackageFeedsController(IPackageFeedService feedService) : Controlle
     [HttpPost]
     public async Task<ActionResult<PackageFeedDto>> CreateFeed([FromBody] CreatePackageFeedRequest request, CancellationToken ct)
     {
+        await authz.RequireOwnerInChosenOrganizationAsync(request.ProjectId, null, null, ct);
         var result = await feedService.CreateFeedAsync(request, ct);
         return CreatedAtAction(nameof(GetFeed), new { id = result.Id }, result);
     }

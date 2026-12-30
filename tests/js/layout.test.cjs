@@ -39,9 +39,9 @@ test('layout helpers update language and remove the splash idempotently', () => 
     Aetheus.hideSplash();
 
     assert.equal(document.documentElement.lang, 'fr');
-    // OE owns theme-mode persistence through the theme scope and boot script.
-    assert.equal(Aetheus.setOmniTheme, undefined);
-    assert.equal(document.documentElement.getAttribute('data-omni-theme'), null);
+    // LE owns theme-mode persistence through the theme scope and boot script.
+    assert.equal(Aetheus.setLyraTheme, undefined);
+    assert.equal(document.documentElement.getAttribute('data-lyra-theme'), null);
     assert.equal(document.getElementById('app-splash'), null);
     dom.window.close();
 });

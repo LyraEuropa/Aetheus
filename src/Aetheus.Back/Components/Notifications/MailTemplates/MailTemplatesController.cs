@@ -13,6 +13,7 @@ namespace Aetheus.Back.Components.Notifications.MailTemplates;
 [ApiController]
 [Route("api/mail-templates")]
 [Authorize]
+[NotOrganizationScoped("Each request names its organization, or none for the platform templates.")]
 public sealed class MailTemplatesController(IMailTemplateService service, IResourceAuthorizationService authz) : ControllerBase
 {
     [HttpGet]

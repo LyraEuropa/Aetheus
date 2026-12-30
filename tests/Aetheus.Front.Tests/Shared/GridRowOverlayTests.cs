@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: EUPL-1.2
 using Aetheus.Front.Components.Shared;
-using OmniEurope.Blazor.Components;
+using LyraEuropa.Blazor.Components;
 
 namespace Aetheus.Front.Tests.Shared;
 
@@ -11,7 +11,7 @@ public sealed class GridRowOverlayTests
 
     private static object? Key(Row row) => row.Id;
 
-    private static OmniDataGridResult<Row> Held(params Row[] rows) => new(rows, rows.Length);
+    private static LyraDataGridResult<Row> Held(params Row[] rows) => new(rows, rows.Length);
 
     [Fact]
     public void ANewRow_GoesOnTopOfTheFirstWindow_AndCountsInTheTotal()

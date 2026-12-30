@@ -22,8 +22,7 @@ internal static class ServerHeartbeatCapabilityProjector
 
         if (server.DockerAvailable != heartbeat.DockerAvailable)
             server.DockerAvailable = heartbeat.DockerAvailable;
-        if (!IsPipelineRunnerEligible(heartbeat) && server.PipelineRunnerEnabled)
-            server.PipelineRunnerEnabled = false;
+        ApplyPipelineRunnerGate(server, heartbeat);
         if (server.InsecureTls != heartbeat.InsecureTls)
             server.InsecureTls = heartbeat.InsecureTls;
     }
@@ -55,11 +54,37 @@ internal static class ServerHeartbeatCapabilityProjector
         server.FirewallManagementAvailable = heartbeat.SudoersHashes.ContainsKey("aetheus-firewall");
     }
 
-    private static bool IsPipelineRunnerEligible(ServerHeartbeatDto heartbeat) =>
-        heartbeat.PipelineRunnerAvailable == true
-        && heartbeat.AgentProtocolVersion is { } protocol
-        && AgentProtocol.IsSupported(protocol)
-        && HasCapability(heartbeat, AgentCapabilities.PipelineBuild);
+    // A beat that positively says the server cannot run pipelines turns the gate off and marks it automatic; a beat
+    // that says it can turns an automatic disable back on. A beat that does not know yet (the agent's runner probe is
+    // still in flight: PipelineRunnerAvailable null) changes nothing. An administrator's disable is never undone here.
+    private static void ApplyPipelineRunnerGate(Server server, ServerHeartbeatDto heartbeat)
+    {
+        switch (PipelineRunnerEligibilityOf(heartbeat))
+        {
+            case PipelineRunnerEligibility.Ineligible when server.PipelineRunnerEnabled:
+                server.PipelineRunnerEnabled = false;
+                server.PipelineRunnerAutoDisabled = true;
+                break;
+            case PipelineRunnerEligibility.Eligible when !server.PipelineRunnerEnabled && server.PipelineRunnerAutoDisabled:
+                server.PipelineRunnerEnabled = true;
+                server.PipelineRunnerAutoDisabled = false;
+                break;
+        }
+    }
+
+    internal static PipelineRunnerEligibility PipelineRunnerEligibilityOf(ServerHeartbeatDto heartbeat)
+    {
+        if (heartbeat.AgentProtocolVersion is not { } protocol || !AgentProtocol.IsSupported(protocol))
+            return PipelineRunnerEligibility.Ineligible;
+        return heartbeat.PipelineRunnerAvailable switch
+        {
+            null => PipelineRunnerEligibility.Unknown,
+            false => PipelineRunnerEligibility.Ineligible,
+            true => HasCapability(heartbeat, AgentCapabilities.PipelineBuild)
+                ? PipelineRunnerEligibility.Eligible
+                : PipelineRunnerEligibility.Ineligible
+        };
+    }
 
     private static bool HasCapability(ServerHeartbeatDto heartbeat, string capability) =>
         heartbeat.AgentCapabilities?.Contains(capability, StringComparer.Ordinal) == true;

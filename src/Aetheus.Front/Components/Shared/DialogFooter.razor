@@ -2,19 +2,19 @@
 @namespace Aetheus.Front.Components.Shared
 @* Share the right-aligned dialog action row while callers provide their primary actions; place
    dismissal last so footers follow the same navigation order. *@
-<OmniStack Orientation="OmniOrientation.Horizontal" Align="OmniAlignment.Center"
-           Justify="@(SecondaryContent is null ? OmniJustification.End : OmniJustification.Between)"
-           Gap="OmniSpacing.Small" Class="dialog-footer">
+<LyraStack Orientation="LyraOrientation.Horizontal" Align="LyraAlignment.Center"
+           Justify="@(SecondaryContent is null ? LyraJustification.End : LyraJustification.Between)"
+           Gap="LyraSpacing.Small" Class="dialog-footer">
     @if (SecondaryContent is not null)
     {
-        <OmniStack Orientation="OmniOrientation.Horizontal" Align="OmniAlignment.Center" Gap="OmniSpacing.Small">
+        <LyraStack Orientation="LyraOrientation.Horizontal" Align="LyraAlignment.Center" Gap="LyraSpacing.Small">
             @SecondaryContent
-        </OmniStack>
+        </LyraStack>
     }
-    <OmniStack Orientation="OmniOrientation.Horizontal" Align="OmniAlignment.Center" Gap="OmniSpacing.Small">
+    <LyraStack Orientation="LyraOrientation.Horizontal" Align="LyraAlignment.Center" Gap="LyraSpacing.Small">
         @ChildContent
-        <OmniButton Variant="@OmniCancelVariant" OnClick="@(_ => OnCancel.InvokeAsync())">
-            <Icon><OmniIcon Name="OmniIconName.Close" /></Icon><ChildContent>@(CancelText ?? L["GoBack"])</ChildContent>
-        </OmniButton>
-    </OmniStack>
-</OmniStack>
+        <LyraButton Variant="@LyraCancelVariant" OnClick="@(_ => OnCancel.InvokeAsync())">
+            <Icon><LyraIcon Name="LyraIconName.Close" /></Icon><ChildContent>@(CancelText ?? L["GoBack"])</ChildContent>
+        </LyraButton>
+    </LyraStack>
+</LyraStack>

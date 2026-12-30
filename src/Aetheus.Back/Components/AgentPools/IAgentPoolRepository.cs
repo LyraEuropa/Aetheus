@@ -14,8 +14,6 @@ public interface IAgentPoolRepository
     Task<bool> NameTakenAsync(string name, int? exceptPoolId, CancellationToken ct = default);
     /// <summary>Whether every server of <paramref name="serverIds"/> exists and belongs to <paramref name="organizationId"/>.</summary>
     Task<bool> AllServersInOrganizationAsync(int organizationId, IReadOnlyCollection<int> serverIds, CancellationToken ct = default);
-    /// <summary>The default organization (slug <c>aetheus</c>), where a site Admin's pool without a named organization goes.</summary>
-    Task<int?> GetDefaultOrganizationIdAsync(CancellationToken ct = default);
     Task AddPoolAsync(AgentPool pool, CancellationToken ct = default);
     Task RemovePoolAsync(AgentPool pool, CancellationToken ct = default);
     Task SaveChangesAsync(CancellationToken ct = default);

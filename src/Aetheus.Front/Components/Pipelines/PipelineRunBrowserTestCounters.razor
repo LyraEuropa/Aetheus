@@ -4,19 +4,19 @@
    run published them; the failed count is a failure badge as soon as it is above zero. *@
 @if (Counters is { } counters)
 {
-    <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Large" Align="OmniAlignment.Center" Wrap="true" Class="run-browser-tests">
-        <OmniText Element="OmniTextElement.Strong">@L["BrowserTests"]</OmniText>
-        <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.XSmall" Align="OmniAlignment.Center" Class="run-browser-tests-passed">
-            <NumberBadge Fill="OmniFill.Solid" Tone="OmniTone.Success">@counters.Passed.ToString()</NumberBadge>
-            <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted">@L["Passed"]</OmniText>
-        </OmniStack>
-        <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.XSmall" Align="OmniAlignment.Center" Class="run-browser-tests-failed">
-            <NumberBadge Fill="OmniFill.Solid" Tone="@(counters.Failed > 0 ? OmniTone.Danger : OmniTone.Neutral)">@counters.Failed.ToString()</NumberBadge>
-            <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted">@L["Failed"]</OmniText>
-        </OmniStack>
-        <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.XSmall" Align="OmniAlignment.Center" Class="run-browser-tests-skipped">
-            <NumberBadge Fill="OmniFill.Solid" Tone="@(counters.Skipped > 0 ? OmniTone.Warning : OmniTone.Neutral)">@counters.Skipped.ToString()</NumberBadge>
-            <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted">@L["Skipped"]</OmniText>
-        </OmniStack>
-    </OmniStack>
+    <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.Large" Align="LyraAlignment.Center" Wrap="true" Class="run-browser-tests">
+        <LyraText Element="LyraTextElement.Strong">@L["BrowserTests"]</LyraText>
+        <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.XSmall" Align="LyraAlignment.Center" Class="run-browser-tests-passed">
+            <NumberBadge Fill="LyraFill.Solid" Tone="LyraTone.Success">@counters.Passed.ToString()</NumberBadge>
+            <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted">@L["Passed"]</LyraText>
+        </LyraStack>
+        <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.XSmall" Align="LyraAlignment.Center" Class="run-browser-tests-failed">
+            <NumberBadge Fill="LyraFill.Solid" Tone="@(counters.Failed > 0 ? LyraTone.Danger : LyraTone.Neutral)">@counters.Failed.ToString()</NumberBadge>
+            <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted">@L["Failed"]</LyraText>
+        </LyraStack>
+        <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.XSmall" Align="LyraAlignment.Center" Class="run-browser-tests-skipped">
+            <NumberBadge Fill="LyraFill.Solid" Tone="@(counters.Skipped > 0 ? LyraTone.Warning : LyraTone.Neutral)">@counters.Skipped.ToString()</NumberBadge>
+            <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted">@L["Skipped"]</LyraText>
+        </LyraStack>
+    </LyraStack>
 }

@@ -24,8 +24,8 @@ public partial class UrlSyncedTabs : ComponentBase, IDisposable
     /// The first slug is the default tab and uses a clean URL (no query parameter).</summary>
     [Parameter] public IReadOnlyList<string> Slugs { get; set; } = [];
 
-    /// <summary>The tab item list rendered in the <c>&lt;Tabs&gt;</c> slot. OE selects a tab by its key, so
-    /// each <c>OmniTabsItem</c> carries <c>Key</c> equal to its slug; a tab without it could never be
+    /// <summary>The tab item list rendered in the <c>&lt;Tabs&gt;</c> slot. LE selects a tab by its key, so
+    /// each <c>LyraTabsItem</c> carries <c>Key</c> equal to its slug; a tab without it could never be
     /// shown selected.</summary>
     [Parameter] public RenderFragment? Tabs { get; set; }
 

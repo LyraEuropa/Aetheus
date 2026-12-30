@@ -40,6 +40,14 @@ public interface IPackageVersionResolver
     Task<PackageResolveResult> ResolveLatestAsync(PackageFeedType feedType, string upstreamUrl, string packageName, CancellationToken ct = default);
 
     /// <summary>
+    /// The latest stable version nuget.org lists for <paramref name="packageName"/>: a version withdrawn from the listing is
+    /// passed over, which <see cref="ResolveLatestAsync"/> does not do. <see cref="PackageResolveOutcome.NotFound"/> when
+    /// nuget.org answers that it lists no stable version; <see cref="PackageResolveOutcome.Error"/> when it does not say it
+    /// for every version read, or not within 30 seconds in all.
+    /// </summary>
+    Task<PackageResolveResult> ResolveLatestListedNuGetAsync(string packageName, CancellationToken ct = default);
+
+    /// <summary>
     /// Queries the real upstream registry for every published version of <paramref name="packageName"/>, in the
     /// registry's own order and pre-releases included (a caller filters them). Registry types without an
     /// implementation return <see cref="PackageResolveOutcome.Unsupported"/>; an answer that cannot be read

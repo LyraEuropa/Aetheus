@@ -17,5 +17,12 @@ public enum AnalysisFindingResolution
 
     /// <summary>A later complete, successful run of the pipeline that produced it no longer ran its scanner (the
     /// scanner step was skipped by its condition or removed), and no other source still reports it.</summary>
-    ScannerNoLongerRun = 4
+    ScannerNoLongerRun = 4,
+
+    /// <summary>The system rule behind it was removed: nothing was measured as fixed, the rule no longer exists.</summary>
+    RuleRetired = 5,
+
+    /// <summary>The threshold is still crossed, but each element past it is a finding of its own (a method over the maximum
+    /// complexity): one problem is one finding.</summary>
+    ReportedOnEachElement = 6
 }

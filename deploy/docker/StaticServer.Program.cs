@@ -153,7 +153,7 @@ var contentSecurityPolicy =
 app.Use(async (context, next) =>
 {
     var isMonacoFrame = context.Request.Path.Equals(MonacoFramePolicy.Path, StringComparison.OrdinalIgnoreCase)
-        || context.Request.Path.Equals(MonacoFramePolicy.OmniPath, StringComparison.OrdinalIgnoreCase);
+        || context.Request.Path.Equals(MonacoFramePolicy.LyraPath, StringComparison.OrdinalIgnoreCase);
     context.Response.Headers["X-Content-Type-Options"] = "nosniff";
     if (isMonacoFrame)
         context.Response.Headers["X-Frame-Options"] = "SAMEORIGIN";
@@ -182,7 +182,7 @@ app.Use(async (context, next) =>
         var isHtml = context.Response.ContentType?.StartsWith("text/html", StringComparison.OrdinalIgnoreCase) == true;
         var isFramework = context.Request.Path.StartsWithSegments("/_framework", StringComparison.OrdinalIgnoreCase);
         var isVersionCoupledComponentAsset = context.Request.Path.StartsWithSegments(
-            "/_content/OmniEurope.Blazor", StringComparison.OrdinalIgnoreCase);
+            "/_content/LyraEuropa.Blazor", StringComparison.OrdinalIgnoreCase);
         var isUnfingerprintedAsset = isVersionCoupledComponentAsset
             || context.Request.Path.StartsWithSegments("/css", StringComparison.OrdinalIgnoreCase)
             || context.Request.Path.StartsWithSegments("/js", StringComparison.OrdinalIgnoreCase)

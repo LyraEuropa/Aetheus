@@ -15,10 +15,10 @@ public partial class PipelineProjectCopyStep
     [Parameter] public RenderFragment? StartFrom { get; set; }
     [Parameter] public EventCallback OnReadinessChanged { get; set; }
 
-    private static OmniTone StatusTone(PipelineCopyStatus status) => status switch
+    private static LyraTone StatusTone(PipelineCopyStatus status) => status switch
     {
-        PipelineCopyStatus.Ready => OmniTone.Success,
-        PipelineCopyStatus.ToReview => OmniTone.Warning,
-        _ => OmniTone.Danger
+        PipelineCopyStatus.Ready => LyraTone.Success,
+        PipelineCopyStatus.ToReview => LyraTone.Warning,
+        _ => LyraTone.Danger
     };
 }

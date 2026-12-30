@@ -3,6 +3,7 @@ using Aetheus.Back.Components.Pipelines;
 using Aetheus.Back.Data;
 using Aetheus.Back.Data.Entities;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 
 namespace Aetheus.Back.IntegrationTests;
 
@@ -146,5 +147,64 @@ public sealed class PipelineResourceLockIntegrationTests(PostgresFixture fixture
         Assert.Null(await Repository(db).TryAcquireAsync(holder, [Prod], ct));
         Assert.NotNull(await Repository(db).TryAcquireAsync(waiter, [Qa, Prod], ct));
         Assert.False(await db.PipelineResourceLocks.AnyAsync(l => l.PipelineRunId == waiter, ct));
+    }
+
+    [Fact]
+    public async Task TwoRunsThatBothReadTheKeyFree_OnlyOneTakesIt()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await ResetAndMigrateAsync();
+        var pipelineId = await SeedPipelineAsync("atlas-deploy-prod", ct);
+        int[] runs = [await SeedRunAsync(pipelineId, PipelineStatus.Running, ct), await SeedRunAsync(pipelineId, PipelineStatus.Running, ct)];
+        var bothRead = new BothAboutToWrite();
+        var options = new DbContextOptionsBuilder<AppDbContext>(BuildOptions()).AddInterceptors(bothRead).Options;
+
+        var holders = await Task.WhenAll(runs.Select(async run =>
+        {
+            await using var db = new AppDbContext(options);
+            return await Repository(db).TryAcquireAsync(run, [Prod], ct);
+        }));
+
+        Assert.Equal(2, bothRead.Arrived);
+        var refusal = Assert.Single(holders, holder => holder is not null);
+        await using var read = NewContext();
+        var winner = (await read.PipelineResourceLocks.AsNoTracking().SingleAsync(ct)).PipelineRunId;
+        Assert.Equal(winner, refusal!.RunId);
+        Assert.Null(holders[Array.IndexOf(runs, winner)]);
+    }
+
+    [Fact]
+    public async Task AChildWhoseParentEnded_TakesTheKeyItself_InsteadOfCountingOnTheParentsRow()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await ResetAndMigrateAsync();
+        var pipelineId = await SeedPipelineAsync("atlas-deploy-prod", ct);
+        var parent = await SeedRunAsync(pipelineId, PipelineStatus.Running, ct);
+        var child = await SeedRunAsync(pipelineId, PipelineStatus.Running, ct, parentRunId: parent);
+        var stranger = await SeedRunAsync(pipelineId, PipelineStatus.Running, ct);
+        await using var db = NewContext();
+        Assert.Null(await Repository(db).TryAcquireAsync(parent, [Prod], ct));
+        await SetStatusAsync(parent, PipelineStatus.Failed, ct);
+
+        Assert.Null(await Repository(db).TryAcquireAsync(child, [Prod], ct));
+
+        Assert.Equal(child, (await Repository(db).TryAcquireAsync(stranger, [Prod], ct))?.RunId);
+    }
+
+    /// <summary>Holds each write until both runs have read the table: the race, every time.</summary>
+    private sealed class BothAboutToWrite : SaveChangesInterceptor
+    {
+        private readonly TaskCompletionSource _both = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private int _arrived;
+
+        public int Arrived => Volatile.Read(ref _arrived);
+
+        public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(
+            DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            if (Interlocked.Increment(ref _arrived) == 2) _both.SetResult();
+            await _both.Task.WaitAsync(TimeSpan.FromSeconds(30), cancellationToken);
+            return result;
+        }
     }
 }

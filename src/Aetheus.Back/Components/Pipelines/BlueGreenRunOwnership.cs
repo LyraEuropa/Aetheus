@@ -10,8 +10,8 @@ namespace Aetheus.Back.Components.Pipelines;
 /// run in the transaction journal: a rollback then undoes only its own run's deployment. With the
 /// lock, or when the run that left a transaction open is an earlier run no longer in flight, that
 /// transaction is an orphan the agent may undo before starting, instead of refusing every deployment
-/// until someone clears it. Pipelines that declare no environment (the generic deployment template)
-/// never hold the lock, so without the list a failed first deployment blocked every later one.
+/// until someone clears it. The list covers a run without the lock: one whose pipeline belongs to no
+/// project and names no environment (DEPLOY-29 gives every other deployment its lock).
 /// </summary>
 internal static class BlueGreenRunOwnership
 {

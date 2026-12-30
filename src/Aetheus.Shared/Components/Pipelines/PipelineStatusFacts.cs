@@ -27,4 +27,9 @@ public static class PipelineStatusFacts
     /// </summary>
     public static bool IsUnsuccessful(this PipelineStatus status) => status.IsTerminal()
         && status != PipelineStatus.Success;
+
+    /// <summary>What a run's end means for whoever acts on it (PIPE-28): a Success whose result one of its controls refuses
+    /// (failing tests, the candidate's seal) counts as <see cref="PipelineStatus.Rejected"/>, any other end as itself.</summary>
+    public static PipelineStatus OutcomeOf(this PipelineStatus status, bool resultRefused) =>
+        resultRefused && status == PipelineStatus.Success ? PipelineStatus.Rejected : status;
 }

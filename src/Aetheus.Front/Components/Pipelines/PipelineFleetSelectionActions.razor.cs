@@ -11,7 +11,7 @@ public partial class PipelineFleetSelectionActions
     internal const int NamesShown = 10;
 
     [Inject] private ApiClient Api { get; set; } = default!;
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private NotifyHelper Toast { get; set; } = default!;
     [Inject] private ListCacheService Cache { get; set; } = default!;
     [Inject] private PermissionService Permissions { get; set; } = default!;
@@ -39,16 +39,16 @@ public partial class PipelineFleetSelectionActions
         if (eligible.Count == 0)
         {
             await Completed.InvokeAsync(new PipelineFleetSelectionReport(
-                OmniSeverity.Info, L["FleetSelectionUpdateNothing"].Value, lines));
+                LyraSeverity.Info, L["FleetSelectionUpdateNothing"].Value, lines));
             return;
         }
         var confirmed = await Dialog.Confirm(
             L["FleetSelectionUpdateConfirm", eligible.Count, lines.Count].Value, L["FleetSelectionUpdateTitle"].Value,
-            new OmniConfirmOptions
+            new LyraConfirmOptions
             {
                 OkButtonText = L["Update"].Value,
                 CancelButtonText = L["GoBack"].Value,
-                ConfirmIcon = OmniIconName.Download
+                ConfirmIcon = LyraIconName.Download
             });
         if (confirmed != true) return;
         _running = true;
@@ -73,7 +73,7 @@ public partial class PipelineFleetSelectionActions
             }
             if (updated > 0) Toast.Success("Updated", "UpdateAllPipelinesResult", updated, lines.Count);
             await Completed.InvokeAsync(new PipelineFleetSelectionReport(
-                lines.Count > 0 ? OmniSeverity.Warning : OmniSeverity.Success,
+                lines.Count > 0 ? LyraSeverity.Warning : LyraSeverity.Success,
                 L["UpdateAllPipelinesResult", updated, lines.Count].Value, lines));
         }
         catch (HttpRequestException)
@@ -92,7 +92,7 @@ public partial class PipelineFleetSelectionActions
         var selected = Selected.ToList();
         var confirmed = await Dialog.Confirm(
             L["FleetSelectionDeleteConfirm", selected.Count, NamesText(selected)].Value, L["FleetSelectionDeleteTitle"].Value,
-            new OmniConfirmOptions
+            new LyraConfirmOptions
             {
                 Destructive = true,
                 OkButtonText = L["Delete"].Value,
@@ -131,7 +131,7 @@ public partial class PipelineFleetSelectionActions
                 Toast.Success("Deleted", "FleetSelectionDeleteResult", deleted, lines.Count);
             }
             await Completed.InvokeAsync(new PipelineFleetSelectionReport(
-                lines.Count > 0 ? OmniSeverity.Warning : OmniSeverity.Success,
+                lines.Count > 0 ? LyraSeverity.Warning : LyraSeverity.Success,
                 L["FleetSelectionDeleteResult", deleted, lines.Count].Value, lines));
         }
         catch (HttpRequestException)

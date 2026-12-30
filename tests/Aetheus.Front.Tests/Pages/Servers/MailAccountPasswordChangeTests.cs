@@ -45,7 +45,7 @@ public sealed class MailAccountPasswordChangeTests : BunitContext
         base.Dispose(disposing);
     }
 
-    private ImmediateDialogService DialogService => (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+    private ImmediateDialogService DialogService => (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
 
     private IRenderedComponent<MailOperationDialog> RenderDialog(params VaultDto[] vaults)
     {
@@ -160,7 +160,7 @@ public sealed class MailAccountPasswordChangeTests : BunitContext
         Assert.Contains("\"vaultKey\":\"SMTP_PASSWORD\"", post.Body, StringComparison.Ordinal);
         Assert.DoesNotContain(_handler.RequestDetails, request => request.Method == "PUT");
         var toast = Assert.Single(Services.Toasts());
-        Assert.Equal(OmniSeverity.Success, toast.Severity);
+        Assert.Equal(LyraSeverity.Success, toast.Severity);
         var text = $"{toast.Summary} {toast.Detail}";
         Assert.Contains("wordmorrow.prod", text, StringComparison.Ordinal);
         Assert.Contains("SMTP_PASSWORD", text, StringComparison.Ordinal);
@@ -184,7 +184,7 @@ public sealed class MailAccountPasswordChangeTests : BunitContext
         var put = Assert.Single(_handler.RequestDetails, request => request.Method == "PUT" && request.Url.Contains("mail/accounts/9", StringComparison.Ordinal));
         Assert.Contains("\"newPassword\":\"Typed-by-the-user-42\"", put.Body!, StringComparison.Ordinal);
         Assert.DoesNotContain(_handler.RequestDetails, request => request.Url.Contains("vault-password", StringComparison.Ordinal));
-        Assert.Contains(Services.Toasts(), toast => toast.Severity == OmniSeverity.Success);
+        Assert.Contains(Services.Toasts(), toast => toast.Severity == LyraSeverity.Success);
     }
 
     [Fact]
@@ -204,7 +204,7 @@ public sealed class MailAccountPasswordChangeTests : BunitContext
 
         await ChangePassword(cut);
 
-        Assert.Contains(Services.Toasts(), toast => toast.Severity == OmniSeverity.Danger
+        Assert.Contains(Services.Toasts(), toast => toast.Severity == LyraSeverity.Danger
             && $"{toast.Summary} {toast.Detail}".Contains("générez à nouveau", StringComparison.Ordinal));
     }
 }

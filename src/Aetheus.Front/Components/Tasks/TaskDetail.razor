@@ -9,55 +9,55 @@
 }
 else if (_task is null)
 {
-    <OmniPageHeader Title="@TaskLabel" ShowBack="true" Subtitle="@Breadcrumb.Subtitle()">
-        <Icon><OmniIcon Name="@MaterialIconMap.Resolve("task_alt")" /></Icon>
-    </OmniPageHeader>
-    <OmniAlert Severity="OmniSeverity.Warning">@L["TaskNotFound"]</OmniAlert>
+    <LyraPageHeader Title="@TaskLabel" ShowBack="true" Subtitle="@Breadcrumb.Subtitle()">
+        <Icon><LyraIcon Name="@MaterialIconMap.Resolve("task_alt")" /></Icon>
+    </LyraPageHeader>
+    <LyraAlert Severity="LyraSeverity.Warning">@L["TaskNotFound"]</LyraAlert>
 }
 else
 {
-    <OmniPageHeader Title="@TaskLabel" ShowBack="true" Subtitle="@Breadcrumb.Subtitle()">
-        <Icon><OmniIcon Name="@MaterialIconMap.Resolve("task_alt")" /></Icon>
+    <LyraPageHeader Title="@TaskLabel" ShowBack="true" Subtitle="@Breadcrumb.Subtitle()">
+        <Icon><LyraIcon Name="@MaterialIconMap.Resolve("task_alt")" /></Icon>
         <Badges>
-            <OmniBadge Icon="@(BadgeIcon.ForState(TaskListView.GetTaskBadge(_task.Status)))" Fill="OmniFill.Solid" Tone="@TaskListView.GetTaskBadge(_task.Status)">@L.Localize(_task.Status)</OmniBadge>
+            <LyraBadge Icon="@(BadgeIcon.ForState(TaskListView.GetTaskBadge(_task.Status)))" Fill="LyraFill.Solid" Tone="@TaskListView.GetTaskBadge(_task.Status)">@L.Localize(_task.Status)</LyraBadge>
             @if (!string.IsNullOrWhiteSpace(_task.FailureCode))
             {
-                <OmniBadge Fill="OmniFill.Solid" Tone="@TaskListView.GetFailureBadge(_task.FailureCode)"><Icon><OmniIcon Name="@TaskListView.GetFailureIcon(_task.FailureCode)" /></Icon><ChildContent>@L[_task.FailureCode]</ChildContent></OmniBadge>
+                <LyraBadge Fill="LyraFill.Solid" Tone="@TaskListView.GetFailureBadge(_task.FailureCode)"><Icon><LyraIcon Name="@TaskListView.GetFailureIcon(_task.FailureCode)" /></Icon><ChildContent>@L[_task.FailureCode]</ChildContent></LyraBadge>
             }
         </Badges>
         <ActionsContent>
             @if (CanCancel)
             {
-                <OmniButton Variant="OmniButtonVariant.Danger" OnClick="@CancelTaskAsync" Label="@L["CancelTask"]" title="@L["CancelTask"]"><Icon><OmniIcon Name="OmniIconName.Prohibit" /></Icon><ChildContent><span>@L["CancelTask"]</span></ChildContent></OmniButton>
+                <LyraButton Variant="LyraButtonVariant.Danger" OnClick="@CancelTaskAsync" Label="@L["CancelTask"]" title="@L["CancelTask"]"><Icon><LyraIcon Name="LyraIconName.Prohibit" /></Icon><ChildContent><span>@L["CancelTask"]</span></ChildContent></LyraButton>
             }
         </ActionsContent>
-    </OmniPageHeader>
+    </LyraPageHeader>
 
-    <OmniStack>
+    <LyraStack>
     @if (!string.IsNullOrWhiteSpace(_task.FailureReason))
     {
-        <OmniAlert Severity="OmniSeverity.Danger">
+        <LyraAlert Severity="LyraSeverity.Danger">
             <strong>@L["FailureReason"]</strong>: @_task.FailureReason
-        </OmniAlert>
+        </LyraAlert>
     }
 
-    @* R-5: the two panels are OE tiles of one OmniTileGrid (same width, same height). *@
-    <OmniTileGrid Columns="2" Gap="OmniSpacing.Large">
-            <OmniCard>
+    @* R-5: the two panels are LE tiles of one LyraTileGrid (same width, same height). *@
+    <LyraTileGrid Columns="2" Gap="LyraSpacing.Large">
+            <LyraCard>
                 <div class="detail-panel-title">
-                    <OmniIcon Name="OmniIconName.Info"Class="run-tile-icon omni-u-text-accent" />
-                    <OmniText Element="OmniTextElement.Strong" Class="omni-u-m-0">@L["Details"]</OmniText>
+                    <LyraIcon Name="LyraIconName.Info"Class="run-tile-icon lyra-u-text-accent" />
+                    <LyraText Element="LyraTextElement.Strong" Class="lyra-u-m-0">@L["Details"]</LyraText>
                 </div>
-                <OmniStack Orientation="OmniOrientation.Horizontal" Align="OmniAlignment.Center" Justify="OmniJustification.Between" Class="detail-row" Gap="OmniSpacing.Large">
-                    <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-text-muted">@L["Name"]</OmniText>
-                    <OmniText Element="OmniTextElement.Paragraph">@_task.Name</OmniText>
-                </OmniStack>
-                <OmniStack Orientation="OmniOrientation.Horizontal" Align="OmniAlignment.Center" Justify="OmniJustification.Between" Class="detail-row" Gap="OmniSpacing.Large">
-                    <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-text-muted">@L["Server"]</OmniText>
+                <LyraStack Orientation="LyraOrientation.Horizontal" Align="LyraAlignment.Center" Justify="LyraJustification.Between" Class="detail-row" Gap="LyraSpacing.Large">
+                    <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-text-muted">@L["Name"]</LyraText>
+                    <LyraText Element="LyraTextElement.Paragraph">@_task.Name</LyraText>
+                </LyraStack>
+                <LyraStack Orientation="LyraOrientation.Horizontal" Align="LyraAlignment.Center" Justify="LyraJustification.Between" Class="detail-row" Gap="LyraSpacing.Large">
+                    <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-text-muted">@L["Server"]</LyraText>
                     <a href="@($"/servers/{_task.ServerId}/overview")" class="detail-value-link">@_task.ServerName</a>
-                </OmniStack>
-                <OmniStack Orientation="OmniOrientation.Horizontal" Align="OmniAlignment.Center" Justify="OmniJustification.Between" Class="detail-row" Gap="OmniSpacing.Large">
-                    <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-text-muted">@L["Source"]</OmniText>
+                </LyraStack>
+                <LyraStack Orientation="LyraOrientation.Horizontal" Align="LyraAlignment.Center" Justify="LyraJustification.Between" Class="detail-row" Gap="LyraSpacing.Large">
+                    <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-text-muted">@L["Source"]</LyraText>
                     @if (_task.PipelineRunId is { } pipelineRunId)
                     {
                         <a href="@($"/pipelines/runs/{pipelineRunId}")" class="detail-value-link">@PipelineRunPresentation.Label(L["PipelineRun"].Value, _task.PipelineRunNumber)</a>
@@ -66,60 +66,64 @@ else
                     {
                         <span>@($"{L["Server"]}: {_task.ServerName}")</span>
                     }
-                </OmniStack>
-                <OmniStack Orientation="OmniOrientation.Horizontal" Align="OmniAlignment.Center" Justify="OmniJustification.Between" Class="detail-row" Gap="OmniSpacing.Large">
-                    <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-text-muted">@L["Executor"]</OmniText>
-                    <OmniText Element="OmniTextElement.Paragraph">@L.Localize(_task.Executor)</OmniText>
-                </OmniStack>
-                <OmniStack Orientation="OmniOrientation.Horizontal" Align="OmniAlignment.Center" Justify="OmniJustification.Between" Class="detail-row" Gap="OmniSpacing.Large">
-                    <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-text-muted">@L["TimeoutSeconds"]</OmniText>
-                    <OmniText Element="OmniTextElement.Paragraph">@_task.TimeoutSeconds</OmniText>
-                </OmniStack>
-                <OmniStack Orientation="OmniOrientation.Horizontal" Align="OmniAlignment.Center" Justify="OmniJustification.Between" Class="detail-row" Gap="OmniSpacing.Large">
-                    <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-text-muted">@L["Exit"]</OmniText>
-                    <OmniText Element="OmniTextElement.Paragraph">@(_task.ExitCode?.ToString() ?? "-")</OmniText>
-                </OmniStack>
-            </OmniCard>
-            <OmniCard>
+                </LyraStack>
+                <LyraStack Orientation="LyraOrientation.Horizontal" Align="LyraAlignment.Center" Justify="LyraJustification.Between" Class="detail-row" Gap="LyraSpacing.Large">
+                    <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-text-muted">@L["Executor"]</LyraText>
+                    <LyraText Element="LyraTextElement.Paragraph">@L.Localize(_task.Executor)</LyraText>
+                </LyraStack>
+                <LyraStack Orientation="LyraOrientation.Horizontal" Align="LyraAlignment.Center" Justify="LyraJustification.Between" Class="detail-row" Gap="LyraSpacing.Large">
+                    <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-text-muted">@L["TimeoutSeconds"]</LyraText>
+                    <LyraText Element="LyraTextElement.Paragraph">@_task.TimeoutSeconds</LyraText>
+                </LyraStack>
+                <LyraStack Orientation="LyraOrientation.Horizontal" Align="LyraAlignment.Center" Justify="LyraJustification.Between" Class="detail-row" Gap="LyraSpacing.Large">
+                    <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-text-muted">@L["Exit"]</LyraText>
+                    <LyraText Element="LyraTextElement.Paragraph">@(_task.ExitCode?.ToString() ?? "-")</LyraText>
+                </LyraStack>
+            </LyraCard>
+            <LyraCard>
                 <div class="detail-panel-title">
-                    <OmniIcon Name="OmniIconName.Timer"Class="run-tile-icon omni-u-text-accent" />
-                    <OmniText Element="OmniTextElement.Strong" Class="omni-u-m-0">@L["Duration"]</OmniText>
+                    <LyraIcon Name="LyraIconName.Timer"Class="run-tile-icon lyra-u-text-accent" />
+                    <LyraText Element="LyraTextElement.Strong" Class="lyra-u-m-0">@L["Duration"]</LyraText>
                 </div>
-                <OmniStack Orientation="OmniOrientation.Horizontal" Align="OmniAlignment.Center" Justify="OmniJustification.Between" Class="detail-row" Gap="OmniSpacing.Large">
-                    <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-text-muted">@L["Created"]</OmniText>
-                    <OmniText Element="OmniTextElement.Paragraph">@_task.CreatedAt.ToString("g")</OmniText>
-                </OmniStack>
-                <OmniStack Orientation="OmniOrientation.Horizontal" Align="OmniAlignment.Center" Justify="OmniJustification.Between" Class="detail-row" Gap="OmniSpacing.Large">
-                    <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-text-muted">@L["Started"]</OmniText>
-                    <OmniText Element="OmniTextElement.Paragraph">@FormatDate(_task.StartedAt)</OmniText>
-                </OmniStack>
-                <OmniStack Orientation="OmniOrientation.Horizontal" Align="OmniAlignment.Center" Justify="OmniJustification.Between" Class="detail-row" Gap="OmniSpacing.Large">
-                    <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-text-muted">@L["Completed"]</OmniText>
-                    <OmniText Element="OmniTextElement.Paragraph">@FormatDate(_task.CompletedAt)</OmniText>
-                </OmniStack>
-            </OmniCard>
-    </OmniTileGrid>
+                <LyraStack Orientation="LyraOrientation.Horizontal" Align="LyraAlignment.Center" Justify="LyraJustification.Between" Class="detail-row" Gap="LyraSpacing.Large">
+                    <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-text-muted">@L["Created"]</LyraText>
+                    <LyraText Element="LyraTextElement.Paragraph">@_task.CreatedAt.ToString("g")</LyraText>
+                </LyraStack>
+                <LyraStack Orientation="LyraOrientation.Horizontal" Align="LyraAlignment.Center" Justify="LyraJustification.Between" Class="detail-row" Gap="LyraSpacing.Large">
+                    <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-text-muted">@L["Started"]</LyraText>
+                    <LyraText Element="LyraTextElement.Paragraph">@FormatDate(_task.StartedAt)</LyraText>
+                </LyraStack>
+                <LyraStack Orientation="LyraOrientation.Horizontal" Align="LyraAlignment.Center" Justify="LyraJustification.Between" Class="detail-row" Gap="LyraSpacing.Large">
+                    <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-text-muted">@L["Completed"]</LyraText>
+                    <LyraText Element="LyraTextElement.Paragraph">@FormatDate(_task.CompletedAt)</LyraText>
+                </LyraStack>
+            </LyraCard>
+    </LyraTileGrid>
 
     @if (!string.IsNullOrWhiteSpace(_task.Command))
     {
-        <OmniCodeBlock Code="@_task.Command" Title="@L["Command"]" Wrap="true" Class="code-block-bounded code-block-tall" />
+        <LyraCodeBlock Code="@_task.Command" Title="@L["Command"]" Wrap="true" Class="code-block-bounded code-block-tall" />
     }
 
-    <OmniCard>
+    <LyraCard>
         <div class="detail-panel-title">
-            <OmniIcon Name="OmniIconName.Document" Class="run-tile-icon omni-u-text-accent" />
-            <OmniText Element="OmniTextElement.Strong" Class="omni-u-m-0">@L["Logs"]</OmniText>
+            <LyraIcon Name="LyraIconName.Document" Class="run-tile-icon lyra-u-text-accent" />
+            <LyraText Element="LyraTextElement.Strong" Class="lyra-u-m-0">@L["Logs"]</LyraText>
         </div>
         @* While the agent has not finished, the lines arrive as it writes them and a moving bar
            says the task is still running. *@
         @if (InFlight)
         {
-            <OmniProgressBar Indeterminate="true" ShowValue="true" Label="@L["TaskInProgress"]" ValueText="@L["TaskInProgress"]" Class="task-log-live omni-u-mb-sm" />
+            <LyraProgressBar Indeterminate="true" ShowValue="true" Label="@L["TaskInProgress"]" ValueText="@L["TaskInProgress"]" Class="task-log-live lyra-u-mb-sm" />
         }
         <div class="task-log-viewer">
-            @if (_logs.Count == 0)
+            @if (_logRestricted)
             {
-                <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-text-muted">@L["NoLogsAvailable"]</OmniText>
+                <LyraAlert Severity="LyraSeverity.Info">@L["TaskLogRestricted"]</LyraAlert>
+            }
+            else if (_logs.Count == 0)
+            {
+                <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-text-muted">@L["NoLogsAvailable"]</LyraText>
             }
             else
             {
@@ -127,11 +131,11 @@ else
                 {
                     <div class="log-entry log-level-@log.Level.ToString().ToLowerInvariant()">
                         <span class="log-timestamp">[@log.Timestamp.ToString("HH:mm:ss")]</span>
-                        <span>[@L.Localize(log.Level)]</span> <OmniAnsiText Text="@log.Message" />
+                        <span>[@L.Localize(log.Level)]</span> <LyraAnsiText Text="@log.Message" />
                     </div>
                 }
             }
         </div>
-    </OmniCard>
-    </OmniStack>
+    </LyraCard>
+    </LyraStack>
 }

@@ -13,34 +13,62 @@ public static class PipelineAfterYamlEditor
     private const string ScheduleKey = "schedule";
     private const string TriggerKey = "trigger";
 
+    /// <summary>D21-29: the keys of the night window of an <c>after:</c> block.</summary>
+    private static readonly string[] WindowKeys = ["not_after", "not_before", "time_zone"];
+
     /// <summary>Writes <c>trigger: after</c> and the <c>after:</c> block naming pipeline <paramref name="pipeline"/> of
     /// project <paramref name="project"/>, and takes <c>schedule:</c> out: a pipeline is either scheduled or started after
     /// another one. An <c>after:</c> block already written is replaced.</summary>
     public static ScheduleYamlEditResult SetAfter(string? yaml, string project, string pipeline, string when)
     {
         if (string.IsNullOrWhiteSpace(yaml)) return ScheduleYamlEditResult.Fail("The pipeline YAML is empty.");
-        if (!IsWritable(project) || !IsWritable(pipeline))
-            return ScheduleYamlEditResult.Fail("The project or pipeline name holds characters that cannot be written safely in the YAML.");
-        if (string.IsNullOrWhiteSpace(when) || !PipelineAfterTriggers.IsKnownWhen(when))
-            return ScheduleYamlEditResult.Fail(
-                $"The start must be '{PipelineAfterTriggers.WhenCompleted}' or '{PipelineAfterTriggers.WhenSuccess}'.");
+        if (LinkError(project, pipeline, when) is { } linkError) return ScheduleYamlEditResult.Fail(linkError);
 
         var original = PipelineScheduleYamlEditor.Parse(yaml, out var parseError);
         var text = original is null ? null : RootMappingText.Create(yaml, out parseError);
         if (original is null || text is null) return ScheduleYamlEditResult.Fail(parseError ?? "The pipeline YAML does not parse.");
 
-        var editError = RepeatedKey(text)
+        List<(string Key, string Value)> entries = [("project", project), ("pipeline", pipeline), ("when", when)];
+        var editError = KeepWindow(original, entries)
+            ?? RepeatedKey(text)
             ?? text.RemoveEntry(ScheduleKey)
             ?? text.RemoveEntry(AfterKey)
             ?? text.SetScalar(TriggerKey, PipelineAfterTriggers.TriggerValue, quoteWhenAdded: false, "name")
-            ?? text.AddBlockMapping(AfterKey, [("project", project), ("pipeline", pipeline), ("when", when)], TriggerKey, "name");
+            ?? text.AddBlockMapping(AfterKey, entries, TriggerKey, "name");
         if (editError is not null) return ScheduleYamlEditResult.Fail(editError);
 
         var expected = new Dictionary<object, object?>(original);
         expected.Remove(ScheduleKey);
         expected[TriggerKey] = PipelineAfterTriggers.TriggerValue;
-        expected[AfterKey] = new Dictionary<object, object?> { ["project"] = project, ["pipeline"] = pipeline, ["when"] = when };
+        expected[AfterKey] = entries.ToDictionary(entry => (object)entry.Key, entry => (object?)entry.Value);
         return Verify(text.ToString(), expected);
+    }
+
+    /// <summary>Why the link asked cannot be written; null when it can.</summary>
+    private static string? LinkError(string project, string pipeline, string when)
+    {
+        if (!IsWritable(project) || !IsWritable(pipeline))
+            return "The project or pipeline name holds characters that cannot be written safely in the YAML.";
+        return string.IsNullOrWhiteSpace(when) || !PipelineAfterTriggers.IsKnownWhen(when)
+            ? $"The start must be '{PipelineAfterTriggers.WhenCompleted}' or '{PipelineAfterTriggers.WhenSuccess}'."
+            : null;
+    }
+
+    /// <summary>D21-29: the night window written in the block (not_after, not_before, time_zone) is kept: the planner changes
+    /// what the pipeline follows, never when its night ends. A value that cannot be written back safely is refused: the
+    /// reason is returned.</summary>
+    private static string? KeepWindow(Dictionary<object, object?> original, List<(string Key, string Value)> entries)
+    {
+        if (!original.TryGetValue(AfterKey, out var block) || block is not Dictionary<object, object?> kept) return null;
+        foreach (var key in WindowKeys)
+        {
+            if (!kept.TryGetValue(key, out var value) || value is null) continue;
+            if (value is not string written || !IsWritable(written))
+                return $"after.{key} cannot be kept as written; edit the YAML instead.";
+            entries.Add((key, written));
+        }
+
+        return null;
     }
 
     /// <summary>Takes the <c>after:</c> block out, everything else as written; a YAML without one is returned as it is.</summary>

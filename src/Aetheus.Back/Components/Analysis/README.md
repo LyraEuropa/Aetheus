@@ -17,6 +17,8 @@ All routes are under `/api/analysis` and require an authenticated user unless a 
 | `/projects/{projectId}/summary`, `/metrics`, `/components`, `/reports` | Project Read | Project dashboards, trends, architecture graphs, SBOM and report history |
 | `/projects/{projectId}/tracking`, `/vulnerabilities` | Project Read | Dependency-Track state and continuous vulnerability observations |
 | `/projects/{projectId}/policies`, `/exceptions` | Project Read/Admin | Project policy hierarchy and expiring exceptions |
+| `/quality-settings/platform`, `/quality-settings/organizations/{organizationId}` | Admin | Quality settings of the platform and of an organization (PLAN-004): own values, values in force with their origin, save with the version read (409), `/revisions` |
+| `/quality-settings/projects/{projectId}` | Project Read/Admin | The same for a project |
 | `/policies/global`, `/organizations/{organizationId}/policies` | Admin | Global and organization policy administration |
 
 ## Key Classes
@@ -28,6 +30,7 @@ All routes are under `/api/analysis` and require an authenticated user unless a 
 - `IAnalysisRepository` / `AnalysisRepository` - persistence facade over core, governance, and insight repositories.
 - `AnalysisReportNormalizer` - SARIF, metrics, native scanner, CycloneDX, and SPDX normalization.
 - `AnalysisPolicyEngine` - deterministic built-in and scoped gates with complete immutable evaluation snapshots.
+- `Quality/QualitySettingsService` - what each level changes, merged by `QualitySettingsMerge` (`Aetheus.Shared`). A stored rule of `AnalysisPolicies` on the same measure stays a custom rule and is not touched.
 - `AnalysisContinuousSyncService` - Dependency-Track synchronization.
 - `AnalysisExpirationNotificationService` - governance expiry notifications.
 - `AnalysisOperationalMonitorService` - scanner manifest, storage, and synchronization health alerts.

@@ -8,7 +8,7 @@ namespace Aetheus.Front.Tests.Architecture;
 public class ToggleLabelAssociationAuditTests
 {
     [Fact]
-    public void RawOmniSwitches_HaveAnAccessibleNameOrAreDecorative()
+    public void RawLyraSwitches_HaveAnAccessibleNameOrAreDecorative()
     {
         var violations = new List<string>();
         var razorDir = Path.Combine(RepositoryScan.Root, "src", "Aetheus.Front");
@@ -18,7 +18,7 @@ public class ToggleLabelAssociationAuditTests
             var source = StripRazorComments(File.ReadAllText(file));
             foreach (Match match in Regex.Matches(
                          source,
-                         @"<OmniSwitch\b(?:(?:""[^""]*"")|[^>])*?/?>",
+                         @"<LyraSwitch\b(?:(?:""[^""]*"")|[^>])*?/?>",
                          RegexOptions.Singleline))
             {
                 var tag = match.Value;
@@ -34,7 +34,7 @@ public class ToggleLabelAssociationAuditTests
         }
 
         Assert.True(violations.Count == 0,
-            "Raw OmniSwitch controls must expose aria-label/aria-labelledby or be decorative and inert:\n  "
+            "Raw LyraSwitch controls must expose aria-label/aria-labelledby or be decorative and inert:\n  "
             + string.Join("\n  ", violations));
     }
 
@@ -81,7 +81,7 @@ public class ToggleLabelAssociationAuditTests
             return false;
 
         var start = openingTag.Index + openingTag.Length;
-        var end = source.IndexOf("</OmniSwitch>", start, StringComparison.Ordinal);
+        var end = source.IndexOf("</LyraSwitch>", start, StringComparison.Ordinal);
         if (end < 0)
             return false;
 

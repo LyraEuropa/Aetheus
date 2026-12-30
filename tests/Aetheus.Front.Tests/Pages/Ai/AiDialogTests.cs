@@ -56,17 +56,17 @@ public sealed class AiDialogTests : BunitContext
 
     /// <summary>
     /// Neither dialog gives its inputs a <c>name</c>, so a field is addressed the way a user
-    /// sees it: by the label its <c>OmniFormField</c> renders, without the required mark (*) a
+    /// sees it: by the label its <c>LyraFormField</c> renders, without the required mark (*) a
     /// mandatory field adds to it. Both controls bind on <c>change</c>.
     /// </summary>
     private static IElement Field<TComponent>(
         IRenderedComponent<TComponent> cut, string label, string tag = "input")
         where TComponent : IComponent =>
-        cut.FindAll(".rz-form-field, .omni-form-field")
+        cut.FindAll(".rz-form-field, .lyra-form-field")
             .First(field => field.QuerySelector("label")?.TextContent.Trim().TrimEnd('*').Trim() == label)
             .QuerySelector(tag)!;
 
-    /// <summary>Types a model in the model field the way a user does (R3-7: OE autocomplete taking free
+    /// <summary>Types a model in the model field the way a user does (R3-7: LE autocomplete taking free
     /// text): the text is the value once the field is left.</summary>
     private static void PickModel(IRenderedComponent<AiRunnerProfileDialog> cut, string model)
     {
@@ -78,9 +78,9 @@ public sealed class AiDialogTests : BunitContext
     /// <summary>Opens the whole suggestion list with the chevron and returns the suggestions' texts.</summary>
     private static IReadOnlyList<string> OpenSuggestions(IRenderedComponent<AiRunnerProfileDialog> cut)
     {
-        cut.Find("[data-omni-autocomplete-toggle]").Click();
-        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("#ai-profile-model-field .omni-autocomplete__results li")));
-        return [.. cut.FindAll("#ai-profile-model-field .omni-autocomplete__results li").Select(option => option.TextContent.Trim())];
+        cut.Find("[data-lyra-autocomplete-toggle]").Click();
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("#ai-profile-model-field .lyra-autocomplete__results li")));
+        return [.. cut.FindAll("#ai-profile-model-field .lyra-autocomplete__results li").Select(option => option.TextContent.Trim())];
     }
 
     private bool Sent(string method, string urlContains) =>
@@ -92,11 +92,11 @@ public sealed class AiDialogTests : BunitContext
     [Fact]
     public void R3_6_TaskDialog_StarsTheFieldsItsModelRequires_WithoutAHandWrittenMark()
     {
-        // OE 1.8.0: OmniFormField.Required left null follows the [Required] of the bound property.
+        // LE 1.8.0: LyraFormField.Required left null follows the [Required] of the bound property.
         var cut = Render<AiTaskDialog>();
 
         cut.WaitForAssertion(() => Assert.Contains("Create", cut.Markup));
-        var required = cut.FindAll("label.omni-label--required").Select(label => label.TextContent).ToList();
+        var required = cut.FindAll("label.lyra-label--required").Select(label => label.TextContent).ToList();
         Assert.Contains(required, text => text.Contains("Name", StringComparison.Ordinal));
         Assert.Contains(required, text => text.Contains("PromptTemplate", StringComparison.Ordinal));
     }
@@ -207,9 +207,9 @@ public sealed class AiDialogTests : BunitContext
         Field(cut, "Name").Input("quick check");
         Field(cut, "PromptTemplate", "textarea").Input("Check the repository");
         cut.Find("#ai-context-add").Click();
-        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll(".omni-tree__select")));
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll(".lyra-tree__select")));
         foreach (var name in new[] { "AGENTS.md", "README.md" })
-            cut.FindAll(".omni-tree__select").First(button => button.TextContent.Trim() == name).Click();
+            cut.FindAll(".lyra-tree__select").First(button => button.TextContent.Trim() == name).Click();
         cut.FindAll(".ai-context-picker button").Last(button => button.TextContent.Contains("Add", StringComparison.Ordinal)).Click();
         Field(cut, "AiGitRange").Input(" HEAD~10..HEAD ");
         cut.Find("form").Submit();
@@ -562,7 +562,7 @@ public sealed class AiDialogTests : BunitContext
         var cut = Render<AiRunnerProfileDialog>();
         cut.WaitForAssertion(() => cut.Find("form"));
         OpenSuggestions(cut);
-        cut.FindAll("#ai-profile-model-field .omni-autocomplete__results li")
+        cut.FindAll("#ai-profile-model-field .lyra-autocomplete__results li")
             .First(option => option.TextContent.Trim() == "claude-opus-5-5").Click();
         Field(cut, "AiApiKey").Input("sk-ant-typed");
         cut.Find("form").Submit();
@@ -582,7 +582,7 @@ public sealed class AiDialogTests : BunitContext
         // The suggestion for the typed text is on screen (the search ran) when the field is left.
         var input = cut.Find("#ai-profile-model");
         input.Input("CLAUDE-OPUS-5-5");
-        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("#ai-profile-model-field .omni-autocomplete__results li")));
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("#ai-profile-model-field .lyra-autocomplete__results li")));
         input.Blur();
         Field(cut, "AiApiKey").Input("sk-ant-typed");
         cut.Find("form").Submit();
@@ -639,13 +639,13 @@ public sealed class AiDialogTests : BunitContext
         cut.WaitForAssertion(() => cut.Find("form"));
         // One visible action beside Save and Go back: Test, with "read now" in its menu (R3-41).
         var footer = cut.Find(".dialog-footer");
-        Assert.Single(footer.QuerySelectorAll(".omni-split-button"));
-        Assert.Equal(3, footer.QuerySelectorAll("button.omni-button, .omni-split-button__main").Length);
+        Assert.Single(footer.QuerySelectorAll(".lyra-split-button"));
+        Assert.Equal(3, footer.QuerySelectorAll("button.lyra-button, .lyra-split-button__main").Length);
         Assert.False(Services.GetRequiredService<BusyVeil>().IsBusy);
         Assert.Contains("AiModelListFailed", cut.Find("#ai-profile-model-field-help-content").TextContent, StringComparison.Ordinal);
 
-        await cut.Find(".omni-split-button__toggle").ClickAsync(new());
-        var item = cut.FindAll(".omni-split-button__menu .omni-menu__item")
+        await cut.Find(".lyra-split-button__toggle").ClickAsync(new());
+        var item = cut.FindAll(".lyra-split-button__menu .lyra-menu__item")
             .Single(entry => entry.TextContent.Contains("AiModelListRefresh", StringComparison.Ordinal));
         var click = item.ClickAsync(new());
 
@@ -697,8 +697,8 @@ public sealed class AiDialogTests : BunitContext
 
         var cut = Render<AiRunnerProfileDialog>(parameters => parameters.Add(dialog => dialog.ProfileId, 8));
         cut.WaitForAssertion(() => cut.Find("form"));
-        await cut.Find(".omni-split-button__toggle").ClickAsync(new());
-        await cut.FindAll(".omni-split-button__menu .omni-menu__item")
+        await cut.Find(".lyra-split-button__toggle").ClickAsync(new());
+        await cut.FindAll(".lyra-split-button__menu .lyra-menu__item")
             .Single(entry => entry.TextContent.Contains("AiModelListRefresh", StringComparison.Ordinal)).ClickAsync(new());
 
         cut.WaitForAssertion(() => Assert.Contains("AiModelListFailed", cut.Find("#ai-profile-model-field-help-content").TextContent, StringComparison.Ordinal));
@@ -713,7 +713,7 @@ public sealed class AiDialogTests : BunitContext
         var cut = Render<AiRunnerProfileDialog>();
         cut.WaitForAssertion(() => cut.Find("form"));
 
-        Assert.Empty(cut.FindAll(".omni-split-button"));
+        Assert.Empty(cut.FindAll(".lyra-split-button"));
         Assert.False(cut.Instance.CanRefreshModelList);
         await cut.InvokeAsync(() => cut.Instance.RefreshModelListAsync());
         Assert.False(Sent("POST", "model-list/refresh"));

@@ -7,7 +7,7 @@ public partial class ProjectServersSection : ProjectPagedSectionBase<ProjectServ
     [Inject] private BusyVeil Veil { get; set; } = default!;
     [Inject] private NavigationManager Nav { get; set; } = default!;
     [Inject] private NotifyHelper Toast { get; set; } = default!;
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     /// <summary>The shared project detail: its server count feeds the overview checklist, so an
     /// attach or a detach here must refresh it, or the "attach a server" step stays "to do" until
     /// the page is reloaded.</summary>
@@ -71,7 +71,7 @@ public partial class ProjectServersSection : ProjectPagedSectionBase<ProjectServ
             {
                 { "AgentServers", _agentServers }
             },
-            new OmniDialogOptions { Width = "32rem", CloseDialogOnOverlayClick = true, AutoFocusFirstElement = false });
+            new LyraDialogOptions { Width = "32rem", CloseDialogOnOverlayClick = true, AutoFocusFirstElement = false });
 
         if (result is not ProjectServerDialogResult data) return;
 
@@ -111,7 +111,7 @@ public partial class ProjectServersSection : ProjectPagedSectionBase<ProjectServ
                 { "Notes", server.Notes },
                 { "Type", server.Type }
             },
-            new OmniDialogOptions { Width = "32rem", CloseDialogOnOverlayClick = true, AutoFocusFirstElement = false });
+            new LyraDialogOptions { Width = "32rem", CloseDialogOnOverlayClick = true, AutoFocusFirstElement = false });
 
         if (result is not ProjectServerDialogResult data) return;
 
@@ -140,7 +140,7 @@ public partial class ProjectServersSection : ProjectPagedSectionBase<ProjectServ
     private async Task DeleteServerAsync(ProjectServerDto server)
     {
         var confirmed = await Dialog.Confirm(L["DeleteConfirm"].Value, L["Delete"].Value,
-            new OmniConfirmOptions { Destructive = true, OkButtonText = L["Delete"].Value, CancelButtonText = L["GoBack"].Value });
+            new LyraConfirmOptions { Destructive = true, OkButtonText = L["Delete"].Value, CancelButtonText = L["GoBack"].Value });
         if (confirmed != true) return;
 
         await Veil.RunAsync(async () =>
@@ -162,18 +162,18 @@ public partial class ProjectServersSection : ProjectPagedSectionBase<ProjectServ
         });
     }
 
-    private static OmniTone GetTypeBadge(ProjectServerType type) => type switch
+    private static LyraTone GetTypeBadge(ProjectServerType type) => type switch
     {
-        ProjectServerType.AgentServer => OmniTone.Accent,
-        ProjectServerType.ExternalHost => OmniTone.Warning,
-        _ => OmniTone.Neutral
+        ProjectServerType.AgentServer => LyraTone.Accent,
+        ProjectServerType.ExternalHost => LyraTone.Warning,
+        _ => LyraTone.Neutral
     };
 
-    private static OmniTone GetStatusBadge(ServerStatus? status) => status switch
+    private static LyraTone GetStatusBadge(ServerStatus? status) => status switch
     {
-        ServerStatus.Online => OmniTone.Success,
-        ServerStatus.Offline => OmniTone.Danger,
-        _ => OmniTone.Neutral
+        ServerStatus.Online => LyraTone.Success,
+        ServerStatus.Offline => LyraTone.Danger,
+        _ => LyraTone.Neutral
     };
 
 

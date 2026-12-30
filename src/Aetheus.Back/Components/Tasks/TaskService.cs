@@ -112,18 +112,19 @@ public class TaskService(ITaskRepository repo, ILogService logService, IHubConte
         // F-32: typed operations carry their target string in `Command`. The agent's
         // IOperationExecutor validates the target against a per-kind regex, so no
         // shell allow-list is involved.
+        var target = SealedOperationTarget.Of(encryption, request.Operation, request.Target);
         var task = new ServerTask
         {
             ServerId = request.ServerId,
             Name = request.Name,
-            Command = request.Target,
+            Command = target.Command,
             Executor = ExecutorType.Operation, // Hardening (#30): typed operation, not shell
             Operation = request.Operation,
             TimeoutSeconds = request.TimeoutSeconds,
-            EnvironmentVariables = "{}"
+            EnvironmentVariables = target.EnvironmentVariables
         };
         task = await repo.AddTaskAsync(task, ct).ConfigureAwait(false);
-        await audit.LogAsync("CreatedOperation", "Task", task.Id, $"{request.Operation}:{request.Target}", ct).ConfigureAwait(false);
+        await audit.LogAsync("CreatedOperation", "Task", task.Id, $"{request.Operation}:{target.Audited}", ct).ConfigureAwait(false);
         var dto = MapToDto(task);
         await taskQueueNotifier.NotifyTaskQueuedAsync(task, ct: ct).ConfigureAwait(false);
         return dto;
@@ -145,11 +146,55 @@ public class TaskService(ITaskRepository repo, ILogService logService, IHubConte
         int? take = null,
         string? agentSessionId = null,
         bool excludeBuildWork = false,
+        IReadOnlyCollection<int>? heldTaskIds = null,
         CancellationToken ct = default)
     {
-        var tasks = await repo.ClaimPendingTasksAsync(serverId, take, agentSessionId, excludeBuildWork, ct).ConfigureAwait(false);
+        var tasks = await repo.ClaimPendingTasksAsync(serverId, take, agentSessionId, excludeBuildWork, heldTaskIds, ct).ConfigureAwait(false);
 
-        return tasks.Select(t => new PendingTaskDto
+        var handedOut = new List<PendingTaskDto>(tasks.Count);
+        var unreadable = new List<ServerTask>();
+        foreach (var task in tasks)
+        {
+            if (TaskEnvProtection.TryUnprotect(encryption, task.EnvironmentVariables) is { } environment)
+                handedOut.Add(MapToPendingDto(task, environment));
+            else
+                unreadable.Add(task);
+        }
+
+        foreach (var task in unreadable)
+            await FailUnreadableTaskAsync(task, ct).ConfigureAwait(false);
+        return handedOut;
+    }
+
+    /// <summary>Ends a task just claimed whose environment cannot be decrypted. It used to fail the whole claim, so the tasks
+    /// claimed beside it were lost with it. A failure here is logged only, for the same reason: the task stays Assigned and
+    /// the start ceiling ends it.</summary>
+    private async Task FailUnreadableTaskAsync(ServerTask task, CancellationToken ct)
+    {
+        logger.LogError(
+            "Task {TaskId} of server {ServerId} is failed without running: its environment could not be decrypted",
+            task.Id, task.ServerId);
+        try
+        {
+            await CompleteTaskAsync(task.Id, new TaskResultDto
+            {
+                TaskId = task.Id,
+                Status = TaskExecutionStatus.Failed,
+                ExitCode = -1,
+                AgentSessionId = task.AssignedAgentSessionId,
+                AgentSessionFencingToken = task.AssignedAgentSessionFencingToken,
+                FailureCode = TaskFailureCodes.InfrastructureMismatch,
+                FailureReason = "The environment stored for this task could not be decrypted by the control plane (written under another encryption key, or damaged). The task was not sent to the agent."
+            }, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogError(ex, "Task {TaskId} could not be failed after its environment could not be decrypted", task.Id);
+        }
+    }
+
+    private static PendingTaskDto MapToPendingDto(ServerTask t, string environment) =>
+        new()
         {
             Id = t.Id,
             AgentSessionId = t.AssignedAgentSessionId ?? string.Empty,
@@ -162,7 +207,7 @@ public class TaskService(ITaskRepository repo, ILogService logService, IHubConte
             Executor = t.Executor,
             Operation = t.Operation,
             TimeoutSeconds = t.TimeoutSeconds,
-            EnvironmentVariables = DeserializeEnv(TaskEnvProtection.Unprotect(encryption, t.EnvironmentVariables)),
+            EnvironmentVariables = DeserializeEnv(environment),
             Container = t.ContainerImage is null && t.ContainerToolchain is null ? null : new ContainerSpec
             {
                 Image = t.ContainerImage ?? string.Empty,
@@ -182,8 +227,7 @@ public class TaskService(ITaskRepository repo, ILogService logService, IHubConte
                 // set by user steps, so a user step named "Cleanup" can never trigger a mid-run purge.
                 PurgeWorkspace = t.PipelineStepRun is { IsSystem: true, StepName: "Cleanup" }
             }
-        }).ToList();
-    }
+        };
 
     /// <summary>
     /// Returns an assigned-but-never-started task to the queue at the agent's own request. An agent that

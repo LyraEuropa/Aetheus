@@ -42,6 +42,10 @@ public sealed class ApiSmokeFixture(SharedPostgresContainer shared) : IAsyncLife
 
     public string AdminToken { get; private set; } = string.Empty;
 
+    /// <summary>Id of the platform's own organization. A creation names it: other classes of the collection create organizations,
+    /// and with several of them the API refuses to pick one.</summary>
+    public int DefaultOrganizationId { get; private set; }
+
     /// <summary>Id of a server seeded directly in the DB, for server-scoped read endpoints.</summary>
     public int ServerId { get; private set; }
 
@@ -73,6 +77,7 @@ public sealed class ApiSmokeFixture(SharedPostgresContainer shared) : IAsyncLife
         var defaultOrg = await db.Organizations.FirstAsync(
             o => o.Slug == "aetheus",
             TestContext.Current.CancellationToken);
+        DefaultOrganizationId = defaultOrg.Id;
         var server = new Server
         {
             Name = $"smoke-{Guid.NewGuid():N}",

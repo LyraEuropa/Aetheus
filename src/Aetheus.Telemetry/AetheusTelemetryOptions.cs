@@ -16,10 +16,11 @@ public sealed class AetheusTelemetryOptions
     public bool EnableRuntimeMetrics { get; set; } = true;
     public bool EnableHttpClientTracing { get; set; } = true;
 
-    /// <summary>The per-route timings of the Performance tab (meter <c>Aetheus.Telemetry.Performance</c>), on by
-    /// default. Off: no request is measured and those gauges are not exported, while the other metrics, the traces
-    /// and the logs still are. The <c>AETHEUS_TELEMETRY_PERFORMANCE_ENABLED</c> environment variable has the final
-    /// say.</summary>
+    /// <summary>The response times, on by default. Off: no duration of a route, a page or an endpoint is sent (the
+    /// gauges of the Performance tab, <c>http.server.request.duration</c>, the component and rate limiter
+    /// durations, ASP.NET Core's request timing logs), and of the traces only the failed spans leave, without their
+    /// duration. Errors, logs, health and runtime metrics still are. The package README lists what is sent. The
+    /// <c>AETHEUS_TELEMETRY_PERFORMANCE_ENABLED</c> environment variable has the final say.</summary>
     public bool EnablePerformance { get; set; } = true;
     public double TraceSampleRatio { get; set; } = 0.1;
     public int ExportTimeoutMilliseconds { get; set; } = 3000;

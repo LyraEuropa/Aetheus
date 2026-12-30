@@ -4,14 +4,14 @@
    buttons). Each asks once for the whole selection; what happened to each pipeline is handed back to the page. *@
 @if (Selected.Count > 0)
 {
-    <OmniSplitButton Text="@L["FleetSelectionUpdate", Selected.Count].Value" Variant="OmniButtonVariant.Primary" OnClick="@UpdateAsync" Busy="@_running"
+    <LyraSplitButton Text="@L["FleetSelectionUpdate", Selected.Count].Value" Variant="LyraButtonVariant.Primary" OnClick="@UpdateAsync" Busy="@_running"
                      MenuLabel="@L["MoreActions"]" Class="fleet-selection-actions" data-testid="fleet-selection-actions">
-        <Icon><OmniIcon Name="OmniIconName.Download" /></Icon>
+        <Icon><LyraIcon Name="LyraIconName.Download" /></Icon>
         <ChildContent>
-            <OmniMenuItem Tone="OmniTone.Danger" OnClick="@DeleteAsync" Disabled="@_running" data-testid="fleet-selection-delete">
-                <Icon><OmniIcon Name="OmniIconName.Delete" /></Icon>
+            <LyraMenuItem Tone="LyraTone.Danger" OnClick="@DeleteAsync" Disabled="@_running" data-testid="fleet-selection-delete">
+                <Icon><LyraIcon Name="LyraIconName.Delete" /></Icon>
                 <ChildContent>@L["FleetSelectionDelete", Selected.Count]</ChildContent>
-            </OmniMenuItem>
+            </LyraMenuItem>
         </ChildContent>
-    </OmniSplitButton>
+    </LyraSplitButton>
 }

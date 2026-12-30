@@ -39,7 +39,7 @@ public sealed class AppImmediateActionsTests : BunitContext
         // AppImmediateActionTextTests.
         // R-35: a success is a notification that fades, not a card that stays.
         cut.WaitForAssertion(() => Assert.Contains(Services.Toasts(), toast =>
-            toast.Severity == OmniSeverity.Success && toast.Summary == "AppProbeNowTitle" && toast.Detail.Contains("AppProbeNowUp")));
+            toast.Severity == LyraSeverity.Success && toast.Summary == "AppProbeNowTitle" && toast.Detail.Contains("AppProbeNowUp")));
         Assert.Empty(cut.FindAll("[data-testid=app-probe-now-result]"));
         Assert.Contains(_handler.RequestsSnapshot(), request => request.Method == "POST" && request.Url.Contains("apps/5/probe-now"));
     }

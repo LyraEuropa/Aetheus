@@ -37,6 +37,9 @@ internal sealed class AgentDetectionMonitor(
     public string? HubError { get; private set; }
     public bool TimedOut { get; private set; }
 
+    /// <summary>The watched token outlived its lifetime unused: nothing can enroll with it any more.</summary>
+    public bool TokenExpired { get; private set; }
+
     public int ElapsedSeconds => _listeningStartedTimestamp is null
         ? 0
         : (int)Math.Min(MaxSeconds,
@@ -44,7 +47,10 @@ internal sealed class AgentDetectionMonitor(
 
     // --- Real-time agent detection (Verify step) ---
     // SignalR subscription on the `servers` hub plus a polling fallback; DisposeAsync teardown.
-    public async Task StartAsync(RegistrationTokenDto? generatedToken)
+    /// <param name="generatedToken">The token whose use means that this wizard's agent is installed.</param>
+    /// <param name="limited">False while the token is on screen (Install step): the watch then lasts as long as the step,
+    /// without the countdown of the Verify step.</param>
+    public async Task StartAsync(RegistrationTokenDto? generatedToken, bool limited = true)
     {
         if (Listening) return;
         await StopAsync().ConfigureAwait(false);
@@ -54,12 +60,13 @@ internal sealed class AgentDetectionMonitor(
         AgentFound = false;
         HubError = null;
         TimedOut = false;
+        TokenExpired = false;
         Volatile.Write(ref _completionState, 0);
         _listeningStartedTimestamp = _timeProvider.GetTimestamp();
         var monitorCts = new CancellationTokenSource();
         _monitorCts = monitorCts;
         var monitorToken = monitorCts.Token;
-        _countdownTask = RunCountdownAsync(monitorToken);
+        _countdownTask = limited ? RunCountdownAsync(monitorToken) : Task.CompletedTask;
         await onChanged().ConfigureAwait(false);
         // Stopped (cancelled, disposed or timed out) while the owner re-rendered: no connection is opened.
         if (monitorToken.IsCancellationRequested) return;
@@ -194,6 +201,12 @@ internal sealed class AgentDetectionMonitor(
             return true;
         }
 
+        if (token is { IsUsed: false, IsExpired: true } && !TokenExpired)
+        {
+            TokenExpired = true;
+            await onChanged().ConfigureAwait(false);
+        }
+
         return false;
     }
 
@@ -244,7 +257,9 @@ internal sealed class AgentDetectionMonitor(
 
         try
         {
-            await hub.InvokeAsync("LeaveAllServers").ConfigureAwait(false);
+            // A connection still opening joined nothing, and the call would wait for the end of its start.
+            if (hub.State != HubConnectionState.Connecting)
+                await hub.InvokeAsync("LeaveAllServers").ConfigureAwait(false);
         }
         catch (Exception ex)
         {

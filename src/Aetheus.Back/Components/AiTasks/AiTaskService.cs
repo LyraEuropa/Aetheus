@@ -213,11 +213,12 @@ public sealed partial class AiTaskService(
             await repo.GetOrganizationProfilesByPriorityAsync(organizationId, ct).ConfigureAwait(false));
 
     public async Task<PaginatedResult<AiRunResultDto>> GetResultsAsync(
-        int? definitionId, int? pipelineRunId, PaginationRequest request, CancellationToken ct)
+        int? definitionId, int? pipelineRunId, PaginationRequest request, CancellationToken ct,
+        int? organizationId = null)
     {
         var (page, pageSize) = request.Normalize();
         var (items, total) = await repo.GetResultsPageAsync(
-            definitionId, pipelineRunId, page, pageSize, ct).ConfigureAwait(false);
+            definitionId, pipelineRunId, page, pageSize, ct, organizationId).ConfigureAwait(false);
         return new PaginatedResult<AiRunResultDto>
         {
             Items = items.Select(MapResult).ToList(),
@@ -324,10 +325,10 @@ public sealed partial class AiTaskService(
         return result is null ? null : MapResult(result);
     }
 
-    public async Task<AiConsumptionDto> GetConsumptionAsync(int? projectId, CancellationToken ct)
+    public async Task<AiConsumptionDto> GetConsumptionAsync(int? projectId, CancellationToken ct, int? organizationId = null)
     {
         var since = timeProvider.GetUtcNow().UtcDateTime.AddDays(-7);
-        var profiles = await repo.GetConsumptionByProfileAsync(since, projectId, ct)
+        var profiles = await repo.GetConsumptionByProfileAsync(since, projectId, ct, organizationId)
             .ConfigureAwait(false);
         return new AiConsumptionDto
         {

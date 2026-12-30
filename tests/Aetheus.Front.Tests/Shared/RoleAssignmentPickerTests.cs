@@ -43,7 +43,7 @@ public class RoleAssignmentPickerTests : BunitContext
             request.Url.Contains("api/roles?page=1&pageSize=25", StringComparison.Ordinal));
         Assert.DoesNotContain(_handler.Requests, request =>
             request.Url.Contains("api/users/roles", StringComparison.Ordinal));
-        Assert.NotNull(cut.FindComponent<OmniTextBox>());
+        Assert.NotNull(cut.FindComponent<LyraTextBox>());
     }
 
     [Fact]
@@ -107,7 +107,7 @@ public class RoleAssignmentPickerTests : BunitContext
             Top = 25,
             Filters =
             [
-                new GridFilterDescriptor(nameof(RoleDto.Name), "auditor", OmniDataGridFilterOperator.Contains)
+                new GridFilterDescriptor(nameof(RoleDto.Name), "auditor", LyraDataGridFilterOperator.Contains)
             ]
         };
 
@@ -130,9 +130,9 @@ public class RoleAssignmentPickerTests : BunitContext
         _handler.Requests.Clear();
 
         // The column's filter lives in its header menu, not in a second header row.
-        const string nameFilter = ".role-assignment-grid th[data-omni-col='Name'] .omni-data-grid__filter-menu";
+        const string nameFilter = ".role-assignment-grid th[data-lyra-col='Name'] .lyra-data-grid__filter-menu";
         cut.Find($"{nameFilter} input").Input("auditor");
-        Assert.Empty(cut.FindAll($"{nameFilter} .omni-data-grid__filter-apply"));
+        Assert.Empty(cut.FindAll($"{nameFilter} .lyra-data-grid__filter-apply"));
 
         cut.WaitForAssertion(() => Assert.Contains(_handler.Requests, IsNameColumnFilter));
     }
@@ -172,7 +172,7 @@ public class RoleAssignmentPickerTests : BunitContext
         cut.WaitForAssertion(() =>
             Assert.Equal(2, cut.FindAll(".role-assignment-grid tbody tr").Count));
 
-        cut.Find(".role-assignment-filter.omni-switch").Click();
+        cut.Find(".role-assignment-filter.lyra-switch").Click();
 
         cut.WaitForAssertion(() =>
         {
@@ -223,4 +223,58 @@ public class RoleAssignmentPickerTests : BunitContext
 
         cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll(".role-assignment-organization")));
     }
+
+    // ORG25-7: no band above the picker; the organization, search, switch and count share one row.
+    [Fact]
+    public void Toolbar_HoldsOrganizationSearchSwitchAndCount_WithNoBandAbove()
+    {
+        _handler.SetOrganizations(
+            new OrganizationDto(4, "Aetheus", "aetheus", string.Empty, 1, 0, DateTime.UnixEpoch, DateTime.UnixEpoch),
+            new OrganizationDto(7, "Acme", "acme", string.Empty, 1, 0, DateTime.UnixEpoch, DateTime.UnixEpoch));
+        SetupRoles(new RoleDto { Id = 2, Name = "Reader" });
+
+        var cut = Render<RoleAssignmentPicker>(parameters => parameters
+            .Add(component => component.SelectedRoles, [])
+            .Add(component => component.SelectedOrganizationRoles,
+                [new OrganizationRoleAssignmentDto { OrganizationId = 7, OrganizationName = "Acme", Role = "Reader" }]));
+
+        cut.WaitForElement(".role-assignment-toolbar .role-assignment-organization");
+        Assert.Empty(cut.FindAll(".role-assignment-selected"));
+        Assert.Single(cut.FindAll(".role-assignment-toolbar .role-assignment-search"));
+        Assert.Single(cut.FindAll(".role-assignment-toolbar .role-assignment-filter.lyra-switch"));
+        Assert.Single(cut.FindAll(".role-assignment-toolbar .role-assignment-count"));
+    }
+
+    // ORG25-7: the count never names a role without its ticked box, and the selector says where the others are held.
+    [Fact]
+    public async Task Count_FollowsTheChosenOrganization_AndTheSelectorCountsTheRolesOfEach()
+    {
+        _handler.SetOrganizations(
+            new OrganizationDto(4, "Aetheus", "aetheus", string.Empty, 1, 0, DateTime.UnixEpoch, DateTime.UnixEpoch),
+            new OrganizationDto(7, "Dacer", "dacer", string.Empty, 1, 0, DateTime.UnixEpoch, DateTime.UnixEpoch));
+        SetupRoles(new RoleDto { Id = 1, Name = "Admin" }, new RoleDto { Id = 2, Name = "Reader" });
+        var cut = Render<RoleAssignmentPicker>(parameters => parameters
+            .Add(component => component.SelectedRoles, [])
+            .Add(component => component.SelectedOrganizationRoles,
+                [new OrganizationRoleAssignmentDto { OrganizationId = 7, OrganizationName = "Dacer", Role = "Reader" }]));
+        cut.WaitForElement(".role-assignment-organization");
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll(".role-assignment-toggle input")));
+
+        Assert.Equal(["Aetheus", "Dacer (1)"], cut.FindComponent<LyraDropDown<int>>().Instance.Options.Select(option => option.Text));
+        Assert.Equal(0, SelectedCount(cut.Instance));
+        Assert.DoesNotContain(cut.FindAll(".role-assignment-toggle input"), input => input.HasAttribute("checked"));
+
+        await cut.InvokeAsync(() => cut.FindComponent<LyraDropDown<int>>().Instance.ValueChanged.InvokeAsync(7));
+
+        Assert.Equal(1, SelectedCount(cut.Instance));
+        Assert.Single(cut.FindAll(".role-assignment-toggle input"), input => input.HasAttribute("checked"));
+
+        // A site-wide role is ticked whatever the organization: it counts in each.
+        cut.Render(parameters => parameters.Add(component => component.SelectedRoles, ["Admin"]));
+        Assert.Equal(2, SelectedCount(cut.Instance));
+        Assert.Equal(2, cut.FindAll(".role-assignment-toggle input").Count(input => input.HasAttribute("checked")));
+    }
+
+    private static int SelectedCount(RoleAssignmentPicker picker) => (int)typeof(RoleAssignmentPicker)
+        .GetProperty("SelectedCount", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(picker)!;
 }

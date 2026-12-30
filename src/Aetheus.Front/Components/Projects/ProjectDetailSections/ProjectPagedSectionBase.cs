@@ -45,7 +45,7 @@ public abstract class ProjectPagedSectionBase<TItem> : ComponentBase
     }
 
     /// <summary> One page of the section's export, the grid's sort and column filters read from the
-    /// request OE sends, through the same endpoint as <see cref="LoadAsync"/> and without touching
+    /// request LE sends, through the same endpoint as <see cref="LoadAsync"/> and without touching
     /// the rows the section shows. A page that cannot be read throws, so the export fails and says
     /// so. </summary>
     protected Task<PaginatedResult<TItem>> ReadExportAsync(GridLoadArgs args)

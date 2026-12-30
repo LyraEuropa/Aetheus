@@ -487,7 +487,7 @@ public sealed record AnalysisComponentPaginationRequest : PaginationRequest
     [StringLength(200)] public string? Branch { get; init; }
 }
 
-public sealed record AnalysisPolicyDto
+public sealed record AnalysisPolicyDto : IAnalysisPolicyRules
 {
     public int Id { get; init; }
     public int? OrganizationId { get; init; }
@@ -517,7 +517,7 @@ public sealed record AnalysisPolicyDto
     public DateTime UpdatedAt { get; init; }
 }
 
-public sealed record UpsertAnalysisPolicyRequest
+public sealed record UpsertAnalysisPolicyRequest : IAnalysisPolicyRules
 {
     [StringLength(200)]
     [RegularExpression("^[a-z0-9]+(?:[.-][a-z0-9]+)*$")]

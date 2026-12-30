@@ -11,43 +11,43 @@
 <SectionContent SectionName="@PageHeaderActions.SectionName">
     @if (!Rk.IsInstalled)
     {
-        <OmniButton Disabled="@AgentOffline" Variant="OmniButtonVariant.Primary" OnClick="@OpenSetupDialogAsync" Label="@L["RkhunterSetup"]" title="@L["RkhunterSetup"]"><Icon><OmniIcon Name="OmniIconName.RocketLaunch" /></Icon><ChildContent><span>@L["RkhunterSetup"]</span></ChildContent></OmniButton>
+        <LyraButton Disabled="@AgentOffline" Variant="LyraButtonVariant.Primary" OnClick="@OpenSetupDialogAsync" Label="@L["RkhunterSetup"]" title="@L["RkhunterSetup"]"><Icon><LyraIcon Name="LyraIconName.RocketLaunch" /></Icon><ChildContent><span>@L["RkhunterSetup"]</span></ChildContent></LyraButton>
     }
     else
     {
         @* Recette R3-38: Scan is the main action of the zone (blue). R3-42: Logs joined the menu, so the zone has one
            button. R3-39: every
            entry of its menu carries its icon. *@
-        <OmniSplitButton Variant="OmniButtonVariant.Primary" Text="@L["Scan"]" title="@L["RunScan"]" Disabled="@(AgentOffline || ActionBusy)" OnClick="@(() => ExecuteActionAsync(RkhunterAction.RunScan))"><Icon><OmniIcon Name="OmniIconName.Search" /></Icon><ChildContent>
-            <OmniMenuItem OnClick="@(() => ExecuteActionAsync(RkhunterAction.RunScan))"><Icon><OmniIcon Name="OmniIconName.Search" /></Icon><ChildContent>@L["RunScan"]</ChildContent></OmniMenuItem>
-            <OmniMenuItem OnClick="@(() => ExecuteActionAsync(RkhunterAction.UpdateDatabase))"><Icon><OmniIcon Name="OmniIconName.Download" /></Icon><ChildContent>@L["UpdateDatabase"]</ChildContent></OmniMenuItem>
-            <OmniMenuItem OnClick="@(() => ExecuteActionAsync(RkhunterAction.UpdateProperties))"><Icon><OmniIcon Name="OmniIconName.Refresh" /></Icon><ChildContent>@L["UpdateProperties"]</ChildContent></OmniMenuItem>
-            <OmniMenuItem Disabled="@AgentOffline" OnClick="@GetLogsAsync"><Icon><OmniIcon Name="OmniIconName.Document" /></Icon><ChildContent>@L["ViewLogs"]</ChildContent></OmniMenuItem>
-        </ChildContent></OmniSplitButton>
+        <LyraSplitButton Variant="LyraButtonVariant.Primary" Text="@L["Scan"]" title="@L["RunScan"]" Disabled="@(AgentOffline || ActionBusy)" OnClick="@(() => ExecuteActionAsync(RkhunterAction.RunScan))"><Icon><LyraIcon Name="LyraIconName.Search" /></Icon><ChildContent>
+            <LyraMenuItem OnClick="@(() => ExecuteActionAsync(RkhunterAction.RunScan))"><Icon><LyraIcon Name="LyraIconName.Search" /></Icon><ChildContent>@L["RunScan"]</ChildContent></LyraMenuItem>
+            <LyraMenuItem OnClick="@(() => ExecuteActionAsync(RkhunterAction.UpdateDatabase))"><Icon><LyraIcon Name="LyraIconName.Download" /></Icon><ChildContent>@L["UpdateDatabase"]</ChildContent></LyraMenuItem>
+            <LyraMenuItem OnClick="@(() => ExecuteActionAsync(RkhunterAction.UpdateProperties))"><Icon><LyraIcon Name="LyraIconName.Refresh" /></Icon><ChildContent>@L["UpdateProperties"]</ChildContent></LyraMenuItem>
+            <LyraMenuItem Disabled="@AgentOffline" OnClick="@GetLogsAsync"><Icon><LyraIcon Name="LyraIconName.Document" /></Icon><ChildContent>@L["ViewLogs"]</ChildContent></LyraMenuItem>
+        </ChildContent></LyraSplitButton>
     }
 </SectionContent>
 
 @* --- Status bar --- *@
-<OmniRow Gap="OmniSpacing.Small" Align="OmniAlignment.Center" Class="omni-u-mb-lg">
-    <OmniBadge Icon="@(BadgeIcon.ForState(Rk.IsInstalled ? OmniTone.Success : OmniTone.Neutral))" Fill="OmniFill.Solid" Tone="@(Rk.IsInstalled ? OmniTone.Success : OmniTone.Neutral)">@(Rk.IsInstalled ? L["Installed"] : L["NotInstalled"])</OmniBadge>
+<LyraRow Gap="LyraSpacing.Small" Align="LyraAlignment.Center" Class="lyra-u-mb-lg">
+    <LyraBadge Icon="@(BadgeIcon.ForState(Rk.IsInstalled ? LyraTone.Success : LyraTone.Neutral))" Fill="LyraFill.Solid" Tone="@(Rk.IsInstalled ? LyraTone.Success : LyraTone.Neutral)">@(Rk.IsInstalled ? L["Installed"] : L["NotInstalled"])</LyraBadge>
     @if (Rk.IsInstalled)
     {
         @if (!string.IsNullOrEmpty(Rk.Version))
         {
-            <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-m-0">v@(Rk.Version)</OmniText>
+            <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-m-0">v@(Rk.Version)</LyraText>
         }
-        <OmniIcon Name="@MaterialIconMap.Resolve(GetScanStatusIcon(Rk.LastScanStatus))" Class="@GetScanStatusColor(Rk.LastScanStatus)" />
-        <OmniBadge Icon="@(BadgeIcon.ForState(GetScanBadgeStyle(Rk.LastScanStatus)))" Fill="OmniFill.Solid" Tone="@GetScanBadgeStyle(Rk.LastScanStatus)">@($"{L["LastScan"]}: {LocalizeScanStatus(Rk.LastScanStatus)}")</OmniBadge>
+        <LyraIcon Name="@MaterialIconMap.Resolve(GetScanStatusIcon(Rk.LastScanStatus))" Class="@GetScanStatusColor(Rk.LastScanStatus)" />
+        <LyraBadge Icon="@(BadgeIcon.ForState(GetScanBadgeStyle(Rk.LastScanStatus)))" Fill="LyraFill.Solid" Tone="@GetScanBadgeStyle(Rk.LastScanStatus)">@($"{L["LastScan"]}: {LocalizeScanStatus(Rk.LastScanStatus)}")</LyraBadge>
         @if (Rk.WarningCount > 0)
         {
-            <NumberBadge Fill="OmniFill.Solid" Tone="OmniTone.Danger">@($"{Rk.WarningCount} {L["Warnings"]}")</NumberBadge>
+            <NumberBadge Fill="LyraFill.Solid" Tone="LyraTone.Danger">@($"{Rk.WarningCount} {L["Warnings"]}")</NumberBadge>
         }
         @if (Rk.LastScanTime.Year >= 2000)
         {
-            <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-m-0">@Rk.LastScanTime.ToString("g")</OmniText>
+            <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-m-0">@Rk.LastScanTime.ToString("g")</LyraText>
         }
     }
-</OmniRow>
+</LyraRow>
 
 <ServerTaskFollower @ref="_follower" AdoptedTitle="@AdoptedTitle" ServerId="@ServerId" NamePrefix="RKHunter" SettleOnHeartbeat="true" OnSettled="ReloadFromPushAsync" />
 
@@ -56,101 +56,101 @@
     <UrlSyncedTabs Slugs="@(new[] { "overview", "warnings", "history" })">
         <Tabs>
             @* --- Overview tab --- *@
-            <OmniTabsItem Key="overview" Title="@L["Overview"]"><Icon><OmniIcon Name="@MaterialIconMap.Resolve(("dashboard"))" /></Icon><ChildContent>
-                <OmniRow Gap="OmniSpacing.Large" Class="omni-u-mb-lg">
-                    <OmniColumn Span="12" MediumSpan="4">
-                        <OmniFieldset><Legend>@L["DatabaseVersion"]</Legend><ChildContent>
-                            <OmniText Element="OmniTextElement.Paragraph">@(string.IsNullOrEmpty(Rk.DatabaseVersion) ? "-" : Rk.DatabaseVersion)</OmniText>
-                        </ChildContent></OmniFieldset>
-                    </OmniColumn>
-                    <OmniColumn Span="12" MediumSpan="4">
-                        <OmniFieldset><Legend>@L["DatabaseLastUpdated"]</Legend><ChildContent>
-                            <OmniText Element="OmniTextElement.Paragraph">@(Rk.DatabaseLastUpdated.Year >= 2000 ? Rk.DatabaseLastUpdated.ToString("g") : "-")</OmniText>
-                        </ChildContent></OmniFieldset>
-                    </OmniColumn>
-                    <OmniColumn Span="12" MediumSpan="4">
-                        <OmniFieldset><Legend>@L["LastScanStatus"]</Legend><ChildContent>
-                            <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.XSmall" Align="OmniAlignment.Center">
-                                <OmniIcon Name="@MaterialIconMap.Resolve(GetScanStatusIcon(Rk.LastScanStatus))" Class="@GetScanStatusColor(Rk.LastScanStatus)" />
-                                <OmniText Element="OmniTextElement.Paragraph">@LocalizeScanStatus(Rk.LastScanStatus)@if (!string.Equals(Rk.LastScanStatus, "none", StringComparison.OrdinalIgnoreCase)) { <text> (@Rk.WarningCount @L["Warnings"])</text> }</OmniText>
-                            </OmniStack>
-                        </ChildContent></OmniFieldset>
-                    </OmniColumn>
-                </OmniRow>
-                <OmniFieldset><Legend>@L["ScheduledScan"]</Legend><ChildContent>
-                    <OmniRow Gap="OmniSpacing.Small" Align="OmniAlignment.End">
+            <LyraTabsItem Key="overview" Title="@L["Overview"]"><Icon><LyraIcon Name="@MaterialIconMap.Resolve(("dashboard"))" /></Icon><ChildContent>
+                <LyraRow Gap="LyraSpacing.Large" Class="lyra-u-mb-lg">
+                    <LyraColumn Span="12" MediumSpan="4">
+                        <LyraFieldset><Legend>@L["DatabaseVersion"]</Legend><ChildContent>
+                            <LyraText Element="LyraTextElement.Paragraph">@(string.IsNullOrEmpty(Rk.DatabaseVersion) ? "-" : Rk.DatabaseVersion)</LyraText>
+                        </ChildContent></LyraFieldset>
+                    </LyraColumn>
+                    <LyraColumn Span="12" MediumSpan="4">
+                        <LyraFieldset><Legend>@L["DatabaseLastUpdated"]</Legend><ChildContent>
+                            <LyraText Element="LyraTextElement.Paragraph">@(Rk.DatabaseLastUpdated.Year >= 2000 ? Rk.DatabaseLastUpdated.ToString("g") : "-")</LyraText>
+                        </ChildContent></LyraFieldset>
+                    </LyraColumn>
+                    <LyraColumn Span="12" MediumSpan="4">
+                        <LyraFieldset><Legend>@L["LastScanStatus"]</Legend><ChildContent>
+                            <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.XSmall" Align="LyraAlignment.Center">
+                                <LyraIcon Name="@MaterialIconMap.Resolve(GetScanStatusIcon(Rk.LastScanStatus))" Class="@GetScanStatusColor(Rk.LastScanStatus)" />
+                                <LyraText Element="LyraTextElement.Paragraph">@LocalizeScanStatus(Rk.LastScanStatus)@if (!string.Equals(Rk.LastScanStatus, "none", StringComparison.OrdinalIgnoreCase)) { <text> (@Rk.WarningCount @L["Warnings"])</text> }</LyraText>
+                            </LyraStack>
+                        </ChildContent></LyraFieldset>
+                    </LyraColumn>
+                </LyraRow>
+                <LyraFieldset><Legend>@L["ScheduledScan"]</Legend><ChildContent>
+                    <LyraRow Gap="LyraSpacing.Small" Align="LyraAlignment.End">
                         <div>
-                    <OmniLabel For="CronExpr">@L["CronExpression"]</OmniLabel>
-                            <OmniTextBox Value="@_scheduleCron" ValueChanged="@OnScheduleChanged" Id="CronExpr" Placeholder="0 3 * * 0" Class="w-rem-12-5"  ValueExpression="@(() => _scheduleCron)"/>
+                    <LyraLabel For="CronExpr">@L["CronExpression"]</LyraLabel>
+                            <LyraTextBox Value="@_scheduleCron" ValueChanged="@OnScheduleChanged" Id="CronExpr" Placeholder="0 3 * * 0" Class="w-rem-12-5"  ValueExpression="@(() => _scheduleCron)"/>
                         </div>
-                        <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@SaveScheduleAsync" Class="@(_savingSchedule ? "btn-busy" : null)" Busy="@(_savingSchedule)"><Icon><OmniIcon Name="OmniIconName.Save" /></Icon><ChildContent><span>@L["Save"]</span></ChildContent></OmniButton>
-                    </OmniRow>
-                </ChildContent></OmniFieldset>
-            </ChildContent></OmniTabsItem>
+                        <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@SaveScheduleAsync" Class="@(_savingSchedule ? "btn-busy" : null)" Busy="@(_savingSchedule)"><Icon><LyraIcon Name="LyraIconName.Save" /></Icon><ChildContent><span>@L["Save"]</span></ChildContent></LyraButton>
+                    </LyraRow>
+                </ChildContent></LyraFieldset>
+            </ChildContent></LyraTabsItem>
 
             @* --- Warnings tab --- *@
-            <OmniTabsItem Key="warnings" Title="@L["Warnings"]"><Icon><OmniIcon Name="@MaterialIconMap.Resolve(("warning"))" /></Icon><ChildContent>
+            <LyraTabsItem Key="warnings" Title="@L["Warnings"]"><Icon><LyraIcon Name="@MaterialIconMap.Resolve(("warning"))" /></Icon><ChildContent>
                 @if (_warnings.Count == 0)
                 {
-                    <OmniStack Orientation="OmniOrientation.Vertical" Gap="OmniSpacing.Large" Align="OmniAlignment.Center" Justify="OmniJustification.Center" Class="omni-u-py-2xl">
-                        <OmniIcon Name="OmniIconName.CheckCircle" Class="icon-3xl-success" />
-                        <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-text-muted">@L["NoWarnings"]</OmniText>
-                    </OmniStack>
+                    <LyraStack Orientation="LyraOrientation.Vertical" Gap="LyraSpacing.Large" Align="LyraAlignment.Center" Justify="LyraJustification.Center" Class="lyra-u-py-2xl">
+                        <LyraIcon Name="LyraIconName.CheckCircle" Class="icon-3xl-success" />
+                        <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-text-muted">@L["NoWarnings"]</LyraText>
+                    </LyraStack>
                 }
                 else
                 {
-                    <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Small" Align="OmniAlignment.Center" Class="omni-u-mb-sm">
-                        <CountBadge Value="@_warnings.Count" Variant="OmniTone.Warning" />
-                    </OmniStack>
-                    <OmniDataGrid @ref="_warningsGrid" ExportTitle="@ExportContext.Title()" ExportFields="@ExportContext.Fields()" FillAvailableHeight="true" Items="@_warnings" TItem="RkhunterWarningDto" KeyOf="@(row => row.Id)" NewRowHighlight="@(TimeSpan.FromSeconds(5))" ScrollMode="OmniDataGridScrollMode.Virtual" VirtualizationOverscanCount="3">
+                    <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.Small" Align="LyraAlignment.Center" Class="lyra-u-mb-sm">
+                        <CountBadge Value="@_warnings.Count" Variant="LyraTone.Warning" />
+                    </LyraStack>
+                    <LyraDataGrid @ref="_warningsGrid" ExportTitle="@ExportContext.Title()" ExportFields="@ExportContext.Fields()" FillAvailableHeight="true" Items="@_warnings" TItem="RkhunterWarningDto" KeyOf="@(row => row.Id)" NewRowHighlight="@(TimeSpan.FromSeconds(5))" ScrollMode="LyraDataGridScrollMode.Virtual" VirtualizationOverscanCount="3">
                         <Columns>
-                            <OmniDataGridColumn Frozen="true" TItem="RkhunterWarningDto" Property="Category" Title="@L["Category"]" Width="9.375rem" Filterable="true" FilterType="OmniDataGridColumnFilterType.MultiSelect" FilterSearchable="true" />
-                            <OmniDataGridColumn TItem="RkhunterWarningDto" Property="Detail" Truncate="true" Title="@L["Detail"]"  Filterable="true"/>
-                            <OmniDataGridColumn TItem="RkhunterWarningDto" Property="Severity" Title="@L["Severity"]" Width="6.25rem" Filterable="true" FilterType="OmniDataGridColumnFilterType.MultiSelect" />
-                            <OmniDataGridColumn TItem="RkhunterWarningDto" Property="FoundAt" Title="@L["FoundAt"]" Width="9.375rem" Sortable="false" Filterable="true" FilterType="OmniDataGridColumnFilterType.DateRange" FilterIncludesTime="true">
+                            <LyraDataGridColumn Frozen="true" TItem="RkhunterWarningDto" Property="Category" Title="@L["Category"]" Width="9.375rem" Filterable="true" FilterType="LyraDataGridColumnFilterType.MultiSelect" FilterSearchable="true" />
+                            <LyraDataGridColumn TItem="RkhunterWarningDto" Property="Detail" Truncate="true" Title="@L["Detail"]"  Filterable="true"/>
+                            <LyraDataGridColumn TItem="RkhunterWarningDto" Property="Severity" Title="@L["Severity"]" Width="6.25rem" Filterable="true" FilterType="LyraDataGridColumnFilterType.MultiSelect" />
+                            <LyraDataGridColumn TItem="RkhunterWarningDto" Property="FoundAt" Title="@L["FoundAt"]" Width="9.375rem" Sortable="false" Filterable="true" FilterType="LyraDataGridColumnFilterType.DateRange" FilterIncludesTime="true">
                                 <Template Context="w">
                                     @w.FoundAt.ToString("g")
                                 </Template>
-                            </OmniDataGridColumn>
+                            </LyraDataGridColumn>
                         </Columns>
-                    </OmniDataGrid>
+                    </LyraDataGrid>
                 }
-            </ChildContent></OmniTabsItem>
+            </ChildContent></LyraTabsItem>
 
             @* --- Scan History tab --- *@
-            <OmniTabsItem Key="history" Title="@L["ScanHistory"]"><Icon><OmniIcon Name="@MaterialIconMap.Resolve(("history"))" /></Icon><ChildContent>
+            <LyraTabsItem Key="history" Title="@L["ScanHistory"]"><Icon><LyraIcon Name="@MaterialIconMap.Resolve(("history"))" /></Icon><ChildContent>
                 @* Warnings and history reload on the server's heartbeats and RKHunter task
                    completions. *@
                 @if (_scanHistory.Count == 0)
                 {
-                    <OmniStack Orientation="OmniOrientation.Vertical" Gap="OmniSpacing.Large" Align="OmniAlignment.Center" Justify="OmniJustification.Center" Class="omni-u-py-2xl">
-                        <OmniIcon Name="OmniIconName.Reset" Class="icon-3xl-secondary" />
-                        <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-text-muted">@L["NoScanHistory"]</OmniText>
-                    </OmniStack>
+                    <LyraStack Orientation="LyraOrientation.Vertical" Gap="LyraSpacing.Large" Align="LyraAlignment.Center" Justify="LyraJustification.Center" Class="lyra-u-py-2xl">
+                        <LyraIcon Name="LyraIconName.Reset" Class="icon-3xl-secondary" />
+                        <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-text-muted">@L["NoScanHistory"]</LyraText>
+                    </LyraStack>
                 }
                 else
                 {
-                    <OmniDataGrid @ref="_historyGrid" ExportTitle="@ExportContext.Title(L["ScanHistory"])" ExportFields="@ExportContext.Fields()" FillAvailableHeight="true" Items="@_scanHistory" TItem="RkhunterScanResultDto" KeyOf="@(row => row.Id)" NewRowHighlight="@(TimeSpan.FromSeconds(5))" ScrollMode="OmniDataGridScrollMode.Virtual" VirtualizationOverscanCount="3">
+                    <LyraDataGrid @ref="_historyGrid" ExportTitle="@ExportContext.Title(L["ScanHistory"])" ExportFields="@ExportContext.Fields()" FillAvailableHeight="true" Items="@_scanHistory" TItem="RkhunterScanResultDto" KeyOf="@(row => row.Id)" NewRowHighlight="@(TimeSpan.FromSeconds(5))" ScrollMode="LyraDataGridScrollMode.Virtual" VirtualizationOverscanCount="3">
                         <Columns>
-                            <OmniDataGridColumn Frozen="true" TItem="RkhunterScanResultDto" Property="Status" Title="@L["Status"]" Width="7.5rem" Sortable="false" Filterable="true" FilterType="OmniDataGridColumnFilterType.MultiSelect" FormatFilterValue="@ScanStatusText">
+                            <LyraDataGridColumn Frozen="true" TItem="RkhunterScanResultDto" Property="Status" Title="@L["Status"]" Width="7.5rem" Sortable="false" Filterable="true" FilterType="LyraDataGridColumnFilterType.MultiSelect" FormatFilterValue="@ScanStatusText">
                                 <Template Context="r">
-                                    <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.XSmall" Align="OmniAlignment.Center">
-                                        <OmniIcon Name="@MaterialIconMap.Resolve(GetScanStatusIcon(r.Status))" Class="@GetScanStatusColor(r.Status)" />
-                                        <OmniText Element="OmniTextElement.Paragraph">@LocalizeScanStatus(r.Status)</OmniText>
-                                    </OmniStack>
+                                    <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.XSmall" Align="LyraAlignment.Center">
+                                        <LyraIcon Name="@MaterialIconMap.Resolve(GetScanStatusIcon(r.Status))" Class="@GetScanStatusColor(r.Status)" />
+                                        <LyraText Element="LyraTextElement.Paragraph">@LocalizeScanStatus(r.Status)</LyraText>
+                                    </LyraStack>
                                 </Template>
-                            </OmniDataGridColumn>
-                            <OmniDataGridColumn TItem="RkhunterScanResultDto" Property="ScanTime" Title="@L["ScanTime"]" Width="11.25rem" Sortable="false" Filterable="true" FilterType="OmniDataGridColumnFilterType.DateRange" FilterIncludesTime="true">
+                            </LyraDataGridColumn>
+                            <LyraDataGridColumn TItem="RkhunterScanResultDto" Property="ScanTime" Title="@L["ScanTime"]" Width="11.25rem" Sortable="false" Filterable="true" FilterType="LyraDataGridColumnFilterType.DateRange" FilterIncludesTime="true">
                                 <Template Context="r">
                                     @r.ScanTime.ToString("g")
                                 </Template>
-                            </OmniDataGridColumn>
-                            <OmniDataGridColumn TItem="RkhunterScanResultDto" Property="WarningCount" Title="@L["Warnings"]" Width="6.25rem"  Filterable="true" FilterType="OmniDataGridColumnFilterType.Number" FilterOperators="@GridFilterText.NumberOperators"/>
-                            <OmniDataGridColumn TItem="RkhunterScanResultDto" Property="Summary" Truncate="true" Title="@L["Summary"]"  Filterable="true"/>
+                            </LyraDataGridColumn>
+                            <LyraDataGridColumn TItem="RkhunterScanResultDto" Property="WarningCount" Title="@L["Warnings"]" Width="6.25rem"  Filterable="true" FilterType="LyraDataGridColumnFilterType.Number" FilterOperators="@GridFilterText.NumberOperators"/>
+                            <LyraDataGridColumn TItem="RkhunterScanResultDto" Property="Summary" Truncate="true" Title="@L["Summary"]"  Filterable="true"/>
                         </Columns>
-                    </OmniDataGrid>
+                    </LyraDataGrid>
                 }
-            </ChildContent></OmniTabsItem>
+            </ChildContent></LyraTabsItem>
         </Tabs>
     </UrlSyncedTabs>
 }

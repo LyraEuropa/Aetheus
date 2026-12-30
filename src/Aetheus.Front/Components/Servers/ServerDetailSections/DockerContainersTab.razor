@@ -2,19 +2,19 @@
 @inject GridExportContext ExportContext
 @* Containers tab of the Docker section: the grid, the per-project bulk actions, and the five
    detail panels (logs, inspect, shell, env, file browser). Markup moved verbatim from the parent. *@
-<OmniStack>
-<OmniStack Orientation="OmniOrientation.Horizontal" Align="OmniAlignment.Center" Gap="OmniSpacing.Small">
-    <CountBadge Value="@FilteredContainers.Count" Variant="OmniTone.Accent" />
-    <OmniTextBox aria-label="@L["FilterContainers"]" @bind-Value="_containerSearch" Placeholder="@L["FilterContainers"]" Class="docker-search" />
-</OmniStack>
+<LyraStack>
+<LyraStack Orientation="LyraOrientation.Horizontal" Align="LyraAlignment.Center" Gap="LyraSpacing.Small">
+    <CountBadge Value="@FilteredContainers.Count" Variant="LyraTone.Accent" />
+    <LyraTextBox aria-label="@L["FilterContainers"]" @bind-Value="_containerSearch" Placeholder="@L["FilterContainers"]" Class="docker-search" />
+</LyraStack>
 <ServerTaskFollower @ref="_follower" ServerId="@ServerId" NamePrefix="Docker" SettleOnHeartbeat="true" AdoptRunning="false" />
 @if (UnexpectedRiskCount > 0)
 {
-    <OmniAlert Severity="OmniSeverity.Danger" Title="@L["DockerRiskSummaryTitle"]" Class="docker-risk-summary">@L["DockerRiskSummary", UnexpectedRiskCount] <OmniLink Href="@HostAccessTabUri">@L["DockerHostAccessShowList"]</OmniLink></OmniAlert>
+    <LyraAlert Severity="LyraSeverity.Danger" Title="@L["DockerRiskSummaryTitle"]" Class="docker-risk-summary">@L["DockerRiskSummary", UnexpectedRiskCount] <LyraLink Href="@HostAccessTabUri">@L["DockerHostAccessShowList"]</LyraLink></LyraAlert>
 }
 else if (RisksUnknown)
 {
-    <OmniAlert Severity="OmniSeverity.Info" Class="docker-risk-unknown">@L["DockerRiskUnknown"]</OmniAlert>
+    <LyraAlert Severity="LyraSeverity.Info" Class="docker-risk-unknown">@L["DockerRiskUnknown"]</LyraAlert>
 }
 @if (!InitialLoaded && FilteredContainers.Count == 0)
 {
@@ -28,205 +28,208 @@ else
 {
     @if (BulkProjectOptions.Count > 0)
     {
-        <OmniStack Orientation="OmniOrientation.Horizontal" Wrap="true" Align="OmniAlignment.Center" Gap="OmniSpacing.Small" Class="docker-bulk-actions">
+        <LyraStack Orientation="LyraOrientation.Horizontal" Wrap="true" Align="LyraAlignment.Center" Gap="LyraSpacing.Small" Class="docker-bulk-actions">
             <label for="docker-bulk-project">@L["Project"]</label>
-            <OmniDropDown aria-label="@L["Project"]" TValue="string" Id="docker-bulk-project" Options="@BulkProjectOptions"
+            <LyraDropDown aria-label="@L["Project"]" TValue="string" Id="docker-bulk-project" Options="@BulkProjectOptions"
                 AllowEmpty="true" Placeholder="@L["Project"]" @bind-Value="_bulkProject" />
             @* Recette R3-41/R3-42: Restart is the bar's one visible action; Start, Stop and Zoom sit in the menu. *@
-            <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@(() => ProjectBulkActionAsync(SelectedBulkProject!, DockerContainerAction.Restart))"
-                title="@L["RestartAll"]" Disabled="@(AgentOffline || SelectedBulkProject is null)"><Icon><OmniIcon Name="OmniIconName.Refresh" /></Icon><ChildContent><span>@L["Restart"]</span></ChildContent></OmniButton>
-            <OmniOverflowMenu Label="@L["MoreActions"]">
-                <OmniMenuItem OnClick="@(() => ProjectBulkActionAsync(SelectedBulkProject!, DockerContainerAction.Start))" title="@L["StartAll"]" Disabled="@(AgentOffline || SelectedBulkProject is null)"><Icon><OmniIcon Name="OmniIconName.Play" /></Icon><ChildContent>@L["Start"]</ChildContent></OmniMenuItem>
-                <OmniMenuItem Tone="OmniTone.Danger" OnClick="@(() => ProjectBulkActionAsync(SelectedBulkProject!, DockerContainerAction.Stop))" title="@L["StopAll"]" Disabled="@(AgentOffline || SelectedBulkProject is null)"><Icon><OmniIcon Name="OmniIconName.Stop" /></Icon><ChildContent>@L["StopAll"]</ChildContent></OmniMenuItem>
-                <OmniMenuItem OnClick="@(() => OpenProjectZoom(SelectedBulkProject!))" title="@L["ZoomProject"]" Disabled="@(SelectedBulkProject is null)"><Icon><OmniIcon Name="OmniIconName.MagnifyingGlassPlus" /></Icon><ChildContent>@L["ZoomProject"]</ChildContent></OmniMenuItem>
-            </OmniOverflowMenu>        </OmniStack>
+            <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@(() => ProjectBulkActionAsync(SelectedBulkProject!, DockerContainerAction.Restart))"
+                title="@L["RestartAll"]" Disabled="@(AgentOffline || SelectedBulkProject is null)"><Icon><LyraIcon Name="LyraIconName.Refresh" /></Icon><ChildContent><span>@L["Restart"]</span></ChildContent></LyraButton>
+            <LyraOverflowMenu Label="@L["MoreActions"]">
+                <LyraMenuItem OnClick="@(() => ProjectBulkActionAsync(SelectedBulkProject!, DockerContainerAction.Start))" title="@L["StartAll"]" Disabled="@(AgentOffline || SelectedBulkProject is null)"><Icon><LyraIcon Name="LyraIconName.Play" /></Icon><ChildContent>@L["Start"]</ChildContent></LyraMenuItem>
+                <LyraMenuItem Tone="LyraTone.Danger" OnClick="@(() => ProjectBulkActionAsync(SelectedBulkProject!, DockerContainerAction.Stop))" title="@L["StopAll"]" Disabled="@(AgentOffline || SelectedBulkProject is null)"><Icon><LyraIcon Name="LyraIconName.Stop" /></Icon><ChildContent>@L["StopAll"]</ChildContent></LyraMenuItem>
+                <LyraMenuItem OnClick="@(() => OpenProjectZoom(SelectedBulkProject!))" title="@L["ZoomProject"]" Disabled="@(SelectedBulkProject is null)"><Icon><LyraIcon Name="LyraIconName.MagnifyingGlassPlus" /></Icon><ChildContent>@L["ZoomProject"]</ChildContent></LyraMenuItem>
+            </LyraOverflowMenu>        </LyraStack>
     }
-<OmniDataGrid @ref="_grid" Items="@FilteredContainers" ExportTitle="@ExportContext.Title(L["Containers"])" ExportFields="@ExportContext.Fields()" TItem="DockerContainerDto" KeyOf="@(row => row.ContainerId)" NewRowHighlight="@(TimeSpan.FromSeconds(5))"
+<LyraDataGrid @ref="_grid" Items="@FilteredContainers" ExportTitle="@ExportContext.Title(L["Containers"])" ExportFields="@ExportContext.Fields()" TItem="DockerContainerDto" KeyOf="@(row => row.ContainerId)" NewRowHighlight="@(TimeSpan.FromSeconds(5))"
     AllowGrouping="true" ShowGroupPanel="true" @bind-Groups="_containerGroups" GroupLabel="@ContainerGroupLabel"
     AllGroupsExpanded="@_allContainerGroupsExpanded"
-    RowRender="@OnContainerRowRender" OnRowClick="@(args => InspectFromRowAsync(args.Item))" ScrollMode="OmniDataGridScrollMode.Virtual" VirtualizationOverscanCount="3" FillAvailableHeight="true">
+    RowRender="@OnContainerRowRender" OnRowClick="@(args => InspectFromRowAsync(args.Item))" ScrollMode="LyraDataGridScrollMode.Virtual" VirtualizationOverscanCount="3" FillAvailableHeight="true">
     <Columns>
-        <OmniDataGridColumn Frozen="true" TItem="DockerContainerDto" Property="Project" Title="@L["Project"]" Filterable="true" FilterType="OmniDataGridColumnFilterType.MultiSelect" FilterSearchable="true" />
-        <OmniDataGridColumn Class="omni-data-grid__cell--text" TItem="DockerContainerDto" Property="Name" Title="@L["Name"]" Filterable="true">
+        <LyraDataGridColumn Frozen="true" TItem="DockerContainerDto" Property="Project" Title="@L["Project"]" Filterable="true" FilterType="LyraDataGridColumnFilterType.MultiSelect" FilterSearchable="true" />
+        <LyraDataGridColumn Class="lyra-data-grid__cell--text" TItem="DockerContainerDto" Property="Name" Title="@L["Name"]" Filterable="true">
             <Template Context="c">
-                <OmniStack Gap="OmniSpacing.XSmall">
-                    <OmniStack Orientation="OmniOrientation.Horizontal" Align="OmniAlignment.Center" Gap="OmniSpacing.XSmall">
-                        <OmniBadge Icon="@(BadgeIcon.ForState(GetContainerBadge(c.State)))" Fill="OmniFill.Solid" Tone="@GetContainerBadge(c.State)">@StateText(c.State)</OmniBadge>
+                <LyraStack Gap="LyraSpacing.XSmall">
+                    <LyraStack Orientation="LyraOrientation.Horizontal" Align="LyraAlignment.Center" Gap="LyraSpacing.XSmall">
+                        <LyraBadge Icon="@(BadgeIcon.ForState(GetContainerBadge(c.State)))" Fill="LyraFill.Solid" Tone="@GetContainerBadge(c.State)">@StateText(c.State)</LyraBadge>
                         <span title="@c.ContainerId">
-                            <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-m-0">@c.Name</OmniText>
+                            <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-m-0">@c.Name</LyraText>
                         </span>
-                    </OmniStack>
+                    </LyraStack>
                     <DockerContainerRiskBadges Container="@c" />
-                </OmniStack>
+                </LyraStack>
             </Template>
-        </OmniDataGridColumn>
-        <OmniDataGridColumn TItem="DockerContainerDto" Property="Image" Title="@L["Image"]" Filterable="true" />
-        <OmniDataGridColumn TItem="DockerContainerDto" Property="Status" Value="@(c => ContainerStatusText(c.Status))" Title="@L["Status"]" Width="11.25rem" Filterable="true" />
-        <OmniDataGridColumn TItem="DockerContainerDto" Property="CpuPercent" Title="@L["CPU"]" Filterable="true" FilterType="OmniDataGridColumnFilterType.Number" FilterOperators="@GridFilterText.NumberOperators" Width="5rem">
+        </LyraDataGridColumn>
+        <LyraDataGridColumn TItem="DockerContainerDto" Property="Image" Title="@L["Image"]" Filterable="true" />
+        <LyraDataGridColumn TItem="DockerContainerDto" Property="Status" Value="@(c => ContainerStatusText(c.Status))" Title="@L["Status"]" Width="11.25rem" Filterable="true" />
+        <LyraDataGridColumn TItem="DockerContainerDto" Property="CpuPercent" Title="@L["CPU"]" Filterable="true" FilterType="LyraDataGridColumnFilterType.Number" FilterOperators="@GridFilterText.NumberOperators" Width="5rem">
             <Template Context="c">
                 @(c.CpuPercent.ToString("F1"))%
             </Template>
-        </OmniDataGridColumn>
-        <OmniDataGridColumn TItem="DockerContainerDto" Property="MemoryUsageMb" Title="@L["Memory"]" Filterable="true" FilterType="OmniDataGridColumnFilterType.Number" FilterOperators="@GridFilterText.NumberOperators" Width="10rem">
+        </LyraDataGridColumn>
+        <LyraDataGridColumn TItem="DockerContainerDto" Property="MemoryUsageMb" Title="@L["Memory"]" Filterable="true" FilterType="LyraDataGridColumnFilterType.Number" FilterOperators="@GridFilterText.NumberOperators" Width="10rem">
             <Template Context="c">
-                <OmniStack Gap="OmniSpacing.XSmall">
-                    <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="omni-u-m-0">@DisplayFormatting.SizeFromMo(c.MemoryUsageMb) / @DisplayFormatting.SizeFromMo(c.MemoryLimitMb)</OmniText>
-                    <OmniProgressBar Value="@c.MemoryUsageMb" Maximum="@(c.MemoryLimitMb > 0 ? c.MemoryLimitMb : 1)"
+                <LyraStack Gap="LyraSpacing.XSmall">
+                    <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted" Class="lyra-u-m-0">@DisplayFormatting.SizeFromMo(c.MemoryUsageMb) / @DisplayFormatting.SizeFromMo(c.MemoryLimitMb)</LyraText>
+                    <LyraProgressBar Value="@c.MemoryUsageMb" Maximum="@(c.MemoryLimitMb > 0 ? c.MemoryLimitMb : 1)"
                         ShowValue="false" Class="@GetMemoryBarClass(c)" />
-                </OmniStack>
+                </LyraStack>
             </Template>
-        </OmniDataGridColumn>
-        <OmniDataGridColumn TItem="DockerContainerDto" Property="Ports" Title="@L["Ports"]" Width="12.5rem" Filterable="true" />
-        <OmniDataGridColumn TItem="DockerContainerDto" Title="@L["Actions"]" Width="7rem" Sortable="false" Filterable="false">
+        </LyraDataGridColumn>
+        <LyraDataGridColumn TItem="DockerContainerDto" Property="Ports" Title="@L["Ports"]" Width="12.5rem" Filterable="true" />
+        <LyraDataGridColumn TItem="DockerContainerDto" Title="@L["Actions"]" Width="7rem" Sortable="false" Filterable="false">
             <Template Context="c">
                 <span @onclick:stopPropagation="true" @onkeydown:stopPropagation="true">
-                <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.XSmall" Class="docker-row-actions">
+                <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.XSmall" Class="docker-row-actions">
                     @* Recette R3-41/R3-42: one visible action per row (Restart when running, Start when stopped);
                        the others sit behind "…", destructive ones in Danger. *@
                     @if (c.State == "running")
                     {
-                        <OmniButton Variant="OmniButtonVariant.Secondary" Disabled="@AgentOffline" OnClick="@(() => DockerActionAsync(c.ContainerId, DockerContainerAction.Restart))"
-                            title="@L["Restart"]" Class="@((_dockerActionTarget == c.ContainerId) ? "btn-busy" : null)" Busy="@((_dockerActionTarget == c.ContainerId))" Label="@L["Restart"]"><Icon><OmniIcon Name="OmniIconName.Refresh" /></Icon></OmniButton>
+                        <LyraButton Variant="LyraButtonVariant.Secondary" Disabled="@AgentOffline" OnClick="@(() => DockerActionAsync(c.ContainerId, DockerContainerAction.Restart))"
+                            title="@L["Restart"]" Class="@((_dockerActionTarget == c.ContainerId) ? "btn-busy" : null)" Busy="@((_dockerActionTarget == c.ContainerId))" Label="@L["Restart"]"><Icon><LyraIcon Name="LyraIconName.Refresh" /></Icon></LyraButton>
                     }
                     else
                     {
-                        <OmniButton Variant="OmniButtonVariant.Secondary" Disabled="@AgentOffline" OnClick="@(() => DockerActionAsync(c.ContainerId, DockerContainerAction.Start))"
-                            title="@L["Start"]" Class="@((_dockerActionTarget == c.ContainerId) ? "btn-busy" : null)" Busy="@((_dockerActionTarget == c.ContainerId))" Label="@L["Start"]"><Icon><OmniIcon Name="OmniIconName.Play" /></Icon></OmniButton>
+                        <LyraButton Variant="LyraButtonVariant.Secondary" Disabled="@AgentOffline" OnClick="@(() => DockerActionAsync(c.ContainerId, DockerContainerAction.Start))"
+                            title="@L["Start"]" Class="@((_dockerActionTarget == c.ContainerId) ? "btn-busy" : null)" Busy="@((_dockerActionTarget == c.ContainerId))" Label="@L["Start"]"><Icon><LyraIcon Name="LyraIconName.Play" /></Icon></LyraButton>
                     }
-                    <OmniOverflowMenu Label="@L["MoreActions"]" Disabled="@AgentOffline">
+                    <LyraOverflowMenu Label="@L["MoreActions"]" Disabled="@AgentOffline">
                         @if (c.State == "running")
                         {
-                            <OmniMenuItem Tone="OmniTone.Danger" Disabled="@(_dockerActionTarget == c.ContainerId)" OnClick="@(() => DockerActionAsync(c.ContainerId, DockerContainerAction.Stop))"><Icon><OmniIcon Name="OmniIconName.Stop" /></Icon><ChildContent>@L["Stop"]</ChildContent></OmniMenuItem>
+                            <LyraMenuItem Tone="LyraTone.Danger" Disabled="@(_dockerActionTarget == c.ContainerId)" OnClick="@(() => DockerActionAsync(c.ContainerId, DockerContainerAction.Stop))"><Icon><LyraIcon Name="LyraIconName.Stop" /></Icon><ChildContent>@L["Stop"]</ChildContent></LyraMenuItem>
                         }
                         else
                         {
-                            <OmniMenuItem Tone="OmniTone.Danger" Disabled="@(_dockerActionTarget == c.ContainerId)" OnClick="@(() => ConfirmRemoveContainerAsync(c.ContainerId, c.Name))"><Icon><OmniIcon Name="OmniIconName.Delete" /></Icon><ChildContent>@L["Delete"]</ChildContent></OmniMenuItem>
+                            <LyraMenuItem Tone="LyraTone.Danger" Disabled="@(_dockerActionTarget == c.ContainerId)" OnClick="@(() => ConfirmRemoveContainerAsync(c.ContainerId, c.Name))"><Icon><LyraIcon Name="LyraIconName.Delete" /></Icon><ChildContent>@L["Delete"]</ChildContent></LyraMenuItem>
                         }
-                        <OmniMenuItem OnClick="@(() => ToggleLogsAsync(c.ContainerId))"><Icon><OmniIcon Name="OmniIconName.Document" /></Icon><ChildContent>@L["ViewLogs"]</ChildContent></OmniMenuItem>
-                        <OmniMenuItem OnClick="@(() => OpenResourceLimitsDialog(c.ContainerId))"><Icon><OmniIcon Name="OmniIconName.Sliders" /></Icon><ChildContent>@L["ResourceLimits"]</ChildContent></OmniMenuItem>
-                        <OmniMenuItem OnClick="@(() => RequestInspectAsync(c.ContainerId))"><Icon><OmniIcon Name="OmniIconName.Info" /></Icon><ChildContent>@L["DockerInspect"]</ChildContent></OmniMenuItem>
+                        <LyraMenuItem OnClick="@(() => ToggleLogsAsync(c.ContainerId))"><Icon><LyraIcon Name="LyraIconName.Document" /></Icon><ChildContent>@L["ViewLogs"]</ChildContent></LyraMenuItem>
+                        <LyraMenuItem OnClick="@(() => OpenResourceLimitsDialog(c.ContainerId))"><Icon><LyraIcon Name="LyraIconName.Sliders" /></Icon><ChildContent>@L["ResourceLimits"]</ChildContent></LyraMenuItem>
+                        @if (CanViewEnv)
+                        {
+                            <LyraMenuItem OnClick="@(() => RequestInspectAsync(c.ContainerId))"><Icon><LyraIcon Name="LyraIconName.Info" /></Icon><ChildContent>@L["DockerInspect"]</ChildContent></LyraMenuItem>
+                        }
                         @if (c.State == "running")
                         {
                             @if (CanAdmin)
                             {
-                                <OmniMenuItem OnClick="@(() => OpenShell(c.ContainerId, c.Name))"><Icon><OmniIcon Name="OmniIconName.TerminalWindow" /></Icon><ChildContent>@L["DockerShell"]</ChildContent></OmniMenuItem>
+                                <LyraMenuItem OnClick="@(() => OpenShell(c.ContainerId, c.Name))"><Icon><LyraIcon Name="LyraIconName.TerminalWindow" /></Icon><ChildContent>@L["DockerShell"]</ChildContent></LyraMenuItem>
                             }
                             @if (CanViewEnv)
                             {
-                                <OmniMenuItem OnClick="@(() => RequestEnvVarsAsync(c.ContainerId, c.Name))"><Icon><OmniIcon Name="OmniIconName.Key" /></Icon><ChildContent>@L["DockerEnvVars"]</ChildContent></OmniMenuItem>
+                                <LyraMenuItem OnClick="@(() => RequestEnvVarsAsync(c.ContainerId, c.Name))"><Icon><LyraIcon Name="LyraIconName.Key" /></Icon><ChildContent>@L["DockerEnvVars"]</ChildContent></LyraMenuItem>
                             }
-                            <OmniMenuItem OnClick="@(() => OpenFileBrowserAsync(c.ContainerId, c.Name))"><Icon><OmniIcon Name="OmniIconName.FolderOpen" /></Icon><ChildContent>@L["DockerFileBrowser"]</ChildContent></OmniMenuItem>
+                            <LyraMenuItem OnClick="@(() => OpenFileBrowserAsync(c.ContainerId, c.Name))"><Icon><LyraIcon Name="LyraIconName.FolderOpen" /></Icon><ChildContent>@L["DockerFileBrowser"]</ChildContent></LyraMenuItem>
                         }
-                    </OmniOverflowMenu>                </OmniStack>
+                    </LyraOverflowMenu>                </LyraStack>
                 </span>
             </Template>
-        </OmniDataGridColumn>
+        </LyraDataGridColumn>
     </Columns>
-</OmniDataGrid>
+</LyraDataGrid>
 }
 
 @if (_logsContainerId is not null)
 {
-    <OmniCard>
-        <OmniStack Orientation="OmniOrientation.Horizontal" Align="OmniAlignment.Center" Class="omni-u-mb-sm" Gap="OmniSpacing.Small">
-            <OmniText Element="OmniTextElement.Strong" Class="omni-u-m-0">@L["DockerLogs"] - @_logsContainerId[..Math.Min(12, _logsContainerId.Length)]</OmniText>
+    <LyraCard>
+        <LyraStack Orientation="LyraOrientation.Horizontal" Align="LyraAlignment.Center" Class="lyra-u-mb-sm" Gap="LyraSpacing.Small">
+            <LyraText Element="LyraTextElement.Strong" Class="lyra-u-m-0">@L["DockerLogs"] - @_logsContainerId[..Math.Min(12, _logsContainerId.Length)]</LyraText>
             <div class="flex-spacer"></div>
-            <OmniButton Variant="OmniButtonVariant.Secondary" OnClick="@(() => { _logsContainerId = null; _logsContent = null; })" Label="@L["Close"]" title="@L["Close"]"><Icon><OmniIcon Name="OmniIconName.Close" /></Icon></OmniButton>
-        </OmniStack>
+            <LyraButton Variant="LyraButtonVariant.Secondary" OnClick="@(() => { _logsContainerId = null; _logsContent = null; })" Label="@L["Close"]" title="@L["Close"]"><Icon><LyraIcon Name="LyraIconName.Close" /></Icon></LyraButton>
+        </LyraStack>
         @if (_logsContent is null)
         {
             @* Recette R-116, R-1: the logs are being read. No page veil: it would cover this card's close button for as long as the read takes. *@
-            <div class="action-veil-placeholder" title="@L["WaitingResult"]"><OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="omni-u-text-muted omni-u-m-0">@L["Loading"]</OmniText></div>
+            <div class="action-veil-placeholder" title="@L["WaitingResult"]"><LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted" Class="lyra-u-text-muted lyra-u-m-0">@L["Loading"]</LyraText></div>
         }
         else
         {
-            @* OE's code block, its copy button at the end of its title. *@
-            <OmniCodeBlock Code="@_logsContent" Title="@L["Logs"]" Wrap="true" Class="docker-logs code-block-bounded" />
+            @* LE's code block, its copy button at the end of its title. *@
+            <LyraCodeBlock Code="@_logsContent" Title="@L["Logs"]" Wrap="true" Class="docker-logs code-block-bounded" />
         }
-    </OmniCard>
+    </LyraCard>
 }
 
 @if (_inspectContainerId is not null)
 {
-    <OmniCard Class="docker-panel-fadein">
-        <OmniStack Orientation="OmniOrientation.Horizontal" Align="OmniAlignment.Center" Class="omni-u-mb-sm" Gap="OmniSpacing.Small">
-            <OmniText Element="OmniTextElement.Strong" Class="omni-u-m-0">@L["DockerInspect"] - @_inspectContainerId[..Math.Min(12, _inspectContainerId.Length)]</OmniText>
+    <LyraCard Class="docker-panel-fadein">
+        <LyraStack Orientation="LyraOrientation.Horizontal" Align="LyraAlignment.Center" Class="lyra-u-mb-sm" Gap="LyraSpacing.Small">
+            <LyraText Element="LyraTextElement.Strong" Class="lyra-u-m-0">@L["DockerInspect"] - @_inspectContainerId[..Math.Min(12, _inspectContainerId.Length)]</LyraText>
             <div class="flex-spacer"></div>
-            <OmniButton Variant="OmniButtonVariant.Secondary" OnClick="@(() => { _inspectContainerId = null; _inspectContent = null; })" Label="@L["Close"]" title="@L["Close"]"><Icon><OmniIcon Name="OmniIconName.Close" /></Icon></OmniButton>
-        </OmniStack>
+            <LyraButton Variant="LyraButtonVariant.Secondary" OnClick="@(() => { _inspectContainerId = null; _inspectContent = null; })" Label="@L["Close"]" title="@L["Close"]"><Icon><LyraIcon Name="LyraIconName.Close" /></Icon></LyraButton>
+        </LyraStack>
         @if (_inspectContent is null)
         {
-            <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-text-muted">@L["WaitingResult"]</OmniText>
+            <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-text-muted">@L["WaitingResult"]</LyraText>
         }
         else
         {
             @* The code block owns its copy action. *@
-            <OmniCodeBlock Code="@_inspectContent" Title="@L["Output"]" Language="json" Wrap="true" Class="docker-logs code-block-bounded" />
+            <LyraCodeBlock Code="@_inspectContent" Title="@L["Output"]" Language="json" Wrap="true" Class="docker-logs code-block-bounded" />
         }
-    </OmniCard>
+    </LyraCard>
 }
 
 @if (_shellContainerId is not null)
 {
-    <OmniCard Class="docker-panel-fadein">
-        <OmniStack Gap="OmniSpacing.Small">
-            <OmniStack Orientation="OmniOrientation.Horizontal" Align="OmniAlignment.Center" Gap="OmniSpacing.Large">
-                <OmniText Element="OmniTextElement.Strong" Class="omni-u-m-0">@L["DockerShell"] - @_shellContainerName</OmniText>
+    <LyraCard Class="docker-panel-fadein">
+        <LyraStack Gap="LyraSpacing.Small">
+            <LyraStack Orientation="LyraOrientation.Horizontal" Align="LyraAlignment.Center" Gap="LyraSpacing.Large">
+                <LyraText Element="LyraTextElement.Strong" Class="lyra-u-m-0">@L["DockerShell"] - @_shellContainerName</LyraText>
                 <div class="flex-spacer"></div>
-                <OmniButton Variant="OmniButtonVariant.Secondary" OnClick="@(() => { _shellContainerId = null; _shellOutput = string.Empty; })" Label="@L["Close"]" title="@L["Close"]"><Icon><OmniIcon Name="OmniIconName.Close" /></Icon></OmniButton>
-            </OmniStack>
-            <OmniCodeBlock Code="@_shellOutput" Title="@L["Output"]" Wrap="true" Class="docker-logs docker-shell-output code-block-bounded" />
-            <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.XSmall">
+                <LyraButton Variant="LyraButtonVariant.Secondary" OnClick="@(() => { _shellContainerId = null; _shellOutput = string.Empty; })" Label="@L["Close"]" title="@L["Close"]"><Icon><LyraIcon Name="LyraIconName.Close" /></Icon></LyraButton>
+            </LyraStack>
+            <LyraCodeBlock Code="@_shellOutput" Title="@L["Output"]" Wrap="true" Class="docker-logs docker-shell-output code-block-bounded" />
+            <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.XSmall">
                 <div @onkeydown="OnShellKeyDown">
-                    <OmniTextBox aria-label="@L["EnterCommand"]" @bind-Value="_shellCommand" Placeholder="@L["EnterCommand"]" Class="docker-shell-input" />
+                    <LyraTextBox aria-label="@L["EnterCommand"]" @bind-Value="_shellCommand" Placeholder="@L["EnterCommand"]" Class="docker-shell-input" />
                 </div>
-                <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@SendShellCommandAsync" Disabled="@(AgentOffline || string.IsNullOrWhiteSpace(_shellCommand))" Label="@L["Send"]" title="@L["Send"]"><Icon><OmniIcon Name="OmniIconName.PaperPlaneRight" /></Icon></OmniButton>
-            </OmniStack>
-        </OmniStack>
-    </OmniCard>
+                <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@SendShellCommandAsync" Disabled="@(AgentOffline || string.IsNullOrWhiteSpace(_shellCommand))" Label="@L["Send"]" title="@L["Send"]"><Icon><LyraIcon Name="LyraIconName.PaperPlaneRight" /></Icon></LyraButton>
+            </LyraStack>
+        </LyraStack>
+    </LyraCard>
 }
 
 @if (_envContainerId is not null)
 {
-    <OmniCard Class="docker-panel-fadein">
-        <OmniStack Orientation="OmniOrientation.Horizontal" Align="OmniAlignment.Center" Class="omni-u-mb-sm" Gap="OmniSpacing.Small">
-            <OmniText Element="OmniTextElement.Strong" Class="omni-u-m-0">@L["DockerEnvVars"] - @_envContainerName</OmniText>
+    <LyraCard Class="docker-panel-fadein">
+        <LyraStack Orientation="LyraOrientation.Horizontal" Align="LyraAlignment.Center" Class="lyra-u-mb-sm" Gap="LyraSpacing.Small">
+            <LyraText Element="LyraTextElement.Strong" Class="lyra-u-m-0">@L["DockerEnvVars"] - @_envContainerName</LyraText>
             <div class="flex-spacer"></div>
-            <OmniButton Variant="OmniButtonVariant.Secondary" OnClick="@(() => { _envContainerId = null; _envContent = null; })" Label="@L["Close"]" title="@L["Close"]"><Icon><OmniIcon Name="OmniIconName.Close" /></Icon></OmniButton>
-        </OmniStack>
+            <LyraButton Variant="LyraButtonVariant.Secondary" OnClick="@(() => { _envContainerId = null; _envContent = null; })" Label="@L["Close"]" title="@L["Close"]"><Icon><LyraIcon Name="LyraIconName.Close" /></Icon></LyraButton>
+        </LyraStack>
         @if (_envContent is null)
         {
-            <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-text-muted">@L["WaitingResult"]</OmniText>
+            <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-text-muted">@L["WaitingResult"]</LyraText>
         }
         else
         {
-            <OmniDataGrid Items="@ParseEnvVars(_envContent)" ExportMarkdown="false" TItem="DockerEnvVarDto" ScrollMode="OmniDataGridScrollMode.Virtual" VirtualizationOverscanCount="3" MaxHeight="@AetheusGrid.ScrollMaxHeight">
+            <LyraDataGrid Items="@ParseEnvVars(_envContent)" ExportMarkdown="false" TItem="DockerEnvVarDto" ScrollMode="LyraDataGridScrollMode.Virtual" VirtualizationOverscanCount="3" MaxHeight="@AetheusGrid.ScrollMaxHeight">
                 <Columns>
-                    <OmniDataGridColumn Frozen="true" TItem="DockerEnvVarDto" Property="Key" Title="@L["Key"]" Filterable="true" />
-                    <OmniDataGridColumn TItem="DockerEnvVarDto" Property="Value" Truncate="true" Title="@L["Value"]" Filterable="true" />
+                    <LyraDataGridColumn Frozen="true" TItem="DockerEnvVarDto" Property="Key" Title="@L["Key"]" Filterable="true" />
+                    <LyraDataGridColumn TItem="DockerEnvVarDto" Property="Value" Truncate="true" Title="@L["Value"]" Filterable="true" />
                 </Columns>
-            </OmniDataGrid>
+            </LyraDataGrid>
         }
-    </OmniCard>
+    </LyraCard>
 }
 
 @if (_browseContainerId is not null)
 {
-    <OmniCard Class="docker-panel-fadein">
-        <OmniStack Orientation="OmniOrientation.Horizontal" Align="OmniAlignment.Center" Class="omni-u-mb-sm" Gap="OmniSpacing.Small">
-            <OmniText Element="OmniTextElement.Strong" Class="omni-u-m-0">@L["DockerFileBrowser"] - @_browseContainerName</OmniText>
-            <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="omni-u-text-muted omni-u-m-0">@_browsePath</OmniText>
+    <LyraCard Class="docker-panel-fadein">
+        <LyraStack Orientation="LyraOrientation.Horizontal" Align="LyraAlignment.Center" Class="lyra-u-mb-sm" Gap="LyraSpacing.Small">
+            <LyraText Element="LyraTextElement.Strong" Class="lyra-u-m-0">@L["DockerFileBrowser"] - @_browseContainerName</LyraText>
+            <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted" Class="lyra-u-text-muted lyra-u-m-0">@_browsePath</LyraText>
             <div class="flex-spacer"></div>
-            <OmniButton Variant="OmniButtonVariant.Secondary" OnClick="@(() => { _browseContainerId = null; _browseContent = null; })" Label="@L["Close"]" title="@L["Close"]"><Icon><OmniIcon Name="OmniIconName.Close" /></Icon></OmniButton>
-        </OmniStack>
+            <LyraButton Variant="LyraButtonVariant.Secondary" OnClick="@(() => { _browseContainerId = null; _browseContent = null; })" Label="@L["Close"]" title="@L["Close"]"><Icon><LyraIcon Name="LyraIconName.Close" /></Icon></LyraButton>
+        </LyraStack>
         @if (_browseContent is null)
         {
-            <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-text-muted">@L["WaitingResult"]</OmniText>
+            <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-text-muted">@L["WaitingResult"]</LyraText>
         }
         else
         {
-            <OmniCodeBlock Code="@_browseContent" Title="@L["Output"]" Wrap="true" Class="docker-logs code-block-bounded" />
+            <LyraCodeBlock Code="@_browseContent" Title="@L["Output"]" Wrap="true" Class="docker-logs code-block-bounded" />
         }
-    </OmniCard>
+    </LyraCard>
 }
-</OmniStack>
+</LyraStack>

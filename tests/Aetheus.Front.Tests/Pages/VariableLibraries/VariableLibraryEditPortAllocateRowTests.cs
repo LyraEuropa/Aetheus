@@ -2,8 +2,8 @@
 using Aetheus.Front.Components.VariableLibraries;
 using Aetheus.Front.Tests.TestDoubles;
 using Bunit;
+using LyraEuropa.Blazor.Components;
 using Microsoft.Extensions.DependencyInjection;
-using OmniEurope.Blazor.Components;
 
 namespace Aetheus.Front.Tests.Pages.VariableLibraries;
 
@@ -23,7 +23,7 @@ public sealed class VariableLibraryEditPortAllocateRowTests : BunitContext
         _handler.SetJsonResponse(HttpMethod.Post, AllocateUrl, new List<VariableEntryDto> { new() { Id = 9, Key = "PORT_FRONT", Value = "10031" } });
     }
 
-    private ImmediateDialogService Dialog => (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+    private ImmediateDialogService Dialog => (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
 
     private IRenderedComponent<VariableLibraryEdit> Render(params VariableEntryDto[] entries)
     {
@@ -55,8 +55,8 @@ public sealed class VariableLibraryEditPortAllocateRowTests : BunitContext
     // The add form has its own "Allocate a port" (R-12): this looks at the row's menu only.
     private static bool RowMenuOffersAllocation(IRenderedComponent<VariableLibraryEdit> cut)
     {
-        cut.Find("tbody .omni-overflow-menu__trigger").Click();
-        return cut.FindAll(".omni-menu__item").Any(entry => entry.Names().Contains("PortAllocateRow", StringComparison.Ordinal));
+        cut.Find("tbody .lyra-overflow-menu__trigger").Click();
+        return cut.FindAll(".lyra-menu__item").Any(entry => entry.Names().Contains("PortAllocateRow", StringComparison.Ordinal));
     }
 
     [Theory]
@@ -82,7 +82,7 @@ public sealed class VariableLibraryEditPortAllocateRowTests : BunitContext
             && request.Url.EndsWith(AllocateUrl, StringComparison.Ordinal));
         Assert.Contains("\"serverId\":7", post.Body, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("\"PORT_FRONT\"", post.Body, StringComparison.Ordinal);
-        Assert.Contains(Services.Toasts(), toast => toast.Severity == OmniSeverity.Success);
+        Assert.Contains(Services.Toasts(), toast => toast.Severity == LyraSeverity.Success);
     }
 
     [Fact]
@@ -121,7 +121,7 @@ public sealed class VariableLibraryEditPortAllocateRowTests : BunitContext
 
         await cut.InvokeAsync(() => cut.Instance.AllocateEntryPortAsync(new VariableEntryDto { Id = 1, Key = "PORT_FRONT", Value = string.Empty }));
 
-        Assert.Contains(Services.Toasts(), toast => toast.Severity == OmniSeverity.Danger);
-        Assert.DoesNotContain(Services.Toasts(), toast => toast.Severity == OmniSeverity.Success);
+        Assert.Contains(Services.Toasts(), toast => toast.Severity == LyraSeverity.Danger);
+        Assert.DoesNotContain(Services.Toasts(), toast => toast.Severity == LyraSeverity.Success);
     }
 }

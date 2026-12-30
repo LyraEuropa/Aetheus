@@ -16,7 +16,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261218194344_AddBugReports";
+    public override string LastMigrationId => "20261229005502_AddProjectSourceRepository";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -670,8 +670,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<string>("GradeSnapshotJson")
                     .IsRequired()
-                    .HasMaxLength(100000)
-                    .HasColumnType("character varying(100000)");
+                    .HasColumnType("text");
 
                 b.Property<int>("OrganizationId")
                     .HasColumnType("integer");
@@ -1017,6 +1016,8 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("OrganizationId");
 
                 b.HasIndex("AnalysisReportId", "Key");
+
+                b.HasIndex("OrganizationId", "ProjectId");
 
                 b.HasIndex("ProjectId", "Key", "CreatedAt");
 
@@ -2158,6 +2159,8 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("Id");
 
                 b.HasIndex("Timestamp");
+
+                b.HasIndex("MonitoredAppId", "Timestamp");
 
                 b.HasIndex("MonitoredAppId", "MetricName", "Timestamp");
 
@@ -5242,6 +5245,9 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Property<string>("ResolvedVariablesJson")
                     .HasColumnType("text");
 
+                b.Property<bool>("ResultRefused")
+                    .HasColumnType("boolean");
+
                 b.Property<DateTime?>("ResumeDeadline")
                     .HasColumnType("timestamp with time zone");
 
@@ -5288,6 +5294,10 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("PipelineId", "IdempotencyKey")
                     .IsUnique()
                     .HasFilter("\"IdempotencyKey\" IS NOT NULL");
+
+                b.HasIndex("PipelineId", "StartedAt")
+                    .HasDatabaseName("IX_PipelineRuns_PipelineId_StartedAt_PublicAddress")
+                    .HasFilter("\"ResolvedVariablesJson\" LIKE '%BG\\_PUBLIC\\_ORIGIN%' OR \"ResolvedVariablesJson\" LIKE '%PUBLIC\\_APP\\_URL%'");
 
                 b.HasIndex("PipelineId", "Status");
 
@@ -5354,6 +5364,9 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTime?>("AgentRestartReplayedAt")
                     .HasColumnType("timestamp with time zone");
 
+                b.Property<bool?>("ChangesHost")
+                    .HasColumnType("boolean");
+
                 b.Property<DateTime?>("CompletedAt")
                     .HasColumnType("timestamp with time zone");
 
@@ -5376,6 +5389,9 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<string>("GroupName")
                     .HasColumnType("text");
+
+                b.Property<bool?>("IsDeployment")
+                    .HasColumnType("boolean");
 
                 b.Property<bool>("IsSystem")
                     .HasColumnType("boolean");
@@ -5760,6 +5776,20 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasColumnType("text");
 
+                b.Property<string>("NuGetPackageId")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
+
+                b.Property<string>("NuGetVersion")
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)");
+
+                b.Property<DateTime?>("NuGetVersionCheckedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<int>("NuGetVersionState")
+                    .HasColumnType("integer");
+
                 b.Property<int>("OrganizationId")
                     .HasColumnType("integer");
 
@@ -5771,6 +5801,9 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<string>("RepositoryUrl")
                     .HasColumnType("text");
+
+                b.Property<int?>("SourceRepositoryId")
+                    .HasColumnType("integer");
 
                 b.Property<int>("Status")
                     .HasColumnType("integer");
@@ -5805,6 +5838,8 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .IsUnique();
 
                 b.HasIndex("OrganizationId");
+
+                b.HasIndex("SourceRepositoryId");
 
                 b.ToTable("Projects");
             });
@@ -6137,6 +6172,90 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .IsUnique();
 
                 b.ToTable("PullRequests");
+            });
+
+        modelBuilder.Entity("Aetheus.Back.Data.Entities.QualitySettings", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("DocumentJson")
+                    .IsRequired()
+                    .HasMaxLength(200000)
+                    .HasColumnType("character varying(200000)");
+
+                b.Property<int?>("OrganizationId")
+                    .HasColumnType("integer");
+
+                b.Property<int?>("ProjectId")
+                    .HasColumnType("integer");
+
+                b.Property<DateTime>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("UpdatedBy")
+                    .IsRequired()
+                    .HasMaxLength(256)
+                    .HasColumnType("character varying(256)");
+
+                b.Property<int>("Version")
+                    .IsConcurrencyToken()
+                    .HasColumnType("integer");
+
+                b.HasKey("Id");
+
+                b.HasIndex("ProjectId");
+
+                var index = b.HasIndex("OrganizationId", "ProjectId")
+                    .IsUnique();
+
+                NpgsqlIndexBuilderExtensions.AreNullsDistinct(index, false);
+
+                b.ToTable("QualitySettings", t =>
+                    {
+                        t.HasCheckConstraint("CK_QualitySettings_AtMostOneOwner", "\"OrganizationId\" IS NULL OR \"ProjectId\" IS NULL");
+                    });
+            });
+
+        modelBuilder.Entity("Aetheus.Back.Data.Entities.QualitySettingsRevision", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("CreatedBy")
+                    .IsRequired()
+                    .HasMaxLength(256)
+                    .HasColumnType("character varying(256)");
+
+                b.Property<string>("DocumentJson")
+                    .IsRequired()
+                    .HasMaxLength(200000)
+                    .HasColumnType("character varying(200000)");
+
+                b.Property<int>("QualitySettingsId")
+                    .HasColumnType("integer");
+
+                b.Property<int>("Version")
+                    .HasColumnType("integer");
+
+                b.HasKey("Id");
+
+                b.HasIndex("QualitySettingsId", "Version")
+                    .IsUnique();
+
+                b.ToTable("QualitySettingsRevisions");
             });
 
         modelBuilder.Entity("Aetheus.Back.Data.Entities.RefreshToken", b =>
@@ -7001,6 +7120,12 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Property<bool>("MailSetupAvailable")
                     .HasColumnType("boolean");
 
+                b.Property<int>("MaxConcurrentPipelineRuns")
+                    .HasColumnType("integer");
+
+                b.Property<bool>("MovedAway")
+                    .HasColumnType("boolean");
+
                 b.Property<string>("Name")
                     .IsRequired()
                     .HasColumnType("text");
@@ -7026,6 +7151,9 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("boolean");
 
                 b.Property<bool>("PatchManagementAvailable")
+                    .HasColumnType("boolean");
+
+                b.Property<bool>("PipelineRunnerAutoDisabled")
                     .HasColumnType("boolean");
 
                 b.Property<bool>("PipelineRunnerEnabled")
@@ -7084,12 +7212,6 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("Id");
 
-                b.HasIndex("Hostname")
-                    .IsUnique();
-
-                b.HasIndex("Name")
-                    .IsUnique();
-
                 b.HasIndex("OrganizationId");
 
                 b.HasIndex("Status");
@@ -7097,6 +7219,18 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("OrganizationId", "MachineIdHash");
 
                 b.HasIndex("Status", "LastHeartbeat");
+
+                b.HasIndex(new[] { "Hostname" }, "IX_Servers_Hostname_Active")
+                    .IsUnique()
+                    .HasFilter("\"DeletedAt\" IS NULL");
+
+                b.HasIndex(new[] { "Name" }, "IX_Servers_Name_Active")
+                    .IsUnique()
+                    .HasFilter("\"DeletedAt\" IS NULL");
+
+                b.HasIndex(new[] { "OrganizationId", "Hostname" }, "IX_Servers_OrganizationId_Hostname_Machine")
+                    .IsUnique()
+                    .HasFilter("NOT \"MovedAway\"");
 
                 b.ToTable("Servers");
             });
@@ -7916,6 +8050,10 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("Id");
 
                 b.HasIndex("Timestamp");
+
+                b.HasIndex("TaskId", "Level")
+                    .HasDatabaseName("IX_TaskLogs_TaskId_Level_Lines")
+                    .HasFilter("\"Message\" NOT LIKE '##aetheus[%'");
 
                 b.HasIndex("TaskId", "Timestamp");
 
@@ -8807,6 +8945,10 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("PrimaryCveId");
 
+                var index0 = b.HasIndex(new[] { "Id" }, "IX_VulnerabilityAdvisories_Id_Severity");
+
+                NpgsqlIndexBuilderExtensions.IncludeProperties(index0, new[] { "Severity", "KevAddedAt" });
+
                 b.ToTable("VulnerabilityAdvisories");
             });
 
@@ -8851,10 +8993,15 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 NpgsqlIndexBuilderExtensions.IncludeProperties(index, new[] { "AdvisoryId" });
                 NpgsqlIndexBuilderExtensions.HasOperators(index, new[] { "varchar_pattern_ops" });
 
-                var index0 = b.HasIndex("Ecosystem", "AdvisoryId")
+                var index0 = b.HasIndex("AdvisoryId", "Ecosystem")
+                    .HasDatabaseName("IX_VulnerabilityAffectedPackages_AdvisoryId_Ecosystem_Pattern");
+
+                NpgsqlIndexBuilderExtensions.HasOperators(index0, new[] { "int4_ops", "varchar_pattern_ops" });
+
+                var index1 = b.HasIndex("Ecosystem", "AdvisoryId")
                     .HasDatabaseName("IX_VulnerabilityAffectedPackages_Ecosystem_AdvisoryId_Pattern");
 
-                NpgsqlIndexBuilderExtensions.HasOperators(index0, new[] { "varchar_pattern_ops", "int4_ops" });
+                NpgsqlIndexBuilderExtensions.HasOperators(index1, new[] { "varchar_pattern_ops", "int4_ops" });
 
                 b.HasIndex("Ecosystem", "PackageName");
 
@@ -11021,9 +11168,16 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired();
 
+                b.HasOne("Aetheus.Back.Data.Entities.GitInternalRepo", "SourceRepository")
+                    .WithMany()
+                    .HasForeignKey("SourceRepositoryId")
+                    .OnDelete(DeleteBehavior.SetNull);
+
                 b.Navigation("GitConnection");
 
                 b.Navigation("Organization");
+
+                b.Navigation("SourceRepository");
             });
 
         modelBuilder.Entity("Aetheus.Back.Data.Entities.ProjectInventory", b =>
@@ -11154,6 +11308,34 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("GitConnection");
 
                 b.Navigation("LinkedPipelineRun");
+            });
+
+        modelBuilder.Entity("Aetheus.Back.Data.Entities.QualitySettings", b =>
+            {
+                b.HasOne("Aetheus.Back.Data.Entities.Organization", "Organization")
+                    .WithMany()
+                    .HasForeignKey("OrganizationId")
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                b.HasOne("Aetheus.Back.Data.Entities.Project", "Project")
+                    .WithMany()
+                    .HasForeignKey("ProjectId")
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                b.Navigation("Organization");
+
+                b.Navigation("Project");
+            });
+
+        modelBuilder.Entity("Aetheus.Back.Data.Entities.QualitySettingsRevision", b =>
+            {
+                b.HasOne("Aetheus.Back.Data.Entities.QualitySettings", "QualitySettings")
+                    .WithMany("Revisions")
+                    .HasForeignKey("QualitySettingsId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("QualitySettings");
             });
 
         modelBuilder.Entity("Aetheus.Back.Data.Entities.RefreshToken", b =>
@@ -12208,6 +12390,11 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Pipelines");
 
                 b.Navigation("Vaults");
+            });
+
+        modelBuilder.Entity("Aetheus.Back.Data.Entities.QualitySettings", b =>
+            {
+                b.Navigation("Revisions");
             });
 
         modelBuilder.Entity("Aetheus.Back.Data.Entities.RegistryPackage", b =>

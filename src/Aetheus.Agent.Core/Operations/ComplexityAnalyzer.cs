@@ -35,7 +35,7 @@ public static class ComplexityAnalyzer
 {
     /// <summary>A method becomes a finding only above this cyclomatic complexity: the limit of grade A of the
     /// quality grade (grade.complexity.maximum) and of the repository complexity guard, one number for all three.</summary>
-    public const int HighComplexityThreshold = 15;
+    public const int HighComplexityThreshold = AnalysisQualityThresholds.MaximumComplexity;
 
     public static ComplexityReport Analyze(IEnumerable<(string Path, string Content)> files)
         => Analyze(files.Select(file => new ParsedCSharpSource(

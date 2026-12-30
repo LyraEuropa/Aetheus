@@ -4,23 +4,23 @@
 
 @if (Run.Artifacts.Count > 0)
 {
-    <OmniTabsItem Key="artifacts" Title="@L["Artifacts"]"><Icon><OmniIcon Name="@MaterialIconMap.Resolve(("inventory_2"))" /></Icon><ChildContent>
+    <LyraTabsItem Key="artifacts" Title="@L["Artifacts"]"><Icon><LyraIcon Name="@MaterialIconMap.Resolve(("inventory_2"))" /></Icon><ChildContent>
             @* The table alone, no card around it and no "Artifacts (n)" title above it: the tab
                already names the content and the grid holds the rows. *@
-            <OmniDataGrid Items="@Run.Artifacts" ExportTitle="@ExportContext.Title(L["Artifacts"])" ExportFields="@ExportContext.Fields()" TItem="PipelineArtifactDto"
- Class="run-artifacts-grid" ScrollMode="OmniDataGridScrollMode.Virtual" VirtualizationOverscanCount="3" MaxHeight="@AetheusGrid.ScrollMaxHeight">
+            <LyraDataGrid Items="@Run.Artifacts" ExportTitle="@ExportContext.Title(L["Artifacts"])" ExportFields="@ExportContext.Fields()" TItem="PipelineArtifactDto"
+ Class="run-artifacts-grid" ScrollMode="LyraDataGridScrollMode.Virtual" VirtualizationOverscanCount="3" MaxHeight="@AetheusGrid.ScrollMaxHeight">
                 <Columns>
-                    <OmniDataGridColumn Class="omni-data-grid__cell--text" Frozen="true" TItem="PipelineArtifactDto" Property="Name" Title="@L["Name"]" Filterable="true">
+                    <LyraDataGridColumn Class="lyra-data-grid__cell--text" Frozen="true" TItem="PipelineArtifactDto" Property="Name" Title="@L["Name"]" Filterable="true">
                         <Template Context="artifact">
                             <a href="/artifacts/@artifact.Id" class="pipeline-name-link">@artifact.Name</a>
                         </Template>
-                    </OmniDataGridColumn>
-                    <OmniDataGridColumn TItem="PipelineArtifactDto" Property="StageName" Title="@L["Stage"]" Filterable="true" FilterType="OmniDataGridColumnFilterType.MultiSelect" />
-                    <OmniDataGridColumn TItem="PipelineArtifactDto" Property="SizeBytes" Title="@L["Size"]" Width="8rem" Filterable="true" FilterType="OmniDataGridColumnFilterType.Number" FilterOperators="@GridFilterText.NumberOperators">
+                    </LyraDataGridColumn>
+                    <LyraDataGridColumn TItem="PipelineArtifactDto" Property="StageName" Title="@L["Stage"]" Filterable="true" FilterType="LyraDataGridColumnFilterType.MultiSelect" />
+                    <LyraDataGridColumn TItem="PipelineArtifactDto" Property="SizeBytes" Title="@L["Size"]" Width="8rem" Filterable="true" FilterType="LyraDataGridColumnFilterType.Number" FilterOperators="@GridFilterText.NumberOperators">
                         <Template Context="artifact">@FormatSize(artifact.SizeBytes)</Template>
-                    </OmniDataGridColumn>
+                    </LyraDataGridColumn>
                     @* The stored digest identifies the exact artifact bytes across a restore. *@
-                    <OmniDataGridColumn TItem="PipelineArtifactDto" Property="Sha256" Title="@L["Digest"]" Width="10rem" Filterable="true">
+                    <LyraDataGridColumn TItem="PipelineArtifactDto" Property="Sha256" Title="@L["Digest"]" Width="10rem" Filterable="true">
                         <Template Context="artifact">
                             @if (artifact.Sha256 is { Length: > 0 } digest)
                             {
@@ -30,64 +30,64 @@
                             {
                                 @* Artifacts published before the store computed one. Saying so beats
                                    an empty cell that reads as "not verified". *@
-                                <span class="omni-u-text-muted">@L["DigestUnavailable"]</span>
+                                <span class="lyra-u-text-muted">@L["DigestUnavailable"]</span>
                             }
                         </Template>
-                    </OmniDataGridColumn>
-                    <OmniDataGridColumn TItem="PipelineArtifactDto" Title="@L["Actions"]" Width="5rem" Sortable="false" Filterable="false">
+                    </LyraDataGridColumn>
+                    <LyraDataGridColumn TItem="PipelineArtifactDto" Title="@L["Actions"]" Width="5rem" Sortable="false" Filterable="false">
                         <Template Context="artifact">
                             @* Download uses a blue row action as the project's explicit STD-BTN
                                exception. *@
-                            <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@(() => ArtifactDownloadRequested.InvokeAsync(artifact))" title="@L["Download"]" Label="@L["Download"]"><Icon><OmniIcon Name="OmniIconName.Download" /></Icon></OmniButton>
+                            <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@(() => ArtifactDownloadRequested.InvokeAsync(artifact))" title="@L["Download"]" Label="@L["Download"]"><Icon><LyraIcon Name="LyraIconName.Download" /></Icon></LyraButton>
                         </Template>
-                    </OmniDataGridColumn>
+                    </LyraDataGridColumn>
                 </Columns>
-            </OmniDataGrid>
-    </ChildContent></OmniTabsItem>
+            </LyraDataGrid>
+    </ChildContent></LyraTabsItem>
 }
 
 @if (PipelineRunMetrics.HasCoverage(Run))
 {
-    <OmniTabsItem Key="coverage" Title="@L["Coverage"]"><Icon><OmniIcon Name="@MaterialIconMap.Resolve(("bar_chart"))" /></Icon><ChildContent>
-        <OmniCard Class="omni-u-p-md">
+    <LyraTabsItem Key="coverage" Title="@L["Coverage"]"><Icon><LyraIcon Name="@MaterialIconMap.Resolve(("bar_chart"))" /></Icon><ChildContent>
+        <LyraCard Class="lyra-u-p-md">
             @if (Run.CoverageSummary is { } coverage)
             {
-                <OmniRow Gap="OmniSpacing.ExtraLarge" Align="OmniAlignment.Center" Class="omni-u-mb-lg">
+                <LyraRow Gap="LyraSpacing.ExtraLarge" Align="LyraAlignment.Center" Class="lyra-u-mb-lg">
                     <div class="coverage-gauge-wrap">
-                        <OmniArcGauge Label="@L["LineCoverage"]" Class="coverage-gauge">
-                            <OmniArcGaugeScale Minimum="0" Maximum="100">
-                                <OmniArcGaugeScaleValue Value="@(Math.Round(coverage.LineRate * 100, 1))" ColorIndex="@CoverageChartColorIndex(coverage.LineRate)" ShowValue="false" />
-                            </OmniArcGaugeScale>
-                        </OmniArcGauge>
+                        <LyraArcGauge Label="@L["LineCoverage"]" Class="coverage-gauge">
+                            <LyraArcGaugeScale Minimum="0" Maximum="100">
+                                <LyraArcGaugeScaleValue Value="@(Math.Round(coverage.LineRate * 100, 1))" ColorIndex="@CoverageChartColorIndex(coverage.LineRate)" ShowValue="false" />
+                            </LyraArcGaugeScale>
+                        </LyraArcGauge>
                         <div class="coverage-gauge-label">
-                            <OmniHeading Level="OmniHeadingLevel.H5" Class="@($"{CoverageColorClass(coverage.LineRate)} omni-u-m-0")" title="@CoverageTierText(coverage.LineRate)">@FormatPercent(coverage.LineRate)</OmniHeading>
-                            <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="omni-u-text-muted omni-u-m-0">@L["LineCoverage"]</OmniText>
-                            <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="omni-u-text-muted omni-u-m-0">@coverage.LinesCovered / @coverage.LinesValid @L["Lines"]</OmniText>
+                            <LyraHeading Level="LyraHeadingLevel.H5" Class="@($"{CoverageColorClass(coverage.LineRate)} lyra-u-m-0")" title="@CoverageTierText(coverage.LineRate)">@FormatPercent(coverage.LineRate)</LyraHeading>
+                            <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted" Class="lyra-u-text-muted lyra-u-m-0">@L["LineCoverage"]</LyraText>
+                            <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted" Class="lyra-u-text-muted lyra-u-m-0">@coverage.LinesCovered / @coverage.LinesValid @L["Lines"]</LyraText>
                         </div>
                     </div>
                     <div class="coverage-gauge-wrap">
-                        <OmniArcGauge Label="@L["BranchCoverage"]" Class="coverage-gauge">
-                            <OmniArcGaugeScale Minimum="0" Maximum="100">
-                                <OmniArcGaugeScaleValue Value="@(Math.Round(coverage.BranchRate * 100, 1))" ColorIndex="@CoverageChartColorIndex(coverage.BranchRate)" ShowValue="false" />
-                            </OmniArcGaugeScale>
-                        </OmniArcGauge>
+                        <LyraArcGauge Label="@L["BranchCoverage"]" Class="coverage-gauge">
+                            <LyraArcGaugeScale Minimum="0" Maximum="100">
+                                <LyraArcGaugeScaleValue Value="@(Math.Round(coverage.BranchRate * 100, 1))" ColorIndex="@CoverageChartColorIndex(coverage.BranchRate)" ShowValue="false" />
+                            </LyraArcGaugeScale>
+                        </LyraArcGauge>
                         <div class="coverage-gauge-label">
-                            <OmniHeading Level="OmniHeadingLevel.H5" Class="@($"{CoverageColorClass(coverage.BranchRate)} omni-u-m-0")">@FormatPercent(coverage.BranchRate)</OmniHeading>
-                            <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="omni-u-text-muted omni-u-m-0">@L["BranchCoverage"]</OmniText>
-                            <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="omni-u-text-muted omni-u-m-0">@coverage.BranchesCovered / @coverage.BranchesValid @L["Branches"]</OmniText>
+                            <LyraHeading Level="LyraHeadingLevel.H5" Class="@($"{CoverageColorClass(coverage.BranchRate)} lyra-u-m-0")">@FormatPercent(coverage.BranchRate)</LyraHeading>
+                            <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted" Class="lyra-u-text-muted lyra-u-m-0">@L["BranchCoverage"]</LyraText>
+                            <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted" Class="lyra-u-text-muted lyra-u-m-0">@coverage.BranchesCovered / @coverage.BranchesValid @L["Branches"]</LyraText>
                         </div>
                     </div>
                     @if (Metrics.CoverageTrend.Count >= 2)
                     {
-                        <OmniChart Label="@L["CoverageTrend"]" Class="coverage-trend-chart" AspectRatio="TrendChartAspectRatio">
-                            <OmniLineSeries Data="@CoverageLinePoints" Title="@L["LineCoverage"]" ColorIndex="0" /><OmniMarkers Data="@CoverageLinePoints" ColorIndex="0" />
-                            <OmniLineSeries Data="@CoverageBranchPoints" Title="@L["BranchCoverage"]" ColorIndex="1" />
-                            <OmniValueAxis Minimum="0" Maximum="100" /><OmniAxisTitle Text="%" Orientation="OmniOrientation.Vertical" />
-                            <OmniCategoryAxis Labels="@OmniChartData.Labels(CoverageLinePoints)" />
-                            <OmniLegend Items="@(new[] { L["LineCoverage"].Value, L["BranchCoverage"].Value })" Placement="OmniLegendPlacement.Bottom" />
-                        </OmniChart>
+                        <LyraChart Label="@L["CoverageTrend"]" Class="coverage-trend-chart" AspectRatio="TrendChartAspectRatio">
+                            <LyraLineSeries Data="@CoverageLinePoints" Title="@L["LineCoverage"]" ColorIndex="0" /><LyraMarkers Data="@CoverageLinePoints" ColorIndex="0" />
+                            <LyraLineSeries Data="@CoverageBranchPoints" Title="@L["BranchCoverage"]" ColorIndex="1" />
+                            <LyraValueAxis Minimum="0" Maximum="100" /><LyraAxisTitle Text="%" Orientation="LyraOrientation.Vertical" />
+                            <LyraCategoryAxis Labels="@LyraChartData.Labels(CoverageLinePoints)" />
+                            <LyraLegend Items="@(new[] { L["LineCoverage"].Value, L["BranchCoverage"].Value })" Placement="LyraLegendPlacement.Bottom" />
+                        </LyraChart>
                     }
-                </OmniRow>
+                </LyraRow>
 
 
                 @* The per-file tree is read when this tab opens, not with every run reload. *@
@@ -98,98 +98,98 @@
                 var coverageStep = Run.Steps.FirstOrDefault(s => s.StageName.Contains("Coverage", StringComparison.OrdinalIgnoreCase) && !s.IsSystem);
                 if (coverageStep is not null)
                 {
-                    <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Small" Align="OmniAlignment.Center" Class="omni-u-mb-md">
+                    <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.Small" Align="LyraAlignment.Center" Class="lyra-u-mb-md">
                         <StepStatusBadge Step="@coverageStep" />
-                        <OmniText Element="OmniTextElement.Paragraph">@coverageStep.StepName</OmniText>
-                        @if (coverageStep.ServerName is not null) { <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="omni-u-text-muted">@coverageStep.ServerName</OmniText> }
+                        <LyraText Element="LyraTextElement.Paragraph">@coverageStep.StepName</LyraText>
+                        @if (coverageStep.ServerName is not null) { <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted" Class="lyra-u-text-muted">@coverageStep.ServerName</LyraText> }
                         @{ var duration = FormatDuration(coverageStep.StartedAt, coverageStep.CompletedAt, Clock); }
-                        @if (!string.IsNullOrEmpty(duration)) { <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="omni-u-text-muted">@duration</OmniText> }
-                    </OmniStack>
+                        @if (!string.IsNullOrEmpty(duration)) { <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted" Class="lyra-u-text-muted">@duration</LyraText> }
+                    </LyraStack>
                     if (coverageStep.TaskId is { } coverageTaskId)
                     {
                         var logs = StepLogs.GetValueOrDefault(coverageTaskId);
-                        if (logs is null) { <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@(() => CoverageLogsRequested.InvokeAsync(coverageTaskId))"><Icon><OmniIcon Name="OmniIconName.TerminalWindow" /></Icon><ChildContent><span>@L["Logs"]</span></ChildContent></OmniButton> }
+                        if (logs is null) { <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@(() => CoverageLogsRequested.InvokeAsync(coverageTaskId))"><Icon><LyraIcon Name="LyraIconName.TerminalWindow" /></Icon><ChildContent><span>@L["Logs"]</span></ChildContent></LyraButton> }
                         else if (logs.Count > 0) { <PipelineRunLogLines Logs="@logs" Compact="true" /> }
-                        else { <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-text-muted">@L["NoCoverageData"]</OmniText> }
+                        else { <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-text-muted">@L["NoCoverageData"]</LyraText> }
                     }
                 }
-                else { <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-text-muted">@L["NoCoverageData"]</OmniText> }
+                else { <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-text-muted">@L["NoCoverageData"]</LyraText> }
             }
-        </OmniCard>
-    </ChildContent></OmniTabsItem>
+        </LyraCard>
+    </ChildContent></LyraTabsItem>
 }
 
 @if (Run.TestResultSummary is { } tests)
 {
-    <OmniTabsItem Key="tests" Title="@L["TestResults"]"><Icon><OmniIcon Name="@MaterialIconMap.Resolve(("science"))" /></Icon><ChildContent>
-        <OmniCard Class="omni-u-p-md">
-            <OmniRow Gap="OmniSpacing.ExtraLarge">
-                <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.XSmall" Align="OmniAlignment.Center"><NumberBadge Fill="OmniFill.Solid" Tone="OmniTone.Accent">@tests.TotalTests.ToString()</NumberBadge><OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted">@L["Total"]</OmniText></OmniStack>
-                <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.XSmall" Align="OmniAlignment.Center"><NumberBadge Fill="OmniFill.Solid" Tone="OmniTone.Success">@tests.Passed.ToString()</NumberBadge><OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted">@L["Passed"]</OmniText></OmniStack>
-                <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.XSmall" Align="OmniAlignment.Center"><NumberBadge Fill="OmniFill.Solid" Tone="OmniTone.Danger">@tests.Failed.ToString()</NumberBadge><OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted">@L["Failed"]</OmniText></OmniStack>
-                <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.XSmall" Align="OmniAlignment.Center"><NumberBadge Fill="OmniFill.Solid" Tone="OmniTone.Warning">@tests.Skipped.ToString()</NumberBadge><OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted">@L["Skipped"]</OmniText></OmniStack>
-            </OmniRow>
-        </OmniCard>
-    </ChildContent></OmniTabsItem>
+    <LyraTabsItem Key="tests" Title="@L["TestResults"]"><Icon><LyraIcon Name="@MaterialIconMap.Resolve(("science"))" /></Icon><ChildContent>
+        <LyraCard Class="lyra-u-p-md">
+            <LyraRow Gap="LyraSpacing.ExtraLarge">
+                <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.XSmall" Align="LyraAlignment.Center"><NumberBadge Fill="LyraFill.Solid" Tone="LyraTone.Accent">@tests.TotalTests.ToString()</NumberBadge><LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted">@L["Total"]</LyraText></LyraStack>
+                <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.XSmall" Align="LyraAlignment.Center"><NumberBadge Fill="LyraFill.Solid" Tone="LyraTone.Success">@tests.Passed.ToString()</NumberBadge><LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted">@L["Passed"]</LyraText></LyraStack>
+                <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.XSmall" Align="LyraAlignment.Center"><NumberBadge Fill="LyraFill.Solid" Tone="LyraTone.Danger">@tests.Failed.ToString()</NumberBadge><LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted">@L["Failed"]</LyraText></LyraStack>
+                <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.XSmall" Align="LyraAlignment.Center"><NumberBadge Fill="LyraFill.Solid" Tone="LyraTone.Warning">@tests.Skipped.ToString()</NumberBadge><LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted">@L["Skipped"]</LyraText></LyraStack>
+            </LyraRow>
+        </LyraCard>
+    </ChildContent></LyraTabsItem>
 }
 
 @if (HasLintTab)
 {
-    <OmniTabsItem Key="lint" Title="@L["Lint"]"><Icon><OmniIcon Name="@MaterialIconMap.Resolve(("rule"))" /></Icon><ChildContent>
-        <OmniCard Class="omni-u-p-md">
+    <LyraTabsItem Key="lint" Title="@L["Lint"]"><Icon><LyraIcon Name="@MaterialIconMap.Resolve(("rule"))" /></Icon><ChildContent>
+        <LyraCard Class="lyra-u-p-md">
             @if (Run.LintSummary is { } lint)
             {
-                <OmniRow Gap="OmniSpacing.ExtraLarge" Class="omni-u-mb-lg">
-                    @if (!string.IsNullOrEmpty(lint.Tool)) { <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.XSmall" Align="OmniAlignment.Center"><OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="omni-u-text-muted">@L["LintTool"]</OmniText><OmniText Element="OmniTextElement.Paragraph">@lint.Tool</OmniText></OmniStack> }
-                    <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.XSmall" Align="OmniAlignment.Center"><NumberBadge Fill="OmniFill.Solid" Tone="@(lint.ErrorCount > 0 ? OmniTone.Danger : OmniTone.Success)">@lint.ErrorCount.ToString()</NumberBadge><OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted">@L["LintErrors"]</OmniText></OmniStack>
-                    <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.XSmall" Align="OmniAlignment.Center"><NumberBadge Fill="OmniFill.Solid" Tone="@(lint.WarningCount > 0 ? OmniTone.Warning : OmniTone.Neutral)">@lint.WarningCount.ToString()</NumberBadge><OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted">@L["LintWarnings"]</OmniText></OmniStack>
-                    <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.XSmall" Align="OmniAlignment.Center"><NumberBadge Fill="OmniFill.Solid" Tone="@(lint.InfoCount > 0 ? OmniTone.Accent : OmniTone.Neutral)">@lint.InfoCount.ToString()</NumberBadge><OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted">@L["LintInfo"]</OmniText></OmniStack>
-                </OmniRow>
+                <LyraRow Gap="LyraSpacing.ExtraLarge" Class="lyra-u-mb-lg">
+                    @if (!string.IsNullOrEmpty(lint.Tool)) { <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.XSmall" Align="LyraAlignment.Center"><LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted" Class="lyra-u-text-muted">@L["LintTool"]</LyraText><LyraText Element="LyraTextElement.Paragraph">@lint.Tool</LyraText></LyraStack> }
+                    <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.XSmall" Align="LyraAlignment.Center"><NumberBadge Fill="LyraFill.Solid" Tone="@(lint.ErrorCount > 0 ? LyraTone.Danger : LyraTone.Success)">@lint.ErrorCount.ToString()</NumberBadge><LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted">@L["LintErrors"]</LyraText></LyraStack>
+                    <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.XSmall" Align="LyraAlignment.Center"><NumberBadge Fill="LyraFill.Solid" Tone="@(lint.WarningCount > 0 ? LyraTone.Warning : LyraTone.Neutral)">@lint.WarningCount.ToString()</NumberBadge><LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted">@L["LintWarnings"]</LyraText></LyraStack>
+                    <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.XSmall" Align="LyraAlignment.Center"><NumberBadge Fill="LyraFill.Solid" Tone="@(lint.InfoCount > 0 ? LyraTone.Accent : LyraTone.Neutral)">@lint.InfoCount.ToString()</NumberBadge><LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted">@L["LintInfo"]</LyraText></LyraStack>
+                </LyraRow>
             }
             @foreach (var lintStep in LintSteps)
             {
-                <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Small" Align="OmniAlignment.Center" Class="omni-u-mb-md">
-                    <StepStatusBadge Step="@lintStep" /><OmniText Element="OmniTextElement.Paragraph">@lintStep.StepName</OmniText>
-                    @if (lintStep.ServerName is not null) { <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="omni-u-text-muted">@lintStep.ServerName</OmniText> }
+                <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.Small" Align="LyraAlignment.Center" Class="lyra-u-mb-md">
+                    <StepStatusBadge Step="@lintStep" /><LyraText Element="LyraTextElement.Paragraph">@lintStep.StepName</LyraText>
+                    @if (lintStep.ServerName is not null) { <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted" Class="lyra-u-text-muted">@lintStep.ServerName</LyraText> }
                     @{ var duration = FormatDuration(lintStep.StartedAt, lintStep.CompletedAt, Clock); }
-                    @if (!string.IsNullOrEmpty(duration)) { <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="omni-u-text-muted">@duration</OmniText> }
-                </OmniStack>
+                    @if (!string.IsNullOrEmpty(duration)) { <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted" Class="lyra-u-text-muted">@duration</LyraText> }
+                </LyraStack>
                 @if (lintStep.TaskId is { } lintTaskId)
                 {
                     var logs = StepLogs.GetValueOrDefault(lintTaskId);
-                    if (logs is null) { <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@(() => LintLogsRequested.InvokeAsync(lintTaskId))" Class="omni-u-mb-md"><Icon><OmniIcon Name="OmniIconName.TerminalWindow" /></Icon><ChildContent><span>@L["Logs"]</span></ChildContent></OmniButton> }
+                    if (logs is null) { <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@(() => LintLogsRequested.InvokeAsync(lintTaskId))" Class="lyra-u-mb-md"><Icon><LyraIcon Name="LyraIconName.TerminalWindow" /></Icon><ChildContent><span>@L["Logs"]</span></ChildContent></LyraButton> }
                     else if (logs.Count > 0) { <PipelineRunLogLines Logs="@logs" HighlightLintWarnings="true" /> }
-                    else { <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-text-muted omni-u-mb-md">@L["NoLogs"]</OmniText> }
+                    else { <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-text-muted lyra-u-mb-md">@L["NoLogs"]</LyraText> }
                 }
             }
-        </OmniCard>
-    </ChildContent></OmniTabsItem>
+        </LyraCard>
+    </ChildContent></LyraTabsItem>
 }
 
 @if (PipelineRunMetrics.HasComplexity(Run))
 {
-    <OmniTabsItem Key="quality" Title="@L["CodeQuality"]"><Icon><OmniIcon Name="@MaterialIconMap.Resolve(("code"))" /></Icon><ChildContent>
-        <OmniCard Class="omni-u-p-md">
-            @* R-5: the metrics are OE tiles of one OmniTileGrid (same width, same height). *@
-            <OmniTileGrid Columns="3" Gap="OmniSpacing.Medium">
+    <LyraTabsItem Key="quality" Title="@L["CodeQuality"]"><Icon><LyraIcon Name="@MaterialIconMap.Resolve(("code"))" /></Icon><ChildContent>
+        <LyraCard Class="lyra-u-p-md">
+            @* R-5: the metrics are LE tiles of one LyraTileGrid (same width, same height). *@
+            <LyraTileGrid Columns="3" Gap="LyraSpacing.Medium">
                 @{ var averageComplexity = PipelineRunMetrics.Metric(Run, "complexity.cyclomatic.avg") ?? 0; }
-                <OmniCard Class="omni-u-p-md coverage-card"><OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="omni-u-text-muted">@L["AvgComplexity"]</OmniText><OmniHeading Level="OmniHeadingLevel.H4" Class="@ComplexityColorClass(averageComplexity)">@averageComplexity.ToString("0.0")</OmniHeading></OmniCard>
-                <OmniCard Class="omni-u-p-md coverage-card"><OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="omni-u-text-muted">@L["MaxComplexity"]</OmniText><OmniHeading Level="OmniHeadingLevel.H4">@((PipelineRunMetrics.Metric(Run, "complexity.cyclomatic.max") ?? 0).ToString("0"))</OmniHeading></OmniCard>
-                @if (PipelineRunMetrics.Metric(Run, "complexity.crap.avg") is { } crap) { <OmniCard Class="omni-u-p-md coverage-card"><OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="omni-u-text-muted">@L["Crap"]</OmniText><OmniHeading Level="OmniHeadingLevel.H4" Class="@CrapColorClass(crap)">@crap.ToString("0.0")</OmniHeading></OmniCard> }
-                <OmniCard Class="omni-u-p-md coverage-card"><OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="omni-u-text-muted">@L["HighComplexity"]</OmniText><OmniHeading Level="OmniHeadingLevel.H4" Class="@((PipelineRunMetrics.Metric(Run, "complexity.high") ?? 0) > 0 ? "omni-u-text-warning" : "omni-u-text-success")">@((PipelineRunMetrics.Metric(Run, "complexity.high") ?? 0).ToString("0"))</OmniHeading><OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="omni-u-text-muted">CC &gt; @PipelineRunMetrics.ComplexityHighThreshold</OmniText></OmniCard>
-                <OmniCard Class="omni-u-p-md coverage-card"><OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="omni-u-text-muted">@L["Methods"]</OmniText><OmniHeading Level="OmniHeadingLevel.H4">@((PipelineRunMetrics.Metric(Run, "complexity.methods") ?? 0).ToString("N0"))</OmniHeading></OmniCard>
-                <OmniCard Class="omni-u-p-md coverage-card"><OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="omni-u-text-muted">@L["LinesOfCode"]</OmniText><OmniHeading Level="OmniHeadingLevel.H4">@((PipelineRunMetrics.Metric(Run, "loc.total") ?? 0).ToString("N0"))</OmniHeading></OmniCard>
-            </OmniTileGrid>
+                <LyraCard Class="lyra-u-p-md coverage-card"><LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted" Class="lyra-u-text-muted">@L["AvgComplexity"]</LyraText><LyraHeading Level="LyraHeadingLevel.H4" Class="@ComplexityColorClass(averageComplexity)">@averageComplexity.ToString("0.0")</LyraHeading></LyraCard>
+                <LyraCard Class="lyra-u-p-md coverage-card"><LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted" Class="lyra-u-text-muted">@L["MaxComplexity"]</LyraText><LyraHeading Level="LyraHeadingLevel.H4">@((PipelineRunMetrics.Metric(Run, "complexity.cyclomatic.max") ?? 0).ToString("0"))</LyraHeading></LyraCard>
+                @if (PipelineRunMetrics.Metric(Run, "complexity.crap.avg") is { } crap) { <LyraCard Class="lyra-u-p-md coverage-card"><LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted" Class="lyra-u-text-muted">@L["Crap"]</LyraText><LyraHeading Level="LyraHeadingLevel.H4" Class="@CrapColorClass(crap)">@crap.ToString("0.0")</LyraHeading></LyraCard> }
+                <LyraCard Class="lyra-u-p-md coverage-card"><LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted" Class="lyra-u-text-muted">@L["HighComplexity"]</LyraText><LyraHeading Level="LyraHeadingLevel.H4" Class="@((PipelineRunMetrics.Metric(Run, "complexity.high") ?? 0) > 0 ? "lyra-u-text-warning" : "lyra-u-text-success")">@((PipelineRunMetrics.Metric(Run, "complexity.high") ?? 0).ToString("0"))</LyraHeading><LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted" Class="lyra-u-text-muted">CC &gt; @PipelineRunMetrics.ComplexityHighThreshold</LyraText></LyraCard>
+                <LyraCard Class="lyra-u-p-md coverage-card"><LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted" Class="lyra-u-text-muted">@L["Methods"]</LyraText><LyraHeading Level="LyraHeadingLevel.H4">@((PipelineRunMetrics.Metric(Run, "complexity.methods") ?? 0).ToString("N0"))</LyraHeading></LyraCard>
+                <LyraCard Class="lyra-u-p-md coverage-card"><LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted" Class="lyra-u-text-muted">@L["LinesOfCode"]</LyraText><LyraHeading Level="LyraHeadingLevel.H4">@((PipelineRunMetrics.Metric(Run, "loc.total") ?? 0).ToString("N0"))</LyraHeading></LyraCard>
+            </LyraTileGrid>
             @if (Metrics.ComplexityTrend.Count >= 2)
             {
-                <OmniText Element="OmniTextElement.Title" Class="omni-u-mt-lg omni-u-mb-sm">@L["ComplexityTrend"]</OmniText>
-                <OmniChart Label="@L["ComplexityTrend"]" Class="coverage-trend-chart" AspectRatio="TrendChartAspectRatio">
-                    <OmniLineSeries Data="@ComplexityAveragePoints" Title="@L["AvgComplexity"]" ColorIndex="0" /><OmniMarkers Data="@ComplexityAveragePoints" ColorIndex="0" />
-                    <OmniLineSeries Data="@ComplexityMaximumPoints" Title="@L["MaxComplexity"]" ColorIndex="1" />
-                    @if (Metrics.ComplexityTrend.All(point => point.Crap.HasValue)) { <OmniLineSeries Data="@ComplexityCrapPoints" Title="@L["Crap"]" ColorIndex="2" /> }
-                    <OmniAxisTitle Text="@L["ComplexityAxisTitle"]" Orientation="OmniOrientation.Vertical" /><OmniCategoryAxis Labels="@OmniChartData.Labels(ComplexityAveragePoints)" /><OmniLegend Items="@(new[] { L["AvgComplexity"].Value, L["MaxComplexity"].Value, L["Crap"].Value })" Placement="OmniLegendPlacement.Bottom" />
-                </OmniChart>
+                <LyraText Element="LyraTextElement.Title" Class="lyra-u-mt-lg lyra-u-mb-sm">@L["ComplexityTrend"]</LyraText>
+                <LyraChart Label="@L["ComplexityTrend"]" Class="coverage-trend-chart" AspectRatio="TrendChartAspectRatio">
+                    <LyraLineSeries Data="@ComplexityAveragePoints" Title="@L["AvgComplexity"]" ColorIndex="0" /><LyraMarkers Data="@ComplexityAveragePoints" ColorIndex="0" />
+                    <LyraLineSeries Data="@ComplexityMaximumPoints" Title="@L["MaxComplexity"]" ColorIndex="1" />
+                    @if (Metrics.ComplexityTrend.All(point => point.Crap.HasValue)) { <LyraLineSeries Data="@ComplexityCrapPoints" Title="@L["Crap"]" ColorIndex="2" /> }
+                    <LyraAxisTitle Text="@L["ComplexityAxisTitle"]" Orientation="LyraOrientation.Vertical" /><LyraCategoryAxis Labels="@LyraChartData.Labels(ComplexityAveragePoints)" /><LyraLegend Items="@(new[] { L["AvgComplexity"].Value, L["MaxComplexity"].Value, L["Crap"].Value })" Placement="LyraLegendPlacement.Bottom" />
+                </LyraChart>
             }
-        </OmniCard>
-    </ChildContent></OmniTabsItem>
+        </LyraCard>
+    </ChildContent></LyraTabsItem>
 }

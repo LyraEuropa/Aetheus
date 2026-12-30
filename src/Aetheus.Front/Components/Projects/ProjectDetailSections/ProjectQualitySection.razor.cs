@@ -33,10 +33,10 @@ public partial class ProjectQualitySection : ComponentBase, IAsyncDisposable
     private List<CoveragePoint> _coverage = [];
     private List<TestPoint> _tests = [];
     private List<ComplexityPoint> _complexity = [];
-    private IReadOnlyList<OmniChartPoint> TestPassedPoints => OmniChartData.Indexed(_tests, point => point.Passed, point => point.Label);
-    private IReadOnlyList<OmniChartPoint> TestFailedPoints => OmniChartData.Indexed(_tests, point => point.Failed, point => point.Label);
-    private IReadOnlyList<OmniChartPoint> ComplexityCrapPoints => OmniChartData.Indexed(_complexity, point => point.Crap, point => point.Label);
-    private IReadOnlyList<OmniChartPoint> ComplexityAveragePoints => OmniChartData.Indexed(_complexity, point => point.AvgCc, point => point.Label);
+    private IReadOnlyList<LyraChartPoint> TestPassedPoints => LyraChartData.Indexed(_tests, point => point.Passed, point => point.Label);
+    private IReadOnlyList<LyraChartPoint> TestFailedPoints => LyraChartData.Indexed(_tests, point => point.Failed, point => point.Label);
+    private IReadOnlyList<LyraChartPoint> ComplexityCrapPoints => LyraChartData.Indexed(_complexity, point => point.Crap, point => point.Label);
+    private IReadOnlyList<LyraChartPoint> ComplexityAveragePoints => LyraChartData.Indexed(_complexity, point => point.AvgCc, point => point.Label);
     private AnalysisProjectSummaryDto _summary = new();
     // What the findings grid opens filtered on, shown in its column headers (Status on Open by
     // default, or what a summary shortcut asked for) and removable there.
@@ -144,21 +144,23 @@ public partial class ProjectQualitySection : ComponentBase, IAsyncDisposable
     {
         try
         {
-            _realtime = HubFactory.Create("entities");
-            _realtime.On<ResourceType, int, string>("EntityChanged", (type, id, _) =>
+            // Held in a local: DisposeAsync during the start disposes it, and the start then joins nothing.
+            var hub = HubFactory.Create("entities");
+            _realtime = hub;
+            hub.On<ResourceType, int, string>("EntityChanged", (type, id, _) =>
                 type == ResourceType.Project && id == ProjectId ? QueueRealtimeReloadAsync() : Task.CompletedTask);
-            _realtime.RejoinOnReconnect(async () =>
+            hub.RejoinOnReconnect(async () =>
             {
-                await _realtime.InvokeAsync("JoinEntityUpdates", ResourceType.Project);
+                await hub.InvokeAsync("JoinEntityUpdates", ResourceType.Project);
                 await QueueRealtimeReloadAsync();
             });
-            await _realtime.StartAsync();
-            await _realtime.InvokeAsync("JoinEntityUpdates", ResourceType.Project);
+            await hub.StartAsync();
+            if (_disposed) return;
+            await hub.InvokeAsync("JoinEntityUpdates", ResourceType.Project);
         }
-        catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException or TaskCanceledException
-            or Microsoft.AspNetCore.SignalR.HubException)
+        catch (Exception ex) when (ExpectedFailures.IsRealtime(ex))
         {
-            // Hub unavailable: the page keeps what it loaded.
+            // Hub unavailable, or the page left while it connected: the page keeps what it loaded.
             Logger.LogRealtimeUnavailable(ex, "ProjectQualitySection.StartRealtimeAsync");
         }
     }

@@ -1,0 +1,29 @@
+@* SPDX-License-Identifier: EUPL-1.2 *@
+@* D21-32: the server's name, type and tags, for a caller who may write; it replaces the panel the header's
+   Configuration button used to open above the overview. *@
+<LyraCard data-testid="server-identity">
+    <LyraStack Orientation="LyraOrientation.Vertical" Gap="LyraSpacing.Medium">
+        <LyraText Element="LyraTextElement.Title">@L["ServerIdentityTitle"]</LyraText>
+        <LyraRow Gap="LyraSpacing.Large">
+            <LyraColumn Span="12" MediumSpan="6">
+                <LyraFormField Label="@L["Name"]" For="server-edit-name" Required="true" Class="lyra-u-w-100">
+                    <LyraTextBox Id="server-edit-name" @bind-Value="_name" Autocomplete="organization" maxlength="100" Class="lyra-u-w-100" />
+                </LyraFormField>
+            </LyraColumn>
+            @* ORG25-8: full width on a phone: a label on two lines beside a label on one put the two fields out of line. *@
+            <LyraColumn Span="12" MediumSpan="3">
+                <LyraFormField Label="@L["Type"]" For="server-edit-type" Class="lyra-u-w-100">
+                    <LyraDropDown Id="server-edit-type" TValue="ServerType" name="server-edit-type" Options="@(s_types.ToOptions(item => (ServerType)item, item => item))" @bind-Value="_type" Class="lyra-u-w-100" />
+                </LyraFormField>
+            </LyraColumn>
+            <LyraColumn Span="12" MediumSpan="3">
+                <LyraFormField Label="@L["TagsCommaSeparated"]" For="server-edit-tags" Class="lyra-u-w-100">
+                    <LyraTextBox Id="server-edit-tags" @bind-Value="_tags" Class="lyra-u-w-100" />
+                </LyraFormField>
+            </LyraColumn>
+        </LyraRow>
+        <LyraRow Gap="LyraSpacing.Small">
+            <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@SaveAsync" Busy="@_saving" Disabled="@string.IsNullOrWhiteSpace(_name)" data-testid="server-identity-save"><Icon><LyraIcon Name="LyraIconName.Save" /></Icon><ChildContent><span>@L["Save"]</span></ChildContent></LyraButton>
+        </LyraRow>
+    </LyraStack>
+</LyraCard>

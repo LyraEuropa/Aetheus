@@ -17,11 +17,11 @@ public class DashboardsDeepTests : BunitContext
     public DashboardsDeepTests()
     {
         _handler = BunitTestHelper.RegisterServices(this, isAdmin: true);
-        Services.AddSingleton<OmniDialogService>(sp => new SpyDialogService(
+        Services.AddSingleton<LyraDialogService>(sp => new SpyDialogService(
             sp.GetRequiredService<NavigationManager>(), sp.GetRequiredService<IJSRuntime>()));
     }
 
-    private SpyDialogService Spy() => (SpyDialogService)Services.GetRequiredService<OmniDialogService>();
+    private SpyDialogService Spy() => (SpyDialogService)Services.GetRequiredService<LyraDialogService>();
 
     private void SetupDashboards(List<DashboardDto>? list = null)
     {

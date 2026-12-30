@@ -1,28 +1,28 @@
 // SPDX-License-Identifier: EUPL-1.2
 using System.Text.Json;
 using Aetheus.Back.Services.Email;
-using OmniEurope.Blazor.Components;
+using LyraEuropa.Blazor.Components;
 
 namespace Aetheus.Back.Components.Notifications.MailTemplates;
 
 /// <summary>
 /// The language and the colours a mail is written in for its recipient (recette R1-74): the recipient's
 /// own language and appearance preferences (R1-66), read on the server. A recipient with no account or no
-/// preference gets the platform default, English and the shipped OE theme: Aetheus has no organization
+/// preference gets the platform default, English and the shipped LE theme: Aetheus has no organization
 /// or site default language or theme to fall back on. The mode follows the recipient's choice (recette
 /// R1-8): dark paints the mail dark, light and "system" paint it light, a mail knowing nothing of its
 /// reader's system setting.
 /// </summary>
-public sealed record MailRecipientStyle(string Language, OmniMailTheme Theme)
+public sealed record MailRecipientStyle(string Language, LyraMailTheme Theme)
 {
     /// <summary>The preference key of the language, as the front writes it (<c>"fr-FR"</c> or <c>"en"</c>).</summary>
     public const string LanguagePreferenceKey = "aetheus.language";
 
-    /// <summary>The preference key of the appearance: the one OmniEurope.Blazor writes (mode, theme and palette by name).
+    /// <summary>The preference key of the appearance: the one LyraEuropa.Blazor writes (mode, theme and palette by name).
     /// Not <c>aetheus.appearance</c>, which the front no longer writes (recette R1-8).</summary>
-    public const string AppearancePreferenceKey = OmniAppearanceState.PreferenceKey;
+    public const string AppearancePreferenceKey = LyraAppearanceState.PreferenceKey;
 
-    public static MailRecipientStyle Default { get; } = new(MailTemplateLanguages.English, OmniMailTheme.Default);
+    public static MailRecipientStyle Default { get; } = new(MailTemplateLanguages.English, LyraMailTheme.Default);
 
     /// <summary>The colours of the fragments Aetheus writes into the mail (status badges, tiles, rows) for this theme's mode.</summary>
     internal MailBlockColours BlockColours => MailBlockColours.For(Theme);
@@ -38,18 +38,18 @@ public sealed record MailRecipientStyle(string Language, OmniMailTheme Theme)
             : MailTemplateLanguages.Normalize(defaultLanguage);
 
     /// <summary>The theme and palette of the appearance, in the recipient's mode: dark only when they chose dark.</summary>
-    private static OmniMailTheme ReadTheme(string? json)
+    private static LyraMailTheme ReadTheme(string? json)
     {
         if (ReadJson(json) is not { ValueKind: JsonValueKind.Object } appearance)
-            return OmniMailTheme.Default;
+            return LyraMailTheme.Default;
         var presetName = Text(appearance, "preset");
         var paletteName = Text(appearance, "palette");
-        var mode = string.Equals(Text(appearance, "appearance"), nameof(OmniAppearance.Dark), StringComparison.OrdinalIgnoreCase)
-            ? OmniAppearance.Dark
-            : OmniAppearance.Light;
-        var preset = OmniThemePresets.All.FirstOrDefault(item => item.Name == presetName) ?? OmniThemePresets.All[0];
-        var palette = OmniThemePalettes.All.FirstOrDefault(item => item.Name == paletteName);
-        return OmniMailTheme.From(palette is { } chosen ? preset.With(chosen) : preset, mode);
+        var mode = string.Equals(Text(appearance, "appearance"), nameof(LyraAppearance.Dark), StringComparison.OrdinalIgnoreCase)
+            ? LyraAppearance.Dark
+            : LyraAppearance.Light;
+        var preset = LyraThemePresets.All.FirstOrDefault(item => item.Name == presetName) ?? LyraThemePresets.All[0];
+        var palette = LyraThemePalettes.All.FirstOrDefault(item => item.Name == paletteName);
+        return LyraMailTheme.From(palette is { } chosen ? preset.With(chosen) : preset, mode);
     }
 
     private static string? Text(JsonElement appearance, string name)

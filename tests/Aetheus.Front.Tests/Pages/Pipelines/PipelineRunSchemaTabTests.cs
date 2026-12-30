@@ -115,9 +115,9 @@ public sealed class PipelineRunSchemaTabTests : BunitContext
     }
 
     [Theory]
-    [InlineData(SchemaMigrationKind.Expand, OmniTone.Info)]
-    [InlineData(SchemaMigrationKind.Contract, OmniTone.Warning)]
-    public void AContractIsNeverShownLikeAnExpand(SchemaMigrationKind kind, OmniTone tone) =>
+    [InlineData(SchemaMigrationKind.Expand, LyraTone.Info)]
+    [InlineData(SchemaMigrationKind.Contract, LyraTone.Warning)]
+    public void AContractIsNeverShownLikeAnExpand(SchemaMigrationKind kind, LyraTone tone) =>
         Assert.Equal(tone, PipelineRunSchemaTab.KindTone(kind));
 
     [Fact]
@@ -144,7 +144,7 @@ public sealed class PipelineRunSchemaTabTests : BunitContext
 
         cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-testid='run-schema-tab']")));
         // R-14: the tab starts at the page gap, its root carries no margin of its own.
-        Assert.DoesNotContain("omni-u-mt-", cut.Find("[data-testid='run-schema-tab']").ClassName, StringComparison.Ordinal);
+        Assert.DoesNotContain("lyra-u-mt-", cut.Find("[data-testid='run-schema-tab']").ClassName, StringComparison.Ordinal);
     }
 
     [Fact]

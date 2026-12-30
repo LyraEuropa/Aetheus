@@ -54,7 +54,7 @@ public sealed class DeepLinkBackTests : E2ETestBase
         await Page.GoBackAsync(new() { WaitUntil = WaitUntilState.Commit });
         await Expect(Page).ToHaveURLAsync(new Regex($@"/servers/{serverId}/overview$"), new() { Timeout = 10000 });
         await WaitForNoSpinnerAsync();
-        await Page.Locator(".omni-page-header__back").First.ClickAsync();
+        await Page.Locator(".lyra-page-header__back").First.ClickAsync();
         await Expect(Page).ToHaveURLAsync(new Regex(@"/servers$"), new() { Timeout = 10000 });
         await Expect(Page.Locator("a.server-name-link").First).ToBeVisibleAsync(new() { Timeout = 10000 });
         Assert.That(await Page.EvaluateAsync<string?>(MarkerRead), Is.EqualTo("kept"),

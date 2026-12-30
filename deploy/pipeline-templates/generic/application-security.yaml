@@ -39,6 +39,12 @@ variables:
   # "true" when the CI builds a desktop setup (application-ci, APPLICATION_DESKTOP_PROJECT): turns on the .NET runtime
   # check of the published desktop application (stages "Restore desktop runtime manifests" and after).
   APPLICATION_HAS_DESKTOP_INSTALLER: "false"
+  # User decision 2026-12-21: "true" when the candidate's Windows CI did not run, skipped for lack of a Windows agent or left
+  # out at the launch (application-candidate@10 hands it down). Its payload does not exist, so the desktop runtime check is
+  # skipped and the grade capped at B with the reason, instead of failing on the restore. APPLICATION_DESKTOP_RUNTIME_CHECK
+  # joins the two (a condition compares one variable): "true-false" runs the check, "true-true" skips it and caps the grade.
+  APPLICATION_WINDOWS_CI_SKIPPED: "false"
+  APPLICATION_DESKTOP_RUNTIME_CHECK: "$(APPLICATION_HAS_DESKTOP_INSTALLER)-$(APPLICATION_WINDOWS_CI_SKIPPED)"
   # Published by the Find JavaScript lockfiles stage.
   APPLICATION_HAS_JAVASCRIPT_LOCKFILES: "false"
 
@@ -229,12 +235,14 @@ stages:
   # whose security pipeline sets APPLICATION_HAS_DESKTOP_INSTALLER to "true": the payload is restored, and the dependency
   # manifests of the published application (installer/runtime/*.deps.json) go through the same .NET runtime check as an
   # image, its findings published in the same category. A payload without those manifests fails the check, never passes.
+# Since 2026-12-21 the check runs only when the Windows CI really ran (APPLICATION_DESKTOP_RUNTIME_CHECK "true-false"); a
+# Windows CI that did not run skips it and caps the grade (stage "Cap security grade").
   - name: Restore desktop runtime manifests
     group: Security
     execution_role: build
     os: "${{ parameters.agentOs }}"
     depends_on: [Scan source]
-    condition: "eq(variables['APPLICATION_HAS_DESKTOP_INSTALLER'], 'true')"
+    condition: "eq(variables['APPLICATION_DESKTOP_RUNTIME_CHECK'], 'true-false')"
     steps:
       - name: Restore exact CI desktop payload
         type: restore-artifacts
@@ -248,7 +256,7 @@ stages:
     execution_role: build
     os: "${{ parameters.agentOs }}"
     depends_on: [Restore desktop runtime manifests]
-    condition: "eq(variables['APPLICATION_HAS_DESKTOP_INSTALLER'], 'true')"
+    condition: "eq(variables['APPLICATION_DESKTOP_RUNTIME_CHECK'], 'true-false')"
     steps:
       - name: Compare the desktop application's .NET runtime with the Microsoft security releases
         type: aetheus
@@ -263,7 +271,7 @@ stages:
     execution_role: build
     os: "${{ parameters.agentOs }}"
     depends_on: [Check desktop .NET runtime]
-    condition: "eq(variables['APPLICATION_HAS_DESKTOP_INSTALLER'], 'true')"
+    condition: "eq(variables['APPLICATION_DESKTOP_RUNTIME_CHECK'], 'true-false')"
     steps:
       - name: Publish the desktop .NET runtime CVE findings
         type: lint
@@ -277,7 +285,7 @@ stages:
     execution_role: build
     os: "${{ parameters.agentOs }}"
     depends_on: [Publish desktop .NET runtime findings]
-    condition: "eq(variables['APPLICATION_HAS_DESKTOP_INSTALLER'], 'true')"
+    condition: "eq(variables['APPLICATION_DESKTOP_RUNTIME_CHECK'], 'true-false')"
     steps:
       - name: Remove desktop analysis material
         condition: "ne(variables['AGENT_PLATFORM'], 'Windows')"
@@ -401,3 +409,22 @@ stages:
               d: 1000000
               e: 1000000
         timeout_seconds: 300
+
+  # User decision 2026-12-21: the desktop runtime check did not run because the candidate's Windows CI did not, for lack of a
+  # Windows agent most often (APPLICATION_DESKTOP_RUNTIME_CHECK "true-true"): the security grade is published at best B, with
+  # the reason, never as if the check had passed.
+  - name: Cap security grade
+    group: Security
+    execution_role: build
+    os: "${{ parameters.agentOs }}"
+    depends_on: [Grade security]
+    condition: "eq(variables['APPLICATION_DESKTOP_RUNTIME_CHECK'], 'true-true')"
+    steps:
+      - name: Cap the security grade, desktop runtime check not run
+        type: aetheus
+        function: cap-analysis-grade
+        with:
+          variable: ANALYSIS_SECURITY_GRADE
+          cap: B
+          reason: desktop-runtime-check-not-done
+        timeout_seconds: 60

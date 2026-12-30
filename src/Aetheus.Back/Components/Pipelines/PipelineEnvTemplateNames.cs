@@ -48,7 +48,7 @@ internal sealed class PipelineEnvTemplateNames(
     /// per verdict, so a sample is read once however many pipelines name it (null answers included).</summary>
     private readonly Dictionary<(int ProjectId, string Path), string?> _templates = [];
 
-    private readonly Dictionary<int, List<GitLightRepoDto>> _repositories = [];
+    private readonly Dictionary<int, GitLightRepoDto?> _repositories = [];
 
     private async Task<string?> ReadTemplateAsync(int projectId, string path, CancellationToken ct)
     {
@@ -56,12 +56,12 @@ internal sealed class PipelineEnvTemplateNames(
         return _templates[(projectId, path)] = await ReadTemplateUncachedAsync(projectId, path, ct).ConfigureAwait(false);
     }
 
-    private async Task<List<GitLightRepoDto>> SourceRepositoriesAsync(int projectId, CancellationToken ct)
+    /// <summary>The repository the deployment reads its files from (<see cref="ProjectPrimaryRepository"/>), null while it is empty.</summary>
+    private async Task<GitLightRepoDto?> SourceRepositoryAsync(int projectId, CancellationToken ct)
     {
         if (_repositories.TryGetValue(projectId, out var cached)) return cached;
-        return _repositories[projectId] = (await git.GetRepositoriesAsync(projectId, ct).ConfigureAwait(false))
-            .Where(item => !item.IsAdditionalSource && !item.IsConfiguration && !item.IsEmpty)
-            .ToList();
+        var primary = ProjectPrimaryRepository.Select(await git.GetRepositoriesAsync(projectId, ct).ConfigureAwait(false));
+        return _repositories[projectId] = primary is { IsEmpty: false } ? primary : null;
     }
 
     private async Task<string?> ReadTemplateUncachedAsync(int projectId, string path, CancellationToken ct)
@@ -70,9 +70,7 @@ internal sealed class PipelineEnvTemplateNames(
             return fromConfiguration;
 
         // Not in the configuration repository: the project's own source, on its default branch.
-        var repositories = await SourceRepositoriesAsync(projectId, ct).ConfigureAwait(false);
-        if (repositories.Count == 0) return null;
-        var repository = repositories[0];
+        if (await SourceRepositoryAsync(projectId, ct).ConfigureAwait(false) is not { } repository) return null;
         var branch = string.IsNullOrWhiteSpace(repository.DefaultBranch) ? "main" : repository.DefaultBranch;
         try
         {

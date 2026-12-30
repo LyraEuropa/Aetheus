@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 
 namespace Aetheus.Front.Tests.Architecture;
 
-/// <summary>Inverse backgrounds require OE's on-inverse text token in the same rule; ordinary page
+/// <summary>Inverse backgrounds require LE's on-inverse text token in the same rule; ordinary page
 /// text belongs on page surfaces.</summary>
 public class InverseSurfaceInkAuditTests
 {
@@ -14,11 +14,11 @@ public class InverseSurfaceInkAuditTests
         RegexOptions.CultureInvariant);
 
     private static readonly Regex InverseBackground = new(
-        @"(?<![-\w])background(?:-color)?\s*:[^;]*--omni-color-inverse-surface",
+        @"(?<![-\w])background(?:-color)?\s*:[^;]*--lyra-color-inverse-surface",
         RegexOptions.CultureInvariant);
 
     private static readonly Regex OnInverseInk = new(
-        @"(?<![-\w])color\s*:[^;]*--omni-color-on-inverse",
+        @"(?<![-\w])color\s*:[^;]*--lyra-color-on-inverse",
         RegexOptions.CultureInvariant);
 
     [Fact]
@@ -39,8 +39,8 @@ public class InverseSurfaceInkAuditTests
         Assert.Contains(painted, rule => rule.Groups["selector"].Value.Trim() == ".docker-compose-editor");
         Assert.True(
             violations.Count == 0,
-            "These rules paint OE's inverse surface (a mid grey) without its on-inverse ink, so their text "
-            + "is dark on grey in light mode. Set color: var(--omni-color-on-inverse) in the rule, or use a "
+            "These rules paint LE's inverse surface (a mid grey) without its on-inverse ink, so their text "
+            + "is dark on grey in light mode. Set color: var(--lyra-color-on-inverse) in the rule, or use a "
             + "page surface token instead:\n  " + string.Join("\n  ", violations));
     }
 }

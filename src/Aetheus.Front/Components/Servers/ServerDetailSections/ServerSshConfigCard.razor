@@ -6,40 +6,40 @@
    are grouped by when they were detected, each one a sentence in the reader's language. The reference dates fit in one line.
    R-48, R-49: three stacked blocks that wrap, so nothing sits in fixed columns on a phone. *@
 
-<OmniCard Class="ssh-config-card">
-    <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Small" Align="OmniAlignment.Center" Wrap="true" Class="omni-u-mb-md">
-        <OmniIcon Name="OmniIconName.LockKey" Class="omni-u-text-muted" />
-        <OmniText Element="OmniTextElement.Strong" Class="omni-u-m-0 flex-1">@L["SshConfiguration"]</OmniText>
+<LyraCard Class="ssh-config-card">
+    <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.Small" Align="LyraAlignment.Center" Wrap="true" Class="lyra-u-mb-md">
+        <LyraIcon Name="LyraIconName.LockKey" Class="lyra-u-text-muted" />
+        <LyraText Element="LyraTextElement.Strong" Class="lyra-u-m-0 flex-1">@L["SshConfiguration"]</LyraText>
         @if (Status is null)
         {
-            <OmniBadge Icon="@(BadgeIcon.Of(OmniIconName.Question))" Tone="OmniTone.Neutral">@L["SshNotCollected"]</OmniBadge>
+            <LyraBadge Icon="@(BadgeIcon.Of(LyraIconName.Question))" Tone="LyraTone.Neutral">@L["SshNotCollected"]</LyraBadge>
         }
-    </OmniStack>
+    </LyraStack>
 
     @if (Status is null)
     {
-        <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-text-muted omni-u-m-0 ssh-not-collected">@L["SshNotCollectedHint"]</OmniText>
+        <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-text-muted lyra-u-m-0 ssh-not-collected">@L["SshNotCollectedHint"]</LyraText>
     }
     else
     {
         var snapshot = Status.Snapshot;
         <section class="ssh-section ssh-state">
-            <OmniStack Gap="OmniSpacing.Medium">
-            <OmniHeading Level="OmniHeadingLevel.H6" Class="omni-u-m-0">@L["SshConfigurationState"]</OmniHeading>
+            <LyraStack Gap="LyraSpacing.Medium">
+            <LyraHeading Level="LyraHeadingLevel.H6" Class="lyra-u-m-0">@L["SshConfigurationState"]</LyraHeading>
             @if (UnknownSettingsNotice(snapshot) is { } notice)
             {
-                <OmniAlert Severity="OmniSeverity.Warning" Class="ssh-unreadable-files">
+                <LyraAlert Severity="LyraSeverity.Warning" Class="ssh-unreadable-files">
                     <span class="ssh-wrap">@notice</span>
-                </OmniAlert>
+                </LyraAlert>
             }
-            <OmniDescriptionList Columns="1" Class="ssh-settings">
+            <LyraDescriptionList Columns="1" Class="ssh-settings">
                 @foreach (var setting in Settings(snapshot))
                 {
-                    <OmniDescriptionItem Term="@setting.Name" Class="@($"ssh-setting-{setting.Name.ToLowerInvariant()}")">
-                        <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Small" Align="OmniAlignment.Center" Wrap="true">
+                    <LyraDescriptionItem Term="@setting.Name" Class="@($"ssh-setting-{setting.Name.ToLowerInvariant()}")">
+                        <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.Small" Align="LyraAlignment.Center" Wrap="true">
                             @if (setting.Tone is { } tone)
                             {
-                                <OmniBadge Icon="@(BadgeIcon.For(tone))" Tone="@tone">@SettingText(setting.Value)</OmniBadge>
+                                <LyraBadge Icon="@(BadgeIcon.For(tone))" Tone="@tone">@SettingText(setting.Value)</LyraBadge>
                             }
                             else
                             {
@@ -47,56 +47,56 @@
                             }
                             @if (SourceText(setting.Value) is { Length: > 0 } source)
                             {
-                                <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="omni-u-m-0 ssh-wrap ssh-setting-source">@source</OmniText>
+                                <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted" Class="lyra-u-m-0 ssh-wrap ssh-setting-source">@source</LyraText>
                             }
-                        </OmniStack>
-                    </OmniDescriptionItem>
+                        </LyraStack>
+                    </LyraDescriptionItem>
                 }
-            </OmniDescriptionList>
-            </OmniStack>
+            </LyraDescriptionList>
+            </LyraStack>
         </section>
 
-        <section class="ssh-section ssh-keys omni-u-mt-lg">
-            <OmniStack Gap="OmniSpacing.Medium">
-            <OmniHeading Level="OmniHeadingLevel.H6" Class="omni-u-m-0">@L["SshAuthorizedKeys"]</OmniHeading>
+        <section class="ssh-section ssh-keys lyra-u-mt-lg">
+            <LyraStack Gap="LyraSpacing.Medium">
+            <LyraHeading Level="LyraHeadingLevel.H6" Class="lyra-u-m-0">@L["SshAuthorizedKeys"]</LyraHeading>
             @if (UnreadableKeyFiles(snapshot) is { Count: > 0 } unreadable)
             {
-                <OmniAlert Severity="OmniSeverity.Warning" Class="ssh-keys-unreadable">
+                <LyraAlert Severity="LyraSeverity.Warning" Class="ssh-keys-unreadable">
                     <span class="ssh-wrap">@string.Format(L["SshKeysUnreadableNotice"], string.Join(", ", unreadable))</span>
-                </OmniAlert>
+                </LyraAlert>
             }
-            <OmniStack Orientation="OmniOrientation.Vertical" Gap="OmniSpacing.Medium">
+            <LyraStack Orientation="LyraOrientation.Vertical" Gap="LyraSpacing.Medium">
                 @foreach (var account in KeyAccounts(snapshot))
                 {
                     <div class="ssh-account">
-                        <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Small" Align="OmniAlignment.Center" Wrap="true" Class="omni-u-mb-xs">
-                            <OmniIcon Name="OmniIconName.User" Class="omni-u-text-muted" />
-                            <OmniText Element="OmniTextElement.Strong" Class="omni-u-m-0 ssh-account-name">@account.User</OmniText>
+                        <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.Small" Align="LyraAlignment.Center" Wrap="true" Class="lyra-u-mb-xs">
+                            <LyraIcon Name="LyraIconName.User" Class="lyra-u-text-muted" />
+                            <LyraText Element="LyraTextElement.Strong" Class="lyra-u-m-0 ssh-account-name">@account.User</LyraText>
                             @* A count over files the agent cannot read would say "0 keys" for keys that are unknown: no count then; the notice above says it. *@
                             @if (account.Files.All(f => f.State != AuthorizedKeysFileState.Unreadable))
                             {
-                                <NumberBadge Fill="OmniFill.Outline" Tone="OmniTone.Neutral">@string.Format(L["SshKeyCount"], account.Files.Sum(f => f.Keys.Count))</NumberBadge>
+                                <NumberBadge Fill="LyraFill.Outline" Tone="LyraTone.Neutral">@string.Format(L["SshKeyCount"], account.Files.Sum(f => f.Keys.Count))</NumberBadge>
                             }
-                        </OmniStack>
-                        <OmniStack Orientation="OmniOrientation.Vertical" Gap="OmniSpacing.Small">
+                        </LyraStack>
+                        <LyraStack Orientation="LyraOrientation.Vertical" Gap="LyraSpacing.Small">
                             @foreach (var file in account.Files.Where(f => f.State != AuthorizedKeysFileState.Unreadable))
                             {
                                 <div class="ssh-keys-file">
-                                    <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Small" Align="OmniAlignment.Center" Wrap="true">
-                                        <OmniIcon Name="OmniIconName.Document" Class="omni-u-text-muted" />
+                                    <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.Small" Align="LyraAlignment.Center" Wrap="true">
+                                        <LyraIcon Name="LyraIconName.Document" Class="lyra-u-text-muted" />
                                         <code class="ssh-keys-path ssh-wrap">@file.Path</code>
                                         @if (file.Keys.Count == 0)
                                         {
-                                            <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="omni-u-m-0">@L["SshFileNoKey"]</OmniText>
+                                            <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted" Class="lyra-u-m-0">@L["SshFileNoKey"]</LyraText>
                                         }
-                                    </OmniStack>
+                                    </LyraStack>
                                     @if (file.Keys.Count > 0)
                                     {
                                         <ul class="ssh-key-list">
                                             @foreach (var key in file.Keys)
                                             {
                                                 <li class="ssh-key">
-                                                    <OmniBadge Icon="@(BadgeIcon.Of(OmniIconName.Key))" Tone="OmniTone.Neutral" Class="ssh-key-type">@key.KeyType</OmniBadge>
+                                                    <LyraBadge Icon="@(BadgeIcon.Of(LyraIconName.Key))" Tone="LyraTone.Neutral" Class="ssh-key-type">@key.KeyType</LyraBadge>
                                                     <code class="ssh-key-fingerprint ssh-wrap">@key.Fingerprint</code>
                                                 </li>
                                             }
@@ -104,51 +104,51 @@
                                     }
                                 </div>
                             }
-                        </OmniStack>
+                        </LyraStack>
                     </div>
                 }
                 @if (snapshot.AuthorizedKeys.All(f => f.State == AuthorizedKeysFileState.Absent))
                 {
-                    <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="omni-u-m-0 ssh-no-keys">@L["SshNoAuthorizedKeys"]</OmniText>
+                    <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted" Class="lyra-u-m-0 ssh-no-keys">@L["SshNoAuthorizedKeys"]</LyraText>
                 }
-            </OmniStack>
-            </OmniStack>
+            </LyraStack>
+            </LyraStack>
         </section>
 
-        <section class="ssh-section ssh-changes omni-u-mt-lg">
-            <OmniHeading Level="OmniHeadingLevel.H6" Class="omni-u-mb-sm">@L["SshRecentChanges"]</OmniHeading>
+        <section class="ssh-section ssh-changes lyra-u-mt-lg">
+            <LyraHeading Level="LyraHeadingLevel.H6" Class="lyra-u-mb-sm">@L["SshRecentChanges"]</LyraHeading>
             @if (Status.RecentChanges.Count == 0)
             {
-                <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="omni-u-m-0 ssh-no-change">@L["SshNoChangeSinceBaseline"]</OmniText>
+                <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted" Class="lyra-u-m-0 ssh-no-change">@L["SshNoChangeSinceBaseline"]</LyraText>
             }
             else
             {
-                <OmniStack Orientation="OmniOrientation.Vertical" Gap="OmniSpacing.Medium">
+                <LyraStack Orientation="LyraOrientation.Vertical" Gap="LyraSpacing.Medium">
                     @foreach (var group in ChangeGroups(Status.RecentChanges))
                     {
                         <div class="ssh-change-group">
-                            <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="omni-u-m-0 omni-u-mb-xs ssh-change-when" title="@group.At.ToString("F")">
+                            <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted" Class="lyra-u-m-0 lyra-u-mb-xs ssh-change-when" title="@group.At.ToString("F")">
                                 @string.Format(L["SshChangeDetected"], RelativeTime.FormatAgo(L, group.At, Clock), group.At.ToString("g"))
-                            </OmniText>
-                            <OmniStack Orientation="OmniOrientation.Vertical" Gap="OmniSpacing.XSmall">
+                            </LyraText>
+                            <LyraStack Orientation="LyraOrientation.Vertical" Gap="LyraSpacing.XSmall">
                                 @foreach (var change in group.Changes)
                                 {
                                     <div class="ssh-change">
-                                        <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Small" Align="OmniAlignment.Start" Wrap="true">
-                                            <OmniBadge Icon="@(BadgeIcon.ForState(ChangeTone(change.Severity)))" Tone="@ChangeTone(change.Severity)">@ChangeSeverityText(change.Severity)</OmniBadge>
-                                            <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-m-0 ssh-wrap ssh-change-text">@ChangeText(change)</OmniText>
-                                        </OmniStack>
+                                        <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.Small" Align="LyraAlignment.Start" Wrap="true">
+                                            <LyraBadge Icon="@(BadgeIcon.ForState(ChangeTone(change.Severity)))" Tone="@ChangeTone(change.Severity)">@ChangeSeverityText(change.Severity)</LyraBadge>
+                                            <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-m-0 ssh-wrap ssh-change-text">@ChangeText(change)</LyraText>
+                                        </LyraStack>
                                     </div>
                                 }
-                            </OmniStack>
+                            </LyraStack>
                         </div>
                     }
-                </OmniStack>
+                </LyraStack>
             }
         </section>
 
         @* R-50: when the agent last reported, so a reading that looks stale can be told from a quiet host; the reference dates
            beside it, on one line. *@
-        <OmniText Element="OmniTextElement.Caption" Tone="OmniTextTone.Muted" Class="omni-u-mt-md ssh-last-report">@FooterText()</OmniText>
+        <LyraText Element="LyraTextElement.Caption" Tone="LyraTextTone.Muted" Class="lyra-u-mt-md ssh-last-report">@FooterText()</LyraText>
     }
-</OmniCard>
+</LyraCard>

@@ -18,7 +18,7 @@ public class NotFoundTests : BunitContext
     [Fact]
     public void TheTitleIsTheHeaderOnly_NotRepeatedInTheBody()
     {
-        // A page has one title, the OmniPageHeader's; a second heading under it repeats it.
+        // A page has one title, the LyraPageHeader's; a second heading under it repeats it.
         BunitTestHelper.RegisterServices(this);
         var cut = Render<NotFound>();
 

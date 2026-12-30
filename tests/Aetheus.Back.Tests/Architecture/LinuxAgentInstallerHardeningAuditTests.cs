@@ -114,7 +114,7 @@ public sealed class LinuxAgentInstallerHardeningAuditTests
         Assert.Contains("PROTECT_SYSTEM_BLOCK=\"ProtectSystem=strict\"", installer, StringComparison.Ordinal);
         Assert.Contains("READ_WRITE_PATHS_BLOCK=\"$READ_WRITE_PATHS_BLOCK /etc/apache2\"", installer, StringComparison.Ordinal);
         Assert.Contains(
-            "mkdir -p /etc/letsencrypt /var/lib/letsencrypt /var/log/letsencrypt",
+            "make_host_folder /etc/letsencrypt /var/lib/letsencrypt /var/log/letsencrypt",
             installer,
             StringComparison.Ordinal);
         Assert.Contains(
@@ -125,6 +125,72 @@ public sealed class LinuxAgentInstallerHardeningAuditTests
             "package/mail/deploy/apache-manage/certbot-manage grants write system paths",
             installer,
             StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// INST-27d: certbot puts cli.ini above the renewal file of every certificate, so an authenticator or a web root
+    /// written there by the installer breaks the renewal of each certificate issued another way (nginx plugin, proved by
+    /// tests/agent-installer-uninstall). The installer removes the block older versions wrote, on an update as on an uninstall.
+    /// </summary>
+    [Fact]
+    public void Certbot_NoMethodIsImposedOnTheCertificatesOfTheServer()
+    {
+        var installer = ReadInstaller().Replace("\r\n", "\n", StringComparison.Ordinal);
+
+        Assert.DoesNotContain("'authenticator = webroot'", installer, StringComparison.Ordinal);
+        Assert.DoesNotContain("webroot-path = $", installer, StringComparison.Ordinal);
+        Assert.DoesNotContain(">> \"$CERTBOT_CLI_INI\"", installer, StringComparison.Ordinal);
+        Assert.Contains("\n    remove_certbot_cli_block\n", Function(installer, "write_certbot_conventions"), StringComparison.Ordinal);
+        Assert.Contains("\n    remove_certbot_cli_block\n", Function(installer, "remove_certbot_conventions"), StringComparison.Ordinal);
+        // The block may be the only place that names the web root of a certificate: it is recorded before the block goes.
+        foreach (var name in new[] { "write_certbot_conventions", "remove_certbot_conventions" })
+        {
+            var function = Function(installer, name);
+            Assert.InRange(function.IndexOf("record_acme_webroots\n", StringComparison.Ordinal), 0, function.IndexOf("remove_certbot_cli_block\n", StringComparison.Ordinal));
+        }
+
+        // Only the agent's own certificates are moved; converting the others is the "Normalize" action, which asks first.
+        Assert.Contains("\"$CERTBOT_MANAGE_HELPER_PATH\" normalize-own", installer, StringComparison.Ordinal);
+        Assert.DoesNotContain("\"$CERTBOT_MANAGE_HELPER_PATH\" normalize;", installer, StringComparison.Ordinal);
+    }
+
+    /// <summary>INST-27e: every root helper the installer can put in its helper folder is removed by --purge, so the folder
+    /// goes with them. The list is read from the installer itself: a new helper cannot be forgotten.</summary>
+    [Fact]
+    public void Purge_RemovesEveryHelperTheInstallerWrites()
+    {
+        var installer = ReadInstaller().Replace("\r\n", "\n", StringComparison.Ordinal);
+        var purge = installer[installer.IndexOf("if [ \"$MODE\" = \"purge\" ]; then", StringComparison.Ordinal)..installer.IndexOf("# Mode: UPGRADE", StringComparison.Ordinal)];
+        var removal = purge
+            + Function(installer, "remove_host_reboot") + Function(installer, "remove_system_update")
+            + Function(installer, "restore_apache_log_retention");
+        var helpers = System.Text.RegularExpressions.Regex.Matches(
+                installer, "^([A-Z_]+)=\"(?:/usr/local/lib/aetheus|\\$AETHEUS_HELPER_DIR)/[^\"]+\"$",
+                System.Text.RegularExpressions.RegexOptions.Multiline)
+            .Select(match => match.Groups[1].Value).ToList();
+
+        Assert.True(helpers.Count >= 20, $"only {helpers.Count} helper paths were found");
+        Assert.All(helpers, helper => Assert.Contains($"\"${helper}\"", removal, StringComparison.Ordinal));
+        Assert.Contains("remove_folder_if_empty \"$AETHEUS_HELPER_DIR\"", purge, StringComparison.Ordinal);
+    }
+
+    /// <summary>INST-27c: an address the root update supervisor refuses is refused before the installed agent is touched.</summary>
+    [Fact]
+    public void Install_RefusesAnUnusableAddressBeforeStoppingTheAgent()
+    {
+        var installer = ReadInstaller().Replace("\r\n", "\n", StringComparison.Ordinal);
+        var install = installer[installer.IndexOf("# Mode: INSTALL (default)", StringComparison.Ordinal)..];
+
+        var refusal = install.IndexOf("if ! update_server_url_valid \"$SERVER_URL\"; then", StringComparison.Ordinal);
+        Assert.True(refusal > 0, "the address is not checked by the install itself");
+        Assert.True(refusal < install.IndexOf("\nstop_and_disable_service\n", StringComparison.Ordinal));
+    }
+
+    private static string Function(string installer, string name)
+    {
+        var start = installer.IndexOf($"\n{name}() {{\n", StringComparison.Ordinal);
+        Assert.True(start >= 0, $"{name} is not in the installer");
+        return installer[start..(installer.IndexOf("\n}\n", start, StringComparison.Ordinal) + 3)];
     }
 
     [Fact]
@@ -138,7 +204,7 @@ public sealed class LinuxAgentInstallerHardeningAuditTests
         Assert.Contains("PROTECT_HOME_BLOCK=\"ProtectHome=true\"", installer, StringComparison.Ordinal);
         Assert.Contains("PROTECT_HOME_BLOCK=\"ProtectHome=tmpfs\nBindPaths=-/root/snap\"", installer, StringComparison.Ordinal);
         // The self-update worker hides the homes too: a bare mkdir there aborted the upgrade (2026-10-03).
-        Assert.Contains("if ! mkdir -p /root/snap 2>/dev/null; then", installer, StringComparison.Ordinal);
+        Assert.Contains("if ! make_host_folder /root/snap 2>/dev/null; then", installer, StringComparison.Ordinal);
         Assert.DoesNotContain("\n        mkdir -p /root/snap\n", installer, StringComparison.Ordinal);
         Assert.DoesNotContain("ProtectHome=false", installer, StringComparison.Ordinal);
         Assert.DoesNotContain("ProtectHome=read-only", installer, StringComparison.Ordinal);

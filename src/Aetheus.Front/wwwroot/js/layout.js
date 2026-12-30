@@ -1,5 +1,13 @@
 window.Aetheus = window.Aetheus || {};
 
+// D23-1: the sort chosen in a runs list holds in its own tab until that list is left. The grid library applies the
+// state another tab saves to the grid on screen, sort included, and has no option against it: its listener (added
+// later, on this same window) never hears of those entries. Each tab reads the saved filters and widths when it
+// opens the list. "omni.grid." is the library's own key prefix, RunsGridState.cs holds the same key.
+window.addEventListener('storage', function (event) {
+    if (event.key && event.key.includes(':omni.grid.pipeline-runs')) event.stopImmediatePropagation();
+}, true);
+
 Aetheus.goBack = function () {
     window.history.back();
 };
@@ -86,7 +94,7 @@ Aetheus.hideSplash = function () {
     if (!el) return;
     el.classList.add('app-splash--hidden');
     const remove = function () {
-        // Removing the splash lets omni-boot.js hand the look back to OmniThemeScope (data-theme-hold).
+        // Removing the splash lets lyra-boot.js hand the look back to LyraThemeScope (data-theme-hold).
         if (el.parentNode) el.parentNode.removeChild(el);
     };
     el.addEventListener('transitionend', remove, { once: true });
@@ -233,7 +241,7 @@ Aetheus.initFormShortcuts = function () {
     document.addEventListener('keydown', function (e) {
         if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
             // Prefer dialog forms (modal) over page forms
-            var form = document.querySelector('.omni-dialog form') || document.querySelector('form');
+            var form = document.querySelector('.lyra-dialog form') || document.querySelector('form');
             if (form) {
                 var submitBtn = form.querySelector('button[type="submit"]');
                 if (submitBtn && !submitBtn.disabled) {
@@ -307,12 +315,12 @@ Aetheus.disposeViewportWatcher = function () {
 (function addDataGridButtonTooltips() {
     function apply(root) {
         const buttons = [];
-        if (root instanceof Element && root.matches('.omni-data-grid button')) buttons.push(root);
-        if (root.querySelectorAll) buttons.push(...root.querySelectorAll('.omni-data-grid button'));
+        if (root instanceof Element && root.matches('.lyra-data-grid button')) buttons.push(root);
+        if (root.querySelectorAll) buttons.push(...root.querySelectorAll('.lyra-data-grid button'));
 
         buttons.forEach(function (button) {
             if (button.getAttribute('title')) return;
-            const text = button.querySelector('.omni-button__content')?.textContent?.trim();
+            const text = button.querySelector('.lyra-button__content')?.textContent?.trim();
             const label = text || button.getAttribute('aria-label');
             if (label) button.setAttribute('title', label);
         });
@@ -567,11 +575,11 @@ Aetheus.unwatchVirtualList = function (root) {
     var queued = false;
 
     function measure(frame) {
-        var row = frame.querySelector('.omni-page-header__row');
+        var row = frame.querySelector('.lyra-page-header__row');
         if (!row) return;
         frame.removeAttribute('data-compact');
-        var title = frame.querySelector('.omni-page-header__title');
-        var details = row.querySelector('.omni-page-header__details');
+        var title = frame.querySelector('.lyra-page-header__title');
+        var details = row.querySelector('.lyra-page-header__details');
         var overflows = row.scrollWidth > row.clientWidth + 1
             || (!!title && title.scrollWidth > title.clientWidth + 1)
             || (!!details && details.offsetParent !== null && details.offsetTop > row.offsetTop + 4);
@@ -596,8 +604,8 @@ Aetheus.unwatchVirtualList = function (root) {
 
     function track(root) {
         var found = [];
-        if (root instanceof Element && root.matches('.omni-page-header__frame')) found.push(root);
-        if (root.querySelectorAll) found.push.apply(found, root.querySelectorAll('.omni-page-header__frame'));
+        if (root instanceof Element && root.matches('.lyra-page-header__frame')) found.push(root);
+        if (root.querySelectorAll) found.push.apply(found, root.querySelectorAll('.lyra-page-header__frame'));
         found.forEach(function (frame) {
             if (frames.has(frame)) return;
             frames.add(frame);
@@ -613,7 +621,7 @@ Aetheus.unwatchVirtualList = function (root) {
                 if (node.nodeType === Node.ELEMENT_NODE) track(node);
             });
             var target = record.target.nodeType === Node.ELEMENT_NODE ? record.target : record.target.parentElement;
-            if (target && target.closest && target.closest('.omni-page-header__row')) queue();
+            if (target && target.closest && target.closest('.lyra-page-header__row')) queue();
         });
     });
 
@@ -628,7 +636,7 @@ Aetheus.unwatchVirtualList = function (root) {
     else start();
 })();
 
-// R-46: publishes the width of the page scrollbar (the one of #main-content, OmniMain.Scrollable) as the
+// R-46: publishes the width of the page scrollbar (the one of #main-content, LyraMain.Scrollable) as the
 // CSS variable --aetheus-scrollbar-width on the root, 0px when it is an overlay or absent. The header spans
 // the window while the content area is one scrollbar narrower; app.css gives that width back on the
 // header's trailing side so both end on the same line. The root is written through the CSSOM, which the

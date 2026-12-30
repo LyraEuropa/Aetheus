@@ -12,9 +12,10 @@ public class AlertService(IAlertRepository repo, IAuditService audit, IHubContex
     private Task BroadcastRuleChangedAsync(int ruleId, CancellationToken ct) =>
         alertHub.Clients.Group(HubGroups.Alerts).SendAsync("AlertRuleChanged", ruleId, ct);
 
-    public async Task<List<AlertRuleDto>> GetAlertRulesAsync(CancellationToken ct = default)
+    public async Task<List<AlertRuleDto>> GetAlertRulesAsync(
+        CancellationToken ct = default, IReadOnlyCollection<int>? serverIds = null)
     {
-        var rules = await repo.GetAllAsync(ct).ConfigureAwait(false);
+        var rules = await repo.GetAllAsync(ct, serverIds).ConfigureAwait(false);
         return rules.Select(MapToDto).ToList();
     }
 

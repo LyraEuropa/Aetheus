@@ -76,16 +76,7 @@ internal sealed class SudoersDriftMonitor(
             server.Id, server.Name, files, isReminder ? " (still present, reminder)" : string.Empty);
         var message = $"Sudoers drop-in changed out-of-band: {files}. "
                       + "Verify the change was authorized; the install baseline no longer matches.";
-        await alertHub.Clients.Group(HubGroups.Alerts).SendAsync("AlertTriggered", new AlertTriggeredDto
-        {
-            RuleName = "Sec-Audit",
-            ServerId = server.Id,
-            ServerName = server.Name,
-            Metric = "SudoersDrift",
-            Severity = "Critical",
-            Message = message,
-            TriggeredAt = now
-        }, ct).ConfigureAwait(false);
+        await alertHub.SendServerAlertAsync(server, "Sec-Audit", "SudoersDrift", "Critical", message, now, ct).ConfigureAwait(false);
         // Awaited, observer semantics: a handler failure is logged by the dispatcher and the heartbeat
         // goes on; the next reminder raises it again.
         if (domainEvents is not null)

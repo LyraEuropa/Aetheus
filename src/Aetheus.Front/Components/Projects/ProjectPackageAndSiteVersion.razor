@@ -1,0 +1,20 @@
+@* SPDX-License-Identifier: EUPL-1.2 *@
+@* A29-7: a project with a published package and a deployed site shows both, each named: the version read on nuget.org, and the
+   release deployed in production with its date. The two pairs are children of the caller's "project-version" wrapper, so they
+   share a line when it is wide enough and wrap whole otherwise. Compact (the dashboard table): no tooltip, no date, and no
+   package part while nuget.org gave no version. *@
+@if (Package.Version is not null || !Compact)
+{
+    <span class="project-version-pair">
+        <span class="lyra-u-text-muted project-version-label">@L["ProjectVersionPackageLabel"]</span>
+        <span class="lyra-u-text-muted project-version-value" data-testid="project-nuget-version" title="@(Compact ? null : ProjectNuGetPackageText.Describe(L, Package))">@(Package.Version ?? L["DeployedVersionUnknown"].Value)</span>
+    </span>
+}
+<span class="project-version-pair">
+    <span class="lyra-u-text-muted project-version-label">@L["ProjectVersionSiteLabel"]</span>
+    <span class="lyra-u-text-muted project-version-value" data-testid="project-deployed-version" title="@(Compact ? null : ProjectDeployedVersionText.FullValue(SiteVersion))">@ShortId.Shorten(SiteVersion.Trim())</span>
+    @if (!Compact && SiteVersionAt is { } deployedAt)
+    {
+        <span class="lyra-u-text-muted project-version-date" data-testid="project-version-date" title="@string.Format(L["ProjectVersionDeployedAtHint"], deployedAt.ToString("F", System.Globalization.CultureInfo.CurrentCulture))">@deployedAt.ToString("d", System.Globalization.CultureInfo.CurrentCulture)</span>
+    }
+</span>

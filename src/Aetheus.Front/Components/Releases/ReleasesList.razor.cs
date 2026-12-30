@@ -24,7 +24,7 @@ public partial class ReleasesList : IAsyncDisposable
     [Inject] private ApiClient Api { get; set; } = default!;
     [Inject] private NavigationManager Nav { get; set; } = default!;
     [Inject] private NotifyHelper Toast { get; set; } = default!;
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
     [Inject] private HubConnectionFactory HubFactory { get; set; } = default!;
     [Inject] private PermissionService Permissions { get; set; } = default!;
@@ -228,13 +228,13 @@ public partial class ReleasesList : IAsyncDisposable
         await Dialog.OpenAsync<NextReleaseVersionDialog>(
             L["SetNextVersion"].Value,
             new Dictionary<string, object?> { ["KnownSeries"] = known, ["ProjectId"] = projectId },
-            new OmniDialogOptions { Width = "480px", AutoFocusFirstElement = false });
+            new LyraDialogOptions { Width = "480px", AutoFocusFirstElement = false });
     }
 
     private async Task TriggerBuild(ReleaseDto release)
     {
-        var pipelines = await Api.Pipelines.GetPipelinesAsync(pageSize: 100);
-        if (pipelines.Items.Count == 0)
+        var pipelines = await Api.Pipelines.GetProjectOwnedPipelinesAsync(release.ProjectId);
+        if (pipelines.Count == 0)
         {
             Toast.Warning("NoPipelinesFound", "NoPipelinesFound");
             return;
@@ -242,8 +242,8 @@ public partial class ReleasesList : IAsyncDisposable
 
         var selectedPipelineId = await Dialog.OpenAsync<PipelineSelectDialog>(
             L["SelectPipeline"].Value,
-            new Dictionary<string, object?> { { "Pipelines", pipelines.Items } },
-            new OmniDialogOptions { Width = "400px", AutoFocusFirstElement = false });
+            new Dictionary<string, object?> { { "Pipelines", pipelines } },
+            new LyraDialogOptions { Width = "400px", AutoFocusFirstElement = false });
 
         if (selectedPipelineId is int pipelineId)
         {
@@ -268,7 +268,7 @@ public partial class ReleasesList : IAsyncDisposable
             return;
         }
 
-        var pipelines = await Api.Pipelines.GetPipelinesAsync(pageSize: 100, projectId: release.ProjectId);
+        var pipelines = await Api.Pipelines.GetProjectOwnedPipelinesAsync(release.ProjectId);
         var request = await Dialog.OpenAsync<RollbackReleaseDialog>(
             L["Rollback"].Value,
             new Dictionary<string, object?>
@@ -277,9 +277,9 @@ public partial class ReleasesList : IAsyncDisposable
                 ["TargetVersion"] = preview.TargetVersion,
                 ["DeploymentAge"] = RelativeTime.FormatAgo(L, release.PublishedAt ?? release.DetectedAt, Clock),
                 ["ProjectId"] = release.ProjectId,
-                ["Pipelines"] = pipelines.Items
+                ["Pipelines"] = pipelines
             },
-            new OmniDialogOptions { Width = "520px", AutoFocusFirstElement = false });
+            new LyraDialogOptions { Width = "520px", AutoFocusFirstElement = false });
         if (request is not RollbackReleaseRequest rollbackRequest) return;
 
         var result = await Api.Projects.RollbackReleaseAsync(release.Id, rollbackRequest);
@@ -295,7 +295,7 @@ public partial class ReleasesList : IAsyncDisposable
         var confirmed = await Dialog.Confirm(
             string.Format(L["PromoteConfirm"].Value, ReleaseHelper.ShortVersion(release.Version)),
             L["Promote"].Value,
-            new OmniConfirmOptions { OkButtonText = L["Promote"].Value, CancelButtonText = L["GoBack"].Value });
+            new LyraConfirmOptions { OkButtonText = L["Promote"].Value, CancelButtonText = L["GoBack"].Value });
         if (confirmed != true) return;
 
         var result = await Api.Projects.PromoteReleaseAsync(release.Id);
@@ -322,7 +322,7 @@ public partial class ReleasesList : IAsyncDisposable
         var confirmed = await Dialog.Confirm(
             string.Format(L["RevertToPreviousConfirm"].Value, ReleaseHelper.ShortVersion(release.Version)),
             L["RevertToPrevious"].Value,
-            new OmniConfirmOptions { Destructive = true, ConfirmIcon = OmniIconName.ArrowUUpLeft, OkButtonText = L["Rollback"].Value, CancelButtonText = L["GoBack"].Value });
+            new LyraConfirmOptions { Destructive = true, ConfirmIcon = LyraIconName.ArrowUUpLeft, OkButtonText = L["Rollback"].Value, CancelButtonText = L["GoBack"].Value });
         if (confirmed != true) return;
 
         await Veil.RunAsync(() => TriggerRunAsync(pipelineId, []));

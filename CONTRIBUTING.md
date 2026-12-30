@@ -80,25 +80,44 @@ dotnet tool restore
 dotnet husky install
 ```
 
-The pre-commit hook (`dotnet husky run --group pre-commit`) runs three tasks:
+The pre-commit hook (`dotnet husky run --group pre-commit`) runs five tasks, defined in
+`.husky/task-runner.json`:
 
-1. **Build** -- `dotnet build -c Release --warnaserror` (zero errors, zero warnings).
-2. **SPDX check** -- verifies every `.cs` / `.razor` file under `src/` and
-   `tests/` contains the `SPDX-License-Identifier: EUPL-1.2` header (ignores
-   `obj/`, `bin/`, and `Migrations/`).
-3. **Credential scan** -- rejects commits that contain potential secrets
-   (passwords, keys, tokens) in `appsettings.json` / `appsettings.Development.json`.
+1. **`staged-whitespace`** -- the staged `.cs` files must pass `dotnet format whitespace`.
+2. **`build`** -- `dotnet build -c Release --warnaserror` (zero errors, zero warnings), with the
+   workstation garbage collector to keep memory low.
+3. **`spdx-check`** -- verifies every `.cs` / `.razor` file under `src/` and `tests/` contains the
+   `SPDX-License-Identifier: EUPL-1.2` header (ignores `obj/`, `bin/`, and `Migrations/`).
+4. **`credential-ban`** -- rejects potential secrets (passwords, secrets, keys, tokens) in
+   `appsettings.json` / `appsettings.Development.json` of `src/Aetheus.Back`.
+5. **`staged-secrets`** -- scans the staged content with the pinned Gitleaks image. Without Docker it
+   prints a warning and lets the commit through.
+
+`build` is skipped only when every staged path is documentation: a Markdown file under `docs/` (except
+`docs/cli.md`, packed with the CLI), a file under `.claude/`, or a root-level `*.md` (see
+`scripts/pre-commit-build.ps1`).
+
+Limit: git does not tell the hook that a commit is an amend, so a documentation-only
+`git commit --amend` of a commit made without the hook (clean merge, cherry-pick, rebase) does not
+compile that commit. Build it by hand.
 
 If any task fails, the commit is blocked. Fix the issue and retry.
 
-The pre-push hook (`dotnet husky run --group pre-push`) additionally runs the four unit suites the
-CI gate blocks on -- `test-backend`, `test-agent-core`, `test-front`, `test-analyzers` -- so a red
-test surfaces before the code reaches a shared branch rather than hours later in nightly. Expect a
-push to take several minutes.
+The pre-push hook (`dotnet husky run --group pre-push`) runs three tasks:
 
-The hook starts by unsetting `GIT_DIR`, `GIT_INDEX_FILE`, `GIT_WORK_TREE` and `GIT_PREFIX`. `git`
-exports those to its hooks, and without the reset every `git` command the test suites spawn in their
-own temporary repositories silently targets *this* repository instead. Do not remove that line.
+1. **`main-merged-into-develop`** -- on a push from `develop` that lacks commits of `origin/main`, merges
+   them into `develop`, pushes the merged tip itself, then stops the outer push of the old one.
+2. **`quality-precheck`** -- runs the duplication check (jscpd) on the commit being pushed and ESLint on
+   the tracked JavaScript files. It needs `npm ci`.
+3. **`test-all`** -- runs the full suite, `launch-windows.ps1 -ta`: unit, integration and end-to-end tests,
+   against the published LyraEuropa.Blazor package.
+
+Expect a push to take as long as the full suite.
+
+The hook starts by unsetting every repository-local variable git declares
+(`git rev-parse --local-env-vars`, `GIT_DIR` and `GIT_INDEX_FILE` among them). `git` exports those to its
+hooks, and without the reset every `git` command the test suites spawn in their own temporary
+repositories silently targets *this* repository instead. Do not remove that line.
 
 ## Security
 

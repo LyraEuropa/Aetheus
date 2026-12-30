@@ -1,0 +1,19 @@
+@* SPDX-License-Identifier: EUPL-1.2 *@
+@namespace Aetheus.Front.Components.Shared
+@* ORG25-2: which organization a new resource goes to, in every creation form. The one chosen for the site is named and
+   not asked again; with "all organizations" chosen, the user picks one here: the form never fills it in silently. *@
+@if (Orgs.Active is { } active)
+{
+    <LyraFormField Label="@L["Organization"]" For="@Id" Class="lyra-u-w-100"
+                   Error="@(Permissions.CanCreateIn(ResourceType, active.Id) ? null : L["CreationOrganizationNoRight"].Value)">
+        <LyraTextBox Id="@Id" Value="@active.Name" ValueExpression="@(() => active.Name)" ReadOnly="true" Class="lyra-u-w-100" />
+    </LyraFormField>
+}
+else if (Orgs.Available.Count > 0)
+{
+    <LyraFormField Label="@L["Organization"]" For="@Id" Required="true"
+                   Error="@(ShowRequired && Value is null ? L["CreationOrganizationRequired"].Value : null)" Class="lyra-u-w-100">
+        <LyraDropDown TValue="int?" Id="@Id" Options="@Options" Value="@Value" ValueChanged="@ValueChanged" ValueExpression="@(() => Value)"
+                      AllowEmpty="@(Value is null)" Placeholder="@L["ChooseOrganization"]" Class="lyra-u-w-100" />
+    </LyraFormField>
+}

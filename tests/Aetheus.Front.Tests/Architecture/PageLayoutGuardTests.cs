@@ -62,7 +62,7 @@ public sealed class PageLayoutGuardTests
         var layout = File.ReadAllText(Path.Combine(RepositoryScan.Root, "src", "Aetheus.Front", "Layout", "MainLayout.razor"));
         var wrapper = Regex.Match(layout, @"class=""([^""]*\bapp-body-wrapper\b[^""]*)""");
         Assert.True(wrapper.Success, "The body wrapper moved: the guard would protect nothing.");
-        Assert.DoesNotMatch(@"\bomni-u-px-", wrapper.Groups[1].Value);
+        Assert.DoesNotMatch(@"\blyra-u-px-", wrapper.Groups[1].Value);
 
         var horizontalPadding = Rules.Where(rule => rule.Selector.Contains("app-body-wrapper", StringComparison.Ordinal)
                 && Regex.IsMatch(rule.Body, @"padding(-inline|-left|-right)(-start|-end)?\s*:"))
@@ -71,26 +71,26 @@ public sealed class PageLayoutGuardTests
     }
 
     [Fact]
-    public void R46_OmniMainSuppliesTheOneGutter_EqualToTheHeaderPadding()
+    public void R46_LyraMainSuppliesTheOneGutter_EqualToTheHeaderPadding()
     {
         var gutter = Rules.Where(rule => rule.Selector == ":root")
             .Select(rule => Regex.Match(rule.Body, @"--aetheus-page-gutter\s*:\s*([^;]+);"))
             .FirstOrDefault(match => match.Success);
         Assert.True(gutter is not null, "--aetheus-page-gutter is not defined on :root.");
-        // OE's header side padding (--omni-header-pad-x), the edge the content lines up with.
+        // LE's header side padding (--lyra-header-pad-x), the edge the content lines up with.
         Assert.Equal("0.75rem", gutter.Groups[1].Value.Trim());
 
-        var main = Assert.Single(WithSelector(".omni-main.omni-main--scrollable"));
+        var main = Assert.Single(WithSelector(".lyra-main.lyra-main--scrollable"));
         Assert.Null(main.Media);
-        Assert.Matches(@"padding-inline\s*:\s*max\(var\(--aetheus-page-gutter\)\s*,\s*calc\(\(100% - var\(--omni-main-max-width\)\) / 2 \+ var\(--aetheus-page-gutter\)\)\)", main.Body);
+        Assert.Matches(@"padding-inline\s*:\s*max\(var\(--aetheus-page-gutter\)\s*,\s*calc\(\(100% - var\(--lyra-main-max-width\)\) / 2 \+ var\(--aetheus-page-gutter\)\)\)", main.Body);
     }
 
     [Fact]
     public void R46_TheHeaderGivesBackTheWidthOfThePageScrollbar_SoItsRightEdgeIsTheContents()
     {
-        var header = Assert.Single(WithSelector(".omni-layout > .omni-header"));
+        var header = Assert.Single(WithSelector(".lyra-layout > .lyra-header"));
         Assert.Null(header.Media);
-        Assert.Matches(@"padding-inline-end\s*:\s*calc\(var\(--omni-header-pad-x\)\s*\+\s*var\(--aetheus-scrollbar-width\s*,\s*0px\)\)", header.Body);
+        Assert.Matches(@"padding-inline-end\s*:\s*calc\(var\(--lyra-header-pad-x\)\s*\+\s*var\(--aetheus-scrollbar-width\s*,\s*0px\)\)", header.Body);
 
         // The variable is published by layout.js from the real scrollbar of #main-content (tests/js/layout.test.cjs).
         var script = File.ReadAllText(Path.Combine(RepositoryScan.Root, "src", "Aetheus.Front", "wwwroot", "js", "layout.js"));
@@ -100,11 +100,11 @@ public sealed class PageLayoutGuardTests
     [Fact]
     public void R14_TheRunTabsPanelIsSpacedFromTheRailByTheStandardGap()
     {
-        // The page stack separates its blocks by --omni-space-md; OE's panel padding is --omni-space-lg, which made
+        // The page stack separates its blocks by --lyra-space-md; LE's panel padding is --lyra-space-lg, which made
         // the tab content sit further from the rail than the blocks sit from each other.
-        var panel = Assert.Single(WithSelector(".pipeline-run-tabs > .omni-tabs__panel"));
+        var panel = Assert.Single(WithSelector(".pipeline-run-tabs > .lyra-tabs__panel"));
         Assert.Null(panel.Media);
-        Assert.Matches(@"padding-block\s*:\s*var\(--omni-space-md\)", panel.Body);
+        Assert.Matches(@"padding-block\s*:\s*var\(--lyra-space-md\)", panel.Body);
     }
 
     [Fact]
@@ -112,8 +112,8 @@ public sealed class PageLayoutGuardTests
     {
         // The rail used to stick with the page background showing behind it. The rule is kept for the user to
         // bring back later, but only under .pipeline-run-tabs--sticky-strip.
-        Assert.Empty(WithSelector(".pipeline-run-tabs > .omni-tabs__strip"));
-        var sticky = Assert.Single(WithSelector(".pipeline-run-tabs.pipeline-run-tabs--sticky-strip > .omni-tabs__strip"));
+        Assert.Empty(WithSelector(".pipeline-run-tabs > .lyra-tabs__strip"));
+        var sticky = Assert.Single(WithSelector(".pipeline-run-tabs.pipeline-run-tabs--sticky-strip > .lyra-tabs__strip"));
         Assert.Matches(@"position\s*:\s*sticky", sticky.Body);
 
         var page = File.ReadAllText(Path.Combine(RepositoryScan.Root, "src", "Aetheus.Front", "Components", "Pipelines", "PipelineRun.razor"));
@@ -123,10 +123,10 @@ public sealed class PageLayoutGuardTests
     [Fact]
     public void R50_TheFoldedAlertEntryIsCentredOnTheIconAxis()
     {
-        var link = Assert.Single(WithSelector(".omni-panel-menu--icons .nav-alert-item .omni-panel-menu__link"));
-        Assert.Matches(@"padding-inline\s*:\s*var\(--omni-sidebar-inset\)", link.Body);
+        var link = Assert.Single(WithSelector(".lyra-panel-menu--icons .nav-alert-item .lyra-panel-menu__link"));
+        Assert.Matches(@"padding-inline\s*:\s*var\(--lyra-sidebar-inset\)", link.Body);
 
-        var pill = Assert.Single(WithSelector(".omni-panel-menu--icons .nav-alert-item > .nav-alert-count"));
+        var pill = Assert.Single(WithSelector(".lyra-panel-menu--icons .nav-alert-item > .nav-alert-count"));
         Assert.Matches(@"position\s*:\s*static", pill.Body);
         Assert.Matches(@"align-self\s*:\s*center", pill.Body);
         Assert.DoesNotMatch(@"\b(right|left)\s*:", pill.Body);
@@ -135,10 +135,10 @@ public sealed class PageLayoutGuardTests
     [Fact]
     public void R51_TheScrollBodyIsTheOnlyHorizontalScrollerOfAGrid()
     {
-        var viewport = Assert.Single(WithSelector(".omni-data-grid .omni-data-grid__viewport"));
+        var viewport = Assert.Single(WithSelector(".lyra-data-grid .lyra-data-grid__viewport"));
         Assert.Matches(@"overflow-x\s*:\s*auto", viewport.Body);
 
-        var grids = WithSelector(".omni-data-grid").ToList();
+        var grids = WithSelector(".lyra-data-grid").ToList();
         Assert.NotEmpty(grids);
         var scrollers = grids.Where(rule => Regex.IsMatch(rule.Body, @"overflow(-x)?\s*:\s*(auto|scroll|overlay)"))
             .Select(rule => $"{rule.Media} {rule.Selector} {{ {rule.Body} }}");
@@ -153,31 +153,31 @@ public sealed class PageLayoutGuardTests
             @"--aetheus-grid-min-viewport\s*:\s*calc\(\(var\(--aetheus-grid-min-rows\)\s*\+\s*1\)\s*\*\s*var\(--aetheus-grid-row-height\)\)\s*;",
             Css);
 
-        var floors = Rules.Where(rule => rule.Selector.Contains("omni-data-grid__viewport", StringComparison.Ordinal)
+        var floors = Rules.Where(rule => rule.Selector.Contains("lyra-data-grid__viewport", StringComparison.Ordinal)
                 && Regex.IsMatch(rule.Body, @"min-(height|block-size)\s*:")).ToList();
-        // OE's own fill grids, the Aetheus full-height wrapper, its virtualized variant and both together.
+        // LE's own fill grids, the Aetheus full-height wrapper, its virtualized variant and both together.
         Assert.True(floors.Count >= 4, $"Expected the four shared floors, found {floors.Count}.");
         var own = floors.Where(rule => !rule.Body.Contains("var(--aetheus-grid-min-viewport)", StringComparison.Ordinal))
             .Select(rule => rule.Selector);
         Assert.Empty(own);
 
-        var oeFill = Assert.Single(WithSelector(".omni-data-grid--fill .omni-data-grid__viewport--fill"));
-        Assert.Matches(@"min-height\s*:\s*max\(var\(--aetheus-grid-min-viewport\)\s*,\s*min\(var\(--omni-grid-viewport-min,\s*0px\)\s*,\s*var\(--omni-grid-viewport-room,\s*var\(--omni-grid-viewport-min,\s*0px\)\)\)\)", oeFill.Body);
+        var oeFill = Assert.Single(WithSelector(".lyra-data-grid--fill .lyra-data-grid__viewport--fill"));
+        Assert.Matches(@"min-height\s*:\s*max\(var\(--aetheus-grid-min-viewport\)\s*,\s*min\(var\(--lyra-grid-viewport-min,\s*0px\)\s*,\s*var\(--lyra-grid-viewport-room,\s*var\(--lyra-grid-viewport-min,\s*0px\)\)\)\)", oeFill.Body);
     }
 
     [Fact]
     public void R121_NoGridBodyFloorGoesBeyondTheRoomTheGridHas()
     {
-        // OE's MinHeight (60dvh since OE 1.15.0) is a floor of the scroll body; on a grid that starts low on the page it was larger
-        // than the room OE measured, so the page and the grid both scrolled (measured on the Certbot page: grid at
-        // 366 px, 796 px of room, 907 px of floor). Every Aetheus floor is capped by the room OE (1.9.4) measures for
-        // the scroll body, --omni-grid-viewport-room, down to the ten rows of R-53; the Aetheus estimate is gone.
+        // LE's MinHeight (60dvh since LE 1.15.0) is a floor of the scroll body; on a grid that starts low on the page it was larger
+        // than the room LE measured, so the page and the grid both scrolled (measured on the Certbot page: grid at
+        // 366 px, 796 px of room, 907 px of floor). Every Aetheus floor is capped by the room LE (1.9.4) measures for
+        // the scroll body, --lyra-grid-viewport-room, down to the ten rows of R-53; the Aetheus estimate is gone.
         Assert.DoesNotContain("--aetheus-grid-room", Css, StringComparison.Ordinal);
 
-        var floors = Rules.Where(rule => rule.Selector.Contains("omni-data-grid__viewport", StringComparison.Ordinal)
+        var floors = Rules.Where(rule => rule.Selector.Contains("lyra-data-grid__viewport", StringComparison.Ordinal)
                 && Regex.IsMatch(rule.Body, @"min-(height|block-size)\s*:")).ToList();
         Assert.NotEmpty(floors);
-        var uncapped = floors.Where(rule => !rule.Body.Contains("var(--omni-grid-viewport-room", StringComparison.Ordinal))
+        var uncapped = floors.Where(rule => !rule.Body.Contains("var(--lyra-grid-viewport-room", StringComparison.Ordinal))
             .Select(rule => rule.Selector);
         Assert.Empty(uncapped);
     }
@@ -185,7 +185,7 @@ public sealed class PageLayoutGuardTests
     [Fact]
     public void R60_ADialogHeightIsAlwaysCappedByTheDynamicViewport()
     {
-        var heights = Rules.Where(rule => rule.Selector.Contains(".omni-dialog:has(.aetheus-dialog--height-", StringComparison.Ordinal)).ToList();
+        var heights = Rules.Where(rule => rule.Selector.Contains(".lyra-dialog:has(.aetheus-dialog--height-", StringComparison.Ordinal)).ToList();
         Assert.Equal(4, heights.Count);
         foreach (var rule in heights)
         {

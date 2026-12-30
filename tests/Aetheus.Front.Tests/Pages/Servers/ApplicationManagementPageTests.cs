@@ -47,7 +47,7 @@ public class ApplicationManagementPageTests : BunitContext
     {
         var cut = RenderSection(MakeServer(Svc("docker", installed: true)));
 
-        var grids = cut.FindComponents<OmniDataGrid<ServiceInfoDto>>();
+        var grids = cut.FindComponents<LyraDataGrid<ServiceInfoDto>>();
 
         Assert.Equal(2, grids.Count);
         Assert.All(grids, grid =>
@@ -64,7 +64,7 @@ public class ApplicationManagementPageTests : BunitContext
 
         var cut = RenderSection(MakeServer(Svc("systemd-journald", installed: true, manageable: false)));
 
-        var grid = Assert.Single(cut.FindComponents<OmniDataGrid<ServiceInfoDto>>());
+        var grid = Assert.Single(cut.FindComponents<LyraDataGrid<ServiceInfoDto>>());
         Assert.Equal(AetheusGrid.TenRowsMaxHeight, grid.Instance.MaxHeight);
         Assert.False(grid.Instance.FillAvailableHeight);
     }

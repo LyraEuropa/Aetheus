@@ -2,14 +2,14 @@
 
 namespace Aetheus.Front.Components.Shared;
 
-/// <summary> The pages' breadcrumb, kept in OE's <see cref="OmniBreadcrumbService"/>, which the
-/// page header (<see cref="OmniPageHeader"/>) reads for its title and its trail. Routed pages may
+/// <summary> The pages' breadcrumb, kept in LE's <see cref="LyraBreadcrumbService"/>, which the
+/// page header (<see cref="LyraPageHeader"/>) reads for its title and its trail. Routed pages may
 /// replace the route-derived fallback (<see cref="AetheusBreadcrumbResolver"/>) with entity names
 /// once their data is loaded; a query-only navigation keeps the current items, a path change
 /// installs the fallback of the destination at once, so the header never goes empty while a page is
 /// loading. </summary>
 public sealed class BreadcrumbService(
-    OmniBreadcrumbService trail,
+    LyraBreadcrumbService trail,
     NavigationManager nav,
     IStringLocalizer<AppStrings> localizer)
 {
@@ -29,7 +29,7 @@ public sealed class BreadcrumbService(
     }
 
     public void Set(params BreadcrumbItem[] items) =>
-        trail.Set([.. items.Select(item => new OmniBreadcrumbEntry(item.Text, item.Href, item.IsLoading))]);
+        trail.Set([.. items.Select(item => new LyraBreadcrumbEntry(item.Text, item.Href, item.IsLoading))]);
 
     /// <summary>Puts the route-derived trail of the current page back.</summary>
     public void Clear() => trail.Reset();

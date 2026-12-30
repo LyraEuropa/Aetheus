@@ -13,18 +13,18 @@ public class ContactAgentDialogMethodTests
     // === TokenBarVariant (private static) ===
 
     [Theory]
-    [InlineData(-5.0, OmniTone.Danger)]
-    [InlineData(0.0, OmniTone.Danger)]
-    [InlineData(3.0, OmniTone.Danger)]
-    [InlineData(6.9, OmniTone.Danger)]
-    [InlineData(7.0, OmniTone.Warning)]
-    [InlineData(29.0, OmniTone.Warning)]
-    [InlineData(30.0, OmniTone.Success)]
-    [InlineData(365.0, OmniTone.Success)]
-    public void TokenBarVariant_ReturnsExpectedVariant(double daysRemaining, OmniTone expected)
+    [InlineData(-5.0, LyraTone.Danger)]
+    [InlineData(0.0, LyraTone.Danger)]
+    [InlineData(3.0, LyraTone.Danger)]
+    [InlineData(6.9, LyraTone.Danger)]
+    [InlineData(7.0, LyraTone.Warning)]
+    [InlineData(29.0, LyraTone.Warning)]
+    [InlineData(30.0, LyraTone.Success)]
+    [InlineData(365.0, LyraTone.Success)]
+    public void TokenBarVariant_ReturnsExpectedVariant(double daysRemaining, LyraTone expected)
     {
         var method = DialogType.GetMethod("TokenBarVariant", PrivStatic)!;
-        var result = (OmniTone)method.Invoke(null, [daysRemaining])!;
+        var result = (LyraTone)method.Invoke(null, [daysRemaining])!;
         Assert.Equal(expected, result);
     }
 

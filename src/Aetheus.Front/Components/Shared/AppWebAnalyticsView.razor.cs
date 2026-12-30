@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: EUPL-1.2
 
-using OmniEurope.Blazor.Components;
+using LyraEuropa.Blazor.Components;
 
 namespace Aetheus.Front.Components.Shared;
 
@@ -60,7 +60,7 @@ public partial class AppWebAnalyticsView : AppWebAnalyticsSummaryViewBase, IAsyn
     // Bumped by each push so the visitors list below re-reads its rows with the summary.
     private int _visitorsRefresh;
 
-    // Bound to the OE range navigator under the chart; null until the series is known.
+    // Bound to the LE range navigator under the chart; null until the series is known.
     private int? _rangeStart;
     private int? _rangeEnd;
 
@@ -81,8 +81,8 @@ public partial class AppWebAnalyticsView : AppWebAnalyticsSummaryViewBase, IAsyn
                 point.PageViews)).ToList();
     // No point Label: it would replace the count in the data label written on each column and in its
     // hover text. The days are named by DailyCategoryLabels.
-    protected IReadOnlyList<OmniChartPoint> DailyVisitorPoints => OmniChartData.IndexedValues(DailyPoints, point => point.UniqueVisitors);
-    protected IReadOnlyList<OmniChartPoint> DailyPageViewPoints => OmniChartData.IndexedValues(DailyPoints, point => point.PageViews);
+    protected IReadOnlyList<LyraChartPoint> DailyVisitorPoints => LyraChartData.IndexedValues(DailyPoints, point => point.UniqueVisitors);
+    protected IReadOnlyList<LyraChartPoint> DailyPageViewPoints => LyraChartData.IndexedValues(DailyPoints, point => point.PageViews);
     protected IReadOnlyList<string> DailyCategoryLabels => DailyPoints.Select(point => point.Label).ToArray();
 
     /// <summary>Width over height of the daily chart on a wide screen (the former 5 drew a strip).</summary>

@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: EUPL-1.2
 using Aetheus.Front.Resources;
+using LyraEuropa.Blazor.Components;
 using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
-using OmniEurope.Blazor.Components;
 
 namespace Aetheus.Front.Tests.Services;
 
 /// <summary>Verifies the ApiStatus overload of UiActions.RunAsync.</summary>
 public class UiActionsApiStatusTests
 {
-    private readonly OmniOverlayService _overlay = new(new FakeTimeProvider());
+    private readonly LyraOverlayService _overlay = new(new FakeTimeProvider());
     private readonly NotifyHelper _toast;
     private readonly UiActions _sut;
 
@@ -34,7 +34,7 @@ public class UiActionsApiStatusTests
 
         Assert.True(result);
         var message = Assert.Single(_overlay.Toasts());
-        Assert.Equal(OmniSeverity.Success, message.Severity);
+        Assert.Equal(LyraSeverity.Success, message.Severity);
         Assert.Equal("Saved", message.Summary);
     }
 
@@ -72,7 +72,7 @@ public class UiActionsApiStatusTests
 
         Assert.False(result);
         var message = Assert.Single(_overlay.Toasts());
-        Assert.Equal(OmniSeverity.Danger, message.Severity);
+        Assert.Equal(LyraSeverity.Danger, message.Severity);
         Assert.Equal("SaveFailed", message.Detail);
     }
 
@@ -96,7 +96,7 @@ public class UiActionsApiStatusTests
             "Deleted");
 
         Assert.False(result);
-        Assert.Equal(OmniSeverity.Danger, Assert.Single(_overlay.Toasts()).Severity);
+        Assert.Equal(LyraSeverity.Danger, Assert.Single(_overlay.Toasts()).Severity);
     }
 
     [Fact]
@@ -107,7 +107,7 @@ public class UiActionsApiStatusTests
             "Saved");
 
         Assert.False(result);
-        Assert.Equal(OmniSeverity.Danger, Assert.Single(_overlay.Toasts()).Severity);
+        Assert.Equal(LyraSeverity.Danger, Assert.Single(_overlay.Toasts()).Severity);
     }
 
     // ── Custom keys ──────────────────────────────────────────────────────────

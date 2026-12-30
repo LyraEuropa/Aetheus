@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: EUPL-1.2
-using OmniEurope.Blazor.Components;
+using LyraEuropa.Blazor.Components;
 
 namespace Aetheus.Front.Components.Servers;
 
@@ -39,12 +39,12 @@ internal static class ServiceStatusPresentation
 
     /// <summary>Running services use blue, stopped services red and scheduled services Info. Masked
     /// and idle states remain neutral.</summary>
-    internal static OmniTone Tone(string status, bool isRunning) => LabelKey(status, isRunning) switch
+    internal static LyraTone Tone(string status, bool isRunning) => LabelKey(status, isRunning) switch
     {
-        "ServiceStatusRunning" => OmniTone.Accent,
-        "ServiceStatusFailed" or "ServiceStatusStopped" => OmniTone.Danger,
-        "ServiceStatusScheduled" => OmniTone.Info,
-        "ServiceStatusStarting" or "ServiceStatusStopping" => OmniTone.Warning,
-        _ => OmniTone.Neutral
+        "ServiceStatusRunning" => LyraTone.Accent,
+        "ServiceStatusFailed" or "ServiceStatusStopped" => LyraTone.Danger,
+        "ServiceStatusScheduled" => LyraTone.Info,
+        "ServiceStatusStarting" or "ServiceStatusStopping" => LyraTone.Warning,
+        _ => LyraTone.Neutral
     };
 }

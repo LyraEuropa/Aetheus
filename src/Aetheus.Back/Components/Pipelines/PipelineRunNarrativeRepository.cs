@@ -42,6 +42,12 @@ internal sealed class PipelineRunNarrativeRepository(AppDbContext db, TimeProvid
         // finds the run progressing would clear it, the agent's next report would write it back, and the
         // "waiting since" clock would restart on every pass. Another stage's real reason still replaces it.
         if (reason is null && AgentMemoryWait.IsAgentMemoryWait(run.WaitingReason)) return false;
+        // Same for the wait for a place on a server (D21-27): the claim ends it, unless the run has nothing queued any more.
+        if (reason is null && PipelineRunPlaceWait.IsPlaceWait(run.WaitingReason)
+            && await db.Tasks.AnyAsync(task => task.PipelineRunId == runId
+                && task.Status == TaskExecutionStatus.Pending
+                && !task.IsDeferredCleanup, ct).ConfigureAwait(false))
+            return false;
 
         run.WaitingReason = reason;
         run.WaitingSince = reason is null ? null : timeProvider.GetUtcNow().UtcDateTime;

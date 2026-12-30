@@ -5,7 +5,7 @@ namespace Aetheus.Front.Components.AiTasks;
 public partial class AiTaskDialog
 {
     [Inject] private ApiClient Api { get; set; } = default!;
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
     [Inject] private NotifyHelper Notify { get; set; } = default!;
 
@@ -17,7 +17,7 @@ public partial class AiTaskDialog
     private List<AiRunnerProfileDto> _profiles = [];
     private List<ProjectDto> _projects = [];
     private List<ServerDto> _servers = [];
-    private List<OmniOption<string>> _ownerTypes = [];
+    private List<LyraOption<string>> _ownerTypes = [];
     private bool _loading;
     private bool _busy;
 

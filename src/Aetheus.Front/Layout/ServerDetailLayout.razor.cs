@@ -6,18 +6,13 @@ public partial class ServerDetailLayout : IDisposable
 {
     [Inject] private BusyVeil Veil { get; set; } = default!;
     [Inject] private ApiClient Api { get; set; } = default!;
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private NotifyHelper Toast { get; set; } = default!;
     [Inject] private PermissionService Permissions { get; set; } = default!;
+    [Inject] private AuthStateProvider Auth { get; set; } = default!;
 
     private bool _canWrite;
     private bool _deleteBusy;
-    private bool _editVisible;
-    private bool _editSaving;
-    private string _editName = string.Empty;
-    private ServerType _editType;
-    private string _editTags = string.Empty;
-    private static readonly ServerType[] _serverTypes = Enum.GetValues<ServerType>();
 
     private AgentUpdateProgressCard? _agentUpdateProgress;
 
@@ -53,7 +48,7 @@ public partial class ServerDetailLayout : IDisposable
     }
 
     /// <summary>
-    /// OE's trail service resets the trail to the route fallback (server crumb loading) on a path change, and its
+    /// LE's trail service resets the trail to the route fallback (server crumb loading) on a path change, and its
     /// handler can run after this layout has mounted and named the server: a page that redirects from another
     /// layout to a server section while the loader already holds the server (the old /servers/{id}/updates address)
     /// mounts this layout inside the navigation, and the reset then lands on top of the name. The layout named the
@@ -66,10 +61,10 @@ public partial class ServerDetailLayout : IDisposable
             ReassertBreadcrumb();
     }
 
-    /// <summary>Where the server stands, for OE's detail frame.</summary>
-    internal OmniDetailState DetailState => Loader.Server is not null
-        ? OmniDetailState.Found
-        : Loader.InitialLoadCompleted ? OmniDetailState.NotFound : OmniDetailState.Loading;
+    /// <summary>Where the server stands, for LE's detail frame.</summary>
+    internal LyraDetailState DetailState => Loader.Server is not null
+        ? LyraDetailState.Found
+        : Loader.InitialLoadCompleted ? LyraDetailState.NotFound : LyraDetailState.Loading;
 
     /// <summary>The header's back arrow: the logical parent (R3-29). The server crumb links to the
     /// overview, so on the overview itself the arrow leads to the list instead of to the same page.</summary>
@@ -157,7 +152,7 @@ public partial class ServerDetailLayout : IDisposable
         return Dialog.OpenAsync<ContactAgentDialog>(
             L["ContactAgent"],
             new Dictionary<string, object?> { { "ServerId", Loader.Server.Id }, { "ServerName", Loader.Server.Name } },
-            new OmniDialogOptions { Width = "480px", CloseDialogOnOverlayClick = false, AutoFocusFirstElement = false });
+            new LyraDialogOptions { Width = "480px", CloseDialogOnOverlayClick = false, AutoFocusFirstElement = false });
     }
 
     private Task OpenPortCheckDialog()
@@ -166,7 +161,13 @@ public partial class ServerDetailLayout : IDisposable
         return Dialog.OpenAsync<PortCheckDialog>(
             L["CheckPorts"],
             new Dictionary<string, object?> { { "ServerId", Loader.Server.Id } },
-            new OmniDialogOptions { Width = "640px", CloseDialogOnOverlayClick = false, AutoFocusFirstElement = false });
+            new LyraDialogOptions { Width = "640px", CloseDialogOnOverlayClick = false, AutoFocusFirstElement = false });
+    }
+
+    private void GoToProperties()
+    {
+        if (Loader.Server is null) return;
+        Nav.NavigateTo($"/servers/{Loader.Server.Id}/properties");
     }
 
     // The YAML import/export already lives in the Configuration section, complete with its validate and
@@ -194,13 +195,21 @@ public partial class ServerDetailLayout : IDisposable
     private Task ReloadAgentUpdateAsync() =>
         Loader.Server is null ? Task.CompletedTask : Loader.ReloadAgentUpdateAsync(Loader.Server.Id, CancellationToken.None);
 
+    // ORG25-3: the page shows one organization's server, so it is left once the server is in another one.
+    private async Task MoveServerAsync()
+    {
+        if (Loader.Server is not { } server) return;
+        if (await MoveServerDialog.OpenAsync(Dialog, L, server.Id, server.Name, server.OrganizationId))
+            Nav.NavigateTo("/servers");
+    }
+
     private async Task OnRetireServer()
     {
         if (Loader.Server is null || _deleteBusy) return;
         var confirmed = await Dialog.Confirm(
             string.Format(L["RetireServerConfirm"], Loader.Server.Name),
             L["RetireServer"],
-            new OmniConfirmOptions { Destructive = true, OkButtonText = L["Retire"], CancelButtonText = L["GoBack"] });
+            new LyraConfirmOptions { Destructive = true, OkButtonText = L["Retire"], CancelButtonText = L["GoBack"] });
         if (confirmed != true) return;
 
         await Veil.RunAsync(RetireServerConfirmedAsync);
@@ -234,40 +243,6 @@ public partial class ServerDetailLayout : IDisposable
             _deleteBusy = false;
             StateHasChanged();
         }
-    }
-
-    private void OpenEditDialog()
-    {
-        if (Loader.Server is null) return;
-        _editName = Loader.Server.Name;
-        _editType = Loader.Server.Type;
-        _editTags = string.Join(", ", Loader.Server.Tags);
-        _editVisible = true;
-    }
-
-    private async Task SaveEditAsync()
-    {
-        if (Loader.Server is null) return;
-        _editSaving = true;
-        var tags = _editTags.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
-        var request = new UpdateServerRequest
-        {
-            Name = _editName,
-            Type = _editType,
-            Tags = tags
-        };
-        var updated = await Api.Servers.UpdateServerAsync(Loader.Server.Id, request);
-        if (updated is not null)
-        {
-            Loader.UpdateServerFields(updated.Name, updated.Type, updated.Tags);
-            _editVisible = false;
-            Toast.Success("Saved", "ServerUpdated");
-        }
-        else
-        {
-            Toast.Error("Error", "ServerUpdateFailed");
-        }
-        _editSaving = false;
     }
 
     public void Dispose()

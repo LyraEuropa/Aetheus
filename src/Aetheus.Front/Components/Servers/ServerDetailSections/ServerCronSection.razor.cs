@@ -5,6 +5,7 @@ namespace Aetheus.Front.Components.Servers.ServerDetailSections;
 public partial class ServerCronSection : ServerActionSectionBase
 {
     [Inject] private ApiClient Api { get; set; } = default!;
+    [Inject] private PermissionService Permissions { get; set; } = default!;
 
     [Parameter, EditorRequired] public int ServerId { get; set; }
 
@@ -15,8 +16,24 @@ public partial class ServerCronSection : ServerActionSectionBase
 
     private CronDataDto Cron => Server.Cron;
 
+    /// <summary>A1206-1: a saved job is a free command, so the backend takes Server Admin to create or edit one.
+    /// Permissions may land after the first render, hence the subscription.</summary>
+    internal bool CanSaveJobs => Permissions.CanAdmin(ResourceType.Server, ServerId);
+
+    private bool CanDeleteJobs => Permissions.CanWrite(ResourceType.Server, ServerId);
+
+    protected override void OnInitialized() => Permissions.OnPermissionsChanged += OnPermissionsChanged;
+
+    private void OnPermissionsChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        Permissions.OnPermissionsChanged -= OnPermissionsChanged;
+        GC.SuppressFinalize(this);
+    }
+
     // Each heartbeat brings a new job list; jobs that were not there read bold.
-    private OmniDataGrid<CronJobDto>? _grid;
+    private LyraDataGrid<CronJobDto>? _grid;
     private readonly LiveGridRows _liveRows = new();
 
     protected override Task OnParametersSetAsync() => _liveRows.ObserveAsync(_grid, Server.Cron, ServerId);
@@ -41,15 +58,15 @@ public partial class ServerCronSection : ServerActionSectionBase
                 { "Schedule", string.Empty },
                 { "Command", string.Empty }
             },
-            new OmniDialogOptions { Width = "32rem", CloseDialogOnOverlayClick = true, AutoFocusFirstElement = false });
+            new LyraDialogOptions { Width = "32rem", CloseDialogOnOverlayClick = true, AutoFocusFirstElement = false });
 
         if (result is CronJobSaveRequest request)
             await SaveJobAsync(request);
     }
 
-    // Recette R3-35: clicking a job edits it, when its Edit button would (agent online, not a system job).
-    private Task OpenFromRowAsync(CronJobDto job) =>
-        AgentOffline || job.IsSystem ? Task.CompletedTask : OpenEditDialog(job);
+    // Recette R3-35: clicking a job edits it, when its Edit button would (Server Admin, agent online, not a system job).
+    internal Task OpenFromRowAsync(CronJobDto job) =>
+        !CanSaveJobs || AgentOffline || job.IsSystem ? Task.CompletedTask : OpenEditDialog(job);
 
     private async Task OpenEditDialog(CronJobDto job)
     {
@@ -63,7 +80,7 @@ public partial class ServerCronSection : ServerActionSectionBase
                 { "Schedule", job.Schedule },
                 { "Command", job.Command }
             },
-            new OmniDialogOptions { Width = "32rem", CloseDialogOnOverlayClick = true, AutoFocusFirstElement = false });
+            new LyraDialogOptions { Width = "32rem", CloseDialogOnOverlayClick = true, AutoFocusFirstElement = false });
 
         if (result is CronJobSaveRequest request)
             await SaveJobAsync(request);

@@ -4,12 +4,12 @@ using Aetheus.Back.Data.Entities;
 namespace Aetheus.Back.Components.Tasks;
 
 /// <summary>Reads, for a server whose queued task was put on hold, the facts <see cref="PendingHoldDiagnostics"/>
-/// explains. Two small read-only queries, run once per task entering its hold (never per sweep).</summary>
+/// explains. A few small read-only queries, run once per task entering its hold (never per sweep).</summary>
 internal static class PendingHoldFactsReader
 {
     private const int MaximumActiveTasks = 20;
 
-    internal static async Task<PendingHoldServerFacts?> ReadAsync(AppDbContext db, int serverId, CancellationToken ct)
+    internal static async Task<PendingHoldServerFacts?> ReadAsync(AppDbContext db, int serverId, DateTime now, CancellationToken ct)
     {
         // A retired server is read too: its pending work is swept like any other, and the hold must say why.
         var server = await db.Servers.IgnoreQueryFilters([ServerQueryFilters.ExcludeRetired])
@@ -27,7 +27,8 @@ internal static class PendingHoldFactsReader
                 candidate.AgentProtocolVersion,
                 candidate.AgentCapabilitiesJson,
                 candidate.AgentUpdateReserved,
-                candidate.AgentUpdateReservedAt
+                candidate.AgentUpdateReservedAt,
+                candidate.MaxConcurrentPipelineRuns
             })
             .FirstOrDefaultAsync(ct).ConfigureAwait(false);
         if (server is null) return null;
@@ -37,7 +38,7 @@ internal static class PendingHoldFactsReader
                 && (task.Status == TaskExecutionStatus.Assigned || task.Status == TaskExecutionStatus.Running))
             .OrderBy(task => task.AssignedAt ?? task.CreatedAt)
             .Take(MaximumActiveTasks)
-            .Select(task => new { task.Id, task.Status, task.Operation, task.StartedAt, task.AssignedAt, task.CreatedAt })
+            .Select(task => new { task.Id, task.Status, task.Operation, task.StartedAt, task.AssignedAt, task.CreatedAt, task.PipelineRunId })
             .ToListAsync(ct).ConfigureAwait(false);
         var pending = await db.Tasks.AsNoTracking()
             .CountAsync(task => task.ServerId == serverId && task.Status == TaskExecutionStatus.Pending, ct)
@@ -57,7 +58,11 @@ internal static class PendingHoldFactsReader
             server.AgentUpdateReserved,
             server.AgentUpdateReservedAt,
             [.. active.Select(task => new PendingHoldActiveTask(
-                task.Id, task.Status, task.Operation, task.StartedAt ?? task.AssignedAt ?? task.CreatedAt))],
-            pending);
+                task.Id, task.Status, task.Operation, task.StartedAt ?? task.AssignedAt ?? task.CreatedAt, task.PipelineRunId))],
+            pending,
+            server.MaxConcurrentPipelineRuns)
+        {
+            Deployments = await StartedDeploymentReader.ReadAsync(db, serverId, now, ct).ConfigureAwait(false)
+        };
     }
 }

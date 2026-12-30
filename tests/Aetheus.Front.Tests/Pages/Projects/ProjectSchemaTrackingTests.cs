@@ -78,7 +78,7 @@ public sealed class ProjectSchemaTrackingTests : BunitContext
 
         cut.WaitForAssertion(() => Assert.Equal(2, cut.FindAll("[data-testid='project-schema-environment']").Count));
         var groups = cut.FindAll("[data-testid='project-schema-environment']");
-        // The OE collapsible is a native details inside the fieldset that carries the test id.
+        // The LE collapsible is a native details inside the fieldset that carries the test id.
         Assert.True(groups[0].QuerySelector("details")!.HasAttribute("open"));
         Assert.False(groups[1].QuerySelector("details")!.HasAttribute("open"));
     }

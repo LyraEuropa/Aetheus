@@ -4,16 +4,16 @@ namespace Aetheus.Front.Components.Shared;
 
 public partial class NotificationListDialog
 {
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
 
-    [Parameter] public IReadOnlyList<OmniNotificationMessage> Messages { get; set; } = [];
+    [Parameter] public IReadOnlyList<LyraNotificationMessage> Messages { get; set; } = [];
 
-    private static OmniSeverity AlertSeverity(OmniSeverity severity) => severity switch
+    private static LyraSeverity AlertSeverity(LyraSeverity severity) => severity switch
     {
-        OmniSeverity.Success => OmniSeverity.Success,
-        OmniSeverity.Warning => OmniSeverity.Warning,
-        OmniSeverity.Danger => OmniSeverity.Danger,
-        _ => OmniSeverity.Info
+        LyraSeverity.Success => LyraSeverity.Success,
+        LyraSeverity.Warning => LyraSeverity.Warning,
+        LyraSeverity.Danger => LyraSeverity.Danger,
+        _ => LyraSeverity.Info
     };
 }

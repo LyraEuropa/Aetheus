@@ -1,7 +1,7 @@
 @* SPDX-License-Identifier: EUPL-1.2 *@
 
 @{
-    // One parameter field. The required mark and the "?" of the description are OE's (Required and Help of
+    // One parameter field. The required mark and the "?" of the description are LE's (Required and Help of
     // the field); a refused submit puts its message under the field (Error), not in an alert (R-26).
     RenderFragment<PipelineRunParameterDto> field = p =>
     @<text>
@@ -13,40 +13,40 @@
             var numberValue = NumberValue(p.Name);
             var boolValue = BoolValue(p.Name);
         }
-        <OmniFormField For="@p.Name" Id="@FieldId(p.Name)" Label="@label" Required="@p.Required" Help="@description"
+        <LyraFormField For="@p.Name" Id="@FieldId(p.Name)" Label="@label" Required="@p.Required" Help="@description"
                        Error="@ErrorOf(p.Name)" Class="run-params-field">
             @switch (p.Type?.ToLowerInvariant())
             {
                 case "boolean":
-                    <OmniSwitch Id="@p.Name" TValue="bool" Value="boolValue" ValueExpression="@(() => boolValue)"
+                    <LyraSwitch Id="@p.Name" TValue="bool" Value="boolValue" ValueExpression="@(() => boolValue)"
                                 ValueChanged="@(value => SetBool(p.Name, value))" AriaDescribedBy="@describedBy"
                                 aria-labelledby="@($"{p.Name}-label")" />
                     break;
                 case "choice":
-                    <OmniDropDown Id="@p.Name" aria-label="@label" TValue="string" Value="@stringValue"
+                    <LyraDropDown Id="@p.Name" aria-label="@label" TValue="string" Value="@stringValue"
                                     ValueChanged="@(value => SetString(p.Name, value))"
                                     ValueExpression="@(() => stringValue)"
                                     Options="@(p.AllowedValues.ToOptions(item => (string)item, item => item))" name="@p.Name" AriaDescribedBy="@describedBy"
                                     AllowEmpty="!p.Required" Class="run-params-input" />
                     break;
                 case "number":
-                    <OmniNumeric TValue="decimal?" Value="@numberValue"
+                    <LyraNumeric TValue="decimal?" Value="@numberValue"
                                    ValueChanged="@(value => SetNumber(p.Name, value))"
                                    ValueExpression="@(() => numberValue)"
                                    Id="@p.Name" AriaDescribedBy="@describedBy" Class="run-params-input" />
                     break;
                 default:
-                    <OmniTextBox Value="@stringValue"
+                    <LyraTextBox Value="@stringValue"
                                    ValueChanged="@(value => SetString(p.Name, value))"
                                    ValueExpression="@(() => stringValue)" Placeholder="@p.Placeholder"
                                    Id="@p.Name" AriaDescribedBy="@describedBy" Class="run-params-input" />
                     break;
             }
-        </OmniFormField>
+        </LyraFormField>
         @if (p.Name == FillTargetName && ConcernText is { } concern)
         {
             @* Not blocking: the release stays deployable, the user is only told what the Gate said. *@
-            <OmniAlert Severity="OmniSeverity.Warning" data-testid="release-gate-warning">@concern</OmniAlert>
+            <LyraAlert Severity="LyraSeverity.Warning" data-testid="release-gate-warning">@concern</LyraAlert>
         }
     </text>;
 }
@@ -57,9 +57,9 @@
 @if (AvailableReleases is not null)
 {
     <div class="run-params-field">
-        <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="omni-u-text-muted">
+        <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted" Class="lyra-u-text-muted">
             @(FillTargetName is not null ? L["AvailableReleasesClickToFill"] : L["AvailableReleases"])
-        </OmniText>
+        </LyraText>
         <ReleasePickerGrid Releases="@AvailableReleases" TotalCount="@AvailableReleaseTotal"
                            SelectedVersion="@(FillTargetName is { } target ? StringValue(target) : null)"
                            Pick="@(FillTargetName is not null ? EventCallback.Factory.Create<string>(this, FillFromRelease) : default)" />
@@ -68,7 +68,7 @@
 @if (Parameters.Any(parameter => parameter.Advanced))
 {
     @* Rarely changed options stay folded, so the dialog asks for the version and nothing else (R-25). *@
-    <OmniFieldset Collapsible="true" Expanded="false" data-testid="run-params-advanced">
+    <LyraFieldset Collapsible="true" Expanded="false" data-testid="run-params-advanced">
         <Legend>@L["RunParametersAdvanced"]</Legend>
         <ChildContent>
             @foreach (var p in Parameters.Where(parameter => parameter.Advanced))
@@ -76,5 +76,5 @@
                 @field(p)
             }
         </ChildContent>
-    </OmniFieldset>
+    </LyraFieldset>
 }

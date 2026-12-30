@@ -237,13 +237,13 @@ public class ServerApacheSectionMethodTests : BunitContext
 
     // === OpenConfigEditorAsync ===
 
-    // Hardened rule #3: OpenConfigEditorAsync opens an ApacheConfigEditorDialog via OmniDialogService.
+    // Hardened rule #3: OpenConfigEditorAsync opens an ApacheConfigEditorDialog via LyraDialogService.
     // Assert ONLY that OnOpen fires, then close immediately (never await OpenAsync first).
     [Fact]
     public async Task OpenConfigEditorAsync_OpensDialog()
     {
         var cut = RenderSection();
-        var dialog = Services.GetRequiredService<OmniDialogService>();
+        var dialog = Services.GetRequiredService<LyraDialogService>();
         var opened = false;
         dialog.OnOpen += (_, _, _, _) => opened = true;
 
@@ -302,9 +302,9 @@ public class ServerApacheSectionMethodTests : BunitContext
     // === GetStatusBadge ===
 
     [Theory]
-    [InlineData(true, OmniTone.Success)]
-    [InlineData(false, OmniTone.Danger)]
-    public void GetStatusBadge_ReturnsExpected(bool running, OmniTone expected)
+    [InlineData(true, LyraTone.Success)]
+    [InlineData(false, LyraTone.Danger)]
+    public void GetStatusBadge_ReturnsExpected(bool running, LyraTone expected)
     {
         Assert.Equal(expected, ServerApacheSection.GetStatusBadge(running));
     }

@@ -19,6 +19,8 @@ stages:
   - name: Check the strategy
     group: Deploy
     execution_role: deploy
+    # It only reads a variable: the deployment has not begun, and keeps no server, while the core's approval waits.
+    changes_host: false
     agent: "${{ parameters.deployServer }}"
     environment: "${{ parameters.deployEnvironment }}"
     os: linux

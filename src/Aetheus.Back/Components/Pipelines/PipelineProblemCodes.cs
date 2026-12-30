@@ -209,4 +209,10 @@ internal static class PipelineProblemCodes
 
     // O-31 (option B): an immediate start refused for a reboot window. Parameters: server, reboot, until, minutes.
     public const string RebootWindow = "RebootWindow";
+
+    // skip_without_agent (user decision 2026-12-21), the reason of a skipped trigger step and a warning of its run: no agent
+    // of the system was online, and either no child was launched or the child no agent had started is cancelled.
+    // Parameters: step, os, pipeline, seconds, and run (the child's number) for the second.
+    public const string TriggerSkippedWithoutAgent = "TriggerSkippedWithoutAgent";
+    public const string TriggerSkippedChildCancelled = "TriggerSkippedChildCancelled";
 }

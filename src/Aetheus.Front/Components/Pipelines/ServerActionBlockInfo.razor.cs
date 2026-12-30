@@ -7,7 +7,7 @@ namespace Aetheus.Front.Components.Pipelines;
 public partial class ServerActionBlockInfo
 {
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
 
     /// <summary>The scheduled server action the block belongs to.</summary>
     [Parameter, EditorRequired] public ScheduledServerActionDto Action { get; set; } = default!;

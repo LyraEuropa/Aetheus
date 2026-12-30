@@ -151,6 +151,8 @@ public class AppDbContext(
     public DbSet<AnalysisPolicy> AnalysisPolicies => Set<AnalysisPolicy>();
     public DbSet<AnalysisPolicyRevision> AnalysisPolicyRevisions => Set<AnalysisPolicyRevision>();
     public DbSet<AnalysisPolicyException> AnalysisPolicyExceptions => Set<AnalysisPolicyException>();
+    public DbSet<QualitySettings> QualitySettings => Set<QualitySettings>();
+    public DbSet<QualitySettingsRevision> QualitySettingsRevisions => Set<QualitySettingsRevision>();
     public DbSet<AnalysisEvaluation> AnalysisEvaluations => Set<AnalysisEvaluation>();
     public DbSet<AnalysisTrackingProject> AnalysisTrackingProjects => Set<AnalysisTrackingProject>();
     public DbSet<VulnerabilityAdvisory> VulnerabilityAdvisories => Set<VulnerabilityAdvisory>();
@@ -197,11 +199,12 @@ public class AppDbContext(
     /// </summary>
     public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
     {
-        PrepareTrackedEntities();
-        if (!ServerTaskNumbering.HasNewTasks(this))
+        var serverLinks = PrepareTrackedEntities();
+        if (serverLinks.Count == 0 && !ServerTaskNumbering.HasNewTasks(this))
             return await base.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
 
         await using var transaction = await ServerTaskNumbering.BeginAsync(this, cancellationToken).ConfigureAwait(false);
+        await ServerLinkGuard.RequireSameOrganizationAsync(this, serverLinks, cancellationToken).ConfigureAwait(false);
         await ServerTaskNumbering.ReserveAsync(this, cancellationToken).ConfigureAwait(false);
         var saved = await base.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         if (transaction is not null)
@@ -217,9 +220,11 @@ public class AppDbContext(
         return base.SaveChanges();
     }
 
-    private void PrepareTrackedEntities()
+    /// <summary>Stamps what is about to be saved and returns the new links to a server.</summary>
+    private List<Microsoft.EntityFrameworkCore.ChangeTracking.EntityEntry> PrepareTrackedEntities()
     {
         RejectModifiedTemplateVersions();
+        List<Microsoft.EntityFrameworkCore.ChangeTracking.EntityEntry> serverLinks = [];
         var now = _timeProvider.GetUtcNow().UtcDateTime;
         foreach (var entry in ChangeTracker.Entries())
         {
@@ -227,7 +232,10 @@ public class AppDbContext(
                 StampAdded(entry, now);
             else if (entry.State == EntityState.Modified)
                 StampModified(entry, now);
+            if (ServerLinkGuard.IsNewLink(entry))
+                serverLinks.Add(entry);
         }
+        return serverLinks;
     }
 
     private static void StampAdded(Microsoft.EntityFrameworkCore.ChangeTracking.EntityEntry entry, DateTime now)

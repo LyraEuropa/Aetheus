@@ -4,9 +4,9 @@
 
 <PageTitle>@L["VersionHistoryTitle"] - Aetheus</PageTitle>
 
-<OmniPageHeader Title="@string.Format(L["VersionHistory"], _templateName)" ShowBack="true" Subtitle="@Breadcrumb.Subtitle()">
-    <Icon><OmniIcon Name="@MaterialIconMap.Resolve("history")" /></Icon>
-</OmniPageHeader>
+<LyraPageHeader Title="@string.Format(L["VersionHistory"], _templateName)" ShowBack="true" Subtitle="@Breadcrumb.Subtitle()">
+    <Icon><LyraIcon Name="@MaterialIconMap.Resolve("history")" /></Icon>
+</LyraPageHeader>
 
 @if (_templateLoading)
 {
@@ -14,43 +14,43 @@
 }
 else if (_templateLoadFailed)
 {
-    <OmniAlert Severity="OmniSeverity.Danger">@L["LoadFailed"]</OmniAlert>
+    <LyraAlert Severity="LyraSeverity.Danger">@L["LoadFailed"]</LyraAlert>
 }
 else
 {
     @* R-14: the grid and the comparison card are separated by this stack's gap. *@
-    <OmniStack Class="page-fill-body">
+    <LyraStack Class="page-fill-body">
     <AetheusDataGrid FullHeight="true" @ref="_versionsGrid" Data="@_versions" Count="@_versionCount"
         TItem="PipelineTemplateVersionSummaryDto" IsLoading="@_versionsLoading"
         LoadData="@LoadVersionsAsync" ExportRead="@ReadVersionsExportAsync" PageSize="10"
         Virtualize="@AetheusGrid.RemoteVirtualization"
-        VirtualData="@(() => new OmniDataGridResult<PipelineTemplateVersionSummaryDto>(_versions, _versionCount))">
+        VirtualData="@(() => new LyraDataGridResult<PipelineTemplateVersionSummaryDto>(_versions, _versionCount))">
         <EmptyTemplate>
             <EmptyState Icon="history" Title="@L["NoRecords"]" />
         </EmptyTemplate>
         <Columns>
-            <OmniDataGridColumn Frozen="true" TItem="PipelineTemplateVersionSummaryDto" Property="Version" Title="@L["Version"]" Width="6rem" Filterable="true" FilterType="OmniDataGridColumnFilterType.Number" FilterOperators="@GridFilterText.NumberOperators" >
+            <LyraDataGridColumn Frozen="true" TItem="PipelineTemplateVersionSummaryDto" Property="Version" Title="@L["Version"]" Width="6rem" Filterable="true" FilterType="LyraDataGridColumnFilterType.Number" FilterOperators="@GridFilterText.NumberOperators" >
                 <Template Context="version">v@(version.Version)</Template>
-            </OmniDataGridColumn>
-            <OmniDataGridColumn TItem="PipelineTemplateVersionSummaryDto" Property="ChangelogEntry" Title="@L["Changelog"]" Filterable="true" />
-            <OmniDataGridColumn TItem="PipelineTemplateVersionSummaryDto" Property="CreatedByUsername" Title="@L["CreatedBy"]" Filterable="true" />
-            <OmniDataGridColumn TItem="PipelineTemplateVersionSummaryDto" Property="CreatedAt" Title="@L["Date"]" Width="12rem" FormatString="{0:g}" Filterable="true" />
+            </LyraDataGridColumn>
+            <LyraDataGridColumn TItem="PipelineTemplateVersionSummaryDto" Property="ChangelogEntry" Title="@L["Changelog"]" Filterable="true" />
+            <LyraDataGridColumn TItem="PipelineTemplateVersionSummaryDto" Property="CreatedByUsername" Title="@L["CreatedBy"]" Filterable="true" />
+            <LyraDataGridColumn TItem="PipelineTemplateVersionSummaryDto" Property="CreatedAt" Title="@L["Date"]" Width="12rem" FormatString="{0:g}" Filterable="true" />
         </Columns>
     </AetheusDataGrid>
 
     @if (_latestVersion > 1)
     {
-        <OmniCard>
-            <OmniRow Gap="OmniSpacing.Medium" Class="omni-u-mb-md">
-                <OmniFormField For="oe-pages-pipelines-pipelinetemplatehistory-numeric-1"><LabelContent>@L["OriginalVersion"]</LabelContent><ChildContent><OmniNumeric TValue="int" Value="@_originalVersion" ValueChanged="@OnOriginalVersionChanged" Minimum="1" Maximum="@_latestVersion" Id="oe-pages-pipelines-pipelinetemplatehistory-numeric-1"  ValueExpression="@(() => _originalVersion)"/></ChildContent></OmniFormField>
-                <OmniFormField For="oe-pages-pipelines-pipelinetemplatehistory-numeric-2"><LabelContent>@L["ModifiedVersion"]</LabelContent><ChildContent><OmniNumeric TValue="int" Value="@_modifiedVersion" ValueChanged="@OnModifiedVersionChanged" Minimum="1" Maximum="@_latestVersion" Id="oe-pages-pipelines-pipelinetemplatehistory-numeric-2"  ValueExpression="@(() => _modifiedVersion)"/></ChildContent></OmniFormField>
-            </OmniRow>
+        <LyraCard>
+            <LyraRow Gap="LyraSpacing.Medium" Class="lyra-u-mb-md">
+                <LyraFormField For="oe-pages-pipelines-pipelinetemplatehistory-numeric-1"><LabelContent>@L["OriginalVersion"]</LabelContent><ChildContent><LyraNumeric TValue="int" Value="@_originalVersion" ValueChanged="@OnOriginalVersionChanged" Minimum="1" Maximum="@_latestVersion" Id="oe-pages-pipelines-pipelinetemplatehistory-numeric-1"  ValueExpression="@(() => _originalVersion)"/></ChildContent></LyraFormField>
+                <LyraFormField For="oe-pages-pipelines-pipelinetemplatehistory-numeric-2"><LabelContent>@L["ModifiedVersion"]</LabelContent><ChildContent><LyraNumeric TValue="int" Value="@_modifiedVersion" ValueChanged="@OnModifiedVersionChanged" Minimum="1" Maximum="@_latestVersion" Id="oe-pages-pipelines-pipelinetemplatehistory-numeric-2"  ValueExpression="@(() => _modifiedVersion)"/></ChildContent></LyraFormField>
+            </LyraRow>
             @if (_yamlLoadFailed)
             {
-                <OmniAlert Severity="OmniSeverity.Danger">
+                <LyraAlert Severity="LyraSeverity.Danger">
                     @L["LoadFailed"]
-                    <OmniButton Variant="OmniButtonVariant.Secondary" OnClick="@LoadSelectedYamlAsync"><Icon><OmniIcon Name="OmniIconName.Refresh" /></Icon><ChildContent><span>@L["Retry"]</span></ChildContent></OmniButton>
-                </OmniAlert>
+                    <LyraButton Variant="LyraButtonVariant.Secondary" OnClick="@LoadSelectedYamlAsync"><Icon><LyraIcon Name="LyraIconName.Refresh" /></Icon><ChildContent><span>@L["Retry"]</span></ChildContent></LyraButton>
+                </LyraAlert>
             }
             else
             {
@@ -58,10 +58,10 @@ else
                    (the viewer repaints when the new values arrive), no loader replaces it. *@
                 <VeilHold Busy="@_yamlLoading" />
                 <div data-testid="template-yaml-zone">
-                    <OmniDiffViewer Original="@_originalYaml" Modified="@_modifiedYaml" Language="yaml" Height="24rem" InteropModulePath="@EditorModules.Frame" ShowNavigation="true" Label="@L["Diff"]" />
+                    <LyraDiffViewer Original="@_originalYaml" Modified="@_modifiedYaml" Language="yaml" Height="24rem" InteropModulePath="@EditorModules.Frame" ShowNavigation="true" Label="@L["Diff"]" />
                 </div>
             }
-        </OmniCard>
+        </LyraCard>
     }
-    </OmniStack>
+    </LyraStack>
 }

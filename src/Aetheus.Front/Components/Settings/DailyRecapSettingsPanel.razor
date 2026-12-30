@@ -8,114 +8,115 @@
 }
 else if (_settings is null)
 {
-    <OmniAlert Severity="OmniSeverity.Danger">@L["LoadFailed"]</OmniAlert>
+    <LyraAlert Severity="LyraSeverity.Danger">@L["LoadFailed"]</LyraAlert>
 }
 else
 {
-    <OmniSettingsSection Title="@L["DailyRecapTitle"]" Description="@L["DailyRecapDescription"]" Class="daily-recap-settings">
-        <OmniStack Orientation="OmniOrientation.Vertical" Gap="OmniSpacing.Medium">
-            <OmniAlert Severity="@LastSeverity" Title="@L["DailyRecapLastTitle"]" Class="daily-recap-last">
+    <LyraSettingsSection Title="@L["DailyRecapTitle"]" Description="@L["DailyRecapDescription"]" Class="daily-recap-settings">
+        <LyraStack Orientation="LyraOrientation.Vertical" Gap="LyraSpacing.Medium">
+            <LyraAlert Severity="@LastSeverity" Title="@L["DailyRecapLastTitle"]" Class="daily-recap-last">
                 <ChildContent>@LastText</ChildContent>
-            </OmniAlert>
+            </LyraAlert>
 
-            <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-m-0 daily-recap-next-recipients">@NextRecipientsText</OmniText>
+            <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-m-0 daily-recap-next-recipients">@NextRecipientsText</LyraText>
 
-            <OmniTemplateForm TModel="EditModel" Model="@_model" OnValidSubmit="SaveAsync">
-                <OmniDataAnnotationsValidator Localizer="@L" />
-                <OmniStack Orientation="OmniOrientation.Vertical" Gap="OmniSpacing.Medium">
-                    <OmniSwitch @bind-Value="_model.Enabled" Class="daily-recap-enabled">@L["DailyRecapEnabled"]</OmniSwitch>
+            <LyraTemplateForm TModel="EditModel" Model="@_model" OnValidSubmit="SaveAsync">
+                <UnsavedFormSignal />
+                <LyraDataAnnotationsValidator Localizer="@L" />
+                <LyraStack Orientation="LyraOrientation.Vertical" Gap="LyraSpacing.Medium">
+                    <LyraSwitch @bind-Value="_model.Enabled" Class="daily-recap-enabled">@L["DailyRecapEnabled"]</LyraSwitch>
 
-                    <OmniRow Gap="OmniSpacing.Large">
-                        <OmniColumn Span="12" MediumSpan="4">
-                            <OmniFormField Label="@L["DailyRecapSendTime"]" For="daily-recap-time" Required="true" Class="omni-u-w-100">
-                                <OmniTimePicker Id="daily-recap-time" @bind-Value="_model.SendTime" Step="TimeSpan.FromMinutes(5)" Class="omni-u-w-100" />
+                    <LyraRow Gap="LyraSpacing.Large">
+                        <LyraColumn Span="12" MediumSpan="4">
+                            <LyraFormField Label="@L["DailyRecapSendTime"]" For="daily-recap-time" Required="true" Class="lyra-u-w-100">
+                                <LyraTimePicker Id="daily-recap-time" @bind-Value="_model.SendTime" Step="TimeSpan.FromMinutes(5)" Class="lyra-u-w-100" />
                                 <ValidationMessage For="@(() => _model.SendTime)" />
-                            </OmniFormField>
-                        </OmniColumn>
-                        <OmniColumn Span="12" MediumSpan="4">
-                            <OmniFormField Label="@L["DailyRecapTimeZone"]" For="daily-recap-zone" Required="true" Help="@L["DailyRecapTimeZoneHint"]" Class="omni-u-w-100">
-                                <OmniTextBox Id="daily-recap-zone" @bind-Value="_model.TimeZoneId" Class="omni-u-w-100" />
+                            </LyraFormField>
+                        </LyraColumn>
+                        <LyraColumn Span="12" MediumSpan="4">
+                            <LyraFormField Label="@L["DailyRecapTimeZone"]" For="daily-recap-zone" Required="true" Help="@L["DailyRecapTimeZoneHint"]" Class="lyra-u-w-100">
+                                <LyraTextBox Id="daily-recap-zone" @bind-Value="_model.TimeZoneId" Class="lyra-u-w-100" />
                                 <ValidationMessage For="@(() => _model.TimeZoneId)" />
-                            </OmniFormField>
-                        </OmniColumn>
-                        <OmniColumn Span="12" MediumSpan="4">
-                            <OmniFormField Label="@L["DailyRecapLanguage"]" For="daily-recap-language" Class="omni-u-w-100">
-                                <OmniDropDown Id="daily-recap-language" @bind-Value="_model.Language" Options="@_languages" Class="omni-u-w-100" />
-                            </OmniFormField>
-                        </OmniColumn>
-                    </OmniRow>
+                            </LyraFormField>
+                        </LyraColumn>
+                        <LyraColumn Span="12" MediumSpan="4">
+                            <LyraFormField Label="@L["DailyRecapLanguage"]" For="daily-recap-language" Class="lyra-u-w-100">
+                                <LyraDropDown Id="daily-recap-language" @bind-Value="_model.Language" Options="@_languages" Class="lyra-u-w-100" />
+                            </LyraFormField>
+                        </LyraColumn>
+                    </LyraRow>
 
                     <div role="group" aria-labelledby="daily-recap-sections-label">
-                        <OmniText Element="OmniTextElement.Strong" Id="daily-recap-sections-label">@L["DailyRecapSections"]</OmniText>
+                        <LyraText Element="LyraTextElement.Strong" Id="daily-recap-sections-label">@L["DailyRecapSections"]</LyraText>
                         <div class="daily-recap-sections">
                             @foreach (var section in _model.Sections)
                             {
-                                <OmniCheckBox @bind-Value="section.Included" Class="daily-recap-section">@L.Localize(section.Section)</OmniCheckBox>
+                                <LyraCheckBox @bind-Value="section.Included" Class="daily-recap-section">@L.Localize(section.Section)</LyraCheckBox>
                             }
                         </div>
                     </div>
 
-                    <OmniFormField Label="@L["DailyRecapRecipients"]" For="daily-recap-new-recipient" Required="true"
-                                   Help="@RecipientsHint" Error="@_recipientError" Class="omni-u-w-100 daily-recap-recipients">
-                        <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Small" Align="OmniAlignment.Center">
-                            <OmniTextBox Id="daily-recap-new-recipient" Type="OmniTextBoxType.Email" @bind-Value="_model.NewRecipient"
+                    <LyraFormField Label="@L["DailyRecapRecipients"]" For="daily-recap-new-recipient" Required="true"
+                                   Help="@RecipientsHint" Error="@_recipientError" Class="lyra-u-w-100 daily-recap-recipients">
+                        <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.Small" Align="LyraAlignment.Center">
+                            <LyraTextBox Id="daily-recap-new-recipient" Type="LyraTextBoxType.Email" @bind-Value="_model.NewRecipient"
                                          Placeholder="@L["DailyRecapRecipientPlaceholder"]" Autocomplete="email" Class="daily-recap-new-recipient" />
-                            <OmniButton Variant="OmniButtonVariant.Secondary" OnClick="@(() => AddRecipient())" Class="daily-recap-add-recipient">
-                                <Icon><OmniIcon Name="OmniIconName.Add" /></Icon><ChildContent><span>@L["DailyRecapAddRecipient"]</span></ChildContent>
-                            </OmniButton>
-                        </OmniStack>
-                    </OmniFormField>
-                    <OmniDataList TItem="string" Items="@_model.Recipients" Class="daily-recap-recipient-list">
+                            <LyraButton Variant="LyraButtonVariant.Secondary" OnClick="@(() => AddRecipient())" Class="daily-recap-add-recipient">
+                                <Icon><LyraIcon Name="LyraIconName.Add" /></Icon><ChildContent><span>@L["DailyRecapAddRecipient"]</span></ChildContent>
+                            </LyraButton>
+                        </LyraStack>
+                    </LyraFormField>
+                    <LyraDataList TItem="string" Items="@_model.Recipients" Class="daily-recap-recipient-list">
                         <ItemTemplate Context="address">
                             <div class="daily-recap-recipient">
                                 <span class="daily-recap-recipient-address">@address</span>
-                                <OmniButton Variant="OmniButtonVariant.Danger" Size="OmniControlSize.Small" OnClick="@(() => RemoveRecipient(address))"
+                                <LyraButton Variant="LyraButtonVariant.Danger" Size="LyraControlSize.Small" OnClick="@(() => RemoveRecipient(address))"
                                             Class="daily-recap-remove-recipient" Label="@L["DailyRecapRemoveRecipient", address]" title="@L["DailyRecapRemoveRecipient", address]">
-                                    <Icon><OmniIcon Name="OmniIconName.Delete" /></Icon>
-                                </OmniButton>
+                                    <Icon><LyraIcon Name="LyraIconName.Delete" /></Icon>
+                                </LyraButton>
                             </div>
                         </ItemTemplate>
                         <EmptyContent>
-                            <OmniText Element="OmniTextElement.Paragraph" Tone="OmniTextTone.Muted" Class="omni-u-m-0 daily-recap-recipients-empty">@L["DailyRecapRecipientsEmpty"]</OmniText>
+                            <LyraText Element="LyraTextElement.Paragraph" Tone="LyraTextTone.Muted" Class="lyra-u-m-0 daily-recap-recipients-empty">@L["DailyRecapRecipientsEmpty"]</LyraText>
                         </EmptyContent>
-                    </OmniDataList>
+                    </LyraDataList>
                     <ValidationMessage For="@(() => _model.Recipients)" />
 
                     <div>
-                        <OmniButton Variant="OmniButtonVariant.Primary" ButtonType="OmniButtonType.Submit" Busy="@_saving" Class="daily-recap-save">
-                            <Icon><OmniIcon Name="OmniIconName.Save" /></Icon><ChildContent><span>@L["Save"]</span></ChildContent>
-                        </OmniButton>
+                        <LyraButton Variant="LyraButtonVariant.Primary" ButtonType="LyraButtonType.Submit" Busy="@_saving" Class="daily-recap-save">
+                            <Icon><LyraIcon Name="LyraIconName.Save" /></Icon><ChildContent><span>@L["Save"]</span></ChildContent>
+                        </LyraButton>
                     </div>
-                </OmniStack>
-            </OmniTemplateForm>
+                </LyraStack>
+            </LyraTemplateForm>
 
-            <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Small" Wrap="true" Class="daily-recap-actions">
-                <OmniButton Variant="OmniButtonVariant.Primary" OnClick="SendNowAsync" Busy="@_sending" Class="daily-recap-send-now" title="@SendNowHint">
-                    <Icon><OmniIcon Name="OmniIconName.PaperPlaneRight" /></Icon><ChildContent><span>@L["DailyRecapSendNow"]</span></ChildContent>
-                </OmniButton>
+            <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.Small" Wrap="true" Class="daily-recap-actions">
+                <LyraButton Variant="LyraButtonVariant.Primary" OnClick="SendNowAsync" Busy="@_sending" Class="daily-recap-send-now" title="@SendNowHint">
+                    <Icon><LyraIcon Name="LyraIconName.PaperPlaneRight" /></Icon><ChildContent><span>@L["DailyRecapSendNow"]</span></ChildContent>
+                </LyraButton>
                 @* STD-BTN detection 11: DailyRecapSendNow visible, the other actions in the menu. *@
-                <OmniOverflowMenu Label="@L["MoreActions"]">
-                    <OmniMenuItem OnClick="TogglePreviewAsync" Disabled="@_previewLoading" Class="daily-recap-preview-toggle">
-                        <Icon><OmniIcon Name="@(_preview is null ? OmniIconName.Eye : OmniIconName.EyeSlash)" /></Icon>
+                <LyraOverflowMenu Label="@L["MoreActions"]">
+                    <LyraMenuItem OnClick="TogglePreviewAsync" Disabled="@_previewLoading" Class="daily-recap-preview-toggle">
+                        <Icon><LyraIcon Name="@(_preview is null ? LyraIconName.Eye : LyraIconName.EyeSlash)" /></Icon>
                         <ChildContent>@(_preview is null ? L["DailyRecapShowPreview"] : L["DailyRecapHidePreview"])</ChildContent>
-                    </OmniMenuItem>
-                </OmniOverflowMenu>
-            </OmniStack>
+                    </LyraMenuItem>
+                </LyraOverflowMenu>
+            </LyraStack>
 
             @if (_sendResult is { } result)
             {
-                <OmniAlert Severity="@SendSeverity(result)" Title="@SendTitle(result)" Class="daily-recap-send-result">
+                <LyraAlert Severity="@SendSeverity(result)" Title="@SendTitle(result)" Class="daily-recap-send-result">
                     <ChildContent>@result.Message</ChildContent>
-                </OmniAlert>
+                </LyraAlert>
             }
 
             @if (_preview is { } preview)
             {
-                <OmniStack Orientation="OmniOrientation.Vertical" Gap="OmniSpacing.Small" Class="daily-recap-preview">
-                    <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-m-0 daily-recap-preview-subject">@L["DailyRecapPreviewTitle", preview.Subject]</OmniText>
+                <LyraStack Orientation="LyraOrientation.Vertical" Gap="LyraSpacing.Small" Class="daily-recap-preview">
+                    <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-m-0 daily-recap-preview-subject">@L["DailyRecapPreviewTitle", preview.Subject]</LyraText>
                     <div @ref="_previewHost" class="daily-recap-preview-frame"></div>
-                </OmniStack>
+                </LyraStack>
             }
-        </OmniStack>
-    </OmniSettingsSection>
+        </LyraStack>
+    </LyraSettingsSection>
 }

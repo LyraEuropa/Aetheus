@@ -1,73 +1,73 @@
 @* SPDX-License-Identifier: EUPL-1.2 *@
 @* Recette R-8 (option B): the server's daily reboot, scheduled by Aetheus and run by the agent. One main action is
    visible (schedule, or change the schedule); switching the schedule on or off and deleting it sit in its menu. *@
-<OmniCard>
-    <OmniStack Orientation="OmniOrientation.Vertical" Gap="OmniSpacing.Medium">
-        <OmniText Element="OmniTextElement.Title">@L["ServerRebootCardTitle"]</OmniText>
-        <OmniText Element="OmniTextElement.Paragraph" Tone="OmniTextTone.Muted">@L["ServerRebootCardDescription"]</OmniText>
+<LyraCard>
+    <LyraStack Orientation="LyraOrientation.Vertical" Gap="LyraSpacing.Medium">
+        <LyraText Element="LyraTextElement.Title">@L["ServerRebootCardTitle"]</LyraText>
+        <LyraText Element="LyraTextElement.Paragraph" Tone="LyraTextTone.Muted">@L["ServerRebootCardDescription"]</LyraText>
         @if (_loading)
         {
-            <OmniText Tone="OmniTextTone.Muted">@L["Loading"]</OmniText>
+            <LyraText Tone="LyraTextTone.Muted">@L["Loading"]</LyraText>
         }
         else if (_loadFailed)
         {
-            <OmniAlert Severity="OmniSeverity.Danger" data-testid="server-reboot-load-failed">@L["ServerRebootLoadFailed"]</OmniAlert>
+            <LyraAlert Severity="LyraSeverity.Danger" data-testid="server-reboot-load-failed">@L["ServerRebootLoadFailed"]</LyraAlert>
         }
         else if (_schedule is not { } schedule)
         {
-            <OmniText Element="OmniTextElement.Paragraph" data-testid="server-reboot-none">@L["ServerRebootNone"]</OmniText>
+            <LyraText Element="LyraTextElement.Paragraph" data-testid="server-reboot-none">@L["ServerRebootNone"]</LyraText>
             @if (WindowsServer)
             {
-                <OmniAlert Severity="OmniSeverity.Info" data-testid="server-reboot-windows">@L["ServerRebootWindowsUnsupported"]</OmniAlert>
+                <LyraAlert Severity="LyraSeverity.Info" data-testid="server-reboot-windows">@L["ServerRebootWindowsUnsupported"]</LyraAlert>
             }
             else if (CanManage)
             {
-                <OmniRow Gap="OmniSpacing.Small">
-                    <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@(() => EditAsync(null))" Busy="@_busy" data-testid="server-reboot-schedule"><Icon><OmniIcon Name="OmniIconName.CalendarCheck" /></Icon><ChildContent><span>@L["ServerRebootScheduleAction"]</span></ChildContent></OmniButton>
-                </OmniRow>
+                <LyraRow Gap="LyraSpacing.Small">
+                    <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@(() => EditAsync(null))" Busy="@_busy" data-testid="server-reboot-schedule"><Icon><LyraIcon Name="LyraIconName.CalendarCheck" /></Icon><ChildContent><span>@L["ServerRebootScheduleAction"]</span></ChildContent></LyraButton>
+                </LyraRow>
             }
         }
         else
         {
-            <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Small" Align="OmniAlignment.Center" Wrap="true">
-                <OmniBadge Tone="@(schedule.Enabled ? OmniTone.Success : OmniTone.Neutral)" Icon="@(BadgeIcon.ForState(schedule.Enabled ? OmniTone.Success : OmniTone.Neutral))" data-testid="server-reboot-state">@L[schedule.Enabled ? "Enabled" : "Disabled"]</OmniBadge>
-                <OmniText Element="OmniTextElement.Strong" data-testid="server-reboot-when">@ServerRebootStatusText.When(L, schedule)</OmniText>
-            </OmniStack>
-            <OmniText Element="OmniTextElement.Paragraph" data-testid="server-reboot-outcome">@ServerRebootStatusText.Outcome(L, schedule)</OmniText>
+            <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.Small" Align="LyraAlignment.Center" Wrap="true">
+                <LyraBadge Tone="@(schedule.Enabled ? LyraTone.Success : LyraTone.Neutral)" Icon="@(BadgeIcon.ForState(schedule.Enabled ? LyraTone.Success : LyraTone.Neutral))" data-testid="server-reboot-state">@L[schedule.Enabled ? "Enabled" : "Disabled"]</LyraBadge>
+                <LyraText Element="LyraTextElement.Strong" data-testid="server-reboot-when">@ServerRebootStatusText.When(L, schedule)</LyraText>
+            </LyraStack>
+            <LyraText Element="LyraTextElement.Paragraph" data-testid="server-reboot-outcome">@ServerRebootStatusText.Outcome(L, schedule)</LyraText>
             @if (WindowsServer)
             {
-                <OmniAlert Severity="OmniSeverity.Info" data-testid="server-reboot-windows">@L["ServerRebootWindowsUnsupported"]</OmniAlert>
+                <LyraAlert Severity="LyraSeverity.Info" data-testid="server-reboot-windows">@L["ServerRebootWindowsUnsupported"]</LyraAlert>
             }
             else
             {
                 @if (ServerRebootStatusText.Update(L, schedule) is { } update)
                 {
                     @* O-36: the system updates applied a little before the reboot (Linux only). *@
-                    <OmniText Element="OmniTextElement.Paragraph" Tone="OmniTextTone.Muted" data-testid="server-reboot-update">@update</OmniText>
+                    <LyraText Element="LyraTextElement.Paragraph" Tone="LyraTextTone.Muted" data-testid="server-reboot-update">@update</LyraText>
                 }
                 @if (!schedule.AgentCanReboot)
                 {
-                    <OmniAlert Severity="OmniSeverity.Warning" data-testid="server-reboot-no-capability">@L["ServerRebootNoCapability"]</OmniAlert>
+                    <LyraAlert Severity="LyraSeverity.Warning" data-testid="server-reboot-no-capability">@L["ServerRebootNoCapability"]</LyraAlert>
                 }
             }
             @if (CanManage && WindowsServer)
             {
                 @* O-31b: a schedule left from before the refusal can only be removed on a Windows server. *@
-                <OmniRow Gap="OmniSpacing.Small">
-                    <OmniButton Variant="OmniButtonVariant.Danger" OnClick="@(() => DeleteAsync(schedule))" Busy="@_busy" data-testid="server-reboot-delete"><Icon><OmniIcon Name="OmniIconName.Delete" /></Icon><ChildContent><span>@L["Delete"]</span></ChildContent></OmniButton>
-                </OmniRow>
+                <LyraRow Gap="LyraSpacing.Small">
+                    <LyraButton Variant="LyraButtonVariant.Danger" OnClick="@(() => DeleteAsync(schedule))" Busy="@_busy" data-testid="server-reboot-delete"><Icon><LyraIcon Name="LyraIconName.Delete" /></Icon><ChildContent><span>@L["Delete"]</span></ChildContent></LyraButton>
+                </LyraRow>
             }
             else if (CanManage)
             {
                 @* STD-BTN detection 11: the change is visible, the other actions are in the menu. *@
-                <OmniRow Gap="OmniSpacing.Small">
-                    <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@(() => EditAsync(schedule))" Busy="@_busy" data-testid="server-reboot-edit"><Icon><OmniIcon Name="OmniIconName.Edit" /></Icon><ChildContent><span>@L["ServerRebootEditAction"]</span></ChildContent></OmniButton>
-                    <OmniOverflowMenu Label="@L["MoreActions"]" Disabled="@_busy">
-                        <OmniMenuItem OnClick="@(() => ToggleAsync(schedule))"><Icon><OmniIcon Name="@(schedule.Enabled ? OmniIconName.Pause : OmniIconName.Play)" /></Icon><ChildContent>@L[schedule.Enabled ? "ServerRebootDisableAction" : "ServerRebootEnableAction"]</ChildContent></OmniMenuItem>
-                        <OmniMenuItem Tone="OmniTone.Danger" OnClick="@(() => DeleteAsync(schedule))"><Icon><OmniIcon Name="OmniIconName.Delete" /></Icon><ChildContent>@L["ServerRebootDeleteAction"]</ChildContent></OmniMenuItem>
-                    </OmniOverflowMenu>
-                </OmniRow>
+                <LyraRow Gap="LyraSpacing.Small">
+                    <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@(() => EditAsync(schedule))" Busy="@_busy" data-testid="server-reboot-edit"><Icon><LyraIcon Name="LyraIconName.Edit" /></Icon><ChildContent><span>@L["ServerRebootEditAction"]</span></ChildContent></LyraButton>
+                    <LyraOverflowMenu Label="@L["MoreActions"]" Disabled="@_busy">
+                        <LyraMenuItem OnClick="@(() => ToggleAsync(schedule))"><Icon><LyraIcon Name="@(schedule.Enabled ? LyraIconName.Pause : LyraIconName.Play)" /></Icon><ChildContent>@L[schedule.Enabled ? "ServerRebootDisableAction" : "ServerRebootEnableAction"]</ChildContent></LyraMenuItem>
+                        <LyraMenuItem Tone="LyraTone.Danger" OnClick="@(() => DeleteAsync(schedule))"><Icon><LyraIcon Name="LyraIconName.Delete" /></Icon><ChildContent>@L["ServerRebootDeleteAction"]</ChildContent></LyraMenuItem>
+                    </LyraOverflowMenu>
+                </LyraRow>
             }
         }
-    </OmniStack>
-</OmniCard>
+    </LyraStack>
+</LyraCard>

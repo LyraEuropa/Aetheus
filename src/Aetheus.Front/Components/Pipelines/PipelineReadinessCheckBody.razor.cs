@@ -8,7 +8,7 @@ namespace Aetheus.Front.Components.Pipelines;
 public partial class PipelineReadinessCheckBody
 {
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private NavigationManager Nav { get; set; } = default!;
 
     [Parameter, EditorRequired] public PipelineSetupReadinessCheckDto Check { get; set; } = default!;
@@ -34,7 +34,7 @@ public partial class PipelineReadinessCheckBody
         var created = await Dialog.OpenAsync<GitRepositoryCreateDialog>(
             L["NewRepository"].Value,
             new Dictionary<string, object?> { [nameof(GitRepositoryCreateDialog.ProjectId)] = ProjectId },
-            new OmniDialogOptions { Width = "500px", AutoFocusFirstElement = false });
+            new LyraDialogOptions { Width = "500px", AutoFocusFirstElement = false });
         // R-31: the new repository page tells how to push the code and leads back to this page.
         if (GitRepositoryCreateDialog.RepositoryPageHref(created, ReturnUrl, Nav) is { } href)
             Nav.NavigateTo(href);

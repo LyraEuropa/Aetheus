@@ -64,13 +64,13 @@ public class ServerAppsSectionTests : BunitContext
     }
 
     [Theory]
-    [InlineData(ServerAppStatus.Running, OmniTone.Success)]
-    [InlineData(ServerAppStatus.Stopped, OmniTone.Neutral)]
-    [InlineData(ServerAppStatus.Error, OmniTone.Danger)]
-    public void GetAppStatusBadge_ReturnsExpected(ServerAppStatus status, OmniTone expected)
+    [InlineData(ServerAppStatus.Running, LyraTone.Success)]
+    [InlineData(ServerAppStatus.Stopped, LyraTone.Neutral)]
+    [InlineData(ServerAppStatus.Error, LyraTone.Danger)]
+    public void GetAppStatusBadge_ReturnsExpected(ServerAppStatus status, LyraTone expected)
     {
         var method = typeof(ServerAppsSection).GetMethod("GetAppStatusBadge", BindingFlags.NonPublic | BindingFlags.Static)!;
-        var result = (OmniTone)method.Invoke(null, [status])!;
+        var result = (LyraTone)method.Invoke(null, [status])!;
         Assert.Equal(expected, result);
     }
 

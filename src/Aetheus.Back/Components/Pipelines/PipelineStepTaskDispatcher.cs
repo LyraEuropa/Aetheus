@@ -96,6 +96,10 @@ public sealed class PipelineStepTaskDispatcher(
         var stepsByLeg = stageSteps.GroupBy(s => s.MatrixLeg ?? string.Empty);
         var matrixLegs = ExpandMatrix(stageDef.Matrix);
         var creationState = new StageTaskCreationState { ProjectId = projectId };
+        // Per stage and not per task type: a typed step (bluegreen-*, smoke, release) deploys like a shell one (D21-27).
+        var isDeployment = PipelineDeploymentStages.Deploys(stageDef);
+        bool? changesHost = isDeployment ? PipelineDeploymentStages.ChangesHost(stageDef) : null;
+        stageSteps.ForEach(step => (step.IsDeployment, step.ChangesHost) = (isDeployment, changesHost));
         foreach (var legGroup in stepsByLeg)
         {
             var legVars = ResolveLegVariables(stageVars, legGroup.Key, matrixLegs);

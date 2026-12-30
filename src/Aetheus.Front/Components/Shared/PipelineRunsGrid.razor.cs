@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: EUPL-1.2
-using OmniEurope.Blazor.Components;
+using System.Text.Json;
+using LyraEuropa.Blazor.Components;
 
 namespace Aetheus.Front.Components.Shared;
 
@@ -11,7 +12,11 @@ public partial class PipelineRunsGrid
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
     [Inject] private ApiClient Api { get; set; } = default!;
     [Inject] private NotifyHelper Toast { get; set; } = default!;
-    [Inject] private OmniDialogService Dialogs { get; set; } = default!;
+    [Inject] private LyraDialogService Dialogs { get; set; } = default!;
+    [Inject] private IUserPreferences Preferences { get; set; } = default!;
+    [Inject] private LyraPreferences LibraryPreferences { get; set; } = default!;
+    [Inject] private RunsGridVisitSorts VisitSorts { get; set; } = default!;
+    [Inject] private ILogger<PipelineRunsGrid> Logger { get; set; } = default!;
 
     [Parameter, EditorRequired] public IReadOnlyList<PipelineRunDto> Items { get; set; } = [];
     [Parameter] public bool GroupByProject { get; set; }
@@ -21,8 +26,10 @@ public partial class PipelineRunsGrid
     [Parameter] public bool ShowDurationInCompact { get; set; }
     [Parameter] public bool IsLoading { get; set; }
 
-    /// <summary>The dashboard's order: runs in progress first, then the most recently finished first (instead of the newest start).</summary>
-    [Parameter] public bool OrderByCompletion { get; set; }
+    /// <summary>The key the grid's filters and column widths are kept under, one per place the grid is shown. It starts with
+    /// <see cref="RunsGridState.StateKeyPrefix"/>, which is how its sort is recognised and never saved.</summary>
+    [Parameter] public string StateKey { get; set; } = RunsGridState.StateKeyPrefix;
+    /// <summary>How many groups are listed. The groups in progress are all listed, however many they are.</summary>
     [Parameter] public int MaxGroups { get; set; } = int.MaxValue;
     [Parameter] public int? ServerId { get; set; }
     [Parameter] public string? CssClass { get; set; }
@@ -36,12 +43,13 @@ public partial class PipelineRunsGrid
     /// <summary>Raised after a run was cancelled, so the host can refresh its own data.</summary>
     [Parameter] public EventCallback OnRunCancelled { get; set; }
 
+    private bool _stateReady;
     private int? _cancelling;
     private IReadOnlyList<PipelineRunDto>? _groupedSource;
     private IReadOnlyList<PipelineRunTableItem> _displayItems = [];
     private int? _expandedRunId;
     private IReadOnlyList<object> _expandedKeys = [];
-    private OmniDataGrid<PipelineRunTableItem>? _grid;
+    private LyraDataGrid<PipelineRunTableItem>? _grid;
     private static readonly TimeSpan NewRowHighlight = TimeSpan.FromSeconds(5);
 
     // Header filter text, built once so the column sees the same delegate on every render.
@@ -52,6 +60,58 @@ public partial class PipelineRunsGrid
     private bool UsesVirtualization => Virtualize && !DisplayItems.Any(run => run.LinkedRuns.Count > 0);
     private string GridCssClass =>
         $"pipeline-runs-grid aetheus-clickable-rows{(DisplayItems.Any(run => run.LinkedRuns.Count > 0) ? " pipeline-runs-grouped" : string.Empty)}{(Compact ? " pipeline-runs-compact" : string.Empty)}{(FillHeight ? " pipeline-grid-fill" : string.Empty)}{(UsesVirtualization ? " pipeline-grid-virtualized" : string.Empty)}{(string.IsNullOrWhiteSpace(CssClass) ? string.Empty : $" {CssClass}")}";
+
+    protected override async Task OnInitializedAsync()
+    {
+        await ForgetSavedSortAsync();
+        _stateReady = true;
+    }
+
+    /// <summary>
+    /// D23-1: a runs grid opens on its default order, the runs in progress first. The server never holds its sort
+    /// (<see cref="Users.ApiPreferenceStore"/>), but the browser's copy of the state does while the list is on screen: a
+    /// sort left there by an earlier visit is taken out before the grid reads it.
+    /// </summary>
+    private async Task ForgetSavedSortAsync()
+    {
+        var key = RunsGridState.PreferenceKey(StateKey);
+        VisitSorts.Set(key, null);
+        try
+        {
+            if (await SavedStateWithSortAsync(key) is null)
+                return;
+            // The copy may be older than the server's: brought up to date first, so that writing it back without its sort
+            // does not undo a filter changed meanwhile on another device.
+            await SynchronizeAsync(key);
+            if (await SavedStateWithSortAsync(key) is { } state)
+                await Preferences.SetAsync(key, JsonSerializer.Deserialize<JsonElement>(RunsGridState.WithSorts(state, null)!));
+        }
+        catch (JSException exception)
+        {
+            // The browser refused its storage: the grid then reads no saved state either.
+            Logger.LogDebug(exception, "The saved sort of the grid state {Key} was not removed.", key);
+        }
+    }
+
+    /// <summary>The browser's copy of the state when it holds a sort, else null.</summary>
+    private async Task<string?> SavedStateWithSortAsync(string key)
+    {
+        var state = await Preferences.GetAsync<JsonElement?>(key);
+        return RunsGridState.SortsOf(state?.GetRawText()) is null ? null : state!.Value.GetRawText();
+    }
+
+    private async Task SynchronizeAsync(string key)
+    {
+        try
+        {
+            await LibraryPreferences.SyncAsync();
+        }
+        catch (Exception exception) when (exception is HttpRequestException or InvalidOperationException or OperationCanceledException)
+        {
+            // The server cannot answer now (or nobody is signed in): the list opens on what the browser holds.
+            Logger.LogDebug(exception, "The grid state {Key} was not synchronized before its sort was removed.", key);
+        }
+    }
 
     protected override async Task OnParametersSetAsync()
     {
@@ -64,8 +124,8 @@ public partial class PipelineRunsGrid
             await _grid.RefreshAsync();
 
         _groupedSource = Items;
-        _displayItems = PipelineRunTableItem.GroupRuns(Items, OrderByCompletion)
-            .Take(Math.Max(0, MaxGroups))
+        _displayItems = PipelineRunTableItem.GroupRuns(Items)
+            .Where((run, index) => run.HasActiveRun || index < MaxGroups)
             .ToList();
 
         if (_expandedRunId.HasValue)
@@ -87,7 +147,7 @@ public partial class PipelineRunsGrid
 
     private void OnRowClick(PipelineRunTableItem run) => Nav.NavigateTo(RunHref(run));
 
-    private static void OnRowRender(OmniDataGridRowRenderArgs<PipelineRunTableItem> args) =>
+    private static void OnRowRender(LyraDataGridRowRenderArgs<PipelineRunTableItem> args) =>
         args.Expandable = args.Item.LinkedRuns.Count > 0;
 
     /// <summary>Only a run that is still going anywhere can be cancelled. A run whose cancellation was
@@ -105,10 +165,10 @@ public partial class PipelineRunsGrid
         var confirmed = await Dialogs.Confirm(
             L["CancelRunConfirm"].Value,
             L["CancelRun"].Value,
-            new OmniConfirmOptions
+            new LyraConfirmOptions
             {
                 Destructive = true,
-                ConfirmIcon = OmniIconName.Stop,
+                ConfirmIcon = LyraIconName.Stop,
                 OkButtonText = L["Stop"].Value,
                 CancelButtonText = L["GoBack"].Value
             });

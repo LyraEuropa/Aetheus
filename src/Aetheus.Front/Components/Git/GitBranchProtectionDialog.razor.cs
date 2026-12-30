@@ -7,7 +7,7 @@ public partial class GitBranchProtectionDialog
     [Parameter] public int RepoId { get; set; }
 
     [Inject] private ApiClient Api { get; set; } = default!;
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private NotifyHelper Toast { get; set; } = default!;
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
 
@@ -15,7 +15,7 @@ public partial class GitBranchProtectionDialog
     private bool _preventDeletion = true;
     private bool _preventForcePush = true;
     private BranchProtectionLevel _protectionLevel = BranchProtectionLevel.NotProtected;
-    private List<OmniOption<BranchProtectionLevel>> _levels = [];
+    private List<LyraOption<BranchProtectionLevel>> _levels = [];
 
     protected override void OnInitialized() => _levels = BranchProtectionLevelOptions.Build(L);
 

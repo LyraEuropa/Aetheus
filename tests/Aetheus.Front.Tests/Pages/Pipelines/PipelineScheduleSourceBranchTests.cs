@@ -4,11 +4,11 @@ using System.Net;
 using Aetheus.Front.Components.Pipelines;
 using Aetheus.Front.Tests.TestDoubles;
 using Bunit;
+using LyraEuropa.Blazor.Components;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Time.Testing;
-using OmniEurope.Blazor.Components;
 
 namespace Aetheus.Front.Tests.Pages.Pipelines;
 
@@ -127,7 +127,7 @@ public sealed class PipelineScheduleSourceBranchTests : BunitContext
         Assert.Equal(new[] { "main", "develop", "release" }, Choices(cut));
     }
 
-    private ImmediateDialogService Dialogs => (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+    private ImmediateDialogService Dialogs => (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
 
     private IEnumerable<(string Method, string Url, string? Body)> BranchWrites() =>
         _handler.RequestDetails.Where(request => request.Method == "PUT" && request.Url.Contains("api/pipelines/11/source-branch", StringComparison.Ordinal));
@@ -189,9 +189,9 @@ public sealed class PipelineScheduleSourceBranchTests : BunitContext
 
         Choose(cut, "develop");
 
-        var overlay = Services.GetRequiredService<OmniOverlayService>();
-        cut.WaitForAssertion(() => Assert.Contains(overlay.Notifications, toast => toast.Severity == OmniSeverity.Danger), BunitTestHelper.AsyncRenderWait);
-        var toast = overlay.Notifications.Single(notification => notification.Severity == OmniSeverity.Danger);
+        var overlay = Services.GetRequiredService<LyraOverlayService>();
+        cut.WaitForAssertion(() => Assert.Contains(overlay.Notifications, toast => toast.Severity == LyraSeverity.Danger), BunitTestHelper.AsyncRenderWait);
+        var toast = overlay.Notifications.Single(notification => notification.Severity == LyraSeverity.Danger);
         Assert.Contains("aetheus-demo", toast.Message, StringComparison.Ordinal);
         Assert.Single(BranchWrites());
         cut.WaitForAssertion(() => Assert.Equal("main", Selected(cut)), BunitTestHelper.AsyncRenderWait);
@@ -215,8 +215,8 @@ public sealed class PipelineScheduleSourceBranchTests : BunitContext
     {
         var cut = await RenderPageAsync();
 
-        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("[data-omni-scheduler-appointment]")), BunitTestHelper.AsyncRenderWait);
-        Assert.Contains("branch main", cut.Find("[data-omni-scheduler-appointment^='11|']").OuterHtml, StringComparison.Ordinal);
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("[data-lyra-scheduler-appointment]")), BunitTestHelper.AsyncRenderWait);
+        Assert.Contains("branch main", cut.Find("[data-lyra-scheduler-appointment^='11|']").OuterHtml, StringComparison.Ordinal);
     }
 
     [Fact]

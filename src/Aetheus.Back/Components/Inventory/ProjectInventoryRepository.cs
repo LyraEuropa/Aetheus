@@ -11,7 +11,8 @@ internal sealed record InventoryRepositoryTarget(int Id, string DefaultBranch, b
 /// <see cref="ProjectDeploymentState.Choose"/>'s decision.</summary>
 /// <param name="DeployedReleaseCommit">The commit of the release carrying the Deployed status, null when none does.</param>
 /// <param name="PublishedReleaseCommit">The commit of the last published release, deployed or not.</param>
-/// <param name="CandidateCommit">The commit of the latest run of the project's candidate pipeline, whatever its status.</param>
+/// <param name="CandidateCommit">The commit of the latest run of the project's candidate or validation pipeline, whatever its
+/// status.</param>
 internal sealed record ProjectInventoryTarget(
     int ProjectId, int OrganizationId, string? RepositoryUrl, IReadOnlyList<InventoryRepositoryTarget> Repositories,
     string? DeployedReleaseCommit, string? PublishedReleaseCommit, string? CandidateCommit);
@@ -94,7 +95,8 @@ internal sealed class ProjectInventoryRepository(AppDbContext db) : IProjectInve
 
     /// <summary>
     /// User decision 2026-12-13: what a project that is not deployed would ship is its latest candidate, the run of its
-    /// candidate pipeline (<see cref="ProjectDeploymentState.CandidatePipelineId"/>) started last that names a commit. A failed
+    /// candidate or validation pipeline (<see cref="ProjectDeploymentState.CandidatePipelineIds"/>) started last that names a
+    /// commit. A failed
     /// or refused candidate counts too: it is still the latest statement of what would be delivered.
     /// </summary>
     private async Task<string?> GetCandidateCommitAsync(int projectId, CancellationToken ct)
@@ -104,10 +106,11 @@ internal sealed class ProjectInventoryRepository(AppDbContext db) : IProjectInve
             .OrderBy(pipeline => pipeline.Id)
             .Select(pipeline => new { pipeline.Id, pipeline.Name, pipeline.TemplateReferenceName })
             .ToListAsync(ct).ConfigureAwait(false);
-        if (ProjectDeploymentState.CandidatePipelineId(pipelines.Select(pipeline => (pipeline.Id, pipeline.Name, pipeline.TemplateReferenceName)))
-            is not { } candidateId) return null;
+        var candidateIds = ProjectDeploymentState.CandidatePipelineIds(
+            pipelines.Select(pipeline => (pipeline.Id, pipeline.Name, pipeline.TemplateReferenceName)));
+        if (candidateIds.Count == 0) return null;
         return await db.PipelineRuns.AsNoTracking()
-            .Where(run => run.PipelineId == candidateId && run.CommitHash != null && run.CommitHash != "")
+            .Where(run => candidateIds.Contains(run.PipelineId) && run.CommitHash != null && run.CommitHash != "")
             .OrderByDescending(run => run.Id)
             .Select(run => run.CommitHash)
             .FirstOrDefaultAsync(ct).ConfigureAwait(false);

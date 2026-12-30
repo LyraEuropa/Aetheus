@@ -13,7 +13,7 @@ namespace Aetheus.Back.Tests.Pipelines;
 /// 5421) sealed an empty coverage. The agent's service account has its temporary directory under an 8.3 short path
 /// (C:\WINDOWS\SERVIC~1\AETHEU~1\AppData\Local\Temp), where the CI default kept the per-project reports, and
 /// dotnet-coverage 18.12.0 merge, which reads each input as a file pattern, matches no file through a short-name segment:
-/// it writes <c>&lt;packages /&gt;</c> without line totals and succeeds (reproduced with the real tool on OE.Mail: 339/342
+/// it writes <c>&lt;packages /&gt;</c> without line totals and succeeds (reproduced with the real tool on LyraEuropa.Mail: 339/342
 /// through the long path, an empty report through the short one). The quality then re-measured on Linux, where a
 /// Windows-only solution cannot build (oe-diagnostics-quality 5428). The shell is the real one (the template's default
 /// run by <c>bash -eu</c> from a file); <c>dotnet</c> and <c>dotnet-coverage</c> are stand-ins: on <c>merge</c> the
@@ -185,7 +185,7 @@ public sealed class WindowsCiCoverageTests
             Directory.CreateDirectory(Path.Combine(root, "Demo.Tests"));
             await File.WriteAllTextAsync(
                 Path.Combine(root, "Demo.Tests", "Demo.Tests.csproj"),
-                "<Project Sdk=\"Microsoft.NET.Sdk\"><!-- Microsoft.NET.Test.Sdk xunit --></Project>", ct);
+                "<Project Sdk=\"Microsoft.NET.Sdk\"><ItemGroup><PackageReference Include=\"Microsoft.NET.Test.Sdk\" /><PackageReference Include=\"xunit\" /></ItemGroup></Project>", ct);
             Directory.CreateDirectory(Path.Combine(root, "Demo"));
             await File.WriteAllTextAsync(Path.Combine(root, "Demo", "Demo.csproj"), project, ct);
             var evidenceDirectory = Path.Combine(root, ".pipeline-artifacts", "test-evidence");

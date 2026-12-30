@@ -8,7 +8,7 @@ namespace Aetheus.Front.Tests.Pages.Pipelines;
 /// <summary>
 /// Recette R-14 and R-15 on the page of a run: the blocks of the page and of the overview are separated by the
 /// gap of their stack, never by a margin carried by a block (R-14), and the overview tiles follow the width of
-/// their own grid (R-15, OE <c>OmniTileGrid.MinColumnWidth</c>).
+/// their own grid (R-15, LE <c>LyraTileGrid.MinColumnWidth</c>).
 /// </summary>
 public sealed class PipelineRunSpacingTests : BunitContext
 {
@@ -48,14 +48,14 @@ public sealed class PipelineRunSpacingTests : BunitContext
             ]
         });
         var cut = Render<PipelineRun>(parameters => parameters.Add(component => component.RunId, id));
-        cut.WaitForState(() => cut.FindAll(".omni-tile-grid.run-overview-tiles").Count == 1);
+        cut.WaitForState(() => cut.FindAll(".lyra-tile-grid.run-overview-tiles").Count == 1);
         return cut;
     }
 
     private static bool CarriesAMargin(AngleSharp.Dom.IElement element) =>
-        element.ClassList.Any(name => name.StartsWith("omni-u-mt-", StringComparison.Ordinal)
-                                      || name.StartsWith("omni-u-mb-", StringComparison.Ordinal)
-                                      || name.StartsWith("omni-u-my-", StringComparison.Ordinal));
+        element.ClassList.Any(name => name.StartsWith("lyra-u-mt-", StringComparison.Ordinal)
+                                      || name.StartsWith("lyra-u-mb-", StringComparison.Ordinal)
+                                      || name.StartsWith("lyra-u-my-", StringComparison.Ordinal));
 
     [Fact]
     public void ThePage_IsOneStack_AndNoneOfItsBlocksCarriesAMargin()
@@ -63,11 +63,11 @@ public sealed class PipelineRunSpacingTests : BunitContext
         var cut = RenderRun(901, PipelineStatus.Failed);
 
         var page = cut.Find(".pipeline-run-page");
-        Assert.Contains("omni-stack", page.ClassName, StringComparison.Ordinal);
-        Assert.Contains("omni-stack--gap-md", page.ClassName, StringComparison.Ordinal);
+        Assert.Contains("lyra-stack", page.ClassName, StringComparison.Ordinal);
+        Assert.Contains("lyra-stack--gap-md", page.ClassName, StringComparison.Ordinal);
         // The header, the alerts and the tabs are the stack's direct children; the tabs are one of them.
         Assert.Contains(page.Children, child => child.ClassList.Contains("pipeline-run-tabs"));
-        Assert.Contains(page.Children, child => child.ClassList.Contains("omni-alert"));
+        Assert.Contains(page.Children, child => child.ClassList.Contains("lyra-alert"));
         Assert.All(page.Children, child => Assert.False(CarriesAMargin(child), child.OuterHtml[..Math.Min(160, child.OuterHtml.Length)]));
     }
 
@@ -77,8 +77,8 @@ public sealed class PipelineRunSpacingTests : BunitContext
         var cut = RenderRun(902, PipelineStatus.Failed);
 
         var overview = cut.Find(".run-overview");
-        Assert.Contains("omni-stack", overview.ClassName, StringComparison.Ordinal);
-        Assert.Contains("omni-stack--gap-md", overview.ClassName, StringComparison.Ordinal);
+        Assert.Contains("lyra-stack", overview.ClassName, StringComparison.Ordinal);
+        Assert.Contains("lyra-stack--gap-md", overview.ClassName, StringComparison.Ordinal);
         Assert.Contains(overview.Children, child => child.ClassList.Contains("run-overview-tiles"));
         Assert.Contains(overview.Children, child => child.ClassList.Contains("run-failed-card"));
         Assert.All(overview.Children, child => Assert.False(CarriesAMargin(child), child.ClassName));
@@ -88,7 +88,7 @@ public sealed class PipelineRunSpacingTests : BunitContext
 
     /// <summary>
     /// R-14: under the tab rail every tab starts at the same distance, the gap of the page stack (the panel's own
-    /// padding, set in app.css). A tab whose first block carried <c>omni-u-mt-md</c> sat further from the rail than
+    /// padding, set in app.css). A tab whose first block carried <c>lyra-u-mt-md</c> sat further from the rail than
     /// the overview, which has none.
     /// </summary>
     [Theory]
@@ -119,7 +119,7 @@ public sealed class PipelineRunSpacingTests : BunitContext
 
         var cut = Render<PipelineRun>(parameters => parameters.Add(component => component.RunId, id));
 
-        var panel = cut.WaitForElement(".pipeline-run-tabs > .omni-tabs__panel:not([hidden])");
+        var panel = cut.WaitForElement(".pipeline-run-tabs > .lyra-tabs__panel:not([hidden])");
         cut.WaitForAssertion(() => Assert.NotEmpty(panel.Children));
         Assert.All(panel.Children, child => Assert.False(CarriesAMargin(child), child.ClassName));
     }
@@ -130,8 +130,8 @@ public sealed class PipelineRunSpacingTests : BunitContext
         var cut = RenderRun(903, PipelineStatus.Success);
 
         var grid = cut.Find(".run-overview-tiles");
-        // OE marks a grid that has a MinColumnWidth: its column count follows its own width, not the window.
-        Assert.Contains("omni-tile-grid--fluid", grid.ClassName, StringComparison.Ordinal);
+        // LE marks a grid that has a MinColumnWidth: its column count follows its own width, not the window.
+        Assert.Contains("lyra-tile-grid--fluid", grid.ClassName, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -141,6 +141,6 @@ public sealed class PipelineRunSpacingTests : BunitContext
 
         // Owner decision of 2026-10-25 (recette R-45, replacing the R-15 one): every tile of the overview has the same
         // height; the Quality tile makes the others taller.
-        Assert.DoesNotContain("omni-tile-grid--natural-heights", cut.Find(".run-overview-tiles").ClassName, StringComparison.Ordinal);
+        Assert.DoesNotContain("lyra-tile-grid--natural-heights", cut.Find(".run-overview-tiles").ClassName, StringComparison.Ordinal);
     }
 }

@@ -11,13 +11,15 @@ public partial class ServiceConnectionEditDialog : EntityEditDialogBase
     private bool IsEdit => ConnectionId is not null;
     private EditModel _model = new();
     private bool _loading;
+    private OwningProjectField? _owner;
+    private bool? _savedOwnerless;
 
-    private List<OmniOption<ServiceConnectionType>> _types = [];
+    private List<LyraOption<ServiceConnectionType>> _types = [];
 
     protected override async Task OnInitializedAsync()
     {
         _types = Enum.GetValues<ServiceConnectionType>()
-            .Select(type => new OmniOption<ServiceConnectionType>(type, L.Localize(type)))
+            .Select(type => new LyraOption<ServiceConnectionType>(type, L.Localize(type)))
             .ToList();
         if (ConnectionId is not int id) return;
 
@@ -27,6 +29,7 @@ public partial class ServiceConnectionEditDialog : EntityEditDialogBase
             var detail = await Api.Settings.GetServiceConnectionAsync(id);
             if (detail is not null)
             {
+                _savedOwnerless = detail.ProjectId is null;
                 _model = new EditModel
                 {
                     Name = detail.Name,
@@ -44,6 +47,7 @@ public partial class ServiceConnectionEditDialog : EntityEditDialogBase
 
     private async Task SubmitAsync()
     {
+        if (_owner?.Validate() == false) return;
         await RunBusyAsync(async () =>
         {
             if (IsEdit)

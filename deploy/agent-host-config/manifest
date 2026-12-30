@@ -22,10 +22,10 @@ apache/aetheus-apache-module
 apache/aetheus-apache-read-site
 apache/logrotate.d/apache2 APACHE_LOG_RETENTION_DAYS
 apache/sudoers.d/aetheus-apache APACHE_CONFIGTEST_HELPER_PATH APACHE_RELOAD_HELPER_PATH APACHE_MODULE_HELPER_PATH APACHE_READ_SITE_HELPER_PATH AGENT_USER
-certbot/aetheus-certbot-issue ACME_WEBROOT
+certbot/aetheus-certbot-issue ACME_WEBROOT_QUOTED
 certbot/aetheus-acme-webroot.conf
 certbot/local-ssl-site.conf
-certbot/aetheus-certbot-manage ACME_WEBROOT
+certbot/aetheus-certbot-manage ACME_WEBROOT_QUOTED
 certbot/sudoers.d/aetheus-certbot CERTBOT_ISSUE_HELPER_PATH CERTBOT_MANAGE_HELPER_PATH AGENT_USER
 certbot/renewal-hooks-deploy/aetheus-apache
 certbot/aetheus-certbot-renewal-check.service CERTBOT_MANAGE_HELPER_PATH
@@ -42,6 +42,11 @@ service-enable/sudoers.d/aetheus-service-enable AGENT_USER
 package/sudoers.d/aetheus-package AGENT_USER
 patch/sudoers.d/aetheus-patch AGENT_USER
 reboot/sudoers.d/aetheus-reboot AGENT_USER
+reboot/reboot-timer
+reboot/nightly-reboot-check
+reboot/aetheus-nightly-reboot.timer
+reboot/aetheus-nightly-reboot.service
+reboot/sudoers.d/aetheus-reboot-timer REBOOT_TIMER_HELPER_PATH AGENT_USER
 system-update/aetheus-system-update
 system-update/aetheus-system-update.service SYSTEM_UPDATE_HELPER_PATH
 system-update/sudoers.d/aetheus-system-update AGENT_USER
@@ -55,7 +60,7 @@ mail/dovecot-2.4/99-aetheus.conf
 mail/dovecot-2.4/99-aetheus-ssl.conf
 mail/dovecot-2.4/99-aetheus-master.conf
 mail/opendkim.conf
-mail/mail-manage ACME_WEBROOT
+mail/mail-manage ACME_WEBROOT_QUOTED
 mail/sudoers.d/aetheus-mail MAIL_SETUP_HELPER_PATH MAIL_MANAGE_HELPER_PATH AGENT_USER
 teamspeak/teamspeak-setup
 teamspeak/teamspeak3.service

@@ -7,27 +7,27 @@
 {
     <div class="run-yaml-pane run-yaml-peek" data-testid="@(ShowsTemplate ? "template-peek" : "pipeline-peek")">
         <div class="run-logs-header">
-            <OmniIcon Name="@(ShowsTemplate ? OmniIconName.Copy : OmniIconName.Graph)" Class="run-tl-chip-icon" />
-            <OmniText Element="OmniTextElement.Strong" Class="omni-u-m-0">@(ShowsTemplate ? _currentName : _current?.Name ?? _currentName)</OmniText>
+            <LyraIcon Name="@(ShowsTemplate ? LyraIconName.Copy : LyraIconName.Graph)" Class="run-tl-chip-icon" />
+            <LyraText Element="LyraTextElement.Strong" Class="lyra-u-m-0">@(ShowsTemplate ? _currentName : _current?.Name ?? _currentName)</LyraText>
             @if (_current is { } pp)
             {
-                <a href="/pipelines/@pp.Id" class="pipeline-name-link" title="@L["OpenPipeline"]"><OmniIcon Name="OmniIconName.OpenExternal" /></a>
+                <a href="/pipelines/@pp.Id" class="pipeline-name-link" title="@L["OpenPipeline"]"><LyraIcon Name="LyraIconName.OpenExternal" /></a>
             }
             else if (_templateSummary is { } templateSummary)
             {
-                <a href="/templates/@templateSummary.Id" class="pipeline-name-link" title="@L["OpenTemplate"]"><OmniIcon Name="OmniIconName.OpenExternal" /></a>
+                <a href="/templates/@templateSummary.Id" class="pipeline-name-link" title="@L["OpenTemplate"]"><LyraIcon Name="LyraIconName.OpenExternal" /></a>
             }
-            <OmniBadge Icon="@(BadgeIcon.Of(OmniIconName.Lock))" Fill="OmniFill.Solid" Tone="OmniTone.Neutral" Class="run-system-label">@L["ReadOnly"]</OmniBadge>
+            <LyraBadge Icon="@(BadgeIcon.Of(LyraIconName.Lock))" Fill="LyraFill.Solid" Tone="LyraTone.Neutral" Class="run-system-label">@L["ReadOnly"]</LyraBadge>
             <div class="pipeline-list-spacer"></div>
             @if (HasContent)
             {
                 @* STD-BTN detection 11: Wrap visible, the other actions in the menu. *@
-                <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@(() => _wrap = !_wrap)" title="@L["WrapLinesHint"]"><Icon><OmniIcon Name="OmniIconName.ArrowElbowDownLeft" /></Icon><ChildContent><span>@L["WrapLines"]</span></ChildContent></OmniButton>
-                <OmniOverflowMenu Label="@L["MoreActions"]">
-                    <OmniMenuItem OnClick="@CopyAsync"><Icon><OmniIcon Name="OmniIconName.Copy" /></Icon><ChildContent>@L["Copy"]</ChildContent></OmniMenuItem>
-                </OmniOverflowMenu>
+                <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@(() => _wrap = !_wrap)" title="@L["WrapLinesHint"]"><Icon><LyraIcon Name="LyraIconName.ArrowElbowDownLeft" /></Icon><ChildContent><span>@L["WrapLines"]</span></ChildContent></LyraButton>
+                <LyraOverflowMenu Label="@L["MoreActions"]">
+                    <LyraMenuItem OnClick="@CopyAsync"><Icon><LyraIcon Name="LyraIconName.Copy" /></Icon><ChildContent>@L["Copy"]</ChildContent></LyraMenuItem>
+                </LyraOverflowMenu>
             }
-            <OmniButton Variant="OmniButtonVariant.Secondary" OnClick="@(() => OnClose.InvokeAsync())" title="@L["Close"]" Label="@L["Close"]"><Icon><OmniIcon Name="OmniIconName.Close" /></Icon></OmniButton>
+            <LyraButton Variant="LyraButtonVariant.Secondary" OnClick="@(() => OnClose.InvokeAsync())" title="@L["Close"]" Label="@L["Close"]"><Icon><LyraIcon Name="LyraIconName.Close" /></Icon></LyraButton>
         </div>
         @if (_loading)
         {

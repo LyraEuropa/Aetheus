@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: EUPL-1.2
 using Bunit;
+using LyraEuropa.Blazor.Components;
 using Microsoft.Extensions.DependencyInjection;
-using OmniEurope.Blazor.Components;
 
 namespace Aetheus.Front.Tests.Shared;
 
@@ -50,9 +50,9 @@ public sealed class TextExportDialogTests : BunitContext
     }
 
     [Theory]
-    [InlineData(true, OmniSeverity.Success)]
-    [InlineData(false, OmniSeverity.Danger)]
-    public void Copy_SaysCopiedOnlyWhenTheBrowserAcceptedTheWrite(bool accepted, OmniSeverity expected)
+    [InlineData(true, LyraSeverity.Success)]
+    [InlineData(false, LyraSeverity.Danger)]
+    public void Copy_SaysCopiedOnlyWhenTheBrowserAcceptedTheWrite(bool accepted, LyraSeverity expected)
     {
         JSInterop.Setup<bool>("Aetheus.copyToClipboard", _ => true).SetResult(accepted);
         var cut = RenderDialog();

@@ -230,7 +230,7 @@ public sealed class PipelineProductionCompletionTests : BunitContext
         Assert.Empty(Calls(Apply));
     }
 
-    private const string Oe1Address = "https://github.com/OmniEurope/OmniEurope.Blazor.git";
+    private const string Oe1Address = "https://github.com/LyraEuropa/LyraEuropa.Blazor.git";
     private const string MirrorAddress = "api/external-repos/project/21/mirror-address";
 
     /// <summary>R-27 (project oe1): the project names an external address, has no mirror and no repository of its own: the

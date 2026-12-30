@@ -35,6 +35,11 @@ public interface IServerLifecycleService
     /// gated by the caller. Idempotent; audited on change.</summary>
     Task<ServerDto?> SetDevelopmentWorkstationAsync(int id, bool developmentWorkstation, string actorUsername, CancellationToken ct = default);
 
+    /// <summary>Sets how many pipeline runs may execute steps on the server at the same time (user decision 2026-12-21,
+    /// D21-27), between <see cref="ServerPipelineConcurrency.Minimum"/> and <see cref="ServerPipelineConcurrency.Maximum"/>
+    /// (out of range throws). Server.Admin gated by the caller. Idempotent; audited on change.</summary>
+    Task<ServerDto?> SetMaxConcurrentPipelineRunsAsync(int id, int maxConcurrentPipelineRuns, string actorUsername, CancellationToken ct = default);
+
     // IServerRetirementService owns retirement and optional permanent purge.
     Task<bool> ServerExistsAsync(int serverId, CancellationToken ct = default);
     Task<List<string>> GetServerNamesAsync(CancellationToken ct = default);
@@ -45,5 +50,5 @@ public interface IServerLifecycleService
     Task<List<VariableLibraryDto>> GetServerVariableLibrariesAsync(int serverId, CancellationToken ct = default);
     Task<List<VaultDto>> GetServerVaultsAsync(int serverId, CancellationToken ct = default);
     Task<PaginatedResult<ServerTaskDto>> GetServerTasksAsync(int serverId, PaginationRequest request, CancellationToken ct = default);
-    Task<PaginatedResult<TaskLogDto>> GetServerLogsAsync(int serverId, PaginationRequest request, CancellationToken ct = default);
+    Task<PaginatedResult<TaskLogDto>> GetServerLogsAsync(int serverId, PaginationRequest request, TaskLogReader reader, CancellationToken ct = default);
 }

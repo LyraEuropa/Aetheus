@@ -5,21 +5,21 @@ namespace Aetheus.Front.Components.Pipelines;
 /// <summary>R-11: how the state of an external repository pipeline file reads (badge tone, icon, label key).</summary>
 internal static class ExternalPipelineStateView
 {
-    public static OmniTone Tone(ExternalPipelineImportState state) => state switch
+    public static LyraTone Tone(ExternalPipelineImportState state) => state switch
     {
-        ExternalPipelineImportState.Imported => OmniTone.Info,
-        ExternalPipelineImportState.ChangedSinceImport => OmniTone.Warning,
-        ExternalPipelineImportState.Refused => OmniTone.Danger,
-        _ => OmniTone.Neutral
+        ExternalPipelineImportState.Imported => LyraTone.Info,
+        ExternalPipelineImportState.ChangedSinceImport => LyraTone.Warning,
+        ExternalPipelineImportState.Refused => LyraTone.Danger,
+        _ => LyraTone.Neutral
     };
 
-    public static OmniIconName Icon(ExternalPipelineImportState state) => state switch
+    public static LyraIconName Icon(ExternalPipelineImportState state) => state switch
     {
-        ExternalPipelineImportState.Imported => OmniIconName.Lock,
-        ExternalPipelineImportState.ChangedSinceImport => OmniIconName.Sync,
-        ExternalPipelineImportState.Refused => OmniIconName.Close,
-        ExternalPipelineImportState.NameTaken => OmniIconName.LockOpen,
-        _ => OmniIconName.Download
+        ExternalPipelineImportState.Imported => LyraIconName.Lock,
+        ExternalPipelineImportState.ChangedSinceImport => LyraIconName.Sync,
+        ExternalPipelineImportState.Refused => LyraIconName.Close,
+        ExternalPipelineImportState.NameTaken => LyraIconName.LockOpen,
+        _ => LyraIconName.Download
     };
 
     public static string LabelKey(ExternalPipelineImportState state) => state switch

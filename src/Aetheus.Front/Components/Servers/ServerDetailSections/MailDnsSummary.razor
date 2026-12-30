@@ -4,27 +4,27 @@
    records to publish (a new DKIM key, for instance). The reverse DNS is set at the host, not there. *@
 @if (State == DnsSummaryState.NothingToChange)
 {
-    <OmniAlert Severity="OmniSeverity.Success" Class="mail-dns-summary mail-dns-summary--ok">@L["MailDnsNothingToChange"]</OmniAlert>
+    <LyraAlert Severity="LyraSeverity.Success" Class="mail-dns-summary mail-dns-summary--ok">@L["MailDnsNothingToChange"]</LyraAlert>
 }
 else if (State == DnsSummaryState.Incomplete)
 {
-    <OmniAlert Severity="OmniSeverity.Info" Class="mail-dns-summary mail-dns-summary--incomplete">@L["MailDnsSummaryIncomplete"]</OmniAlert>
+    <LyraAlert Severity="LyraSeverity.Info" Class="mail-dns-summary mail-dns-summary--incomplete">@L["MailDnsSummaryIncomplete"]</LyraAlert>
 }
 else if (State == DnsSummaryState.ToPublish)
 {
-    <OmniAlert Severity="OmniSeverity.Warning" Title="@L["MailDnsRecordsToPublish"]" Class="mail-dns-summary mail-dns-summary--publish">
-        <OmniStack Gap="OmniSpacing.Small">
+    <LyraAlert Severity="LyraSeverity.Warning" Title="@L["MailDnsRecordsToPublish"]" Class="mail-dns-summary mail-dns-summary--publish">
+        <LyraStack Gap="LyraSpacing.Small">
             @foreach (var record in ToPublish)
             {
                 @if (record.RecordValue.Length > 0)
                 {
-                    <OmniCodeBlock Title="@($"{record.RecordType} {record.RecordName}")" Code="@record.RecordValue" Wrap="true" Class="mail-dns-summary__record" />
+                    <LyraCodeBlock Title="@($"{record.RecordType} {record.RecordName}")" Code="@record.RecordValue" Wrap="true" Class="mail-dns-summary__record" />
                 }
                 else
                 {
-                    <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-m-0 mail-dns-summary__record">@string.Format(L["MailDnsRecordValueUnknown"], record.RecordType, record.RecordName)</OmniText>
+                    <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-m-0 mail-dns-summary__record">@string.Format(L["MailDnsRecordValueUnknown"], record.RecordType, record.RecordName)</LyraText>
                 }
             }
-        </OmniStack>
-    </OmniAlert>
+        </LyraStack>
+    </LyraAlert>
 }

@@ -14,7 +14,7 @@ internal static class SessionEndAnnouncement
             return;
 
         var correlationId = Guid.NewGuid().ToString("N");
-        notify.Notify(OmniSeverity.Warning, "SessionExpired",
+        notify.Notify(LyraSeverity.Warning, "SessionExpired",
             $"{localizer["SessionExpiredDetail"].Value} {localizer[$"SessionEnd_{reason}"].Value} ({correlationId[..8]})");
         _ = ReportAsync(api, logger, reason, correlationId);
     }

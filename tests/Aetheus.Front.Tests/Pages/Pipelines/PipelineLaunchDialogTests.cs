@@ -16,7 +16,7 @@ public sealed class PipelineLaunchDialogTests : BunitContext
     {
         BunitTestHelper.RegisterServices(this);
         BunitTestHelper.UseImmediateDialogs(this);
-        _dialogs = (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+        _dialogs = (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
     }
 
     private static List<GitLightBranchDto> Branches() =>
@@ -64,7 +64,7 @@ public sealed class PipelineLaunchDialogTests : BunitContext
             .Add(dialog => dialog.SourceBranch, "release")
             .Add(dialog => dialog.Branches, Branches())
             .Add(dialog => dialog.RunToEndAllowed, true));
-        await cut.InvokeAsync(() => cut.FindComponent<OmniSwitch<bool>>().Instance.ValueChanged.InvokeAsync(true));
+        await cut.InvokeAsync(() => cut.FindComponent<LyraSwitch<bool>>().Instance.ValueChanged.InvokeAsync(true));
 
         await SubmitAsync(cut);
 
@@ -86,7 +86,7 @@ public sealed class PipelineLaunchDialogTests : BunitContext
                 return Task.FromResult<List<PipelineRunParameterDto>?>(
                     [new PipelineRunParameterDto { Name = "channel", Default = "beta" }]);
             }));
-        var branch = cut.FindComponent<OmniDropDown<string>>();
+        var branch = cut.FindComponent<LyraDropDown<string>>();
 
         await cut.InvokeAsync(() => branch.Instance.ValueChanged.InvokeAsync("main"));
         await cut.InvokeAsync(() => branch.Instance.ValueChanged.InvokeAsync("release"));
@@ -106,7 +106,7 @@ public sealed class PipelineLaunchDialogTests : BunitContext
             .Add(dialog => dialog.Parameters, [new PipelineRunParameterDto { Name = "region", Default = "eu" }])
             .Add(dialog => dialog.ReloadParameters, _ => Task.FromResult<List<PipelineRunParameterDto>?>(null)));
 
-        await cut.InvokeAsync(() => cut.FindComponent<OmniDropDown<string>>().Instance.ValueChanged.InvokeAsync("develop"));
+        await cut.InvokeAsync(() => cut.FindComponent<LyraDropDown<string>>().Instance.ValueChanged.InvokeAsync("develop"));
         await SubmitAsync(cut);
 
         Assert.Equal("develop", Choice().SourceBranch);
@@ -120,7 +120,7 @@ public sealed class PipelineLaunchDialogTests : BunitContext
             .Add(dialog => dialog.Branches, Branches())
             .Add(dialog => dialog.Parameters, [new PipelineRunParameterDto { Name = "region", Default = "eu" }]));
 
-        await cut.InvokeAsync(() => cut.FindComponent<OmniDropDown<string>>().Instance.ValueChanged.InvokeAsync("develop"));
+        await cut.InvokeAsync(() => cut.FindComponent<LyraDropDown<string>>().Instance.ValueChanged.InvokeAsync("develop"));
         await SubmitAsync(cut);
 
         Assert.Equal("develop", Choice().SourceBranch);

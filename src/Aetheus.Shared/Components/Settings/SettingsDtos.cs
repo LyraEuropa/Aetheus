@@ -16,6 +16,9 @@ public sealed record RegistrationTokenDto
     public int OrganizationId { get; init; }
     public DateTime CreatedAt { get; init; }
     public DateTime ExpiresAt { get; init; }
+
+    /// <summary>Told by the server's clock: a browser whose clock is wrong must not judge it from <see cref="ExpiresAt"/>.</summary>
+    public bool IsExpired { get; init; }
 }
 
 public sealed record CreateRegistrationTokenRequest
@@ -23,8 +26,8 @@ public sealed record CreateRegistrationTokenRequest
     [Range(1, 8760)]
     public int ExpirationHours { get; init; } = 24;
 
-    /// <summary>Organization the registered server will be attached to. Optional -
-    /// when omitted, the API falls back to the caller's default organization.</summary>
+    /// <summary>Organization the registered server will be attached to. Optional: when
+    /// omitted, the one chosen for the site, else the only one possible; with several, the request is refused.</summary>
     [Range(1, int.MaxValue)]
     public int? OrganizationId { get; init; }
 

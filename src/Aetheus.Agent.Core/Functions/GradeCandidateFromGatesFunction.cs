@@ -19,6 +19,15 @@ namespace Aetheus.Agent.Core.Functions;
 /// <c>QA_CURRENT_INTEGRATION_FLAKY_TESTS</c>) grade the candidate too, as the platform's own seal does
 /// (<see cref="AssuranceFlakyGrade"/>: none A, 1 to 10 B, 11 to 20 C, more F); the candidate takes the worst of that grade
 /// and the gates' ones. Without such a list the verdict is the gates' alone, as before.</para>
+/// <para>PIPE-28 (user decision 2026-12-28): a test suite of the CI or the QA with failures (its
+/// <c>*_GATE_STATUS</c> is not 0) no longer fails the run, so it reaches this verdict: the candidate is graded F and is not
+/// deployable, whatever its gates say and whatever the threshold. The server reads the same statuses when it records the
+/// release, so an older agent cannot give a better letter.</para>
+/// <para>User decision 2026-12-21: the parameter <c>grade_cap</c> (with <c>grade_cap_reason</c>) caps the grade when a part of
+/// the candidate did not run; application-candidate@10 gives them when its Windows CI was skipped for lack of a Windows agent
+/// (B, <see cref="GradeCapReasons.WindowsCiSkippedWithoutAgent"/>). They are read from the parameters only, never from a
+/// variable: an agent that does not know a parameter refuses the step, while it would ignore a variable and publish an A. A
+/// cap never grades a candidate that has no gate grade.</para>
 /// </summary>
 public sealed class GradeCandidateFromGatesFunction : IPipelineFunction
 {
@@ -35,6 +44,17 @@ public sealed class GradeCandidateFromGatesFunction : IPipelineFunction
         var minimum = FunctionShell.Input(context, "minimum_grade", "AETHEUS_DEPLOY_MINIMUM_GRADE") ?? DefaultMinimumGrade;
         if (!IsGrade(minimum))
             return PipelineFunctionResult.Failure($"The deployment threshold '{minimum}' is not an assurance grade (A to F).");
+
+        // User decision 2026-12-21: a part of the candidate that did not run (a Windows CI skipped for lack of a Windows
+        // agent) caps its grade, with the reason named; the cap is one more grade the worst is taken from.
+        var cap = context.Parameters.GetValueOrDefault("grade_cap")?.Trim();
+        var capReason = GradeCapReasons.Describe(context.Parameters.GetValueOrDefault("grade_cap_reason")?.Trim() ?? string.Empty);
+        if (cap is { Length: > 0 } && !IsGrade(cap))
+            return PipelineFunctionResult.Failure($"The grade cap '{cap}' is not an assurance grade (A to F).");
+        if (cap is { Length: > 0 } && capReason.Length == 0)
+            return PipelineFunctionResult.Failure($"The grade cap {cap} has no reason (parameter grade_cap_reason).");
+
+        if (await GradeFailedTestsAsync(context).ConfigureAwait(false)) return PipelineFunctionResult.Success();
 
         var gates = new[]
         {
@@ -77,6 +97,12 @@ public sealed class GradeCandidateFromGatesFunction : IPipelineFunction
             grades.Add(($"flaky tests ({flakyCount})", flakyGrade));
         }
 
+        if (cap is { Length: > 0 })
+        {
+            await context.Log($"Grade capped at {cap}: {capReason}").ConfigureAwait(false);
+            grades.Add(($"cap ({capReason})", cap));
+        }
+
         var worst = grades.Select(entry => entry.Grade).MaxBy(grade => GradeScale.IndexOf(grade, StringComparison.Ordinal))!;
         var deployable = GradeScale.IndexOf(worst, StringComparison.Ordinal) <= GradeScale.IndexOf(minimum, StringComparison.Ordinal);
         var detail = string.Join(", ", grades.Select(entry => $"{entry.Name} {entry.Grade}"));
@@ -87,6 +113,23 @@ public sealed class GradeCandidateFromGatesFunction : IPipelineFunction
         context.SetOutput("CANDIDATE_ASSURANCE_GRADE", worst);
         context.SetOutput("CANDIDATE_DEPLOYABLE", deployable ? "true" : "false");
         return PipelineFunctionResult.Success();
+    }
+
+    /// <summary>PIPE-28: failed tests no longer stop the run, so they decide its grade: F, not deployable, whatever the gates
+    /// and the threshold say. True when a suite failed and the verdict is published.</summary>
+    private static async Task<bool> GradeFailedTestsAsync(PipelineFunctionContext context)
+    {
+        var failedSuites = PipelineControlVerdict.FailedSuites(context.RunVariables);
+        if (failedSuites.Count == 0) return false;
+        foreach (var suite in failedSuites)
+            await context.Log(
+                    $"Failed tests in {suite}: {context.RunVariables.GetValueOrDefault(PipelineControlVerdict.FailedTestsVariable(suite)) ?? "names not published"}",
+                    TaskLogLevel.Warning)
+                .ConfigureAwait(false);
+        await context.Log("Candidate graded F (failed tests): NOT deployable.", TaskLogLevel.Warning).ConfigureAwait(false);
+        context.SetOutput("CANDIDATE_ASSURANCE_GRADE", "F");
+        context.SetOutput("CANDIDATE_DEPLOYABLE", "false");
+        return true;
     }
 
     private static (string Name, bool Ran, string? Grade) Gate(

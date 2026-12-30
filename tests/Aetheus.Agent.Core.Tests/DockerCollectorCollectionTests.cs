@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: EUPL-1.2
 using Aetheus.Agent.Core.Collectors;
 using Aetheus.Agent.Core.Services;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 
@@ -72,6 +73,66 @@ public sealed class DockerCollectorCollectionTests
         Assert.Empty(result.ComposeStacks);
         Assert.Empty(result.Networks);
         Assert.Empty(result.Volumes);
+    }
+
+    /// <summary>INST-27b: Docker missing from the host is a normal state. It is said once, without a stack, and again only
+    /// when it changes; one command is tried per reading, not five.</summary>
+    [Fact]
+    public async Task CollectAllAsync_DockerNotInstalled_SaysItOnceUntilItChanges()
+    {
+        var installed = false;
+        var shell = Substitute.For<IShellRunner>();
+        shell.RunExecAsync("docker", Arg.Any<IReadOnlyList<string>>(), Arg.Any<CancellationToken>())
+            .Returns(_ => installed
+                ? Task.FromResult(new ShellExecResult(0, string.Empty, string.Empty))
+                : throw new System.ComponentModel.Win32Exception(2, "An error occurred trying to start process 'docker'"));
+        var logger = new RecordingLogger();
+        var sut = new DockerCollector(logger, shell);
+
+        for (var reading = 0; reading < 3; reading++)
+            Assert.Empty((await sut.CollectAllAsync(TestContext.Current.CancellationToken)).Containers);
+
+        var (level, message, exception) = Assert.Single(logger.Entries);
+        Assert.Equal(LogLevel.Information, level);
+        Assert.Contains("Docker is not installed", message, StringComparison.Ordinal);
+        Assert.Null(exception);
+        await shell.Received(3).RunExecAsync("docker", Arg.Any<IReadOnlyList<string>>(), Arg.Any<CancellationToken>());
+
+        installed = true;
+        await sut.CollectAllAsync(TestContext.Current.CancellationToken);
+        await sut.CollectAllAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(2, logger.Entries.Count);
+        Assert.Contains("Docker is installed", logger.Entries[1].Message, StringComparison.Ordinal);
+
+        installed = false;
+        await sut.CollectAllAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(3, logger.Entries.Count);
+        Assert.All(logger.Entries, entry => Assert.Equal(LogLevel.Information, entry.Level));
+    }
+
+    [Fact]
+    public async Task CollectAllAsync_AnyOtherFailureStaysAWarning()
+    {
+        var shell = Substitute.For<IShellRunner>();
+        shell.RunExecAsync("docker", Arg.Any<IReadOnlyList<string>>(), Arg.Any<CancellationToken>())
+            .Returns<Task<ShellExecResult>>(_ => throw new System.ComponentModel.Win32Exception(13, "Permission denied"));
+        var logger = new RecordingLogger();
+
+        await new DockerCollector(logger, shell).CollectAllAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(5, logger.Entries.Count);
+        Assert.All(logger.Entries, entry => Assert.Equal(LogLevel.Warning, entry.Level));
+    }
+
+    private sealed class RecordingLogger : ILogger<DockerCollector>
+    {
+        public List<(LogLevel Level, string Message, Exception? Exception)> Entries { get; } = [];
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public bool IsEnabled(LogLevel logLevel) => true;
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+        {
+            lock (Entries) Entries.Add((logLevel, formatter(state, exception), exception));
+        }
     }
 
     [Theory]

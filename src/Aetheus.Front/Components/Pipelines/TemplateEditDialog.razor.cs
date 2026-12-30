@@ -5,13 +5,16 @@ namespace Aetheus.Front.Components.Pipelines;
 public partial class TemplateEditDialog
 {
     [Inject] private ApiClient Api { get; set; } = default!;
+    [Inject] private ActiveOrganizationService Organizations { get; set; } = default!;
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private NotifyHelper Toast { get; set; } = default!;
 
     [Parameter] public PipelineTemplateDto? Template { get; set; }
 
     private TemplateFormModel _model = new();
+    private int? _organizationId;
+    private bool _organizationMissing;
     private bool IsEdit => Template is not null;
 
     protected override void OnParametersSet()
@@ -31,6 +34,8 @@ public partial class TemplateEditDialog
 
     private async Task OnSubmit()
     {
+        _organizationMissing = !IsEdit && Organizations.MustBeNamed(_organizationId);
+        if (_organizationMissing) return;
         PipelineTemplateDto? saved;
         if (IsEdit)
         {
@@ -47,6 +52,7 @@ public partial class TemplateEditDialog
         {
             saved = await Api.PipelineTemplates.CreatePipelineTemplateAsync(new CreatePipelineTemplateRequest
             {
+                OrganizationId = _organizationId,
                 Name = _model.Name,
                 Description = _model.Description,
                 Category = _model.Category,

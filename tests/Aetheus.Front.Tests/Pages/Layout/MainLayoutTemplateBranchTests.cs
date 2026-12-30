@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: EUPL-1.2
 using Aetheus.Front.Layout;
 using Bunit;
+using LyraEuropa.Blazor.Components;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.JSInterop;
 using NSubstitute;
-using OmniEurope.Blazor.Components;
 
 namespace Aetheus.Front.Tests.Pages;
 
@@ -85,7 +85,7 @@ public class MainLayoutTemplateBranchTests : BunitContext
 
         // Title and the username (auth header) appear only in the authenticated branch.
         Assert.Contains("Aetheus", cut.Markup);
-        Assert.Equal("user", cut.Find(".omni-app-menu__trigger-name").TextContent);
+        Assert.Equal("user", cut.Find(".lyra-app-menu__trigger-name").TextContent);
         // Sidebar toggle is gated on Auth.IsAuthenticated.
         Assert.Contains("header-bar", cut.Markup);
     }
@@ -103,7 +103,7 @@ public class MainLayoutTemplateBranchTests : BunitContext
 
         Assert.Contains("login", nav.Uri);
         // The authenticated user button must NOT be rendered for an anonymous user.
-        Assert.Empty(cut.FindAll(".omni-app-menu__trigger-name"));
+        Assert.Empty(cut.FindAll(".lyra-app-menu__trigger-name"));
     }
 
     /// <summary>Preserve a pasted URL as the post-login return page when the session is
@@ -137,7 +137,7 @@ public class MainLayoutTemplateBranchTests : BunitContext
         cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("#change-password-stub")));
         Assert.Empty(cut.FindAll(".session-bootstrap-loader"));
         // No chrome of a started session, and no request of the session start the backend would refuse.
-        Assert.Empty(cut.FindAll(".omni-app-menu__trigger-name"));
+        Assert.Empty(cut.FindAll(".lyra-app-menu__trigger-name"));
         Assert.DoesNotContain(handler.RequestsSnapshot(), request =>
             request.Url.Contains("api/permissions", StringComparison.OrdinalIgnoreCase)
             || request.Url.Contains("api/organizations", StringComparison.OrdinalIgnoreCase));
@@ -172,9 +172,9 @@ public class MainLayoutTemplateBranchTests : BunitContext
             (RenderFragment)(builder => builder.AddMarkupContent(0, "<form id=\"set-password-stub\"></form>"))));
 
         cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("#set-password-stub")));
-        Assert.Empty(cut.FindAll(".omni-app-menu__trigger-name"));
+        Assert.Empty(cut.FindAll(".lyra-app-menu__trigger-name"));
         Assert.Empty(cut.FindAll("#app-sidebar"));
-        Assert.Empty(cut.FindAll(".omni-sidebar-toggle, .header-actions"));
+        Assert.Empty(cut.FindAll(".lyra-sidebar-toggle, .header-actions"));
     }
 
     [Fact]
@@ -191,12 +191,12 @@ public class MainLayoutTemplateBranchTests : BunitContext
         cut.Render();
 
         // Setting breadcrumb items paints nothing here; the page header draws them.
-        Assert.DoesNotContain("omni-breadcrumb", cut.Markup);
+        Assert.DoesNotContain("lyra-breadcrumb", cut.Markup);
         Assert.DoesNotContain("web-01", cut.Markup);
         Assert.DoesNotContain("breadcrumb-slot", cut.Markup);
     }
 
-    // ── Application menu (OE's OmniAppMenu, STD-SHELL) → identity, role, rows ──
+    // ── Application menu (LE's LyraAppMenu, STD-SHELL) → identity, role, rows ──
 
     [Fact]
     public void UserMenu_WhenOpened_RendersIdentityRoleAndRows()
@@ -205,22 +205,22 @@ public class MainLayoutTemplateBranchTests : BunitContext
         var cut = Render<MainLayout>();
 
         // Closed by default - the menu card is absent.
-        Assert.Empty(cut.FindAll(".omni-app-menu__card"));
+        Assert.Empty(cut.FindAll(".lyra-app-menu__card"));
 
         // Click the trigger - the real path that opens the menu.
-        cut.Find(".omni-app-menu__trigger").Click();
-        cut.WaitForElement(".omni-app-menu__card");
+        cut.Find(".lyra-app-menu__trigger").Click();
+        cut.WaitForElement(".lyra-app-menu__card");
 
-        Assert.Equal("user", cut.Find(".omni-app-menu__identity .omni-app-menu__label").TextContent);
+        Assert.Equal("user", cut.Find(".lyra-app-menu__identity .lyra-app-menu__label").TextContent);
         // Non-admin user → "User" role badge (not "Admin").
-        Assert.Equal("User", cut.Find(".omni-app-menu__identity .omni-badge").TextContent.Trim());
+        Assert.Equal("User", cut.Find(".lyra-app-menu__identity .lyra-badge").TextContent.Trim());
         // Theme, settings, the version and signing out are all bound, so all show.
-        Assert.Single(cut.FindAll(".omni-app-menu__theme"));
-        Assert.Single(cut.FindAll(".omni-app-menu__settings"));
-        Assert.Single(cut.FindAll(".omni-app-menu__sign-out"));
-        Assert.StartsWith("Aetheus v", cut.Find(".omni-app-menu__version").TextContent, StringComparison.Ordinal);
+        Assert.Single(cut.FindAll(".lyra-app-menu__theme"));
+        Assert.Single(cut.FindAll(".lyra-app-menu__settings"));
+        Assert.Single(cut.FindAll(".lyra-app-menu__sign-out"));
+        Assert.StartsWith("Aetheus v", cut.Find(".lyra-app-menu__version").TextContent, StringComparison.Ordinal);
         // Two languages are offered, so the language row shows.
-        Assert.Single(cut.FindAll(".omni-app-menu__language"));
+        Assert.Single(cut.FindAll(".lyra-app-menu__language"));
     }
 
     [Fact]
@@ -229,10 +229,10 @@ public class MainLayoutTemplateBranchTests : BunitContext
         RegisterWithTaskTracker(authenticated: true, isAdmin: true);
         var cut = Render<MainLayout>();
 
-        cut.Find(".omni-app-menu__trigger").Click();
-        cut.WaitForElement(".omni-app-menu__card");
+        cut.Find(".lyra-app-menu__trigger").Click();
+        cut.WaitForElement(".lyra-app-menu__card");
 
-        Assert.Equal("Admin", cut.Find(".omni-app-menu__identity .omni-badge").TextContent.Trim());
+        Assert.Equal("Admin", cut.Find(".lyra-app-menu__identity .lyra-badge").TextContent.Trim());
     }
 
     // ── Mode row: system by default (R-42); picking light keeps it in the user's appearance ─
@@ -243,12 +243,12 @@ public class MainLayoutTemplateBranchTests : BunitContext
         RegisterWithTaskTracker();
         var cut = Render<MainLayout>();
 
-        cut.Find(".omni-app-menu__trigger").Click();
-        cut.WaitForElement(".omni-app-menu__card");
-        // OE 1.9.0 (recette R-20): the mode row is a radio group of three joined icon buttons (light, dark,
+        cut.Find(".lyra-app-menu__trigger").Click();
+        cut.WaitForElement(".lyra-app-menu__card");
+        // LE 1.9.0 (recette R-20): the mode row is a radio group of three joined icon buttons (light, dark,
         // system); the one in force is checked (system, the Aetheus default, when nothing is chosen). The menu
-        // binds no appearance: it follows OE's OmniAppearanceState.
-        const string modes = ".omni-app-menu__mode [role=radiogroup] [role=radio]";
+        // binds no appearance: it follows LE's LyraAppearanceState.
+        const string modes = ".lyra-app-menu__mode [role=radiogroup] [role=radio]";
         Assert.Equal(3, cut.FindAll(modes).Count);
         Assert.Equal("true", cut.FindAll(modes)[2].GetAttribute("aria-checked"));
 
@@ -256,11 +256,11 @@ public class MainLayoutTemplateBranchTests : BunitContext
         // One click on the light button picks light.
         await cut.FindAll(modes)[0].ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
 
-        Assert.Equal(OmniAppearance.Light, Services.GetRequiredService<OmniAppearanceState>().Appearance);
+        Assert.Equal(LyraAppearance.Light, Services.GetRequiredService<LyraAppearanceState>().Appearance);
         Assert.DoesNotContain(JSInterop.Invocations, i => i.Identifier == "localStorage.setItem"
             && Equals(i.Arguments[0], StorageKeys.Theme));
         // The theme scope owns the resolved mode instead of the document root.
-        Assert.DoesNotContain(JSInterop.Invocations, i => i.Identifier == "Aetheus.setOmniTheme");
+        Assert.DoesNotContain(JSInterop.Invocations, i => i.Identifier == "Aetheus.setLyraTheme");
         cut.WaitForAssertion(() => Assert.Equal("true", cut.FindAll(modes)[0].GetAttribute("aria-checked")));
     }
 
@@ -282,5 +282,29 @@ public class MainLayoutTemplateBranchTests : BunitContext
         Assert.Contains("version-alert-bar", cut.Markup);
         Assert.Contains("NewVersionAvailable", cut.Markup);
         Assert.Contains("ReloadNow", cut.Markup);
+    }
+
+    [Fact]
+    public async Task ANewerDeployedVersion_ShowsTheReloadBannerAsSoonAsTheLayoutIsShown_AndTheButtonReloadsAtOnce()
+    {
+        var handler = RegisterWithTaskTracker();
+        handler.SetRawResponse("appsettings.json", "{\"App\":{\"Version\":\"newer-version\"}}");
+
+        // The real clock, never advanced: the check must come well before the 60 s interval (10 s allowed).
+        var cut = Render<MainLayout>();
+
+        cut.WaitForAssertion(() => Assert.Contains("version-alert-bar", cut.Markup), TimeSpan.FromSeconds(10));
+        var nav = (Bunit.TestDoubles.BunitNavigationManager)Services.GetRequiredService<NavigationManager>();
+        var before = nav.History.Count;
+
+        // ClickAsync, not Click: the banner can be seen while the monitor's render still holds the dispatcher,
+        // so the click is queued; Click would drop the task and the history would be read before the handler ran.
+        await cut.Find(".version-alert-bar button").ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
+
+        // bUnit keeps the history newest first.
+        var reload = nav.History.First();
+        Assert.Equal(before + 1, nav.History.Count);
+        Assert.Equal(nav.Uri, reload.Uri);
+        Assert.True(reload.Options.ForceLoad);
     }
 }

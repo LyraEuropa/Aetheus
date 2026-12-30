@@ -42,20 +42,20 @@
                     @* Unfolds the stage into its steps, on this same axis. *@
                     @if (bar.Stage.Steps.Count > 0)
                     {
-                        <OmniButton Variant="OmniButtonVariant.Primary" Class="run-gantt-toggle"
+                        <LyraButton Variant="LyraButtonVariant.Primary" Class="run-gantt-toggle"
                                     OnClick="@(_ => Toggle(bar))"
                                     Label="@ToggleText(bar, expanded)" title="@ToggleText(bar, expanded)"
                                     aria-expanded="@(expanded ? "true" : "false")"
                                     aria-controls="@StepsId(bar)">
-                            <Icon><OmniIcon Name="@(expanded ? OmniIconName.ChevronDown : OmniIconName.ChevronRight)" /></Icon>
-                        </OmniButton>
+                            <Icon><LyraIcon Name="@(expanded ? LyraIconName.ChevronDown : LyraIconName.ChevronRight)" /></Icon>
+                        </LyraButton>
                     }
                     else
                     {
                         <span class="run-gantt-toggle-spacer" aria-hidden="true"></span>
                     }
                     @* Recette R-155: the status is also an icon, not only the bar's hue. *@
-                    <OmniIcon Name="@StageIcon(bar.Stage)" Class="@StatusIconClass(bar.Stage)" Label="@StageStatusText(bar.Stage)" />
+                    <LyraIcon Name="@StageIcon(bar.Stage)" Class="@StatusIconClass(bar.Stage)" Label="@StageStatusText(bar.Stage)" />
                     <span class="run-gantt-label-text">@bar.Stage.DisplayName</span>
                 </span>
                 @* R-40: a click on a stage's band leads down to the detailed timeline (ScrollTargetId). *@
@@ -107,7 +107,7 @@
                     {
                         <div class="run-gantt-row run-gantt-step-row">
                             <span class="run-gantt-label run-gantt-step-label" title="@step.Label">
-                                <OmniIcon Name="@StepIcon(step.Step)" Class="@StatusIconClass(step.Step)" Label="@StepStatusText(step.Step)" />
+                                <LyraIcon Name="@StepIcon(step.Step)" Class="@StatusIconClass(step.Step)" Label="@StepStatusText(step.Step)" />
                                 <span class="run-gantt-label-text">@step.Label</span>
                             </span>
                             @if (step.HasBar)

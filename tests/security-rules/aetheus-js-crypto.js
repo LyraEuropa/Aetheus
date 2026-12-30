@@ -186,6 +186,64 @@ views.addEventListener("message", (event) => {
   handle(event.data);
 });
 
+// `self` is the window of a page as much as the scope of a dedicated worker, and nothing in a file says for sure which one
+// runs it: answering through self.postMessage is valid in both. A listener set on `self` is therefore always held to the
+// check, the one of a real worker included (Atlas, wwwroot/js/pdf-worker.js: its exception belongs to that project).
+// ruleid: aetheus.javascript.postmessage-no-origin-check
+self.addEventListener("message", (event) => {
+  document.body.innerHTML = event.data.html;
+  self.postMessage({ type: "done" });
+});
+
+// ruleid: aetheus.javascript.postmessage-no-origin-check
+self.onmessage = (event) => {
+  eval(event.data);
+  self.postMessage("ok");
+};
+
+// ruleid: aetheus.javascript.postmessage-no-origin-check
+self.addEventListener("message", function (event) {
+  const target = "https://app.example.org";
+  self.postMessage(document.cookie, target);
+  handle(event.data);
+});
+
+// ruleid: aetheus.javascript.postmessage-no-origin-check
+self.onmessage = function (event) {
+  window.location.href = event.data.url;
+  self.postMessage({ type: "moved" });
+};
+
+// ruleid: aetheus.javascript.postmessage-no-origin-check
+self.addEventListener("message", (event) => {
+  handle(event.data);
+  if (false) {
+    self.postMessage("never sent");
+  }
+});
+
+// ruleid: aetheus.javascript.postmessage-no-origin-check
+self.addEventListener("message", (event) => {
+  handle(event.data);
+});
+
+// ruleid: aetheus.javascript.postmessage-no-origin-check
+self.addEventListener("message", (event) => {
+  const { requestId, args } = event.data;
+  self.postMessage({ type: "result", requestId, result: compute(...args) });
+});
+
+// ruleid: aetheus.javascript.postmessage-no-origin-check
+window.addEventListener("message", (event) => {
+  window.postMessage(compute(event.data));
+});
+
+// ok: aetheus.javascript.postmessage-no-origin-check
+self.addEventListener("message", (event) => {
+  if (event.origin !== self.location.origin) return;
+  self.postMessage(compute(event.data));
+});
+
 function messages(frame, payload) {
   // ruleid: aetheus.javascript.postmessage-wildcard-target
   frame.contentWindow.postMessage(payload, "*");

@@ -37,7 +37,7 @@ public sealed class MailboxAdministratorAccessUiTests : BunitContext
     {
         var handler = BunitTestHelper.RegisterServices(this, isAdmin: isAdmin);
         BunitTestHelper.UseImmediateDialogs(this);
-        _immediate = (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+        _immediate = (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
         return handler;
     }
 
@@ -55,7 +55,7 @@ public sealed class MailboxAdministratorAccessUiTests : BunitContext
         var cut = RenderUnlock(canOpenAsAdministrator: false);
 
         Assert.Empty(cut.FindAll(".mailbox-admin-open-button"));
-        Assert.Contains("omni-button--primary", cut.Find("button[type=submit]").ClassName, StringComparison.Ordinal);
+        Assert.Contains("lyra-button--primary", cut.Find("button[type=submit]").ClassName, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -72,7 +72,7 @@ public sealed class MailboxAdministratorAccessUiTests : BunitContext
         Assert.DoesNotContain(_handler.Requests, request => request.Url.EndsWith("/unlock", StringComparison.Ordinal));
         Assert.True(Assert.IsType<MailboxAccessDto>(_dialog.LastCloseResult).OpenedAsAdministrator);
         // The administrator opening is the dialog's one blue action; typing the password stays possible, in grey.
-        Assert.Contains("omni-button--secondary", cut.Find("button[type=submit]").ClassName, StringComparison.Ordinal);
+        Assert.Contains("lyra-button--secondary", cut.Find("button[type=submit]").ClassName, StringComparison.Ordinal);
     }
 
     [Fact]

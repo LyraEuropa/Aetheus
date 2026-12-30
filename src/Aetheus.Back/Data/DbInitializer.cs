@@ -31,10 +31,9 @@ public static class DbInitializer
     }
 
     /// <summary>
-    /// Default organization that owns the seeded admin and any newly created resource that
-    /// is not explicitly assigned to another organization. The whole RBAC model assumes
-    /// every Server / Project / Plugin is owned by an organization, so this row must always
-    /// exist after seed.
+    /// The organization seeded with the bootstrap admin as its Owner. The whole RBAC model assumes
+    /// every Server / Project / Plugin is owned by an organization, so this row must always exist after
+    /// seed. A new resource never goes to it silently: its organization is named or chosen (ORG25-2).
     /// </summary>
     private const string DefaultOrganizationName = "Aetheus";
     private const string DefaultOrganizationSlug = "aetheus";
@@ -410,85 +409,7 @@ public static class DbInitializer
                 Name = "Build=VPS, Deploy=VPS",
                 Description = "Build and deploy on Linux VPS (local copy + systemd restart)",
                 Category = "CI/CD",
-                YamlContent = """
-                    name: ci-vps-to-vps
-                    trigger: manual
-                    variable_libraries:
-                      - deploy-config
-                    vaults:
-                      - ci-secrets
-                    stages:
-                      - name: Compile
-                        group: Build
-                        steps:
-                          - name: Restore & Build
-                            shell: dotnet build $(WORKSPACE)/Aetheus.slnx --configuration Release --nologo -v q
-                            working_directory: $(WORKSPACE)
-                            timeout_seconds: 300
-                      - name: Tests
-                        group: Build
-                        depends_on: [Compile]
-                        steps:
-                          - name: Run Back Tests
-                            shell: dotnet test --project $(WORKSPACE)/tests/Aetheus.Back.Tests --no-build -c Release --output Detailed
-                            timeout_seconds: 300
-                          - name: Run Front Tests
-                            shell: dotnet test --project $(WORKSPACE)/tests/Aetheus.Front.Tests --no-build -c Release --output Detailed
-                            timeout_seconds: 300
-                          - name: Run Agent Tests
-                            shell: dotnet test --project $(WORKSPACE)/tests/Aetheus.Agent.Core.Tests --no-build -c Release --output Detailed
-                            timeout_seconds: 300
-                      - name: Coverage
-                        group: Build
-                        depends_on: [Tests]
-                        steps:
-                          - name: Collect Coverage
-                            shell: >-
-                              dotnet test --project $(WORKSPACE)/tests/Aetheus.Back.Tests --no-build -c Release --coverlet --results-directory $(WORKSPACE)/coverage &&
-                              dotnet test --project $(WORKSPACE)/tests/Aetheus.Front.Tests --no-build -c Release --coverlet --results-directory $(WORKSPACE)/coverage &&
-                              dotnet test --project $(WORKSPACE)/tests/Aetheus.Agent.Core.Tests --no-build -c Release --coverlet --results-directory $(WORKSPACE)/coverage &&
-                              sh $(WORKSPACE)/scripts/normalize-coverage-report.sh $(WORKSPACE)/coverage
-                            timeout_seconds: 300
-                      # The coverage report reads the files Collect Coverage writes: steps of one stage run concurrently (ADR-012).
-                      - name: CoverageReport
-                        group: Build
-                        depends_on: [Coverage]
-                        steps:
-                          - name: Publish Coverage
-                            type: coverage
-                      - name: Lint
-                        group: Build
-                        depends_on: [Compile]
-                        steps:
-                          - name: Check Formatting
-                            shell: dotnet format $(WORKSPACE)/Aetheus.slnx --verify-no-changes --no-restore -v diag
-                            timeout_seconds: 120
-                            continue_on_error: true
-                      - name: Publish
-                        group: Build
-                        depends_on: [CoverageReport, Lint]
-                        artifacts:
-                          - $(WORKSPACE)/publish/back
-                        steps:
-                          - name: Publish Back
-                            shell: dotnet publish $(WORKSPACE)/src/Aetheus.Back -c Release -o $(WORKSPACE)/publish/back --nologo -v q
-                            timeout_seconds: 120
-                      - name: Release
-                        group: Build
-                        depends_on: [Publish]
-                        steps:
-                          - name: Create Release
-                            type: release
-                            version: "1.0.$(BUILD_BUILDID)"
-                            changelog: true
-                      - name: Substitute
-                        group: Deploy
-                        depends_on: [Release]
-                        steps:
-                          - name: Variable Substitution
-                            type: substitute
-                            target_files:
-                              - $(WORKSPACE)/publish/back/appsettings.json
+                YamlContent = VpsBuiltPipelineYaml("ci-vps-to-vps", """
                       - name: Stop
                         group: Deploy
                         depends_on: [Substitute]
@@ -511,92 +432,14 @@ public static class DbInitializer
                           - name: Start Service
                             shell: sudo systemctl start aetheus-back
                             timeout_seconds: 30
-                    """
+                    """)
             },
             new PipelineTemplate
             {
                 Name = "Build=VPS, Deploy=Windows",
                 Description = "Build on Linux VPS, deploy to Windows via SCP",
                 Category = "CI/CD",
-                YamlContent = """
-                    name: ci-vps-to-win
-                    trigger: manual
-                    variable_libraries:
-                      - deploy-config
-                    vaults:
-                      - ci-secrets
-                    stages:
-                      - name: Compile
-                        group: Build
-                        steps:
-                          - name: Restore & Build
-                            shell: dotnet build $(WORKSPACE)/Aetheus.slnx --configuration Release --nologo -v q
-                            working_directory: $(WORKSPACE)
-                            timeout_seconds: 300
-                      - name: Tests
-                        group: Build
-                        depends_on: [Compile]
-                        steps:
-                          - name: Run Back Tests
-                            shell: dotnet test --project $(WORKSPACE)/tests/Aetheus.Back.Tests --no-build -c Release --output Detailed
-                            timeout_seconds: 300
-                          - name: Run Front Tests
-                            shell: dotnet test --project $(WORKSPACE)/tests/Aetheus.Front.Tests --no-build -c Release --output Detailed
-                            timeout_seconds: 300
-                          - name: Run Agent Tests
-                            shell: dotnet test --project $(WORKSPACE)/tests/Aetheus.Agent.Core.Tests --no-build -c Release --output Detailed
-                            timeout_seconds: 300
-                      - name: Coverage
-                        group: Build
-                        depends_on: [Tests]
-                        steps:
-                          - name: Collect Coverage
-                            shell: >-
-                              dotnet test --project $(WORKSPACE)/tests/Aetheus.Back.Tests --no-build -c Release --coverlet --results-directory $(WORKSPACE)/coverage &&
-                              dotnet test --project $(WORKSPACE)/tests/Aetheus.Front.Tests --no-build -c Release --coverlet --results-directory $(WORKSPACE)/coverage &&
-                              dotnet test --project $(WORKSPACE)/tests/Aetheus.Agent.Core.Tests --no-build -c Release --coverlet --results-directory $(WORKSPACE)/coverage &&
-                              sh $(WORKSPACE)/scripts/normalize-coverage-report.sh $(WORKSPACE)/coverage
-                            timeout_seconds: 300
-                      # The coverage report reads the files Collect Coverage writes: steps of one stage run concurrently (ADR-012).
-                      - name: CoverageReport
-                        group: Build
-                        depends_on: [Coverage]
-                        steps:
-                          - name: Publish Coverage
-                            type: coverage
-                      - name: Lint
-                        group: Build
-                        depends_on: [Compile]
-                        steps:
-                          - name: Check Formatting
-                            shell: dotnet format $(WORKSPACE)/Aetheus.slnx --verify-no-changes --no-restore -v diag
-                            timeout_seconds: 120
-                            continue_on_error: true
-                      - name: Publish
-                        group: Build
-                        depends_on: [CoverageReport, Lint]
-                        artifacts:
-                          - $(WORKSPACE)/publish/back
-                        steps:
-                          - name: Publish Back
-                            shell: dotnet publish $(WORKSPACE)/src/Aetheus.Back -c Release -o $(WORKSPACE)/publish/back --nologo -v q
-                            timeout_seconds: 120
-                      - name: Release
-                        group: Build
-                        depends_on: [Publish]
-                        steps:
-                          - name: Create Release
-                            type: release
-                            version: "1.0.$(BUILD_BUILDID)"
-                            changelog: true
-                      - name: Substitute
-                        group: Deploy
-                        depends_on: [Release]
-                        steps:
-                          - name: Variable Substitution
-                            type: substitute
-                            target_files:
-                              - $(WORKSPACE)/publish/back/appsettings.json
+                YamlContent = VpsBuiltPipelineYaml("ci-vps-to-win", """
                       - name: Upload
                         group: Deploy
                         depends_on: [Substitute]
@@ -617,7 +460,7 @@ public static class DbInitializer
                           - name: Restart Service
                             shell: sshpass -e ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -p $(TARGET_SSH_PORT) $(TARGET_USER)@$(TARGET_HOST) "net stop AetheusBack & net start AetheusBack"
                             timeout_seconds: 60
-                    """
+                    """)
             }
         );
 
@@ -629,4 +472,88 @@ public static class DbInitializer
 
         await db.SaveChangesAsync();
     }
+
+    // The two "Build=VPS" templates share everything up to the variable substitution. Each gives its own pipeline
+    // name and its own deployment stages, already indented as entries of "stages".
+    private static string VpsBuiltPipelineYaml(string pipelineName, string deployStages) => $"""
+        name: {pipelineName}
+        trigger: manual
+        variable_libraries:
+          - deploy-config
+        vaults:
+          - ci-secrets
+        stages:
+          - name: Compile
+            group: Build
+            steps:
+              - name: Restore & Build
+                shell: dotnet build $(WORKSPACE)/Aetheus.slnx --configuration Release --nologo -v q
+                working_directory: $(WORKSPACE)
+                timeout_seconds: 300
+          - name: Tests
+            group: Build
+            depends_on: [Compile]
+            steps:
+              - name: Run Back Tests
+                shell: dotnet test --project $(WORKSPACE)/tests/Aetheus.Back.Tests --no-build -c Release --output Detailed
+                timeout_seconds: 300
+              - name: Run Front Tests
+                shell: dotnet test --project $(WORKSPACE)/tests/Aetheus.Front.Tests --no-build -c Release --output Detailed
+                timeout_seconds: 300
+              - name: Run Agent Tests
+                shell: dotnet test --project $(WORKSPACE)/tests/Aetheus.Agent.Core.Tests --no-build -c Release --output Detailed
+                timeout_seconds: 300
+          - name: Coverage
+            group: Build
+            depends_on: [Tests]
+            steps:
+              - name: Collect Coverage
+                shell: >-
+                  dotnet test --project $(WORKSPACE)/tests/Aetheus.Back.Tests --no-build -c Release --coverlet --results-directory $(WORKSPACE)/coverage &&
+                  dotnet test --project $(WORKSPACE)/tests/Aetheus.Front.Tests --no-build -c Release --coverlet --results-directory $(WORKSPACE)/coverage &&
+                  dotnet test --project $(WORKSPACE)/tests/Aetheus.Agent.Core.Tests --no-build -c Release --coverlet --results-directory $(WORKSPACE)/coverage &&
+                  sh $(WORKSPACE)/scripts/normalize-coverage-report.sh $(WORKSPACE)/coverage
+                timeout_seconds: 300
+          # The coverage report reads the files Collect Coverage writes: steps of one stage run concurrently (ADR-012).
+          - name: CoverageReport
+            group: Build
+            depends_on: [Coverage]
+            steps:
+              - name: Publish Coverage
+                type: coverage
+          - name: Lint
+            group: Build
+            depends_on: [Compile]
+            steps:
+              - name: Check Formatting
+                shell: dotnet format $(WORKSPACE)/Aetheus.slnx --verify-no-changes --no-restore -v diag
+                timeout_seconds: 120
+                continue_on_error: true
+          - name: Publish
+            group: Build
+            depends_on: [CoverageReport, Lint]
+            artifacts:
+              - $(WORKSPACE)/publish/back
+            steps:
+              - name: Publish Back
+                shell: dotnet publish $(WORKSPACE)/src/Aetheus.Back -c Release -o $(WORKSPACE)/publish/back --nologo -v q
+                timeout_seconds: 120
+          - name: Release
+            group: Build
+            depends_on: [Publish]
+            steps:
+              - name: Create Release
+                type: release
+                version: "1.0.$(BUILD_BUILDID)"
+                changelog: true
+          - name: Substitute
+            group: Deploy
+            depends_on: [Release]
+            steps:
+              - name: Variable Substitution
+                type: substitute
+                target_files:
+                  - $(WORKSPACE)/publish/back/appsettings.json
+        {deployStages}
+        """;
 }

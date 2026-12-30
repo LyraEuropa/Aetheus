@@ -10,7 +10,7 @@ public class TasksController(ITaskService taskService, IResourceAuthorizationSer
     [HttpGet]
     public async Task<ActionResult<PaginatedResult<ServerTaskDto>>> GetTasks([FromQuery] TaskPaginationRequest request, CancellationToken ct)
     {
-        var accessibleIds = await authz.GetAccessibleResourceIdsAsync(User, ResourceType.Server, Permission.Read, ct);
+        var accessibleIds = await authz.GetReadableServerHistoryIdsAsync(User, ct);
         if (accessibleIds is { Count: 0 }) return Ok(new PaginatedResult<ServerTaskDto>());
         return Ok(await taskService.GetTasksAsync(request, accessibleIds, ct));
     }
@@ -19,7 +19,7 @@ public class TasksController(ITaskService taskService, IResourceAuthorizationSer
     [HttpGet("filter-values")]
     public async Task<ActionResult<TaskFilterValuesDto>> GetTaskFilterValues([FromQuery] int? serverId, CancellationToken ct)
     {
-        var accessibleIds = await authz.GetAccessibleResourceIdsAsync(User, ResourceType.Server, Permission.Read, ct);
+        var accessibleIds = await authz.GetReadableServerHistoryIdsAsync(User, ct);
         if (accessibleIds is { Count: 0 }) return Ok(new TaskFilterValuesDto());
         return Ok(await taskService.GetTaskFilterValuesAsync(accessibleIds, serverId, ct));
     }
@@ -42,7 +42,7 @@ public class TasksController(ITaskService taskService, IResourceAuthorizationSer
     {
         var serverId = await taskService.GetTaskServerIdAsync(id, ct);
         if (serverId is null) return NotFound();
-        if (!await authz.HasPermissionAsync(User, ResourceType.Server, serverId.Value, Permission.Read, ct))
+        if (!await authz.CanReadServerHistoryAsync(User, serverId.Value, ct))
             return Forbid();
 
         var task = await taskService.GetTaskAsync(id, ct);
@@ -123,6 +123,8 @@ public class TasksController(ITaskService taskService, IResourceAuthorizationSer
         [FromQuery] int? take,
         [FromQuery] string? agentSessionId,
         [FromQuery] bool? excludeBuildWork,
+        [FromQuery] bool? reportsHeldTasks,
+        [FromQuery] int[]? heldTaskIds,
         CancellationToken ct)
     {
         if (!IsAgentAuthorizedForServer(serverId))
@@ -132,11 +134,16 @@ public class TasksController(ITaskService taskService, IResourceAuthorizationSer
             || !Guid.TryParseExact(agentSessionId, "N", out _))
             return BadRequest("agentSessionId must be a 32-character GUID.");
 
+        if (heldTaskIds is { Length: > 100 })
+            return BadRequest("heldTaskIds holds at most 100 ids.");
+
         // take = the agent's free execution slots (absent on older agents = claim all).
         // excludeBuildWork (R-30) = the agent's build lease is busy. Absent on older agents: the claim then reads a busy
         // lease from the build-role step this session already holds (R-57).
+        // reportsHeldTasks (A29-4) = heldTaskIds is the full list of the tasks the agent holds, empty included. Absent on
+        // older agents: what they hold is unknown, so nothing already assigned to them is handed out again.
         return Ok(await taskService.GetPendingTasksAsync(
-            serverId, take, agentSessionId, excludeBuildWork == true, ct));
+            serverId, take, agentSessionId, excludeBuildWork == true, reportsHeldTasks == true ? heldTaskIds ?? [] : null, ct));
     }
 
     /// <summary>

@@ -53,6 +53,8 @@ param(
     # Internal (self-elevation): the elevated run records its output here, and the unelevated caller prints
     # it once the elevated window has closed, so a failed elevated install is never a bare "exit 1".
     [string]$TranscriptFile,
+    # Internal test hook: check the token of -TokenFile with -ServerUrl as the install does, print the verdict, then exit.
+    [switch]$CheckTokenOnly,
     # Internal test hook: replay the transcript in this file as the unelevated caller does, then exit.
     [string]$ReplayTranscript
 )
@@ -155,6 +157,80 @@ if ($ClassifyDockerAccess) {
 
 if ($ClassifyEnrollmentLog) {
     Write-Output ("ENROLLMENT_" + (Get-AgentEnrollmentVerdict -Text ([System.IO.File]::ReadAllText($ClassifyEnrollmentLog))))
+    exit 0
+}
+
+# The machine identity the agent will enroll with (MachineIdentity.cs of Aetheus.Agent.Core: same key, same normalization),
+# or nothing when this PC has none.
+function Get-MachineIdHash {
+    $hive = [Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::LocalMachine, [Microsoft.Win32.RegistryView]::Registry64)
+    try {
+        $key = $hive.OpenSubKey('SOFTWARE\Microsoft\Cryptography')
+        $raw = if ($key) { [string]$key.GetValue('MachineGuid') } else { '' }
+    } finally { $hive.Dispose() }
+    if ([string]::IsNullOrWhiteSpace($raw)) { return $null }
+    $hmac = New-Object System.Security.Cryptography.HMACSHA256 (,[System.Text.Encoding]::UTF8.GetBytes('Aetheus.MachineIdentity.v1'))
+    try { $hash = $hmac.ComputeHash([System.Text.Encoding]::UTF8.GetBytes($raw.Trim().ToLowerInvariant())) } finally { $hmac.Dispose() }
+    return -join ($hash | ForEach-Object { $_.ToString('x2') })
+}
+
+# INST-27: asks the server whether this token would install this PC, before anything of the agent already here is stopped or
+# removed (parity with check_registration_token of install-agent-linux.sh). The token is not consumed; it travels in the
+# request body only. Returns ACCEPTED, OLDER_SERVER, the server's refusal code, or HTTP_<status> (HTTP_0: no answer).
+function Get-RegistrationTokenVerdict {
+    param([string]$BaseUrl, [string]$RegistrationToken, [string]$AgentName, [bool]$SkipCertificateCheck)
+    $body = @{ registrationToken = $RegistrationToken }
+    $machine = Get-MachineIdHash
+    # Without a machine identity only the token is asked about: the hostname alone cannot tell which server this is.
+    if ($machine) { $body.hostname = $AgentName; $body.machineIdHash = $machine }
+    $request = @{
+        Uri = "$($BaseUrl.TrimEnd('/'))/api/auth/registration-token-check"; Method = 'Post'; UseBasicParsing = $true; TimeoutSec = 15
+        ContentType = 'application/json; charset=utf-8'; ErrorAction = 'Stop'
+        Body = [System.Text.Encoding]::UTF8.GetBytes(($body | ConvertTo-Json -Compress))
+    }
+    # PowerShell 7 ignores the ServicePointManager bypass: it needs the switch itself.
+    if ($SkipCertificateCheck -and $PSVersionTable.PSVersion.Major -ge 6) { $request.SkipCertificateCheck = $true }
+    try {
+        $status = [int](Invoke-WebRequest @request).StatusCode
+        if ($status -eq 204) { return 'ACCEPTED' }
+        return "HTTP_$status"
+    } catch {
+        $response = if ($_.Exception.PSObject.Properties['Response']) { $_.Exception.Response } else { $null }
+        $status = if ($response) { [int]$response.StatusCode } else { 0 }
+        if ($status -eq 404 -or $status -eq 405) { return 'OLDER_SERVER' }
+        $answer = [string]$_.ErrorDetails.Message
+        # Windows PowerShell 5.1 leaves the body in the response stream, already read once.
+        if (-not $answer -and $response -is [System.Net.HttpWebResponse]) {
+            $stream = $response.GetResponseStream()
+            if ($stream.CanSeek) { $stream.Position = 0 }
+            $reader = New-Object System.IO.StreamReader($stream, [System.Text.Encoding]::UTF8)
+            try { $answer = $reader.ReadToEnd() } finally { $reader.Dispose() }
+        }
+        if ($answer -match '"code"\s*:\s*"([A-Za-z]+)"') { return $Matches[1] }
+        return "HTTP_$status"
+    }
+}
+
+# What the refusal means and what to do, or nothing when the installation can go on.
+function Get-RegistrationTokenRefusal {
+    param([string]$Verdict, [string]$BaseUrl)
+    $newToken = '  Open the "add an agent" page again: it makes a new token. Then run its command.'
+    switch ($Verdict) {
+        'ACCEPTED' { return }
+        'OLDER_SERVER' { return }
+        'RegistrationTokenUsed' { return 'This registration token was already used: a token installs one agent only.', $newToken }
+        'RegistrationTokenExpired' { return 'This registration token has expired.', $newToken }
+        'RegistrationTokenUnknown' { return 'This server does not know this registration token.', "  Copy it again in full from the `"add an agent`" page, and check that $BaseUrl is the server that made it." }
+        'ServerActiveInAnotherOrganization' { return 'This machine is still an active server of another organization.', '  Retire that server, or have an administrator move it, then run this command again. This token stays usable.' }
+        'HTTP_429' { return 'Too many installation attempts from this address: wait one minute, then run this command again.' }
+        default { return "The server did not confirm this registration token ($Verdict). Run this command again in a moment." }
+    }
+}
+
+if ($CheckTokenOnly) {
+    $verdict = Get-RegistrationTokenVerdict -BaseUrl $ServerUrl -RegistrationToken ([System.IO.File]::ReadAllText($TokenFile).Trim()) -AgentName $Name -SkipCertificateCheck $false
+    Write-Output "TOKEN_$verdict"
+    Get-RegistrationTokenRefusal -Verdict $verdict -BaseUrl $ServerUrl | Write-Output
     exit 0
 }
 
@@ -330,6 +406,18 @@ if (-not (Test-Path $exeSource)) {
     Write-Err "Aetheus.Agent.Windows.exe not found in $scriptDir. Extract the agent archive first."
     exit 1
 }
+
+# --- Check the token before the previous agent is touched ---
+$tokenVerdict = Get-RegistrationTokenVerdict -BaseUrl $ServerUrl -RegistrationToken $Token -AgentName $Name -SkipCertificateCheck $insecureTls
+$tokenRefusal = @(Get-RegistrationTokenRefusal -Verdict $tokenVerdict -BaseUrl $ServerUrl)
+if ($tokenRefusal.Count -gt 0) {
+    $tokenRefusal | ForEach-Object { Write-Err $_ }
+    Write-Err "Nothing was changed on this machine: an agent already installed keeps running as it was."
+    if (-not $NonInteractive) { Read-Host "Press Enter to exit" }
+    exit 1
+}
+if ($tokenVerdict -eq 'OLDER_SERVER') { Write-Info "This server does not check a token beforehand (older version): it will be checked at the enrollment." }
+else { Write-Info "The server accepts this registration token for this machine." }
 
 # --- Stop and remove existing service BEFORE copying files (exe is locked while running) ---
 $existing = Get-Service -Name $ServiceName -ErrorAction SilentlyContinue

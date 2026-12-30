@@ -13,7 +13,7 @@ public sealed class ZeroCountBadgeAuditTests
     {
         var offenders = FrontRazorFiles()
             .SelectMany(file => Regex
-                .Matches(file.Text, @"<OmniBadge[^>]*Text=""@[\w.()]*?(Count|_totalCount|Length)(\(\))?\.ToString\(\)""")
+                .Matches(file.Text, @"<LyraBadge[^>]*Text=""@[\w.()]*?(Count|_totalCount|Length)(\(\))?\.ToString\(\)""")
                 .Select(_ => file.Name))
             .Distinct(StringComparer.Ordinal)
             .ToList();

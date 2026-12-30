@@ -101,8 +101,8 @@ public class ProjectPipelinesSectionTests : BunitContext
         });
         var overview = cut.FindComponent<PipelinesList>();
         Assert.Equal(1, overview.Instance.ProjectId);
-        cut.WaitForState(() => cut.FindAll(".pipeline-view-switch .omni-select-bar__item").Count == 2);
-        cut.FindAll(".pipeline-view-switch .omni-select-bar__item")[1].Click();
+        cut.WaitForState(() => cut.FindAll(".pipeline-view-switch .lyra-select-bar__item").Count == 2);
+        cut.FindAll(".pipeline-view-switch .lyra-select-bar__item")[1].Click();
         cut.WaitForAssertion(() => Assert.Single(cut.FindComponents<PipelineRunsGrid>()));
     }
 }

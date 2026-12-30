@@ -21,7 +21,7 @@ namespace Aetheus.Back.Tests;
 /// with 400, before anything is queued.</summary>
 public sealed class MailVaultPasswordTestServiceTests
 {
-    private const string Address = "wordmorrow@sonytumen.com";
+    private const string Address = "wordmorrow@example.org";
     private const string VaultValue = "VaultValue-0123456789abcdEF";
     private const string EncryptedMarker = "ENCRYPTED:";
 
@@ -40,7 +40,7 @@ public sealed class MailVaultPasswordTestServiceTests
         _encryption.EncryptValue(Arg.Any<string>()).Returns(call => EncryptedMarker + Convert.ToBase64String(
             System.Text.Encoding.UTF8.GetBytes(call.Arg<string>())).Replace("=", string.Empty, StringComparison.Ordinal));
         _repo.GetAccountAsync(9, Arg.Any<CancellationToken>())
-            .Returns(new MailAccount { Id = 9, Email = Address, MailDomain = new MailDomain { ServerId = 3, Name = "sonytumen.com" } });
+            .Returns(new MailAccount { Id = 9, Email = Address, MailDomain = new MailDomain { ServerId = 3, Name = "example.org" } });
         _repo.GetStateAsync(3, Arg.Any<CancellationToken>())
             .Returns(new MailState { HelperVersion = MailVaultPasswordTestService.MinimumHelperVersion });
         _repo.AddTaskAsync(Arg.Do<ServerTask>(task => _queued = task), Arg.Any<CancellationToken>()).Returns(Task.CompletedTask);

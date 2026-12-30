@@ -2,9 +2,9 @@
 using System.Reflection;
 using Aetheus.Front.Layout;
 using Bunit;
+using LyraEuropa.Blazor.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
-using OmniEurope.Blazor.Components;
 
 namespace Aetheus.Front.Tests.Pages.Layout;
 
@@ -83,7 +83,7 @@ public class TaskTrackerWidgetRenderTests : BunitContext
         cut.Find("button#task-tracker.task-tracker-btn").Click();
         Assert.Single(cut.FindAll("#task-tracker-panel"));
 
-        var popover = cut.FindComponent<OmniPopover>();
+        var popover = cut.FindComponent<LyraPopover>();
         await cut.InvokeAsync(() => popover.Instance.OnDismissRequestedAsync(fromKeyboard));
 
         Assert.Empty(cut.FindAll("#task-tracker-panel"));

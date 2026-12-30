@@ -20,7 +20,7 @@ public partial class ProjectEditSection
     private ProjectFormModel _model = new();
     private int? _modelProjectId;
     private bool _saving;
-    private List<OmniOption<ProjectStatus>> _statusOptions = [];
+    private List<LyraOption<ProjectStatus>> _statusOptions = [];
 
     // DefaultBranch dropdown: the project's internal repo branches (empty => fall back to a free-text box).
     private List<string> _branches = [];

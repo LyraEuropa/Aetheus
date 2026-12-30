@@ -18,7 +18,7 @@ public partial class Login
     /// <summary>The demo password: public by design, shown only when the backend reports the public demo.</summary>
     internal const string PublicDemoPassword = "aetheus-demo";
 
-    // The read-only fields bind to members, not constants: an OE input's ValueExpression must name a member.
+    // The read-only fields bind to members, not constants: an LE input's ValueExpression must name a member.
     private string DemoEmail { get; } = PublicDemoEmail;
     private string DemoPassword { get; } = PublicDemoPassword;
 

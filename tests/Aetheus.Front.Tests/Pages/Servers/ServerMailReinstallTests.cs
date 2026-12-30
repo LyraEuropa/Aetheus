@@ -19,7 +19,7 @@ public sealed class ServerMailReinstallTests : BunitContext
     {
         _handler = BunitTestHelper.RegisterServices(this);
         BunitTestHelper.UseImmediateDialogs(this);
-        _dialog = (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+        _dialog = (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
     }
 
     private IRenderedComponent<ContainerFragment>? _host;
@@ -33,7 +33,7 @@ public sealed class ServerMailReinstallTests : BunitContext
         IsInstalled = installed,
         IsManagedByAetheus = managed,
         HelperVersion = helperVersion,
-        Hostname = "mx.sonytumen.com"
+        Hostname = "mx.example.org"
     };
 
     private IRenderedComponent<ServerMailReinstall> RenderReinstall(MailDataDto mail, bool canManage = true)
@@ -55,7 +55,7 @@ public sealed class ServerMailReinstallTests : BunitContext
 
         Assert.Empty(cut.FindAll(".mail-reinstall-button"));
         var header = _host!.Find("[data-outlet=\"pipelines-header-actions\"]");
-        Assert.Contains("omni-button--danger", header.QuerySelector(".mail-reinstall-button")!.ClassName, StringComparison.Ordinal);
+        Assert.Contains("lyra-button--danger", header.QuerySelector(".mail-reinstall-button")!.ClassName, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -63,7 +63,7 @@ public sealed class ServerMailReinstallTests : BunitContext
     {
         _handler.SetJsonResponse("api/servers/10/mail/domains", new PaginatedResult<MailDomainDto>
         {
-            Items = [new() { Id = 1, Name = "sonytumen.com" }],
+            Items = [new() { Id = 1, Name = "example.org" }],
             TotalCount = 1
         });
         _handler.SetJsonResponse("api/servers/10/mail/accounts", new PaginatedResult<MailAccountDto>());
@@ -81,7 +81,7 @@ public sealed class ServerMailReinstallTests : BunitContext
         _host.WaitForAssertion(() => Assert.Single(_host.FindAll("[data-outlet=\"pipelines-header-actions\"] .mail-actions-menu")));
         var header = _host.Find("[data-outlet=\"pipelines-header-actions\"]");
         var reinstall = header.QuerySelector(".mail-reinstall-button")!;
-        Assert.Contains("omni-button--danger", reinstall.ClassName, StringComparison.Ordinal);
+        Assert.Contains("lyra-button--danger", reinstall.ClassName, StringComparison.Ordinal);
         // Réinstaller first, the "..." menu right after it.
         Assert.Contains("mail-actions-menu", reinstall.NextElementSibling!.ClassName, StringComparison.Ordinal);
         // The card keeps no copy of either.
@@ -96,28 +96,28 @@ public sealed class ServerMailReinstallTests : BunitContext
     [Fact]
     public void TheRedButtonStaysDisabledUntilTheDomainIsTyped()
     {
-        var cut = Render<MailReinstallDialog>(p => p.Add(x => x.Word, "sonytumen.com"));
+        var cut = Render<MailReinstallDialog>(p => p.Add(x => x.Word, "example.org"));
         IElement Confirm() => cut.FindAll("button").Single(b => b.TextContent.Contains("MailReinstallConfirm", StringComparison.Ordinal));
 
         Assert.True(Confirm().HasAttribute("disabled"));
-        Assert.Contains("omni-button--danger", Confirm().ClassName, StringComparison.Ordinal);
+        Assert.Contains("lyra-button--danger", Confirm().ClassName, StringComparison.Ordinal);
 
-        cut.Find("#mail-reinstall-confirmation").Input("sonytumen");
+        cut.Find("#mail-reinstall-confirmation").Input("example");
         Assert.True(Confirm().HasAttribute("disabled"));
 
-        cut.Find("#mail-reinstall-confirmation").Input("SonyTumen.com");
+        cut.Find("#mail-reinstall-confirmation").Input("Example.org");
         Assert.False(Confirm().HasAttribute("disabled"));
 
         cut.Find("form").Submit();
         cut.Find("form").Submit();
         Assert.Equal(1, _dialog.CloseCount);
-        Assert.Equal("SonyTumen.com", _dialog.LastCloseResult);
+        Assert.Equal("Example.org", _dialog.LastCloseResult);
     }
 
     [Fact]
     public void AWrongWordSubmittedWithEnter_ClosesNothing()
     {
-        var cut = Render<MailReinstallDialog>(p => p.Add(x => x.Word, "sonytumen.com"));
+        var cut = Render<MailReinstallDialog>(p => p.Add(x => x.Word, "example.org"));
 
         cut.Find("#mail-reinstall-confirmation").Input("other.test");
         cut.Find("form").Submit();
@@ -128,7 +128,7 @@ public sealed class ServerMailReinstallTests : BunitContext
     [Fact]
     public void TheDialogSaysWhatIsErased_AndOffersRevenir()
     {
-        var cut = Render<MailReinstallDialog>(p => p.Add(x => x.Word, "sonytumen.com"));
+        var cut = Render<MailReinstallDialog>(p => p.Add(x => x.Word, "example.org"));
 
         foreach (var key in new[] { "MailReinstallErasesConfiguration", "MailReinstallErasesMailboxes", "MailReinstallErasesDkim", "MailReinstallAfter" })
             Assert.Contains(key, cut.Markup, StringComparison.Ordinal);
@@ -147,7 +147,7 @@ public sealed class ServerMailReinstallTests : BunitContext
         var button = HeaderButton("MailReinstall");
         Assert.NotNull(button);
         Assert.False(button!.HasAttribute("disabled"));
-        Assert.Contains("omni-button--danger", button.ClassName, StringComparison.Ordinal);
+        Assert.Contains("lyra-button--danger", button.ClassName, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -171,7 +171,7 @@ public sealed class ServerMailReinstallTests : BunitContext
     {
         _handler.SetJsonResponse("api/servers/10/mail/domains", new PaginatedResult<MailDomainDto>
         {
-            Items = [new() { Id = 1, Name = "sonytumen.com" }],
+            Items = [new() { Id = 1, Name = "example.org" }],
             TotalCount = 1
         });
         _handler.SetJsonResponse(HttpMethod.Post, "api/servers/10/mail/purge", new MailTaskQueuedDto { TaskId = 77 });
@@ -180,7 +180,7 @@ public sealed class ServerMailReinstallTests : BunitContext
             new() { Id = 1, TaskId = 77, Message = "Reading package lists..." },
             new() { Id = 2, TaskId = 77, Message = "Failed to disable unit: Access denied" }
         });
-        _dialog.OpenResult = "sonytumen.com";
+        _dialog.OpenResult = "example.org";
         var cut = RenderReinstall(Stack());
 
         HeaderButton("MailReinstall")!.Click();
@@ -189,8 +189,8 @@ public sealed class ServerMailReinstallTests : BunitContext
 
         cut.WaitForAssertion(() => Assert.Equal(1, Posts("mail/purge")));
         Assert.Equal(1, _dialog.OpenCount);
-        Assert.Equal("sonytumen.com", (string?)_dialog.LastParameters![nameof(MailReinstallDialog.Word)]);
-        Assert.Contains("\"confirmation\":\"sonytumen.com\"", _handler.RequestDetails.Last(r => r.Url.EndsWith("mail/purge", StringComparison.Ordinal)).Body, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal("example.org", (string?)_dialog.LastParameters![nameof(MailReinstallDialog.Word)]);
+        Assert.Contains("\"confirmation\":\"example.org\"", _handler.RequestDetails.Last(r => r.Url.EndsWith("mail/purge", StringComparison.Ordinal)).Body, StringComparison.OrdinalIgnoreCase);
         // While the stack is erased, one banner and no button.
         Assert.Null(HeaderButton("MailReinstall"));
         Assert.Contains("MailReinstallRunning", cut.Find(".mail-reinstall-running").TextContent, StringComparison.Ordinal);
@@ -220,13 +220,13 @@ public sealed class ServerMailReinstallTests : BunitContext
     {
         _handler.SetJsonResponse("api/servers/10/mail/domains", new PaginatedResult<MailDomainDto>());
         _handler.SetJsonResponse(HttpMethod.Post, "api/servers/10/mail/purge", new MailTaskQueuedDto { TaskId = 78 });
-        _dialog.OpenResult = "mx.sonytumen.com";
+        _dialog.OpenResult = "mx.example.org";
         var cut = RenderReinstall(Stack());
 
         HeaderButton("MailReinstall")!.Click();
         cut.WaitForAssertion(() => Assert.Equal(1, Posts("mail/purge")));
         // No domain known: the host name is the word to type.
-        Assert.Equal("mx.sonytumen.com", (string?)_dialog.LastParameters![nameof(MailReinstallDialog.Word)]);
+        Assert.Equal("mx.example.org", (string?)_dialog.LastParameters![nameof(MailReinstallDialog.Word)]);
 
         await cut.InvokeAsync(() => cut.Instance.HandleTaskCompletedAsync(
             new TaskCompletedNotification { TaskId = 78, ServerId = 10, Status = TaskExecutionStatus.Success }));
@@ -268,7 +268,7 @@ public sealed class ServerMailReinstallTests : BunitContext
     {
         _handler.SetJsonResponse("api/servers/10/mail/domains", new PaginatedResult<MailDomainDto>
         {
-            Items = [new() { Id = 1, Name = "sonytumen.com" }],
+            Items = [new() { Id = 1, Name = "example.org" }],
             TotalCount = 1
         });
         _handler.SetJsonResponse("api/servers/10/mail/accounts", new PaginatedResult<MailAccountDto>());

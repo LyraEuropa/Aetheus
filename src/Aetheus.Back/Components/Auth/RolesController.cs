@@ -32,6 +32,9 @@ public class RolesController(
 
     private sealed record RoleAccessResult(RoleDto? Role, RoleAccess Access, IReadOnlyList<int>? Organizations);
 
+    /// <summary>What a request that adds no right to a role adds.</summary>
+    private static readonly RoleRights NoRights = new([], []);
+
     private bool IsSiteAdmin => User.IsInRole(RoleNames.Admin);
 
     [HttpGet]
@@ -50,14 +53,17 @@ public class RolesController(
     /// <summary>
     /// The roles a holder of org.members.manage on <paramref name="organizationId"/> gives there when it creates
     /// an account (R-10 d): the built-in roles held for one organization and that organization's own roles, never
-    /// Admin, a role of every organization or another organization's. Needs no org.roles.manage; 403 elsewhere.
+    /// Admin, a role of every organization or another organization's, nor a role carrying a right the caller lacks
+    /// (<see cref="IRoleGrantAuthority"/>): what this lists, the creation accepts. Needs no org.roles.manage; 403 elsewhere.
     /// </summary>
     [HttpGet("assignable")]
+    [NotOrganizationScoped("The roles of one organization named in the request, answered by the rights held there.")]
     public async Task<ActionResult<PaginatedResult<RoleDto>>> GetAssignableRoles(
         [FromQuery] PaginationRequest request, [FromQuery, Range(1, int.MaxValue)] int organizationId, CancellationToken ct)
     {
         if (!await authz.HasPermissionAsync(User, PermissionKeys.OrganizationMembersManage, organizationId, ct)) return Forbid();
-        return Ok(await roleService.GetRolesAsync(request, [organizationId], RoleNames.BuiltInForOneOrganization, ct));
+        var givable = await grants.GetGivableRoleIdsAsync(User, organizationId, ct);
+        return Ok(await roleService.GetGivableRolesAsync(request, organizationId, givable, ct));
     }
 
     [HttpGet("{id:int}")]
@@ -76,8 +82,11 @@ public class RolesController(
             || !await authz.HasPermissionAsync(User, PermissionKeys.OrganizationRolesManage, organizationId, ct)))
             return Forbid();
         // O-21 review: a role carrying permissions its author lacks would be given next.
-        if (!await grants.HoldsAsync(User, request.OrganizationId ?? 0, request.PermissionKeys ?? [], ct))
+        if (!await grants.HoldsAsync(User, request.OrganizationId ?? 0, RoleRights.OfKeys(request.PermissionKeys ?? []), ct))
             return AdministrationScope.RoleRightsRefused();
+        // ORG25-2: a role of every organization is made with every organization chosen, never while looking at one.
+        if (request.OrganizationId is null && authz.SelectedOrganizationId is not null)
+            throw ResourceAuthorizationServiceExtensions.OwnerRequired();
         var role = await roleService.CreateRoleAsync(request, ct);
         return CreatedAtAction(nameof(GetRole), new { id = role.Id }, role);
     }
@@ -85,7 +94,10 @@ public class RolesController(
     [HttpPut("{id:int}")]
     public async Task<ActionResult<RoleDto>> UpdateRole(int id, [FromBody] UpdateRoleRequest request, CancellationToken ct)
     {
-        if (RefuseUnlessManaged(await ResolveRoleAccessAsync(id, ct)) is { } refused) return refused;
+        var access = await ResolveRoleAccessAsync(id, ct);
+        if (RefuseUnlessManaged(access) is { } refused) return refused;
+        // A role carrying more than the caller holds is not its to change, its name included.
+        if (await RefuseUnlessRightsHeldAsync(access, NoRights, ct) is { } notHeld) return notHeld;
         var role = await roleService.UpdateRoleAsync(id, request, ct);
         if (role is null) return NotFound();
         return Ok(role);
@@ -97,7 +109,7 @@ public class RolesController(
         var access = await ResolveRoleAccessAsync(id, ct);
         if (RefuseUnlessManaged(access) is { } refused) return refused;
         // Deleting the role takes it from every holder.
-        if (await RefuseUnlessRightsHeldAsync(access, [], ct) is { } notHeld) return notHeld;
+        if (await RefuseUnlessRightsHeldAsync(access, NoRights, ct) is { } notHeld) return notHeld;
         var deleted = await roleService.DeleteRoleAsync(id, ct);
         if (!deleted) return NotFound();
         return NoContent();
@@ -116,11 +128,8 @@ public class RolesController(
         ArgumentNullException.ThrowIfNull(request);
         var access = await ResolveRoleAccessAsync(id, ct);
         if (RefuseUnlessManaged(access) is { } refused) return refused;
-        // A level on the whole organization gives the keys up to it: neither those taken nor those given may exceed the
-        // caller's own.
-        var levelKeys = request.Permissions.Where(entry => entry.ResourceId is null)
-            .SelectMany(entry => PermissionCatalog.LevelKeysUpTo(entry.ResourceType, entry.Permission));
-        if (await RefuseUnlessRightsHeldAsync(access, levelKeys, ct) is { } notHeld) return notHeld;
+        // Neither the levels taken nor those given may exceed the caller's own, on one resource or on all of them.
+        if (await RefuseUnlessRightsHeldAsync(access, RoleRights.OfEntries(request.Permissions), ct) is { } notHeld) return notHeld;
         await roleService.SetPermissionsForRoleAsync(id, request, ct);
         return NoContent();
     }
@@ -141,7 +150,7 @@ public class RolesController(
         var access = await ResolveRoleAccessAsync(id, ct);
         if (RefuseUnlessManaged(access) is { } refused) return refused;
         // Neither the keys taken nor those given may exceed the caller's own.
-        if (await RefuseUnlessRightsHeldAsync(access, request.Keys, ct) is { } notHeld) return notHeld;
+        if (await RefuseUnlessRightsHeldAsync(access, RoleRights.OfKeys(request.Keys), ct) is { } notHeld) return notHeld;
         await roleService.SetPermissionKeysForRoleAsync(id, request, ct);
         return NoContent();
     }
@@ -149,8 +158,12 @@ public class RolesController(
     [HttpPost("{id:int}/clone")]
     public async Task<ActionResult<RoleDto>> CloneRole(int id, CancellationToken ct)
     {
-        if (RefuseUnlessManaged(await ResolveRoleAccessAsync(id, ct)) is { } refused) return refused;
-        var role = await roleService.CloneRoleAsync(id, ct);
+        var access = await ResolveRoleAccessAsync(id, ct);
+        if (RefuseUnlessManaged(access) is { } refused) return refused;
+        // The copy carries every right of the role, those on one resource included.
+        if (await RefuseUnlessRightsHeldAsync(access, NoRights, ct) is { } notHeld) return notHeld;
+        // ORG25-2: the copy of a role of every organization goes to the organization chosen for the site, when there is one.
+        var role = await roleService.CloneRoleAsync(id, ct, authz.SelectedOrganizationId);
         if (role is null) return NotFound();
         return CreatedAtAction(nameof(GetRole), new { id = role.Id }, role);
     }
@@ -190,7 +203,7 @@ public class RolesController(
         if (!IsSiteAdmin && (request.OrganizationId != access.Role!.OrganizationId
             || !await IsMemberAsync(request.UserId, request.OrganizationId!.Value, ct)))
             return NotFound();
-        if (await RefuseUnlessRightsHeldAsync(access, [], ct) is { } notHeld) return notHeld;
+        if (await RefuseUnlessRightsHeldAsync(access, NoRights, ct) is { } notHeld) return notHeld;
         await roleService.AddUserToRoleAsync(id, request.UserId, request.OrganizationId, ct);
         return NoContent();
     }
@@ -201,7 +214,7 @@ public class RolesController(
         var access = await ResolveRoleAccessAsync(id, ct);
         if (RefuseUnlessManaged(access) is { } refused) return refused;
         if (!IsSiteAdmin && organizationId != access.Role!.OrganizationId) return NotFound();
-        if (await RefuseUnlessRightsHeldAsync(access, [], ct) is { } notHeld) return notHeld;
+        if (await RefuseUnlessRightsHeldAsync(access, NoRights, ct) is { } notHeld) return notHeld;
         await roleService.RemoveUserFromRoleAsync(id, userId, organizationId, ct);
         return NoContent();
     }
@@ -225,6 +238,13 @@ public class RolesController(
         if (string.IsNullOrEmpty(username)) return Unauthorized();
         var summary = await roleService.GetMyPermissionsAsync(User, ct);
         if (summary is null) return NotFound();
+        // ORG25-1: the menus and buttons follow the organization chosen, as the lists do.
+        if (authz.SelectedOrganizationId is { } chosen)
+            summary = summary with
+            {
+                EffectivePermissions = [.. summary.EffectivePermissions.Where(held => held.OrganizationId is null || held.OrganizationId == chosen)],
+                PermissionKeys = [.. summary.PermissionKeys.Where(held => held.OrganizationId is null || held.OrganizationId == chosen)]
+            };
         return Ok(summary);
     }
 
@@ -272,14 +292,16 @@ public class RolesController(
         _ => new NotFoundResult()
     };
 
-    /// <summary>O-21 review: null when the caller holds, on the role's organization, every permission the role carries
-    /// now and every one in <paramref name="added"/>; else 403 RoleRightsNotHeld. A caller gives, takes, writes or deletes
-    /// only a role within its own rights, so nobody hands out (or writes for itself) more than it holds.</summary>
-    private async Task<ActionResult?> RefuseUnlessRightsHeldAsync(RoleAccessResult access, IEnumerable<string> added, CancellationToken ct)
+    /// <summary>O-21 review, AET-1: null when the caller holds, on the role's organization, every right the role carries now
+    /// and every one in <paramref name="added"/>, each on the same scope or a wider one; else 403 RoleRightsNotHeld. A caller
+    /// gives, takes, writes, copies or deletes only a role within its own rights, so nobody hands out (or writes for itself)
+    /// more than it holds.</summary>
+    private async Task<ActionResult?> RefuseUnlessRightsHeldAsync(RoleAccessResult access, RoleRights added, CancellationToken ct)
     {
         if (IsSiteAdmin || access.Role is not { OrganizationId: { } organizationId } role) return null;
-        var keys = (await roleService.GetPermissionKeysForRoleAsync(role.Id, ct)).Concat(added);
-        return await grants.HoldsAsync(User, organizationId, keys, ct) ? null : AdministrationScope.RoleRightsRefused();
+        return await grants.HoldsRoleAsync(User, organizationId, role.Id, ct) && await grants.HoldsAsync(User, organizationId, added, ct)
+            ? null
+            : AdministrationScope.RoleRightsRefused();
     }
 
     private async Task<bool> IsMemberAsync(int userId, int organizationId, CancellationToken ct) =>

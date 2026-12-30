@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: EUPL-1.2
 using Aetheus.Front.Components.Pipelines;
 using Bunit;
-using OmniEurope.Blazor.Components;
+using LyraEuropa.Blazor.Components;
 
 namespace Aetheus.Front.Tests.Pages.Pipelines;
 
@@ -35,7 +35,7 @@ public sealed class PipelineStepStopAlertTests : BunitContext
             "Agent session replaced while the task was running; not replayed automatically."));
 
         Assert.Contains("StepStopAgentSessionReplaced", cut.Find("[data-testid=step-stop-reason]").TextContent, StringComparison.Ordinal);
-        var detail = cut.FindComponent<OmniFieldset>();
+        var detail = cut.FindComponent<LyraFieldset>();
         Assert.True(detail.Instance.Collapsible);
         Assert.False(detail.Instance.Expanded);
         Assert.Contains("Agent session replaced while the task was running", detail.Markup, StringComparison.Ordinal);
@@ -50,11 +50,11 @@ public sealed class PipelineStepStopAlertTests : BunitContext
 
         var alert = cut.Find("[data-testid=step-stop-reason]");
         var detail = cut.Find("[data-testid=step-stop-detail]");
-        Assert.DoesNotContain("omni-u-m", alert.ClassName ?? string.Empty, StringComparison.Ordinal);
-        Assert.DoesNotContain("omni-u-m", detail.ClassName ?? string.Empty, StringComparison.Ordinal);
+        Assert.DoesNotContain("lyra-u-m", alert.ClassName ?? string.Empty, StringComparison.Ordinal);
+        Assert.DoesNotContain("lyra-u-m", detail.ClassName ?? string.Empty, StringComparison.Ordinal);
         var stack = detail.ParentElement!;
-        Assert.Contains("omni-stack", stack.ClassName, StringComparison.Ordinal);
-        Assert.Contains("omni-stack--gap-md", stack.ClassName, StringComparison.Ordinal);
+        Assert.Contains("lyra-stack", stack.ClassName, StringComparison.Ordinal);
+        Assert.Contains("lyra-stack--gap-md", stack.ClassName, StringComparison.Ordinal);
         Assert.Contains("step-stop-detail-text", detail.InnerHtml, StringComparison.Ordinal);
     }
 
@@ -63,10 +63,10 @@ public sealed class PipelineStepStopAlertTests : BunitContext
     {
         var cut = Render(Step(TaskExecutionStatus.Timeout));
 
-        var alert = cut.FindComponent<OmniAlert>();
-        Assert.Equal(OmniSeverity.Warning, alert.Instance.Severity);
+        var alert = cut.FindComponent<LyraAlert>();
+        Assert.Equal(LyraSeverity.Warning, alert.Instance.Severity);
         Assert.Contains("StepStopTimeout", cut.Markup, StringComparison.Ordinal);
-        Assert.Empty(cut.FindComponents<OmniFieldset>());
+        Assert.Empty(cut.FindComponents<LyraFieldset>());
     }
 
     [Theory]
@@ -110,6 +110,6 @@ public sealed class PipelineStepStopAlertTests : BunitContext
     {
         var cut = Render(Step(status));
 
-        Assert.Empty(cut.FindComponents<OmniAlert>());
+        Assert.Empty(cut.FindComponents<LyraAlert>());
     }
 }

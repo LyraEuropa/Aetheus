@@ -6,7 +6,7 @@ namespace Aetheus.Front.Components.Pipelines;
 /// it.</summary>
 public partial class PipelineOwnerPanel
 {
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private AuthStateProvider Auth { get; set; } = default!;
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
 
@@ -27,7 +27,7 @@ public partial class PipelineOwnerPanel
                 [nameof(PipelineOwnerTransferDialog.ProjectId)] = Pipeline.ProjectId,
                 [nameof(PipelineOwnerTransferDialog.ProjectName)] = Pipeline.ProjectName,
             },
-            new OmniDialogOptions { Width = "560px", AutoFocusFirstElement = false });
+            new LyraDialogOptions { Width = "560px", AutoFocusFirstElement = false });
         if (result is PipelineOwnerTransferResultDto)
             await OnOwnerChanged.InvokeAsync();
     }

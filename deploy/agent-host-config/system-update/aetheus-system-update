@@ -11,6 +11,8 @@
 # that. Only the steps that do not touch dpkg's state (2 and 3, network-bound) are bounded by coreutils timeout; the
 # dpkg steps (1 and 4) only bound their wait for the dpkg lock (another apt, unattended-upgrades), and the unit's
 # TimeoutStartSec is the outer net. The first failure stops the run with its own exit code (124 or 137: time limit).
+# On a server with a nightly reboot timer (ADR-066), a dpkg step does not start within 10 minutes of that reboot, which
+# would cut it: the run stops with exit 75 and says so; what was downloaded is installed by the next run.
 # The whole output goes to /var/lib/aetheus-system-update/last-run.log (world-readable), first line
 # "aetheus-system-update: started <epoch>", last line "aetheus-system-update: exit <code>": the agent reads it without
 # privilege to report the result, and the unit's journal gets a copy.
@@ -36,6 +38,10 @@ unset APT_CONFIG
 
 # How long a dpkg step waits for the dpkg lock another apt, dpkg or unattended-upgrades holds.
 LOCK_WAIT=600
+
+# Tells the next nightly reboot; installed with the reboot right (--enable-host-reboot), absent on another server.
+NIGHTLY_REBOOT_CHECK=/usr/local/lib/aetheus/nightly-reboot-check
+REBOOT_MARGIN=600
 
 STATE_DIR=/var/lib/aetheus-system-update
 LOG="$STATE_DIR/last-run.log"
@@ -78,6 +84,16 @@ check() {
     fi
 }
 
+# Before each dpkg step. No timer, or no answer: nothing is planned that could cut the step.
+leave_room_for_reboot() {
+    [ -x "$NIGHTLY_REBOOT_CHECK" ] || return 0
+    _reboot="$("$NIGHTLY_REBOOT_CHECK" next)" || return 0
+    if [ "$(( _reboot - $(date +%s) ))" -le "$REBOOT_MARGIN" ]; then
+        echo "aetheus-system-update: $1 not started: the nightly reboot of this server comes within 10 minutes"
+        exit 75
+    fi
+}
+
 # dpkg has no lock wait of its own (apt's DPkg::Lock::Timeout is apt's): it is tried again while another process holds
 # the lock, for LOCK_WAIT seconds at most. Its output is kept to tell that refusal from a real failure.
 finish_interrupted_dpkg() {
@@ -99,6 +115,7 @@ finish_interrupted_dpkg() {
 
 # dpkg marks an interrupted run by leaving files in its updates directory; only then is there something to finish.
 if [ -n "$(ls -A /var/lib/dpkg/updates)" ]; then
+    leave_room_for_reboot "dpkg --configure -a"
     finish_interrupted_dpkg
 fi
 # DPkg::Lock::Timeout: apt waits for a lock another apt (unattended-upgrades) holds instead of failing at once.
@@ -106,6 +123,7 @@ run_bounded "apt-get update" 300 \
     /usr/bin/apt-get -q -o DPkg::Lock::Timeout=300 update
 run_bounded "apt-get upgrade (download)" 1200 \
     /usr/bin/apt-get -q -y -d -o DPkg::Lock::Timeout=300 upgrade --with-new-pkgs
+leave_room_for_reboot "apt-get upgrade (install)"
 run_dpkg_step "apt-get upgrade (install)" \
     /usr/bin/apt-get -q -y --no-download -o DPkg::Lock::Timeout="$LOCK_WAIT" \
     -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold \

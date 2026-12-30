@@ -8,7 +8,7 @@ namespace Aetheus.Front.Components.Shared;
 
 /// <summary>
 /// The signed-in user's preferences on the server (<c>api/users/me/preferences</c>, recette R1-66). Unlike
-/// the other sub-clients, a refused request throws: the preference store reports it to OmniPreferences,
+/// the other sub-clients, a refused request throws: the preference store reports it to LyraPreferences,
 /// which keeps the value in the browser and writes it again at the next synchronization.
 /// </summary>
 public sealed class UserPreferencesApi(HttpClient http) : ApiClientBase(http)

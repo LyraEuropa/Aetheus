@@ -89,7 +89,7 @@ public class SecretGeneratorDialogTests : BunitContext
     {
         var cut = Render<SecretGeneratorDialog>();
 
-        Assert.Single(cut.FindAll("button.omni-button--primary, button[class*='omni-button--primary']"));
+        Assert.Single(cut.FindAll("button.lyra-button--primary, button[class*='lyra-button--primary']"));
     }
 
     /// <summary>R-100: a base64 length counts random bytes, so the preview decodes to exactly that many (32 bytes, an AES-256

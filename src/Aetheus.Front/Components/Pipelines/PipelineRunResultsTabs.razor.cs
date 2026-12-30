@@ -5,7 +5,7 @@ namespace Aetheus.Front.Components.Pipelines;
 public partial class PipelineRunResultsTabs
 {
     /// <summary>
-    /// The trend charts are wide (28rem by 12rem). OE draws a chart at its aspect ratio, square by
+    /// The trend charts are wide (28rem by 12rem). LE draws a chart at its aspect ratio, square by
     /// default: a fixed CSS height left the square drawing spilling over the next section (measured on
     /// 2026-09-28 at 375px, 105px over the assembly table's title).
     /// </summary>
@@ -29,9 +29,9 @@ public partial class PipelineRunResultsTabs
         string.Format(System.Globalization.CultureInfo.CurrentCulture, L["CoverageTierTitle"],
             PipelineRunFormatting.FormatPercent(rate), L[PipelineRunFormatting.CoverageTierKey(rate)]);
 
-    private IReadOnlyList<OmniChartPoint> CoverageLinePoints => OmniChartData.Indexed(Metrics.CoverageTrend, point => point.LinePct, point => point.Label);
-    private IReadOnlyList<OmniChartPoint> CoverageBranchPoints => OmniChartData.Indexed(Metrics.CoverageTrend, point => point.BranchPct, point => point.Label);
-    private IReadOnlyList<OmniChartPoint> ComplexityAveragePoints => OmniChartData.Indexed(Metrics.ComplexityTrend, point => point.AvgCc, point => point.Label);
-    private IReadOnlyList<OmniChartPoint> ComplexityMaximumPoints => OmniChartData.Indexed(Metrics.ComplexityTrend, point => point.MaxCc, point => point.Label);
-    private IReadOnlyList<OmniChartPoint> ComplexityCrapPoints => OmniChartData.Indexed(Metrics.ComplexityTrend, point => point.Crap ?? 0, point => point.Label);
+    private IReadOnlyList<LyraChartPoint> CoverageLinePoints => LyraChartData.Indexed(Metrics.CoverageTrend, point => point.LinePct, point => point.Label);
+    private IReadOnlyList<LyraChartPoint> CoverageBranchPoints => LyraChartData.Indexed(Metrics.CoverageTrend, point => point.BranchPct, point => point.Label);
+    private IReadOnlyList<LyraChartPoint> ComplexityAveragePoints => LyraChartData.Indexed(Metrics.ComplexityTrend, point => point.AvgCc, point => point.Label);
+    private IReadOnlyList<LyraChartPoint> ComplexityMaximumPoints => LyraChartData.Indexed(Metrics.ComplexityTrend, point => point.MaxCc, point => point.Label);
+    private IReadOnlyList<LyraChartPoint> ComplexityCrapPoints => LyraChartData.Indexed(Metrics.ComplexityTrend, point => point.Crap ?? 0, point => point.Label);
 }

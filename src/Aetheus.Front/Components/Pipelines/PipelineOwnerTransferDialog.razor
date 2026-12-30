@@ -1,20 +1,20 @@
 @* SPDX-License-Identifier: EUPL-1.2 *@
 @* The ownership-transfer preview identifies servers where the new owner lacks Server.Admin before
    applying the transfer, since chained runs require that permission. *@
-<OmniStack Gap="OmniSpacing.Medium">
+<LyraStack Gap="LyraSpacing.Medium">
     @if (!string.IsNullOrWhiteSpace(Description))
     {
-        <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-m-0">@Description</OmniText>
+        <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-m-0">@Description</LyraText>
     }
-    <OmniFormField Label="@L["NewPipelineOwner"]" For="pipeline-owner-transfer-target">
-        <OmniDropDown Id="pipeline-owner-transfer-target" TValue="string" Filterable="true" AllowEmpty="true"
+    <LyraFormField Label="@L["NewPipelineOwner"]" For="pipeline-owner-transfer-target">
+        <LyraDropDown Id="pipeline-owner-transfer-target" TValue="string" Filterable="true" AllowEmpty="true"
             Options="@(Candidates.ToOptions(item => item.Username, item => item.Username))"
             Value="@_selected" ValueExpression="@(() => _selected)" ValueChanged="@OnTargetChangedAsync"
             Placeholder="@L["SelectUser"]" />
-    </OmniFormField>
+    </LyraFormField>
     @if (ProjectId is not null)
     {
-        <OmniCheckBox TValue="bool" Value="@_wholeProject" ValueExpression="@(() => _wholeProject)" ValueChanged="@OnWholeProjectChangedAsync">@string.Format(L["TransferAllProjectPipelines"].Value, ProjectName)</OmniCheckBox>
+        <LyraCheckBox TValue="bool" Value="@_wholeProject" ValueExpression="@(() => _wholeProject)" ValueChanged="@OnWholeProjectChangedAsync">@string.Format(L["TransferAllProjectPipelines"].Value, ProjectName)</LyraCheckBox>
     }
     @if (_loadingPreview)
     {
@@ -27,48 +27,48 @@
     {
         @if (_preview.Items.Count == 0)
         {
-            <OmniText Element="OmniTextElement.Paragraph" Tone="OmniTextTone.Muted" Class="omni-u-m-0">@L["NoPipelinesToTransfer"]</OmniText>
+            <LyraText Element="LyraTextElement.Paragraph" Tone="LyraTextTone.Muted" Class="lyra-u-m-0">@L["NoPipelinesToTransfer"]</LyraText>
         }
         else
         {
             @if (MissingAdmin.Count > 0)
             {
-                <OmniAlert Severity="OmniSeverity.Warning" Title="@L["PipelineOwnerLacksServerAdminTitle"]">
-                    <OmniStack Gap="OmniSpacing.XSmall">
-                        <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-m-0">@string.Format(L["PipelineOwnerLacksServerAdmin"].Value, _preview.NewOwnerUsername)</OmniText>
+                <LyraAlert Severity="LyraSeverity.Warning" Title="@L["PipelineOwnerLacksServerAdminTitle"]">
+                    <LyraStack Gap="LyraSpacing.XSmall">
+                        <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-m-0">@string.Format(L["PipelineOwnerLacksServerAdmin"].Value, _preview.NewOwnerUsername)</LyraText>
                         @foreach (var item in MissingAdmin)
                         {
-                            <OmniText Element="OmniTextElement.Small" Class="omni-u-m-0 pipeline-owner-missing-admin">@item.PipelineName : @string.Join(", ", item.ServersMissingAdmin)</OmniText>
+                            <LyraText Element="LyraTextElement.Small" Class="lyra-u-m-0 pipeline-owner-missing-admin">@item.PipelineName : @string.Join(", ", item.ServersMissingAdmin)</LyraText>
                         }
-                    </OmniStack>
-                </OmniAlert>
+                    </LyraStack>
+                </LyraAlert>
             }
             @if (Unresolved.Count > 0)
             {
-                <OmniAlert Severity="OmniSeverity.Info" Title="@L["PipelineOwnerTargetsUnresolvedTitle"]">
-                    <OmniStack Gap="OmniSpacing.XSmall">
+                <LyraAlert Severity="LyraSeverity.Info" Title="@L["PipelineOwnerTargetsUnresolvedTitle"]">
+                    <LyraStack Gap="LyraSpacing.XSmall">
                         @foreach (var item in Unresolved)
                         {
-                            <OmniText Element="OmniTextElement.Small" Class="omni-u-m-0">@item.PipelineName : @item.TargetsUnresolvedReason</OmniText>
+                            <LyraText Element="LyraTextElement.Small" Class="lyra-u-m-0">@item.PipelineName : @item.TargetsUnresolvedReason</LyraText>
                         }
-                    </OmniStack>
-                </OmniAlert>
+                    </LyraStack>
+                </LyraAlert>
             }
-            <OmniStack Gap="OmniSpacing.XSmall" Class="pipeline-owner-transfer-list">
-                <OmniText Element="OmniTextElement.Strong" Class="omni-u-m-0">@string.Format(L["PipelinesToTransfer"].Value, _preview.Items.Count)</OmniText>
+            <LyraStack Gap="LyraSpacing.XSmall" Class="pipeline-owner-transfer-list">
+                <LyraText Element="LyraTextElement.Strong" Class="lyra-u-m-0">@string.Format(L["PipelinesToTransfer"].Value, _preview.Items.Count)</LyraText>
                 @foreach (var item in _preview.Items)
                 {
-                    <OmniText Element="OmniTextElement.Small" Class="omni-u-m-0 pipeline-owner-transfer-item">@item.PipelineName (@(item.PreviousOwnerUsername ?? L["PipelineOwnerMissing"].Value) &#8594; @_preview.NewOwnerUsername)</OmniText>
+                    <LyraText Element="LyraTextElement.Small" Class="lyra-u-m-0 pipeline-owner-transfer-item">@item.PipelineName (@(item.PreviousOwnerUsername ?? L["PipelineOwnerMissing"].Value) &#8594; @_preview.NewOwnerUsername)</LyraText>
                 }
-            </OmniStack>
+            </LyraStack>
         }
     }
     @if (!string.IsNullOrWhiteSpace(_error))
     {
-        <OmniAlert Severity="OmniSeverity.Danger">@_error</OmniAlert>
+        <LyraAlert Severity="LyraSeverity.Danger">@_error</LyraAlert>
     }
     <DialogFooter OnCancel="@(() => Dialog.Close())">
-        <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@OnConfirmAsync" Disabled="@(!CanConfirm)" Busy="@_transferring"
-                    Class="@(_transferring ? "btn-busy" : null)"><Icon><OmniIcon Name="OmniIconName.Check" /></Icon><ChildContent><span>@L["TransferOwnership"]</span></ChildContent></OmniButton>
+        <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@OnConfirmAsync" Disabled="@(!CanConfirm)" Busy="@_transferring"
+                    Class="@(_transferring ? "btn-busy" : null)"><Icon><LyraIcon Name="LyraIconName.Check" /></Icon><ChildContent><span>@L["TransferOwnership"]</span></ChildContent></LyraButton>
     </DialogFooter>
-</OmniStack>
+</LyraStack>

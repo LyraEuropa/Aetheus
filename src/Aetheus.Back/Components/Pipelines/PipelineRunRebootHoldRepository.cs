@@ -8,7 +8,9 @@ namespace Aetheus.Back.Components.Pipelines;
 /// O-31 (option B of 2026-12-13): the dispatch side of a reboot-window hold (<see cref="PipelineRun.HeldUntilUtc"/>).
 /// The stage planner asks it first: a held run dispatches nothing and keeps saying why. Nothing else wakes a held run but
 /// the scheduler recovery pass, which re-drives every run with pending steps and nothing in flight each sweep: that pass is
-/// the hold's polling, and the first one after the end of the window dispatches the first stage.
+/// the hold's polling, and the first one after the end of the window dispatches the first stage. D21-28: a hold stored for
+/// an Aetheus-scheduled reboot (taken before that decision, up to hours ahead) is no longer honoured; that reboot holds
+/// stages only while it happens (<see cref="Aetheus.Back.Components.Servers.IServerRebootProgressReader"/>).
 /// </summary>
 public interface IPipelineRunRebootHoldRepository
 {
@@ -26,13 +28,15 @@ internal sealed class PipelineRunRebootHoldRepository(AppDbContext db, TimeProvi
     {
         var now = clock.GetUtcNow().UtcDateTime;
         if (loadedRun is not null)
-            return loadedRun.HeldUntilUtc is { } until && until > now ? Describe(until, loadedRun.WaitingReason) : null;
+            return loadedRun.HeldUntilUtc is { } until && until > now && !PipelineRebootWindowHold.IsAetheusScheduledHold(loadedRun.WaitingReason)
+                ? Describe(until, loadedRun.WaitingReason) : null;
 
         var held = await db.PipelineRuns.AsNoTracking()
             .Where(run => run.Id == runId && run.HeldUntilUtc != null && run.HeldUntilUtc > now)
             .Select(run => new { run.HeldUntilUtc, run.WaitingReason })
             .FirstOrDefaultAsync(ct).ConfigureAwait(false);
-        return held?.HeldUntilUtc is { } heldUntil ? Describe(heldUntil, held.WaitingReason) : null;
+        return held?.HeldUntilUtc is { } heldUntil && !PipelineRebootWindowHold.IsAetheusScheduledHold(held.WaitingReason)
+            ? Describe(heldUntil, held.WaitingReason) : null;
     }
 
     private static string Describe(DateTime heldUntilUtc, string? waitingReason) =>

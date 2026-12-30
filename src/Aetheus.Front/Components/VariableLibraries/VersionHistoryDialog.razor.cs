@@ -5,7 +5,7 @@ namespace Aetheus.Front.Components.VariableLibraries;
 
 public partial class VersionHistoryDialog
 {
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
     [Inject] private ApiClient Api { get; set; } = default!;
     [Inject] private NotifyHelper Toast { get; set; } = default!;
@@ -63,7 +63,7 @@ public partial class VersionHistoryDialog
         var confirmed = await Dialog.Confirm(
             string.Format(L["RestoreVersionConfirm"].Value, version.Version),
             L["RestoreVersion"].Value,
-            new OmniConfirmOptions { Destructive = true, ConfirmIcon = OmniIconName.ArrowUUpLeft, OkButtonText = L["Restore"].Value, CancelButtonText = L["GoBack"].Value });
+            new LyraConfirmOptions { Destructive = true, ConfirmIcon = LyraIconName.ArrowUUpLeft, OkButtonText = L["Restore"].Value, CancelButtonText = L["GoBack"].Value });
         if (confirmed != true) return;
 
         // R-99: the dialog is veiled before the restore runs (the confirmation returned without a render).

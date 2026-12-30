@@ -4,16 +4,16 @@ using System.Text.RegularExpressions;
 namespace Aetheus.Front.Tests.Architecture;
 
 /// <summary>
-/// SITE-FUNC-HOME-CAPABILITY-001: an OmniDataGrid row runs its row click on both <c>click</c> and
-/// <c>keydown</c> (Enter/Space), and OmniButton, OmniLink and a plain link stop neither. A control in a cell
+/// SITE-FUNC-HOME-CAPABILITY-001: an LyraDataGrid row runs its row click on both <c>click</c> and
+/// <c>keydown</c> (Enter/Space), and LyraButton, LyraLink and a plain link stop neither. A control in a cell
 /// of a clickable row that does not stop BOTH events lets the row handler run after its own and win the
 /// navigation. This guard reads every <c>.razor</c> file, finds the grids with a row click (<c>RowClick</c>
-/// on AetheusDataGrid, <c>OnRowClick</c> on OmniDataGrid) and asserts that every interactive control in a
+/// on AetheusDataGrid, <c>OnRowClick</c> on LyraDataGrid) and asserts that every interactive control in a
 /// column <c>Template</c> sits on, or under, an element carrying both <c>@onclick:stopPropagation</c> and
 /// <c>@onkeydown:stopPropagation</c>. It follows the Aetheus components a template uses (ShortId, a column
 /// set such as AnalysisFindingColumns) into their own markup, transitively, and applies the same rule to a
-/// hand-written <c>&lt;tr @onclick&gt;</c> (OnboardingStepList).
-/// Limits: a column template written in C#, or an OE component rendering its own controls, is out of its
+/// hand-written element that answers both the click and the key (OnboardingStepList).
+/// Limits: a column template written in C#, or an LE component rendering its own controls, is out of its
 /// reach; the per-component bUnit tests built on RowEventIsolation read the rendered DOM for those.
 /// </summary>
 public class GridRowControlIsolationAuditTests
@@ -21,16 +21,16 @@ public class GridRowControlIsolationAuditTests
     private static readonly HashSet<string> InteractiveTags = new(StringComparer.Ordinal)
     {
         "a", "button", "input", "select", "textarea", "NavLink",
-        "OmniButton", "OmniLink", "OmniCheckBox", "OmniSwitch", "OmniSelect", "OmniSplitButton",
-        "OmniTextBox", "OmniNumeric"
+        "LyraButton", "LyraLink", "LyraCheckBox", "LyraSwitch", "LyraSelect", "LyraSplitButton",
+        "LyraTextBox", "LyraNumeric"
     };
 
     // A stop modifier written on a component reaches the DOM only when the component splats its extra
-    // attributes on the element that receives the event: true for these (NavLink on its a, OmniStack on
-    // its div, OmniDropDown on its select), unknown for any other.
+    // attributes on the element that receives the event: true for these (NavLink on its a, LyraStack on
+    // its div, LyraDropDown on its select), unknown for any other.
     private static readonly HashSet<string> ComponentsForwardingStops = new(StringComparer.Ordinal)
     {
-        "NavLink", "OmniStack", "OmniDropDown"
+        "NavLink", "LyraStack", "LyraDropDown"
     };
 
     private static readonly HashSet<string> VoidTags = new(StringComparer.OrdinalIgnoreCase)
@@ -80,8 +80,8 @@ public class GridRowControlIsolationAuditTests
                 }
             }
 
-            // A hand-written table row with its own click (OnboardingStepList) has the same trap.
-            foreach (var row in Descendants(root).Where(e => e.Name == "tr" && Regex.IsMatch(e.Tag, @"\s@onclick\s*=")))
+            // A hand-written row or block that opens a page on click and on Enter (OnboardingStepList) has the same trap.
+            foreach (var row in Descendants(root).Where(IsClickableBlock))
             {
                 clickableRows++;
                 CheckScope(path, row);
@@ -96,7 +96,7 @@ public class GridRowControlIsolationAuditTests
 
         // The scan must keep finding the grids and cell components it exists for, or it passes over nothing.
         Assert.True(clickableGrids >= 20, $"Only {clickableGrids} clickable grids found: the parser no longer reads the markup.");
-        Assert.True(clickableRows >= 1, "No hand-written clickable table row found: the parser no longer reads the markup.");
+        Assert.True(clickableRows >= 1, "No hand-written clickable block found: the parser no longer reads the markup.");
         Assert.Contains("ShortId", followed);
         Assert.Contains("AnalysisFindingColumns", followed);
         Assert.True(violations.Count == 0,
@@ -111,12 +111,12 @@ public class GridRowControlIsolationAuditTests
         const string markup = """
             <AetheusDataGrid TItem="Row" RowClick="@(r => Nav.NavigateTo($"/x/{r.Id}"))">
               <Columns>
-                <OmniDataGridColumn TItem="Row" Title="@L["A"]"><Template Context="r">
-                  @if (r.Id > 0) { <OmniLink Href="@($"/a/{r.Id}")">a</OmniLink> }
-                  <span @onclick:stopPropagation="true" @onkeydown:stopPropagation="true"><OmniButton OnClick="@(() => Go(r))">b</OmniButton></span>
+                <LyraDataGridColumn TItem="Row" Title="@L["A"]"><Template Context="r">
+                  @if (r.Id > 0) { <LyraLink Href="@($"/a/{r.Id}")">a</LyraLink> }
+                  <span @onclick:stopPropagation="true" @onkeydown:stopPropagation="true"><LyraButton OnClick="@(() => Go(r))">b</LyraButton></span>
                   <span @onclick:stopPropagation="true"><a href="/c">c</a></span>
-                  <OmniCard @onclick:stopPropagation="true" @onkeydown:stopPropagation="true"><OmniButton>d</OmniButton></OmniCard>
-                </Template></OmniDataGridColumn>
+                  <LyraCard @onclick:stopPropagation="true" @onkeydown:stopPropagation="true"><LyraButton>d</LyraButton></LyraCard>
+                </Template></LyraDataGridColumn>
               </Columns>
             </AetheusDataGrid>
             """;
@@ -125,16 +125,20 @@ public class GridRowControlIsolationAuditTests
         var template = Assert.Single(Descendants(grid), e => e.Name == "Template");
         var verdicts = Descendants(template).Where(e => IsInteractive(e.Name))
             .Select(c => (c.Name, Isolated(c, template))).ToList();
-        Assert.Equal([("OmniLink", false), ("OmniButton", true), ("a", false), ("OmniButton", false)], verdicts);
+        Assert.Equal([("LyraLink", false), ("LyraButton", true), ("a", false), ("LyraButton", false)], verdicts);
     }
 
     private static bool IsClickableGrid(Element element) =>
-        element.Name is "AetheusDataGrid" or "OmniDataGrid"
+        element.Name is "AetheusDataGrid" or "LyraDataGrid"
         && Regex.IsMatch(element.Tag, @"\s(On)?RowClick\s*=");
 
+    private static bool IsClickableBlock(Element element) =>
+        element.Name is "tr" or "div" or "li" && Regex.IsMatch(element.Tag, @"\s@onclick\s*=")
+        && (element.Name == "tr" || Regex.IsMatch(element.Tag, @"\s@onkeydown\s*="));
+
     private static bool IsInteractive(string name) =>
-        InteractiveTags.Contains(name) || name.StartsWith("OmniMenu", StringComparison.Ordinal)
-        || name.StartsWith("OmniDropDown", StringComparison.Ordinal);
+        InteractiveTags.Contains(name) || name.StartsWith("LyraMenu", StringComparison.Ordinal)
+        || name.StartsWith("LyraDropDown", StringComparison.Ordinal);
 
     private static bool Isolated(Element control, Element scope)
     {

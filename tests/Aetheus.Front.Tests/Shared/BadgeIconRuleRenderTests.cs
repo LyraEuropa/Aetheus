@@ -7,7 +7,7 @@ namespace Aetheus.Front.Tests.Shared;
 /// a text without number has an icon, a number has none, a one-letter grade has no badge.</summary>
 public sealed class BadgeIconRuleRenderTests : BunitContext
 {
-    private const string IconSelector = ".omni-badge .omni-icon";
+    private const string IconSelector = ".lyra-badge .lyra-icon";
 
     public BadgeIconRuleRenderTests()
     {
@@ -71,20 +71,20 @@ public sealed class BadgeIconRuleRenderTests : BunitContext
     [Fact]
     public void SeverityIcon_OfTheDangerTone_IsAShieldCrossedOut_NotABareCross()
     {
-        Assert.Equal(OmniIconName.ShieldX, BadgeIcon.SeverityNameFor(OmniTone.Danger));
-        Assert.Equal(OmniIconName.Close, BadgeIcon.NameFor(OmniTone.Danger));
-        Assert.Equal(BadgeIcon.StateNameFor(OmniTone.Warning), BadgeIcon.SeverityNameFor(OmniTone.Warning));
+        Assert.Equal(LyraIconName.ShieldX, BadgeIcon.SeverityNameFor(LyraTone.Danger));
+        Assert.Equal(LyraIconName.Close, BadgeIcon.NameFor(LyraTone.Danger));
+        Assert.Equal(BadgeIcon.StateNameFor(LyraTone.Warning), BadgeIcon.SeverityNameFor(LyraTone.Warning));
     }
 
     [Fact]
     public void NumberBadge_HasNoIcon()
     {
         var cut = Render<NumberBadge>(p => p
-            .Add(x => x.Tone, OmniTone.Success)
+            .Add(x => x.Tone, LyraTone.Success)
             .Add(x => x.Class, "mine")
             .AddChildContent("1 Online"));
 
-        var badge = cut.Find(".omni-badge.omni-badge--success.mine");
+        var badge = cut.Find(".lyra-badge.lyra-badge--success.mine");
         Assert.Equal("1 Online", badge.TextContent.Trim());
         Assert.Empty(cut.FindAll(IconSelector));
     }
@@ -94,7 +94,7 @@ public sealed class BadgeIconRuleRenderTests : BunitContext
     {
         var cut = Render<CountBadge>(p => p.Add(x => x.Value, 3));
 
-        Assert.Equal("3", cut.Find(".omni-badge").TextContent.Trim());
+        Assert.Equal("3", cut.Find(".lyra-badge").TextContent.Trim());
         Assert.Empty(cut.FindAll(IconSelector));
     }
 
@@ -104,10 +104,10 @@ public sealed class BadgeIconRuleRenderTests : BunitContext
         var cut = Render<StatusCountBadge>(p => p
             .Add(x => x.Count, 20)
             .Add(x => x.Label, "Succeeded")
-            .Add(x => x.Tone, OmniTone.Success));
+            .Add(x => x.Tone, LyraTone.Success));
 
         Assert.Empty(cut.FindAll(IconSelector));
-        Assert.Equal("20 Succeeded", cut.Find(".omni-badge").TextContent.Trim());
+        Assert.Equal("20 Succeeded", cut.Find(".lyra-badge").TextContent.Trim());
     }
 
     [Theory]
@@ -118,7 +118,7 @@ public sealed class BadgeIconRuleRenderTests : BunitContext
 
         // R-107: a one-letter grade is a badge again (R-59 had been misread as "no badge"), still without icon.
         Assert.Empty(cut.FindAll(IconSelector));
-        var letter = cut.Find($".omni-badge.omni-badge--solid.grade-badge.grade-badge--{grade.ToString().ToLowerInvariant()}");
+        var letter = cut.Find($".lyra-badge.lyra-badge--solid.grade-badge.grade-badge--{grade.ToString().ToLowerInvariant()}");
         Assert.Equal(grade.ToString(), letter.TextContent.Trim());
         Assert.Equal("Overall grade", letter.GetAttribute("title"));
     }
@@ -129,17 +129,17 @@ public sealed class BadgeIconRuleRenderTests : BunitContext
         var cut = Render<GradeBadge>();
 
         Assert.Empty(cut.FindAll(IconSelector));
-        Assert.Equal("-", cut.Find(".omni-badge.grade-badge.grade-badge--none").TextContent.Trim());
+        Assert.Equal("-", cut.Find(".lyra-badge.grade-badge.grade-badge--none").TextContent.Trim());
     }
 
     [Fact]
     public void BadgeIcon_StateNeutralIsTheOffIcon_AndTheLabelNeutralIsTheTag()
     {
-        Assert.Equal(OmniIconName.Prohibit, BadgeIcon.StateNameFor(OmniTone.Neutral));
-        Assert.Equal(OmniIconName.Tag, BadgeIcon.NameFor(OmniTone.Neutral));
-        Assert.Equal(OmniIconName.Check, BadgeIcon.NameFor(OmniTone.Success));
-        Assert.Equal(OmniIconName.Close, BadgeIcon.NameFor(OmniTone.Danger));
-        Assert.Equal(OmniIconName.Warning, BadgeIcon.NameFor(OmniTone.Warning));
-        Assert.Equal(OmniIconName.Info, BadgeIcon.NameFor(OmniTone.Info));
+        Assert.Equal(LyraIconName.Prohibit, BadgeIcon.StateNameFor(LyraTone.Neutral));
+        Assert.Equal(LyraIconName.Tag, BadgeIcon.NameFor(LyraTone.Neutral));
+        Assert.Equal(LyraIconName.Check, BadgeIcon.NameFor(LyraTone.Success));
+        Assert.Equal(LyraIconName.Close, BadgeIcon.NameFor(LyraTone.Danger));
+        Assert.Equal(LyraIconName.Warning, BadgeIcon.NameFor(LyraTone.Warning));
+        Assert.Equal(LyraIconName.Info, BadgeIcon.NameFor(LyraTone.Info));
     }
 }

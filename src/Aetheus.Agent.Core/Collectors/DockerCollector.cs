@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: EUPL-1.2
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json;
@@ -13,17 +14,29 @@ public sealed class DockerCollector(
     AgentRuntimeHealth? runtimeHealth = null, TimeProvider? timeProvider = null)
     : BaseShellCollector<DockerCollector>(logger, shell), IDockerCollector
 {
+    // ENOENT / ERROR_FILE_NOT_FOUND: Process.Start found no docker executable.
+    private const int FileNotFoundError = 2;
+    private int _absenceLogged;
+
     public async Task<DockerDataDto> CollectAllAsync(CancellationToken ct = default)
     {
-        var containersTask = CollectContainersAsync(ct);
+        // Read first and alone: a server without Docker (INST-27b) is a normal state, said once, not five failures a reading.
+        var containers = await CollectContainersAsync(ct).ConfigureAwait(false);
+        if (containers is null)
+        {
+            if (Interlocked.Exchange(ref _absenceLogged, 1) == 0)
+                Logger.LogInformation("Docker is not installed on this server: no container, image, network or volume to read");
+            return new DockerDataDto();
+        }
+        if (Interlocked.Exchange(ref _absenceLogged, 0) == 1)
+            Logger.LogInformation("Docker is installed on this server now: its containers, images, networks and volumes are read");
+
         var imagesTask = CollectImagesAsync(ct);
         var composeTask = CollectComposeStacksAsync(ct);
         var networksTask = CollectNetworksAsync(ct);
         var volumesTask = CollectVolumesAsync(ct);
 
-        await Task.WhenAll(containersTask, imagesTask, composeTask, networksTask, volumesTask).ConfigureAwait(false);
-
-        var containers = await containersTask.ConfigureAwait(false);
+        await Task.WhenAll(imagesTask, composeTask, networksTask, volumesTask).ConfigureAwait(false);
 
         if (containers.Count > 0)
         {
@@ -41,7 +54,8 @@ public sealed class DockerCollector(
         };
     }
 
-    private async Task<List<DockerContainerDto>> CollectContainersAsync(CancellationToken ct)
+    /// <summary>The containers of the host, or null when it has no docker command.</summary>
+    private async Task<List<DockerContainerDto>?> CollectContainersAsync(CancellationToken ct)
     {
         var result = new List<DockerContainerDto>();
         try
@@ -70,6 +84,10 @@ public sealed class DockerCollector(
                     Project = string.IsNullOrWhiteSpace(project) ? InferProjectFromName(parts[1]) : project
                 });
             }
+        }
+        catch (Win32Exception ex) when (ex.NativeErrorCode == FileNotFoundError)
+        {
+            return null;
         }
         catch (Exception ex)
         {

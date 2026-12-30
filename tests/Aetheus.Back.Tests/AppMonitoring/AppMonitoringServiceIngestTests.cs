@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: EUPL-1.2
 using Aetheus.Back.Components.AppMonitoring;
+using Aetheus.Back.Components.Audit;
 using Aetheus.Back.Components.Notifications;
 using Aetheus.Back.Data;
 using Aetheus.Back.Data.Entities;
@@ -28,7 +29,7 @@ public class AppMonitoringServiceIngestTests : IDisposable
         _db = new AppDbContext(options);
         _repo = new AppMonitoringRepository(_db);
         _service = new AppMonitoringService(_repo, _notifications, _notifier, _time,
-            Substitute.For<ILogger<AppMonitoringService>>());
+            Substitute.For<ILogger<AppMonitoringService>>(), Substitute.For<IAuditService>());
 
         _db.Projects.Add(new Project { Id = 1, Name = "p", OrganizationId = 7 });
         _db.MonitoredApps.Add(new MonitoredApp

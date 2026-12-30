@@ -7,7 +7,7 @@ public partial class InboxNotificationDialog
 {
     [Parameter, EditorRequired] public NotificationDeliveryDto Notification { get; set; } = default!;
 
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
     [Inject] private NavigationManager Nav { get; set; } = default!;
 

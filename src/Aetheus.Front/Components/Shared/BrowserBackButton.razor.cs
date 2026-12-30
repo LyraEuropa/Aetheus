@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: EUPL-1.2
 
 using Aetheus.Front.Layout;
-using OmniEurope.Blazor.Components;
+using LyraEuropa.Blazor.Components;
 
 namespace Aetheus.Front.Components.Shared;
 
@@ -13,7 +13,7 @@ public partial class BrowserBackButton
 
     [Parameter] public string? Text { get; set; }
     [Parameter] public string? Title { get; set; }
-    [Parameter] public OmniControlSize Size { get; set; } = OmniControlSize.Medium;
+    [Parameter] public LyraControlSize Size { get; set; } = LyraControlSize.Medium;
 
     /// <summary>
     /// To the page's logical parent, read on the trail the page shows (R3-29): it does not depend on

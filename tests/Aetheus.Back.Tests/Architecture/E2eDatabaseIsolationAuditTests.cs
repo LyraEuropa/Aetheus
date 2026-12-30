@@ -28,6 +28,20 @@ public sealed class E2eDatabaseIsolationAuditTests
         Assert.DoesNotContain("docker compose -f \"$E2E_DB_COMPOSE\" down -v", linuxLauncher, StringComparison.Ordinal);
     }
 
+    // A fresh public copy has no local settings: its E2E backend stopped at start, after twenty minutes of other suites.
+    [Theory]
+    [InlineData("scripts/launch-core.ps1", "# ---------- 1. Kill existing instances ----------")]
+    [InlineData("launch-linux.sh", "\nkill_port 5301")]
+    public void Launchers_NameTheMissingDevelopmentSettingsBeforeAnySuite(string launcher, string firstAction)
+    {
+        var text = File.ReadAllText(Path.Combine(RepoRoot(), launcher)).ReplaceLineEndings("\n");
+
+        var refusal = text.IndexOf("The E2E suite needs src/Aetheus.Back/appsettings.Development.json", StringComparison.Ordinal);
+
+        Assert.True(refusal > 0, "The launcher does not name the missing file.");
+        Assert.True(refusal < text.IndexOf(firstAction, StringComparison.Ordinal), "The refusal comes too late.");
+    }
+
     [Fact]
     public void LinuxLauncher_InstallsItsBuiltPlaywrightChromiumBeforeE2e()
     {
@@ -75,7 +89,7 @@ public sealed class E2eDatabaseIsolationAuditTests
         Assert.Contains("Database=${DB_NAME:-aetheus}", remoteCompose, StringComparison.Ordinal);
         Assert.Contains("POSTGRES_DB=${DB_NAME:-aetheus}", remoteCompose, StringComparison.Ordinal);
         Assert.Contains("BackgroundServices__ServerHeartbeatTimeout=${SERVER_HEARTBEAT_TIMEOUT:-00:02:00}", remoteCompose, StringComparison.Ordinal);
-        Assert.Contains("pg_isready -U ${DB_USER} -d ${DB_NAME:-aetheus}", remoteCompose, StringComparison.Ordinal);
+        Assert.Contains("pg_isready -h 127.0.0.1 -U ${DB_USER} -d ${DB_NAME:-aetheus}", remoteCompose, StringComparison.Ordinal);
     }
 
     [Fact]

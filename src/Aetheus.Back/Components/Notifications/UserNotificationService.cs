@@ -24,7 +24,7 @@ public sealed class UserNotificationService(
         var page = Math.Max(1, request.Page);
         var pageSize = Math.Clamp(request.PageSize, 1, PaginationDefaults.MaximumPageSize);
         var (items, total) = await repo.GetDeliveriesPagedAsync(
-            userId, page, pageSize, request, ct).ConfigureAwait(false);
+            userId, page, pageSize, request, ct, authorization.SelectedOrganizationId).ConfigureAwait(false);
         return new PaginatedResult<NotificationDeliveryDto>
         {
             Items = items.Select(ToDto).ToList(),
@@ -35,10 +35,10 @@ public sealed class UserNotificationService(
     }
 
     public Task<int> GetUnreadCountAsync(int userId, CancellationToken ct = default) =>
-        repo.CountUnreadAsync(userId, ct);
+        repo.CountUnreadAsync(userId, ct, authorization.SelectedOrganizationId);
 
     public async Task<UserNotificationFilterValuesDto> GetFilterValuesAsync(int userId, CancellationToken ct = default) =>
-        new() { EventTypes = await repo.GetEventTypesAsync(userId, ct).ConfigureAwait(false) };
+        new() { EventTypes = await repo.GetEventTypesAsync(userId, ct, authorization.SelectedOrganizationId).ConfigureAwait(false) };
 
     public async Task<bool> MarkReadAsync(int userId, int deliveryId, CancellationToken ct = default)
     {
@@ -55,7 +55,8 @@ public sealed class UserNotificationService(
 
     public async Task<int> MarkAllReadAsync(int userId, CancellationToken ct = default)
     {
-        var changed = await repo.MarkAllReadAsync(userId, timeProvider.GetUtcNow().UtcDateTime, ct).ConfigureAwait(false);
+        var changed = await repo.MarkAllReadAsync(
+            userId, timeProvider.GetUtcNow().UtcDateTime, ct, authorization.SelectedOrganizationId).ConfigureAwait(false);
         if (changed > 0)
             await PushChangedAsync([userId], ct).ConfigureAwait(false);
         return changed;
@@ -216,7 +217,8 @@ public sealed class UserNotificationService(
     }
 
     public async Task<int> RecordAdministratorEventAsync(
-        string eventType, string subject, string jsonPayload, CancellationToken ct = default)
+        string eventType, string subject, string jsonPayload, CancellationToken ct = default,
+        string? emailWithheldReason = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(eventType);
         ArgumentException.ThrowIfNullOrWhiteSpace(subject);
@@ -233,10 +235,11 @@ public sealed class UserNotificationService(
             PayloadJson = jsonPayload,
             // Until the e-mail below says otherwise: recorded for the administrator, nothing sent.
             Status = NotificationDeliveryStatus.NotConfigured,
-            ErrorMessage = null,
+            ErrorMessage = emailWithheldReason,
             SentAt = null
         }).ToList();
-        await EmailDeliveriesAsync(deliveries, [.. administrators.Select(administrator => administrator.Email)], ct).ConfigureAwait(false);
+        if (emailWithheldReason is null)
+            await EmailDeliveriesAsync(deliveries, [.. administrators.Select(administrator => administrator.Email)], ct).ConfigureAwait(false);
         await repo.AddDeliveriesAsync(deliveries, ct).ConfigureAwait(false);
         await PushChangedAsync([.. deliveries.Select(delivery => delivery.RecipientUserId)], ct).ConfigureAwait(false);
         return deliveries.Count;

@@ -26,6 +26,7 @@ public sealed class ApiCrudRoundTripTests(ApiSmokeFixture fixture)
 
         var createResp = await client.PostAsJsonAsync("/api/projects", new CreateProjectRequest
         {
+            OrganizationId = fixture.DefaultOrganizationId,
             Name = name,
             Description = "smoke round-trip",
             DefaultBranch = "develop",
@@ -65,6 +66,7 @@ public sealed class ApiCrudRoundTripTests(ApiSmokeFixture fixture)
         using var client = fixture.CreateAdminClient();
         var createResp = await client.PostAsJsonAsync("/api/projects", new CreateProjectRequest
         {
+            OrganizationId = fixture.DefaultOrganizationId,
             Name = $"project-{Guid.NewGuid():N}",
             Description = "wizard default branch",
             DefaultBranch = "develop",

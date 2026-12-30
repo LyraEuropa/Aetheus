@@ -22,7 +22,7 @@ public sealed class LogGridRowClickTests : BunitContext
     {
         _handler = BunitTestHelper.RegisterServices(this);
         BunitTestHelper.UseImmediateDialogs(this);
-        _dialog = (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+        _dialog = (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
     }
 
     private static AngleSharp.Dom.IElement RowCell<T>(IRenderedComponent<T> cut, string rowText) where T : Microsoft.AspNetCore.Components.IComponent =>

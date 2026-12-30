@@ -19,7 +19,7 @@ public sealed class RecetteR2RunPageTests : BunitContext
     {
         _handler = BunitTestHelper.RegisterServices(this, isAdmin: true);
         BunitTestHelper.UseImmediateDialogs(this);
-        _dialog = (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+        _dialog = (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
         Services.GetRequiredService<PermissionService>().SetPermissions([], isAdmin: true);
         // The Gate tab pages through the tree's findings on the server; it serves the gate's open
         // findings by default and every one when the decided ones are asked for.
@@ -58,7 +58,7 @@ public sealed class RecetteR2RunPageTests : BunitContext
             cut.FindAll("a.run-lineage-child").Select(link => link.TextContent.Trim()).ToList());
         var seeAll = cut.Find("button.run-lineage-see-all");
         Assert.Contains("SeeAll (5)", seeAll.TextContent, StringComparison.Ordinal);
-        Assert.Contains("omni-button--secondary", seeAll.ClassName, StringComparison.Ordinal);
+        Assert.Contains("lyra-button--secondary", seeAll.ClassName, StringComparison.Ordinal);
 
         await cut.InvokeAsync(() => seeAll.Click());
 
@@ -85,14 +85,14 @@ public sealed class RecetteR2RunPageTests : BunitContext
         _handler.SetJsonResponse("api/pipelines/runs/7/lineage", new PipelineRunLineageDto { Downstream = FollowUps(1) });
         var naming = Render<PipelineRunLineageTile>(parameters => parameters.Add(component => component.Run, Run(7)));
         naming.WaitForAssertion(() => Assert.Contains("run-lineage-tile--wide", naming.Find(".run-lineage-tile").ClassName, StringComparison.Ordinal));
-        // The two columns are OE's (OmniFactTile.DoubleWidth), not a rule of the application.
-        Assert.Contains("omni-tile--double", naming.Find(".run-lineage-tile").ClassName, StringComparison.Ordinal);
+        // The two columns are LE's (LyraFactTile.DoubleWidth), not a rule of the application.
+        Assert.Contains("lyra-tile--double", naming.Find(".run-lineage-tile").ClassName, StringComparison.Ordinal);
 
         _handler.SetJsonResponse("api/pipelines/runs/8/lineage", new PipelineRunLineageDto { TriggeredBy = "claude" });
         var alone = Render<PipelineRunLineageTile>(parameters => parameters.Add(component => component.Run, Run(8)));
         alone.WaitForAssertion(() => Assert.Contains("claude", alone.Find(".run-lineage-actor").TextContent, StringComparison.Ordinal));
         Assert.DoesNotContain("run-lineage-tile--wide", alone.Find(".run-lineage-tile").ClassName, StringComparison.Ordinal);
-        Assert.DoesNotContain("omni-tile--double", alone.Find(".run-lineage-tile").ClassName, StringComparison.Ordinal);
+        Assert.DoesNotContain("lyra-tile--double", alone.Find(".run-lineage-tile").ClassName, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -136,12 +136,12 @@ public sealed class RecetteR2RunPageTests : BunitContext
             .Add(component => component.FindingReopened, (int findingId) => reopened.Add(findingId)));
         Assert.Empty(cut.FindAll("button.analysis-finding-revert-decision"));
 
-        await cut.InvokeAsync(() => cut.FindAll("button.omni-switch").Single(toggle => toggle.TextContent.Contains("AnalysisGateShowDecided", StringComparison.Ordinal)).Click());
+        await cut.InvokeAsync(() => cut.FindAll("button.lyra-switch").Single(toggle => toggle.TextContent.Contains("AnalysisGateShowDecided", StringComparison.Ordinal)).Click());
 
         // The accepted finding carries the action; the open and the fixed ones have no decision to revert.
         var revert = cut.WaitForElement("button.analysis-finding-revert-decision");
         Assert.Single(cut.FindAll("button.analysis-finding-revert-decision"));
-        Assert.Contains("omni-button--secondary", revert.ClassName, StringComparison.Ordinal);
+        Assert.Contains("lyra-button--secondary", revert.ClassName, StringComparison.Ordinal);
         await cut.InvokeAsync(() => revert.Click());
 
         Assert.Equal("AnalysisRevertDecision", _dialog.LastTitle);
@@ -161,7 +161,7 @@ public sealed class RecetteR2RunPageTests : BunitContext
             .Add(component => component.Gate, Gate())
             .Add(component => component.ProjectId, 8)
             .Add(component => component.FindingReopened, (int findingId) => reopened.Add(findingId)));
-        await cut.InvokeAsync(() => cut.FindAll("button.omni-switch").Single(toggle => toggle.TextContent.Contains("AnalysisGateShowDecided", StringComparison.Ordinal)).Click());
+        await cut.InvokeAsync(() => cut.FindAll("button.lyra-switch").Single(toggle => toggle.TextContent.Contains("AnalysisGateShowDecided", StringComparison.Ordinal)).Click());
 
         await cut.InvokeAsync(() => cut.WaitForElement("button.analysis-finding-revert-decision").Click());
 
@@ -177,7 +177,7 @@ public sealed class RecetteR2RunPageTests : BunitContext
             .Add(component => component.Gate, Gate())
             .Add(component => component.ProjectId, 8));
 
-        cut.FindAll("button.omni-switch").Single(toggle => toggle.TextContent.Contains("AnalysisGateShowDecided", StringComparison.Ordinal)).Click();
+        cut.FindAll("button.lyra-switch").Single(toggle => toggle.TextContent.Contains("AnalysisGateShowDecided", StringComparison.Ordinal)).Click();
 
         Assert.Empty(cut.FindAll("button.analysis-finding-revert-decision"));
     }
@@ -375,14 +375,14 @@ public sealed class RecetteR2RunPageTests : BunitContext
 
         Assert.Empty(cut.FindAll("textarea"));
         var add = cut.Find("button.approval-add-comment");
-        Assert.Contains("omni-button--secondary", add.ClassName, StringComparison.Ordinal);
+        Assert.Contains("lyra-button--secondary", add.ClassName, StringComparison.Ordinal);
         Assert.Contains("ApprovalAddComment", add.TextContent, StringComparison.Ordinal);
 
         add.Click();
 
         Assert.Single(cut.FindAll("textarea"));
         Assert.Empty(cut.FindAll("button.approval-add-comment"));
-        Assert.Single(cut.FindAll("button.omni-button--primary"));
+        Assert.Single(cut.FindAll("button.lyra-button--primary"));
     }
 
     [Fact]
@@ -393,20 +393,20 @@ public sealed class RecetteR2RunPageTests : BunitContext
         var cut = Render<PipelineRunApprovalPanel>(parameters => parameters.Add(component => component.Approval, PendingApproval()));
         cut.WaitForAssertion(() => Assert.Contains("Approve", cut.Markup, StringComparison.Ordinal));
 
-        Assert.Single(cut.FindAll(".omni-alert.run-approval-banner"));
+        Assert.Single(cut.FindAll(".lyra-alert.run-approval-banner"));
         var decisions = cut.FindAll(".run-approval-banner button.approval-decision");
         Assert.Equal(2, decisions.Count);
         Assert.All(decisions, button =>
         {
             Assert.False(string.IsNullOrWhiteSpace(button.GetAttribute("aria-label")));
             Assert.Equal(button.GetAttribute("aria-label"), button.GetAttribute("title"));
-            Assert.NotNull(button.QuerySelector(".omni-icon"));
+            Assert.NotNull(button.QuerySelector(".lyra-icon"));
         });
         Assert.Equal(["Approve", "Reject"], decisions.Select(button => button.GetAttribute("aria-label")));
         // Comment keeps its text: it does not carry the class that hides the label.
         Assert.DoesNotContain("approval-decision", cut.Find("button.approval-add-comment").ClassName, StringComparison.Ordinal);
         // The row of buttons wraps instead of widening the banner.
-        Assert.Contains("omni-stack--wrap", decisions[0].ParentElement!.ClassName, StringComparison.Ordinal);
+        Assert.Contains("lyra-stack--wrap", decisions[0].ParentElement!.ClassName, StringComparison.Ordinal);
     }
 
     [Fact]

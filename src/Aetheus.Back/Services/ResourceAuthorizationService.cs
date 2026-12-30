@@ -9,15 +9,51 @@ namespace Aetheus.Back.Services;
 /// everything; every other right comes from a role the user holds for one organization, and reaches
 /// only the resources that organization owns. Membership alone grants nothing (R-45 gives every member
 /// a role instead), and a resource no organization owns (the Docker platform, a resource without a project)
-/// is reachable by a site-wide Admin only.
+/// is reachable by a site-wide Admin only. The organization chosen for the site (<see cref="IOrganizationSelection"/>,
+/// ORG25-1) narrows the lists read here, the one place every list takes its scope from; it never adds a right.
 /// </summary>
-public sealed class ResourceAuthorizationService(IPermissionRepository permissionRepo, IMemoryCache cache, AuthzCacheEvictor evictor) : IResourceAuthorizationService
+public sealed class ResourceAuthorizationService(
+    IPermissionRepository permissionRepo, IMemoryCache cache, AuthzCacheEvictor evictor, IOrganizationSelection selection) : IResourceAuthorizationService
 {
     private static readonly TimeSpan CacheDuration = TimeSpan.FromMinutes(5);
 
     // Every authz cache entry for a user is tied to the user's eviction token (held by the SINGLETON
     // AuthzCacheEvictor so it is shared across request scopes), so a single InvalidateRoleCache(username)
     // evicts ALL of them at once, across request scopes.
+
+    public int? SelectedOrganizationId => selection.OrganizationId;
+
+    public async Task<bool> CanSelectOrganizationAsync(ClaimsPrincipal user, int organizationId, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        var organizations = user.IsInRole(RoleNames.Admin)
+            ? await permissionRepo.GetAllOrganizationIdsAsync(ct).ConfigureAwait(false)
+            : await GetUserOrganizationIdsAsync(user, ct).ConfigureAwait(false);
+        return organizations.Contains(organizationId);
+    }
+
+    public async Task<List<int>?> GetVisibleOrganizationIdsAsync(ClaimsPrincipal user, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        if (user.IsInRole(RoleNames.Admin))
+            return selection.OrganizationId is { } chosen ? [chosen] : null;
+        return Narrow(await GetUserOrganizationIdsAsync(user, ct).ConfigureAwait(false));
+    }
+
+    public async Task<int?> ResolveCreationOrganizationAsync(ClaimsPrincipal user, ResourceType resourceType, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        if (selection.OrganizationId is { } chosen)
+            return chosen;
+        var organizations = user.IsInRole(RoleNames.Admin)
+            ? await permissionRepo.GetAllOrganizationIdsAsync(ct).ConfigureAwait(false)
+            : await GetOrganizationIdsWithPermissionAsync(user, resourceType, Permission.Write, ct).ConfigureAwait(false);
+        return organizations.Count == 1 ? organizations[0] : null;
+    }
+
+    /// <summary><paramref name="organizationIds"/>, only the chosen one when there is a choice.</summary>
+    private List<int> Narrow(List<int> organizationIds) =>
+        selection.OrganizationId is { } chosen ? [.. organizationIds.Where(id => id == chosen)] : organizationIds;
 
     public async Task<bool> HasPermissionAsync(ClaimsPrincipal user, ResourceType resourceType, int? resourceId, Permission required, CancellationToken ct = default)
     {
@@ -27,10 +63,14 @@ public sealed class ResourceAuthorizationService(IPermissionRepository permissio
 
         var username = user.Identity?.Name;
         return !string.IsNullOrEmpty(username)
-            && await HasPermissionAsync(username, resourceType, resourceId, required, ct).ConfigureAwait(false);
+            && await HasPermissionAsync(username, resourceType, resourceId, required, selection.OrganizationId, ct).ConfigureAwait(false);
     }
 
-    public async Task<bool> HasPermissionAsync(string username, ResourceType resourceType, int? resourceId, Permission required, CancellationToken ct = default)
+    public Task<bool> HasPermissionAsync(string username, ResourceType resourceType, int? resourceId, Permission required, CancellationToken ct = default) =>
+        HasPermissionAsync(username, resourceType, resourceId, required, chosenOrganizationId: null, ct);
+
+    private async Task<bool> HasPermissionAsync(
+        string username, ResourceType resourceType, int? resourceId, Permission required, int? chosenOrganizationId, CancellationToken ct)
     {
         if (string.IsNullOrEmpty(username))
             return false;
@@ -49,10 +89,11 @@ public sealed class ResourceAuthorizationService(IPermissionRepository permissio
 
         // A type-level check (no resource yet, e.g. "may create a project") passes when one of the
         // user's organizations grants it; the caller then checks the organization the new resource
-        // goes to (CanCreateInOrganizationAsync / CanCreateInProjectAsync).
+        // goes to (CanCreateInOrganizationAsync / CanCreateInProjectAsync). With an organization
+        // chosen for the site, only the roles held there answer.
         if (resourceId is not { } id)
             return await permissionRepo.HasPermissionAsync(
-                RoleIds(grants), resourceType, null, required, ct).ConfigureAwait(false);
+                RoleIds(InOrganization(grants, chosenOrganizationId)), resourceType, null, required, ct).ConfigureAwait(false);
 
         var organizationId = await permissionRepo.GetResourceOrganizationIdAsync(resourceType, id, ct).ConfigureAwait(false);
         if (organizationId is not { } owner)
@@ -65,10 +106,47 @@ public sealed class ResourceAuthorizationService(IPermissionRepository permissio
 
     public async Task<List<int>?> GetAccessibleResourceIdsAsync(ClaimsPrincipal user, ResourceType resourceType, Permission required, CancellationToken ct = default)
     {
-        if (user.IsInRole(RoleNames.Admin))
-            return null;
+        var accessible = user.IsInRole(RoleNames.Admin)
+            ? null
+            : await GetAccessibleResourceIdsForUsernameAsync(user.Identity?.Name ?? string.Empty, resourceType, required, ct).ConfigureAwait(false);
+        if (selection.OrganizationId is not { } chosen)
+            return accessible;
+        if (!IsOrganizationOwned(resourceType) || accessible is { Count: 0 })
+            return [];
+        var owned = await permissionRepo.GetOrganizationResourceIdsAsync(resourceType, chosen, ct).ConfigureAwait(false);
+        return accessible is null ? owned : [.. accessible.Intersect(owned)];
+    }
 
-        return await GetAccessibleResourceIdsForUsernameAsync(user.Identity?.Name ?? string.Empty, resourceType, required, ct).ConfigureAwait(false);
+    public async Task<bool> HasMovedAwayServerPermissionAsync(ClaimsPrincipal user, int serverId, Permission required, CancellationToken ct = default)
+    {
+        var roleIds = await GetRoleIdsWhereServerLeftAsync(user, serverId, ct).ConfigureAwait(false);
+        return roleIds.Count > 0
+            && await permissionRepo.HasPermissionAsync(roleIds, ResourceType.Server, serverId, required, ct).ConfigureAwait(false);
+    }
+
+    public async Task<bool> HasMovedAwayServerPermissionAsync(ClaimsPrincipal user, int serverId, string permissionKey, CancellationToken ct = default)
+    {
+        var roleIds = await GetRoleIdsWhereServerLeftAsync(user, serverId, ct).ConfigureAwait(false);
+        return roleIds.Count > 0
+            && await permissionRepo.HasPermissionKeyAsync(roleIds, PermissionCatalog.Get(permissionKey).Key, serverId, ct).ConfigureAwait(false);
+    }
+
+    public async Task<int[]> GetMovedAwayServerIdsAsync(ClaimsPrincipal user, CancellationToken ct = default)
+    {
+        if (user.IsInRole(RoleNames.Admin)) return [];
+        var organizations = await GetOrganizationIdsWithPermissionAsync(user, ResourceType.Server, Permission.Read, ct).ConfigureAwait(false);
+        return organizations.Count == 0 ? [] : await permissionRepo.GetMovedAwayServerIdsAsync(organizations, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>The roles the user holds in the organization that <paramref name="serverId"/> left; none when it never moved.</summary>
+    private async Task<List<int>> GetRoleIdsWhereServerLeftAsync(ClaimsPrincipal user, int serverId, CancellationToken ct)
+    {
+        if (user.Identity?.Name is not { Length: > 0 } username) return [];
+        var grants = await GetCachedOrganizationGrantsAsync(username, ct).ConfigureAwait(false);
+        if (grants.Count == 0
+            || await permissionRepo.GetMovedAwayServerOrganizationIdAsync(serverId, ct).ConfigureAwait(false) is not { } left)
+            return [];
+        return RoleIds(grants.Where(grant => grant.OrganizationId == left));
     }
 
     public async Task<List<int>?> GetAccessibleResourceIdsForUsernameAsync(string username, ResourceType resourceType, Permission required, CancellationToken ct = default)
@@ -129,8 +207,14 @@ public sealed class ResourceAuthorizationService(IPermissionRepository permissio
         if (string.IsNullOrEmpty(username) || !IsOrganizationOwned(resourceType))
             return [];
         if (user.IsInRole(RoleNames.Admin))
-            return await GetCachedOrganizationIdsAsync(username, ct).ConfigureAwait(false);
+            return selection.OrganizationId is { } chosen ? [chosen] : await GetCachedOrganizationIdsAsync(username, ct).ConfigureAwait(false);
+        return Narrow(await GetGrantingOrganizationIdsAsync(username, resourceType, required, ct).ConfigureAwait(false));
+    }
 
+    /// <summary>The organizations where a role of the user grants <paramref name="required"/> on the type, whatever is chosen.</summary>
+    private async Task<List<int>> GetGrantingOrganizationIdsAsync(
+        string username, ResourceType resourceType, Permission required, CancellationToken ct)
+    {
         var grants = await GetCachedOrganizationGrantsAsync(username, ct).ConfigureAwait(false);
         var organizations = new List<int>();
         foreach (var organization in grants.GroupBy(grant => grant.OrganizationId))
@@ -146,7 +230,11 @@ public sealed class ResourceAuthorizationService(IPermissionRepository permissio
     {
         if (user.IsInRole(RoleNames.Admin))
             return true;
-        var organizations = await GetOrganizationIdsWithPermissionAsync(user, resourceType, Permission.Write, ct).ConfigureAwait(false);
+        // The organization is named: the caller's rights there decide, not the organization chosen for the site.
+        var username = user.Identity?.Name;
+        if (string.IsNullOrEmpty(username) || !IsOrganizationOwned(resourceType))
+            return false;
+        var organizations = await GetGrantingOrganizationIdsAsync(username, resourceType, Permission.Write, ct).ConfigureAwait(false);
         return organizations.Contains(organizationId);
     }
 
@@ -235,15 +323,19 @@ public sealed class ResourceAuthorizationService(IPermissionRepository permissio
             return true;
         var username = user.Identity?.Name;
         return !string.IsNullOrEmpty(username)
-            && await HasPermissionAsync(username, definition.Key, resourceId, ct).ConfigureAwait(false);
+            && await HasPermissionAsync(username, definition.Key, resourceId, selection.OrganizationId, ct).ConfigureAwait(false);
     }
 
-    public async Task<bool> HasPermissionAsync(string username, string permissionKey, int? resourceId, CancellationToken ct = default)
+    public Task<bool> HasPermissionAsync(string username, string permissionKey, int? resourceId, CancellationToken ct = default) =>
+        HasPermissionAsync(username, permissionKey, resourceId, chosenOrganizationId: null, ct);
+
+    private async Task<bool> HasPermissionAsync(
+        string username, string permissionKey, int? resourceId, int? chosenOrganizationId, CancellationToken ct)
     {
         var definition = PermissionCatalog.Get(permissionKey);
         // A level key is the level itself: the same rows every Read/Write/Admin check reads.
         if (definition is { Level: { } level, ResourceType: { } levelType })
-            return await HasPermissionAsync(username, levelType, resourceId, level, ct).ConfigureAwait(false);
+            return await HasPermissionAsync(username, levelType, resourceId, level, chosenOrganizationId, ct).ConfigureAwait(false);
         if (string.IsNullOrEmpty(username))
             return false;
 
@@ -262,7 +354,8 @@ public sealed class ResourceAuthorizationService(IPermissionRepository permissio
         else if (resourceId is not { } id)
             // A type-level check passes when one of the user's organizations grants the key role-wide,
             // as the level form does; the caller then checks where the resource goes.
-            return await permissionRepo.HasPermissionKeyAsync(RoleIds(grants), definition.Key, null, ct).ConfigureAwait(false);
+            return await permissionRepo.HasPermissionKeyAsync(
+                RoleIds(InOrganization(grants, chosenOrganizationId)), definition.Key, null, ct).ConfigureAwait(false);
         else
             owner = await permissionRepo.GetResourceOrganizationIdAsync(type, id, ct).ConfigureAwait(false);
         if (owner is not { } organizationId)
@@ -304,6 +397,10 @@ public sealed class ResourceAuthorizationService(IPermissionRepository permissio
     /// <summary>The resource types an organization owns, directly or through a project.</summary>
     private static bool IsOrganizationOwned(ResourceType type) =>
         type is not ResourceType.Docker;
+
+    /// <summary>The roles held for the chosen organization; every one when none is chosen.</summary>
+    private static IEnumerable<OrganizationRoleGrant> InOrganization(IEnumerable<OrganizationRoleGrant> grants, int? chosenOrganizationId) =>
+        chosenOrganizationId is { } chosen ? grants.Where(grant => grant.OrganizationId == chosen) : grants;
 
     private static List<int> RoleIds(IEnumerable<OrganizationRoleGrant> grants) =>
         grants.Select(grant => grant.RoleId).Distinct().ToList();

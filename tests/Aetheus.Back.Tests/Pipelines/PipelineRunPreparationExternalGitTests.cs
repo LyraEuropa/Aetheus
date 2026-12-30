@@ -18,7 +18,7 @@ namespace Aetheus.Back.Tests.Pipelines;
 /// </summary>
 public class PipelineRunPreparationExternalGitTests
 {
-    private const string Url = "https://github.com/example/OmniEurope.Blazor.git";
+    private const string Url = "https://github.com/example/LyraEuropa.Blazor.git";
     private const string MirrorUrl = "http://localhost:5300/git/7/omnieurope-blazor.git";
     private const string Commit = "0123456789abcdef0123456789abcdef01234567";
     private const string StoredYaml =

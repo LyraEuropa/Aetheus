@@ -12,41 +12,41 @@
 else if (_commit is { } commit)
 {
     @* A commit known to the project but held by no internal repository. *@
-    <OmniPageHeader Title="@DisplayFormatting.ShortSha(commit.Sha)"
+    <LyraPageHeader Title="@DisplayFormatting.ShortSha(commit.Sha)"
         ShowBack="true" Subtitle="@Breadcrumb.Subtitle()">
-        <Icon><OmniIcon Name="@MaterialIconMap.Resolve("commit")" /></Icon>
-    </OmniPageHeader>
-    <OmniStack>
-    <OmniAlert Severity="OmniSeverity.Info" Class="commit-outside-repositories">
-        <Icon><OmniIcon Name="OmniIconName.Info" /></Icon>
+        <Icon><LyraIcon Name="@MaterialIconMap.Resolve("commit")" /></Icon>
+    </LyraPageHeader>
+    <LyraStack>
+    <LyraAlert Severity="LyraSeverity.Info" Class="commit-outside-repositories">
+        <Icon><LyraIcon Name="LyraIconName.Info" /></Icon>
         <ChildContent>
-            <OmniText Element="OmniTextElement.Span">@L["CommitOutsideInternalRepositories"]</OmniText>
+            <LyraText Element="LyraTextElement.Span">@L["CommitOutsideInternalRepositories"]</LyraText>
             @if (!string.IsNullOrWhiteSpace(commit.RepositoryUrl))
             {
-                <OmniText Element="OmniTextElement.Span" Class="text-mono omni-u-ms-sm">@commit.RepositoryUrl</OmniText>
+                <LyraText Element="LyraTextElement.Span" Class="text-mono lyra-u-ms-sm">@commit.RepositoryUrl</LyraText>
             }
         </ChildContent>
-    </OmniAlert>
-    <OmniCard>
-        <OmniStack Gap="OmniSpacing.Small">
-            <OmniText Element="OmniTextElement.Span" Class="text-mono" title="@commit.Sha">@commit.Sha</OmniText>
+    </LyraAlert>
+    <LyraCard>
+        <LyraStack Gap="LyraSpacing.Small">
+            <LyraText Element="LyraTextElement.Span" Class="text-mono" title="@commit.Sha">@commit.Sha</LyraText>
             @if (!string.IsNullOrWhiteSpace(commit.Message))
             {
-                <OmniText Element="OmniTextElement.Span">@commit.Message</OmniText>
+                <LyraText Element="LyraTextElement.Span">@commit.Message</LyraText>
             }
             @if (ExternalHref is { } externalHref)
             {
-                <OmniLink Href="@externalHref" NewTab="true" Class="commit-external-link">@L["OpenCommitAtProvider"]</OmniLink>
+                <LyraLink Href="@externalHref" NewTab="true" Class="commit-external-link">@L["OpenCommitAtProvider"]</LyraLink>
             }
-        </OmniStack>
-    </OmniCard>
-    </OmniStack>
+        </LyraStack>
+    </LyraCard>
+    </LyraStack>
 }
 else
 {
-    <OmniPageHeader Title="@L["Commit"]"
+    <LyraPageHeader Title="@L["Commit"]"
         ShowBack="true" Subtitle="@Breadcrumb.Subtitle()">
-        <Icon><OmniIcon Name="@MaterialIconMap.Resolve("commit")" /></Icon>
-    </OmniPageHeader>
-    <OmniAlert Severity="OmniSeverity.Warning">@L["NotFound"]</OmniAlert>
+        <Icon><LyraIcon Name="@MaterialIconMap.Resolve("commit")" /></Icon>
+    </LyraPageHeader>
+    <LyraAlert Severity="LyraSeverity.Warning">@L["NotFound"]</LyraAlert>
 }

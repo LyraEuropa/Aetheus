@@ -5,9 +5,9 @@ using Aetheus.Front.Components.VariableLibraries;
 using Aetheus.Front.Components.Vaults;
 using Aetheus.Front.Tests.TestDoubles;
 using Bunit;
+using LyraEuropa.Blazor.Components;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
-using OmniEurope.Blazor.Components;
 
 namespace Aetheus.Front.Tests.Pages;
 
@@ -79,7 +79,7 @@ public sealed class ResourceUsageTests : BunitContext
 
         Assert.NotNull(cut.Find("a[href='/pipelines/10']"));
         // Only the vault nothing reads carries the badge.
-        Assert.Single(cut.FindAll(".omni-badge"), badge => badge.TextContent.Contains("ResourceUnused", StringComparison.Ordinal));
+        Assert.Single(cut.FindAll(".lyra-badge"), badge => badge.TextContent.Contains("ResourceUnused", StringComparison.Ordinal));
         Assert.Contains(cut.FindAll("a.pipeline-name-link"),
             link => link.GetAttribute("href") == "/vaults/1?returnUrl=%2Fprojects%2F1%2Fvaults");
     }
@@ -117,15 +117,15 @@ public sealed class ResourceUsageTests : BunitContext
             Libraries = new() { [1] = [Pipeline(10, "deploy-prod"), Pipeline(11, "release-fast")] }
         });
 
-        var host = Render<OmniComponentsHost>(p => p.Add(h => h.OverlayService, Services.GetRequiredService<OmniOverlayService>()));
+        var host = Render<LyraComponentsHost>(p => p.Add(h => h.OverlayService, Services.GetRequiredService<LyraOverlayService>()));
         var cut = Render<VariableLibrariesList>();
         // Two readers (R-103): the cell shows their total, the dialog names each as a link.
-        cut.WaitForAssertion(() => Assert.Equal("2", cut.Find("button.omni-badge[data-testid='resource-usage-count']").TextContent.Trim()));
+        cut.WaitForAssertion(() => Assert.Equal("2", cut.Find("button.lyra-badge[data-testid='resource-usage-count']").TextContent.Trim()));
         Assert.DoesNotContain("release-fast", cut.Markup, StringComparison.Ordinal);
         cut.Find("button[data-testid='resource-usage-count']").Click();
-        host.WaitForAssertion(() => Assert.NotNull(host.Find(".omni-dialog a[href='/pipelines/11']")));
-        Assert.NotNull(host.Find(".omni-dialog a[href='/pipelines/10']"));
-        Assert.Single(cut.FindAll(".omni-badge"), badge => badge.TextContent.Contains("ResourceUnused", StringComparison.Ordinal));
+        host.WaitForAssertion(() => Assert.NotNull(host.Find(".lyra-dialog a[href='/pipelines/11']")));
+        Assert.NotNull(host.Find(".lyra-dialog a[href='/pipelines/10']"));
+        Assert.Single(cut.FindAll(".lyra-badge"), badge => badge.TextContent.Contains("ResourceUnused", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -140,15 +140,15 @@ public sealed class ResourceUsageTests : BunitContext
             }
         });
 
-        var host = Render<OmniComponentsHost>(p => p.Add(h => h.OverlayService, Services.GetRequiredService<OmniOverlayService>()));
+        var host = Render<LyraComponentsHost>(p => p.Add(h => h.OverlayService, Services.GetRequiredService<LyraOverlayService>()));
         var cut = Render<VaultEdit>(p => p.Add(x => x.Id, 1));
         // Two readers (R-103): the line shows their total; the dialog lists both.
-        cut.WaitForAssertion(() => Assert.Equal("2", cut.Find(".resource-usage-line .omni-badge").TextContent.Trim()));
+        cut.WaitForAssertion(() => Assert.Equal("2", cut.Find(".resource-usage-line .lyra-badge").TextContent.Trim()));
         cut.Find(".resource-usage-line button").Click();
 
-        host.WaitForAssertion(() => Assert.NotNull(host.Find(".omni-dialog a[href='/pipelines/10']")));
-        Assert.NotNull(host.Find(".omni-dialog a[href='/projects/1/monitoring']"));
-        Assert.Contains("ResourceUsageWebAnalytics", host.Find(".omni-dialog").TextContent, StringComparison.Ordinal);
+        host.WaitForAssertion(() => Assert.NotNull(host.Find(".lyra-dialog a[href='/pipelines/10']")));
+        Assert.NotNull(host.Find(".lyra-dialog a[href='/projects/1/monitoring']"));
+        Assert.Contains("ResourceUsageWebAnalytics", host.Find(".lyra-dialog").TextContent, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -168,8 +168,8 @@ public sealed class ResourceUsageTests : BunitContext
 
         var cut = Render<VaultEdit>(p => p.Add(x => x.Id, 1));
 
-        Assert.Empty(cut.FindAll(".vault-add-row .omni-overflow-menu__trigger"));
-        Assert.NotEmpty(cut.FindAll(".omni-overflow-menu__trigger"));
+        Assert.Empty(cut.FindAll(".vault-add-row .lyra-overflow-menu__trigger"));
+        Assert.NotEmpty(cut.FindAll(".lyra-overflow-menu__trigger"));
         // Key, Value and the expiry share the fields line; Generate and Add the actions line.
         Assert.Equal(3, cut.Find(".vault-add-row__fields").Children.Length);
         Assert.Contains("Generate", cut.Find(".vault-add-row__actions").TextContent, StringComparison.Ordinal);
@@ -184,14 +184,14 @@ public sealed class ResourceUsageTests : BunitContext
     {
         MockVault();
         BunitTestHelper.UseImmediateDialogs(this);
-        ((ImmediateDialogService)Services.GetRequiredService<OmniDialogService>()).ConfirmResult = true;
+        ((ImmediateDialogService)Services.GetRequiredService<LyraDialogService>()).ConfirmResult = true;
         _handler.SetResponse(HttpMethod.Delete, "api/vaults/1", HttpStatusCode.NoContent);
         var nav = Services.GetRequiredService<NavigationManager>();
         nav.NavigateTo("http://localhost/vaults/1" + (returnUrl is null ? string.Empty : "?returnUrl=" + Uri.EscapeDataString(returnUrl)));
         var cut = Render<VaultEdit>(p => p.Add(x => x.Id, 1));
 
-        cut.Find(".omni-overflow-menu__trigger").Click();
-        cut.FindAll(".omni-menu__item").First(item => item.TextContent.Contains("Delete", StringComparison.Ordinal)).Click();
+        cut.Find(".lyra-overflow-menu__trigger").Click();
+        cut.FindAll(".lyra-menu__item").First(item => item.TextContent.Contains("Delete", StringComparison.Ordinal)).Click();
 
         cut.WaitForAssertion(() => Assert.Equal(expected, nav.Uri));
     }
@@ -204,15 +204,15 @@ public sealed class ResourceUsageTests : BunitContext
     {
         MockLibrary();
         BunitTestHelper.UseImmediateDialogs(this);
-        ((ImmediateDialogService)Services.GetRequiredService<OmniDialogService>()).ConfirmResult = true;
+        ((ImmediateDialogService)Services.GetRequiredService<LyraDialogService>()).ConfirmResult = true;
         _handler.SetResponse(HttpMethod.Delete, "api/variable-libraries/1", HttpStatusCode.NoContent);
         var nav = Services.GetRequiredService<NavigationManager>();
         nav.NavigateTo("http://localhost/variable-libraries/1" + (returnUrl is null ? string.Empty : "?returnUrl=" + Uri.EscapeDataString(returnUrl)));
         var cut = Render<VariableLibraryEdit>(p => p.Add(x => x.Id, 1));
-        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll(".omni-overflow-menu__trigger")));
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll(".lyra-overflow-menu__trigger")));
 
-        cut.Find(".omni-overflow-menu__trigger").Click();
-        cut.FindAll(".omni-menu__item").First(item => item.TextContent.Contains("Delete", StringComparison.Ordinal)).Click();
+        cut.Find(".lyra-overflow-menu__trigger").Click();
+        cut.FindAll(".lyra-menu__item").First(item => item.TextContent.Contains("Delete", StringComparison.Ordinal)).Click();
 
         cut.WaitForAssertion(() => Assert.Equal(expected, nav.Uri));
     }

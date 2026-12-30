@@ -4,40 +4,40 @@
    when even that is empty; never "Access denied". *@
 @if (HasNothing)
 {
-    <OmniEmptyState Class="dashboard-minimal-empty" Title="@L["DashboardNothingToShow"]"
+    <LyraEmptyState Class="dashboard-minimal-empty" Title="@L["DashboardNothingToShow"]"
                     Description="@L["DashboardNothingToShowHint"]">
-        <Icon><OmniIcon Name="OmniIconName.Tray" /></Icon>
-    </OmniEmptyState>
+        <Icon><LyraIcon Name="LyraIconName.Tray" /></Icon>
+    </LyraEmptyState>
 }
 else
 {
-    <OmniTileGrid Columns="2" Gap="OmniSpacing.Large" Class="dashboard-minimal">
-        <OmniCard Class="dashboard-tile dashboard-minimal-organization">
-            <OmniStack Orientation="OmniOrientation.Horizontal" Align="OmniAlignment.Center" Gap="OmniSpacing.Small" Class="dashboard-tile-title omni-u-mb-sm">
-                <OmniIcon Name="OmniIconName.Buildings" />
-                <OmniHeading Level="OmniHeadingLevel.H5" Class="omni-u-m-0">@L["ActiveOrganization"]</OmniHeading>
-            </OmniStack>
+    <LyraTileGrid Columns="2" Gap="LyraSpacing.Large" Class="dashboard-minimal dashboard-fixed-tiles">
+        <LyraCard Class="dashboard-tile dashboard-minimal-organization">
+            <LyraStack Orientation="LyraOrientation.Horizontal" Align="LyraAlignment.Center" Gap="LyraSpacing.Small" Class="dashboard-tile-title lyra-u-mb-sm">
+                <LyraIcon Name="LyraIconName.Buildings" />
+                <LyraHeading Level="LyraHeadingLevel.H5" Class="lyra-u-m-0">@L["ActiveOrganization"]</LyraHeading>
+            </LyraStack>
             @if (Organizations.Active is { } active)
             {
-                <OmniText Element="OmniTextElement.Strong" Class="dashboard-minimal-organization-name">@active.Name</OmniText>
+                <LyraText Element="LyraTextElement.Strong" Class="dashboard-minimal-organization-name">@active.Name</LyraText>
             }
             else
             {
-                <OmniText Tone="OmniTextTone.Muted">@L["DashboardNoOrganization"]</OmniText>
+                <LyraText Tone="LyraTextTone.Muted">@L["DashboardNoOrganization"]</LyraText>
             }
-            <OmniText Element="OmniTextElement.Caption" Tone="OmniTextTone.Muted" Class="omni-u-mt-sm">@L["DashboardNoReadableResources"]</OmniText>
-        </OmniCard>
-        <OmniCard Class="dashboard-tile dashboard-minimal-notifications">
-            <OmniStack Orientation="OmniOrientation.Horizontal" Align="OmniAlignment.Center" Justify="OmniJustification.Between" Class="omni-u-mb-sm">
-                <OmniStack Orientation="OmniOrientation.Horizontal" Align="OmniAlignment.Center" Gap="OmniSpacing.Small" Class="dashboard-tile-title">
-                    <OmniIcon Name="OmniIconName.Bell" />
-                    <OmniHeading Level="OmniHeadingLevel.H5" Class="omni-u-m-0">@L["MyNotifications"]</OmniHeading>
-                </OmniStack>
-                <OmniLink Href="/notifications">@L["SeeAll"]</OmniLink>
-            </OmniStack>
+            <LyraText Element="LyraTextElement.Caption" Tone="LyraTextTone.Muted" Class="lyra-u-mt-sm">@L["DashboardNoReadableResources"]</LyraText>
+        </LyraCard>
+        <LyraCard Class="dashboard-tile dashboard-minimal-notifications">
+            <LyraStack Orientation="LyraOrientation.Horizontal" Align="LyraAlignment.Center" Justify="LyraJustification.Between" Class="lyra-u-mb-sm">
+                <LyraStack Orientation="LyraOrientation.Horizontal" Align="LyraAlignment.Center" Gap="LyraSpacing.Small" Class="dashboard-tile-title">
+                    <LyraIcon Name="LyraIconName.Bell" />
+                    <LyraHeading Level="LyraHeadingLevel.H5" Class="lyra-u-m-0">@L["MyNotifications"]</LyraHeading>
+                </LyraStack>
+                <LyraLink Href="/notifications">@L["SeeAll"]</LyraLink>
+            </LyraStack>
             @if (Feed.Latest.Count == 0)
             {
-                <OmniText Tone="OmniTextTone.Muted">@L["NotificationsEmpty"]</OmniText>
+                <LyraText Tone="LyraTextTone.Muted">@L["NotificationsEmpty"]</LyraText>
             }
             else
             {
@@ -45,7 +45,7 @@ else
                     @foreach (var delivery in Feed.Latest)
                     {
                         <a href="/notifications" class="@(delivery.ReadAt is null ? "task-tracker-row notification-bell-row notification-bell-row--unread" : "task-tracker-row notification-bell-row")">
-                            <OmniIcon Name="@Aetheus.Front.Components.Notifications.NotificationLabels.EventIcon(delivery.EventType)" Class="notification-event-icon" />
+                            <LyraIcon Name="@Aetheus.Front.Components.Notifications.NotificationLabels.EventIcon(delivery.EventType)" Class="notification-event-icon" />
                             <div class="task-tracker-row-body">
                                 <div class="task-tracker-row-name">@Aetheus.Front.Components.Notifications.NotificationLabels.EventLabel(L, delivery.EventType)</div>
                                 <div class="task-tracker-row-meta">
@@ -57,6 +57,6 @@ else
                     }
                 </div>
             }
-        </OmniCard>
-    </OmniTileGrid>
+        </LyraCard>
+    </LyraTileGrid>
 }

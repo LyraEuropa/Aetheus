@@ -165,12 +165,16 @@ internal sealed class CveRemediationRepository(AppDbContext db)
         await db.SaveChangesAsync(CancellationToken.None).ConfigureAwait(false);
     }
 
-    /// <summary>The status of a run, or null when the run no longer exists.</summary>
-    public Task<PipelineStatus?> GetRunStatusAsync(int runId, CancellationToken ct) =>
-        db.PipelineRuns.AsNoTracking()
-            .Where(run => run.Id == runId)
-            .Select(run => (PipelineStatus?)run.Status)
-            .FirstOrDefaultAsync(ct);
+    /// <summary>The outcome of a run, as its completion event says it (Rejected for a Success whose result is refused), or null
+    /// when the run no longer exists.</summary>
+    public async Task<PipelineStatus?> GetRunStatusAsync(int runId, CancellationToken ct)
+    {
+        var run = await db.PipelineRuns.AsNoTracking()
+            .Where(item => item.Id == runId)
+            .Select(item => new { item.Status, item.ResultRefused })
+            .FirstOrDefaultAsync(ct).ConfigureAwait(false);
+        return run?.Status.OutcomeOf(run.ResultRefused);
+    }
 
     public Task<int?> FindPipelineAsync(int projectId, string name, CancellationToken ct) =>
         db.Pipelines.AsNoTracking()

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: EUPL-1.2
+using LyraEuropa.Blazor.Components;
 using Markdig;
 using Microsoft.AspNetCore.WebUtilities;
-using OmniEurope.Blazor.Components;
 
 namespace Aetheus.Front.Components.Analysis;
 
@@ -20,7 +20,7 @@ public partial class AnalysisFindingDetail : ComponentBase, IDisposable
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
     [Inject] private BreadcrumbService Breadcrumb { get; set; } = default!;
     [Inject] private ProjectNavContextService ProjectNav { get; set; } = default!;
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private QualityChangeNotifier QualityChange { get; set; } = default!;
     [Parameter] public int Id { get; set; }
 
@@ -143,9 +143,9 @@ public partial class AnalysisFindingDetail : ComponentBase, IDisposable
     /// <summary>The length is asked, instead of a free date, when accepting the risk of a CVE-watch finding.</summary>
     private bool AsksAcceptanceLength => IsCveWatchFinding && _decision.Status == AnalysisFindingStatus.Accepted;
 
-    private List<OmniOption<int>>? _acceptanceOptions;
-    private List<OmniOption<int>> AcceptanceOptions => _acceptanceOptions ??=
-        [.. AcceptedRiskDuration.AllowedDays.Select(days => new OmniOption<int>(days, L["AnalysisAcceptanceDays", days].Value))];
+    private List<LyraOption<int>>? _acceptanceOptions;
+    private List<LyraOption<int>> AcceptanceOptions => _acceptanceOptions ??=
+        [.. AcceptedRiskDuration.AllowedDays.Select(days => new LyraOption<int>(days, L["AnalysisAcceptanceDays", days].Value))];
 
     /// <summary>The acceptance in force, shown with how long it lasts. A finding that is open again (the acceptance
     /// expired or was reverted) has none.</summary>
@@ -285,7 +285,7 @@ public partial class AnalysisFindingDetail : ComponentBase, IDisposable
         _ => "gavel"
     };
 
-    private static OmniTone DecisionStatusBadgeStyle(AnalysisFindingStatus status) =>
+    private static LyraTone DecisionStatusBadgeStyle(AnalysisFindingStatus status) =>
         AnalysisPresentation.FindingStatusBadge(status);
 
     private void TogglePromptPreview() => _showPromptPreview = !_showPromptPreview;
@@ -331,12 +331,12 @@ public partial class AnalysisFindingDetail : ComponentBase, IDisposable
         _canWrite = _finding is not null && Permissions.CanWrite(ResourceType.Project, _finding.ProjectId);
     }
 
-    private static OmniTone SeverityStyle(AnalysisSeverity severity) => severity switch
+    private static LyraTone SeverityStyle(AnalysisSeverity severity) => severity switch
     {
-        AnalysisSeverity.Critical => OmniTone.Danger,
-        AnalysisSeverity.High => OmniTone.Warning,
-        AnalysisSeverity.Medium => OmniTone.Accent,
-        _ => OmniTone.Neutral
+        AnalysisSeverity.Critical => LyraTone.Danger,
+        AnalysisSeverity.High => LyraTone.Warning,
+        AnalysisSeverity.Medium => LyraTone.Accent,
+        _ => LyraTone.Neutral
     };
 
     public void Dispose() => Permissions.OnPermissionsChanged -= PermissionsChanged;

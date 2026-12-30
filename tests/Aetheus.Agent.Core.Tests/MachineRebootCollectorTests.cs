@@ -291,6 +291,26 @@ public sealed class MachineRebootCollectorTests
         Assert.Equal("0 3 * * *", entry.CronExpression);
     }
 
+    /// <summary>ADR-066: the two units the root helper reboot-timer writes, from their shipped templates. The second
+    /// OnCalendar= line (the night 02:00 does not exist) is no second reboot.</summary>
+    [Fact]
+    public async Task SystemdTimer_TheNightlyRebootOfAetheus_IsOneUnconditionalRebootAtItsHourInItsZone()
+    {
+        var timer = LinuxHostConfigTemplates.Read("reboot/aetheus-nightly-reboot.timer")
+            .Replace("$time", "02:00", StringComparison.Ordinal)
+            .Replace("$zone", Paris, StringComparison.Ordinal)
+            .Replace("$next_hour", "03", StringComparison.Ordinal);
+        var files = Timer(timer, LinuxHostConfigTemplates.Read("reboot/aetheus-nightly-reboot.service"), name: "aetheus-nightly-reboot");
+
+        var entry = Assert.Single((await CollectAsync(files, "Etc/UTC")).Entries);
+
+        Assert.Equal(MachineRebootSource.SystemdTimer, entry.Source);
+        Assert.Equal("0 2 * * *", entry.CronExpression);
+        Assert.Equal(Paris, entry.TimeZoneId);
+        Assert.False(entry.Conditional);
+        Assert.Equal("/etc/systemd/system/aetheus-nightly-reboot.timer", entry.Detail);
+    }
+
     [Fact]
     public async Task SystemdTimer_ATimerNotEnabled_ListsNothing()
     {

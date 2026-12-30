@@ -169,7 +169,7 @@ public sealed class ResponsiveLayoutTests : E2ETestBase
     [Test]
     public async Task R503_PagesMadeOfTabs_DoNotScrollSidewaysOnADesktop()
     {
-        // The tab row of OE ended 4px past its strip, and the content area scrolls sideways: every page
+        // The tab row of LE ended 4px past its strip, and the content area scrolls sideways: every page
         // made of tabs had a scrollbar. Measured, not read: the content is no wider than what is shown.
         await Page.SetViewportSizeAsync(1280, 900);
         var failures = new List<string>();
@@ -183,7 +183,7 @@ public sealed class ResponsiveLayoutTests : E2ETestBase
                 () => {
                     const content = document.querySelector('.blade-content');
                     if (!content) return 'missing';
-                    const tabs = content.querySelector('.omni-tabs__viewport') ? 'tabs' : 'plain';
+                    const tabs = content.querySelector('.lyra-tabs__viewport') ? 'tabs' : 'plain';
                     return content.scrollWidth > content.clientWidth
                         ? 'overflow:' + content.scrollWidth + '>' + content.clientWidth
                         : tabs;
@@ -215,7 +215,7 @@ public sealed class ResponsiveLayoutTests : E2ETestBase
                     // A project's pages scroll inside its blade, the top-level list inside the main area.
                     const content = document.querySelector('.blade-content') ?? document.getElementById('main-content');
                     if (!content) return 'missing';
-                    const chips = content.querySelector('.omni-stack-scroll > .omni-stack--overflow-scroll') ? 'chips' : 'plain';
+                    const chips = content.querySelector('.lyra-stack-scroll > .lyra-stack--overflow-scroll') ? 'chips' : 'plain';
                     return content.scrollWidth > content.clientWidth
                         ? 'overflow:' + content.scrollWidth + '>' + content.clientWidth
                         : chips;
@@ -261,12 +261,12 @@ public sealed class ResponsiveLayoutTests : E2ETestBase
         await NavigateToAsync("/");
         await WaitForNoSpinnerAsync();
 
-        var sidebar = Page.Locator(".omni-sidebar");
+        var sidebar = Page.Locator(".lyra-sidebar");
         await Expect(sidebar).ToBeVisibleAsync();
-        await Expect(sidebar).Not.ToHaveClassAsync(new System.Text.RegularExpressions.Regex("omni-sidebar--closed"));
+        await Expect(sidebar).Not.ToHaveClassAsync(new System.Text.RegularExpressions.Regex("lyra-sidebar--closed"));
         var width = await sidebar.EvaluateAsync<double>("element => element.getBoundingClientRect().width");
         Assert.That(width, Is.GreaterThan(200));
-        await Expect(Page.Locator(".omni-sidebar__backdrop")).ToHaveCountAsync(0);
+        await Expect(Page.Locator(".lyra-sidebar__backdrop")).ToHaveCountAsync(0);
     }
 
     [Test]
@@ -277,7 +277,7 @@ public sealed class ResponsiveLayoutTests : E2ETestBase
         await Page.AddInitScriptAsync("""
             window.__aetheusColdLoadViolations = [];
             requestAnimationFrame(function sampleColdLoadFrame() {
-                const backdrop = document.querySelector('.omni-sidebar__backdrop');
+                const backdrop = document.querySelector('.lyra-sidebar__backdrop');
                 if (backdrop) {
                     const style = getComputedStyle(backdrop);
                     const rect = backdrop.getBoundingClientRect();
@@ -287,11 +287,11 @@ public sealed class ResponsiveLayoutTests : E2ETestBase
                     }
                 }
 
-                const sidebar = document.querySelector('.omni-sidebar');
+                const sidebar = document.querySelector('.lyra-sidebar');
                 if (sidebar) {
                     const style = getComputedStyle(sidebar);
                     const rect = sidebar.getBoundingClientRect();
-                    if (!sidebar.classList.contains('omni-sidebar--closed')
+                    if (!sidebar.classList.contains('lyra-sidebar--closed')
                         && style.visibility !== 'hidden' && rect.width > 1) {
                         window.__aetheusColdLoadViolations.push('open drawer');
                     }
@@ -322,17 +322,17 @@ public sealed class ResponsiveLayoutTests : E2ETestBase
         await Page.SetViewportSizeAsync(390, 812);
         await NavigateToAsync("/");
         await Page.Locator("[aria-label='Toggle sidebar']").ClickAsync();
-        await Expect(Page.Locator(".omni-sidebar__backdrop")).ToBeVisibleAsync();
+        await Expect(Page.Locator(".lyra-sidebar__backdrop")).ToBeVisibleAsync();
 
         const int exposedBackdropX = 350;
         const int exposedBackdropY = 400;
         var targetClass = await Page.EvaluateAsync<string>(
             "() => document.elementFromPoint(350, 400)?.getAttribute('class') ?? ''");
-        Assert.That(targetClass, Does.Contain("omni-sidebar__backdrop"));
+        Assert.That(targetClass, Does.Contain("lyra-sidebar__backdrop"));
 
         await Page.Mouse.ClickAsync(exposedBackdropX, exposedBackdropY);
 
-        await Expect(Page.Locator(".omni-sidebar__backdrop")).ToHaveCountAsync(0);
+        await Expect(Page.Locator(".lyra-sidebar__backdrop")).ToHaveCountAsync(0);
     }
 
     [Test]
@@ -341,14 +341,14 @@ public sealed class ResponsiveLayoutTests : E2ETestBase
         await Page.SetViewportSizeAsync(390, 812);
         await NavigateToAsync("/");
         await Page.Locator("[aria-label='Toggle sidebar']").ClickAsync();
-        await Expect(Page.Locator(".omni-sidebar__backdrop")).ToBeVisibleAsync();
+        await Expect(Page.Locator(".lyra-sidebar__backdrop")).ToBeVisibleAsync();
         await Page.WaitForFunctionAsync("""
-            () => document.querySelector('.omni-sidebar__panel')?.getBoundingClientRect().width >= 240
+            () => document.querySelector('.lyra-sidebar__panel')?.getBoundingClientRect().width >= 240
             """);
 
         await SidebarNavItem("Dashboard").ClickAsync();
 
-        await Expect(Page.Locator(".omni-sidebar__backdrop")).ToHaveCountAsync(0);
+        await Expect(Page.Locator(".lyra-sidebar__backdrop")).ToHaveCountAsync(0);
     }
 
     [Test]
@@ -522,14 +522,14 @@ public sealed class ResponsiveLayoutTests : E2ETestBase
                             const rect = element.getBoundingClientRect();
                             return `${element.className} ${Math.round(rect.width)}x${Math.round(rect.height)} ${getComputedStyle(element).visibility}`;
                         }),
-                        busyGrids: [...document.querySelectorAll(".omni-data-grid[aria-busy='true']")].map(element => {
+                        busyGrids: [...document.querySelectorAll(".lyra-data-grid[aria-busy='true']")].map(element => {
                             const rect = element.getBoundingClientRect();
-                            const table = element.querySelector('table.omni-data-grid__table');
+                            const table = element.querySelector('table.lyra-data-grid__table');
                             return `${element.className} ${Math.round(rect.width)}x${Math.round(rect.height)} display=${getComputedStyle(element).display}`
-                                + ` sized=${table?.hasAttribute('data-omni-sized')} headed=${table?.hasAttribute('data-omni-headed')}`;
+                                + ` sized=${table?.hasAttribute('data-lyra-sized')} headed=${table?.hasAttribute('data-lyra-headed')}`;
                         }),
-                        drawer: document.querySelector('.omni-sidebar')?.className ?? 'none',
-                        backdrop: document.querySelectorAll('.omni-sidebar__backdrop').length
+                        drawer: document.querySelector('.lyra-sidebar')?.className ?? 'none',
+                        backdrop: document.querySelectorAll('.lyra-sidebar__backdrop').length
                     })
                     """);
             }
@@ -552,23 +552,23 @@ public sealed class ResponsiveLayoutTests : E2ETestBase
                 await NavigateInsideTheApplicationAsync(path);
         });
         await StepAsync("no visible page loader", WaitForNoSpinnerAsync);
-        await StepAsync("drawer backdrop gone", () => Page.WaitForSelectorAsync(".omni-sidebar__backdrop", new()
+        await StepAsync("drawer backdrop gone", () => Page.WaitForSelectorAsync(".lyra-sidebar__backdrop", new()
         {
             State = WaitForSelectorState.Detached,
             Timeout = 5000
         }));
         await StepAsync("drawer collapsed", () => Page.WaitForFunctionAsync("""
-            () => (document.querySelector('.omni-sidebar')?.getBoundingClientRect().width ?? 0) <= 1
+            () => (document.querySelector('.lyra-sidebar')?.getBoundingClientRect().width ?? 0) <= 1
             """, null, new() { Timeout = 5000 }));
         await StepAsync("no visible busy grid", () => Page.WaitForFunctionAsync("""
-            () => [...document.querySelectorAll(".omni-data-grid[aria-busy='true']")]
+            () => [...document.querySelectorAll(".lyra-data-grid[aria-busy='true']")]
                 .every(element => {
                     const style = getComputedStyle(element);
                     return style.display === 'none' || style.visibility === 'hidden' || style.opacity === '0';
                 })
             """, null, new() { Timeout = 30000 }));
 
-        var collapsedSidebarState = await Page.Locator(".omni-sidebar").EvaluateAsync<string[]>("""
+        var collapsedSidebarState = await Page.Locator(".lyra-sidebar").EvaluateAsync<string[]>("""
             element => {
                 const style = getComputedStyle(element);
                 const rect = element.getBoundingClientRect();
@@ -584,7 +584,7 @@ public sealed class ResponsiveLayoutTests : E2ETestBase
 
         Assert.Multiple(() =>
         {
-            Assert.That(collapsedSidebarState[0], Does.Contain("omni-sidebar--closed"),
+            Assert.That(collapsedSidebarState[0], Does.Contain("lyra-sidebar--closed"),
                 $"{path} must collapse the mobile drawer after a viewport change.");
             Assert.That(double.Parse(collapsedSidebarState[1], System.Globalization.CultureInfo.InvariantCulture),
                 Is.LessThanOrEqualTo(1), $"{path} must leave no visible drawer width.");
@@ -647,7 +647,7 @@ public sealed class ResponsiveLayoutTests : E2ETestBase
 
         var obscuredHeaderControls = await Page.EvaluateAsync<string[]>("""
             () => {
-                const modalIsVisible = [...document.querySelectorAll('.omni-overlay')]
+                const modalIsVisible = [...document.querySelectorAll('.lyra-overlay')]
                     .some(element => {
                         const style = getComputedStyle(element);
                         const rect = element.getBoundingClientRect();
@@ -655,7 +655,7 @@ public sealed class ResponsiveLayoutTests : E2ETestBase
                     });
                 if (modalIsVisible) return [];
 
-                return ['.app-home-link', '.omni-app-menu__trigger'].flatMap(selector => {
+                return ['.app-home-link', '.lyra-app-menu__trigger'].flatMap(selector => {
                     // The drawer header repeats the logo link; it is hidden while the drawer is closed.
                     const elements = [...document.querySelectorAll(selector)].filter(element => !element.closest('.sidebar-drawer-header'));
                     return elements.length === 0 ? [{ missingSelector: selector }] : elements;
@@ -831,11 +831,11 @@ public sealed class ResponsiveLayoutTests : E2ETestBase
         var widths = await Page.EvaluateAsync<int[]>("() => [document.documentElement.scrollWidth, window.innerWidth]");
         var decisions = await banner.Locator(".approval-decision").EvaluateAllAsync<string[]>("""
             buttons => buttons.map(button => {
-                const label = button.querySelector('.omni-button__content > span:not(.omni-icon)');
+                const label = button.querySelector('.lyra-button__content > span:not(.lyra-icon)');
                 return `${button.getAttribute('aria-label')}|${button.getAttribute('title')}|${label ? getComputedStyle(label).display : 'none'}`;
             })
             """);
-        var commentLabelDisplay = await banner.Locator(".approval-add-comment .omni-button__content > span:not(.omni-icon)")
+        var commentLabelDisplay = await banner.Locator(".approval-add-comment .lyra-button__content > span:not(.lyra-icon)")
             .EvaluateAsync<string>("label => getComputedStyle(label).display");
 
         Assert.Multiple(() =>
@@ -857,10 +857,10 @@ public sealed class ResponsiveLayoutTests : E2ETestBase
         await NavigateToAsync("/projects/3/edit");
         await Page.SetViewportSizeAsync(375, 812);
 
-        var settings = Page.Locator(".project-ci-settings-row .omni-form-field");
+        var settings = Page.Locator(".project-ci-settings-row .lyra-form-field");
         await Expect(settings).ToHaveCountAsync(3);
         await Page.WaitForFunctionAsync(
-            "() => document.querySelector('.project-ci-settings-row .omni-form-field')?.getBoundingClientRect().width >= 280");
+            "() => document.querySelector('.project-ci-settings-row .lyra-form-field')?.getBoundingClientRect().width >= 280");
         var settingWidths = await settings.EvaluateAllAsync<double[]>(
             "elements => elements.map(element => element.getBoundingClientRect().width)");
         Assert.That(settingWidths, Has.Length.EqualTo(3));

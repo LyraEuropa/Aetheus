@@ -52,6 +52,38 @@ public sealed class DockerContainerMemoryNotificationHandlerTests : IDisposable
     private int Sent() => _notifications.ReceivedCalls()
         .Count(call => call.GetMethodInfo().Name == nameof(INotificationService.SendEventAsync));
 
+    private static DockerContainerMemoryAlertEvent WithoutLimitNamed(string names, int count) => new(
+        7, "build-host-01.example", names, string.Empty, nameof(DockerContainerMemoryMonitor.MemoryState.NoLimit),
+        3000, null, "Warning", "message", Now, count);
+
+    [Fact]
+    public async Task TheGroupedSubject_NamesTheFirstFiveContainers_ThenCountsTheRest()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var names = string.Join(", ", Enumerable.Range(1, 20).Select(i => $"app{i:00}-1"));
+
+        await _sut.HandleAsync(WithoutLimitNamed(names, 48), ct);
+
+        var subject = (await _db.NotificationDeliveries.SingleAsync(ct)).Subject;
+        Assert.Equal(
+            "48 container(s) run without a memory limit on server build-host-01.example: "
+            + "app01-1, app02-1, app03-1, app04-1, app05-1 and 43 more",
+            subject);
+        Assert.DoesNotContain("app06-1", subject, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task TheGroupedSubject_WithFewContainers_NamesThemAllWithoutAMoreSuffix()
+    {
+        var ct = TestContext.Current.CancellationToken;
+
+        await _sut.HandleAsync(WithoutLimitNamed("atlas-back-1, atlas-db-1", 2), ct);
+
+        Assert.Equal(
+            "2 container(s) run without a memory limit on server build-host-01.example: atlas-back-1, atlas-db-1",
+            (await _db.NotificationDeliveries.SingleAsync(ct)).Subject);
+    }
+
     [Fact]
     public async Task TheSameGroupedAlert_WithinSixHours_IsNotifiedOnce_ButStoredEachTime()
     {

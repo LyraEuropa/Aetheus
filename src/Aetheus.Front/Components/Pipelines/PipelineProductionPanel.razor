@@ -1,19 +1,19 @@
 @* SPDX-License-Identifier: EUPL-1.2 *@
-@* ADR-057: the production deployment the wizard prepares from the Compose file of the repository. One OE card; the
+@* ADR-057: the production deployment the wizard prepares from the Compose file of the repository. One LE card; the
    explanations are tooltips (R2-18), the only alert is the one saying no Compose file was found. A variable only the
    operator knows is a field that may stay empty: the deployment then stops until it is filled in, never silently. *@
 @* R-36: the candidate starts the deployment and gives it no server, so the choice is required here, whatever the reading of the
    repository found; the setup records it in the library <slug>.prod (DEPLOY_SERVER), never in the pipeline's YAML. *@
 @if (ServerRequiredShown)
 {
-    <OmniFormField For="setup-production-server" Label="@L["PipelineSetupProdServer"]" Required="true"
+    <LyraFormField For="setup-production-server" Label="@L["PipelineSetupProdServer"]" Required="true"
                    Help="@L["PipelineSetupProdServerRequiredHelp"]"
                    Error="@(Setup.ServerMissing ? L["PipelineSetupProdServerRequiredError"].Value : null)"
-                   Class="omni-u-w-100" data-testid="setup-production-server-required">
-        <OmniDropDown Id="setup-production-server" TValue="string" Options="@ServerOptions"
+                   Class="lyra-u-w-100" data-testid="setup-production-server-required">
+        <LyraDropDown Id="setup-production-server" TValue="string" Options="@ServerOptions"
                       Value="@Setup.Server" ValueChanged="@ChooseServer" ValueExpression="@(() => ServerValue)"
-                      AllowEmpty="true" Placeholder="@L["PipelineSetupProdServerChoose"]" Class="omni-u-w-100" />
-    </OmniFormField>
+                      AllowEmpty="true" Placeholder="@L["PipelineSetupProdServerChoose"]" Class="lyra-u-w-100" />
+    </LyraFormField>
 }
 @if (Setup.Loading && Setup.Analysis is null)
 {
@@ -22,119 +22,119 @@
 else if (Setup.Analysis is not { Readable: true })
 {
     <PipelineProductionRefusedAlert Setup="@Setup" />
-    <span class="omni-u-text-muted" data-testid="setup-production-unreadable">@L["PipelineSetupProdUnreadable"]</span>
+    <span class="lyra-u-text-muted" data-testid="setup-production-unreadable">@L["PipelineSetupProdUnreadable"]</span>
     <PipelineProductionApache Setup="@Setup" />
 }
 else
 {
     <VeilHold Busy="@Setup.Loading" />
-    <OmniCard data-testid="setup-production">
+    <LyraCard data-testid="setup-production">
         <HeaderContent>
-            <OmniStack Orientation="OmniOrientation.Horizontal" Align="OmniAlignment.Center" Gap="OmniSpacing.Small">
+            <LyraStack Orientation="LyraOrientation.Horizontal" Align="LyraAlignment.Center" Gap="LyraSpacing.Small">
                 <strong>@L["PipelineSetupProdTitle"]</strong>
                 <PipelineInfoTip Text="@L["PipelineSetupProdHelp"].Value" />
-            </OmniStack>
+            </LyraStack>
         </HeaderContent>
         <ChildContent>
-            <OmniStack Gap="OmniSpacing.Medium">
+            <LyraStack Gap="LyraSpacing.Medium">
                 @* R-7: the creation is blocked, not carried on without PORT_FRONT and PORT_BACK, while the templates cannot be read. *@
                 @if (Setup.TemplatesUnreadable)
                 {
-                    <OmniAlert Severity="OmniSeverity.Danger" Title="@L["PipelineSetupProdTemplatesUnreadableTitle"]" Live="true"
+                    <LyraAlert Severity="LyraSeverity.Danger" Title="@L["PipelineSetupProdTemplatesUnreadableTitle"]" Live="true"
                                data-testid="setup-production-templates-unreadable">
-                        <OmniStack Gap="OmniSpacing.Small">
+                        <LyraStack Gap="LyraSpacing.Small">
                             <span>@L["PipelineSetupProdTemplatesUnreadable"]</span>
                             <div>
-                                <OmniButton Variant="OmniButtonVariant.Primary" Busy="@Setup.Loading" OnClick="@ReadAgainAsync"
-                                            data-testid="setup-production-templates-retry"><Icon><OmniIcon Name="OmniIconName.Refresh" /></Icon><ChildContent><span>@L["Retry"]</span></ChildContent></OmniButton>
+                                <LyraButton Variant="LyraButtonVariant.Primary" Busy="@Setup.Loading" OnClick="@ReadAgainAsync"
+                                            data-testid="setup-production-templates-retry"><Icon><LyraIcon Name="LyraIconName.Refresh" /></Icon><ChildContent><span>@L["Retry"]</span></ChildContent></LyraButton>
                             </div>
-                        </OmniStack>
-                    </OmniAlert>
+                        </LyraStack>
+                    </LyraAlert>
                 }
                 <PipelineProductionRefusedAlert Setup="@Setup" />
                 <PipelineProductionApache Setup="@Setup" />
                 @if (Analysis.ComposeFiles.Count == 0)
                 {
-                    <OmniAlert Severity="OmniSeverity.Warning" data-testid="setup-production-no-compose">@L["PipelineSetupProdNoCompose"]</OmniAlert>
+                    <LyraAlert Severity="LyraSeverity.Warning" data-testid="setup-production-no-compose">@L["PipelineSetupProdNoCompose"]</LyraAlert>
                 }
                 else
                 {
-                    <OmniDescriptionList>
-                        <OmniDescriptionItem Term="@L["PipelineSetupProdComposeFile"]">
+                    <LyraDescriptionList>
+                        <LyraDescriptionItem Term="@L["PipelineSetupProdComposeFile"]">
                             @if (Analysis.ComposeFiles.Count > 1)
                             {
-                                <OmniFormField Label="@L["PipelineSetupProdComposeFile"]" For="setup-production-compose" Help="@L["PipelineSetupProdComposeFileHelp"]" Class="omni-u-w-100">
-                                    <OmniDropDown Id="setup-production-compose" TValue="string" Options="@ComposeOptions"
+                                <LyraFormField Label="@L["PipelineSetupProdComposeFile"]" For="setup-production-compose" Help="@L["PipelineSetupProdComposeFileHelp"]" Class="lyra-u-w-100">
+                                    <LyraDropDown Id="setup-production-compose" TValue="string" Options="@ComposeOptions"
                                                   Value="@Setup.ComposeFile" ValueChanged="@ChooseComposeFileAsync"
-                                                  ValueExpression="@(() => ComposeFileValue)" Class="omni-u-w-100" />
-                                </OmniFormField>
+                                                  ValueExpression="@(() => ComposeFileValue)" Class="lyra-u-w-100" />
+                                </LyraFormField>
                             }
                             else
                             {
                                 <strong data-testid="setup-production-compose-name">@Setup.ComposeFile</strong>
                             }
-                        </OmniDescriptionItem>
-                        <OmniDescriptionItem Term="@L["PipelineSetupProdStrategy"]">
+                        </LyraDescriptionItem>
+                        <LyraDescriptionItem Term="@L["PipelineSetupProdStrategy"]">
                             @* R-40 (c): the help mark sits beside the field, never under the term. *@
                             @if (Setup.Monolith)
                             {
                                 @* R-11: a monolith has the replacement only, so there is nothing to choose. *@
-                                <OmniStack Orientation="OmniOrientation.Horizontal" Align="OmniAlignment.Center" Gap="OmniSpacing.Small">
+                                <LyraStack Orientation="LyraOrientation.Horizontal" Align="LyraAlignment.Center" Gap="LyraSpacing.Small">
                                     <strong data-testid="setup-production-strategy-fixed">@L["PipelineSetupProdReplace"]</strong>
                                     <PipelineInfoTip Text="@L["PipelineSetupProdMonolithStrategyHelp"].Value" />
-                                </OmniStack>
+                                </LyraStack>
                             }
                             else
                             {
-                                <OmniStack Orientation="OmniOrientation.Horizontal" Align="OmniAlignment.Center" Gap="OmniSpacing.Small">
+                                <LyraStack Orientation="LyraOrientation.Horizontal" Align="LyraAlignment.Center" Gap="LyraSpacing.Small">
                                     <strong id="setup-production-strategy" data-testid="setup-production-strategy-chosen">@StrategyLabel</strong>
                                     <PipelineInfoTip Text="@L["PipelineSetupProdStrategyHelp"].Value" />
-                                </OmniStack>
+                                </LyraStack>
                             }
-                        </OmniDescriptionItem>
+                        </LyraDescriptionItem>
                         @if (!ServerRequiredShown)
                         {
-                        <OmniDescriptionItem Term="@L["PipelineSetupProdServer"]">
+                        <LyraDescriptionItem Term="@L["PipelineSetupProdServer"]">
                             @if (Analysis.Servers.Count == 0)
                             {
                                 <span data-testid="setup-production-no-server">@L["PipelineSetupProdNoServer"]</span>
                             }
                             else if (Analysis.Servers.Count == 1)
                             {
-                                <OmniStack Orientation="OmniOrientation.Horizontal" Align="OmniAlignment.Center" Gap="OmniSpacing.Small">
+                                <LyraStack Orientation="LyraOrientation.Horizontal" Align="LyraAlignment.Center" Gap="LyraSpacing.Small">
                                     <strong data-testid="setup-production-server-name">@Analysis.Servers[0].Name</strong>
                                     @if (Analysis.Servers[0].Candidate)
                                     {
                                         <PipelineInfoTip Text="@ServerHelp" />
                                     }
-                                </OmniStack>
+                                </LyraStack>
                             }
                             else
                             {
-                                <OmniStack Orientation="OmniOrientation.Horizontal" Align="OmniAlignment.Center" Gap="OmniSpacing.Small">
-                                    <OmniDropDown Id="setup-production-server" aria-label="@L["PipelineSetupProdServer"]" TValue="string" Options="@ServerOptions"
+                                <LyraStack Orientation="LyraOrientation.Horizontal" Align="LyraAlignment.Center" Gap="LyraSpacing.Small">
+                                    <LyraDropDown Id="setup-production-server" aria-label="@L["PipelineSetupProdServer"]" TValue="string" Options="@ServerOptions"
                                                   Value="@Setup.Server" ValueChanged="@ChooseServer" ValueExpression="@(() => ServerValue)"
                                                   AllowEmpty="true" Placeholder="@L["PipelineSetupProdServerChoose"]" />
                                     <PipelineInfoTip Text="@ServerHelp" />
-                                </OmniStack>
+                                </LyraStack>
                             }
-                        </OmniDescriptionItem>
+                        </LyraDescriptionItem>
                         }
-                    </OmniDescriptionList>
+                    </LyraDescriptionList>
 
                     @* R-11: the shape chosen picks the deployment template; the Compose file only checks it. *@
                     @if (Setup.ShapeMismatch)
                     {
-                        <OmniAlert Severity="OmniSeverity.Warning" data-testid="setup-production-shape-mismatch">
+                        <LyraAlert Severity="LyraSeverity.Warning" data-testid="setup-production-shape-mismatch">
                             @(Setup.Monolith ? L["PipelineSetupProdMonolithMismatch"] : L["PipelineSetupProdFrontBackMismatch"])
-                        </OmniAlert>
+                        </LyraAlert>
                     }
 
                     @if (Setup.StrategyMismatch)
                     {
-                        <OmniAlert Severity="OmniSeverity.Warning" data-testid="setup-production-strategy-mismatch">
+                        <LyraAlert Severity="LyraSeverity.Warning" data-testid="setup-production-strategy-mismatch">
                             @(Setup.Strategy == ProductionStrategy.BlueGreen ? L["PipelineSetupProdBlueGreenMismatch"] : L["PipelineSetupProdReplaceMismatch"])
-                        </OmniAlert>
+                        </LyraAlert>
                     }
 
                     @* 2026-11-22: a host-network service publishes its ports on the server itself, so a second deployment of the
@@ -142,8 +142,8 @@ else
                        gets bridge in the QA library and a production value the operator may type (empty keeps the host network). *@
                     @if (Analysis.HostNetworkServices.Count > 0)
                     {
-                        <OmniAlert Severity="OmniSeverity.Warning" Title="@L["PipelineSetupProdHostNetworkTitle"]" data-testid="setup-production-host-network">
-                            <OmniStack Gap="OmniSpacing.Small">
+                        <LyraAlert Severity="LyraSeverity.Warning" Title="@L["PipelineSetupProdHostNetworkTitle"]" data-testid="setup-production-host-network">
+                            <LyraStack Gap="LyraSpacing.Small">
                                 <span>@L["PipelineSetupProdHostNetworkText"]</span>
                                 @foreach (var service in Analysis.HostNetworkServices)
                                 {
@@ -152,20 +152,20 @@ else
                                 @foreach (var variable in HostNetworkVariables)
                                 {
                                     var box = BoxOf(variable);
-                                    <OmniFormField For="@($"setup-production-network-{variable}")" Label="@string.Format(L["PipelineSetupProdHostNetworkProdValue"], variable)"
-                                                   Help="@L["PipelineSetupProdHostNetworkProdValueHelp"]" Class="omni-u-w-100">
-                                        <OmniTextBox Id="@($"setup-production-network-{variable}")" @bind-Value="box.Value" Class="omni-u-w-100" />
-                                    </OmniFormField>
+                                    <LyraFormField For="@($"setup-production-network-{variable}")" Label="@string.Format(L["PipelineSetupProdHostNetworkProdValue"], variable)"
+                                                   Help="@L["PipelineSetupProdHostNetworkProdValueHelp"]" Class="lyra-u-w-100">
+                                        <LyraTextBox Id="@($"setup-production-network-{variable}")" @bind-Value="box.Value" Class="lyra-u-w-100" />
+                                    </LyraFormField>
                                 }
-                            </OmniStack>
-                        </OmniAlert>
+                            </LyraStack>
+                        </LyraAlert>
                     }
 
                     @* R-40 (d): the only place a value is typed; the banner of the summary leaves these keys out.
                        R-53: one compact row per variable, its help behind the "?" of the label, the state as a small badge. *@
                     @if (ToFill.Count > 0)
                     {
-                        <OmniHeading Level="OmniHeadingLevel.H6">@L["PipelineSetupProdToFill"]</OmniHeading>
+                        <LyraHeading Level="LyraHeadingLevel.H6">@L["PipelineSetupProdToFill"]</LyraHeading>
                         <div class="pipeline-prod-rows" data-testid="setup-production-to-fill">
                             @foreach (var variable in ToFill)
                             {
@@ -173,18 +173,18 @@ else
                                 var box = BoxOf(name);
                                 var typed = IsCommitted(name);
                                 <div class="pipeline-prod-row" data-testid="setup-production-row">
-                                    <OmniFormField For="@($"setup-production-value-{name}")" Label="@name" Help="@L["PipelineSetupProdValuePlaceholder"]">
+                                    <LyraFormField For="@($"setup-production-value-{name}")" Label="@name" Help="@L["PipelineSetupProdValuePlaceholder"]">
                                         <ChildContent>
                                             @* R-54: the value is in the setup from the first keystroke; Enter, blur or change add nothing to it. *@
                                             <div class="pipeline-prod-field" data-testid="@($"setup-production-field-{name}")">
                                                 @if (variable.Secret)
                                                 {
-                                                    <OmniPassword Id="@($"setup-production-value-{name}")" @bind-Value="box.Value"
-                                                                  IgnorePasswordManagers="true" Autocomplete="new-password" Class="omni-u-w-100" />
+                                                    <LyraPassword Id="@($"setup-production-value-{name}")" @bind-Value="box.Value"
+                                                                  IgnorePasswordManagers="true" Autocomplete="new-password" Class="lyra-u-w-100" />
                                                 }
                                                 else
                                                 {
-                                                    <OmniTextBox Id="@($"setup-production-value-{name}")" @bind-Value="box.Value" Class="omni-u-w-100" />
+                                                    <LyraTextBox Id="@($"setup-production-value-{name}")" @bind-Value="box.Value" Class="lyra-u-w-100" />
                                                 }
                                             </div>
                                         </ChildContent>
@@ -193,13 +193,13 @@ else
                                                (a third-party key) is never invented on its own. *@
                                             @if (CanGenerate(variable))
                                             {
-                                                <OmniButton Variant="OmniButtonVariant.Secondary" Size="OmniControlSize.Small" OnClick="@(() => Generate(name))"
-                                                            title="@L["GenerateSecretValue"]" data-testid="@($"setup-production-generate-{name}")"><Icon><OmniIcon Name="OmniIconName.Key" /></Icon><ChildContent><span>@L["Generate"]</span></ChildContent></OmniButton>
+                                                <LyraButton Variant="LyraButtonVariant.Secondary" Size="LyraControlSize.Small" OnClick="@(() => Generate(name))"
+                                                            title="@L["GenerateSecretValue"]" data-testid="@($"setup-production-generate-{name}")"><Icon><LyraIcon Name="LyraIconName.Key" /></Icon><ChildContent><span>@L["Generate"]</span></ChildContent></LyraButton>
                                             }
-                                            <OmniBadge Icon="@(BadgeIcon.For(typed ? OmniTone.Success : OmniTone.Warning))" Tone="@(typed ? OmniTone.Success : OmniTone.Warning)" Fill="OmniFill.Solid"
-                                                       data-testid="@($"setup-production-kind-{name}")">@(typed ? L["PipelineSetupProdTyped"] : L["PipelineSetupProdKindNeedsValue"])</OmniBadge>
+                                            <LyraBadge Icon="@(BadgeIcon.For(typed ? LyraTone.Success : LyraTone.Warning))" Tone="@(typed ? LyraTone.Success : LyraTone.Warning)" Fill="LyraFill.Solid"
+                                                       data-testid="@($"setup-production-kind-{name}")">@(typed ? L["PipelineSetupProdTyped"] : L["PipelineSetupProdKindNeedsValue"])</LyraBadge>
                                         </EndContent>
-                                    </OmniFormField>
+                                    </LyraFormField>
                                 </div>
                             }
                         </div>
@@ -209,7 +209,7 @@ else
                        created (in the vault for a secret); nothing is generated for it. *@
                     @if (OptionalValues.Count > 0)
                     {
-                        <OmniHeading Level="OmniHeadingLevel.H6">@L["PipelineSetupProdOptional"]</OmniHeading>
+                        <LyraHeading Level="LyraHeadingLevel.H6">@L["PipelineSetupProdOptional"]</LyraHeading>
                         <div class="pipeline-prod-rows" data-testid="setup-production-optional">
                             @foreach (var variable in OptionalValues)
                             {
@@ -217,39 +217,39 @@ else
                                 var box = BoxOf(name);
                                 var typed = IsCommitted(name);
                                 <div class="pipeline-prod-row" data-testid="setup-production-optional-row">
-                                    <OmniFormField For="@($"setup-production-value-{name}")" Label="@name" Help="@L["PipelineSetupProdOptionalHelp"]">
+                                    <LyraFormField For="@($"setup-production-value-{name}")" Label="@name" Help="@L["PipelineSetupProdOptionalHelp"]">
                                         <ChildContent>
                                             <div class="pipeline-prod-field" data-testid="@($"setup-production-field-{name}")">
                                                 @if (variable.Secret)
                                                 {
-                                                    <OmniPassword Id="@($"setup-production-value-{name}")" @bind-Value="box.Value"
-                                                                  IgnorePasswordManagers="true" Autocomplete="new-password" Class="omni-u-w-100" />
+                                                    <LyraPassword Id="@($"setup-production-value-{name}")" @bind-Value="box.Value"
+                                                                  IgnorePasswordManagers="true" Autocomplete="new-password" Class="lyra-u-w-100" />
                                                 }
                                                 else
                                                 {
-                                                    <OmniTextBox Id="@($"setup-production-value-{name}")" @bind-Value="box.Value"
-                                                                 Placeholder="@variable.DefaultValue" Class="omni-u-w-100" />
+                                                    <LyraTextBox Id="@($"setup-production-value-{name}")" @bind-Value="box.Value"
+                                                                 Placeholder="@variable.DefaultValue" Class="lyra-u-w-100" />
                                                 }
                                             </div>
                                         </ChildContent>
                                         <EndContent>
-                                            <OmniBadge Icon="@(BadgeIcon.For(typed ? OmniTone.Success : OmniTone.Neutral))" Tone="@(typed ? OmniTone.Success : OmniTone.Neutral)" Fill="OmniFill.Solid"
-                                                       data-testid="@($"setup-production-kind-{name}")">@(typed ? L["PipelineSetupProdTyped"] : L["PipelineSetupProdKindOptional"])</OmniBadge>
+                                            <LyraBadge Icon="@(BadgeIcon.For(typed ? LyraTone.Success : LyraTone.Neutral))" Tone="@(typed ? LyraTone.Success : LyraTone.Neutral)" Fill="LyraFill.Solid"
+                                                       data-testid="@($"setup-production-kind-{name}")">@(typed ? L["PipelineSetupProdTyped"] : L["PipelineSetupProdKindOptional"])</LyraBadge>
                                         </EndContent>
-                                    </OmniFormField>
+                                    </LyraFormField>
                                 </div>
                             }
                         </div>
                     }
 
                     @* R-40 (a), R-53: what the creation generates or reads on its own is one folded, compact list. *@
-                    <OmniAccordion Level="OmniHeadingLevel.H6" data-testid="setup-production-generated">
-                        <OmniAccordionItem Title="@L["PipelineSetupProdGenerated"]" Help="@L["PipelineSetupProdGeneratedHelp"]" Expanded="false">
+                    <LyraAccordion Level="LyraHeadingLevel.H6" data-testid="setup-production-generated">
+                        <LyraAccordionItem Title="@L["PipelineSetupProdGenerated"]" Help="@L["PipelineSetupProdGeneratedHelp"]" Expanded="false">
                             <div class="pipeline-prod-generated" data-testid="setup-production-variables">
                                 <div class="pipeline-prod-generated-row">
                                     <span class="text-mono">@L["PipelineSetupProdConfigRepo"]</span>
                                     <span></span>
-                                    <span class="text-mono omni-u-text-muted" data-testid="setup-production-config-repo">@ConfigRepositoryText</span>
+                                    <span class="text-mono lyra-u-text-muted" data-testid="setup-production-config-repo">@ConfigRepositoryText</span>
                                 </div>
                                 @foreach (var variable in Generated)
                                 {
@@ -258,13 +258,13 @@ else
                                         <span class="text-mono">@name</span>
                                         <span class="pipeline-prod-badges">
                                             @* R-40 (g): one state per variable, defined or to fill in, never both. *@
-                                            <OmniBadge Icon="@(BadgeIcon.For(Tone(variable)))" Tone="@Tone(variable)" Fill="OmniFill.Solid" data-testid="@($"setup-production-kind-{name}")">@KindText(variable)</OmniBadge>
+                                            <LyraBadge Icon="@(BadgeIcon.For(Tone(variable)))" Tone="@Tone(variable)" Fill="LyraFill.Solid" data-testid="@($"setup-production-kind-{name}")">@KindText(variable)</LyraBadge>
                                             @if (variable.Exists && variable.Kind != ProductionVariableKind.NeedsValue)
                                             {
-                                                <OmniBadge Icon="@(BadgeIcon.For(OmniTone.Success))" Tone="OmniTone.Success" Fill="OmniFill.Solid">@L["PipelineSetupProdExists"]</OmniBadge>
+                                                <LyraBadge Icon="@(BadgeIcon.For(LyraTone.Success))" Tone="LyraTone.Success" Fill="LyraFill.Solid">@L["PipelineSetupProdExists"]</LyraBadge>
                                             }
                                         </span>
-                                        <span class="text-mono omni-u-text-muted">@(variable.Kind == ProductionVariableKind.DefaultValue && !variable.Secret ? variable.DefaultValue : null)</span>
+                                        <span class="text-mono lyra-u-text-muted">@(variable.Kind == ProductionVariableKind.DefaultValue && !variable.Secret ? variable.DefaultValue : null)</span>
                                     </div>
                                 }
                                 @if (Generated.Count == 0)
@@ -272,10 +272,10 @@ else
                                     <span data-testid="setup-production-no-variables">@L["PipelineSetupProdNoVariables"]</span>
                                 }
                             </div>
-                        </OmniAccordionItem>
-                    </OmniAccordion>
+                        </LyraAccordionItem>
+                    </LyraAccordion>
                 }
-            </OmniStack>
+            </LyraStack>
         </ChildContent>
-    </OmniCard>
+    </LyraCard>
 }

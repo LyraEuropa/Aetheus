@@ -50,29 +50,9 @@ public sealed class ExternalRepoMirrorService(
             ? await FetchAsync(mirrorPath, remoteUrl, credential, ct).ConfigureAwait(false)
             : await CloneAsync(mirrorPath, remoteUrl, credential, ct).ConfigureAwait(false);
 
-        var now = timeProvider.GetUtcNow().UtcDateTime;
         if (result.Success)
         {
-            connection.MirrorStatus = GitMirrorStatus.Ready;
-            connection.MirrorPath = mirrorPath;
-            connection.LastFetchedAt = now;
-            connection.LastSyncedAt = now;
-            connection.LastFetchError = null;
-
-            // Keep the mirror's recorded default branch and "empty" flag in step with reality so the
-            // browse UI and pipeline clone behave exactly like an internal repo.
-            var detected = await cli.DetectDefaultBranchAsync(mirrorPath, ct).ConfigureAwait(false);
-            if (!string.IsNullOrEmpty(detected))
-            {
-                mirror.DefaultBranch = detected;
-                mirror.IsEmpty = false;
-                await cli.SetHeadAsync(mirrorPath, detected, ct).ConfigureAwait(false);
-            }
-            mirror.LastPushAt = now;
-
-            // G7LM: a successful mirror sync freshens the project's "last git update" - purge the
-            // per-id cache so the project tile reflects the new activity date immediately.
-            cache.Remove(ProjectCacheKeys.GitUpdate(mirror.ProjectId));
+            await RecordFetchAsync(connection, mirror, ct).ConfigureAwait(false);
         }
         else
         {
@@ -83,6 +63,41 @@ public sealed class ExternalRepoMirrorService(
         }
 
         return connection.MirrorStatus;
+    }
+
+    public async Task<string?> CloneAsync(
+        GitProviderType provider, string? baseUrl, string ownerOrGroup, string repositoryName, string path, CancellationToken ct = default)
+    {
+        var remoteUrl = ExternalRepoUrlBuilder.Build(provider, baseUrl, ownerOrGroup, repositoryName, GitAuthType.HttpsToken);
+        var result = await CloneAsync(path, remoteUrl, credential: null, ct).ConfigureAwait(false);
+        if (result.Success) return null;
+        return string.IsNullOrWhiteSpace(result.Error) ? "the clone failed." : Truncate(result.Error.Trim(), 2000);
+    }
+
+    public async Task RecordFetchAsync(GitConnection connection, GitInternalRepo mirror, CancellationToken ct = default)
+    {
+        var mirrorPath = ResolveMirrorPath(mirror.ProjectId, mirror.Slug);
+        var now = timeProvider.GetUtcNow().UtcDateTime;
+        connection.MirrorStatus = GitMirrorStatus.Ready;
+        connection.MirrorPath = mirrorPath;
+        connection.LastFetchedAt = now;
+        connection.LastSyncedAt = now;
+        connection.LastFetchError = null;
+
+        // Keep the mirror's recorded default branch and "empty" flag in step with reality so the
+        // browse UI and pipeline clone behave exactly like an internal repo.
+        var detected = await cli.DetectDefaultBranchAsync(mirrorPath, ct).ConfigureAwait(false);
+        if (!string.IsNullOrEmpty(detected))
+        {
+            mirror.DefaultBranch = detected;
+            mirror.IsEmpty = false;
+            await cli.SetHeadAsync(mirrorPath, detected, ct).ConfigureAwait(false);
+        }
+        mirror.LastPushAt = now;
+
+        // G7LM: a successful mirror sync freshens the project's "last git update" - purge the
+        // per-id cache so the project tile reflects the new activity date immediately.
+        cache.Remove(ProjectCacheKeys.GitUpdate(mirror.ProjectId));
     }
 
     public string ResolveMirrorPath(int projectId, string slug)

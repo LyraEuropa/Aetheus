@@ -42,21 +42,18 @@ public sealed class ExternalRepoSyncService(
 
     internal async Task SyncDueMirrorsAsync(CancellationToken ct)
     {
-        await using var scope = scopeFactory.CreateAsyncScope();
-        var lightRepo = scope.ServiceProvider.GetRequiredService<IGitLightRepository>();
-        var gitRepo = scope.ServiceProvider.GetRequiredService<IGitRepository>();
-        var mirror = scope.ServiceProvider.GetRequiredService<IExternalRepoMirrorService>();
-        var notifier = scope.ServiceProvider.GetRequiredService<IEntityChangeNotifier>();
-        var projectRepo = scope.ServiceProvider.GetRequiredService<IProjectRepository>();
-
+        List<GitInternalRepo> mirrors;
+        await using (var scope = scopeFactory.CreateAsyncScope())
+            mirrors = await scope.ServiceProvider.GetRequiredService<IGitLightRepository>().GetAllAsync(ct).ConfigureAwait(false);
         var now = timeProvider.GetUtcNow().UtcDateTime;
-        var mirrors = await lightRepo.GetAllAsync(ct).ConfigureAwait(false);
 
         foreach (var mirrorRepo in mirrors)
         {
             try
             {
-                await SyncIfDueAsync(mirrorRepo, now, lightRepo, gitRepo, projectRepo, mirror, notifier, ct).ConfigureAwait(false);
+                // A sweep can last as long as its clones: each mirror gets its own scope, so its rows are read when its turn comes.
+                await using var scope = scopeFactory.CreateAsyncScope();
+                await SyncIfDueAsync(mirrorRepo, now, scope.ServiceProvider, ct).ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
             {
@@ -71,15 +68,14 @@ public sealed class ExternalRepoSyncService(
     }
 
     private static async Task SyncIfDueAsync(
-        GitInternalRepo mirrorRepo, DateTime now, IGitLightRepository lightRepo, IGitRepository gitRepo, IProjectRepository projectRepo,
-        IExternalRepoMirrorService mirror, IEntityChangeNotifier notifier, CancellationToken ct)
+        GitInternalRepo mirrorRepo, DateTime now, IServiceProvider services, CancellationToken ct)
     {
         if (mirrorRepo.GitConnectionId is null)
         {
             return;
         }
 
-        var connection = await gitRepo.FindConnectionAsync(mirrorRepo.GitConnectionId.Value, ct).ConfigureAwait(false);
+        var connection = await services.GetRequiredService<IGitRepository>().FindConnectionAsync(mirrorRepo.GitConnectionId.Value, ct).ConfigureAwait(false);
         if (connection is null || !connection.AutoSyncEnabled || connection.MirrorStatus == GitMirrorStatus.Syncing)
         {
             return;
@@ -92,11 +88,9 @@ public sealed class ExternalRepoSyncService(
             return;
         }
 
-        await mirror.SyncAsync(connection, mirrorRepo, ct).ConfigureAwait(false);
-        await gitRepo.SaveChangesAsync(ct).ConfigureAwait(false);
-        await lightRepo.SaveChangesAsync(ct).ConfigureAwait(false);
+        await services.GetRequiredService<IExternalMirrorRefresher>().RefreshRepositoryAsync(mirrorRepo.Id, ct).ConfigureAwait(false);
         // Org-scoped type: without the organization id the org members who have not joined the per-project group miss the event.
-        var project = await projectRepo.FindProjectAsync(connection.ProjectId, ct).ConfigureAwait(false);
-        await notifier.BroadcastAsync(ResourceType.Project, connection.ProjectId, EntityChangeOps.Updated, ct, project?.OrganizationId).ConfigureAwait(false);
+        var project = await services.GetRequiredService<IProjectRepository>().FindProjectAsync(connection.ProjectId, ct).ConfigureAwait(false);
+        await services.GetRequiredService<IEntityChangeNotifier>().BroadcastAsync(ResourceType.Project, connection.ProjectId, EntityChangeOps.Updated, ct, project?.OrganizationId).ConfigureAwait(false);
     }
 }

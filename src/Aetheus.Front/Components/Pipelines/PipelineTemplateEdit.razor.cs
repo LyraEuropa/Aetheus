@@ -5,6 +5,7 @@ namespace Aetheus.Front.Components.Pipelines;
 public partial class PipelineTemplateEdit
 {
     [Inject] private ApiClient Api { get; set; } = default!;
+    [Inject] private ActiveOrganizationService Organizations { get; set; } = default!;
     [Inject] private NavigationManager Nav { get; set; } = default!;
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
     [Inject] private BreadcrumbService Breadcrumb { get; set; } = default!;
@@ -14,6 +15,8 @@ public partial class PipelineTemplateEdit
 
     private PipelineTemplateDto? _template;
     private TemplateFormModel _model = new();
+    private int? _organizationId;
+    private bool _organizationMissing;
     private bool _loading;
     private bool _loadFailed;
 
@@ -84,6 +87,8 @@ public partial class PipelineTemplateEdit
     private async Task OnSubmitAsync()
     {
         if (_saving || _readOnly) return;
+        _organizationMissing = _isNew && Organizations.MustBeNamed(_organizationId);
+        if (_organizationMissing) return;
         _saving = true;
         try
         {
@@ -92,6 +97,7 @@ public partial class PipelineTemplateEdit
             {
                 saved = await Api.PipelineTemplates.CreatePipelineTemplateAsync(new CreatePipelineTemplateRequest
                 {
+                    OrganizationId = _organizationId,
                     Name = _model.Name,
                     Description = _model.Description,
                     Category = _model.Category,

@@ -14,6 +14,6 @@ public class PipelineRunCompletedReleaseHandler(IReleaseService releaseService)
     public Task HandleAsync(PipelineRunCompletedEvent domainEvent, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(domainEvent);
-        return releaseService.NotifyPipelineRunCompletedAsync(domainEvent.PipelineRunId, domainEvent.Status, ct);
+        return releaseService.NotifyPipelineRunCompletedAsync(domainEvent.PipelineRunId, domainEvent.Outcome, ct);
     }
 }

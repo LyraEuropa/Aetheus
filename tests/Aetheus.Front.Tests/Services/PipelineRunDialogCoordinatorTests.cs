@@ -2,8 +2,8 @@
 using System.Net;
 using Aetheus.Front.Tests.TestDoubles;
 using Bunit;
+using LyraEuropa.Blazor.Components;
 using Microsoft.Extensions.DependencyInjection;
-using OmniEurope.Blazor.Components;
 
 namespace Aetheus.Front.Tests.Services;
 
@@ -35,7 +35,7 @@ public sealed class PipelineRunDialogCoordinatorTests : BunitContext
         handler.SetJsonResponse("api/pipelines/run-options", new PipelineRunOptionsDto());
         handler.SetJsonResponse("api/pipelines/5/parameters", new List<PipelineRunParameterDto>());
 
-        var dialog = (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+        var dialog = (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
         await Services.GetRequiredService<PipelineRunDialogCoordinator>().ConfigureLaunchAsync(5);
         var openedParameters = dialog.LastParameters;
 
@@ -72,7 +72,7 @@ public sealed class PipelineRunDialogCoordinatorTests : BunitContext
             new() { Name = "flavour", DisplayName = "Flavour", Type = "string", Default = "fast" }
         });
 
-        var dialog = (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+        var dialog = (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
         await Services.GetRequiredService<PipelineRunDialogCoordinator>().ConfigureLaunchAsync(5);
 
         var declared = Assert.IsType<List<PipelineRunParameterDto>>(dialog.LastParameters!["Parameters"]);
@@ -93,7 +93,7 @@ public sealed class PipelineRunDialogCoordinatorTests : BunitContext
         Assert.Null(result.Parameters);
         // R-47: abandoning the launch is never silent.
         var toast = Assert.Single(Services.Toasts());
-        Assert.Equal(OmniSeverity.Danger, toast.Severity);
+        Assert.Equal(LyraSeverity.Danger, toast.Severity);
         Assert.Contains("RunParametersReadFailed", toast.Detail, StringComparison.Ordinal);
     }
 
@@ -114,7 +114,7 @@ public sealed class PipelineRunDialogCoordinatorTests : BunitContext
 
         Assert.False(result.Proceed);
         var toast = Assert.Single(Services.Toasts());
-        Assert.Equal(OmniSeverity.Danger, toast.Severity);
+        Assert.Equal(LyraSeverity.Danger, toast.Severity);
         Assert.Contains("The pipeline YAML is invalid: While scanning a plain scalar value", toast.Detail, StringComparison.Ordinal);
         Assert.DoesNotContain(handler.Requests, request => request.Method == "POST" && request.Url.EndsWith("/run", StringComparison.Ordinal));
     }
@@ -135,7 +135,7 @@ public sealed class PipelineRunDialogCoordinatorTests : BunitContext
 
         Assert.False(result.Proceed);
         var toast = Assert.Single(Services.Toasts());
-        Assert.Equal(OmniSeverity.Danger, toast.Severity);
+        Assert.Equal(LyraSeverity.Danger, toast.Severity);
         Assert.Contains(expectedKey, toast.Detail, StringComparison.Ordinal);
     }
 
@@ -151,7 +151,7 @@ public sealed class PipelineRunDialogCoordinatorTests : BunitContext
 
         Assert.False(result.Proceed);
         var toast = Assert.Single(Services.Toasts());
-        Assert.Equal(OmniSeverity.Danger, toast.Severity);
+        Assert.Equal(LyraSeverity.Danger, toast.Severity);
         Assert.Contains("RunParametersServerUnreachable", toast.Detail, StringComparison.Ordinal);
     }
 
@@ -164,13 +164,13 @@ public sealed class PipelineRunDialogCoordinatorTests : BunitContext
         handler.SetJsonResponse("api/pipelines/5/source", new PipelineSourceDto { RepositoryId = 0 });
         handler.SetRawResponse(HttpMethod.Get, "api/pipelines/5/parameters", InvalidYamlBody, "application/json", HttpStatusCode.BadRequest);
 
-        var dialog = (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+        var dialog = (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
         var choice = await Services.GetRequiredService<PipelineRunDialogCoordinator>().ConfigureLaunchAsync(5);
 
         Assert.Null(choice);
         Assert.Null(dialog.LastParameters);
         var toast = Assert.Single(Services.Toasts());
-        Assert.Equal(OmniSeverity.Danger, toast.Severity);
+        Assert.Equal(LyraSeverity.Danger, toast.Severity);
         Assert.Contains("The pipeline YAML is invalid", toast.Detail, StringComparison.Ordinal);
     }
 
@@ -184,7 +184,7 @@ public sealed class PipelineRunDialogCoordinatorTests : BunitContext
         handler.SetJsonResponse("api/pipelines/5/source", new PipelineSourceDto { RepositoryId = 0 });
         handler.SetJsonResponse("api/pipelines/run-options", new PipelineRunOptionsDto());
         handler.SetJsonResponse("api/pipelines/5/parameters", new List<PipelineRunParameterDto>());
-        var dialog = (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+        var dialog = (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
         await Services.GetRequiredService<PipelineRunDialogCoordinator>().ConfigureLaunchAsync(5);
         var reload = Assert.IsType<Func<string?, Task<List<PipelineRunParameterDto>?>>>(dialog.LastParameters!["ReloadParameters"]);
         Assert.Empty(Services.Toasts());
@@ -214,7 +214,7 @@ public sealed class PipelineRunDialogCoordinatorTests : BunitContext
 
         await chain.Coordinator.ConfigureLaunchAsync(5);
 
-        var dialog = (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+        var dialog = (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
         Assert.NotNull(dialog.LastParameters);
         Assert.Equal(false, dialog.LastParameters["RunToEndAllowed"]);
         Assert.Single(Services.Toasts());
@@ -233,7 +233,7 @@ public sealed class PipelineRunDialogCoordinatorTests : BunitContext
 
         await chain.Coordinator.ConfigureLaunchAsync(5);
 
-        var dialog = (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+        var dialog = (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
         Assert.Equal(false, dialog.LastParameters!["RunToEndAllowed"]);
         var toast = Assert.Single(Services.Toasts());
         Assert.Contains("RunParametersServerUnreachable", toast.Detail, StringComparison.Ordinal);
@@ -258,7 +258,7 @@ public sealed class PipelineRunDialogCoordinatorTests : BunitContext
 
         Assert.False(result.Proceed);
         var toast = Assert.Single(Services.Toasts());
-        Assert.Equal(OmniSeverity.Danger, toast.Severity);
+        Assert.Equal(LyraSeverity.Danger, toast.Severity);
         Assert.Contains(expectedKey, toast.Detail, StringComparison.Ordinal);
     }
 
@@ -276,7 +276,7 @@ public sealed class PipelineRunDialogCoordinatorTests : BunitContext
             _notifier = new ErrorNotificationHandler(toast, localizer) { InnerHandler = handler };
             _http = new HttpClient(_notifier, disposeHandler: false) { BaseAddress = new Uri("http://test/") };
             Coordinator = new PipelineRunDialogCoordinator(
-                new ApiClient(_http), context.Services.GetRequiredService<OmniDialogService>(), toast, localizer);
+                new ApiClient(_http), context.Services.GetRequiredService<LyraDialogService>(), toast, localizer);
         }
 
         public PipelineRunDialogCoordinator Coordinator { get; }
@@ -303,7 +303,7 @@ public sealed class PipelineRunDialogCoordinatorTests : BunitContext
             new() { Name = "flavour", DisplayName = "Flavour", Type = "string", Default = "fast" },
             new() { Name = "dryRun", DisplayName = "Dry run", Type = "boolean", Default = "false", Required = true }
         });
-        var dialog = (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+        var dialog = (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
 
         var result = await Services.GetRequiredService<PipelineRunDialogCoordinator>()
             .ResolveDefaultParametersAsync(5);
@@ -329,7 +329,7 @@ public sealed class PipelineRunDialogCoordinatorTests : BunitContext
             new() { Name = "candidateVersion", DisplayName = "Candidate", Type = "string", Required = true }
         });
         handler.SetJsonResponse("api/pipelines/5", new PipelineDto { Id = 5, Name = "deploy" });
-        var dialog = (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+        var dialog = (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
         dialog.OpenResult = null;
 
         var result = await Services.GetRequiredService<PipelineRunDialogCoordinator>()
@@ -359,7 +359,7 @@ public sealed class PipelineRunDialogCoordinatorTests : BunitContext
             Items = [new ReleaseDto { Id = 1, Version = "1.1.482", Status = ReleaseStatus.Published }],
             TotalCount = 1
         });
-        var dialog = (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+        var dialog = (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
         dialog.OpenResult = null;
 
         await Services.GetRequiredService<PipelineRunDialogCoordinator>().ResolveDefaultParametersAsync(5);
@@ -384,7 +384,7 @@ public sealed class PipelineRunDialogCoordinatorTests : BunitContext
             new() { Name = "candidateVersion", DisplayName = "Version", Type = "string", Required = true }
         });
         handler.SetJsonResponse("api/pipelines/5", new PipelineDto { Id = 5, Name = "ci" });
-        var dialog = (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+        var dialog = (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
         dialog.OpenResult = null;
 
         await Services.GetRequiredService<PipelineRunDialogCoordinator>().ResolveDefaultParametersAsync(5);
@@ -409,7 +409,7 @@ public sealed class PipelineRunDialogCoordinatorTests : BunitContext
         handler.SetJsonResponse("api/pipelines/5", new PipelineDto { Id = 5, Name = "app", ProjectId = 3 });
         handler.SetJsonResponse("api/releases", new PaginatedResult<ReleaseDto> { Items = [new ReleaseDto { Id = 1, Version = "1.0.0" }] });
 
-        var dialog = (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+        var dialog = (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
         await Services.GetRequiredService<PipelineRunDialogCoordinator>().ConfigureLaunchAsync(5);
 
         Assert.Equal(releaseCalls, handler.Requests.Count(request => request.Url.Contains("api/releases", StringComparison.Ordinal)));
@@ -433,7 +433,7 @@ public sealed class PipelineRunDialogCoordinatorTests : BunitContext
         else
             handler.SetResponse("api/pipelines/run-options", System.Net.HttpStatusCode.ServiceUnavailable);
 
-        var dialog = (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+        var dialog = (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
         await Services.GetRequiredService<PipelineRunDialogCoordinator>().ConfigureLaunchAsync(5);
 
         Assert.NotNull(dialog.LastParameters);
@@ -476,7 +476,7 @@ public sealed class PipelineRunDialogCoordinatorTests : BunitContext
                     Servers = [.. productionServers.Select((name, index) => new EnvironmentServerDto { ServerId = index + 10, ServerName = name })]
                 }
             });
-        return (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+        return (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
     }
 
     private static PipelineRunParameterDto DeployServerOf(ImmediateDialogService dialog) =>

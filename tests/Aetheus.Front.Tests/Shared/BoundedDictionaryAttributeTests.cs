@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: EUPL-1.2
 using System.ComponentModel.DataAnnotations;
+using System.Text.Json;
 
 namespace Aetheus.Front.Tests;
 
@@ -103,5 +104,22 @@ public class BoundedDictionaryAttributeTests
             Data = new Dictionary<string, string> { ["KEY"] = "" }
         };
         Assert.Empty(Validate(model));
+    }
+
+    private class JsonModel
+    {
+        [BoundedDictionary(2, 10, 5)]
+        public Dictionary<string, JsonElement> Data { get; set; } = [];
+    }
+
+    [Theory]
+    [InlineData("""{"a":12345,"b":true}""", true)]
+    [InlineData("""{"a":1,"b":2,"c":3}""", false)]
+    [InlineData("""{"abcdefghijk":1}""", false)]
+    [InlineData("""{"a":[1,2,3]}""", false)]
+    public void JsonValues_AreBoundedByTheirText(string json, bool accepted)
+    {
+        var model = new JsonModel { Data = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(json)! };
+        Assert.Equal(accepted, Validate(model).Count == 0);
     }
 }

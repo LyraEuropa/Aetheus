@@ -3,9 +3,9 @@
 
 <PageTitle>@L["Vaults"] - Aetheus</PageTitle>
 
-<OmniPageHeader Title="@L["Vaults"]" Subtitle="@Breadcrumb.Subtitle()">
-    <Icon><OmniIcon Name="@MaterialIconMap.Resolve("lock")" /></Icon><ActionsContent><Microsoft.AspNetCore.Components.Sections.SectionOutlet SectionName="@PageHeaderActions.SectionName" /></ActionsContent>
-</OmniPageHeader>
+<LyraPageHeader Title="@L["Vaults"]" Subtitle="@Breadcrumb.Subtitle()">
+    <Icon><LyraIcon Name="@MaterialIconMap.Resolve("lock")" /></Icon><ActionsContent><Microsoft.AspNetCore.Components.Sections.SectionOutlet SectionName="@PageHeaderActions.SectionName" /></ActionsContent>
+</LyraPageHeader>
 
 @* 0-a: the global vaults list is the shared VaultsList with no scope filter. *@
 <VaultsList />

@@ -24,7 +24,7 @@ public interface IUserService
         int id, CancellationToken ct = default, string? transferPipelinesTo = null, bool forceWithOwnedPipelines = false);
     Task<bool> ChangePasswordAsync(int id, ChangeUserPasswordRequest request, CancellationToken ct = default);
     Task<bool> ChangeOwnPasswordAsync(ChangeUserPasswordRequest request, CancellationToken ct = default);
-    Task<List<string>> GetRolesAsync(CancellationToken ct = default);
+    Task<List<string>> GetRolesAsync(CancellationToken ct = default, int? organizationId = null);
 
     /// <summary>Adds a single role to a user (owns the security-stamp rotation and cache invalidation): Admin
     /// site-wide (no organization), any other role for <paramref name="organizationId"/> (ADR-059).</summary>

@@ -1,83 +1,87 @@
 @* SPDX-License-Identifier: EUPL-1.2 *@
-@* Autocomplete="organization" on the Name field: a bare "Name" field makes browsers offer saved payment cards; this token is not a person or card name, so the browser keeps offering previously typed names (history) instead. Never "off" (R-12). Each field carries its own stable name: the browser keys its history by name, and the member path OE writes by default (_model.Name) is shared by other dialogs (recette R-3, 2026-11-10). *@
+@* Autocomplete="organization" on the Name field: a bare "Name" field makes browsers offer saved payment cards; this token is not a person or card name, so the browser keeps offering previously typed names (history) instead. Never "off" (R-12). Each field carries its own stable name: the browser keys its history by name, and the member path LE writes by default (_model.Name) is shared by other dialogs (recette R-3, 2026-11-10). *@
 @* Create/Edit project as a dialog. Project == null => create mode; otherwise edit mode.
    Closes with the resulting ProjectDto on success (caller refreshes); a delete navigates away. *@
-<OmniTemplateForm TModel="ProjectFormModel" Model="@_model" OnValidSubmit="@OnSubmit">
-    <OmniDataAnnotationsValidator Localizer="@L" />
-    <OmniRow Gap="OmniSpacing.Large">
-        <OmniColumn Span="12" MediumSpan="6">
-            <OmniStack Gap="OmniSpacing.Small">
-                <OmniFormField Label="@L["Name"]" Class="omni-u-w-100" For="project-form-name">
-                    <OmniTextBox @bind-Value="_model.Name"
-                        Id="project-form-name" name="project-name" Autocomplete="organization" Class="omni-u-w-100" />
+<LyraTemplateForm TModel="ProjectFormModel" Model="@_model" OnValidSubmit="@OnSubmit">
+    <LyraDataAnnotationsValidator Localizer="@L" />
+    <LyraRow Gap="LyraSpacing.Large">
+        <LyraColumn Span="12" MediumSpan="6">
+            <LyraStack Gap="LyraSpacing.Small">
+                @if (_isNew)
+                {
+                    <CreationOrganizationField Id="project-form-organization" ResourceType="@ResourceType.Project" @bind-Value="_organizationId" ShowRequired="@_organizationMissing" />
+                }
+                <LyraFormField Label="@L["Name"]" Class="lyra-u-w-100" For="project-form-name">
+                    <LyraTextBox @bind-Value="_model.Name"
+                        Id="project-form-name" name="project-name" Autocomplete="organization" Class="lyra-u-w-100" />
                     <ValidationMessage For="@(() => _model.Name)" />
-                </OmniFormField>
-                <OmniFormField Label="@L["Description"]" Class="omni-u-w-100" For="Description">
-                    <OmniTextArea @bind-Value="_model.Description"
-                        Id="Description" name="project-description" Rows="3" Class="omni-u-w-100" />
+                </LyraFormField>
+                <LyraFormField Label="@L["Description"]" Class="lyra-u-w-100" For="Description">
+                    <LyraTextArea @bind-Value="_model.Description"
+                        Id="Description" name="project-description" Rows="3" Class="lyra-u-w-100" />
                     <ValidationMessage For="@(() => _model.Description)" />
-                </OmniFormField>
-            </OmniStack>
-        </OmniColumn>
-        <OmniColumn Span="12" MediumSpan="6">
-            <OmniStack Gap="OmniSpacing.Small">
-                <OmniFormField Label="@L["RepositoryUrl"]" Class="omni-u-w-100" For="RepositoryUrl">
-                    <OmniTextBox @bind-Value="_model.RepositoryUrl" Id="RepositoryUrl" name="project-repository-url"
-                        Placeholder="@L["PlaceholderRepositoryUrl"]" Class="omni-u-w-100" />
-                </OmniFormField>
-                <OmniFormField Label="@L["DefaultBranch"]" Class="omni-u-w-100" For="DefaultBranch">
-                    <OmniTextBox @bind-Value="_model.DefaultBranch"
-                        Id="DefaultBranch" name="project-default-branch" Placeholder="main" Class="omni-u-w-100" />
-                </OmniFormField>
+                </LyraFormField>
+            </LyraStack>
+        </LyraColumn>
+        <LyraColumn Span="12" MediumSpan="6">
+            <LyraStack Gap="LyraSpacing.Small">
+                <LyraFormField Label="@L["RepositoryUrl"]" Class="lyra-u-w-100" For="RepositoryUrl">
+                    <LyraTextBox @bind-Value="_model.RepositoryUrl" Id="RepositoryUrl" name="project-repository-url"
+                        Placeholder="@L["PlaceholderRepositoryUrl"]" Class="lyra-u-w-100" />
+                </LyraFormField>
+                <LyraFormField Label="@L["DefaultBranch"]" Class="lyra-u-w-100" For="DefaultBranch">
+                    <LyraTextBox @bind-Value="_model.DefaultBranch"
+                        Id="DefaultBranch" name="project-default-branch" Placeholder="main" Class="lyra-u-w-100" />
+                </LyraFormField>
                 @if (!_isNew)
                 {
-                    <OmniFormField Label="@L["Status"]" Class="omni-u-w-100" For="oe-formfield-pages-projects-projectformdialog-5">
-                        <OmniDropDown Id="oe-formfield-pages-projects-projectformdialog-5" @bind-Value="_model.Status" Options="@_statusOptions" Class="omni-u-w-100" />
-                    </OmniFormField>
+                    <LyraFormField Label="@L["Status"]" Class="lyra-u-w-100" For="oe-formfield-pages-projects-projectformdialog-5">
+                        <LyraDropDown Id="oe-formfield-pages-projects-projectformdialog-5" @bind-Value="_model.Status" Options="@_statusOptions" Class="lyra-u-w-100" />
+                    </LyraFormField>
                 }
-            </OmniStack>
-        </OmniColumn>
-    </OmniRow>
+            </LyraStack>
+        </LyraColumn>
+    </LyraRow>
 
-    <OmniFormField Label="@L["TagsCommaSeparated"]" Class="omni-u-mt-md omni-u-w-100" For="Tags">
-        <OmniTextBox @bind-Value="_model.TagsRaw"
-            Id="Tags" name="project-tags" Class="omni-u-w-100" />
-    </OmniFormField>
+    <LyraFormField Label="@L["TagsCommaSeparated"]" Class="lyra-u-mt-md lyra-u-w-100" For="Tags">
+        <LyraTextBox @bind-Value="_model.TagsRaw"
+            Id="Tags" name="project-tags" Class="lyra-u-w-100" />
+    </LyraFormField>
 
     @* S-FEAT-15 / S-FEAT-16: per-project CI/CD settings (blank = global / built-in default). *@
-    <OmniText Element="OmniTextElement.Strong" Class="omni-u-mt-lg omni-u-mb-sm omni-u-text-muted">@L["ProjectCiSettings"]</OmniText>
-    <OmniRow Gap="OmniSpacing.Large">
-        <OmniColumn Span="12" MediumSpan="4">
-            <OmniFormField For="project-artifact-retention"><LabelContent>@L["ArtifactRetentionDays"]</LabelContent><ChildContent>
-                <OmniNumeric @bind-Value="_model.ArtifactRetentionDays" Minimum="1" Maximum="3650" Id="project-artifact-retention" />
+    <LyraText Element="LyraTextElement.Strong" Class="lyra-u-mt-lg lyra-u-mb-sm lyra-u-text-muted">@L["ProjectCiSettings"]</LyraText>
+    <LyraRow Gap="LyraSpacing.Large">
+        <LyraColumn Span="12" MediumSpan="4">
+            <LyraFormField For="project-artifact-retention"><LabelContent>@L["ArtifactRetentionDays"]</LabelContent><ChildContent>
+                <LyraNumeric @bind-Value="_model.ArtifactRetentionDays" Minimum="1" Maximum="3650" Id="project-artifact-retention" />
                 <ValidationMessage For="@(() => _model.ArtifactRetentionDays)" />
-            </ChildContent></OmniFormField>
-        </OmniColumn>
-        <OmniColumn Span="12" MediumSpan="4">
-            <OmniFormField For="project-artifact-latest-retention"><LabelContent>@L["ArtifactLatestRetentionDays"]</LabelContent><ChildContent>
-                <OmniNumeric @bind-Value="_model.ArtifactLatestRetentionDays" Minimum="1" Maximum="3650" Id="project-artifact-latest-retention" />
+            </ChildContent></LyraFormField>
+        </LyraColumn>
+        <LyraColumn Span="12" MediumSpan="4">
+            <LyraFormField For="project-artifact-latest-retention"><LabelContent>@L["ArtifactLatestRetentionDays"]</LabelContent><ChildContent>
+                <LyraNumeric @bind-Value="_model.ArtifactLatestRetentionDays" Minimum="1" Maximum="3650" Id="project-artifact-latest-retention" />
                 <ValidationMessage For="@(() => _model.ArtifactLatestRetentionDays)" />
-            </ChildContent></OmniFormField>
-        </OmniColumn>
-        <OmniColumn Span="12" MediumSpan="4">
-            <OmniFormField Label="@L["ReleaseNumberingPattern"]" Class="omni-u-w-100" For="ReleaseNumberingPattern">
-                <OmniTextBox @bind-Value="_model.ReleaseNumberingPattern"
-                    Id="ReleaseNumberingPattern" Placeholder="1.0.$(BUILD_BUILDID)" Class="omni-u-w-100" />
+            </ChildContent></LyraFormField>
+        </LyraColumn>
+        <LyraColumn Span="12" MediumSpan="4">
+            <LyraFormField Label="@L["ReleaseNumberingPattern"]" Class="lyra-u-w-100" For="ReleaseNumberingPattern">
+                <LyraTextBox @bind-Value="_model.ReleaseNumberingPattern"
+                    Id="ReleaseNumberingPattern" Placeholder="1.0.$(BUILD_BUILDID)" Class="lyra-u-w-100" />
                 <ValidationMessage For="@(() => _model.ReleaseNumberingPattern)" />
-            </OmniFormField>
-        </OmniColumn>
-    </OmniRow>
+            </LyraFormField>
+        </LyraColumn>
+    </LyraRow>
 
-    <OmniStack Orientation="OmniOrientation.Horizontal" Wrap="true" Align="OmniAlignment.Center" Gap="OmniSpacing.Small" Class="omni-u-mt-lg">
+    <LyraStack Orientation="LyraOrientation.Horizontal" Wrap="true" Align="LyraAlignment.Center" Gap="LyraSpacing.Small" Class="lyra-u-mt-lg">
         @* STD-BTN detection 11: Save visible, the other actions in the menu. *@
         @if (!_isNew)
         {
-            <OmniOverflowMenu Label="@L["MoreActions"]">
-                <OmniMenuItem Tone="OmniTone.Danger" OnClick="@OnDelete" Disabled="@_saving"><Icon><OmniIcon Name="OmniIconName.Delete" /></Icon><ChildContent>@L["Delete"]</ChildContent></OmniMenuItem>
-            </OmniOverflowMenu>
+            <LyraOverflowMenu Label="@L["MoreActions"]">
+                <LyraMenuItem Tone="LyraTone.Danger" OnClick="@OnDelete" Disabled="@_saving"><Icon><LyraIcon Name="LyraIconName.Delete" /></Icon><ChildContent>@L["Delete"]</ChildContent></LyraMenuItem>
+            </LyraOverflowMenu>
         }
         <div class="flex-spacer"></div>
-        <OmniButton Variant="OmniButtonVariant.Primary" ButtonType="OmniButtonType.Submit" Class="@(_saving ? "btn-busy" : null)" Busy="@(_saving)"><Icon><OmniIcon Name="@MaterialIconMap.Resolve((_isNew ? "add" : "save"))" /></Icon><ChildContent><span>@(_isNew ? L["Create"] : L["Save"])</span></ChildContent></OmniButton>
-        <OmniButton Variant="OmniButtonVariant.Secondary" OnClick="@(() => Dialog.Close())" ButtonType="OmniButtonType.Button" Disabled="@_saving"><Icon><OmniIcon Name="OmniIconName.Close" /></Icon><ChildContent><span>@L["GoBack"]</span></ChildContent></OmniButton>
-    </OmniStack>
-</OmniTemplateForm>
+        <LyraButton Variant="LyraButtonVariant.Primary" ButtonType="LyraButtonType.Submit" Class="@(_saving ? "btn-busy" : null)" Busy="@(_saving)"><Icon><LyraIcon Name="@MaterialIconMap.Resolve((_isNew ? "add" : "save"))" /></Icon><ChildContent><span>@(_isNew ? L["Create"] : L["Save"])</span></ChildContent></LyraButton>
+        <LyraButton Variant="LyraButtonVariant.Secondary" OnClick="@(() => Dialog.Close())" ButtonType="LyraButtonType.Button" Disabled="@_saving"><Icon><LyraIcon Name="LyraIconName.Close" /></Icon><ChildContent><span>@L["GoBack"]</span></ChildContent></LyraButton>
+    </LyraStack>
+</LyraTemplateForm>

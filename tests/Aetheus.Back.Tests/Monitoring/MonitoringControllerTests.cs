@@ -44,14 +44,14 @@ public class MonitoringControllerTests
     }
 
     [Theory]
-    [InlineData(null, 10)]
+    [InlineData(null, 20)]
     [InlineData(25, 25)]
     [InlineData(100, 100)]
     [InlineData(120, 120)]
     [InlineData(5000, 200)]
     [InlineData(0, 1)]
     [InlineData(-3, 1)]
-    public async Task GetDashboard_RecentRunGroups_DefaultsToTenAndIsClampedToOneToTwoHundred(int? asked, int expected)
+    public async Task GetDashboard_RecentRunGroups_DefaultsToTwentyAndIsClampedToOneToTwoHundred(int? asked, int expected)
     {
         _serviceMock.GetDashboardAsync(Arg.Any<List<int>?>(), Arg.Any<List<int>?>(), Arg.Any<List<int>?>(), Arg.Any<CancellationToken>(), Arg.Any<int>())
             .Returns(new DashboardOverviewDto());
@@ -91,7 +91,7 @@ public class MonitoringControllerTests
     /// <summary>R-46: the enlarged runs page reads its run groups alone, clamped like every list (1..200), under
     /// the reader's own project and pipeline rights.</summary>
     [Theory]
-    [InlineData(null, 10)]
+    [InlineData(null, 20)]
     [InlineData(120, 120)]
     [InlineData(5000, 200)]
     [InlineData(0, 1)]

@@ -65,15 +65,15 @@ internal static class ServerActionPlannerTask
     public static string? ProjectLink(ScheduledServerActionDto action) =>
         action.ProjectId is { } project ? string.Create(CultureInfo.InvariantCulture, $"/projects/{project}") : null;
 
-    public static OmniIconName Icon(ServerActionKind kind) => kind switch
+    public static LyraIconName Icon(ServerActionKind kind) => kind switch
     {
-        ServerActionKind.RkhunterScan => OmniIconName.HardDrive,
-        ServerActionKind.AiTask => OmniIconName.Robot,
-        ServerActionKind.AppBackup => OmniIconName.Archive,
-        ServerActionKind.RestoreCheck => OmniIconName.Restore,
-        ServerActionKind.CveWatch => OmniIconName.ShieldWarning,
-        ServerActionKind.ServerReboot or ServerActionKind.MachineReboot => OmniIconName.Sync,
-        ServerActionKind.MachineJob => OmniIconName.TerminalWindow,
+        ServerActionKind.RkhunterScan => LyraIconName.HardDrive,
+        ServerActionKind.AiTask => LyraIconName.Robot,
+        ServerActionKind.AppBackup => LyraIconName.Archive,
+        ServerActionKind.RestoreCheck => LyraIconName.Restore,
+        ServerActionKind.CveWatch => LyraIconName.ShieldWarning,
+        ServerActionKind.ServerReboot or ServerActionKind.MachineReboot => LyraIconName.Sync,
+        ServerActionKind.MachineJob => LyraIconName.TerminalWindow,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Every kind of action has its own icon.")
     };
 

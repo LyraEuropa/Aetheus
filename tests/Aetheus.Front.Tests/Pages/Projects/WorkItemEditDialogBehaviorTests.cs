@@ -4,9 +4,9 @@ using System.Reflection;
 using Aetheus.Front.Components.Projects.ProjectDetailSections;
 using Aetheus.Front.Tests.TestDoubles;
 using Bunit;
+using LyraEuropa.Blazor.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.JSInterop;
-using OmniEurope.Blazor.Components;
 
 namespace Aetheus.Front.Tests.Pages.Projects;
 
@@ -17,7 +17,7 @@ public sealed class WorkItemEditDialogBehaviorTests : BunitContext
     public WorkItemEditDialogBehaviorTests()
     {
         _handler = BunitTestHelper.RegisterServices(this);
-        Services.AddSingleton<OmniDialogService>(sp => new SpyDialogService(
+        Services.AddSingleton<LyraDialogService>(sp => new SpyDialogService(
             sp.GetRequiredService<Microsoft.AspNetCore.Components.NavigationManager>(),
             sp.GetRequiredService<IJSRuntime>()));
     }
@@ -75,7 +75,7 @@ public sealed class WorkItemEditDialogBehaviorTests : BunitContext
 
         Assert.False(Spy.Closed);
         Assert.Contains(Services.Toasts(),
-            message => message.Severity == OmniSeverity.Danger);
+            message => message.Severity == LyraSeverity.Danger);
     }
 
     [Fact]
@@ -90,7 +90,7 @@ public sealed class WorkItemEditDialogBehaviorTests : BunitContext
         Assert.Equal(false, Spy.LastResult);
     }
 
-    private SpyDialogService Spy => (SpyDialogService)Services.GetRequiredService<OmniDialogService>();
+    private SpyDialogService Spy => (SpyDialogService)Services.GetRequiredService<LyraDialogService>();
     private static object Model(WorkItemEditDialog instance) => typeof(WorkItemEditDialog)
         .GetField("_model", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(instance)!;
     private static void Set(object model, string property, object? value) => model.GetType().GetProperty(property)!.SetValue(model, value);

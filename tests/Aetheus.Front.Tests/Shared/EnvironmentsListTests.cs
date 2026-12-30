@@ -79,9 +79,9 @@ public class EnvironmentsListTests : BunitContext
         {
             Filters =
             [
-                new GridFilterDescriptor(nameof(EnvironmentDto.Name), "abc", OmniDataGridFilterOperator.Contains),
-                new GridFilterDescriptor(nameof(EnvironmentDto.Type), $"Production{separator}Staging", OmniDataGridFilterOperator.In),
-                new GridFilterDescriptor(nameof(EnvironmentDto.RequireApproval), "True", OmniDataGridFilterOperator.Equals)
+                new GridFilterDescriptor(nameof(EnvironmentDto.Name), "abc", LyraDataGridFilterOperator.Contains),
+                new GridFilterDescriptor(nameof(EnvironmentDto.Type), $"Production{separator}Staging", LyraDataGridFilterOperator.In),
+                new GridFilterDescriptor(nameof(EnvironmentDto.RequireApproval), "True", LyraDataGridFilterOperator.Equals)
             ]
         }));
 

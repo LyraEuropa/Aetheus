@@ -90,8 +90,8 @@ public sealed class PipelineRunResourcesTests : BunitContext
         cut.WaitForAssertion(() => Assert.NotNull(cut.Find(".run-parameters-tile")));
         var tile = cut.Find(".run-parameters-tile");
         // R-61: numbers, not names (the names are in the dialog).
-        Assert.Equal("3", tile.QuerySelector("[data-testid=run-used-libraries] .omni-fact-tile__value")!.TextContent.Trim());
-        Assert.Equal("1", tile.QuerySelector("[data-testid=run-used-vaults] .omni-fact-tile__value")!.TextContent.Trim());
+        Assert.Equal("3", tile.QuerySelector("[data-testid=run-used-libraries] .lyra-fact-tile__value")!.TextContent.Trim());
+        Assert.Equal("1", tile.QuerySelector("[data-testid=run-used-vaults] .lyra-fact-tile__value")!.TextContent.Trim());
         Assert.DoesNotContain("shared-build", tile.TextContent, StringComparison.Ordinal);
         Assert.DoesNotContain("deploy-secrets", tile.TextContent, StringComparison.Ordinal);
     }

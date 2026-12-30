@@ -173,6 +173,18 @@ public sealed class DotnetTestCommandLineTests : IDisposable
         Assert.True(File.Exists(Path.Combine(results, "coverage.cobertura.notastamp.xml")));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void TheSuiteSpeaksEnglish_AndItsOutputIsReadAsUtf8(bool testingPlatform)
+    {
+        var startInfo = DotnetTestCommandLine.Build(Request(), testingPlatform);
+
+        Assert.Equal("en", startInfo.Environment["DOTNET_CLI_UI_LANGUAGE"]);
+        Assert.Equal(65001, startInfo.StandardOutputEncoding?.CodePage);
+        Assert.Equal(65001, startInfo.StandardErrorEncoding?.CodePage);
+    }
+
     public void Dispose()
     {
         if (Directory.Exists(_root)) Directory.Delete(_root, recursive: true);

@@ -1583,7 +1583,7 @@ stages:
   # V-1 images). Only the images of the services the Compose file builds are kept (BUILT_SERVICES, which the default
   # deployment records in the .release-info of the release directory): a pulled image (a database, a scanner) is pulled
   # again by the name the Compose file gives it. All or nothing, as the QA reads them: every container of the Compose
-  # project (COMPOSE_PROJECT, else APPLICATION_PREFIX) must have been started from a release directory whose .release-info
+  # project (COMPOSE_PROJECT, else APPLICATION_PREFIX) must have been started from a release directory (or a subfolder of it that holds the Compose file) whose .release-info
   # records the release's commit (SOURCE_COMMIT) and its built services, a built service must run one image, and the
   # archives stay under APPLICATION_RELEASE_IMAGES_MAX_BYTES; otherwise nothing is published
   # and the step says why on its error stream (a later QA then starts this release from the containers production runs
@@ -1636,6 +1636,14 @@ stages:
             esac
             DIR="$(docker inspect -f '{{index .Config.Labels "com.docker.compose.project.working_dir"}}' "$CID")" \
               || not_published "the container $CID of $SVC could not be inspected (its error is above)"
+            # The label names the directory of the Compose file, which may be a subfolder of the release: climb to the
+            # release directory, the one right under releases/, never above it (same search as application-qa).
+            UP="$DIR"
+            while test -n "$UP" && ! test -s "$UP/.release-info"; do
+              case "$UP" in */releases/*) UP="${UP%/*}" ;; *) UP="" ;; esac
+              case "$UP" in */releases) UP="" ;; esac
+            done
+            DIR="${UP:-$DIR}"
             INFO="$DIR/.release-info"
             if test -z "$DIR" || ! test -s "$INFO" || ! grep -q '^BUILT_SERVICES=' "$INFO"; then
               not_published "the container of $SVC was not started from a release directory that records its commit and its built services (.release-info with SOURCE_COMMIT and BUILT_SERVICES, written by the default deployment)"

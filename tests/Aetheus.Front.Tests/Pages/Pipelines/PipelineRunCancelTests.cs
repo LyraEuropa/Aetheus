@@ -3,8 +3,8 @@ using System.Net;
 using Aetheus.Front.Components.Pipelines;
 using Aetheus.Front.Tests.TestDoubles;
 using Bunit;
+using LyraEuropa.Blazor.Components;
 using Microsoft.Extensions.DependencyInjection;
-using OmniEurope.Blazor.Components;
 
 namespace Aetheus.Front.Tests.Pages.Pipelines;
 
@@ -26,7 +26,7 @@ public sealed class PipelineRunCancelTests : BunitContext
         _handler.SetResponse(HttpMethod.Post, CancelUrl, HttpStatusCode.OK);
     }
 
-    private ImmediateDialogService Dialog => (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+    private ImmediateDialogService Dialog => (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
 
     private int RunReads() => _handler.Requests.Count(request => request.Method == "GET" && request.Url.EndsWith("api/pipelines/runs/40", StringComparison.Ordinal));
 
@@ -59,7 +59,7 @@ public sealed class PipelineRunCancelTests : BunitContext
 
         Assert.True(CancelSent());
         Assert.True(RunReads() > readsBefore, "A cancel reloads the run.");
-        Assert.Contains(Services.Toasts(), toast => toast.Severity == OmniSeverity.Info);
+        Assert.Contains(Services.Toasts(), toast => toast.Severity == LyraSeverity.Info);
     }
 
     [Fact]

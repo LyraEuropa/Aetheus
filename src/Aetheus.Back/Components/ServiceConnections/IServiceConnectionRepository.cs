@@ -15,6 +15,8 @@ public interface IServiceConnectionRepository
     Task<ServiceConnection?> GetDetailAsync(int id, CancellationToken ct = default);
     Task<ServiceConnection?> FindAsync(int id, CancellationToken ct = default);
     Task<List<ServiceConnection>> FindByNamesAsync(List<string> names, int? projectId, CancellationToken ct = default);
+    /// <summary>Whether a connection of any project has that name (names are unique across the installation).</summary>
+    Task<bool> NameExistsAsync(string name, CancellationToken ct = default);
     Task AddAsync(ServiceConnection connection, CancellationToken ct = default);
     Task RemoveAsync(ServiceConnection connection, CancellationToken ct = default);
     Task SaveChangesAsync(CancellationToken ct = default);

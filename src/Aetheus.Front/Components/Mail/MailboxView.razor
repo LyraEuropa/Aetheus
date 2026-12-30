@@ -8,34 +8,34 @@
     @* Recette R-109 (rule 1 of R-30) after R3-52: one main action (Écrire) in the server page's header, on the
        title line, the others in the menu beside it; the way back is that header's back button. *@
     <SectionContent SectionName="@PageHeaderActions.SectionName">
-        <OmniButton Variant="OmniButtonVariant.Primary" Disabled="@(!CanWrite)" OnClick="@(() => ComposeAsync(MailboxComposeMode.New))" Class="mailbox-compose" Label="@L["MailboxCompose"]" title="@L["MailboxCompose"]"><Icon><OmniIcon Name="OmniIconName.Edit" /></Icon><ChildContent><span>@L["MailboxCompose"]</span></ChildContent></OmniButton>
-        <OmniOverflowMenu Label="@L["MoreActions"]" Class="mailbox-more-actions">
-            <OmniMenuItem OnClick="@RefreshAsync"><Icon><OmniIcon Name="OmniIconName.Refresh" /></Icon><ChildContent>@L["Refresh"]</ChildContent></OmniMenuItem>
-            <OmniMenuItem OnClick="@CreateFolderAsync" Disabled="@(!CanWrite)"><Icon><OmniIcon Name="@MaterialIconMap.Resolve("note_add")" /></Icon><ChildContent>@L["MailboxNewFolder"]</ChildContent></OmniMenuItem>
-            <OmniMenuItem OnClick="@LockAsync"><Icon><OmniIcon Name="@MaterialIconMap.Resolve("lock")" /></Icon><ChildContent>@L["MailboxLock"]</ChildContent></OmniMenuItem>
-        </OmniOverflowMenu>
+        <LyraButton Variant="LyraButtonVariant.Primary" Disabled="@(!CanWrite)" OnClick="@(() => ComposeAsync(MailboxComposeMode.New))" Class="mailbox-compose" Label="@L["MailboxCompose"]" title="@L["MailboxCompose"]"><Icon><LyraIcon Name="LyraIconName.Edit" /></Icon><ChildContent><span>@L["MailboxCompose"]</span></ChildContent></LyraButton>
+        <LyraOverflowMenu Label="@L["MoreActions"]" Class="mailbox-more-actions">
+            <LyraMenuItem OnClick="@RefreshAsync"><Icon><LyraIcon Name="LyraIconName.Refresh" /></Icon><ChildContent>@L["Refresh"]</ChildContent></LyraMenuItem>
+            <LyraMenuItem OnClick="@CreateFolderAsync" Disabled="@(!CanWrite)"><Icon><LyraIcon Name="@MaterialIconMap.Resolve("note_add")" /></Icon><ChildContent>@L["MailboxNewFolder"]</ChildContent></LyraMenuItem>
+            <LyraMenuItem OnClick="@LockAsync"><Icon><LyraIcon Name="@MaterialIconMap.Resolve("lock")" /></Icon><ChildContent>@L["MailboxLock"]</ChildContent></LyraMenuItem>
+        </LyraOverflowMenu>
     </SectionContent>
 }
 
-<OmniStack Gap="OmniSpacing.Medium" Class="mailbox-view">
-    <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Small" Align="OmniAlignment.Center" Wrap="true" Class="mailbox-header">
+<LyraStack Gap="LyraSpacing.Medium" Class="mailbox-view">
+    <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.Small" Align="LyraAlignment.Center" Wrap="true" Class="mailbox-header">
         @* The way back to the mail accounts is a link, not a button: the page header keeps its one main action. *@
-        <OmniLink Href="@($"/servers/{ServerId}/mail?tab=accounts")" Class="mailbox-back">@L["Back"]</OmniLink>
-        <OmniText Element="OmniTextElement.Strong" Class="mailbox-address">@(_access?.Email ?? string.Empty)</OmniText>
+        <LyraLink Href="@($"/servers/{ServerId}/mail?tab=accounts")" Class="mailbox-back">@L["Back"]</LyraLink>
+        <LyraText Element="LyraTextElement.Strong" Class="mailbox-address">@(_access?.Email ?? string.Empty)</LyraText>
         @if (_access is { IsUnlocked: true, UnlockedUntil: { } until })
         {
-            <NumberBadge Tone="OmniTone.Success" Fill="OmniFill.Tonal">@string.Format(L["MailboxUnlockedUntil"], until.ToString("t"))</NumberBadge>
+            <NumberBadge Tone="LyraTone.Success" Fill="LyraFill.Tonal">@string.Format(L["MailboxUnlockedUntil"], until.ToString("t"))</NumberBadge>
         }
         @if (_access is { IsUnlocked: true, OpenedAsAdministrator: true })
         {
             @* Recette R1-41: the reader sees that this opening went through the administrator access (audited). *@
-            <OmniBadge Icon="@(BadgeIcon.For(OmniTone.Warning))" Tone="OmniTone.Warning" Fill="OmniFill.Tonal" Class="mailbox-admin-badge">@L["MailboxOpenedAsAdministrator"]</OmniBadge>
+            <LyraBadge Icon="@(BadgeIcon.For(LyraTone.Warning))" Tone="LyraTone.Warning" Fill="LyraFill.Tonal" Class="mailbox-admin-badge">@L["MailboxOpenedAsAdministrator"]</LyraBadge>
         }
-    </OmniStack>
+    </LyraStack>
 
     @if (_failed)
     {
-        <OmniAlert Severity="OmniSeverity.Danger" Class="mailbox-failed">@L["LoadFailed"]</OmniAlert>
+        <LyraAlert Severity="LyraSeverity.Danger" Class="mailbox-failed">@L["LoadFailed"]</LyraAlert>
     }
     else if (_access is null)
     {
@@ -43,68 +43,68 @@
     }
     else if (!Unlocked)
     {
-        <OmniAlert Severity="OmniSeverity.Warning" Class="mailbox-locked">
-            <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Small" Align="OmniAlignment.Center" Wrap="true">
-                <OmniText>@L["MailboxLocked"]</OmniText>
-                <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@UnlockAsync"><Icon><OmniIcon Name="@MaterialIconMap.Resolve("lock_open")" /></Icon><ChildContent><span>@L["MailboxUnlock"]</span></ChildContent></OmniButton>
-            </OmniStack>
-        </OmniAlert>
+        <LyraAlert Severity="LyraSeverity.Warning" Class="mailbox-locked">
+            <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.Small" Align="LyraAlignment.Center" Wrap="true">
+                <LyraText>@L["MailboxLocked"]</LyraText>
+                <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@UnlockAsync"><Icon><LyraIcon Name="@MaterialIconMap.Resolve("lock_open")" /></Icon><ChildContent><span>@L["MailboxUnlock"]</span></ChildContent></LyraButton>
+            </LyraStack>
+        </LyraAlert>
     }
     else
     {
         @* Recette R3-52: a modern mail layout. Folders on the left, the messages of the folder, the message read
            beside them on a wide screen (below them on a medium one); on a phone everything stacks. *@
-        <OmniRow Class="mailbox-layout">
-            <OmniColumn Span="12" MediumSpan="3" LargeSpan="2">
+        <LyraRow Class="mailbox-layout">
+            <LyraColumn Span="12" MediumSpan="3" LargeSpan="2">
                 <nav class="mailbox-folders" aria-label="@L["MailboxFolders"]">
-                    <OmniDataList TItem="MailboxFolderDto" Items="@_folders">
+                    <LyraDataList TItem="MailboxFolderDto" Items="@_folders">
                         <ItemTemplate Context="folder">
-                            <OmniButton Variant="@(folder.Path == _folder ? OmniButtonVariant.Secondary : OmniButtonVariant.Ghost)" Class="mailbox-folder"
+                            <LyraButton Variant="@(folder.Path == _folder ? LyraButtonVariant.Secondary : LyraButtonVariant.Ghost)" Class="mailbox-folder"
                                 OnClick="@(() => SelectFolderAsync(folder.Path))" aria-current="@(folder.Path == _folder ? "true" : null)">
-                                <Icon><OmniIcon Name="@MaterialIconMap.Resolve(FolderIcon(folder.Role))" /></Icon><ChildContent><span class="mailbox-folder__name">@FolderLabel(folder)</span>
+                                <Icon><LyraIcon Name="@MaterialIconMap.Resolve(FolderIcon(folder.Role))" /></Icon><ChildContent><span class="mailbox-folder__name">@FolderLabel(folder)</span>
                                 @if (folder.Unread > 0)
                                 {
-                                    <NumberBadge Tone="OmniTone.Accent">@folder.Unread</NumberBadge>
+                                    <NumberBadge Tone="LyraTone.Accent">@folder.Unread</NumberBadge>
                                 }</ChildContent>
-                            </OmniButton>
+                            </LyraButton>
                         </ItemTemplate>
                         <EmptyContent>@L["MailboxNoFolders"]</EmptyContent>
-                    </OmniDataList>
+                    </LyraDataList>
                 </nav>
-            </OmniColumn>
-            <OmniColumn Span="12" MediumSpan="9" LargeSpan="4">
+            </LyraColumn>
+            <LyraColumn Span="12" MediumSpan="9" LargeSpan="4">
                 <AetheusDataGrid @ref="_grid" TItem="MailboxMessageSummaryDto" Data="@_messages" Count="@_total" IsLoading="@_loading"
                     LoadData="@LoadMessagesAsync" KeyProperty="Uid" PageSize="25" ExportRead="@ReadExportAsync" ExportName="@L["Mailbox"]"
                     EmptyText="@L["MailboxNoMessages"]" RowClick="@OpenAsync" RowRender="@OnMessageRowRender" Class="mailbox-messages"
-                    AllowAlternatingRows="false" FilterPlacement="OmniDataGridFilterPlacement.Row"
+                    AllowAlternatingRows="false" FilterPlacement="LyraDataGridFilterPlacement.Row"
                     Virtualize="@AetheusGrid.RemoteVirtualization"
-                    VirtualData="@(() => new OmniDataGridResult<MailboxMessageSummaryDto>(_messages, _total))">
+                    VirtualData="@(() => new LyraDataGridResult<MailboxMessageSummaryDto>(_messages, _total))">
                     <Columns>
-                        <OmniDataGridColumn TItem="MailboxMessageSummaryDto" Property="Subject" Truncate="true" Title="@L["MailboxMessages"]" MinWidth="16rem" Sortable="false" Filterable="false">
+                        <LyraDataGridColumn TItem="MailboxMessageSummaryDto" Property="Subject" Truncate="true" Title="@L["MailboxMessages"]" MinWidth="16rem" Sortable="false" Filterable="false">
                             <Template Context="m">
-                                <OmniStack Gap="OmniSpacing.XSmall" Class="mailbox-message">
-                                    <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Small" Align="OmniAlignment.Center">
-                                        <OmniText Element="@(m.IsRead ? OmniTextElement.Span : OmniTextElement.Strong)" Truncate="true" Class="mailbox-message__from">@m.From</OmniText>
-                                        <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="omni-u-m-0 mailbox-message__date">@m.Date.ToString("g")</OmniText>
-                                    </OmniStack>
-                                    <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.XSmall" Align="OmniAlignment.Center">
+                                <LyraStack Gap="LyraSpacing.XSmall" Class="mailbox-message">
+                                    <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.Small" Align="LyraAlignment.Center">
+                                        <LyraText Element="@(m.IsRead ? LyraTextElement.Span : LyraTextElement.Strong)" Truncate="true" Class="mailbox-message__from">@m.From</LyraText>
+                                        <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted" Class="lyra-u-m-0 mailbox-message__date">@m.Date.ToString("g")</LyraText>
+                                    </LyraStack>
+                                    <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.XSmall" Align="LyraAlignment.Center">
                                         @if (!m.IsRead)
                                         {
-                                            <OmniBadge Icon="@(BadgeIcon.Of(OmniIconName.Envelope))" Tone="OmniTone.Accent">@L["MailboxUnread"]</OmniBadge>
+                                            <LyraBadge Icon="@(BadgeIcon.Of(LyraIconName.Envelope))" Tone="LyraTone.Accent">@L["MailboxUnread"]</LyraBadge>
                                         }
                                         @if (m.HasAttachments)
                                         {
-                                            <OmniIcon Name="@MaterialIconMap.Resolve("link")" title="@L["MailboxAttachments"]" />
+                                            <LyraIcon Name="@MaterialIconMap.Resolve("link")" title="@L["MailboxAttachments"]" />
                                         }
-                                        <OmniText Element="@(m.IsRead ? OmniTextElement.Span : OmniTextElement.Strong)" Truncate="true" Class="mailbox-message__subject">@m.Subject</OmniText>
-                                    </OmniStack>
-                                </OmniStack>
+                                        <LyraText Element="@(m.IsRead ? LyraTextElement.Span : LyraTextElement.Strong)" Truncate="true" Class="mailbox-message__subject">@m.Subject</LyraText>
+                                    </LyraStack>
+                                </LyraStack>
                             </Template>
-                        </OmniDataGridColumn>
+                        </LyraDataGridColumn>
                     </Columns>
                 </AetheusDataGrid>
-            </OmniColumn>
-            <OmniColumn Span="12" LargeSpan="6">
+            </LyraColumn>
+            <LyraColumn Span="12" LargeSpan="6">
                 @if (_message is not null)
                 {
                     <MailboxReader Message="@_message" CanWrite="@CanWrite" LoadingImages="@_loadingImages"
@@ -113,13 +113,13 @@
                 }
                 else
                 {
-                    <OmniCard Class="mailbox-reader-empty">
+                    <LyraCard Class="mailbox-reader-empty">
                         <EmptyState Icon="inbox" Title="@L["MailboxSelectMessage"]" />
-                    </OmniCard>
+                    </LyraCard>
                 }
-            </OmniColumn>
-        </OmniRow>
+            </LyraColumn>
+        </LyraRow>
     }
 
     <MailClientSettingsHelp ServerId="@ServerId" Email="@_access?.Email" />
-</OmniStack>
+</LyraStack>

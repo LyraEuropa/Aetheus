@@ -4,13 +4,13 @@ using Aetheus.Back.Components.Notifications.MailTemplates;
 using Aetheus.Back.Data;
 using Aetheus.Back.Data.Entities;
 using Aetheus.Back.Services.Email;
+using LyraEuropa.Blazor.Components;
 using Microsoft.EntityFrameworkCore;
-using OmniEurope.Blazor.Components;
 
 namespace Aetheus.Back.Tests;
 
 /// <summary>
-/// Recette R1-8. A mail follows the recipient's own language and appearance as OmniEurope.Blazor stores them
+/// Recette R1-8. A mail follows the recipient's own language and appearance as LyraEuropa.Blazor stores them
 /// (<c>omni.appearance</c>, not the <c>aetheus.appearance</c> key the front no longer writes), and a dark
 /// recipient gets a dark mail: the template's colours and the fragments Aetheus writes into it.
 /// </summary>
@@ -20,15 +20,15 @@ public sealed class MailRecipientAppearanceTests
         $$"""{"version":1,"appearance":"{{mode}}","preset":{{(preset is null ? "null" : $"\"{preset}\"")}},"palette":{{(palette is null ? "null" : $"\"{palette}\"")}},"font":null,"density":"Comfortable","backdropMotion":true,"textSize":5,"controlSize":5,"fullWidth":false}""";
 
     [Fact]
-    public void TheAppearanceIsReadFromTheKeyOmniEuropeWrites_NotFromTheLegacyOne()
+    public void TheAppearanceIsReadFromTheKeyLyraEuropaWrites_NotFromTheLegacyOne()
     {
         Assert.Equal("omni.appearance", MailRecipientStyle.AppearancePreferenceKey);
-        Assert.Equal(OmniAppearanceState.PreferenceKey, MailRecipientStyle.AppearancePreferenceKey);
+        Assert.Equal(LyraAppearanceState.PreferenceKey, MailRecipientStyle.AppearancePreferenceKey);
         Assert.NotEqual("aetheus.appearance", MailRecipientStyle.AppearancePreferenceKey);
     }
 
     [Fact]
-    public async Task TheRecipientPreferences_AreReadUnderOmniAppearance_AndTheLegacyKeyIsIgnored()
+    public async Task TheRecipientPreferences_AreReadUnderLyraAppearance_AndTheLegacyKeyIsIgnored()
     {
         var options = new DbContextOptionsBuilder<AppDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
         await using var db = new AppDbContext(options);
@@ -70,14 +70,14 @@ public sealed class MailRecipientAppearanceTests
     [Fact]
     public void TheDarkTheme_IsTheDarkHalfOfTheRecipientsPresetAndPalette()
     {
-        var preset = OmniThemePresets.All[^1];
-        var palette = OmniThemePalettes.All[^1];
+        var preset = LyraThemePresets.All[^1];
+        var palette = LyraThemePalettes.All[^1];
 
         var dark = MailRecipientStyle.FromPreferences(null, Appearance("Dark", preset.Name, palette.Name)).Theme;
         var light = MailRecipientStyle.FromPreferences(null, Appearance("Light", preset.Name, palette.Name)).Theme;
 
-        Assert.Equal(OmniMailTheme.From(preset.With(palette), OmniAppearance.Dark), dark);
-        Assert.Equal(OmniMailTheme.From(preset.With(palette)), light);
+        Assert.Equal(LyraMailTheme.From(preset.With(palette), LyraAppearance.Dark), dark);
+        Assert.Equal(LyraMailTheme.From(preset.With(palette)), light);
         Assert.NotEqual(light.Surface, dark.Surface);
         Assert.NotEqual(light.Text, dark.Text);
     }
@@ -106,10 +106,10 @@ public sealed class MailRecipientAppearanceTests
     [Fact]
     public void EveryDarkThemeOfThePackage_KeepsAReadablePairForEveryTone()
     {
-        foreach (var preset in OmniThemePresets.All)
-            foreach (var palette in OmniThemePalettes.All.Cast<OmniThemePalette?>().Prepend(null))
+        foreach (var preset in LyraThemePresets.All)
+            foreach (var palette in LyraThemePalettes.All.Cast<LyraThemePalette?>().Prepend(null))
             {
-                var theme = OmniMailTheme.From(palette is { } chosen ? preset.With(chosen) : preset, OmniAppearance.Dark);
+                var theme = LyraMailTheme.From(palette is { } chosen ? preset.With(chosen) : preset, LyraAppearance.Dark);
                 var colours = MailBlockColours.For(theme);
                 foreach (var tone in Enum.GetValues<MailTone>())
                 {
@@ -131,7 +131,7 @@ public sealed class MailRecipientAppearanceTests
         Assert.Equal(("#fff3d6", "#7a4b00"), MailBlockColours.Light.Pair(MailTone.Warning));
         Assert.Equal(("#eef0f3", "#404b5a"), MailBlockColours.Light.Pair(MailTone.Neutral));
         Assert.Same(MailBlockColours.Light, MailBlockColours.For(null));
-        Assert.Same(MailBlockColours.Light, MailBlockColours.For(OmniMailTheme.Default));
+        Assert.Same(MailBlockColours.Light, MailBlockColours.For(LyraMailTheme.Default));
     }
 
     [Fact]

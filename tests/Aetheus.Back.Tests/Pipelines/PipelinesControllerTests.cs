@@ -33,7 +33,7 @@ public class PipelinesControllerTests
         // R-11: running and deciding approvals are named permissions of their own.
         _authz.HasPermissionAsync(Arg.Any<ClaimsPrincipal>(), Arg.Any<string>(), Arg.Any<int?>(), Arg.Any<CancellationToken>())
             .Returns(true);
-        _authz.GetUserOrganizationIdsAsync(
+        _authz.GetVisibleOrganizationIdsAsync(
                 Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>())
             .Returns([1]);
         // ADR-059: validation runs in an organization where a role reads pipelines, not mere membership.
@@ -90,7 +90,7 @@ public class PipelinesControllerTests
         _authz.GetAccessibleResourceIdsAsync(
                 Arg.Any<ClaimsPrincipal>(), ResourceType.Pipeline, Permission.Read, Arg.Any<CancellationToken>())
             .Returns([1, 2]);
-        _authz.GetUserOrganizationIdsAsync(Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>())
+        _authz.GetVisibleOrganizationIdsAsync(Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>())
             .Returns([4]);
         _fleetService.GetAsync(
                 Arg.Any<PipelineFleetPaginationRequest>(),
@@ -141,7 +141,7 @@ public class PipelinesControllerTests
     [Fact]
     public async Task ExtractTemplate_ForeignOrganization_DoesNotExtract()
     {
-        _authz.GetUserOrganizationIdsAsync(Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>())
+        _authz.GetVisibleOrganizationIdsAsync(Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>())
             .Returns([9]);
 
         var response = await _fleetSut.ExtractTemplate(1, new ExtractPipelineTemplateRequest

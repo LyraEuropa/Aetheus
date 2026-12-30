@@ -10,10 +10,9 @@ public sealed record RefreshTokenOutcome(LoginResponse? Response, string? Reject
 
 public interface IAuthService
 {
-    Task<bool> IsRegistrationTokenValidAsync(string token, CancellationToken ct = default);
     Task<LoginResponse?> LoginAsync(LoginRequest request, CancellationToken ct = default);
     Task<RegistrationTokenDto> CreateRegistrationTokenAsync(CreateRegistrationTokenRequest request, CancellationToken ct = default);
-    Task<List<RegistrationTokenDto>> GetRegistrationTokensAsync(CancellationToken ct = default);
+    Task<List<RegistrationTokenDto>> GetRegistrationTokensAsync(CancellationToken ct = default, IReadOnlyCollection<int>? organizationIds = null);
     Task<RegistrationTokenDto?> GetRegistrationTokenAsync(int id, CancellationToken ct = default);
     Task<int?> ValidateServerTokenAsync(string token, CancellationToken ct = default);
     Task<ServerRegistrationResponse?> RotateAgentTokenAsync(int serverId, CancellationToken ct = default);

@@ -3,7 +3,7 @@ namespace Aetheus.Back.Components.Notifications.MailTemplates;
 
 /// <summary>
 /// What a mail's template is rendered with: the text and link values, and the block variables (HTML
-/// fragments Aetheus writes). Two dictionaries, because OmniMailRenderer refuses a name given as both.
+/// fragments Aetheus writes). Two dictionaries, because LyraMailRenderer refuses a name given as both.
 /// </summary>
 public sealed record MailTemplateData(IReadOnlyDictionary<string, string?> Values, IReadOnlyDictionary<string, string?> Blocks)
 {

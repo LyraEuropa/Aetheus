@@ -136,9 +136,9 @@ public class VaultEditRenderTests : BunitContext
         var warningResult = method.Invoke(null, [DateTime.UtcNow.AddDays(7), TimeProvider.System]);
         var lightResult = method.Invoke(null, [DateTime.UtcNow.AddDays(30), TimeProvider.System]);
 
-        Assert.Equal(OmniTone.Danger, dangerResult);
-        Assert.Equal(OmniTone.Warning, warningResult);
-        Assert.Equal(OmniTone.Neutral, lightResult);
+        Assert.Equal(LyraTone.Danger, dangerResult);
+        Assert.Equal(LyraTone.Warning, warningResult);
+        Assert.Equal(LyraTone.Neutral, lightResult);
     }
 
     [Fact]

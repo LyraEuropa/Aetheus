@@ -85,6 +85,7 @@ internal static class ServerDataMapper
             TeamspeakSetupAvailable = s.TeamspeakSetupAvailable,
             RequireContainerIsolation = s.RequireContainerIsolation,
             DevelopmentWorkstation = s.DevelopmentWorkstation,
+            MaxConcurrentPipelineRuns = s.MaxConcurrentPipelineRuns,
             InsecureTls = s.InsecureTls,
             CapabilityDiagnostics = DeserializeDiagnostics(s.CapabilityDiagnosticsJson)
             ,

@@ -277,6 +277,10 @@ public sealed record PipelineRunDto
     /// show the gate letter without loading the full gate for every row.</summary>
     public AnalysisGrade? GateGrade { get; init; }
 
+    /// <summary>PIPE-28: the run ended Success and one of its controls refuses what it built (failing tests, graded F, or the
+    /// candidate's seal): nothing is deployed from it on its own. False on every other run.</summary>
+    public bool ResultRefused { get; init; }
+
     // Resolved internal git-graph links (when a graph node exists for the run's commit/branch).
     // Empty lists fall back to plain text / the external repo URL in the run view.
     public List<CommitLinkDto> Commits { get; init; } = [];
@@ -334,6 +338,13 @@ public sealed record PipelineRunDeployedReleaseDto
     public string? CommitHash { get; init; }
 
     public ReleaseStatus Status { get; init; }
+
+    /// <summary>PIPE-28: the Gate's verdict recorded on the release, false when it was refused; null when no verdict was ever
+    /// recorded. The status never says it: a refused release is Published like any other.</summary>
+    public bool? Deployable { get; init; }
+
+    /// <summary>The grade sealed on the release (A to F); null when it was never graded.</summary>
+    public AnalysisGrade? AssuranceGrade { get; init; }
 
     /// <summary>The branch the run was launched on, and the commit it checked out there (its head at launch).</summary>
     public string? SourceBranch { get; init; }
@@ -438,7 +449,7 @@ public sealed record PipelineStepRunDto
 
     /// <summary>Recette R1-80: the step ran its control to the end (its execution status is Success) and
     /// what it published refuses the result: a required test gate with findings, the seal's refusal, or,
-    /// for a trigger step, the outputs of a rejected child run (<see cref="PipelineControlVerdict"/>). Shown
+    /// for a trigger step, the outputs of a child run whose result is refused (<see cref="PipelineControlVerdict"/>). Shown
     /// as Rejected, never as a plain success. Computed server-side; false for an advisory step.</summary>
     public bool IsRejected { get; init; }
     public string? MatrixLeg { get; init; }
@@ -564,6 +575,11 @@ public sealed record PipelineYamlDefinition
     /// <c>requires:</c> block. One declaration read by the launch preflight and by the setup wizard,
     /// instead of each of them inferring the same answer from stage selectors and variable usage.</summary>
     public PipelineRequiresDefinition? Requires { get; init; }
+
+    /// <summary>The quality settings of this pipeline, over those of its project (PLAN-004): the <c>quality_settings:</c>
+    /// block, nested as in a settings file or with the path of a setting as key. Read by
+    /// PipelineQualitySettings.</summary>
+    public Dictionary<string, object?>? QualitySettings { get; init; }
 }
 
 /// <summary>Defines the run policy for an undeclared listener on a target port.</summary>
@@ -715,6 +731,12 @@ public sealed record PipelineStageDefinition
     /// typed <c>bluegreen-up</c> or <c>bluegreen-rollback</c> step already says it. Maps to YAML
     /// <c>deployment_role</c>; the jobs of a stage inherit it.</summary>
     public string? DeploymentRole { get; init; }
+
+    /// <summary>D21-27: <c>false</c> says that a stage which deploys (its <c>execution_role</c>) leaves its host as it was:
+    /// it reads and checks, or writes in the run's workspace only. The deployment has not begun while only such stages ran, so
+    /// it keeps no server while it waits for its launch approval. Null (the default) lets the engine judge by the types of
+    /// the steps, a script counting as a change. Maps to YAML <c>changes_host</c>; the jobs of a stage inherit it.</summary>
+    public bool? ChangesHost { get; init; }
 }
 
 /// <summary>A job inside a stage - carries its own agent/pool, steps, and optional matrix.</summary>

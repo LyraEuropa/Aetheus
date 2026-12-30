@@ -2,8 +2,8 @@
 using System.Net;
 using Aetheus.Front.Components.Notifications;
 using Bunit;
+using LyraEuropa.Blazor.Components;
 using Microsoft.Extensions.DependencyInjection;
-using OmniEurope.Blazor.Components;
 
 namespace Aetheus.Front.Tests.Services;
 
@@ -16,7 +16,7 @@ public sealed class ProjectSubscriptionStateTests : BunitContext
 
     public ProjectSubscriptionStateTests() => _handler = BunitTestHelper.RegisterServices(this);
 
-    private OmniOverlayService Toasts => Services.GetRequiredService<OmniOverlayService>();
+    private LyraOverlayService Toasts => Services.GetRequiredService<LyraOverlayService>();
 
     private async Task<ProjectSubscriptionState> LoadedAsync(bool subscribed)
     {
@@ -49,7 +49,7 @@ public sealed class ProjectSubscriptionStateTests : BunitContext
 
         Assert.False(state.Subscribed);
         Assert.False(state.Busy);
-        Assert.Equal(OmniSeverity.Success, Assert.Single(Toasts.Toasts()).Severity);
+        Assert.Equal(LyraSeverity.Success, Assert.Single(Toasts.Toasts()).Severity);
     }
 
     [Fact]
@@ -61,7 +61,7 @@ public sealed class ProjectSubscriptionStateTests : BunitContext
         await state.ToggleAsync();
 
         Assert.True(state.Subscribed);
-        Assert.Equal(OmniSeverity.Danger, Assert.Single(Toasts.Toasts()).Severity);
+        Assert.Equal(LyraSeverity.Danger, Assert.Single(Toasts.Toasts()).Severity);
     }
 
     [Fact]
@@ -73,7 +73,7 @@ public sealed class ProjectSubscriptionStateTests : BunitContext
         await state.ToggleAsync();
 
         Assert.True(state.Subscribed);
-        Assert.Equal(OmniSeverity.Success, Assert.Single(Toasts.Toasts()).Severity);
+        Assert.Equal(LyraSeverity.Success, Assert.Single(Toasts.Toasts()).Severity);
     }
 
     [Fact]
@@ -85,6 +85,6 @@ public sealed class ProjectSubscriptionStateTests : BunitContext
         await state.ToggleAsync();
 
         Assert.False(state.Subscribed);
-        Assert.Equal(OmniSeverity.Danger, Assert.Single(Toasts.Toasts()).Severity);
+        Assert.Equal(LyraSeverity.Danger, Assert.Single(Toasts.Toasts()).Severity);
     }
 }

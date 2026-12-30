@@ -25,10 +25,10 @@ public class ServerReachabilityBadgeTests : BunitContext
     };
 
     [Theory]
-    [InlineData(ServerReachability.HostReachable, "omni-badge--warning")]
-    [InlineData(ServerReachability.HostUnreachable, "omni-badge--danger")]
-    [InlineData(ServerReachability.UnknownNoAddress, "omni-badge--neutral")]
-    [InlineData(ServerReachability.UnknownAddressNotAllowed, "omni-badge--neutral")]
+    [InlineData(ServerReachability.HostReachable, "lyra-badge--warning")]
+    [InlineData(ServerReachability.HostUnreachable, "lyra-badge--danger")]
+    [InlineData(ServerReachability.UnknownNoAddress, "lyra-badge--neutral")]
+    [InlineData(ServerReachability.UnknownAddressNotAllowed, "lyra-badge--neutral")]
     public void Offline_server_shows_the_probe_case_and_its_meaning(ServerReachability probe, string toneClass)
     {
         var cut = Render<ServerReachabilityBadge>(p => p

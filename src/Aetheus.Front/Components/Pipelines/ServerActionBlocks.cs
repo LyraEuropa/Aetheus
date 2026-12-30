@@ -25,10 +25,10 @@ internal static class ServerActionBlocks
             : null;
     }
 
-    public static IEnumerable<OmniSchedulerAppointment> Appointments(
+    public static IEnumerable<LyraSchedulerAppointment> Appointments(
         SchedulePlanDto plan, IStringLocalizer<AppStrings> localizer, Func<DateTime, DateTimeOffset> inZone) =>
         plan.ServerActions.SelectMany(action => action.Occurrences.Select(occurrence =>
-            new OmniSchedulerAppointment(
+            new LyraSchedulerAppointment(
                 AppointmentId(action, occurrence.StartUtc), Title(localizer, action, occurrence, plan.ExecutionCapacity),
                 inZone(occurrence.StartUtc), inZone(occurrence.EndUtc),
                 SchedulePhrases.Duration(localizer, ServerActionPlannerTask.AsTask(action, string.Empty)))
@@ -43,7 +43,7 @@ internal static class ServerActionBlocks
         if (occurrence.OverlapMinutes > 0)
             marks.Add(string.Format(localizer[capacity > 1 ? "ScheduleBlockOverCapacity" : "ScheduleBlockOverlap"].Value, SchedulePhrases.Minutes(occurrence.OverlapMinutes)));
         if (!IsMovable(action)) marks.Add(localizer["ScheduleBlockLocked"].Value);
-        // The duration is always in the visible text (user decision 2026-11-25): OmniScheduler draws only the title.
+        // The duration is always in the visible text (user decision 2026-11-25): LyraScheduler draws only the title.
         var title = SchedulePhrases.BlockLabel(ServerActionPlannerTask.Title(localizer, action), ServerActionPlannerTask.AsTask(action, string.Empty));
         return marks.Count == 0 ? title : $"{title} ({string.Join(", ", marks)})";
     }

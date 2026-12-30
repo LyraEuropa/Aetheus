@@ -5,6 +5,7 @@ namespace Aetheus.Back.Components.Webhooks;
 [ApiController]
 [Route("api/webhooks")]
 [Authorize(Roles = "Admin")]
+[NotOrganizationScoped("A webhook has no owner: it receives the events of every organization.")]
 public class WebhooksController(IWebhookService service) : ControllerBase
 {
     [HttpGet]

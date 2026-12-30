@@ -23,20 +23,20 @@ public class StaticBadgeMethodsTests
     // --- Alerts.GetMetricBadgeStyle ---
 
     [Theory]
-    [InlineData(MetricType.Cpu, OmniTone.Warning)]
-    [InlineData(MetricType.Memory, OmniTone.Accent)]
-    [InlineData(MetricType.Disk, OmniTone.Danger)]
-    public void Alerts_GetMetricBadgeStyle(MetricType metric, OmniTone expected)
+    [InlineData(MetricType.Cpu, LyraTone.Warning)]
+    [InlineData(MetricType.Memory, LyraTone.Accent)]
+    [InlineData(MetricType.Disk, LyraTone.Danger)]
+    public void Alerts_GetMetricBadgeStyle(MetricType metric, LyraTone expected)
     {
         var result = InvokePrivateStatic(typeof(Alerts), "GetMetricBadgeStyle", metric);
         Assert.Equal(expected, result);
     }
 
     [Theory]
-    [InlineData(AlertSeverity.Critical, OmniTone.Danger)]
-    [InlineData(AlertSeverity.Warning, OmniTone.Warning)]
-    [InlineData(AlertSeverity.Info, OmniTone.Accent)]
-    public void Alerts_GetSeverityBadgeStyle(AlertSeverity severity, OmniTone expected)
+    [InlineData(AlertSeverity.Critical, LyraTone.Danger)]
+    [InlineData(AlertSeverity.Warning, LyraTone.Warning)]
+    [InlineData(AlertSeverity.Info, LyraTone.Accent)]
+    public void Alerts_GetSeverityBadgeStyle(AlertSeverity severity, LyraTone expected)
     {
         var result = InvokePrivateStatic(typeof(Alerts), "GetSeverityBadgeStyle", severity);
         Assert.Equal(expected, result);
@@ -45,11 +45,11 @@ public class StaticBadgeMethodsTests
     // AuditActionPresentation.Badge is shared by audit lists, dialogs and entity trails.
 
     [Theory]
-    [InlineData("Created", OmniTone.Success)]
-    [InlineData("Updated", OmniTone.Accent)]
-    [InlineData("Deleted", OmniTone.Danger)]
-    [InlineData("Unknown", OmniTone.Neutral)]
-    public void AuditAction_Badge(string action, OmniTone expected)
+    [InlineData("Created", LyraTone.Success)]
+    [InlineData("Updated", LyraTone.Accent)]
+    [InlineData("Deleted", LyraTone.Danger)]
+    [InlineData("Unknown", LyraTone.Neutral)]
+    public void AuditAction_Badge(string action, LyraTone expected)
     {
         Assert.Equal(expected, AuditActionPresentation.Badge(action));
     }
@@ -71,10 +71,10 @@ public class StaticBadgeMethodsTests
     // Source: Enabled => Success, Disabled => Warning, Error => Danger, _ => Info
 
     [Theory]
-    [InlineData(PluginStatus.Enabled, OmniTone.Success)]
-    [InlineData(PluginStatus.Disabled, OmniTone.Warning)]
-    [InlineData(PluginStatus.Error, OmniTone.Danger)]
-    public void PluginManagement_GetStatusBadgeStyle(PluginStatus status, OmniTone expected)
+    [InlineData(PluginStatus.Enabled, LyraTone.Success)]
+    [InlineData(PluginStatus.Disabled, LyraTone.Warning)]
+    [InlineData(PluginStatus.Error, LyraTone.Danger)]
+    public void PluginManagement_GetStatusBadgeStyle(PluginStatus status, LyraTone expected)
     {
         var result = InvokePrivateStatic(typeof(Aetheus.Front.Components.Plugins.PluginManagement), "GetStatusBadgeStyle", status);
         Assert.Equal(expected, result);
@@ -83,12 +83,12 @@ public class StaticBadgeMethodsTests
     // --- ServerDockerSection.GetContainerBadge ---
 
     [Theory]
-    [InlineData("running", OmniTone.Success)]
-    [InlineData("exited", OmniTone.Danger)]
-    [InlineData("paused", OmniTone.Warning)]
-    [InlineData("restarting", OmniTone.Accent)]
-    [InlineData("created", OmniTone.Neutral)]
-    public void ServerDockerSection_GetContainerBadge(string state, OmniTone expected)
+    [InlineData("running", LyraTone.Success)]
+    [InlineData("exited", LyraTone.Danger)]
+    [InlineData("paused", LyraTone.Warning)]
+    [InlineData("restarting", LyraTone.Accent)]
+    [InlineData("created", LyraTone.Neutral)]
+    public void ServerDockerSection_GetContainerBadge(string state, LyraTone expected)
     {
         var result = InvokePrivateStatic(typeof(DockerContainersTab), "GetContainerBadge", state);
         Assert.Equal(expected, result);
@@ -115,10 +115,10 @@ public class StaticBadgeMethodsTests
     // Source: "clean" => Success, "warning" => Warning, _ => Secondary
 
     [Theory]
-    [InlineData("clean", OmniTone.Success)]
-    [InlineData("warning", OmniTone.Warning)]
-    [InlineData("error", OmniTone.Neutral)]
-    public void ServerRkhunterSection_GetScanBadgeStyle(string status, OmniTone expected)
+    [InlineData("clean", LyraTone.Success)]
+    [InlineData("warning", LyraTone.Warning)]
+    [InlineData("error", LyraTone.Neutral)]
+    public void ServerRkhunterSection_GetScanBadgeStyle(string status, LyraTone expected)
     {
         var result = InvokePrivateStatic(typeof(ServerRkhunterSection), "GetScanBadgeStyle", status);
         Assert.Equal(expected, result);
@@ -127,10 +127,10 @@ public class StaticBadgeMethodsTests
     // --- ServerModulesSection.GetModuleStatusBadge ---
 
     [Theory]
-    [InlineData(ServerModuleStatus.Active, OmniTone.Success)]
-    [InlineData(ServerModuleStatus.Inactive, OmniTone.Neutral)]
-    [InlineData(ServerModuleStatus.Error, OmniTone.Danger)]
-    public void ServerModulesSection_GetModuleStatusBadge(ServerModuleStatus status, OmniTone expected)
+    [InlineData(ServerModuleStatus.Active, LyraTone.Success)]
+    [InlineData(ServerModuleStatus.Inactive, LyraTone.Neutral)]
+    [InlineData(ServerModuleStatus.Error, LyraTone.Danger)]
+    public void ServerModulesSection_GetModuleStatusBadge(ServerModuleStatus status, LyraTone expected)
     {
         var result = InvokePrivateStatic(typeof(ServerModulesSection), "GetModuleStatusBadge", status);
         Assert.Equal(expected, result);
@@ -166,14 +166,14 @@ public class StaticBadgeMethodsTests
     // Source: "pull"|"create"|"deploy"|"enable" => Success, "update" => Info, "unchanged" => Light, _ => Secondary
 
     [Theory]
-    [InlineData("create", OmniTone.Success)]
-    [InlineData("pull", OmniTone.Success)]
-    [InlineData("deploy", OmniTone.Success)]
-    [InlineData("enable", OmniTone.Success)]
-    [InlineData("update", OmniTone.Accent)]
-    [InlineData("unchanged", OmniTone.Neutral)]
-    [InlineData("other", OmniTone.Neutral)]
-    public void ServerConfigSection_GetChangeBadgeStyle(string action, OmniTone expected)
+    [InlineData("create", LyraTone.Success)]
+    [InlineData("pull", LyraTone.Success)]
+    [InlineData("deploy", LyraTone.Success)]
+    [InlineData("enable", LyraTone.Success)]
+    [InlineData("update", LyraTone.Accent)]
+    [InlineData("unchanged", LyraTone.Neutral)]
+    [InlineData("other", LyraTone.Neutral)]
+    public void ServerConfigSection_GetChangeBadgeStyle(string action, LyraTone expected)
     {
         var result = InvokePrivateStatic(typeof(ServerConfigSection), "GetChangeBadgeStyle", action);
         Assert.Equal(expected, result);
@@ -183,10 +183,10 @@ public class StaticBadgeMethodsTests
     // Source: Running => Success, Stopped => Light, Error => Danger, _ => Warning
 
     [Theory]
-    [InlineData(ServerAppStatus.Running, OmniTone.Success)]
-    [InlineData(ServerAppStatus.Stopped, OmniTone.Neutral)]
-    [InlineData(ServerAppStatus.Error, OmniTone.Danger)]
-    public void ServerAppsSection_GetAppStatusBadge(ServerAppStatus status, OmniTone expected)
+    [InlineData(ServerAppStatus.Running, LyraTone.Success)]
+    [InlineData(ServerAppStatus.Stopped, LyraTone.Neutral)]
+    [InlineData(ServerAppStatus.Error, LyraTone.Danger)]
+    public void ServerAppsSection_GetAppStatusBadge(ServerAppStatus status, LyraTone expected)
     {
         var result = InvokePrivateStatic(typeof(ServerAppsSection), "GetAppStatusBadge", status);
         Assert.Equal(expected, result);
@@ -195,9 +195,9 @@ public class StaticBadgeMethodsTests
     // --- ServerApacheSection.GetStatusBadge ---
 
     [Theory]
-    [InlineData(true, OmniTone.Success)]
-    [InlineData(false, OmniTone.Danger)]
-    public void ServerApacheSection_GetStatusBadge(bool isRunning, OmniTone expected)
+    [InlineData(true, LyraTone.Success)]
+    [InlineData(false, LyraTone.Danger)]
+    public void ServerApacheSection_GetStatusBadge(bool isRunning, LyraTone expected)
     {
         var result = InvokePrivateStatic(typeof(ServerApacheSection), "GetStatusBadge", isRunning);
         Assert.Equal(expected, result);
@@ -207,10 +207,10 @@ public class StaticBadgeMethodsTests
     // Source: Docker => Primary, Apache => Warning, Certbot => Success, _ => Light
 
     [Theory]
-    [InlineData(ModuleLinkType.Docker, OmniTone.Accent)]
-    [InlineData(ModuleLinkType.Apache, OmniTone.Warning)]
-    [InlineData(ModuleLinkType.Certbot, OmniTone.Success)]
-    public void ModuleLinksTab_GetTypeBadge(ModuleLinkType type, OmniTone expected)
+    [InlineData(ModuleLinkType.Docker, LyraTone.Accent)]
+    [InlineData(ModuleLinkType.Apache, LyraTone.Warning)]
+    [InlineData(ModuleLinkType.Certbot, LyraTone.Success)]
+    public void ModuleLinksTab_GetTypeBadge(ModuleLinkType type, LyraTone expected)
     {
         var result = InvokePrivateStatic(typeof(ModuleLinksTab), "GetTypeBadge", type);
         Assert.Equal(expected, result);
@@ -220,12 +220,12 @@ public class StaticBadgeMethodsTests
     // Source: 0 => Success, <= 5 => Warning, _ => Danger
 
     [Theory]
-    [InlineData(0, OmniTone.Success)]
-    [InlineData(3, OmniTone.Warning)]
-    [InlineData(5, OmniTone.Warning)]
-    [InlineData(6, OmniTone.Danger)]
-    [InlineData(50, OmniTone.Danger)]
-    public void ServerPortsentrySection_GetBlockedCountBadgeStyle(int count, OmniTone expected)
+    [InlineData(0, LyraTone.Success)]
+    [InlineData(3, LyraTone.Warning)]
+    [InlineData(5, LyraTone.Warning)]
+    [InlineData(6, LyraTone.Danger)]
+    [InlineData(50, LyraTone.Danger)]
+    public void ServerPortsentrySection_GetBlockedCountBadgeStyle(int count, LyraTone expected)
     {
         var result = InvokePrivateStatic(typeof(ServerPortsentrySection), "GetBlockedCountBadgeStyle", count);
         Assert.Equal(expected, result);
@@ -235,10 +235,10 @@ public class StaticBadgeMethodsTests
     // Source: Admin => Danger, Write => Warning, _ => Info
 
     [Theory]
-    [InlineData(Permission.Read, OmniTone.Accent)]
-    [InlineData(Permission.Write, OmniTone.Warning)]
-    [InlineData(Permission.Admin, OmniTone.Danger)]
-    public void UserEdit_GetPermissionBadgeStyle(Permission perm, OmniTone expected)
+    [InlineData(Permission.Read, LyraTone.Accent)]
+    [InlineData(Permission.Write, LyraTone.Warning)]
+    [InlineData(Permission.Admin, LyraTone.Danger)]
+    public void UserEdit_GetPermissionBadgeStyle(Permission perm, LyraTone expected)
     {
         var result = InvokePrivateStatic(typeof(Aetheus.Front.Components.Users.UserEdit), "GetPermissionBadgeStyle", perm);
         Assert.Equal(expected, result);
@@ -248,9 +248,9 @@ public class StaticBadgeMethodsTests
     // Source: AgentServer => Info, ExternalHost => Warning, _ => Light
 
     [Theory]
-    [InlineData(ProjectServerType.AgentServer, OmniTone.Accent)]
-    [InlineData(ProjectServerType.ExternalHost, OmniTone.Warning)]
-    public void ProjectServersSection_GetTypeBadge(ProjectServerType type, OmniTone expected)
+    [InlineData(ProjectServerType.AgentServer, LyraTone.Accent)]
+    [InlineData(ProjectServerType.ExternalHost, LyraTone.Warning)]
+    public void ProjectServersSection_GetTypeBadge(ProjectServerType type, LyraTone expected)
     {
         var result = InvokePrivateStatic(typeof(Aetheus.Front.Components.Projects.ProjectDetailSections.ProjectServersSection), "GetTypeBadge", type);
         Assert.Equal(expected, result);

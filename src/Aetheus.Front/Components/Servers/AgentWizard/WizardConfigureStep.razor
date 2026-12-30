@@ -1,13 +1,13 @@
 @* SPDX-License-Identifier: EUPL-1.2 *@
 @* Configure step: token + verify-service code lines. *@
-<OmniStack Gap="OmniSpacing.Large">
+<LyraStack Gap="LyraSpacing.Large">
     <p>@L["WizardConfigureDescription"]</p>
     @if (IsLinux)
     {
-        <OmniAlert Severity="OmniSeverity.Info">
-            <p class="omni-u-m-0">@L["WizardConfigureLinuxAutomated"]</p>
-        </OmniAlert>
-        <p class="omni-u-mb-xs">@L["WizardConfigurePromptTokenLabel"]</p>
+        <LyraAlert Severity="LyraSeverity.Info">
+            <p class="lyra-u-m-0">@L["WizardConfigureLinuxAutomated"]</p>
+        </LyraAlert>
+        <p class="lyra-u-mb-xs">@L["WizardConfigurePromptTokenLabel"]</p>
         <WizardTokenBlock Token="@Token" />
         <WizardCodeBlock Code="@($"RegistrationToken={Token}")" Label="@L["WizardConfigureTokenLineLabel"]" InlineLine="true" />
         <div>
@@ -16,13 +16,13 @@
     }
     else
     {
-        <OmniAlert Severity="OmniSeverity.Info">
-            <p class="omni-u-m-0">@L["WizardConfigureWindowsAutomated"]</p>
-        </OmniAlert>
-        <p class="omni-u-mb-xs">@L["WizardConfigurePromptTokenLabel"]</p>
+        <LyraAlert Severity="LyraSeverity.Info">
+            <p class="lyra-u-m-0">@L["WizardConfigureWindowsAutomated"]</p>
+        </LyraAlert>
+        <p class="lyra-u-mb-xs">@L["WizardConfigurePromptTokenLabel"]</p>
         <WizardTokenBlock Token="@Token" />
         <div>
             <WizardCodeBlock Code="@("Start-Service AetheusAgent\nGet-Service -Name AetheusAgent | Select-Object Status")" Label="@L["WizardConfigureVerifyLabel"]" InlineLine="true" />
         </div>
     }
-</OmniStack>
+</LyraStack>

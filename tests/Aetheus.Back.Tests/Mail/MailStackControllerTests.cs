@@ -105,7 +105,7 @@ public sealed class MailStackControllerTests
         Assert.IsType<ForbidResult>((await _sut.GetCertificate(3, ct)).Result);
         Assert.IsType<ForbidResult>((await _sut.GetSpamFilter(3, ct)).Result);
         Assert.IsType<ForbidResult>((await _sut.GetDiagnostics(3, ct)).Result);
-        Assert.IsType<ForbidResult>((await _sut.PreviewMx(3, "sonytumen.com", ct)).Result);
+        Assert.IsType<ForbidResult>((await _sut.PreviewMx(3, "example.org", ct)).Result);
         Assert.IsType<ForbidResult>((await _sut.CheckPrerequisites(3, "mx.example.com", ct)).Result);
         Assert.IsType<ForbidResult>((await _sut.VerifyDns(3, 1, ct)).Result);
         Assert.IsType<ForbidResult>((await _sut.RefreshQueue(3, ct)).Result);

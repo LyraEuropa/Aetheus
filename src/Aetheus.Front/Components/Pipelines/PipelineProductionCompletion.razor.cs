@@ -42,7 +42,7 @@ public partial class PipelineProductionCompletion
 
     private string? Branch => _setup?.Analysis?.Branch is { Length: > 0 } read ? read : Pipeline.SourceBranch;
 
-    private IReadOnlyList<OmniOption<string>> ServerOptions =>
+    private IReadOnlyList<LyraOption<string>> ServerOptions =>
         (_setup?.Analysis?.Servers ?? []).ToOptions(item => item.Name, item => item.Name);
 
     private string? ServerValue => _setup?.Server;

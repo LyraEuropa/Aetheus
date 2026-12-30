@@ -4,8 +4,9 @@ using System.Text.Json;
 namespace Aetheus.Front.Components.Shared;
 
 /// <summary>
-/// Checks the deployed application version every <see cref="Interval"/> until a new one is found or the
-/// monitor is disposed. A check that fails never ends the loop: an expected failure (network, timeout,
+/// Checks the deployed application version once as soon as it is started (a tab shown after a deployment
+/// is told at once), then every <see cref="Interval"/> until a new one is found or the monitor is
+/// disposed. A check that fails never ends the loop: an expected failure (network, timeout,
 /// unreadable settings) leaves a Debug line, any other one a Warning, and the next interval checks again.
 /// </summary>
 internal sealed class ApplicationVersionMonitor(
@@ -57,11 +58,15 @@ internal sealed class ApplicationVersionMonitor(
     {
         using var http = httpFactory.CreateClient();
         http.BaseAddress = baseAddress;
+        var firstCheck = true;
         while (!ct.IsCancellationRequested)
         {
             try
             {
-                await Task.Delay(Interval, _clock, ct);
+                // The first pass checks at once; every later pass (after a failed check too) waits the interval.
+                if (!firstCheck)
+                    await Task.Delay(Interval, _clock, ct);
+                firstCheck = false;
                 if (await CheckAsync(http, currentVersion, onNewVersionAvailable, ct))
                     return;
             }

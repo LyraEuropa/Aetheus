@@ -5,25 +5,25 @@
    actually show when that is not the server's (an Aetheus.Telemetry package older than 1.1.0). *@
 @if (_interval is not null && (ShowSetting || HourlyPoints || ObservationText is not null))
 {
-    <OmniStack Gap="OmniSpacing.XSmall" Class="@Class" data-testid="telemetry-send-interval">
+    <LyraStack Gap="LyraSpacing.XSmall" Class="@Class" data-testid="telemetry-send-interval">
         @if (ShowSetting)
         {
-            <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" data-testid="telemetry-send-interval-setting">@SettingText</OmniText>
+            <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted" data-testid="telemetry-send-interval-setting">@SettingText</LyraText>
         }
         @if (HourlyPoints)
         {
-            <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted">@L["TelemetrySendIntervalHourly"]</OmniText>
+            <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted">@L["TelemetrySendIntervalHourly"]</LyraText>
         }
         @if (ObservationText is { } observation)
         {
             @if (_interval.ObservedIntervalSeconds is null)
             {
-                <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" data-testid="telemetry-send-interval-observation">@observation</OmniText>
+                <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted" data-testid="telemetry-send-interval-observation">@observation</LyraText>
             }
             else
             {
-                <OmniAlert Severity="OmniSeverity.Warning" data-testid="telemetry-send-interval-observation">@observation</OmniAlert>
+                <LyraAlert Severity="LyraSeverity.Warning" data-testid="telemetry-send-interval-observation">@observation</LyraAlert>
             }
         }
-    </OmniStack>
+    </LyraStack>
 }

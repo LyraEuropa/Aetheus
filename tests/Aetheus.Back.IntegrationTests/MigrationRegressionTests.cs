@@ -110,6 +110,51 @@ public sealed class MigrationRegressionTests(PostgresFixture fixture) : IClassFi
         Assert.True(await db.Projects.AnyAsync(p => p.Name == "Survives Down/Up", cancellationToken: TestContext.Current.CancellationToken));
     }
 
+    /// <summary>DET-29: the repository a project kept as its source. Down loses the choice and nothing else, Up brings the column
+    /// back empty; a repository that goes clears it, and a project that goes takes both.</summary>
+    [Fact]
+    [Trait("Category", "RollbackRelevant")]
+    public async Task AddProjectSourceRepository_DownThenUp_KeepsTheProjectAndItsRepository()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await ResetDatabaseAsync();
+        await using var db = new AppDbContext(BuildOptions());
+        await db.Database.MigrateAsync(ct);
+        var migrations = db.Database.GetMigrations().ToList();
+        var target = migrations.IndexOf("20261229005502_AddProjectSourceRepository");
+        Assert.True(target > 0);
+        var project = new Project { Name = "zz-dt29-source", OrganizationId = await SeededOrganizationIdAsync(db) };
+        var repository = new GitInternalRepo { Project = project, Name = "zz-dt29-kept", Slug = "zz-dt29-kept" };
+        db.GitInternalRepos.Add(repository);
+        await db.SaveChangesAsync(ct);
+        project.SourceRepositoryId = repository.Id;
+        await db.SaveChangesAsync(ct);
+        db.ChangeTracker.Clear();
+        const string column = """
+            SELECT COUNT(*) FROM information_schema.columns WHERE table_name = 'Projects' AND column_name = 'SourceRepositoryId'
+            """;
+        Assert.Equal(1, await ScalarAsync(db, column));
+        var migrator = db.GetService<IMigrator>();
+
+        await migrator.MigrateAsync(migrations[target - 1], ct);
+        Assert.Equal(0, await ScalarAsync(db, column));
+
+        await migrator.MigrateAsync(cancellationToken: ct);
+        Assert.Null(await db.Projects.Where(row => row.Id == project.Id).Select(row => row.SourceRepositoryId).SingleAsync(ct));
+        Assert.True(await db.GitInternalRepos.AnyAsync(row => row.Id == repository.Id, ct));
+
+        await db.Projects.Where(row => row.Id == project.Id).ExecuteUpdateAsync(set => set.SetProperty(row => row.SourceRepositoryId, repository.Id), ct);
+        await db.GitInternalRepos.Where(row => row.Id == repository.Id).ExecuteDeleteAsync(ct);
+        Assert.Null(await db.Projects.Where(row => row.Id == project.Id).Select(row => row.SourceRepositoryId).SingleAsync(ct));
+
+        var other = new GitInternalRepo { ProjectId = project.Id, Name = "zz-dt29-other", Slug = "zz-dt29-other" };
+        db.GitInternalRepos.Add(other);
+        await db.SaveChangesAsync(ct);
+        await db.Projects.Where(row => row.Id == project.Id).ExecuteUpdateAsync(set => set.SetProperty(row => row.SourceRepositoryId, other.Id), ct);
+        await db.Projects.Where(row => row.Id == project.Id).ExecuteDeleteAsync(ct);
+        Assert.False(await db.GitInternalRepos.AnyAsync(row => row.ProjectId == project.Id, ct));
+    }
+
     [Fact]
     public async Task AddAlertRuleProvisioningKey_WithDuplicateLegacyCandidates_AssignsOnlyOneManagedKey()
     {
@@ -349,6 +394,48 @@ public sealed class MigrationRegressionTests(PostgresFixture fixture) : IClassFi
     /// Drops every object in the public schema so each test starts from a pristine database
     /// (the container is shared across the test run for speed).
     /// </summary>
+    /// <summary>
+    /// <c>UnlimitedGradeSnapshot</c> removes the limit of a stored grade: the rows and the files of the table stay the same (no
+    /// rewrite), and what the previous release does, a value sent as the bounded type it maps, still works.
+    /// </summary>
+    [Fact]
+    public async Task UnlimitedGradeSnapshot_RewritesNothing_AndThePreviousReleaseStillWrites()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await ResetDatabaseAsync();
+        await using var db = new AppDbContext(BuildOptions());
+        var migrations = db.Database.GetMigrations().ToList();
+        const string target = "20261228014400_UnlimitedGradeSnapshot";
+        var index = migrations.IndexOf(target);
+        Assert.True(index > 0, $"Could not locate migration {target} after a predecessor.");
+        var migrator = db.GetService<IMigrator>();
+        await migrator.MigrateAsync(migrations[index - 1], ct);
+        // No parent row: the subject is the column, and a check of the keys is of no use to it.
+        const string insert =
+            """
+            INSERT INTO "AnalysisEvaluations" ("OrganizationId", "ProjectId", "AnalysisReportId", "Status", "PolicySnapshotJson",
+                "PolicySnapshotHash", "GradeCompleteness", "GradeSnapshotJson", "GradeSnapshotHash", "BlockerCount", "WarningCount", "EvaluatedAt", "CreatedAt")
+            VALUES (1, 1, @report, 0, '[]', '', 0, @grade, '', 0, 0, now(), now());
+            """;
+        await db.Database.OpenConnectionAsync(ct);
+        await db.Database.ExecuteSqlRawAsync("SET session_replication_role = replica;", ct);
+        await InsertAsync(1, new string('a', 100_000), NpgsqlTypes.NpgsqlDbType.Varchar);
+        var tooLong = await Assert.ThrowsAsync<PostgresException>(() => InsertAsync(2, new string('b', 100_001), NpgsqlTypes.NpgsqlDbType.Text));
+        Assert.Equal(PostgresErrorCodes.StringDataRightTruncation, tooLong.SqlState);
+        const string filenode = """SELECT pg_relation_filenode('"AnalysisEvaluations"')::int;""";
+        var before = await ScalarAsync(db, filenode);
+
+        await migrator.MigrateAsync(target, ct);
+
+        Assert.Equal(before, await ScalarAsync(db, filenode));
+        await InsertAsync(2, new string('b', 300_000), NpgsqlTypes.NpgsqlDbType.Text);
+        await InsertAsync(3, new string('c', 100_000), NpgsqlTypes.NpgsqlDbType.Varchar);
+        Assert.Equal(500_000, await ScalarAsync(db, """SELECT sum(length("GradeSnapshotJson")) FROM "AnalysisEvaluations";"""));
+
+        Task InsertAsync(int report, string grade, NpgsqlTypes.NpgsqlDbType type) => db.Database.ExecuteSqlRawAsync(
+            insert, [new NpgsqlParameter("report", report), new NpgsqlParameter("grade", type) { Value = grade }], ct);
+    }
+
     private async Task ResetDatabaseAsync()
     {
         await using var db = new AppDbContext(BuildOptions());

@@ -120,7 +120,7 @@ public sealed class EnumMarkupLocalizationAuditTests
         // "Gate" was a literal Title on the analysis portfolio while the same word is a resx key: a literal
         // title never reaches the French file. Only the technical acronyms below may stay literal.
         var technical = new HashSet<string>(StringComparer.Ordinal) { "ID", "UID", "DKIM", "DNS" };
-        var literal = new Regex(@"<OmniDataGridColumn\b[^>]*?\sTitle=""(?<title>[A-Za-z][^""@]*)""", RegexOptions.Compiled);
+        var literal = new Regex(@"<LyraDataGridColumn\b[^>]*?\sTitle=""(?<title>[A-Za-z][^""@]*)""", RegexOptions.Compiled);
         var root = RepositoryScan.Root;
         var offenders = new List<string>();
 
@@ -142,8 +142,8 @@ public sealed class EnumMarkupLocalizationAuditTests
     [Fact]
     public void A_Dropdown_Option_Of_An_Enum_Is_Never_Labelled_With_The_Enum_Name()
     {
-        // new OmniOption<GitProviderType>(t, t.ToString()) lists "AetheusGit" or "HttpsToken" in the dropdown.
-        var raw = new Regex(@"new\s+OmniOption<(?<type>\w+)>\(\s*(?<v>\w+)\s*,\s*\k<v>\.ToString\(\)\s*\)", RegexOptions.Compiled);
+        // new LyraOption<GitProviderType>(t, t.ToString()) lists "AetheusGit" or "HttpsToken" in the dropdown.
+        var raw = new Regex(@"new\s+LyraOption<(?<type>\w+)>\(\s*(?<v>\w+)\s*,\s*\k<v>\.ToString\(\)\s*\)", RegexOptions.Compiled);
         var root = RepositoryScan.Root;
         var offenders = new List<string>();
 

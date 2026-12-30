@@ -28,6 +28,9 @@ internal static class AnalysisPolicyRequestValidator
         if (policy.Id != 0 && !string.IsNullOrWhiteSpace(policy.PolicyKey)
             && !string.Equals(policy.PolicyKey, requestedKey, StringComparison.Ordinal))
             throw new BadRequestException("A policy key cannot be changed after creation.");
+        if (AnalysisDefaultPolicyCatalog.IsRetired(requestedKey))
+            throw new BadRequestException(
+                $"The policy key '{requestedKey}' belongs to a retired system rule and applies nothing. Choose another key.");
         policy.PolicyKey = requestedKey;
         policy.Name = request.Name.Trim();
         policy.Category = request.Category;

@@ -75,8 +75,8 @@ public class RolesDeepTests : BunitContext
         var cut = await RenderLoadedAsync();
         cut.WaitForState(() => !cut.Markup.Contains("rz-progressbar-circular"));
 
-        // OnCreate opens the RoleCreateDialog via the OmniDialogService.
-        var dialog = Services.GetRequiredService<OmniDialogService>();
+        // OnCreate opens the RoleCreateDialog via the LyraDialogService.
+        var dialog = Services.GetRequiredService<LyraDialogService>();
         Type? openedDialog = null;
         dialog.OnOpen += (_, type, _, _) => openedDialog = type;
 

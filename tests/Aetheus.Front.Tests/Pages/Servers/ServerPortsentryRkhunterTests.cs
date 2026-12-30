@@ -61,7 +61,7 @@ public class ServerPortsentryRkhunterTests : BunitContext
 
         Assert.Contains("Restart", cut.Markup, StringComparison.Ordinal);
         // Installed, running and the version are not repeated in the header (R-120 rule; the version is in the title).
-        Assert.DoesNotContain("Installed", cut.FindAll(".omni-badge").Select(b => b.TextContent.Trim()));
+        Assert.DoesNotContain("Installed", cut.FindAll(".lyra-badge").Select(b => b.TextContent.Trim()));
         Assert.DoesNotContain("v1.2", cut.Markup, StringComparison.Ordinal);
         Assert.Contains("PortsentryMode_atcp", cut.Markup, StringComparison.Ordinal);
     }

@@ -6,16 +6,21 @@ namespace Aetheus.Front.Components.Shared;
 /// <summary>
 /// Tracks the organizations the user may work in and the currently active one. A member may choose among its
 /// memberships (<c>/api/organizations/me</c>); a site Admin, who belongs to no organization by default, may
-/// choose among every organization the server lists as administered, or "all of them" (<see cref="Active"/> null,
+/// choose among every organization the server lists as administered. Whoever has several may also choose "all of them"
+/// (<see cref="Active"/> null,
 /// <see cref="AllOrganizationsId"/> in the preference). The active org id is a user preference (R1-66), so it
-/// survives reloads. UI components subscribe to <see cref="Changed"/> to react to switches.
+/// survives reloads. It is the site's only choice (ORG25-1): every request and realtime connection carries it
+/// (<see cref="OrganizationChoice"/>), and the shell starts the pages again on <see cref="Switched"/>.
 /// The client only narrows what the server lists: each endpoint that takes an organization still refuses a
 /// caller who is neither a member of it nor a site Admin, whatever this service holds.
+/// Without a choice yet, a site Admin starts on every organization, so nothing seems to be missing; anyone else starts
+/// on its first membership.
 /// </summary>
 public sealed class ActiveOrganizationService(
-    ApiClient api, IUserPreferences preferences, AuthStateProvider auth, ILogger<ActiveOrganizationService>? logger = null)
+    ApiClient api, IUserPreferences preferences, AuthStateProvider auth, ILogger<ActiveOrganizationService>? logger = null,
+    OrganizationChoice? choice = null, UnsavedChangesGate? unsaved = null)
 {
-    /// <summary>The choice that stands for every organization (a site Admin only): the preference value and
+    /// <summary>The choice that stands for every organization the user may read: the preference value and
     /// the option's value in the pickers.</summary>
     public const int AllOrganizationsId = 0;
 
@@ -23,10 +28,27 @@ public sealed class ActiveOrganizationService(
     public MyOrganizationDto? Active { get; private set; }
     public bool IsLoaded { get; private set; }
 
-    /// <summary>True for a site Admin: "all organizations" is a valid choice, not only one organization.</summary>
-    public bool CanChooseAll => auth.IsAdmin;
+    /// <summary>What a page that shows one organization at a time (the planner) works on: the one chosen, else the only one
+    /// there is; null when the user has to pick one.</summary>
+    public MyOrganizationDto? OnlyOne => Active ?? (Available is [var only] ? only : null);
 
+    /// <summary>"All organizations" is a valid choice for a site Admin and for a member of several.</summary>
+    public bool CanChooseAll => auth.IsAdmin || Available.Count > 1;
+
+    /// <summary>True when a resource may be created for the whole platform, owned by no organization (ORG25-2): only by a
+    /// site Admin with every organization chosen. The server refuses it otherwise.</summary>
+    public bool CanCreateForPlatform => auth.IsAdmin && Active is null;
+
+    /// <summary>True when a creation form still misses its organization: <paramref name="organizationId"/> is null while
+    /// the user has organizations to choose from.</summary>
+    public bool MustBeNamed(int? organizationId) => organizationId is null && Available.Count > 0;
+
+    /// <summary>The list or the choice changed, whatever the reason (a load, a sign-out, a switch).</summary>
     public event Action? Changed;
+
+    /// <summary>The user switched to another organization (or to all of them), after <see cref="Changed"/>: what the site
+    /// shows is to be read again.</summary>
+    public event Action? Switched;
 
     public async Task RefreshAsync(CancellationToken ct = default)
     {
@@ -34,31 +56,42 @@ public sealed class ActiveOrganizationService(
         Available = auth.IsAdmin ? await AllOrganizationsAsync(memberships, ct).ConfigureAwait(false) : memberships;
 
         var stored = await TryGetStoredAsync().ConfigureAwait(false);
-        Active = auth.IsAdmin && stored == AllOrganizationsId
+        Active = CanChooseAll && stored == AllOrganizationsId
             ? null
-            : Available.FirstOrDefault(o => o.Id == stored) ?? memberships.FirstOrDefault();
+            : Available.FirstOrDefault(o => o.Id == stored) ?? (auth.IsAdmin ? null : memberships.FirstOrDefault());
         IsLoaded = true;
+        choice?.Set(Active?.Id);
         Changed?.Invoke();
     }
 
     /// <summary>Chooses <paramref name="organizationId"/>, or every organization with
-    /// <see cref="AllOrganizationsId"/> (a site Admin only). An organization that is not in
-    /// <see cref="Available"/> is ignored.</summary>
+    /// <see cref="AllOrganizationsId"/> (<see cref="CanChooseAll"/>). An organization that is not in
+    /// <see cref="Available"/> is ignored, and so is the choice of a user who keeps the unsaved work it would drop
+    /// (<see cref="UnsavedChangesGate"/>).</summary>
     public async Task SetActiveAsync(int organizationId)
     {
         if (organizationId == AllOrganizationsId)
         {
-            if (!auth.IsAdmin || Active is null) return;
+            if (!CanChooseAll || Active is null || !await MayLeaveAsync().ConfigureAwait(false)) return;
             Active = null;
             await preferences.SetAsync(PreferenceKeys.ActiveOrganization, AllOrganizationsId).ConfigureAwait(false);
-            Changed?.Invoke();
+            AnnounceSwitch();
             return;
         }
         var match = Available.FirstOrDefault(o => o.Id == organizationId);
-        if (match is null || (Active is not null && Active.Id == match.Id)) return;
+        if (match is null || (Active is not null && Active.Id == match.Id) || !await MayLeaveAsync().ConfigureAwait(false)) return;
         Active = match;
         await preferences.SetAsync(PreferenceKeys.ActiveOrganization, match.Id).ConfigureAwait(false);
+        AnnounceSwitch();
+    }
+
+    private Task<bool> MayLeaveAsync() => unsaved?.MayDiscardAsync() ?? Task.FromResult(true);
+
+    private void AnnounceSwitch()
+    {
+        choice?.Set(Active?.Id);
         Changed?.Invoke();
+        Switched?.Invoke();
     }
 
     public void Clear()
@@ -66,6 +99,7 @@ public sealed class ActiveOrganizationService(
         Available = [];
         Active = null;
         IsLoaded = false;
+        choice?.Set(null);
         Changed?.Invoke();
     }
 

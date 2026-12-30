@@ -77,6 +77,7 @@ public class MainLayoutRenderTests : BunitContext
         // Wire ActiveOrganizationService
         var orgs = new ActiveOrganizationService(api, new Aetheus.Front.Tests.TestDoubles.InMemoryUserPreferences(), auth);
         SetProperty(instance, "Orgs", orgs);
+        SetProperty(instance, "OrganizationChoice", Services.GetRequiredService<OrganizationChoice>());
 
         // Wire the shared busy veil (R-99)
         SetProperty(instance, "Veil", Services.GetRequiredService<BusyVeil>());

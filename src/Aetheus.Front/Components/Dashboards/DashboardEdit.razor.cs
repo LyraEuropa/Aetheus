@@ -26,12 +26,12 @@ public partial class DashboardEdit
     private bool _saving;
     private int? _dragIndex;
 
-    private List<OmniOption<DashboardWidgetType>> WidgetTypeOptions = [];
+    private List<LyraOption<DashboardWidgetType>> WidgetTypeOptions = [];
 
     protected override void OnInitialized()
     {
         WidgetTypeOptions = Enum.GetValues<DashboardWidgetType>()
-            .Select(t => new OmniOption<DashboardWidgetType>(t, L.Localize(t)))
+            .Select(t => new LyraOption<DashboardWidgetType>(t, L.Localize(t)))
             .ToList();
 
         if (!Auth.IsAdmin)

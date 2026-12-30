@@ -4,7 +4,7 @@ using System.Text.RegularExpressions;
 namespace Aetheus.Front.Tests.Architecture;
 
 /// <summary>
-/// R-99: a deletion, or any action started from a destructive confirmation, holds the one page veil (OE's OmniPageVeil) while it runs. A page or
+/// R-99: a deletion, or any action started from a destructive confirmation, holds the one page veil (LE's LyraPageVeil) while it runs. A page or
 /// section runs it through the shared <c>BusyVeil</c> (<c>Veil.RunAsync(</c>, the page veil is up);
 /// a dialog that runs the action itself holds the page veil while it runs (<c>VeilHold</c> in its markup, bound to its busy flag).
 /// The guard counts, per source, the destructive confirmations it builds (<c>Destructive = true</c>,
@@ -27,8 +27,8 @@ public sealed class DestructiveConfirmationVeilGuardTests
     /// <summary>Confirmations that are deliberately not under the shared veil, with the number of them and why.</summary>
     private static readonly Dictionary<string, (int Count, string Reason)> Exempt = new(StringComparer.Ordinal)
     {
-        ["Components/MailTemplates/MailTemplates.razor.cs"] =
-            (1, "Discarding unsaved edits when another template is picked: local state only, no call to the server."),
+        ["Components/Shared/UnsavedChangesGate.cs"] =
+            (1, "Discarding unsaved edits when another organization or mail template is picked: local state only, no call to the server."),
         ["Components/Pipelines/VisualPipelineEditor.razor.cs"] =
             (1, "Removing a stage from the draft in the editor: local state only, the pipeline is saved later by the page."),
         ["Components/Pipelines/PipelineEdit.razor.cs"] =
@@ -111,12 +111,12 @@ public sealed class DestructiveConfirmationVeilGuardTests
     }
 
     [Theory]
-    [InlineData("new OmniConfirmOptions { Destructive = true, OkButtonText = x }", 1)]
+    [InlineData("new LyraConfirmOptions { Destructive = true, OkButtonText = x }", 1)]
     [InlineData("var ok = await Confirm.ConfirmDeleteAsync(\"k\", \"t\", name);", 1)]
     [InlineData("var ok = await Dialog.Confirm(m, t, ConfirmOptions(destructive, verb));", 1)]
     [InlineData("private async Task<bool> ConfirmDeleteAsync(string name) =>", 0)]
-    [InlineData("private OmniConfirmOptions ConfirmOptions(bool destructive, string verb) => new()", 0)]
-    [InlineData("new OmniConfirmOptions { Destructive = false }", 0)]
+    [InlineData("private LyraConfirmOptions ConfirmOptions(bool destructive, string verb) => new()", 0)]
+    [InlineData("new LyraConfirmOptions { Destructive = false }", 0)]
     public void TheDetector_RecognisesEachWayOfBuildingADestructiveConfirmation(string line, int expected) =>
         Assert.Equal(expected, CountConfirmations(line));
 

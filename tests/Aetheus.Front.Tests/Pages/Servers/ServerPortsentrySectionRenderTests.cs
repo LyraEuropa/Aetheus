@@ -308,7 +308,7 @@ public class ServerPortsentrySectionRenderTests : BunitContext
         var whitelistField = typeof(ServerPortsentrySection).GetField("_whitelist", Priv)!;
         whitelistField.SetValue(cut.Instance, new List<PortsentryWhitelistIpDto> { entry });
 
-        var dialog = (Aetheus.Front.Tests.TestDoubles.ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+        var dialog = (Aetheus.Front.Tests.TestDoubles.ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
         dialog.ConfirmResult = true;
 
         var method = typeof(ServerPortsentrySection).GetMethod("RemoveWhitelistIpAsync", Priv)!;
@@ -322,14 +322,14 @@ public class ServerPortsentrySectionRenderTests : BunitContext
     // ── Static helpers ────────────────────────────────────────────────────────
 
     [Theory]
-    [InlineData(0, OmniTone.Success)]
-    [InlineData(3, OmniTone.Warning)]
-    [InlineData(5, OmniTone.Warning)]
-    [InlineData(10, OmniTone.Danger)]
-    public void GetBlockedCountBadgeStyle_ReturnsExpected(int count, OmniTone expected)
+    [InlineData(0, LyraTone.Success)]
+    [InlineData(3, LyraTone.Warning)]
+    [InlineData(5, LyraTone.Warning)]
+    [InlineData(10, LyraTone.Danger)]
+    public void GetBlockedCountBadgeStyle_ReturnsExpected(int count, LyraTone expected)
     {
         var method = typeof(ServerPortsentrySection).GetMethod("GetBlockedCountBadgeStyle", StaticPriv)!;
-        var result = (OmniTone)method.Invoke(null, [count])!;
+        var result = (LyraTone)method.Invoke(null, [count])!;
         Assert.Equal(expected, result);
     }
 
@@ -353,7 +353,7 @@ public class ServerPortsentrySectionRenderTests : BunitContext
     public async Task UnblockIpAsync_Confirmed_PostsUnblockRequest()
     {
         var cut = RenderInstalled();
-        var dialog = (Aetheus.Front.Tests.TestDoubles.ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+        var dialog = (Aetheus.Front.Tests.TestDoubles.ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
         dialog.ConfirmResult = true;
         var method = typeof(ServerPortsentrySection).GetMethod("UnblockIpAsync", Priv)!;
 

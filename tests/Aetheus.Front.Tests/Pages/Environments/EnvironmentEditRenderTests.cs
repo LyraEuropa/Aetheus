@@ -114,10 +114,10 @@ public class EnvironmentEditRenderTests : BunitContext
     {
         var method = typeof(EnvironmentEdit).GetMethod("TypeStyle", BindingFlags.NonPublic | BindingFlags.Static)!;
 
-        Assert.Equal(OmniTone.Danger, method.Invoke(null, [EnvironmentType.Production]));
-        Assert.Equal(OmniTone.Warning, method.Invoke(null, [EnvironmentType.Staging]));
-        Assert.Equal(OmniTone.Accent, method.Invoke(null, [EnvironmentType.Testing]));
-        Assert.Equal(OmniTone.Success, method.Invoke(null, [EnvironmentType.Development]));
+        Assert.Equal(LyraTone.Danger, method.Invoke(null, [EnvironmentType.Production]));
+        Assert.Equal(LyraTone.Warning, method.Invoke(null, [EnvironmentType.Staging]));
+        Assert.Equal(LyraTone.Accent, method.Invoke(null, [EnvironmentType.Testing]));
+        Assert.Equal(LyraTone.Success, method.Invoke(null, [EnvironmentType.Development]));
     }
 
     [Fact]

@@ -256,6 +256,7 @@ public class HeartbeatServiceTests
                 h.PipelineRunnerAvailable == true
                 && h.AgentCapabilities!.Contains(AgentCapabilities.PipelineBuild)
                 && h.AgentCapabilities.Contains(AgentCapabilities.PipelineFunctions)
+                && h.AgentCapabilities.Contains(AgentCapabilities.BuildWarningsFunction)
                 && !h.AgentCapabilities.Contains(AgentCapabilities.DeploymentFunctions)),
             Arg.Any<CancellationToken>());
     }
@@ -271,6 +272,7 @@ public class HeartbeatServiceTests
                 h.AgentCapabilities != null
                 && !h.AgentCapabilities.Contains(AgentCapabilities.PipelineBuild)
                 && !h.AgentCapabilities.Contains(AgentCapabilities.PipelineFunctions)
+                && !h.AgentCapabilities.Contains(AgentCapabilities.BuildWarningsFunction)
                 && !h.AgentCapabilities.Contains(AgentCapabilities.DeploymentFunctions)),
             Arg.Any<CancellationToken>());
     }

@@ -134,13 +134,15 @@ internal static class PipelineSetupYamlBuilder
     /// <summary>D18-24f: what the two CI pipelines of a desktop application declare, only from what the repository holds (nothing is
     /// guessed): the Linux CI the solution filter, the Windows CI the MAUI project, its Windows framework and the setup's product
     /// description and license. The control MSI of the Linux CI (<c>APPLICATION_DESKTOP_CONTROL_PROJECT</c>, a project that compiles on
-    /// Linux and publishes the main executable) and the version of the Linux oe-installer cannot be read from the repository: the
+    /// Linux and publishes the main executable) and the version of the Linux lyra-installer cannot be read from the repository: the
     /// user declares them (docs/runbooks/application-de-bureau-maui-sur-agent-windows.md). The security pipeline learns that a setup
     /// exists, so it reads the runtime manifests of the Windows CI.</summary>
     private static IEnumerable<(string Key, string Value)> DesktopVariables(bool? windowsCi, string templateName, PipelineSetupYamlInput input)
     {
         if (input.Desktop is not { } desktop) yield break;
-        if (windowsCi == false) yield return ("APPLICATION_SOLUTION_FILE", desktop.SolutionFilter);
+        // The quality re-measures the coverage from the same filter when the Linux CI sealed none (user decision 2026-12-21).
+        if (windowsCi == false || DeliveryTemplateNames.Is(templateName, DeliveryTemplateNames.Quality))
+            yield return ("APPLICATION_SOLUTION_FILE", desktop.SolutionFilter);
         if (windowsCi == true)
         {
             yield return ("APPLICATION_DESKTOP_PROJECT", desktop.Project);
@@ -304,8 +306,11 @@ internal static class PipelineSetupYamlBuilder
         yield return ("APPLICATION_QA_EXTENDED_ENABLED", Flag(input.QaExtended));
         yield return ("APPLICATION_SECURITY_HISTORY_ENABLED", Flag(input.SecurityHistory));
         foreach (var (variable, role) in PipelineVariables(input.AnalyticsPackageTemplate))
-            if (input.CreatedSuffixes.Contains(role) || input.ExistingPipelines?.Contains($"{input.Prefix}-{role}") == true)
-                yield return (variable, $"{input.Prefix}-{role}");
+        {
+            var name = PipelineSetupRoles.NameIn(input.ExistingPipelines, input.Prefix, role);
+            if (input.CreatedSuffixes.Contains(role) || input.ExistingPipelines?.Contains(name) == true)
+                yield return (variable, name);
+        }
     }
 
     /// <summary>The pipeline-name variables the templates read, with the suffix of the pipeline each names.</summary>

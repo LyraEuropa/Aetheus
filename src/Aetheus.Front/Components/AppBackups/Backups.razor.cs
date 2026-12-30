@@ -11,7 +11,7 @@ public partial class Backups : IAsyncDisposable
     [Inject] private BusyVeil Veil { get; set; } = default!;
     [Inject] private ApiClient Api { get; set; } = default!;
     [Inject] private NotifyHelper Toast { get; set; } = default!;
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private BreadcrumbService Breadcrumb { get; set; } = default!;
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
     [Inject] private HubConnectionFactory HubFactory { get; set; } = default!;
@@ -290,7 +290,7 @@ public partial class Backups : IAsyncDisposable
     {
         var confirmed = await Dialog.Confirm(
             string.Format(L["BackupDeleteConfirm"].Value, p.Name), L["Delete"].Value,
-            new OmniConfirmOptions { Destructive = true, OkButtonText = L["Delete"].Value, CancelButtonText = L["GoBack"].Value });
+            new LyraConfirmOptions { Destructive = true, OkButtonText = L["Delete"].Value, CancelButtonText = L["GoBack"].Value });
         if (confirmed != true) return;
 
         await Veil.RunAsync(async () =>
@@ -385,18 +385,18 @@ public partial class Backups : IAsyncDisposable
     private string ProjectName(int id) => _projects.FirstOrDefault(x => x.Id == id).Name ?? id.ToString();
     private string ServerName(int id) => _servers.FirstOrDefault(x => x.Id == id).Name ?? id.ToString();
 
-    private OmniTone RunStatusStyle(BackupRunStatus s) => s switch
+    private LyraTone RunStatusStyle(BackupRunStatus s) => s switch
     {
-        BackupRunStatus.Succeeded => OmniTone.Success,
-        BackupRunStatus.Failed => OmniTone.Danger,
-        _ => OmniTone.Accent
+        BackupRunStatus.Succeeded => LyraTone.Success,
+        BackupRunStatus.Failed => LyraTone.Danger,
+        _ => LyraTone.Accent
     };
 
-    private OmniTone RestoreStyle(RestoreCheckStatus s) => s switch
+    private LyraTone RestoreStyle(RestoreCheckStatus s) => s switch
     {
-        RestoreCheckStatus.Verified => OmniTone.Success,
-        RestoreCheckStatus.Failed => OmniTone.Danger,
-        _ => OmniTone.Neutral
+        RestoreCheckStatus.Verified => LyraTone.Success,
+        RestoreCheckStatus.Failed => LyraTone.Danger,
+        _ => LyraTone.Neutral
     };
 
     private string RestoreLabel(RestoreCheckStatus s) => s switch

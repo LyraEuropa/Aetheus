@@ -13,7 +13,7 @@ public partial class AetheusDataGrid<TItem> where TItem : notnull
     [Parameter] public IEnumerable<TItem>? Data { get; set; }
     [Parameter] public int Count { get; set; }
 
-    /// <summary>Expose page-owned loading through OE's Busy state so manual and grid-owned requests
+    /// <summary>Expose page-owned loading through LE's Busy state so manual and grid-owned requests
     /// use the same progress indicator.</summary>
     [Parameter] public bool IsLoading { get; set; }
     [Parameter] public EventCallback<GridLoadArgs> LoadData { get; set; }
@@ -23,7 +23,7 @@ public partial class AetheusDataGrid<TItem> where TItem : notnull
     /// load returns (a parameter would only arrive with the page's next render). Required with
     /// <see cref="LoadData"/>, paged or virtualized.
     /// </summary>
-    [Parameter] public Func<OmniDataGridResult<TItem>>? VirtualData { get; set; }
+    [Parameter] public Func<LyraDataGridResult<TItem>>? VirtualData { get; set; }
     [Parameter] public RenderFragment? Columns { get; set; }
     [Parameter] public bool AllowSorting { get; set; } = true;
     [Parameter] public bool AllowFiltering { get; set; } = true;
@@ -31,31 +31,31 @@ public partial class AetheusDataGrid<TItem> where TItem : notnull
 
     /// <summary>
     /// O-12: the column chooser of the header bar freezes or unfreezes each column, and offers to reset the
-    /// layout (order, frozen columns, widths) the user's saved state keeps; OE keeps every grid's state per user
+    /// layout (order, frozen columns, widths) the user's saved state keeps; LE keeps every grid's state per user
     /// (<c>PersistGridState</c>, FrontHostSetup). Hidden by default on every grid (user decisions 2026-11-28 and
-    /// 2026-12-16): turning it on makes OE draw a separate header bar above the column headers, which the user
+    /// 2026-12-16): turning it on makes LE draw a separate header bar above the column headers, which the user
     /// does not want; a grid opts in only when the user asks for it (PLAN-001 O-25 stays open for a freeze
     /// control that adds no separate bar).
     /// </summary>
     [Parameter] public bool AllowColumnFreeze { get; set; }
-    [Parameter] public OmniDataGridFilterMode FilterMode { get; set; } = OmniDataGridFilterMode.Simple;
+    [Parameter] public LyraDataGridFilterMode FilterMode { get; set; } = LyraDataGridFilterMode.Simple;
     [Parameter] public int PageSize { get; set; } = 20;
     [Parameter] public bool Virtualize { get; set; } = AetheusGrid.Virtualization;
     [Parameter] public int VirtualizationOverscanCount { get; set; } = 3;
-    [Parameter] public OmniDensity Density { get; set; } = OmniDensity.Compact;
+    [Parameter] public LyraDensity Density { get; set; } = LyraDensity.Compact;
     [Parameter] public string? EmptyText { get; set; }
     [Parameter] public RenderFragment? EmptyTemplate { get; set; }
     [Parameter] public bool AutoLoad { get; set; } = true;
     [Parameter] public EventCallback<TItem> RowClick { get; set; }
     [Parameter] public EventCallback<TItem> RowUpdate { get; set; }
-    [Parameter] public Action<OmniDataGridRowRenderArgs<TItem>>? RowRender { get; set; }
-    [Parameter] public OmniDataGridRowMode EditMode { get; set; } = OmniDataGridRowMode.Single;
+    [Parameter] public Action<LyraDataGridRowRenderArgs<TItem>>? RowRender { get; set; }
+    [Parameter] public LyraDataGridRowMode EditMode { get; set; } = LyraDataGridRowMode.Single;
     [Parameter] public bool AllowAltering { get; set; }
 
-    /// <summary>What puts a row in edit mode (OE <c>OmniDataGrid.EditTrigger</c>). <c>Cell</c>: a single click
+    /// <summary>What puts a row in edit mode (LE <c>LyraDataGrid.EditTrigger</c>). <c>Cell</c>: a single click
     /// or key anywhere in a cell whose column has an <c>EditTemplate</c> edits the row, the focus landing in that
     /// cell (recette R-75).</summary>
-    [Parameter] public OmniDataGridEditTrigger EditTrigger { get; set; } = OmniDataGridEditTrigger.Action;
+    [Parameter] public LyraDataGridEditTrigger EditTrigger { get; set; } = LyraDataGridEditTrigger.Action;
 
     /// <summary>Raised when a row enters edit mode, whichever way (a cell, <see cref="EditRow"/>), before its
     /// editors render: the page loads its edit buffers here.</summary>
@@ -71,14 +71,14 @@ public partial class AetheusDataGrid<TItem> where TItem : notnull
 
     /// <summary>Each column filters from a menu in its header, not from a second header row. On by
     /// default for every list; a grid can still turn it off.</summary>
-    [Parameter] public OmniDataGridFilterPlacement FilterPlacement { get; set; } = OmniDataGridFilterPlacement.HeaderMenu;
+    [Parameter] public LyraDataGridFilterPlacement FilterPlacement { get; set; } = LyraDataGridFilterPlacement.HeaderMenu;
 
     /// <summary>Alternating row shades on every list by default.</summary>
     [Parameter] public bool AllowAlternatingRows { get; set; } = true;
 
-    /// <summary>OE row selection (a checkbox column, the selected rows filled). None by default: only a
+    /// <summary>LE row selection (a checkbox column, the selected rows filled). None by default: only a
     /// grid whose rows are chosen and stay chosen asks for it (the release picker, recette R-58).</summary>
-    [Parameter] public OmniDataGridSelectionMode SelectionMode { get; set; }
+    [Parameter] public LyraDataGridSelectionMode SelectionMode { get; set; }
 
     /// <summary>A click on a row also selects it, when <see cref="SelectionMode"/> allows one.</summary>
     [Parameter] public bool AllowRowSelectOnRowClick { get; set; }
@@ -107,7 +107,7 @@ public partial class AetheusDataGrid<TItem> where TItem : notnull
 
     /// <summary>Use AetheusGrid.ExportVariants so Markdown is the export area's blue action and
     /// other formats retain Ghost styling, under the product's STD-BTN exception.</summary>
-    [Parameter] public IReadOnlyDictionary<OmniTableExportFormat, OmniButtonVariant> ExportVariants { get; set; } = AetheusGrid.ExportVariants;
+    [Parameter] public IReadOnlyDictionary<LyraTableExportFormat, LyraButtonVariant> ExportVariants { get; set; } = AetheusGrid.ExportVariants;
 
     /// <summary>
     /// The title of the exported document. Null, the default, writes the page's breadcrumb followed by
@@ -122,22 +122,22 @@ public partial class AetheusDataGrid<TItem> where TItem : notnull
     [Parameter] public string? ExportName { get; set; }
 
     /// <summary>
-    /// The header lines of the exported document (application, period); OE adds the active column filters.
+    /// The header lines of the exported document (application, period); LE adds the active column filters.
     /// Empty, the default, writes the application and the address of the page (<see cref="GridExportContext.Fields"/>).
     /// </summary>
-    [Parameter] public IReadOnlyList<OmniTableExportField> ExportFields { get; set; } = [];
+    [Parameter] public IReadOnlyList<LyraTableExportField> ExportFields { get; set; } = [];
 
     /// <summary>
     /// Reads one page of the rows an export writes, from the API, with the sort and column filters of the
     /// grid: the page's own reading, without the rows, the cache or the error state its
-    /// <see cref="LoadData"/> keeps. OE asks 200 rows at a time until every row is read. A failed read
+    /// <see cref="LoadData"/> keeps. LE asks 200 rows at a time until every row is read. A failed read
     /// throws, so the export fails and says so instead of writing a partial file. The simpler way to
     /// give a <see cref="LoadData"/> grid its export; <see cref="ExportLoad"/> wins when both are set.
     /// </summary>
     [Parameter] public Func<GridLoadArgs, Task<PaginatedResult<TItem>>>? ExportRead { get; set; }
 
     /// <summary> The file name without extension and without date (see <see
-    /// cref="ExportFileNames.Stem"/>); OE appends its generation time and the extension,
+    /// cref="ExportFileNames.Stem"/>); LE appends its generation time and the extension,
     /// <c>aetheus-logs-2026-10-01-0840.md</c>. Null writes the page's breadcrumb past its module,
     /// then <see cref="ExportName"/> (<see cref="GridExportContext.FileName"/>). </summary>
     [Parameter] public string? ExportFileName { get; set; }
@@ -146,7 +146,7 @@ public partial class AetheusDataGrid<TItem> where TItem : notnull
     /// Reads the rows of an export page after page. Required on a grid fed by <see cref="LoadData"/>: that
     /// load replaces the rows the page holds, which an export must not disturb.
     /// </summary>
-    [Parameter] public Func<OmniDataGridLoadRequest, Task<OmniDataGridResult<TItem>>>? ExportLoad { get; set; }
+    [Parameter] public Func<LyraDataGridLoadRequest, Task<LyraDataGridResult<TItem>>>? ExportLoad { get; set; }
 
     /// <summary>
     /// Raised when an export fails; no file is produced. Without a handler, a page that could not be read
@@ -157,7 +157,7 @@ public partial class AetheusDataGrid<TItem> where TItem : notnull
     /// O-11: the key of the column the rows are grouped on when the grid opens (the project of a global
     /// list), as the Supervision groups its applications. The reader removes the group from the group band
     /// and puts it back from the column's header; only the columns left <c>Groupable</c> offer it. A grid fed
-    /// by <see cref="LoadData"/> is paged, not virtualized, while it offers a group (OE draws the groups of
+    /// by <see cref="LoadData"/> is paged, not virtualized, while it offers a group (LE draws the groups of
     /// the rows it holds), and its load reads the active group in <see cref="GridLoadArgs.GroupBy"/>: the
     /// server orders whole groups in a row, so a page never splits one in the middle of other groups.
     /// </summary>
@@ -169,7 +169,7 @@ public partial class AetheusDataGrid<TItem> where TItem : notnull
     [Parameter(CaptureUnmatchedValues = true)] public Dictionary<string, object>? AdditionalAttributes { get; set; }
 
     private bool Groupable => GroupBy is not null;
-    private IReadOnlyList<OmniDataGridGroup> _groups = [];
+    private IReadOnlyList<LyraDataGridGroup> _groups = [];
     private string? _initialGroup;
 
     /// <summary>The column the rows are grouped on now, null once the reader removed the group.</summary>
@@ -177,13 +177,13 @@ public partial class AetheusDataGrid<TItem> where TItem : notnull
 
     // The reader added or removed the group: the server's order changes with it, so the rows are read again.
     // O-12: a saved state restores the groups before the first load, which reads them itself.
-    private async Task OnGroupsChangedAsync(IReadOnlyList<OmniDataGridGroup> groups)
+    private async Task OnGroupsChangedAsync(IReadOnlyList<LyraDataGridGroup> groups)
     {
         _groups = groups;
         if (UsesRemoteLoad && _firstLoadSettled && Grid is not null) await Grid.ReloadAsync();
     }
 
-    public OmniDataGrid<TItem>? Grid { get; private set; }
+    public LyraDataGrid<TItem>? Grid { get; private set; }
     public int CurrentPage => Math.Max(0, _currentPage - 1);
 
     private bool _loadFailed;
@@ -196,15 +196,15 @@ public partial class AetheusDataGrid<TItem> where TItem : notnull
     // Use the page's total for remote pagination, the loader's result for virtualized scrolling and
     // the row count for local grids so each mode measures its actual data source.
     private int? EffectiveCount => UsesRemoteLoad && !EffectiveVirtualize ? Count : null;
-    // OE compares Load delegates by method and target, so rerendering does not reset fetched data;
+    // LE compares Load delegates by method and target, so rerendering does not reset fetched data;
     // its first request follows column registration and includes default filters and sorts.
-    private Func<OmniDataGridLoadRequest, Task<OmniDataGridResult<TItem>>>? EffectiveLoad =>
+    private Func<LyraDataGridLoadRequest, Task<LyraDataGridResult<TItem>>>? EffectiveLoad =>
         UsesRemoteLoad ? LoadRemoteAsync : null;
     // The read behind a row change is quiet (R-10): the page's own loading flag, raised by its LoadData, draws no bar.
     private bool EffectiveBusy => IsLoading && _quietReads == 0;
 
-    private EventCallback<OmniDataGridRowMouseEventArgs<TItem>> EffectiveRowClick => RowClick.HasDelegate
-        ? EventCallback.Factory.Create<OmniDataGridRowMouseEventArgs<TItem>>(this, args => RowClick.InvokeAsync(args.Item))
+    private EventCallback<LyraDataGridRowMouseEventArgs<TItem>> EffectiveRowClick => RowClick.HasDelegate
+        ? EventCallback.Factory.Create<LyraDataGridRowMouseEventArgs<TItem>>(this, args => RowClick.InvokeAsync(args.Item))
         : default;
 
     // Resolve KeyOf through the named public instance property so the wrapper retains a
@@ -259,7 +259,7 @@ public partial class AetheusDataGrid<TItem> where TItem : notnull
         if (!string.Equals(_initialGroup, GroupBy, StringComparison.Ordinal))
         {
             _initialGroup = GroupBy;
-            _groups = GroupBy is null ? [] : [new OmniDataGridGroup(GroupBy)];
+            _groups = GroupBy is null ? [] : [new LyraDataGridGroup(GroupBy)];
         }
 
         if (LoadData.HasDelegate && VirtualData is null)
@@ -290,7 +290,7 @@ public partial class AetheusDataGrid<TItem> where TItem : notnull
     private bool Exports => ShowFooterBar && ExportMarkdown;
 
     /// <summary>The copy button sits beside every Markdown export (recette 2026-11-22: the findings of a project hold
-    /// more than the ten rows OE offers it for by default); past this many rows the clipboard is no place for the list
+    /// more than the ten rows LE offers it for by default); past this many rows the clipboard is no place for the list
     /// and the download stays the way.</summary>
     internal const int CopyMaxRows = 2_000;
 
@@ -298,10 +298,10 @@ public partial class AetheusDataGrid<TItem> where TItem : notnull
 
     private string? EffectiveExportFileName => ExportFileName ?? ExportContext.FileName(ExportName);
 
-    private IReadOnlyList<OmniTableExportField> EffectiveExportFields =>
+    private IReadOnlyList<LyraTableExportField> EffectiveExportFields =>
         ExportFields.Count > 0 ? ExportFields : ExportContext.Fields();
 
-    private Func<OmniDataGridLoadRequest, Task<OmniDataGridResult<TItem>>>? EffectiveExportLoad =>
+    private Func<LyraDataGridLoadRequest, Task<LyraDataGridResult<TItem>>>? EffectiveExportLoad =>
         ExportLoad ?? (ExportRead is null ? null : ReadExportPageAsync);
 
     private EventCallback<Exception> EffectiveExportError => OnExportError.HasDelegate
@@ -309,10 +309,10 @@ public partial class AetheusDataGrid<TItem> where TItem : notnull
         : EventCallback.Factory.Create<Exception>(this, ExportFailed);
 
     /// <summary>One page of an export, through the page's reader; the rows on screen are left alone.</summary>
-    private async Task<OmniDataGridResult<TItem>> ReadExportPageAsync(OmniDataGridLoadRequest request)
+    private async Task<LyraDataGridResult<TItem>> ReadExportPageAsync(LyraDataGridLoadRequest request)
     {
         var page = await ExportRead!(request.ToGridLoadArgs(ActiveGroupBy));
-        return new OmniDataGridResult<TItem>(page.Items, page.TotalCount);
+        return new LyraDataGridResult<TItem>(page.Items, page.TotalCount);
     }
 
     /// <summary>A page that could not be read: no file was produced, the toast says so. Any other failure
@@ -331,7 +331,7 @@ public partial class AetheusDataGrid<TItem> where TItem : notnull
         return !ReferenceEquals(held, _lastServedRows) && (held.Count > 0 || _lastServedRows.Count > 0);
     }
 
-    private async Task<OmniDataGridResult<TItem>> LoadRemoteAsync(OmniDataGridLoadRequest request)
+    private async Task<LyraDataGridResult<TItem>> LoadRemoteAsync(LyraDataGridLoadRequest request)
     {
         _remoteLoadsInProgress++;
         try
@@ -360,7 +360,7 @@ public partial class AetheusDataGrid<TItem> where TItem : notnull
             _loadFailed = true;
             await InvokeAsync(StateHasChanged);
             // The quiet read behind a row change keeps the rows drawn; any other read shows the empty error state.
-            return _quietReads > 0 && _lastShown is not null ? _lastShown : new OmniDataGridResult<TItem>([], 0);
+            return _quietReads > 0 && _lastShown is not null ? _lastShown : new LyraDataGridResult<TItem>([], 0);
         }
         finally
         {
@@ -395,7 +395,7 @@ public partial class AetheusDataGrid<TItem> where TItem : notnull
     }
 
     // The page load settled: reload once more so the grid serves the rows it held back.
-    private async Task ServeHeldRowsAsync(OmniDataGrid<TItem> grid)
+    private async Task ServeHeldRowsAsync(LyraDataGrid<TItem> grid)
     {
         _pageLoadSettled = false;
         _servingHeldRows = true;
@@ -474,7 +474,7 @@ public partial class AetheusDataGrid<TItem> where TItem : notnull
     private readonly GridRowOverlay<TItem> _rowChanges = new();
     private int _quietReads;
     private Task _backgroundRefresh = Task.CompletedTask;
-    private OmniDataGridResult<TItem>? _lastShown;
+    private LyraDataGridResult<TItem>? _lastShown;
 
     /// <summary>The read started by the last row change, for a caller that must wait for it.</summary>
     internal Task BackgroundRefresh => _backgroundRefresh;
@@ -538,7 +538,7 @@ public partial class AetheusDataGrid<TItem> where TItem : notnull
         }
     }
 
-    private OmniDataGridResult<TItem> ShownRows(OmniDataGridResult<TItem> held, OmniDataGridLoadRequest request)
+    private LyraDataGridResult<TItem> ShownRows(LyraDataGridResult<TItem> held, LyraDataGridLoadRequest request)
     {
         _lastShown = _rowChanges.Apply(held, request.Skip, request.PageSize, EffectiveVirtualize, row => EffectiveKeyOf?.Invoke(row));
         return _lastShown;

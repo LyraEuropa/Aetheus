@@ -23,7 +23,7 @@ public partial class ServerPortsSection
     [Inject] private BusyVeil Veil { get; set; } = default!;
     [Inject] private ApiClient Api { get; set; } = default!;
     [Inject] private NotifyHelper Toast { get; set; } = default!;
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private PermissionService Permissions { get; set; } = default!;
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
 
@@ -57,7 +57,7 @@ public partial class ServerPortsSection
 
     private List<PortReservationDto> _reservations = [];
     private List<PortRow> _rows = [];
-    private OmniDataGrid<PortRow>? _grid;
+    private LyraDataGrid<PortRow>? _grid;
 
     // The Source and Listening filters show the same words as the cells, built once for stable
     // delegates.
@@ -483,7 +483,7 @@ public partial class ServerPortsSection
         var confirmed = await Dialog.Confirm(
             string.Format(CultureInfo.CurrentCulture, L["PortReleaseConfirm"].Value, row.Port, row.OwnerLabel),
             L["PortRelease"].Value,
-            new OmniConfirmOptions { Destructive = true, OkButtonText = L["PortRelease"].Value, CancelButtonText = L["GoBack"].Value });
+            new LyraConfirmOptions { Destructive = true, OkButtonText = L["PortRelease"].Value, CancelButtonText = L["GoBack"].Value });
         if (confirmed != true) return;
 
         _busy = true;
@@ -522,19 +522,19 @@ public partial class ServerPortsSection
         StateHasChanged();
     }
 
-    private static OmniTone SourceBadge(PortReservationSource source) => source switch
+    private static LyraTone SourceBadge(PortReservationSource source) => source switch
     {
-        PortReservationSource.Declared => OmniTone.Accent,
-        PortReservationSource.Manual => OmniTone.Neutral,
+        PortReservationSource.Declared => LyraTone.Accent,
+        PortReservationSource.Manual => LyraTone.Neutral,
         // Observed: seen listening without anybody declaring it, which is a discrepancy to look at.
-        _ => OmniTone.Warning
+        _ => LyraTone.Warning
     };
 
-    private static OmniTone ListeningBadge(ListeningState state) => state switch
+    private static LyraTone ListeningBadge(ListeningState state) => state switch
     {
-        ListeningState.Listening => OmniTone.Success,
-        ListeningState.NotListening => OmniTone.Warning,
-        _ => OmniTone.Neutral
+        ListeningState.Listening => LyraTone.Success,
+        ListeningState.NotListening => LyraTone.Warning,
+        _ => LyraTone.Neutral
     };
 
     private string ListeningText(ListeningState state) => state switch

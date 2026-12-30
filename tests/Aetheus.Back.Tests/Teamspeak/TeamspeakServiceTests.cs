@@ -22,7 +22,7 @@ public class TeamspeakServiceTests
         // Encrypted payloads must not start with '{' (TaskEnvProtection treats '{'-prefixed values as
         // plaintext) - prefix a marker so a Protect→Unprotect round-trip in tests is unambiguous.
         _encryption.EncryptValue(Arg.Any<string>()).Returns(ci => "ENC:" + ci.Arg<string>());
-        _sut = new TeamspeakService(_repo, _serverRepo, _audit, _encryption, _taskService);
+        _sut = new TeamspeakService(_repo, _serverRepo, _audit, _encryption, _taskService, Substitute.For<Aetheus.Back.Components.Logs.ILogService>());
     }
 
     // --- GetStateAsync ---

@@ -693,7 +693,7 @@ public class ReleaseServiceTests
 
     private const string CandidateCommit = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 
-    private void ArtifactSourceRun(PipelineStatus status)
+    private void ArtifactSourceRun(PipelineStatus status, bool refused = false)
     {
         var sourcePipeline = new Pipeline { Id = 2, ProjectId = 1, Name = "aetheus-ci" };
         _pipelineRepoMock.GetPipelineRunWithPipelineAsync(42, Arg.Any<CancellationToken>()).Returns(new PipelineRun
@@ -702,6 +702,7 @@ public class ReleaseServiceTests
             PipelineId = 2,
             CommitHash = CandidateCommit,
             Status = status,
+            ResultRefused = refused,
             Pipeline = sourcePipeline
         });
         _pipelineRepoMock.GetPipelineProjectIdAsync(sourcePipeline, Arg.Any<CancellationToken>()).Returns(1);
@@ -714,10 +715,12 @@ public class ReleaseServiceTests
         SetupHubClients();
     }
 
-    [Fact]
-    public async Task CreateReleaseFromPipelineAsync_AcceptsARejectedArtifactRun_ForAnUndeployedRelease()
+    [Theory]
+    [InlineData(PipelineStatus.Rejected, false)]
+    [InlineData(PipelineStatus.Success, true)]
+    public async Task CreateReleaseFromPipelineAsync_AcceptsARefusedArtifactRun_ForAnUndeployedRelease(PipelineStatus status, bool refused)
     {
-        ArtifactSourceRun(PipelineStatus.Rejected);
+        ArtifactSourceRun(status, refused);
 
         var release = await _sut.CreateReleaseFromPipelineAsync(
             1, 99, "1.0.0", null, commitHash: CandidateCommit, branchName: "main", artifactPipelineRunId: 42,
@@ -727,10 +730,12 @@ public class ReleaseServiceTests
         await _repoMock.Received(1).AddReleaseAsync(Arg.Any<Release>(), Arg.Any<CancellationToken>());
     }
 
-    [Fact]
-    public async Task CreateReleaseFromPipelineAsync_RefusesARejectedArtifactRun_ForADeployedRelease()
+    [Theory]
+    [InlineData(PipelineStatus.Rejected, false)]
+    [InlineData(PipelineStatus.Success, true)]
+    public async Task CreateReleaseFromPipelineAsync_RefusesARefusedArtifactRun_ForADeployedRelease(PipelineStatus status, bool refused)
     {
-        ArtifactSourceRun(PipelineStatus.Rejected);
+        ArtifactSourceRun(status, refused);
 
         await Assert.ThrowsAsync<BadRequestException>(() => _sut.CreateReleaseFromPipelineAsync(
             1, 99, "1.0.0", null, commitHash: CandidateCommit, artifactPipelineRunId: 42,

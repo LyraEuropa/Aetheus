@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: EUPL-1.2
-using OmniEurope.Blazor.Components;
+using LyraEuropa.Blazor.Components;
 
 namespace Aetheus.Front.Components.Shared;
 
@@ -22,7 +22,7 @@ public partial class PipelineDependencyGrid
         = new Dictionary<int, PipelineFleetItemDto>();
     [Parameter] public bool FleetAvailable { get; set; }
     [Parameter] public bool GroupByProject { get; set; }
-    /// <summary>The grid ends the page: it takes the height left under it (OE FillAvailableHeight) and
+    /// <summary>The grid ends the page: it takes the height left under it (LE FillAvailableHeight) and
     /// is the one scroll area, instead of paging.</summary>
     [Parameter] public bool FillHeight { get; set; }
     [Parameter] public bool Virtualize { get; set; }
@@ -85,20 +85,20 @@ public partial class PipelineDependencyGrid
     // R-19: the latest run date (null when the pipeline never ran, which sorts lowest, so last in the newest-first order).
     private Func<PipelineDependencyDto, object?> LastRunValue => _lastRunValue ??= pipeline =>
         pipeline.RecentRuns.FirstOrDefault()?.StartedAt;
-    // O-24: the catalogue is grouped by project wherever the project column shows (hub and server scopes), with OE's
+    // O-24: the catalogue is grouped by project wherever the project column shows (hub and server scopes), with LE's
     // grouping (on only there, AllowGrouping). The grid owns the groups after the first render: a reader who removes
     // the grouping from the column header keeps that choice across re-renders.
     internal const string ProjectColumn = "ProjectName";
     internal const string RecentRunsColumn = "RecentRuns";
     internal const string DurationColumn = "Duration";
-    private IReadOnlyList<OmniDataGridGroup> _groups = [];
+    private IReadOnlyList<LyraDataGridGroup> _groups = [];
     private bool? _groupedByProject;
 
     protected override void OnParametersSet()
     {
         if (_groupedByProject == GroupByProject) return;
         _groupedByProject = GroupByProject;
-        _groups = GroupByProject ? [new OmniDataGridGroup(ProjectColumn)] : [];
+        _groups = GroupByProject ? [new LyraDataGridGroup(ProjectColumn)] : [];
     }
     private Func<object?, int, string>? _projectGroupLabel;
     private Func<object?, int, string> ProjectGroupLabel => _projectGroupLabel ??= (value, count) =>
@@ -165,7 +165,7 @@ public partial class PipelineDependencyGrid
 
     /// <summary>The chosen statuses of the multi-select filter; an unknown value is ignored.</summary>
     internal static IReadOnlyCollection<PipelineCatalogStatus> ParseStatuses(string? encoded) =>
-        [.. OmniDataGridFilterValues.Split(encoded)
+        [.. LyraDataGridFilterValues.Split(encoded)
             .Select(value => Enum.TryParse<PipelineCatalogStatus>(value, ignoreCase: true, out var status) ? status : (PipelineCatalogStatus?)null)
             .OfType<PipelineCatalogStatus>()
             .Distinct()];
@@ -186,13 +186,13 @@ public partial class PipelineDependencyGrid
         _ => L["AutonomousPipeline"]
     };
 
-    internal static OmniTone FreshnessStyle(PipelineFleetFreshness freshness) => freshness switch
+    internal static LyraTone FreshnessStyle(PipelineFleetFreshness freshness) => freshness switch
     {
-        PipelineFleetFreshness.Current => OmniTone.Success,
+        PipelineFleetFreshness.Current => LyraTone.Success,
         // A pinned version is a choice (aetheus-candidate pins application-candidate@1 on purpose),
         // not a delay: a newer version in the catalogue is information, not a warning.
-        PipelineFleetFreshness.Outdated => OmniTone.Info,
-        _ => OmniTone.Neutral
+        PipelineFleetFreshness.Outdated => LyraTone.Info,
+        _ => LyraTone.Neutral
     };
 
     private string TemplateStatusTitle(PipelineFleetItemDto item) => item.LatestVersion is { } latestVersion
@@ -202,7 +202,7 @@ public partial class PipelineDependencyGrid
     private void UpdatePipelineTemplate(int pipelineId, int latestVersion) =>
         Nav.NavigateTo($"/pipelines/{pipelineId}/template/update/{latestVersion}");
 
-    private void OnRowRender(OmniDataGridRowRenderArgs<PipelineDependencyDto> args) =>
+    private void OnRowRender(LyraDataGridRowRenderArgs<PipelineDependencyDto> args) =>
         args.Expandable = HasChildren(args.Item);
 
     private void OnRowClick(PipelineDependencyDto pipeline) =>

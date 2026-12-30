@@ -3,17 +3,17 @@
 namespace Aetheus.Front.Components.Shared;
 
 /// <summary>
-/// <see cref="IUserPreferences"/> over OE's <see cref="OmniPreferences"/>, whose store is
-/// <see cref="Users.ApiPreferenceStore"/>. Before sign-in OmniPreferences answers the defaults and keeps
-/// what is written in memory only (<see cref="OmniPreferences.NoUserScope"/>); after a change of user
-/// (<see cref="OmniPreferences.ResetUserAsync"/>) every key read in this page is raised again through
+/// <see cref="IUserPreferences"/> over LE's <see cref="LyraPreferences"/>, whose store is
+/// <see cref="Users.ApiPreferenceStore"/>. Before sign-in LyraPreferences answers the defaults and keeps
+/// what is written in memory only (<see cref="LyraPreferences.NoUserScope"/>); after a change of user
+/// (<see cref="LyraPreferences.ResetUserAsync"/>) every key read in this page is raised again through
 /// <see cref="Changed"/>, with the new user's value.
 /// </summary>
 public sealed class UserPreferences : IUserPreferences, IDisposable
 {
-    private readonly OmniPreferences _preferences;
+    private readonly LyraPreferences _preferences;
 
-    public UserPreferences(OmniPreferences preferences)
+    public UserPreferences(LyraPreferences preferences)
     {
         _preferences = preferences;
         _preferences.Changed += OnChangedAsync;
@@ -29,8 +29,8 @@ public sealed class UserPreferences : IUserPreferences, IDisposable
 
     public void Dispose() => _preferences.Changed -= OnChangedAsync;
 
-    private Task OnChangedAsync(OmniPreferenceChangedEventArgs change) =>
-        change.Origin == OmniPreferenceChangeOrigin.Local || Changed is not { } handlers
+    private Task OnChangedAsync(LyraPreferenceChangedEventArgs change) =>
+        change.Origin == LyraPreferenceChangeOrigin.Local || Changed is not { } handlers
             ? Task.CompletedTask
             : Task.WhenAll(handlers.GetInvocationList().Cast<Func<string, Task>>().Select(handler => handler(change.Key)));
 }

@@ -49,6 +49,11 @@ internal sealed class PipelineRunConfiguration : IEntityTypeConfiguration<Pipeli
         builder.HasIndex(e => e.Status);
         builder.HasIndex(e => e.StartedAt); // F-041: retention service filter
         builder.HasIndex(e => new { e.PipelineId, e.Status });
+        // D23-7b: the runs that resolved a public address, for the production address of a project. The filter is the condition
+        // of ProjectProductionAddress as EF Core writes it: testing it on every run read the variables of all of them.
+        builder.HasIndex(e => new { e.PipelineId, e.StartedAt })
+            .HasDatabaseName("IX_PipelineRuns_PipelineId_StartedAt_PublicAddress")
+            .HasFilter(@"""ResolvedVariablesJson"" LIKE '%BG\_PUBLIC\_ORIGIN%' OR ""ResolvedVariablesJson"" LIKE '%PUBLIC\_APP\_URL%'");
         // R-8: the number a person reads is unique within its pipeline. The counter already hands out each
         // number once; this is the database holding that promise. 0 is the entity default, never issued.
         builder.HasIndex(e => new { e.PipelineId, e.BuildNumber })

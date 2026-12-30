@@ -7,7 +7,7 @@ internal sealed class PipelineRunRerunCoordinator(
     ApiClient api,
     NavigationManager navigation,
     NotifyHelper toast,
-    OmniDialogService dialog,
+    LyraDialogService dialog,
     IStringLocalizer<AppStrings> localizer)
 {
     public static bool CanRerun(PipelineRunDto? run) => run is
@@ -49,7 +49,7 @@ internal sealed class PipelineRunRerunCoordinator(
             var confirmed = await dialog.Confirm(
                 details,
                 localizer["ResumeCheckpoints"].Value,
-                new OmniConfirmOptions
+                new LyraConfirmOptions
                 {
                     OkButtonText = localizer["Resume"].Value,
                     CancelButtonText = localizer["GoBack"].Value
@@ -78,7 +78,7 @@ internal sealed class PipelineRunRerunCoordinator(
                 { "Parameters", declared },
                 { "Prefill", run.Parameters }
             },
-            new OmniDialogOptions { Width = "560px", AutoFocusFirstElement = false });
+            new LyraDialogOptions { Width = "560px", AutoFocusFirstElement = false });
 
         if (result is not Dictionary<string, string> values) return ParameterRerunResult.Handled;
 
@@ -93,7 +93,7 @@ internal sealed class PipelineRunRerunCoordinator(
                 : outcome.NotFound ? localizer["RunNotFound"].Value
                 : outcome.StatusCode == System.Net.HttpStatusCode.Forbidden ? localizer["PipelineRunForbidden"].Value
                 : localizer["PipelineRunFailedNoReason"].Value;
-            toast.Notify(OmniSeverity.Danger, "PipelineRunFailed", reason);
+            toast.Notify(LyraSeverity.Danger, "PipelineRunFailed", reason);
         }
 
         return ParameterRerunResult.Handled;

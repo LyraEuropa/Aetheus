@@ -1,74 +1,74 @@
 @* SPDX-License-Identifier: EUPL-1.2 *@
 @* PLAN-007 (recette R-9): the automatic dependency updates of the project, newest first: the package, the versions, where it
    stands, the branch and the runs of the CI and the QA on it, or why nothing was written. *@
-<OmniCard Class="dependency-updates-panel omni-u-p-md" data-testid="dependency-updates-panel">
-    <OmniStack Gap="OmniSpacing.Medium">
-        <OmniHeading Level="OmniHeadingLevel.H5" Class="omni-u-m-0">@L["DependencyUpdatesTitle"]</OmniHeading>
+<LyraCard Class="dependency-updates-panel lyra-u-p-md" data-testid="dependency-updates-panel">
+    <LyraStack Gap="LyraSpacing.Medium">
+        <LyraHeading Level="LyraHeadingLevel.H5" Class="lyra-u-m-0">@L["DependencyUpdatesTitle"]</LyraHeading>
         @if (_loading)
         {
             <ZoneVeil />
         }
         else if (_failed)
         {
-            <OmniText Tone="OmniTextTone.Muted">@L["DependencyUpdatesUnavailable"]</OmniText>
+            <LyraText Tone="LyraTextTone.Muted">@L["DependencyUpdatesUnavailable"]</LyraText>
         }
         else
         {
-            <OmniText Tone="OmniTextTone.Muted">@(_overview.Enabled ? L["DependencyUpdatesEnabledHint"] : L["DependencyUpdatesDisabledHint"])</OmniText>
+            <LyraText Tone="LyraTextTone.Muted">@(_overview.Enabled ? L["DependencyUpdatesEnabledHint"] : L["DependencyUpdatesDisabledHint"])</LyraText>
             @if (_overview.Items.Count == 0)
             {
-                <OmniText Element="OmniTextElement.Span" data-testid="dependency-updates-empty">@L["DependencyUpdatesEmpty"]</OmniText>
+                <LyraText Element="LyraTextElement.Span" data-testid="dependency-updates-empty">@L["DependencyUpdatesEmpty"]</LyraText>
             }
             else
             {
-                <OmniStack Gap="OmniSpacing.Medium">
+                <LyraStack Gap="LyraSpacing.Medium">
                     @foreach (var update in _overview.Items)
                     {
-                        <OmniCard Class="dependency-update-item omni-u-p-sm" data-testid="dependency-update-item">
-                            <OmniStack Gap="OmniSpacing.Small">
-                                <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Small" Class="dependency-update-heading">
-                                    <OmniText Element="OmniTextElement.Strong">@update.PackageName</OmniText>
-                                    <OmniText Element="OmniTextElement.Span">@(string.IsNullOrEmpty(update.TargetVersion) ? string.Format(L["DependencyUpdateNoFixYet"], update.FromVersion) : string.Format(L["DependencyUpdateVersions"], update.FromVersion, update.TargetVersion))</OmniText>
-                                    <OmniBadge Tone="@StatusTone(update.Status)" Fill="OmniFill.Tonal" Icon="@(BadgeIcon.ForState(StatusTone(update.Status)))">@StatusText(update.Status)</OmniBadge>
+                        <LyraCard Class="dependency-update-item lyra-u-p-sm" data-testid="dependency-update-item">
+                            <LyraStack Gap="LyraSpacing.Small">
+                                <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.Small" Class="dependency-update-heading">
+                                    <LyraText Element="LyraTextElement.Strong">@update.PackageName</LyraText>
+                                    <LyraText Element="LyraTextElement.Span">@(string.IsNullOrEmpty(update.TargetVersion) ? string.Format(L["DependencyUpdateNoFixYet"], update.FromVersion) : string.Format(L["DependencyUpdateVersions"], update.FromVersion, update.TargetVersion))</LyraText>
+                                    <LyraBadge Tone="@StatusTone(update.Status)" Fill="LyraFill.Tonal" Icon="@(BadgeIcon.ForState(StatusTone(update.Status)))">@StatusText(update.Status)</LyraBadge>
                                     @if (update.IsMajorUpgrade)
                                     {
-                                        <OmniBadge Tone="OmniTone.Warning" Fill="OmniFill.Solid" Icon="@(BadgeIcon.ForState(OmniTone.Warning))" data-testid="dependency-update-major">@(update.ReviewRequired ? L["DependencyUpdateMajorReview"] : L["DependencyUpdateMajor"])</OmniBadge>
+                                        <LyraBadge Tone="LyraTone.Warning" Fill="LyraFill.Solid" Icon="@(BadgeIcon.ForState(LyraTone.Warning))" data-testid="dependency-update-major">@(update.ReviewRequired ? L["DependencyUpdateMajorReview"] : L["DependencyUpdateMajor"])</LyraBadge>
                                     }
-                                </OmniStack>
-                                <OmniText Element="OmniTextElement.Span" Tone="OmniTextTone.Muted">@string.Format(L["DependencyUpdateAdvisory"], update.Advisory)</OmniText>
+                                </LyraStack>
+                                <LyraText Element="LyraTextElement.Span" Tone="LyraTextTone.Muted">@string.Format(L["DependencyUpdateAdvisory"], update.Advisory)</LyraText>
                                 @if (update.Branch is { } branch)
                                 {
-                                    <OmniText Element="OmniTextElement.Span">@string.Format(L["DependencyUpdateBranch"], branch)</OmniText>
+                                    <LyraText Element="LyraTextElement.Span">@string.Format(L["DependencyUpdateBranch"], branch)</LyraText>
                                 }
                                 @if (update.License is { } license)
                                 {
-                                    <OmniText Element="OmniTextElement.Span" Tone="OmniTextTone.Muted">
+                                    <LyraText Element="LyraTextElement.Span" Tone="LyraTextTone.Muted">
                                         @string.Format(update.LicenseOfTargetVersion ? L["DependencyUpdateLicenseTarget"] : L["DependencyUpdateLicenseCurrent"], license)
-                                    </OmniText>
+                                    </LyraText>
                                 }
                                 @foreach (var run in update.Runs)
                                 {
-                                    <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Small">
+                                    <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.Small">
                                         @if (run.RunId is { } runId)
                                         {
-                                            <OmniLink Href="@($"/pipelines/runs/{runId}")">@run.PipelineName</OmniLink>
+                                            <LyraLink Href="@($"/pipelines/runs/{runId}")">@run.PipelineName</LyraLink>
                                         }
                                         else
                                         {
-                                            <OmniText Element="OmniTextElement.Span">@run.PipelineName</OmniText>
+                                            <LyraText Element="LyraTextElement.Span">@run.PipelineName</LyraText>
                                         }
-                                        <OmniBadge Tone="@RunTone(run.Status)" Fill="OmniFill.Tonal" Icon="@(BadgeIcon.ForState(RunTone(run.Status)))">@RunText(run)</OmniBadge>
-                                    </OmniStack>
+                                        <LyraBadge Tone="@RunTone(run.Status)" Fill="LyraFill.Tonal" Icon="@(BadgeIcon.ForState(RunTone(run.Status)))">@RunText(run)</LyraBadge>
+                                    </LyraStack>
                                 }
                                 @if (!string.IsNullOrWhiteSpace(update.Reason))
                                 {
-                                    <OmniText Element="OmniTextElement.Span" Tone="OmniTextTone.Muted" data-testid="dependency-update-reason">@update.Reason</OmniText>
+                                    <LyraText Element="LyraTextElement.Span" Tone="LyraTextTone.Muted" data-testid="dependency-update-reason">@update.Reason</LyraText>
                                 }
-                            </OmniStack>
-                        </OmniCard>
+                            </LyraStack>
+                        </LyraCard>
                     }
-                </OmniStack>
+                </LyraStack>
             }
         }
-    </OmniStack>
-</OmniCard>
+    </LyraStack>
+</LyraCard>

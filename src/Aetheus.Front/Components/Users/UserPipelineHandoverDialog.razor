@@ -1,52 +1,52 @@
 @* SPDX-License-Identifier: EUPL-1.2 *@
 @* Deactivating or deleting a pipeline owner names who takes the pipelines over (default: the
    acting administrator), or explicitly leaves them with an inactive owner. *@
-<OmniStack Gap="OmniSpacing.Medium">
-    <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-m-0">@Message</OmniText>
+<LyraStack Gap="LyraSpacing.Medium">
+    <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-m-0">@Message</LyraText>
     @if (Phase is { } phase)
     {
         <div role="status" aria-live="polite" class="user-handover-phase">
-            <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="omni-u-m-0">@phase</OmniText>
+            <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted" Class="lyra-u-m-0">@phase</LyraText>
         </div>
     }
     @if (_error is not null)
     {
-        <OmniAlert Severity="OmniSeverity.Danger" Title="@L["Error"]">@_error</OmniAlert>
+        <LyraAlert Severity="LyraSeverity.Danger" Title="@L["Error"]">@_error</LyraAlert>
     }
     @if (!_loading && _owned.Count > 0)
     {
-        <OmniAlert Severity="OmniSeverity.Warning" Title="@string.Format(L["UserOwnsPipelinesTitle"].Value, Username, _owned.Count)">
-            <OmniStack Gap="OmniSpacing.XSmall">
-                <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-m-0">@L["UserOwnsPipelinesWarning"]</OmniText>
+        <LyraAlert Severity="LyraSeverity.Warning" Title="@string.Format(L["UserOwnsPipelinesTitle"].Value, Username, _owned.Count)">
+            <LyraStack Gap="LyraSpacing.XSmall">
+                <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-m-0">@L["UserOwnsPipelinesWarning"]</LyraText>
                 @foreach (var pipeline in _owned)
                 {
-                    <OmniText Element="OmniTextElement.Small" Class="omni-u-m-0 user-owned-pipeline-item">@pipeline.PipelineName@(pipeline.ProjectName is null ? null : $" ({pipeline.ProjectName})")</OmniText>
+                    <LyraText Element="LyraTextElement.Small" Class="lyra-u-m-0 user-owned-pipeline-item">@pipeline.PipelineName@(pipeline.ProjectName is null ? null : $" ({pipeline.ProjectName})")</LyraText>
                 }
-            </OmniStack>
-        </OmniAlert>
-        <OmniFormField Label="@L["TransferPipelinesTo"]" For="user-pipeline-handover-target">
-            <OmniDropDown Id="user-pipeline-handover-target" TValue="string" Filterable="true" AllowEmpty="true"
+            </LyraStack>
+        </LyraAlert>
+        <LyraFormField Label="@L["TransferPipelinesTo"]" For="user-pipeline-handover-target">
+            <LyraDropDown Id="user-pipeline-handover-target" TValue="string" Filterable="true" AllowEmpty="true"
                 Options="@(_candidates.ToOptions(item => item.Username, item => item.Username))"
                 Value="@_target" ValueExpression="@(() => _target)" ValueChanged="@OnTargetChangedAsync"
                 Disabled="@_force" Placeholder="@L["SelectUser"]" />
-        </OmniFormField>
+        </LyraFormField>
         @if (!_force && _missingAdmin.Count > 0)
         {
-            <OmniAlert Severity="OmniSeverity.Warning" Title="@L["PipelineOwnerLacksServerAdminTitle"]">
-                <OmniStack Gap="OmniSpacing.XSmall">
-                    <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-m-0">@string.Format(L["PipelineOwnerLacksServerAdmin"].Value, _target)</OmniText>
+            <LyraAlert Severity="LyraSeverity.Warning" Title="@L["PipelineOwnerLacksServerAdminTitle"]">
+                <LyraStack Gap="LyraSpacing.XSmall">
+                    <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-m-0">@string.Format(L["PipelineOwnerLacksServerAdmin"].Value, _target)</LyraText>
                     @foreach (var item in _missingAdmin)
                     {
-                        <OmniText Element="OmniTextElement.Small" Class="omni-u-m-0">@item.PipelineName : @string.Join(", ", item.ServersMissingAdmin)</OmniText>
+                        <LyraText Element="LyraTextElement.Small" Class="lyra-u-m-0">@item.PipelineName : @string.Join(", ", item.ServersMissingAdmin)</LyraText>
                     }
-                </OmniStack>
-            </OmniAlert>
+                </LyraStack>
+            </LyraAlert>
         }
-        <OmniCheckBox TValue="bool" Value="@_force" ValueExpression="@(() => _force)" ValueChanged="@OnForceChanged">@L["ForceWithOwnedPipelines"]</OmniCheckBox>
+        <LyraCheckBox TValue="bool" Value="@_force" ValueExpression="@(() => _force)" ValueChanged="@OnForceChanged">@L["ForceWithOwnedPipelines"]</LyraCheckBox>
     }
     <DialogFooter OnCancel="@(() => Dialog.Close())">
-        <OmniButton Variant="OmniButtonVariant.Danger" OnClick="@OnConfirm" Busy="@(Phase is not null)" Disabled="@(!CanConfirm)">
-            <Icon><OmniIcon Name="@(Delete ? OmniIconName.Delete : OmniIconName.Close)" /></Icon><ChildContent><span>@(Delete ? L["Delete"] : L["Deactivate"])</span></ChildContent>
-        </OmniButton>
+        <LyraButton Variant="LyraButtonVariant.Danger" OnClick="@OnConfirm" Busy="@(Phase is not null)" Disabled="@(!CanConfirm)">
+            <Icon><LyraIcon Name="@(Delete ? LyraIconName.Delete : LyraIconName.Close)" /></Icon><ChildContent><span>@(Delete ? L["Delete"] : L["Deactivate"])</span></ChildContent>
+        </LyraButton>
     </DialogFooter>
-</OmniStack>
+</LyraStack>

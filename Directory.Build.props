@@ -46,19 +46,23 @@
          lock refresh on a developer machine wrote that hash and CI locked mode failed with NU1403 (0be2f3c1f,
          then again after 075680933). Restore from nuget.org only, everywhere. -->
     <DisableImplicitLibraryPacksFolder>true</DisableImplicitLibraryPacksFolder>
-    <!-- Recette 2026-10-23: OE 1.9.0 is on disk but not published on nuget.org yet, so a developer machine
-         builds against the OE sources again (like R1-57 did for 1.8): UseLocalOmniEurope defaults to true when
-         it is empty, CI is not set and the OE project exists. The OE checkout is searched in the nearest
-         ancestor directory that holds OmniEurope/OmniEurope.Blazor, so it also resolves from a worktree under
-         .claude/worktrees/<name> (a path relative to the repository root only worked from the main checkout).
-         CI and Docker builds never have that path and keep the package; -p:UseLocalOmniEurope=false forces the
-         package locally (needed to refresh the tracked lock files). The local graph has its own lock file
-         under obj/ so it never rewrites the Release-canonical ones. -->
-    <OmniEuropeBlazorRoot>$([MSBuild]::GetDirectoryNameOfFileAbove('$(MSBuildThisFileDirectory)', 'OmniEurope/OmniEurope.Blazor/src/OmniEurope.Blazor/OmniEurope.Blazor.csproj'))</OmniEuropeBlazorRoot>
-    <OmniEuropeBlazorLocalProject Condition="'$(OmniEuropeBlazorRoot)' != ''">$(OmniEuropeBlazorRoot)/OmniEurope/OmniEurope.Blazor/src/OmniEurope.Blazor/OmniEurope.Blazor.csproj</OmniEuropeBlazorLocalProject>
-    <OmniEuropeBlazorLocalAnalyzers Condition="'$(OmniEuropeBlazorRoot)' != ''">$(OmniEuropeBlazorRoot)/OmniEurope/OmniEurope.Blazor/src/OmniEurope.Blazor.Analyzers/OmniEurope.Blazor.Analyzers.csproj</OmniEuropeBlazorLocalAnalyzers>
-    <UseLocalOmniEurope Condition="'$(UseLocalOmniEurope)' == '' and '$(CI)' != 'true' and '$(OmniEuropeBlazorLocalProject)' != '' and Exists('$(OmniEuropeBlazorLocalProject)')">true</UseLocalOmniEurope>
-    <NuGetLockFilePath Condition="'$(UseLocalOmniEurope)' == 'true'">$(MSBuildProjectDirectory)\obj\packages.local-oe.$(Configuration).lock.json</NuGetLockFilePath>
+    <!-- Recette 2026-10-23: a developer machine builds against the LyraEuropa.Blazor sources when they are on disk:
+         UseLocalLyraEuropa defaults to true when it is empty, CI is not set and the library project exists. The checkout
+         is searched in the nearest ancestor directory that holds LyraEuropa/LyraEuropa.Blazor, else
+         OmniEurope/OmniEurope.Blazor (the checkout folder keeps its former name until the repositories are moved), so
+         it also resolves from a worktree under .claude/worktrees/<name> (a path relative to the repository root only
+         worked from the main checkout). CI and Docker builds never have that path and keep the package;
+         -p:UseLocalLyraEuropa=false forces the package locally (needed to refresh the tracked lock files). The local
+         graph has its own lock file under obj/ so it never rewrites the Release-canonical ones. -->
+    <LyraEuropaBlazorProjectPath>src/LyraEuropa.Blazor/LyraEuropa.Blazor.csproj</LyraEuropaBlazorProjectPath>
+    <LyraEuropaBlazorRoot Condition="'$(LyraEuropaBlazorRoot)' == ''">$([MSBuild]::GetDirectoryNameOfFileAbove('$(MSBuildThisFileDirectory)', 'LyraEuropa/LyraEuropa.Blazor/$(LyraEuropaBlazorProjectPath)'))</LyraEuropaBlazorRoot>
+    <LyraEuropaBlazorCheckout Condition="'$(LyraEuropaBlazorRoot)' != ''">$(LyraEuropaBlazorRoot)/LyraEuropa/LyraEuropa.Blazor</LyraEuropaBlazorCheckout>
+    <LyraEuropaBlazorRoot Condition="'$(LyraEuropaBlazorCheckout)' == ''">$([MSBuild]::GetDirectoryNameOfFileAbove('$(MSBuildThisFileDirectory)', 'OmniEurope/OmniEurope.Blazor/$(LyraEuropaBlazorProjectPath)'))</LyraEuropaBlazorRoot>
+    <LyraEuropaBlazorCheckout Condition="'$(LyraEuropaBlazorCheckout)' == '' and '$(LyraEuropaBlazorRoot)' != ''">$(LyraEuropaBlazorRoot)/OmniEurope/OmniEurope.Blazor</LyraEuropaBlazorCheckout>
+    <LyraEuropaBlazorLocalProject Condition="'$(LyraEuropaBlazorCheckout)' != ''">$(LyraEuropaBlazorCheckout)/$(LyraEuropaBlazorProjectPath)</LyraEuropaBlazorLocalProject>
+    <LyraEuropaBlazorLocalAnalyzers Condition="'$(LyraEuropaBlazorCheckout)' != ''">$(LyraEuropaBlazorCheckout)/src/LyraEuropa.Blazor.Analyzers/LyraEuropa.Blazor.Analyzers.csproj</LyraEuropaBlazorLocalAnalyzers>
+    <UseLocalLyraEuropa Condition="'$(UseLocalLyraEuropa)' == '' and '$(CI)' != 'true' and '$(LyraEuropaBlazorLocalProject)' != '' and Exists('$(LyraEuropaBlazorLocalProject)')">true</UseLocalLyraEuropa>
+    <NuGetLockFilePath Condition="'$(UseLocalLyraEuropa)' == 'true'">$(MSBuildProjectDirectory)\obj\packages.local-le.$(Configuration).lock.json</NuGetLockFilePath>
     <!-- Product conventions must fail builds, not merely disappear into warning logs. -->
     <WarningsAsErrors>$(WarningsAsErrors);PRM001;PRM002;PRM003</WarningsAsErrors>
     <!-- "Zero warnings at every build" (a project rule) is enforced by every Release build (CI, Docker, candidate),

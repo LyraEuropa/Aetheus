@@ -39,6 +39,14 @@ public sealed class DeploymentSafetyAuditTests
         Assert.DoesNotContain("\"build\"", executor, StringComparison.Ordinal);
     }
 
+    /// <summary>D23-7d: production used 923 MB of the 1 GB its database container was allowed. The limit stays overridable
+    /// per host and the same in both topologies.</summary>
+    [Theory]
+    [InlineData("remote.compose.yml")]
+    [InlineData("remote-bluegreen.compose.yml")]
+    public void TheDatabaseContainer_HasRoomAboveWhatProductionUses(string compose) =>
+        Assert.Contains("mem_limit: ${DB_MEM_LIMIT:-2g}", Read("deploy", "compose", compose), StringComparison.Ordinal);
+
     /// <summary>
     /// A cold `dotnet publish` compiles on its own, so three of them compile the shared projects three
     /// times. The host publish builds each application once and publishes it without rebuilding.
@@ -191,7 +199,8 @@ public sealed class DeploymentSafetyAuditTests
             "$server_url/downloads/aetheus-agent-linux-x64.tar.gz",
             installer + worker,
             StringComparison.Ordinal);
-        Assert.Contains("mv -- \"$request_file\" \"$running_file\"", worker, StringComparison.Ordinal);
+        // AET-2: claimed in the agent's folder with the agent's own rights, onto that exact name.
+        Assert.Contains("\nas_agent mv -T -- \"$request_file\" \"$running_file\"\n", worker.ReplaceLineEndings("\n"), StringComparison.Ordinal);
         Assert.Contains(".agent-posture-upgrade-failed-request", worker, StringComparison.Ordinal);
         Assert.Contains(".agent-posture-upgrade-result", worker, StringComparison.Ordinal);
         Assert.Contains("stat -c %s \"$archive\"", worker, StringComparison.Ordinal);

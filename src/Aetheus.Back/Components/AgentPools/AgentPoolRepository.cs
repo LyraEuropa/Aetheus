@@ -72,14 +72,6 @@ public class AgentPoolRepository(AppDbContext db) : IAgentPoolRepository
         return owned == wanted.Count;
     }
 
-    public async Task<int?> GetDefaultOrganizationIdAsync(CancellationToken ct = default) =>
-        await db.Organizations
-            .AsNoTracking()
-            .Where(o => o.Slug == "aetheus")
-            .Select(o => (int?)o.Id)
-            .FirstOrDefaultAsync(ct)
-            .ConfigureAwait(false);
-
     public async Task AddPoolAsync(AgentPool pool, CancellationToken ct = default)
     {
         db.AgentPools.Add(pool);

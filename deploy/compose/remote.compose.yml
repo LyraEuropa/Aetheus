@@ -108,14 +108,15 @@ services:
     volumes:
       - db-data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${DB_USER} -d ${DB_NAME:-aetheus}"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U ${DB_USER} -d ${DB_NAME:-aetheus}"]
       interval: 5s
       timeout: 3s
       retries: 10
     networks:
       - backend
-    # Memory limit (user decision 2026-12-01, DockerContainerMemory alert): measured 342 MB prod, limit about 3x.
-    mem_limit: ${DB_MEM_LIMIT:-1g}
+    # Memory limit (user decision 2026-12-01, DockerContainerMemory alert): 1g measured 923 MB used in production on
+    # 2026-12-23 (page cache included), so 2g; the VPS has 16 GB. A change recreates the container at the next deployment.
+    mem_limit: ${DB_MEM_LIMIT:-2g}
     restart: unless-stopped
 
 networks:

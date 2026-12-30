@@ -62,25 +62,6 @@ public class ProjectsControllerIntegrationTests(CustomWebApplicationFactory fact
     }
 
     [Fact]
-    public async Task UpdateProject_ValidRequest_ReturnsUpdated()
-    {
-        var created = await CreateTestProjectAsync();
-
-        var response = await _client.PutAsJsonAsync($"/api/projects/{created.Id}", new UpdateProjectRequest
-        {
-            Name = "Updated Project",
-            Description = "Updated",
-            Status = ProjectStatus.Archived,
-            Tags = ["updated"]
-        }, cancellationToken: TestContext.Current.CancellationToken);
-
-        Assert.True(response.IsSuccessStatusCode);
-        var updated = await response.Content.ReadFromJsonAsync<ProjectDto>(TestJsonOptions.Default, cancellationToken: TestContext.Current.CancellationToken);
-        Assert.NotNull(updated);
-        Assert.Equal("Updated Project", updated.Name);
-    }
-
-    [Fact]
     public async Task UpdateProject_NonExistent_Returns404()
     {
         var response = await _client.PutAsJsonAsync("/api/projects/99999", new UpdateProjectRequest

@@ -3,7 +3,7 @@ using Bunit;
 
 namespace Aetheus.Front.Tests.Shared;
 
-/// <summary>R-30: the daily audience chart starts on the last 7 days and the OE range handles choose the range.</summary>
+/// <summary>R-30: the daily audience chart starts on the last 7 days and the LE range handles choose the range.</summary>
 public sealed class AppWebAnalyticsDailyWindowTests : BunitContext
 {
     private readonly BunitTestHelper.TestHandler _handler;

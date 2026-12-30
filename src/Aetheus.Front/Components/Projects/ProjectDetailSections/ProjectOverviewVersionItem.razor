@@ -1,0 +1,33 @@
+@* SPDX-License-Identifier: EUPL-1.2 *@
+@if (Project.NuGetPackage is { } both && !string.IsNullOrWhiteSpace(Project.DeployedVersion))
+{
+    <LyraDescriptionItem Term="@L["Version"]">
+        <Icon><LyraIcon Name="LyraIconName.Tag" /></Icon>
+        <ChildContent><span class="project-version project-version-paired"><ProjectPackageAndSiteVersion Package="@both" SiteVersion="@Project.DeployedVersion" /></span></ChildContent>
+    </LyraDescriptionItem>
+}
+else if (Project.NuGetPackage is { } package)
+{
+    <LyraDescriptionItem Term="@L["ProjectNuGetPackage"]">
+        <Icon><LyraIcon Name="LyraIconName.Package" /></Icon>
+        <ChildContent><span class="project-version"><ProjectNuGetVersion Package="@package" Labeled="true" /></span></ChildContent>
+    </LyraDescriptionItem>
+}
+else
+{
+    var candidate = string.IsNullOrWhiteSpace(Project.DeployedVersion) ? Project.CandidateVersion : null;
+    var version = candidate ?? Project.DeployedVersion;
+    <LyraDescriptionItem Term="@L["Application"]">
+        <Icon><LyraIcon Name="LyraIconName.Tag" /></Icon>
+        <ChildContent>
+            <span class="project-version">
+                <span data-testid="@(candidate is null ? "project-deployed-version" : "project-candidate-version")"
+                      title="@(version is null ? UnknownHint : ProjectDeployedVersionText.FullValue(version))">@ProjectDeployedVersionText.For(L, version)</span>
+                @if (candidate is not null)
+                {
+                    <LyraBadge Icon="@(BadgeIcon.Of(LyraIconName.CloudArrowUp))" Fill="LyraFill.Tonal" Tone="LyraTone.Neutral" Class="project-version-tag" data-testid="project-candidate-tag" title="@L["ProjectVersionCandidateHint"]">@L["ProjectVersionCandidateTag"]</LyraBadge>
+                }
+            </span>
+        </ChildContent>
+    </LyraDescriptionItem>
+}

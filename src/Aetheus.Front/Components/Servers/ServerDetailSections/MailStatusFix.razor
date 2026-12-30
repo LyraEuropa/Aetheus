@@ -2,42 +2,42 @@
 @* Under every red line of the mail status, what fixes it: what the record is and why it matters,
    an action Aetheus can run or the exact DNS record to publish (to copy), and the effect of the
    change. The line turns green on a later heartbeat. *@
-<OmniCard Class="mail-status-fix" data-key="@Item.Key">
-    <OmniStack Gap="OmniSpacing.Small">
+<LyraCard Class="mail-status-fix" data-key="@Item.Key">
+    <LyraStack Gap="LyraSpacing.Small">
         @if (WhatItIs is { } what)
         {
-            <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-m-0 mail-fix-what">@what</OmniText>
+            <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-m-0 mail-fix-what">@what</LyraText>
         }
-        <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-m-0">@Explanation</OmniText>
+        <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-m-0">@Explanation</LyraText>
         @if (ShowsRecord)
         {
-            <OmniCodeBlock Title="@($"{Item.RecordType} {Item.RecordName}")" Code="@Item.RecordValue" Wrap="true" />
+            <LyraCodeBlock Title="@($"{Item.RecordType} {Item.RecordName}")" Code="@Item.RecordValue" Wrap="true" />
         }
         @if (Effect is { } effect)
         {
-            <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-m-0 mail-fix-effect">@effect</OmniText>
+            <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-m-0 mail-fix-effect">@effect</LyraText>
         }
         @if (CacheNote is { } cache)
         {
-            <OmniText Element="OmniTextElement.Paragraph" Tone="OmniTextTone.Muted" Class="omni-u-m-0 mail-fix-cache">@cache</OmniText>
+            <LyraText Element="LyraTextElement.Paragraph" Tone="LyraTextTone.Muted" Class="lyra-u-m-0 mail-fix-cache">@cache</LyraText>
         }
         @if (Kind == FixKind.Services && CanManage)
         {
-            <OmniStack Orientation="OmniOrientation.Horizontal" Wrap="true" Gap="OmniSpacing.Small">
-                <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@OnStartServices" Busy="@StartServicesBusy"><Icon><OmniIcon Name="OmniIconName.Play" /></Icon><ChildContent><span>@L["MailStartServices"]</span></ChildContent></OmniButton>
-            </OmniStack>
+            <LyraStack Orientation="LyraOrientation.Horizontal" Wrap="true" Gap="LyraSpacing.Small">
+                <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@OnStartServices" Busy="@StartServicesBusy"><Icon><LyraIcon Name="LyraIconName.Play" /></Icon><ChildContent><span>@L["MailStartServices"]</span></ChildContent></LyraButton>
+            </LyraStack>
         }
         else if (Kind == FixKind.Certificate && CanManage && HostnameKnown)
         {
             @* Both mail-certificate actions use primary blue buttons. *@
-            <OmniStack Orientation="OmniOrientation.Horizontal" Wrap="true" Gap="OmniSpacing.Small">
-                <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@OnObtainCertificate" Busy="@ObtainCertificateBusy" Disabled="@InstallCertificateBusy"><Icon><OmniIcon Name="OmniIconName.ShieldCheck" /></Icon><ChildContent><span>@L["MailObtainCertificate"]</span></ChildContent></OmniButton>
-                <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@OnInstallCertificate" Busy="@InstallCertificateBusy" Disabled="@ObtainCertificateBusy"><Icon><OmniIcon Name="OmniIconName.Monitor" /></Icon><ChildContent><span>@L["MailInstallCertificate"]</span></ChildContent></OmniButton>
-            </OmniStack>
+            <LyraStack Orientation="LyraOrientation.Horizontal" Wrap="true" Gap="LyraSpacing.Small">
+                <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@OnObtainCertificate" Busy="@ObtainCertificateBusy" Disabled="@InstallCertificateBusy"><Icon><LyraIcon Name="LyraIconName.ShieldCheck" /></Icon><ChildContent><span>@L["MailObtainCertificate"]</span></ChildContent></LyraButton>
+                <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@OnInstallCertificate" Busy="@InstallCertificateBusy" Disabled="@ObtainCertificateBusy"><Icon><LyraIcon Name="LyraIconName.Monitor" /></Icon><ChildContent><span>@L["MailInstallCertificate"]</span></ChildContent></LyraButton>
+            </LyraStack>
         }
         @if (Kind == FixKind.Dns)
         {
-            <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" Class="omni-u-m-0">@L["MailFixRecheck"]</OmniText>
+            <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted" Class="lyra-u-m-0">@L["MailFixRecheck"]</LyraText>
         }
-    </OmniStack>
-</OmniCard>
+    </LyraStack>
+</LyraCard>

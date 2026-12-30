@@ -24,11 +24,11 @@
        Only entity-dependent content waits. *@
     @if (Loader.Project is null && Loader.InitialLoadCompleted)
     {
-        <OmniStack Align="OmniAlignment.Center" Gap="OmniSpacing.Medium" Class="detail-not-found">
-            <OmniIcon Name="OmniIconName.Error" Class="omni-error-state-icon" />
-            <OmniHeading Level="OmniHeadingLevel.H5">@L["ProjectNotFound"]</OmniHeading>
+        <LyraStack Align="LyraAlignment.Center" Gap="LyraSpacing.Medium" Class="detail-not-found">
+            <LyraIcon Name="LyraIconName.Error" Class="lyra-error-state-icon" />
+            <LyraHeading Level="LyraHeadingLevel.H5">@L["ProjectNotFound"]</LyraHeading>
             <Aetheus.Front.Components.Shared.BrowserBackButton Text="@L["BackToProjects"]" Title="@L["GoBack"]" />
-        </OmniStack>
+        </LyraStack>
     }
     else
     {
@@ -40,26 +40,26 @@
             ? @<text>
                 @foreach (var action in _sectionMenu.Actions)
                 {
-                    <OmniMenuItem OnClick="@action.Run" Disabled="@action.Disabled" title="@action.Title"><Icon><OmniIcon Name="@MaterialIconMap.Resolve(action.Icon)" /></Icon><ChildContent>@action.Text</ChildContent></OmniMenuItem>
+                    <LyraMenuItem OnClick="@action.Run" Disabled="@action.Disabled" title="@action.Title"><Icon><LyraIcon Name="@MaterialIconMap.Resolve(action.Icon)" /></Icon><ChildContent>@action.Text</ChildContent></LyraMenuItem>
                 }
                 <Aetheus.Front.Components.Notifications.ProjectSubscriptionMenuItem State="@_subscription" />
-                <OmniMenuItem OnClick="@(() => Nav.NavigateTo($"/projects/{project.Id}/edit"))"><Icon><OmniIcon Name="OmniIconName.Edit" /></Icon><ChildContent>@L["Settings"]</ChildContent></OmniMenuItem>
+                <LyraMenuItem OnClick="@(() => Nav.NavigateTo($"/projects/{project.Id}/edit"))"><Icon><LyraIcon Name="LyraIconName.Edit" /></Icon><ChildContent>@L["Settings"]</ChildContent></LyraMenuItem>
                 @* Deleting is the same act as the Delete of the settings page (Admin on the project, as the backend asks), one entry below Settings. *@
                 @if (Permissions.CanAdmin(ResourceType.Project, project.Id))
                 {
-                    <OmniMenuItem Tone="OmniTone.Danger" OnClick="@(() => DeleteProjectAsync(project.Id))" data-testid="project-delete-menu-item"><Icon><OmniIcon Name="OmniIconName.Delete" /></Icon><ChildContent>@L["Delete"]</ChildContent></OmniMenuItem>
+                    <LyraMenuItem Tone="LyraTone.Danger" OnClick="@(() => DeleteProjectAsync(project.Id))" data-testid="project-delete-menu-item"><Icon><LyraIcon Name="LyraIconName.Delete" /></Icon><ChildContent>@L["Delete"]</ChildContent></LyraMenuItem>
                 }
               </text>
             : null;
-        <OmniPageHeader ShowBack="true" BackHref="@BackHref" Subtitle="@Breadcrumb.Subtitle()" MenuContent="@projectMenu" Icon="@MaterialIconMap.HeaderIcon(SectionIcon)">
+        <LyraPageHeader ShowBack="true" BackHref="@BackHref" Subtitle="@Breadcrumb.Subtitle()" MenuContent="@projectMenu" Icon="@MaterialIconMap.HeaderIcon(SectionIcon)">
             <Badges>
                 @if (Loader.Project is { DeletionRequestedAt: not null })
                 {
-                    <OmniBadge Icon="@(BadgeIcon.ForState(OmniTone.Warning))" Fill="OmniFill.Solid" Tone="OmniTone.Warning" data-testid="project-deletion-pending">@L["ProjectDeletionPending"]</OmniBadge>
+                    <LyraBadge Icon="@(BadgeIcon.ForState(LyraTone.Warning))" Fill="LyraFill.Solid" Tone="LyraTone.Warning" data-testid="project-deletion-pending">@L["ProjectDeletionPending"]</LyraBadge>
                 }
                 else if (Loader.Project is { Status: not ProjectStatus.Active } inactive)
                 {
-                    <OmniBadge Icon="@(BadgeIcon.ForState(OmniTone.Neutral))" Fill="OmniFill.Solid" Tone="OmniTone.Neutral">@L[inactive.Status.ToString()]</OmniBadge>
+                    <LyraBadge Icon="@(BadgeIcon.ForState(LyraTone.Neutral))" Fill="LyraFill.Solid" Tone="LyraTone.Neutral">@L[inactive.Status.ToString()]</LyraBadge>
                 }
             </Badges>
             <ActionsContent>
@@ -68,7 +68,7 @@
                    otherwise the menu entry is the way in. On a phone the lone action shows from 40rem only. *@
                 @if (_sectionMenu.SettingsPrimary && Loader.Project is { DeletionRequestedAt: null } settingsProject)
                 {
-                    <OmniButton Variant="OmniButtonVariant.Primary" Class="project-settings-button" OnClick="@(() => Nav.NavigateTo($"/projects/{settingsProject.Id}/edit"))" data-testid="project-settings-button" Label="@L["Settings"]" title="@L["Settings"]"><Icon><OmniIcon Name="OmniIconName.Settings" /></Icon><ChildContent><span>@L["Settings"]</span></ChildContent></OmniButton>
+                    <LyraButton Variant="LyraButtonVariant.Primary" Class="project-settings-button" OnClick="@(() => Nav.NavigateTo($"/projects/{settingsProject.Id}/edit"))" data-testid="project-settings-button" Label="@L["Settings"]" title="@L["Settings"]"><Icon><LyraIcon Name="LyraIconName.Settings" /></Icon><ChildContent><span>@L["Settings"]</span></ChildContent></LyraButton>
                 }
                 @* Recette R-51: the hidden section pages of a project waiting for its cleanup offer no action. *@
                 @if (Loader.Project is not { DeletionRequestedAt: not null })
@@ -76,7 +76,7 @@
                     <Microsoft.AspNetCore.Components.Sections.SectionOutlet SectionName="@PageHeaderActions.SectionName" />
                 }
             </ActionsContent>
-        </OmniPageHeader>
+        </LyraPageHeader>
         @* Recette R-51: a project deleted while something stays on its servers shows only the way to finish it. *@
         @if (Loader.Project is { DeletionRequestedAt: not null } pending)
         {

@@ -18,7 +18,7 @@ public sealed class MonitoredAppsEditDialogTests : BunitContext
     {
         _handler = BunitTestHelper.RegisterServices(this);
         BunitTestHelper.UseImmediateDialogs(this);
-        _dialogs = (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+        _dialogs = (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
         _handler.SetJsonResponse(AppsUrl, new List<MonitoredAppDto>
         {
             new() { Id = 1, ProjectId = 1, Name = "toto-qa", CurrentStatus = AppHealthStatus.Up, ProbeUrl = "https://qa.example.com" }

@@ -7,7 +7,7 @@ namespace Aetheus.Front.Components.Vaults;
 /// (<c>RandomNumberGenerator</c>, no modulo bias); this dialog only gathers the options.</summary>
 public partial class SecretGeneratorDialog
 {
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
 
     private VaultSecretFormat _format = VaultSecretFormat.Characters;
@@ -30,7 +30,7 @@ public partial class SecretGeneratorDialog
 
     private VaultSecretGenerationError? Problem => Options.Validate();
 
-    private IReadOnlyList<OmniOption<VaultSecretFormat>> FormatOptions =>
+    private IReadOnlyList<LyraOption<VaultSecretFormat>> FormatOptions =>
     [
         new(VaultSecretFormat.Characters, L["SecretGeneratorFormatCharacters"].Value),
         new(VaultSecretFormat.Hexadecimal, L["SecretGeneratorFormatHexadecimal"].Value),
@@ -71,12 +71,12 @@ public partial class SecretGeneratorDialog
     }
 
     /// <summary>Opens the dialog; the generated value, or null when the user left without using one.</summary>
-    internal static async Task<string?> OpenAsync(OmniDialogService dialog, IStringLocalizer<AppStrings> localizer)
+    internal static async Task<string?> OpenAsync(LyraDialogService dialog, IStringLocalizer<AppStrings> localizer)
     {
         var result = await dialog.OpenAsync<SecretGeneratorDialog>(
             localizer["SecretGeneratorTitle"].Value,
             new Dictionary<string, object?>(),
-            new OmniDialogOptions { Width = "520px", AutoFocusFirstElement = false });
+            new LyraDialogOptions { Width = "520px", AutoFocusFirstElement = false });
         return result as string;
     }
 }

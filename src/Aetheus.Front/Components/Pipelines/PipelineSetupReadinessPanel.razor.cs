@@ -13,7 +13,7 @@ public partial class PipelineSetupReadinessPanel
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
     [Inject] private ApiClient Api { get; set; } = default!;
     [Inject] private PipelineSetupProvisionState ProvisionState { get; set; } = default!;
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private NavigationManager Nav { get; set; } = default!;
 
     [Parameter] public PipelineSetupReadinessDto? Readiness { get; set; }
@@ -130,7 +130,7 @@ public partial class PipelineSetupReadinessPanel
         var created = await Dialog.OpenAsync<GitRepositoryCreateDialog>(
             L["NewRepository"].Value,
             new Dictionary<string, object?> { [nameof(GitRepositoryCreateDialog.ProjectId)] = ProjectId },
-            new OmniDialogOptions { Width = "500px", AutoFocusFirstElement = false });
+            new LyraDialogOptions { Width = "500px", AutoFocusFirstElement = false });
         // R-20: the wizard offers the first push where it stands (commands to copy, then the wait), and the repository now
         // exists, so the host reads the project again.
         if (FirstPush is not null && created is int repositoryId && await FirstPush.OfferAsync(repositoryId))

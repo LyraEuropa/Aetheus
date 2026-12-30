@@ -9,20 +9,21 @@ internal static class PipelineAnalysisGatePolicyResolver
         IReadOnlyCollection<ResolvedAnalysisPolicy> inherited,
         string pipelineYaml,
         AnalysisCategory reportCategory,
-        DateTime now)
+        DateTime now,
+        EffectiveQualitySettings settings)
     {
         var definition = YamlParsingHelper.ParseAndValidate(pipelineYaml);
         if (definition is null) return [.. inherited];
         var scope = AnalysisGateScopes.ForCategory(reportCategory);
-        var gate = YamlParsingHelper.FlattenJobs(definition)
-            .SelectMany(stage => stage.Steps)
-            .SingleOrDefault(step =>
-                string.Equals(step.Type, "analysis-gate", StringComparison.OrdinalIgnoreCase)
-                && AnalysisGateScopes.Normalize(step.AnalysisScope) == scope);
+        var gate = AnalysisGates.Find(YamlParsingHelper.FlattenJobs(definition), scope);
         if (gate is null) return [.. inherited];
 
-        var rules = ExpandPreset(gate.AnalysisPreset)
+        // The recommended preset is the default itself and adds nothing. A rule written in analysis_rules has the last word. A
+        // rule on a retired key applies nothing.
+        var rules = StrictRules(gate, settings)
+            .Concat(MinimumCoverageRule(gate, settings))
             .Concat(gate.AnalysisRules)
+            .Where(rule => !AnalysisDefaultPolicyCatalog.IsRetired(rule.Key))
             .GroupBy(rule => rule.Key, StringComparer.OrdinalIgnoreCase)
             .Select(group => group.Last())
             .ToList();
@@ -47,6 +48,30 @@ internal static class PipelineAnalysisGatePolicyResolver
             .OrderByDescending(item => item.Policy.Priority)
             .ThenBy(item => AnalysisPolicyKey.ForExisting(item.Policy), StringComparer.OrdinalIgnoreCase)
             .ToList();
+    }
+
+    /// <summary>The strict preset stops the delivery where the default warns, on the duplication and the complexity, whatever
+    /// rule holds their threshold, unless the quality_settings block of the pipeline says that this measure stops nothing. A
+    /// low coverage lowers the grade and stops nothing (user decision 2026-12-27).</summary>
+    private static IEnumerable<PipelineAnalysisGateRuleDefinition> StrictRules(
+        PipelineStepDefinition gate, EffectiveQualitySettings settings) =>
+        PipelineQualitySettings.IsStrict(gate)
+            ? new[] { AnalysisDefaultPolicyCatalog.DuplicationPolicyKey, AnalysisDefaultPolicyCatalog.ComplexityPolicyKey }
+                .Where(key => settings[QualitySettingsPolicies.Find(key)!.BlockingKey].Value.GetBoolean())
+                .Select(key => new PipelineAnalysisGateRuleDefinition { Key = key, Behavior = "block" })
+            : [];
+
+    /// <summary>The minimum of coverage the gate chose (<c>analysis_minimum_coverage</c>), over a stored rule too, with the
+    /// behavior of that rule. None when it left the default, or when the quality_settings block wrote another one.</summary>
+    private static IEnumerable<PipelineAnalysisGateRuleDefinition> MinimumCoverageRule(
+        PipelineStepDefinition gate, EffectiveQualitySettings settings)
+    {
+        var minimum = settings[QualitySettingKeys.LineCoverageMinimum];
+        if (minimum.Scope == AnalysisPolicyScope.Pipeline
+            && AnalysisQualityThresholds.TryReadMinimumCoverage(gate.AnalysisMinimumCoverage, out var chosen)
+            && chosen != AnalysisQualityThresholds.MinimumLineCoverage
+            && chosen == minimum.Value.GetDouble())
+            yield return new() { Key = AnalysisDefaultPolicyCatalog.CoverageLinePolicyKey, Minimum = chosen };
     }
 
     private static AnalysisPolicy ApplyRule(
@@ -133,30 +158,4 @@ internal static class PipelineAnalysisGatePolicyResolver
         Priority = source.Priority,
         Enabled = source.Enabled
     };
-
-    private static IEnumerable<PipelineAnalysisGateRuleDefinition> ExpandPreset(string? preset) =>
-        preset?.Trim().ToLowerInvariant() switch
-        {
-            "recommended" =>
-            [
-                Minimum("quality.coverage.line", 75, "block"),
-                Maximum("quality.duplication.percentage", 5, "warn"),
-                Maximum("quality.complexity.maximum", 25, "warn")
-            ],
-            "strict" =>
-            [
-                Minimum("quality.coverage.line", 85, "block"),
-                Maximum("quality.duplication.percentage", 3, "block"),
-                Maximum("quality.complexity.maximum", 15, "block")
-            ],
-            _ => []
-        };
-
-    private static PipelineAnalysisGateRuleDefinition Minimum(
-        string key, double value, string behavior) =>
-        new() { Key = key, Minimum = value, Behavior = behavior };
-
-    private static PipelineAnalysisGateRuleDefinition Maximum(
-        string key, double value, string behavior) =>
-        new() { Key = key, Maximum = value, Behavior = behavior };
 }

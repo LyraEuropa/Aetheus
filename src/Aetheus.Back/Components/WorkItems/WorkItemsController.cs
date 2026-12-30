@@ -8,6 +8,7 @@ namespace Aetheus.Back.Components.WorkItems;
 public class WorkItemsController(IWorkItemService workItemService, IResourceAuthorizationService authz) : ControllerBase
 {
     [HttpGet]
+    [NotOrganizationScoped("The work items of one project named in the request, answered by the rights on it.")]
     public async Task<ActionResult<PaginatedResult<WorkItemDto>>> GetWorkItems(
         [FromQuery] WorkItemPaginationRequest request, CancellationToken ct)
     {

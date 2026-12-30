@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: EUPL-1.2
 using System.Net;
-using System.Net.Http.Json;
 using Aetheus.Back.Components.Pipelines;
 using Aetheus.Back.Data;
 using Aetheus.Back.Data.Entities;
@@ -22,6 +21,8 @@ namespace Aetheus.Back.IntegrationTests;
 /// </summary>
 public sealed class PipelineManualLaunchTimingIntegrationTests(PostgresFixture fixture) : IClassFixture<PostgresFixture>
 {
+    private static readonly TimeSpan DispatchTimeout = TimeSpan.FromSeconds(30);
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
@@ -35,7 +36,7 @@ public sealed class PipelineManualLaunchTimingIntegrationTests(PostgresFixture f
 
         planner.Block();
         var answer = client.PostAsJsonAsync($"/api/pipelines/{orchestrator.Id}/run", new PipelineRunRequest(), IntegrationJsonOptions.Default, Ct);
-        var finished = await Task.WhenAny(answer, Task.Delay(TimeSpan.FromSeconds(30), Ct));
+        var finished = await Task.WhenAny(answer, Task.Delay(DispatchTimeout, Ct));
         try
         {
             Assert.True(ReferenceEquals(answer, finished), "The launch waited for its first stage dispatch instead of answering.");
@@ -43,7 +44,11 @@ public sealed class PipelineManualLaunchTimingIntegrationTests(PostgresFixture f
             Assert.Equal(HttpStatusCode.Created, response.StatusCode);
             var run = Assert.IsType<PipelineRunDto>(await response.Content.ReadFromJsonAsync<PipelineRunDto>(IntegrationJsonOptions.Default, Ct));
             Assert.Equal(PipelineStatus.Running, run.Status);
-            Assert.True(planner.Started, "The first stage dispatch was never started.");
+            // The dispatch runs on its own after the answer, so it may not have reached the planner yet: wait for it.
+            var reached = planner.Reached;
+            Assert.True(
+                ReferenceEquals(reached, await Task.WhenAny(reached, Task.Delay(DispatchTimeout, Ct))),
+                $"The first stage dispatch was never started: it did not reach the planner within {DispatchTimeout.TotalSeconds} s of the answer.");
             // Answered while the dispatch is held: the three child runs it launches do not exist yet.
             Assert.Equal(0, await CountRunsOfChildrenAsync(factory, orchestrator.ChildNames));
         }
@@ -242,22 +247,23 @@ public sealed class PipelineManualLaunchTimingIntegrationTests(PostgresFixture f
     {
         private readonly object _gate = new();
         private TaskCompletionSource _released = NewGate();
+        private TaskCompletionSource _reached = NewGate();
         private bool _armed;
-        private bool _started;
 
         public string? FailWith { get; init; }
 
-        public bool Started
+        /// <summary>Completes when the first dispatch after <see cref="Block"/> reaches the planner and is held.</summary>
+        public Task Reached
         {
             get
             {
-                lock (_gate) return _started;
+                lock (_gate) return _reached.Task;
             }
         }
 
         public void Block()
         {
-            lock (_gate) (_armed, _started, _released) = (true, false, NewGate());
+            lock (_gate) (_armed, _reached, _released) = (true, NewGate(), NewGate());
         }
 
         public void Release() => _released.TrySetResult();
@@ -269,7 +275,8 @@ public sealed class PipelineManualLaunchTimingIntegrationTests(PostgresFixture f
             lock (_gate)
             {
                 if (!_armed) return null;
-                (_armed, _started) = (false, true);
+                _armed = false;
+                _reached.TrySetResult();
                 return _released.Task;
             }
         }

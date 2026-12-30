@@ -163,7 +163,7 @@ public sealed class DeliveryPipelineTemplateSeeder(
         value.Replace("\r\n", "\n", StringComparison.Ordinal).Trim();
 
     // Keep each shipped version changelog beside the version it describes.
-    private static string GetChangelogEntry(string name, int version) => (name, version) switch
+    internal static string GetChangelogEntry(string name, int version) => (name, version) switch
     {
         (_, 1) => "Initial reusable application delivery contract.",
         ("application-candidate", 2) =>
@@ -196,6 +196,12 @@ public sealed class DeliveryPipelineTemplateSeeder(
             "Adds an optional Windows CI (D18-24f): APPLICATION_WINDOWS_CI_PIPELINE names the Windows pipeline of a desktop "
             + "application, triggered on a Windows agent beside the CI; the verdict waits for it and the release carries its "
             + "payload (the setup). Empty by default: the candidate runs as v8.",
+        ("application-candidate", 10) =>
+            "Makes the Windows CI optional at run time (2026-12-21): with no Windows agent online for "
+            + "APPLICATION_WINDOWS_CI_WAIT_SECONDS (120 s) it is skipped with its reason instead of failing after 7200 s. The "
+            + "release carries the Linux CI payload, the Security skips its desktop runtime check, the grade is B at best; a "
+            + "launch that empties a declared Windows CI is capped too. A busy Windows agent is waited for as in v9. Needs "
+            + "agents that know the grade_cap parameter of grade-candidate-from-gates.",
         ("host-bluegreen-deploy", 2) =>
             "Drops the required `revision` run parameter: the journal revision defaults to the commit the run was "
             + "launched on and a consumer overrides BG_REVISION; an unresolved revision is refused before the "

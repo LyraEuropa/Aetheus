@@ -1,48 +1,61 @@
 @* SPDX-License-Identifier: EUPL-1.2 *@
 @* R-99, R-1: the page veil is held while a server is being purged; the dialog's content stays mounted. *@
 <VeilHold Busy="@(_purgingIds.Count > 0)" />
-<OmniStack data-testid="retired-servers-zone">
-<OmniAlert Severity="OmniSeverity.Info">
+<LyraStack data-testid="retired-servers-zone">
+<LyraAlert Severity="LyraSeverity.Info">
     @L["RetiredServersHint"]
-</OmniAlert>
+</LyraAlert>
 @if (_loadFailed)
 {
-    <OmniAlert Severity="OmniSeverity.Danger">
-        <OmniStack Orientation="OmniOrientation.Horizontal" Align="OmniAlignment.Center" Gap="OmniSpacing.Small">
-            <OmniText Element="OmniTextElement.Paragraph">@L["LoadFailed"]</OmniText>
-            <OmniButton Variant="OmniButtonVariant.Secondary" OnClick="@RetryAsync"><Icon><OmniIcon Name="OmniIconName.Refresh" /></Icon><ChildContent><span>@L["Retry"]</span></ChildContent></OmniButton>
-        </OmniStack>
-    </OmniAlert>
+    <LyraAlert Severity="LyraSeverity.Danger">
+        <LyraStack Orientation="LyraOrientation.Horizontal" Align="LyraAlignment.Center" Gap="LyraSpacing.Small">
+            <LyraText Element="LyraTextElement.Paragraph">@L["LoadFailed"]</LyraText>
+            <LyraButton Variant="LyraButtonVariant.Secondary" OnClick="@RetryAsync"><Icon><LyraIcon Name="LyraIconName.Refresh" /></Icon><ChildContent><span>@L["Retry"]</span></ChildContent></LyraButton>
+        </LyraStack>
+    </LyraAlert>
 }
 <AetheusDataGrid @ref="_grid" Data="@_servers" Count="@_totalCount" TItem="RetiredServerDto"
                 IsLoading="@_loading" LoadData="@LoadDataAsync" ExportRead="@ReadExportAsync" PageSize="25" EmptyText="@L["NoRetiredServers"]"
                 Virtualize="@AetheusGrid.RemoteVirtualization"
-                VirtualData="@(() => new OmniDataGridResult<RetiredServerDto>(_servers, _totalCount))">
+                VirtualData="@(() => new LyraDataGridResult<RetiredServerDto>(_servers, _totalCount))">
     <Columns>
-        <OmniDataGridColumn Frozen="true" TItem="RetiredServerDto" Property="Name" Title="@L["Name"]" Filterable="true" />
-        <OmniDataGridColumn TItem="RetiredServerDto" Property="Hostname" Title="@L["Hostname"]" Filterable="true" />
-        <OmniDataGridColumn TItem="RetiredServerDto" Property="RetiredAt" Title="@L["RetiredAt"]" FormatString="{0:g}" Width="160px" Filterable="true" FilterType="OmniDataGridColumnFilterType.DateRange" FilterIncludesTime="true" />
-        <OmniDataGridColumn TItem="RetiredServerDto" Property="HasMachineIdentity" Title="@L["MachineIdentity"]" Width="150px" Sortable="false" Filterable="false">
+        <LyraDataGridColumn Frozen="true" TItem="RetiredServerDto" Property="Name" Title="@L["Name"]" Filterable="true" />
+        <LyraDataGridColumn TItem="RetiredServerDto" Property="Hostname" Title="@L["Hostname"]" Filterable="true" />
+        <LyraDataGridColumn TItem="RetiredServerDto" Property="RetiredAt" Title="@L["RetiredAt"]" FormatString="{0:g}" Width="160px" Filterable="true" FilterType="LyraDataGridColumnFilterType.DateRange" FilterIncludesTime="true" />
+        <LyraDataGridColumn TItem="RetiredServerDto" Property="HasMachineIdentity" Title="@L["MachineIdentity"]" Width="150px" Sortable="false" Filterable="false">
             <Template Context="server">
-                @if (server.HasMachineIdentity)
+                @if (server.MovedAway)
                 {
-                    <OmniBadge Icon="@(BadgeIcon.For(OmniTone.Success))" Fill="OmniFill.Solid" Tone="OmniTone.Success" title="@L["MachineIdentityKnownHint"]">@L["MachineIdentityKnown"]</OmniBadge>
+                    <LyraBadge Icon="@(BadgeIcon.For(LyraTone.Info))" Fill="LyraFill.Solid" Tone="LyraTone.Info" title="@L["ServerMovedAwayHint"]">@L["ServerMovedAway"]</LyraBadge>
+                }
+                else if (server.HasMachineIdentity)
+                {
+                    <LyraBadge Icon="@(BadgeIcon.For(LyraTone.Success))" Fill="LyraFill.Solid" Tone="LyraTone.Success" title="@L["MachineIdentityKnownHint"]">@L["MachineIdentityKnown"]</LyraBadge>
                 }
                 else
                 {
-                    <OmniBadge Icon="@(BadgeIcon.For(OmniTone.Neutral))" Fill="OmniFill.Solid" Tone="OmniTone.Neutral" title="@L["MachineIdentityHostnameOnlyHint"]">@L["MachineIdentityHostnameOnly"]</OmniBadge>
+                    <LyraBadge Icon="@(BadgeIcon.For(LyraTone.Neutral))" Fill="LyraFill.Solid" Tone="LyraTone.Neutral" title="@L["MachineIdentityHostnameOnlyHint"]">@L["MachineIdentityHostnameOnly"]</LyraBadge>
                 }
             </Template>
-        </OmniDataGridColumn>
-        <OmniDataGridColumn TItem="RetiredServerDto" Title="" Width="80px" Sortable="false" Filterable="false" TextAlign="OmniAlignment.Center">
+        </LyraDataGridColumn>
+        <LyraDataGridColumn TItem="RetiredServerDto" Title="" Width="120px" Sortable="false" Filterable="false" TextAlign="LyraAlignment.Center">
             <Template Context="server">
-                @if (Permissions.CanAdmin(ResourceType.Server, server.Id))
+                <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.XSmall" Justify="LyraJustification.Center">
+                @* The history a moved server left is read only here: deleting it is for a site administrator. *@
+                @if (server.MovedAway ? Auth.IsAdmin : Permissions.CanAdmin(ResourceType.Server, server.Id))
                 {
-                    <OmniButton Variant="OmniButtonVariant.Danger" OnClick="@(() => OnPurgeServer(server))" Class="@(_purgingIds.Contains(server.Id) ? "btn-busy" : null)" Busy="@(_purgingIds.Contains(server.Id))" title="@L["PurgeServer"]" Label="@L["PurgeServer"]"><Icon><OmniIcon Name="OmniIconName.Delete" /></Icon></OmniButton>
+                    <LyraButton Variant="LyraButtonVariant.Danger" OnClick="@(() => OnPurgeServer(server))" Class="@(_purgingIds.Contains(server.Id) ? "btn-busy" : null)" Busy="@(_purgingIds.Contains(server.Id))" title="@L["PurgeServer"]" Label="@L["PurgeServer"]"><Icon><LyraIcon Name="LyraIconName.Delete" /></Icon></LyraButton>
                 }
+                @if (Auth.IsAdmin && !server.MovedAway)
+                {
+                    <LyraOverflowMenu Label="@L["MoreActions"]">
+                        <LyraMenuItem OnClick="@(() => MoveServerAsync(server))"><Icon><LyraIcon Name="LyraIconName.ArrowRight" /></Icon><ChildContent>@L["MoveServer"]</ChildContent></LyraMenuItem>
+                    </LyraOverflowMenu>
+                }
+                </LyraStack>
             </Template>
-        </OmniDataGridColumn>
+        </LyraDataGridColumn>
     </Columns>
 </AetheusDataGrid>
 <DialogFooter CancelText="@L["Close"]" OnCancel="@Close" />
-</OmniStack>
+</LyraStack>

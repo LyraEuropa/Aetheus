@@ -63,14 +63,14 @@
     <PackageVersion Include="DnsClient" Version="1.8.0" />
     <!-- R1-16: SMTP client of the platform e-mail sender (MIT, depends on MimeKit, MIT). -->
     <PackageVersion Include="MailKit" Version="5.1.0" />
-    <!-- R1-17: server-side sanitizer of the HTML of the messages read in the mailbox (MIT, AngleSharp, MIT). The front keeps the version the OE package brings (transitive, not pinned). -->
+    <!-- R1-17: server-side sanitizer of the HTML of the messages read in the mailbox (MIT, AngleSharp, MIT). The front keeps the version the LE package brings (transitive, not pinned). -->
     <PackageVersion Include="HtmlSanitizer" Version="11.0.90" />
     <PackageVersion Include="Markdig" Version="1.6.0" />
     <PackageVersion Include="Otp.NET" Version="1.4.1" />
     <PackageVersion Include="System.CommandLine" Version="3.0.1" />
-    <PackageVersion Include="YamlDotNet" Version="18.1.1" />
-    <PackageVersion Include="OmniEurope.Blazor" Version="1.15.5" />
-    <PackageVersion Include="OmniEurope.Diagnostics" Version="1.2.1" />
+    <PackageVersion Include="YamlDotNet" Version="18.1.2" />
+    <PackageVersion Include="LyraEuropa.Blazor" Version="1.0.0" />
+    <PackageVersion Include="LyraEuropa.Diagnostics" Version="1.0.0" />
   </ItemGroup>
 
   <!-- OpenTelemetry distribution packages -->

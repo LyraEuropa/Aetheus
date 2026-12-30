@@ -17,7 +17,7 @@ public sealed class AlertsEditDialogFlowTests : BunitContext
     {
         var handler = BunitTestHelper.RegisterServices(this);
         BunitTestHelper.UseImmediateDialogs(this);
-        _dialogs = (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+        _dialogs = (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
         handler.SetAsyncJsonResponse(HttpMethod.Get, "api/alerts", _ =>
         {
             _reads++;

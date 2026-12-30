@@ -65,12 +65,12 @@ public sealed class ProjectPipelinesReadinessTests : BunitContext
             Assert.Contains(title, cut.Markup, StringComparison.Ordinal);
         Assert.Contains("compose.yaml", cut.Markup, StringComparison.Ordinal);
 
-        // The branch is carried by the heading's info tip (an OE tooltip), and no longer by a sentence.
+        // The branch is carried by the heading's info tip (an LE tooltip), and no longer by a sentence.
         var heading = cut.Find("[data-testid='project-pipelines-readiness'] h5").ParentElement!;
         var tip = Assert.Single(heading.QuerySelectorAll("[data-testid='pipeline-info-tip']"));
         Assert.Contains("PipelineSetupReadinessCheckedOn", tip.GetAttribute("aria-label"), StringComparison.Ordinal);
-        // The tip belongs to an OE tooltip, whose trigger the keyboard reaches.
-        Assert.NotNull(tip.Closest(".omni-tooltip, [tabindex]"));
+        // The tip belongs to an LE tooltip, whose trigger the keyboard reaches.
+        Assert.NotNull(tip.Closest(".lyra-tooltip, [tabindex]"));
     }
 
     /// <summary>R-68: the project's overview lists the values still to fill, and only them, coming back to the overview.</summary>
@@ -222,7 +222,7 @@ public sealed class ProjectPipelinesReadinessTests : BunitContext
         Assert.Contains("PipelineSetupPurposeVaultQa", cut.Markup, StringComparison.Ordinal);
         Assert.NotEmpty(cut.FindAll("[data-testid='pipeline-info-tip']"));
         // Only the blocking finding is an alert; the warning is a row.
-        Assert.Single(cut.FindAll(".omni-alert"));
+        Assert.Single(cut.FindAll(".lyra-alert"));
         Assert.Equal(2, cut.FindAll("[data-testid='setup-readiness-check']").Count);
     }
 
@@ -233,7 +233,7 @@ public sealed class ProjectPipelinesReadinessTests : BunitContext
         // The shared stub returns bare keys; this one keeps the {0} the message fills with the findings.
         Services.AddSingleton<Microsoft.Extensions.Localization.IStringLocalizer<Aetheus.Front.Resources.AppStrings>>(new PlaceholderLocalizer());
         BunitTestHelper.UseImmediateDialogs(this);
-        var dialog = (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+        var dialog = (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
         dialog.ConfirmResult = false;
         _handler.SetJsonResponse("api/pipelines/5/preflight", new PipelinePreflightDto());
         _handler.SetJsonResponse("api/pipelines/setup/pipeline-readiness?pipelineId=5", Verdict(
@@ -254,7 +254,7 @@ public sealed class ProjectPipelinesReadinessTests : BunitContext
     {
         Services.AddSingleton<Microsoft.Extensions.Localization.IStringLocalizer<Aetheus.Front.Resources.AppStrings>>(new PlaceholderLocalizer());
         BunitTestHelper.UseImmediateDialogs(this);
-        var dialog = (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+        var dialog = (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
         dialog.ConfirmResult = false;
         _handler.SetJsonResponse("api/pipelines/5/preflight", new PipelinePreflightDto());
         _handler.SetJsonResponse("api/pipelines/setup/pipeline-readiness?pipelineId=5", Verdict(new PipelineSetupReadinessCheckDto
@@ -285,7 +285,7 @@ public sealed class ProjectPipelinesReadinessTests : BunitContext
     public async Task Run_WithAMissingAdapter_RunsAnywayWhenConfirmed()
     {
         BunitTestHelper.UseImmediateDialogs(this);
-        var dialog = (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+        var dialog = (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
         dialog.ConfirmResult = true;
         _handler.SetJsonResponse("api/pipelines/5/preflight", new PipelinePreflightDto());
         _handler.SetJsonResponse("api/pipelines/setup/pipeline-readiness?pipelineId=5", Verdict(
@@ -301,7 +301,7 @@ public sealed class ProjectPipelinesReadinessTests : BunitContext
     public async Task Run_WithOnlyRunnerOrUncheckedExternalFindings_AsksNothingMore()
     {
         BunitTestHelper.UseImmediateDialogs(this);
-        var dialog = (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+        var dialog = (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
         _handler.SetJsonResponse("api/pipelines/5/preflight", new PipelinePreflightDto());
         _handler.SetJsonResponse("api/pipelines/setup/pipeline-readiness?pipelineId=5", Verdict(
             Blocking(PipelineSetupReadinessKind.NoRunnerConfigured),
@@ -316,7 +316,7 @@ public sealed class ProjectPipelinesReadinessTests : BunitContext
         Assert.Equal(0, dialog.OpenCount);
     }
 
-    /// <summary>R-21: the follow-up that will be refused is an error with the OE error presentation, not an information
+    /// <summary>R-21: the follow-up that will be refused is an error with the LE error presentation, not an information
     /// note, and the pipeline names are a link to the follow-up's page.</summary>
     [Fact]
     public void ChainedDeployServerMissing_IsAnErrorAlert_AndItsItemLinksToTheFollowUpPipeline()
@@ -333,8 +333,8 @@ public sealed class ProjectPipelinesReadinessTests : BunitContext
 
         cut.WaitForAssertion(() => Assert.Single(cut.FindAll("[data-testid='setup-readiness-check']")));
         var check = cut.Find("[data-testid='setup-readiness-check']");
-        Assert.Contains("omni-alert--danger", check.ClassName, StringComparison.Ordinal);
-        Assert.DoesNotContain("omni-badge", check.InnerHtml, StringComparison.Ordinal);
+        Assert.Contains("lyra-alert--danger", check.ClassName, StringComparison.Ordinal);
+        Assert.DoesNotContain("lyra-badge", check.InnerHtml, StringComparison.Ordinal);
         var link = cut.Find("[data-testid='setup-readiness-item-link']");
         Assert.Equal("oe1-candidate > oe1-deploy-prod", link.TextContent.Trim());
         Assert.Equal($"/pipelines/182?returnUrl={Uri.EscapeDataString("/projects/5/pipelines")}", link.GetAttribute("href"));
@@ -342,7 +342,7 @@ public sealed class ProjectPipelinesReadinessTests : BunitContext
         Assert.Contains("ProjectPipelinesToVerify", cut.Markup, StringComparison.Ordinal);
     }
 
-    /// <summary>R-22: a long hint is shown whole in its tooltip; OE's preview and its "Show more" action (which the report
+    /// <summary>R-22: a long hint is shown whole in its tooltip; LE's preview and its "Show more" action (which the report
     /// showed as that action alone, without the text) are not used.</summary>
     [Fact]
     public void InfoTip_WithALongHint_ShowsTheWholeText_WithoutAPreviewOrShowMoreAction()
@@ -352,8 +352,8 @@ public sealed class ProjectPipelinesReadinessTests : BunitContext
 
         var cut = Render<PipelineInfoTip>(parameters => parameters.Add(tip => tip.Text, hint));
 
-        Assert.Empty(cut.FindAll(".omni-tooltip--expandable"));
-        Assert.Empty(cut.FindAll(".omni-tooltip__more"));
+        Assert.Empty(cut.FindAll(".lyra-tooltip--expandable"));
+        Assert.Empty(cut.FindAll(".lyra-tooltip__more"));
         Assert.Equal(hint, cut.Find("[role='tooltip']").TextContent.Trim());
     }
 

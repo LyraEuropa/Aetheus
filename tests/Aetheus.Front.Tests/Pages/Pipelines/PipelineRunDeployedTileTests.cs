@@ -51,7 +51,7 @@ public sealed class PipelineRunDeployedTileTests : BunitContext
             DeployedAddress = new PipelineRunDeployedAddressDto { AppUrl = "https://app.example.test" }
         });
 
-        Assert.Contains("omni-fact-tile--title-start", cut.Find(".run-deployed-tile").ClassName, StringComparison.Ordinal);
+        Assert.Contains("lyra-fact-tile--title-start", cut.Find(".run-deployed-tile").ClassName, StringComparison.Ordinal);
     }
 
     [Fact]

@@ -110,15 +110,15 @@ public sealed class QaDefaultFailedTestRecapTests
     internal const string NoRunnerGlobalJson = """{ "sdk": { "version": "10.0.100" } }""";
 
     [Fact]
-    public async Task FailedMtpTest_IsRepeatedAtTheEnd_WithItsNameAndMessage_AndTheExitCodeIsTheRunners()
+    public async Task FailedMtpTest_IsRepeatedAtTheEnd_WithItsNameAndMessage_AndTheQaGoesOn()
     {
         var run = await RunQaDefaultAsync(MtpGlobalJson, "Microsoft.NET.Test.Sdk xunit.v3", MtpFailure, exitCode: 2);
 
-        Assert.Equal(2, run.ExitCode);
+        AssertGoesOnGradedF(run);
         // The live log still holds the runner's own output, unchanged.
         Assert.Contains("failed MiniTests.ThisOneFails_WithAName (119ms)", run.Output, StringComparison.Ordinal);
         Assert.Contains("Test run summary: Failed!", run.Output, StringComparison.Ordinal);
-        var recap = ErrorLines(run.Errors);
+        var recap = ErrorLines(run.Errors).Where(line => !line.Contains("graded F", StringComparison.Ordinal));
         Assert.Equal(
             [
                 "ERROR The tests that failed (repeated from the run above):",
@@ -137,7 +137,7 @@ public sealed class QaDefaultFailedTestRecapTests
     {
         var run = await RunQaDefaultAsync(NoRunnerGlobalJson, "Microsoft.NET.Test.Sdk xunit", VsTestFailure, exitCode: 1);
 
-        Assert.Equal(1, run.ExitCode);
+        AssertGoesOnGradedF(run);
         var recap = ErrorLines(run.Errors);
         Assert.Contains("ERROR   Failed MiniTests.ThisOneFails_WithAName [100 ms]", recap);
         Assert.Contains("ERROR    Assert.Equal() Failure: Strings differ", recap);
@@ -151,11 +151,53 @@ public sealed class QaDefaultFailedTestRecapTests
     {
         var run = await RunQaDefaultAsync(NoRunnerGlobalJson, "Microsoft.NET.Test.Sdk xunit", VsTestFailureBesideEfCoreLog, exitCode: 1);
 
-        Assert.Equal(1, run.ExitCode);
-        Assert.Equal(VsTestFailureBesideEfCoreLogRecap, ErrorLines(run.Errors));
+        AssertGoesOnGradedF(run);
+        Assert.Equal(
+            VsTestFailureBesideEfCoreLogRecap,
+            ErrorLines(run.Errors).Where(line => !line.Contains("graded F", StringComparison.Ordinal)));
         Assert.DoesNotContain("not rerun", run.Errors, StringComparison.Ordinal);
         Assert.Equal(["MiniTests.Theory_Fails", "MiniTests.ThisOneFails_WithAName"], RerunNames(run.Output));
         Assert.Contains("rerunning its 2 failed test(s) once:", run.Output, StringComparison.Ordinal);
+    }
+
+    /// <summary>PIPE-28: a crashed session is no test result: the QA still fails with the runner's code.</summary>
+    [Fact]
+    public async Task PIPE28_AnAbortedSession_StillFailsTheQa()
+    {
+        var run = await RunQaDefaultAsync(MtpGlobalJson, "Microsoft.NET.Test.Sdk xunit.v3", MtpFailure, exitCode: 7);
+
+        Assert.Equal(7, run.ExitCode);
+        Assert.DoesNotContain("QA_CURRENT_INTEGRATION_GATE_STATUS", run.Output, StringComparison.Ordinal);
+    }
+
+    /// <summary>PIPE-28: VSTest gives 1 to failed tests and to nothing else: a killed process that had printed one is no result.</summary>
+    [Fact]
+    public async Task PIPE28_AVsTestCodeOtherThanOne_StillFailsTheQa()
+    {
+        var run = await RunQaDefaultAsync(NoRunnerGlobalJson, "Microsoft.NET.Test.Sdk xunit", VsTestFailure, exitCode: 137);
+
+        Assert.Equal(137, run.ExitCode);
+        Assert.DoesNotContain("QA_CURRENT_INTEGRATION_GATE_STATUS", run.Output, StringComparison.Ordinal);
+    }
+
+    /// <summary>PIPE-28: tests the CI saw fail on this very source are not run again, and are never called passed.</summary>
+    [Fact]
+    public async Task PIPE28_TestsTheCiSawFail_AreCarriedOver_NeverCalledPassed()
+    {
+        var run = await RunQaDefaultAsync(
+            MtpGlobalJson, "Microsoft.NET.Test.Sdk xunit.v3", "the tests must not run", exitCode: 0, ciFailedTests: "A.B.Fails\n");
+
+        AssertGoesOnGradedF(run);
+        Assert.Contains("ERROR   A.B.Fails", run.Errors, StringComparison.Ordinal);
+        Assert.DoesNotContain("the tests must not run", run.Output, StringComparison.Ordinal);
+        Assert.DoesNotContain("passed", run.Output, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static void AssertGoesOnGradedF((int ExitCode, string Output, string Errors) run)
+    {
+        Assert.True(run.ExitCode == 0, run.Errors);
+        Assert.Contains("##aetheus[setvariable name=QA_CURRENT_INTEGRATION_GATE_STATUS]1", run.Output, StringComparison.Ordinal);
+        Assert.Contains("graded F", run.Errors, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -200,16 +242,23 @@ public sealed class QaDefaultFailedTestRecapTests
 
     /// <summary>Runs the QA default in a workspace holding a sealed source of one test project, with a
     /// <c>dotnet</c> whose <c>test</c> prints <paramref name="testOutput"/> and exits with
-    /// <paramref name="exitCode"/> (restore and build succeed).</summary>
-    private static async Task<(int ExitCode, string Output, string Errors)> RunQaDefaultAsync(
-        string globalJson, string testProjectContent, string testOutput, int exitCode)
+    /// <paramref name="exitCode"/> (restore and build succeed). The project is <paramref name="testProject"/>: its whole XML,
+    /// or the packages it references, separated by spaces.</summary>
+    internal static async Task<(int ExitCode, string Output, string Errors)> RunQaDefaultAsync(
+        string globalJson, string testProject, string testOutput, int exitCode, string? ciFailedTests = null)
     {
         var ct = TestContext.Current.CancellationToken;
         var root = Directory.CreateTempSubdirectory("qa-recap-").FullName;
         try
         {
             Directory.CreateDirectory(Path.Combine(root, ".pipeline-artifacts"));
-            await WriteSourceArchiveAsync(Path.Combine(root, ".pipeline-artifacts", "source.tar.gz"), globalJson, testProjectContent, ct);
+            await WriteSourceArchiveAsync(Path.Combine(root, ".pipeline-artifacts", "source.tar.gz"), globalJson, ProjectXml(testProject), ct);
+
+            if (ciFailedTests is not null)
+            {
+                var evidence = Directory.CreateDirectory(Path.Combine(root, ".pipeline-artifacts", "test-evidence")).FullName;
+                await File.WriteAllTextAsync(Path.Combine(evidence, "failed-tests.txt"), ciFailedTests, ct);
+            }
 
             var fakeDotnet = Path.Combine(root, "fake-dotnet");
             await File.WriteAllTextAsync(
@@ -233,10 +282,12 @@ public sealed class QaDefaultFailedTestRecapTests
                 UseShellExecute = false,
                 CreateNoWindow = true
             };
-            // The QA step's own line: sh -eu -c "$APPLICATION_QA_COMMANDS".
+            // The QA step's own line: sh -eu -c "$APPLICATION_QA_COMMANDS". The commands come from a file: quoted for Windows
+            // on the command line of a process, their \" would not reach the shell as they are written.
+            await File.WriteAllTextAsync(Path.Combine(root, "commands.sh"), QaDefaultCommands(), new UTF8Encoding(false), ct);
             startInfo.ArgumentList.Add("-eu");
             startInfo.ArgumentList.Add("-c");
-            startInfo.ArgumentList.Add(QaDefaultCommands());
+            startInfo.ArgumentList.Add("exec bash -eu -c \"$(cat commands.sh)\"");
             startInfo.Environment["DOTNET"] = ToShellPath(fakeDotnet);
             startInfo.Environment["FAKE_TEST_OUTPUT"] = ToShellPath(outputFile);
             startInfo.Environment["FAKE_TEST_EXIT"] = exitCode.ToString(System.Globalization.CultureInfo.InvariantCulture);
@@ -252,8 +303,12 @@ public sealed class QaDefaultFailedTestRecapTests
         }
     }
 
+    private static string ProjectXml(string testProject) => testProject.StartsWith('<')
+        ? testProject
+        : $"<Project Sdk=\"Microsoft.NET.Sdk\"><ItemGroup>{string.Concat(testProject.Split(' ').Select(package => $"<PackageReference Include=\"{package}\" />"))}</ItemGroup></Project>";
+
     private static async Task WriteSourceArchiveAsync(
-        string path, string globalJson, string testProjectContent, CancellationToken ct)
+        string path, string globalJson, string projectXml, CancellationToken ct)
     {
         await using var file = File.Create(path);
         await using var gzip = new GZipStream(file, CompressionLevel.Fastest);
@@ -262,7 +317,7 @@ public sealed class QaDefaultFailedTestRecapTests
                  {
                      ("Demo.sln", "Microsoft Visual Studio Solution File\n"),
                      ("global.json", globalJson),
-                     ("Demo.Tests/Demo.Tests.csproj", $"<Project Sdk=\"Microsoft.NET.Sdk\"><!-- {testProjectContent} --></Project>")
+                     ("Demo.Tests/Demo.Tests.csproj", projectXml)
                  })
         {
             var entry = new PaxTarEntry(TarEntryType.RegularFile, name)

@@ -174,7 +174,8 @@ public sealed class AiTaskRepository(AppDbContext db) : IAiTaskRepository
         CancellationToken ct) =>
         db.GitInternalRepos.AsNoTracking()
             .Where(repository => repository.ProjectId == projectId && !repository.IsEmpty)
-            .OrderBy(repository => repository.Id)
+            .OrderByDescending(repository => repository.Project.SourceRepositoryId == repository.Id && !repository.IsConfiguration)
+            .ThenBy(repository => repository.Id)
             .FirstOrDefaultAsync(ct);
 
     public Task<int> GetActiveRunCountAsync(int serverId, CancellationToken ct)
@@ -220,7 +221,8 @@ public sealed class AiTaskRepository(AppDbContext db) : IAiTaskRepository
     }
 
     public async Task<(List<AiRunResult> Items, int Total)> GetResultsPageAsync(
-        int? definitionId, int? pipelineRunId, int page, int pageSize, CancellationToken ct)
+        int? definitionId, int? pipelineRunId, int page, int pageSize, CancellationToken ct,
+        int? organizationId = null)
     {
         IQueryable<AiRunResult> query = db.AiRunResults.AsNoTracking()
             .Include(result => result.AiTaskDefinition)
@@ -230,6 +232,8 @@ public sealed class AiTaskRepository(AppDbContext db) : IAiTaskRepository
             query = query.Where(result => result.AiTaskDefinitionId == definitionId);
         if (pipelineRunId.HasValue)
             query = query.Where(result => result.PipelineRunId == pipelineRunId);
+        if (organizationId is { } organization)
+            query = query.Where(OwnedBy(organization));
         var total = await query.CountAsync(ct).ConfigureAwait(false);
         var items = await query.OrderByDescending(result => result.CreatedAt)
             .Skip((page - 1) * pageSize).Take(pageSize)
@@ -237,12 +241,20 @@ public sealed class AiTaskRepository(AppDbContext db) : IAiTaskRepository
         return (items, total);
     }
 
+    /// <summary>The results of one organization: those of its projects' or servers' AI tasks and of its pipelines' runs.</summary>
+    private static System.Linq.Expressions.Expression<Func<AiRunResult, bool>> OwnedBy(int organizationId) =>
+        result => result.AiTaskDefinition!.Project!.OrganizationId == organizationId
+            || result.AiTaskDefinition!.Server!.OrganizationId == organizationId
+            || result.PipelineRun!.Pipeline.Project!.OrganizationId == organizationId;
+
     public Task<List<AiProfileConsumptionDto>> GetConsumptionByProfileAsync(
-        DateTime since, int? projectId, CancellationToken ct)
+        DateTime since, int? projectId, CancellationToken ct, int? organizationId = null)
     {
         var query = db.AiRunResults.AsNoTracking().Where(result => result.CreatedAt >= since);
         if (projectId.HasValue)
             query = query.Where(result => result.AiTaskDefinition!.ProjectId == projectId);
+        if (organizationId is { } organization)
+            query = query.Where(OwnedBy(organization));
         return query
             .GroupBy(result => result.ProfileName)
             .OrderBy(group => group.Key)

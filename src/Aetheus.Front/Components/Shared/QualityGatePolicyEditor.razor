@@ -11,298 +11,300 @@ else
 {
     @* R-14: the activation card, the rules header, the form, the preview, the tiles, the rules and the history are
        separated by this stack's gap, not by margins of their own. *@
-    <OmniStack>
-    <OmniCard Class="quality-gate-activation-card">
+    <LyraStack>
+    <LyraCard Class="quality-gate-activation-card">
         <div class="quality-gate-activation-copy">
             <div class="quality-gate-activation-icon" aria-hidden="true">
-                <OmniIcon Name="OmniIconName.ShieldCheck" />
+                <LyraIcon Name="LyraIconName.ShieldCheck" />
             </div>
-            <OmniStack Orientation="OmniOrientation.Vertical" Gap="OmniSpacing.ExtraLarge">
-                <OmniRow Gap="OmniSpacing.ExtraLarge">
-                    <OmniBadge Icon="@(BadgeIcon.For(OmniTone.Success))" Fill="OmniFill.Solid" Tone="OmniTone.Success">@L["QualityGateOptionalBadge"]</OmniBadge>
-                    <OmniBadge Icon="@(BadgeIcon.Of(OmniIconName.Code))" Fill="OmniFill.Solid" Tone="OmniTone.Accent">YAML</OmniBadge>
-                </OmniRow>
-                <OmniHeading Level="OmniHeadingLevel.H5">@L["QualityGateOptionalTitle"]</OmniHeading>
-                <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-text-muted">
+            <LyraStack Orientation="LyraOrientation.Vertical" Gap="LyraSpacing.ExtraLarge">
+                <LyraRow Gap="LyraSpacing.ExtraLarge">
+                    <LyraBadge Icon="@(BadgeIcon.For(LyraTone.Success))" Fill="LyraFill.Solid" Tone="LyraTone.Success">@L["QualityGateOptionalBadge"]</LyraBadge>
+                    <LyraBadge Icon="@(BadgeIcon.Of(LyraIconName.Code))" Fill="LyraFill.Solid" Tone="LyraTone.Accent">YAML</LyraBadge>
+                </LyraRow>
+                <LyraHeading Level="LyraHeadingLevel.H5">@L["QualityGateOptionalTitle"]</LyraHeading>
+                <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-text-muted">
                     @L["QualityGateOptionalDescription"]
-                </OmniText>
-            </OmniStack>
+                </LyraText>
+            </LyraStack>
         </div>
-        <OmniCodeBlock Code="@YamlExample" Title="@L["QualityGateYamlExample"]" Language="yaml" Class="quality-gate-yaml-panel" />
-    </OmniCard>
+        <LyraCodeBlock Code="@YamlExample" Title="@L["QualityGateYamlExample"]" Language="yaml" Class="quality-gate-yaml-panel" />
+    </LyraCard>
 
-    <OmniRow Gap="OmniSpacing.Medium" Align="OmniAlignment.Center" Justify="OmniJustification.Between">
-        <OmniStack Orientation="OmniOrientation.Vertical" Gap="OmniSpacing.XSmall">
-            <OmniHeading Level="OmniHeadingLevel.H5">@L["QualityGates"]</OmniHeading>
-            <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-text-muted">@L["QualityGatesInheritanceHelp"]</OmniText>
-        </OmniStack>
+    <LyraRow Gap="LyraSpacing.Medium" Align="LyraAlignment.Center" Justify="LyraJustification.Between">
+        <LyraStack Orientation="LyraOrientation.Vertical" Gap="LyraSpacing.XSmall">
+            <LyraHeading Level="LyraHeadingLevel.H5">@L["QualityGates"]</LyraHeading>
+            <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-text-muted">@L["QualityGatesInheritanceHelp"]</LyraText>
+        </LyraStack>
         @if (CanEdit)
         {
             @* STD-BTN detection 11: Add visible, the other actions in the menu. *@
-            <OmniRow Gap="OmniSpacing.Small" Align="OmniAlignment.Center">
-                <OmniButton Variant="OmniButtonVariant.Primary" OnClick="BeginAdd" title="@L["QualityGateAddRule"]"><Icon><OmniIcon Name="OmniIconName.Add" /></Icon><ChildContent><span>@L["Add"]</span></ChildContent></OmniButton>
-                <OmniOverflowMenu Label="@L["MoreActions"]">
-                    <OmniMenuItem OnClick="@(() => ApplyPresetAsync(false))" Disabled="@_applying" title="@L["QualityGateRecommended"]"><Icon><OmniIcon Name="OmniIconName.CheckCircle" /></Icon><ChildContent>@L["Recommended"]</ChildContent></OmniMenuItem>
-                    <OmniMenuItem OnClick="@(() => ApplyPresetAsync(true))" Disabled="@_applying"><Icon><OmniIcon Name="OmniIconName.ShieldCheck" /></Icon><ChildContent>@L["QualityGateStrict"]</ChildContent></OmniMenuItem>
-                    <OmniMenuItem OnClick="OpenImportAsync" Disabled="@_applying"><Icon><OmniIcon Name="OmniIconName.Upload" /></Icon><ChildContent>@L["Import"]</ChildContent></OmniMenuItem>
-                    <OmniMenuItem OnClick="ExportAsync"><Icon><OmniIcon Name="OmniIconName.Download" /></Icon><ChildContent>@L["Export"]</ChildContent></OmniMenuItem>
-                </OmniOverflowMenu>
-            </OmniRow>
+            <LyraRow Gap="LyraSpacing.Small" Align="LyraAlignment.Center">
+                <LyraButton Variant="LyraButtonVariant.Primary" OnClick="BeginAdd" title="@L["QualityGateAddRule"]"><Icon><LyraIcon Name="LyraIconName.Add" /></Icon><ChildContent><span>@L["Add"]</span></ChildContent></LyraButton>
+                <LyraOverflowMenu Label="@L["MoreActions"]">
+                    <LyraMenuItem OnClick="@(() => ApplyPresetAsync(false))" Disabled="@_applying" title="@L["QualityGateRecommended"]"><Icon><LyraIcon Name="LyraIconName.CheckCircle" /></Icon><ChildContent>@L["Recommended"]</ChildContent></LyraMenuItem>
+                    <LyraMenuItem OnClick="@(() => ApplyPresetAsync(true))" Disabled="@_applying"><Icon><LyraIcon Name="LyraIconName.ShieldCheck" /></Icon><ChildContent>@L["QualityGateStrict"]</ChildContent></LyraMenuItem>
+                    <LyraMenuItem OnClick="OpenImportAsync" Disabled="@_applying"><Icon><LyraIcon Name="LyraIconName.Upload" /></Icon><ChildContent>@L["Import"]</ChildContent></LyraMenuItem>
+                    <LyraMenuItem OnClick="ExportAsync"><Icon><LyraIcon Name="LyraIconName.Download" /></Icon><ChildContent>@L["Export"]</ChildContent></LyraMenuItem>
+                </LyraOverflowMenu>
+            </LyraRow>
         }
-    </OmniRow>
+    </LyraRow>
 
     @if (_showImporter)
     {
-        <OmniUpload MaximumFileSize="1048576"
+        <LyraUpload MaximumFileSize="1048576"
                     AllowedContentTypes="@JsonContentTypes"
                     OnFilesSelect="ImportAsync" />
     }
 
     @if (_showForm)
     {
-        <OmniCard Class="analysis-governance-form">
-            <OmniTemplateForm TModel="PolicyFormModel" Model="@_form" OnValidSubmit="@SaveAsync">
-                <OmniDataAnnotationsValidator Localizer="@L" />
-                <OmniRow Gap="OmniSpacing.Large">
-                    <OmniColumn Span="12" MediumSpan="4">
-                        <OmniFormField Label="@L["QualityGateRuleType"]" For="oe-formfield-shared-qualitygatepolicyeditor-1">
-                            <OmniDropDown Id="oe-formfield-shared-qualitygatepolicyeditor-1" TValue="QualityGateRuleKind" Options="@(_ruleKinds.ToOptions(item => (QualityGateRuleKind)item.Value, item => item.Text))" @bind-Value="_form.Kind"
+        <LyraCard Class="analysis-governance-form">
+            <LyraTemplateForm TModel="PolicyFormModel" Model="@_form" OnValidSubmit="@SaveAsync">
+                <UnsavedFormSignal />
+                <LyraDataAnnotationsValidator Localizer="@L" />
+                @* ORG25-8: aligned on their start, a message under a field moves none of its neighbours. *@
+                <LyraRow Gap="LyraSpacing.Large" Align="LyraAlignment.Start">
+                    <LyraColumn Span="12" MediumSpan="4">
+                        <LyraFormField Label="@L["QualityGateRuleType"]" For="oe-formfield-shared-qualitygatepolicyeditor-1">
+                            <LyraDropDown Id="oe-formfield-shared-qualitygatepolicyeditor-1" TValue="QualityGateRuleKind" Options="@(_ruleKinds.ToOptions(item => (QualityGateRuleKind)item.Value, item => item.Text))" @bind-Value="_form.Kind"
                                 Label="@L["QualityGateRuleType"]" />
-                        </OmniFormField>
-                    </OmniColumn>
-                    <OmniColumn Span="12" MediumSpan="4">
-                        <OmniFormField Label="@L["Name"]" For="PolicyName">
-                            <OmniTextBox Id="PolicyName" @bind-Value="_form.Name" maxlength="200"
+                        </LyraFormField>
+                    </LyraColumn>
+                    <LyraColumn Span="12" MediumSpan="4">
+                        <LyraFormField Label="@L["Name"]" For="PolicyName">
+                            <LyraTextBox Id="PolicyName" @bind-Value="_form.Name" maxlength="200"
                                 aria-label="@L["Name"]" />
-                            <OmniRequiredValidator TValue="string" For="@(() => _form.Name)" Message="@L["RequiredField"]" />
-                        </OmniFormField>
-                    </OmniColumn>
-                    <OmniColumn Span="12" MediumSpan="4">
-                        <OmniFormField For="oe-shared-qualitygatepolicyeditor-3"><LabelContent>@L["QualityGatePolicyKey"]</LabelContent><ChildContent>
-                            <OmniTextBox @bind-Value="_form.PolicyKey"
+                            <LyraRequiredValidator TValue="string" For="@(() => _form.Name)" Message="@L["RequiredField"]" />
+                        </LyraFormField>
+                    </LyraColumn>
+                    <LyraColumn Span="12" MediumSpan="4">
+                        <LyraFormField For="oe-shared-qualitygatepolicyeditor-3"><LabelContent>@L["QualityGatePolicyKey"]</LabelContent><ChildContent>
+                            <LyraTextBox @bind-Value="_form.PolicyKey"
                                 maxlength="200" Disabled="@_lockPolicyKey"
                                 aria-label="@L["QualityGatePolicyKey"]" Id="oe-shared-qualitygatepolicyeditor-3" />
-                        </ChildContent></OmniFormField>
-                    </OmniColumn>
-                    <OmniColumn Span="12" MediumSpan="4">
-                        <OmniFormField Label="@L["Category"]" For="oe-formfield-shared-qualitygatepolicyeditor-3">
-                            <OmniDropDown Id="oe-formfield-shared-qualitygatepolicyeditor-3" TValue="AnalysisCategory?" Options="@(_categories.ToOptions(item => (AnalysisCategory?)item.Value, item => item.Text))"
+                        </ChildContent></LyraFormField>
+                    </LyraColumn>
+                    <LyraColumn Span="12" MediumSpan="4">
+                        <LyraFormField Label="@L["Category"]" For="oe-formfield-shared-qualitygatepolicyeditor-3">
+                            <LyraDropDown Id="oe-formfield-shared-qualitygatepolicyeditor-3" TValue="AnalysisCategory?" Options="@(_categories.ToOptions(item => (AnalysisCategory?)item.Value, item => item.Text))"
                                 @bind-Value="_form.Category" AllowEmpty="true"
                                 Label="@L["Category"]" />
-                        </OmniFormField>
-                    </OmniColumn>
-                    <OmniColumn Span="12" MediumSpan="4">
-                        <OmniFormField For="oe-shared-qualitygatepolicyeditor-5"><LabelContent>@L["AnalysisScanner"]</LabelContent><ChildContent>
-                            <OmniTextBox @bind-Value="_form.ScannerKey" maxlength="100"
+                        </LyraFormField>
+                    </LyraColumn>
+                    <LyraColumn Span="12" MediumSpan="4">
+                        <LyraFormField For="oe-shared-qualitygatepolicyeditor-5"><LabelContent>@L["AnalysisScanner"]</LabelContent><ChildContent>
+                            <LyraTextBox @bind-Value="_form.ScannerKey" maxlength="100"
                                 aria-label="@L["AnalysisScanner"]" Id="oe-shared-qualitygatepolicyeditor-5" />
-                        </ChildContent></OmniFormField>
-                    </OmniColumn>
+                        </ChildContent></LyraFormField>
+                    </LyraColumn>
                     @if (_form.Kind == QualityGateRuleKind.Finding)
                     {
-                        <OmniColumn Span="12" MediumSpan="4">
-                            <OmniFormField For="oe-shared-qualitygatepolicyeditor-6"><LabelContent>@L["AnalysisRule"]</LabelContent><ChildContent>
-                                <OmniTextBox @bind-Value="_form.RuleId" maxlength="300"
+                        <LyraColumn Span="12" MediumSpan="4">
+                            <LyraFormField For="oe-shared-qualitygatepolicyeditor-6"><LabelContent>@L["AnalysisRule"]</LabelContent><ChildContent>
+                                <LyraTextBox @bind-Value="_form.RuleId" maxlength="300"
                                     aria-label="@L["AnalysisRule"]" Id="oe-shared-qualitygatepolicyeditor-6" />
-                            </ChildContent></OmniFormField>
-                        </OmniColumn>
-                        <OmniColumn Span="12" MediumSpan="4">
-                            <OmniFormField Label="@L["Severity"]" For="oe-formfield-shared-qualitygatepolicyeditor-4">
-                                <OmniDropDown Id="oe-formfield-shared-qualitygatepolicyeditor-4" TValue="AnalysisSeverity?" Options="@(_severities.ToOptions(item => (AnalysisSeverity?)item.Value, item => item.Text))"
+                            </ChildContent></LyraFormField>
+                        </LyraColumn>
+                        <LyraColumn Span="12" MediumSpan="4">
+                            <LyraFormField Label="@L["Severity"]" For="oe-formfield-shared-qualitygatepolicyeditor-4">
+                                <LyraDropDown Id="oe-formfield-shared-qualitygatepolicyeditor-4" TValue="AnalysisSeverity?" Options="@(_severities.ToOptions(item => (AnalysisSeverity?)item.Value, item => item.Text))"
                                     @bind-Value="_form.SeverityThreshold" AllowEmpty="true"
                                     Label="@L["Severity"]" />
-                            </OmniFormField>
-                        </OmniColumn>
-                        <OmniColumn Span="12" MediumSpan="4">
-                            <OmniCheckBox @bind-Value="_form.NewFindingsOnly">@L["QualityGateNewFindingsOnly"]</OmniCheckBox>
-                        </OmniColumn>
+                            </LyraFormField>
+                        </LyraColumn>
+                        <LyraColumn Span="12" MediumSpan="4">
+                            <LyraCheckBox @bind-Value="_form.NewFindingsOnly">@L["QualityGateNewFindingsOnly"]</LyraCheckBox>
+                        </LyraColumn>
                     }
                     else
                     {
-                        <OmniColumn Span="12" MediumSpan="4">
-                            <OmniFormField Label="@L["AnalysisMetricKey"]" For="MetricKey">
-                                <OmniTextBox Id="MetricKey" @bind-Value="_form.MetricKey" maxlength="300"
+                        <LyraColumn Span="12" MediumSpan="4">
+                            <LyraFormField Label="@L["AnalysisMetricKey"]" For="MetricKey">
+                                <LyraTextBox Id="MetricKey" @bind-Value="_form.MetricKey" maxlength="300"
                                     aria-label="@L["AnalysisMetricKey"]" />
-                                <OmniRequiredValidator TValue="string" For="@(() => _form.MetricKey)" Message="@L["RequiredField"]" />
-                            </OmniFormField>
-                        </OmniColumn>
-                        <OmniColumn Span="12" MediumSpan="4">
-                            <OmniFormField Label="@L["AnalysisOperator"]" For="oe-formfield-shared-qualitygatepolicyeditor-6">
-                                <OmniDropDown Id="oe-formfield-shared-qualitygatepolicyeditor-6" TValue="AnalysisPolicyOperator?" Options="@(_operators.ToOptions(item => (AnalysisPolicyOperator?)item.Value, item => item.Text))" @bind-Value="_form.Operator"
+                                <LyraRequiredValidator TValue="string" For="@(() => _form.MetricKey)" Message="@L["RequiredField"]" />
+                            </LyraFormField>
+                        </LyraColumn>
+                        <LyraColumn Span="12" MediumSpan="4">
+                            <LyraFormField Label="@L["AnalysisOperator"]" For="oe-formfield-shared-qualitygatepolicyeditor-6">
+                                <LyraDropDown Id="oe-formfield-shared-qualitygatepolicyeditor-6" TValue="AnalysisPolicyOperator?" Options="@(_operators.ToOptions(item => (AnalysisPolicyOperator?)item.Value, item => item.Text))" @bind-Value="_form.Operator"
                                     Label="@L["AnalysisOperator"]" />
-                            </OmniFormField>
-                        </OmniColumn>
-                        <OmniColumn Span="12" MediumSpan="4">
-                            <OmniFormField For="quality-gate-threshold"><LabelContent>@L["AnalysisThreshold"]</LabelContent><ChildContent>
-                                <OmniNumeric TValue="double?" @bind-Value="_form.Threshold" aria-label="@L["AnalysisThreshold"]" Id="quality-gate-threshold" />
-                                <OmniRequiredValidator TValue="double?" For="@(() => _form.Threshold)" Message="@L["RequiredField"]" />
-                            </ChildContent></OmniFormField>
-                        </OmniColumn>
+                            </LyraFormField>
+                        </LyraColumn>
+                        <LyraColumn Span="12" MediumSpan="4">
+                            <LyraFormField For="quality-gate-threshold"><LabelContent>@L["AnalysisThreshold"]</LabelContent><ChildContent>
+                                <LyraNumeric TValue="double?" @bind-Value="_form.Threshold" aria-label="@L["AnalysisThreshold"]" Id="quality-gate-threshold" />
+                                <LyraRequiredValidator TValue="double?" For="@(() => _form.Threshold)" Message="@L["RequiredField"]" />
+                            </ChildContent></LyraFormField>
+                        </LyraColumn>
                     }
-                    <OmniColumn Span="12" MediumSpan="3">
-                        <OmniFormField For="oe-shared-qualitygatepolicyeditor-11"><LabelContent>@L["Branch"]</LabelContent><ChildContent>
-                            <OmniTextBox @bind-Value="_form.BranchPattern" maxlength="300"
+                    <LyraColumn Span="12" MediumSpan="3">
+                        <LyraFormField For="oe-shared-qualitygatepolicyeditor-11"><LabelContent>@L["Branch"]</LabelContent><ChildContent>
+                            <LyraTextBox @bind-Value="_form.BranchPattern" maxlength="300"
                                 aria-label="@L["Branch"]" Id="oe-shared-qualitygatepolicyeditor-11" />
-                        </ChildContent></OmniFormField>
-                    </OmniColumn>
-                    <OmniColumn Span="12" MediumSpan="3">
-                        <OmniFormField For="oe-shared-qualitygatepolicyeditor-12"><LabelContent>@L["Environment"]</LabelContent><ChildContent>
-                            <OmniTextBox @bind-Value="_form.EnvironmentPattern" maxlength="300"
+                        </ChildContent></LyraFormField>
+                    </LyraColumn>
+                    <LyraColumn Span="12" MediumSpan="3">
+                        <LyraFormField For="oe-shared-qualitygatepolicyeditor-12"><LabelContent>@L["Environment"]</LabelContent><ChildContent>
+                            <LyraTextBox @bind-Value="_form.EnvironmentPattern" maxlength="300"
                                 aria-label="@L["Environment"]" Id="oe-shared-qualitygatepolicyeditor-12" />
-                        </ChildContent></OmniFormField>
-                    </OmniColumn>
-                    <OmniColumn Span="12" MediumSpan="2">
-                        <OmniFormField Label="@L["Behavior"]" For="oe-formfield-shared-qualitygatepolicyeditor-7">
-                            <OmniDropDown Id="oe-formfield-shared-qualitygatepolicyeditor-7" TValue="AnalysisGateBehavior" Options="@(_behaviors.ToOptions(item => (AnalysisGateBehavior)item.Value, item => item.Text))" @bind-Value="_form.Behavior"
+                        </ChildContent></LyraFormField>
+                    </LyraColumn>
+                    <LyraColumn Span="12" MediumSpan="2">
+                        <LyraFormField Label="@L["Behavior"]" For="oe-formfield-shared-qualitygatepolicyeditor-7">
+                            <LyraDropDown Id="oe-formfield-shared-qualitygatepolicyeditor-7" TValue="AnalysisGateBehavior" Options="@(_behaviors.ToOptions(item => (AnalysisGateBehavior)item.Value, item => item.Text))" @bind-Value="_form.Behavior"
                                 Label="@L["Behavior"]" />
-                        </OmniFormField>
-                    </OmniColumn>
-                    <OmniColumn Span="12" MediumSpan="2">
-                        <OmniFormField For="oe-shared-qualitygatepolicyeditor-numeric-1"><LabelContent>@L["Priority"]</LabelContent><ChildContent><OmniNumeric TValue="int" @bind-Value="_form.Priority"
-                                aria-label="@L["Priority"]" Id="oe-shared-qualitygatepolicyeditor-numeric-1" /></ChildContent></OmniFormField>
-                    </OmniColumn>
-                    <OmniColumn Span="12" MediumSpan="2">
-                        <OmniCheckBox @bind-Value="_form.Enabled">@L["Enabled"]</OmniCheckBox>
-                    </OmniColumn>
-                </OmniRow>
+                        </LyraFormField>
+                    </LyraColumn>
+                    <LyraColumn Span="12" MediumSpan="2">
+                        <LyraFormField For="oe-shared-qualitygatepolicyeditor-numeric-1"><LabelContent>@L["Priority"]</LabelContent><ChildContent><LyraNumeric TValue="int" @bind-Value="_form.Priority"
+                                aria-label="@L["Priority"]" Id="oe-shared-qualitygatepolicyeditor-numeric-1" /></ChildContent></LyraFormField>
+                    </LyraColumn>
+                    <LyraColumn Span="12" MediumSpan="2">
+                        <LyraCheckBox @bind-Value="_form.Enabled">@L["Enabled"]</LyraCheckBox>
+                    </LyraColumn>
+                </LyraRow>
                 @* STD-BTN detection 11: Save visible, the other actions in the menu. *@
-                <OmniRow Gap="OmniSpacing.Small" Align="OmniAlignment.Center" Class="omni-u-mt-md">
-                    <OmniButton Variant="OmniButtonVariant.Primary" ButtonType="OmniButtonType.Submit" Class="@(_saving ? "btn-busy" : null)" Busy="@(_saving)"><Icon><OmniIcon Name="OmniIconName.Save" /></Icon><ChildContent><span>@L["Save"]</span></ChildContent></OmniButton>
-                    <OmniButton Variant="OmniButtonVariant.Secondary" OnClick="CancelEdit"><Icon><OmniIcon Name="OmniIconName.Close" /></Icon><ChildContent><span>@L["GoBack"]</span></ChildContent></OmniButton>
-                    <OmniOverflowMenu Label="@L["MoreActions"]">
-                        <OmniMenuItem OnClick="PreviewAsync" Disabled="@_previewing" title="@L["QualityGatePreview"]"><Icon><OmniIcon Name="OmniIconName.Eye" /></Icon><ChildContent>@L["Preview"]</ChildContent></OmniMenuItem>
-                    </OmniOverflowMenu>
-                </OmniRow>
-            </OmniTemplateForm>
-        </OmniCard>
+                <LyraRow Gap="LyraSpacing.Small" Align="LyraAlignment.Center" Class="lyra-u-mt-md">
+                    <LyraButton Variant="LyraButtonVariant.Primary" ButtonType="LyraButtonType.Submit" Class="@(_saving ? "btn-busy" : null)" Busy="@(_saving)"><Icon><LyraIcon Name="LyraIconName.Save" /></Icon><ChildContent><span>@L["Save"]</span></ChildContent></LyraButton>
+                    <LyraButton Variant="LyraButtonVariant.Secondary" OnClick="CancelEdit"><Icon><LyraIcon Name="LyraIconName.Close" /></Icon><ChildContent><span>@L["GoBack"]</span></ChildContent></LyraButton>
+                    <LyraOverflowMenu Label="@L["MoreActions"]">
+                        <LyraMenuItem OnClick="PreviewAsync" Disabled="@_previewing" title="@L["QualityGatePreview"]"><Icon><LyraIcon Name="LyraIconName.Eye" /></Icon><ChildContent>@L["Preview"]</ChildContent></LyraMenuItem>
+                    </LyraOverflowMenu>
+                </LyraRow>
+            </LyraTemplateForm>
+        </LyraCard>
     }
 
     @if (_preview is not null)
     {
-        <OmniAlert Severity="OmniSeverity.Info">
-            <OmniText Element="OmniTextElement.Strong">@L["QualityGateEffectivePreview"]</OmniText>
-            <OmniText Element="OmniTextElement.Paragraph">@L["QualityGateSnapshotHash"]: <code>@_preview.SnapshotHash</code></OmniText>
-            <OmniText Element="OmniTextElement.Paragraph">
+        <LyraAlert Severity="LyraSeverity.Info">
+            <LyraText Element="LyraTextElement.Strong">@L["QualityGateEffectivePreview"]</LyraText>
+            <LyraText Element="LyraTextElement.Paragraph">@L["QualityGateSnapshotHash"]: <code>@_preview.SnapshotHash</code></LyraText>
+            <LyraText Element="LyraTextElement.Paragraph">
                 @L["QualityGateEffectiveRuleCount", _preview.Policies.Count(item => item.IsEffective)]
-            </OmniText>
-            <OmniText Element="OmniTextElement.Paragraph">
+            </LyraText>
+            <LyraText Element="LyraTextElement.Paragraph">
                 @L["QualityGateExpectedProducers"]:
                 @(_preview.ExpectedProducers.Count == 0 ? L["None"].Value : string.Join(", ", _preview.ExpectedProducers))
-            </OmniText>
+            </LyraText>
             @if (_preview.Conflicts.Count > 0)
             {
-                <OmniText Element="OmniTextElement.Paragraph">
+                <LyraText Element="LyraTextElement.Paragraph">
                     @L["QualityGateConflicts"]: @string.Join(", ", _preview.Conflicts)
-                </OmniText>
+                </LyraText>
             }
             @if (_preview.LatestRunGate is not null)
             {
-                <OmniText Element="OmniTextElement.Paragraph">
+                <LyraText Element="LyraTextElement.Paragraph">
                     @L["QualityGateLatestRunVerdict", _preview.LatestRunGate.PipelineRunNumber]:
                     <strong>@L.Localize(_preview.LatestRunGate.Status)</strong>
                     · @L["AnalysisGrade"]:
                     @* The grade drawn as everywhere else, its colour included. *@
                     @if (_preview.LatestRunGate.Grade?.OverallGrade is { } overall) { <GradeBadge Value="@overall" /> } else { <strong>@L["NotAvailable"]</strong> }
-                </OmniText>
+                </LyraText>
             }
-        </OmniAlert>
+        </LyraAlert>
     }
 
-    @* R-5: the rule counts are OE stat tiles of one OmniTileGrid (same width, same height). *@
-    <OmniTileGrid Columns="3" Gap="OmniSpacing.Small">
-        <OmniStatTile Value="@_policies.Count.ToString()" Title="@L["QualityGateRuleCount"]" />
-        <OmniStatTile Value="@_policies.Count(item => item.IsInherited).ToString()" Title="@L["QualityGateInheritedCount"]" />
-        <OmniStatTile Value="@_policies.Count(item => !item.IsInherited).ToString()" Title="@L["QualityGateLocalCount"]" />
-    </OmniTileGrid>
+    @* R-5: the rule counts are LE stat tiles of one LyraTileGrid (same width, same height). *@
+    <LyraTileGrid Columns="3" Gap="LyraSpacing.Small">
+        <LyraStatTile Value="@_policies.Count.ToString()" Title="@L["QualityGateRuleCount"]" />
+        <LyraStatTile Value="@_policies.Count(item => item.IsInherited).ToString()" Title="@L["QualityGateInheritedCount"]" />
+        <LyraStatTile Value="@_policies.Count(item => !item.IsInherited).ToString()" Title="@L["QualityGateLocalCount"]" />
+    </LyraTileGrid>
 
-    <OmniCard Class="quality-gate-rules-card">
-        <OmniDataGrid Items="@_policies" ExportTitle="@ExportContext.Title()" ExportFields="@ExportContext.Fields()" TItem="AnalysisPolicyDto"
-            EmptyText="@L["NoRecords"]" Class="analysis-table quality-gate-table" ScrollMode="OmniDataGridScrollMode.Virtual" VirtualizationOverscanCount="3" MaxHeight="@AetheusGrid.ScrollMaxHeight">
+    <LyraCard Class="quality-gate-rules-card">
+        <LyraDataGrid Items="@_policies" ExportTitle="@ExportContext.Title()" ExportFields="@ExportContext.Fields()" TItem="AnalysisPolicyDto"
+            EmptyText="@L["NoRecords"]" Class="analysis-table quality-gate-table" ScrollMode="LyraDataGridScrollMode.Virtual" VirtualizationOverscanCount="3" MaxHeight="@AetheusGrid.ScrollMaxHeight">
             <Columns>
-                <OmniDataGridColumn Frozen="true" TItem="AnalysisPolicyDto" Property="Name" Title="@L["Name"]" Filterable="true" />
-                <OmniDataGridColumn TItem="AnalysisPolicyDto" Property="PolicyKey" Title="@L["QualityGatePolicyKey"]" Filterable="true" />
+                <LyraDataGridColumn Frozen="true" TItem="AnalysisPolicyDto" Property="Name" Title="@L["Name"]" Filterable="true" />
+                <LyraDataGridColumn TItem="AnalysisPolicyDto" Property="PolicyKey" Title="@L["QualityGatePolicyKey"]" Filterable="true" />
                 @* Origin, behavior and status read Scope, Behavior and IsEffective, so they
                    filter. *@
-                <OmniDataGridColumn TItem="AnalysisPolicyDto" Property="Scope" Title="@L["QualityGateOrigin"]" Sortable="false" Filterable="true" FilterType="OmniDataGridColumnFilterType.MultiSelect" FormatFilterValue="@ScopeText">
+                <LyraDataGridColumn TItem="AnalysisPolicyDto" Property="Scope" Title="@L["QualityGateOrigin"]" Sortable="false" Filterable="true" FilterType="LyraDataGridColumnFilterType.MultiSelect" FormatFilterValue="@ScopeText">
                     <Template Context="item">
-                        <OmniBadge Icon="@(BadgeIcon.Of(item.IsInherited ? OmniIconName.ArrowDown : OmniIconName.Pin))" Fill="OmniFill.Solid"
-                            Tone="@(item.IsInherited ? OmniTone.Neutral : OmniTone.Accent)">@ScopeLabel(item.Scope)</OmniBadge>
+                        <LyraBadge Icon="@(BadgeIcon.Of(item.IsInherited ? LyraIconName.ArrowDown : LyraIconName.Pin))" Fill="LyraFill.Solid"
+                            Tone="@(item.IsInherited ? LyraTone.Neutral : LyraTone.Accent)">@ScopeLabel(item.Scope)</LyraBadge>
                         @if (item.IsOverride)
                         {
-                            <OmniBadge Icon="@(BadgeIcon.For(OmniTone.Warning))" Fill="OmniFill.Solid" Tone="OmniTone.Warning">@L["QualityGateOverride"]</OmniBadge>
+                            <LyraBadge Icon="@(BadgeIcon.For(LyraTone.Warning))" Fill="LyraFill.Solid" Tone="LyraTone.Warning">@L["QualityGateOverride"]</LyraBadge>
                         }
                     </Template>
-                </OmniDataGridColumn>
-                <OmniDataGridColumn TItem="AnalysisPolicyDto" Title="@L["QualityGateCriterion"]" Sortable="false">
+                </LyraDataGridColumn>
+                <LyraDataGridColumn TItem="AnalysisPolicyDto" Title="@L["QualityGateCriterion"]" Sortable="false">
                     <Template Context="item">@Criterion(item)</Template>
-                </OmniDataGridColumn>
-                <OmniDataGridColumn TItem="AnalysisPolicyDto" Property="Behavior" Title="@L["Behavior"]" Sortable="false" Filterable="true" FilterType="OmniDataGridColumnFilterType.MultiSelect" FormatFilterValue="@BehaviorText">
+                </LyraDataGridColumn>
+                <LyraDataGridColumn TItem="AnalysisPolicyDto" Property="Behavior" Title="@L["Behavior"]" Sortable="false" Filterable="true" FilterType="LyraDataGridColumnFilterType.MultiSelect" FormatFilterValue="@BehaviorText">
                     <Template Context="item">@BehaviorLabel(item.Behavior)</Template>
-                </OmniDataGridColumn>
-                <OmniDataGridColumn TItem="AnalysisPolicyDto" Property="Version" Title="@L["Version"]" Width="6rem" Filterable="true" FilterType="OmniDataGridColumnFilterType.Number" FilterOperators="@GridFilterText.NumberOperators" />
-                <OmniDataGridColumn TItem="AnalysisPolicyDto" Property="IsEffective" Title="@L["Status"]" Width="8rem" Sortable="false" Filterable="true" FilterType="OmniDataGridColumnFilterType.Select" FilterValues="@GridFilterText.Booleans" FormatFilterValue="@EffectiveText">
+                </LyraDataGridColumn>
+                <LyraDataGridColumn TItem="AnalysisPolicyDto" Property="Version" Title="@L["Version"]" Width="6rem" Filterable="true" FilterType="LyraDataGridColumnFilterType.Number" FilterOperators="@GridFilterText.NumberOperators" />
+                <LyraDataGridColumn TItem="AnalysisPolicyDto" Property="IsEffective" Title="@L["Status"]" Width="8rem" Sortable="false" Filterable="true" FilterType="LyraDataGridColumnFilterType.Select" FilterValues="@GridFilterText.Booleans" FormatFilterValue="@EffectiveText">
                     <Template Context="item">
-                        <OmniBadge Icon="@(BadgeIcon.ForState(item.IsEffective ? OmniTone.Success : OmniTone.Danger))" Fill="OmniFill.Solid"
-                            Tone="@(item.IsEffective ? OmniTone.Success : OmniTone.Danger)">@(item.IsEffective ? L["Enabled"].Value : L["Disabled"].Value)</OmniBadge>
+                        <LyraBadge Icon="@(BadgeIcon.ForState(item.IsEffective ? LyraTone.Success : LyraTone.Danger))" Fill="LyraFill.Solid"
+                            Tone="@(item.IsEffective ? LyraTone.Success : LyraTone.Danger)">@(item.IsEffective ? L["Enabled"].Value : L["Disabled"].Value)</LyraBadge>
                     </Template>
-                </OmniDataGridColumn>
+                </LyraDataGridColumn>
                 @if (CanEdit)
                 {
-                    <OmniDataGridColumn TItem="AnalysisPolicyDto" Title="@L["Actions"]" Filterable="false" Sortable="false"
-                        TextAlign="OmniAlignment.End" Width="13rem">
+                    <LyraDataGridColumn TItem="AnalysisPolicyDto" Title="@L["Actions"]" Filterable="false" Sortable="false"
+                        TextAlign="LyraAlignment.End" Width="13rem">
                         <Template Context="item">
                             @* STD-BTN detection 11: Edit (or Override) visible, the other actions in the menu. *@
                             @if (CanEditDirectly(item))
                             {
-                                <OmniButton Variant="OmniButtonVariant.Primary" OnClick="@(() => BeginEdit(item))" title="@L["Edit"]" Label="@L["Edit"]"><Icon><OmniIcon Name="OmniIconName.Edit" /></Icon></OmniButton>
+                                <LyraButton Variant="LyraButtonVariant.Primary" OnClick="@(() => BeginEdit(item))" title="@L["Edit"]" Label="@L["Edit"]"><Icon><LyraIcon Name="LyraIconName.Edit" /></Icon></LyraButton>
                             }
                             else
                             {
-                                <OmniButton Variant="OmniButtonVariant.Secondary" OnClick="@(() => BeginOverride(item))" title="@L["QualityGateOverride"]" Label="@L["QualityGateOverride"]"><Icon><OmniIcon Name="OmniIconName.GitDiff" /></Icon></OmniButton>
+                                <LyraButton Variant="LyraButtonVariant.Secondary" OnClick="@(() => BeginOverride(item))" title="@L["QualityGateOverride"]" Label="@L["QualityGateOverride"]"><Icon><LyraIcon Name="LyraIconName.GitDiff" /></Icon></LyraButton>
                             }
-                            <OmniOverflowMenu Label="@L["MoreActions"]">
+                            <LyraOverflowMenu Label="@L["MoreActions"]">
                                 @if (CanEditDirectly(item))
                                 {
-                                    <OmniMenuItem OnClick="@(() => ShowHistoryAsync(item))"><Icon><OmniIcon Name="OmniIconName.Reset" /></Icon><ChildContent>@L["QualityGateHistory"]</ChildContent></OmniMenuItem>
+                                    <LyraMenuItem OnClick="@(() => ShowHistoryAsync(item))"><Icon><LyraIcon Name="LyraIconName.Reset" /></Icon><ChildContent>@L["QualityGateHistory"]</ChildContent></LyraMenuItem>
                                 }
-                                <OmniMenuItem OnClick="@(() => BeginDuplicate(item))"><Icon><OmniIcon Name="OmniIconName.Copy" /></Icon><ChildContent>@L["Duplicate"]</ChildContent></OmniMenuItem>
-                            </OmniOverflowMenu>
+                                <LyraMenuItem OnClick="@(() => BeginDuplicate(item))"><Icon><LyraIcon Name="LyraIconName.Copy" /></Icon><ChildContent>@L["Duplicate"]</ChildContent></LyraMenuItem>
+                            </LyraOverflowMenu>
                         </Template>
-                    </OmniDataGridColumn>
+                    </LyraDataGridColumn>
                 }
             </Columns>
-        </OmniDataGrid>
-    </OmniCard>
+        </LyraDataGrid>
+    </LyraCard>
 
     @if (_historyPolicy is not null)
     {
-        <OmniCard>
-            <OmniRow Gap="OmniSpacing.Small" Align="OmniAlignment.Center" Justify="OmniJustification.Between">
-                <OmniHeading Level="OmniHeadingLevel.H5">
+        <LyraCard>
+            <LyraRow Gap="LyraSpacing.Small" Align="LyraAlignment.Center" Justify="LyraJustification.Between">
+                <LyraHeading Level="LyraHeadingLevel.H5">
                     @L["QualityGateHistoryFor", _historyPolicy.Name]
-                </OmniHeading>
-                <OmniButton Variant="OmniButtonVariant.Secondary" OnClick="@(() => _historyPolicy = null)" Label="@L["Close"]"><Icon><OmniIcon Name="OmniIconName.Close" /></Icon></OmniButton>
-            </OmniRow>
-            <OmniDataGrid Items="@_revisions" ExportTitle="@ExportContext.Title(L["Versions"])" ExportFields="@ExportContext.Fields()" TItem="AnalysisPolicyRevisionDto"
- EmptyText="@L["NoRecords"]" ScrollMode="OmniDataGridScrollMode.Virtual" VirtualizationOverscanCount="3" MaxHeight="@AetheusGrid.ScrollMaxHeight">
+                </LyraHeading>
+                <LyraButton Variant="LyraButtonVariant.Secondary" OnClick="@(() => _historyPolicy = null)" Label="@L["Close"]"><Icon><LyraIcon Name="LyraIconName.Close" /></Icon></LyraButton>
+            </LyraRow>
+            <LyraDataGrid Items="@_revisions" ExportTitle="@ExportContext.Title(L["Versions"])" ExportFields="@ExportContext.Fields()" TItem="AnalysisPolicyRevisionDto"
+ EmptyText="@L["NoRecords"]" ScrollMode="LyraDataGridScrollMode.Virtual" VirtualizationOverscanCount="3" MaxHeight="@AetheusGrid.ScrollMaxHeight">
                 <Columns>
-                    <OmniDataGridColumn Frozen="true" TItem="AnalysisPolicyRevisionDto" Property="Version"
-                        Title="@L["Version"]" Width="7rem" Filterable="true" FilterType="OmniDataGridColumnFilterType.Number" FilterOperators="@GridFilterText.NumberOperators" />
-                    <OmniDataGridColumn TItem="AnalysisPolicyRevisionDto" Property="CreatedAt"
-                        Title="@L["CreatedAt"]" FormatString="{0:g}" Filterable="true" FilterType="OmniDataGridColumnFilterType.DateRange" FilterIncludesTime="true" />
-                    <OmniDataGridColumn TItem="AnalysisPolicyRevisionDto" Property="SnapshotHash"
+                    <LyraDataGridColumn Frozen="true" TItem="AnalysisPolicyRevisionDto" Property="Version"
+                        Title="@L["Version"]" Width="7rem" Filterable="true" FilterType="LyraDataGridColumnFilterType.Number" FilterOperators="@GridFilterText.NumberOperators" />
+                    <LyraDataGridColumn TItem="AnalysisPolicyRevisionDto" Property="CreatedAt"
+                        Title="@L["CreatedAt"]" FormatString="{0:g}" Filterable="true" FilterType="LyraDataGridColumnFilterType.DateRange" FilterIncludesTime="true" />
+                    <LyraDataGridColumn TItem="AnalysisPolicyRevisionDto" Property="SnapshotHash"
                         Title="@L["QualityGateSnapshotHash"]" Filterable="true" />
                     @if (CanEdit)
                     {
-                        <OmniDataGridColumn TItem="AnalysisPolicyRevisionDto" Title="@L["Actions"]" Filterable="false"
-                            Sortable="false" TextAlign="OmniAlignment.End" Width="9rem">
+                        <LyraDataGridColumn TItem="AnalysisPolicyRevisionDto" Title="@L["Actions"]" Filterable="false"
+                            Sortable="false" TextAlign="LyraAlignment.End" Width="9rem">
                             <Template Context="revision">
-                                <OmniButton Variant="OmniButtonVariant.Danger" OnClick="@(() => RollbackAsync(revision))" Disabled="@(revision.Version == _historyPolicy.Version || _applying)" title="@L["Restore"]" Label="@L["Restore"]"><Icon><OmniIcon Name="OmniIconName.ArrowUUpLeft" /></Icon></OmniButton>
+                                <LyraButton Variant="LyraButtonVariant.Danger" OnClick="@(() => RollbackAsync(revision))" Disabled="@(revision.Version == _historyPolicy.Version || _applying)" title="@L["Restore"]" Label="@L["Restore"]"><Icon><LyraIcon Name="LyraIconName.ArrowUUpLeft" /></Icon></LyraButton>
                             </Template>
-                        </OmniDataGridColumn>
+                        </LyraDataGridColumn>
                     }
                 </Columns>
-            </OmniDataGrid>
-        </OmniCard>
+            </LyraDataGrid>
+        </LyraCard>
     }
-    </OmniStack>
+    </LyraStack>
 }

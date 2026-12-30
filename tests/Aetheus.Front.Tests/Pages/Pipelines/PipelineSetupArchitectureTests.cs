@@ -30,7 +30,7 @@ public sealed class PipelineSetupArchitectureTests : BunitContext
         Assert.Contains("PipelineArchitectureQuestion", cut.Markup, StringComparison.Ordinal);
     }
 
-    /// <summary>R2-3: the application shape is an exclusive choice between two OE tiles, without a
+    /// <summary>R2-3: the application shape is an exclusive choice between two LE tiles, without a
     /// default; nothing below it is shown before one is chosen.</summary>
     [Fact]
     public async Task Application_AsksTheShapeWithTwoExclusiveTiles_AndNoDefaultAnswer()
@@ -39,7 +39,7 @@ public sealed class PipelineSetupArchitectureTests : BunitContext
 
         await Choose(cut, "application");
 
-        var tiles = cut.FindAll("[data-testid='setup-shape'] button.omni-selectable-card");
+        var tiles = cut.FindAll("[data-testid='setup-shape'] button.lyra-selectable-card");
         Assert.Equal(2, tiles.Count);
         Assert.All(tiles, tile => Assert.Equal("false", tile.GetAttribute("aria-checked")));
         Assert.Contains("PipelineShapeFullStack", tiles[0].TextContent, StringComparison.Ordinal);
@@ -152,7 +152,7 @@ public sealed class PipelineSetupArchitectureTests : BunitContext
         Assert.Equal(expectedSeparateBack, asked.SeparateBack);
     }
 
-    /// <summary>R2-4 and R2-5: every option is an OE selectable card (a check box), not a hand-made label.</summary>
+    /// <summary>R2-4 and R2-5: every option is an LE selectable card (a check box), not a hand-made label.</summary>
     [Fact]
     public async Task Options_AreOeSelectableCards_OfCheckBoxRole()
     {
@@ -179,14 +179,14 @@ public sealed class PipelineSetupArchitectureTests : BunitContext
         Assert.Empty(cut.FindAll("[data-testid='setup-option-container-images']"));
         Assert.All(options, option =>
         {
-            Assert.Contains("omni-selectable-card", option.ClassName, StringComparison.Ordinal);
+            Assert.Contains("lyra-selectable-card", option.ClassName, StringComparison.Ordinal);
             Assert.Equal("checkbox", option.GetAttribute("role"));
         });
         Assert.Empty(cut.FindAll(".pipeline-setup-option"));
     }
 
     /// <summary>R-4: on the capabilities step the check box, the icon and the title sit on the first line of
-    /// each card and the description follows below, over the card's whole width (OE 1.9.1 layout, no option
+    /// each card and the description follows below, over the card's whole width (LE 1.9.1 layout, no option
     /// to set: the page only supplies Title, Description and Icon).</summary>
     [Fact]
     public async Task CapabilityCards_PutBoxIconAndTitleOnTheFirstLine_AndTheDescriptionBelow()
@@ -217,15 +217,15 @@ public sealed class PipelineSetupArchitectureTests : BunitContext
     private static void AssertHeadThenDescription(AngleSharp.Dom.IElement card, bool expectBox)
     {
         var parts = card.Children.Select(child => child.ClassName).ToList();
-        Assert.Equal("omni-selectable-card__head", parts[0]);
-        Assert.Equal("omni-selectable-card__description", parts[1]);
+        Assert.Equal("lyra-selectable-card__head", parts[0]);
+        Assert.Equal("lyra-selectable-card__description", parts[1]);
 
         var head = card.Children[0];
-        Assert.Equal(expectBox ? 1 : 0, head.QuerySelectorAll(".omni-selectable-card__box").Length);
-        Assert.Single(head.QuerySelectorAll(".omni-selectable-card__icon"));
-        Assert.Single(head.QuerySelectorAll(".omni-selectable-card__title"));
+        Assert.Equal(expectBox ? 1 : 0, head.QuerySelectorAll(".lyra-selectable-card__box").Length);
+        Assert.Single(head.QuerySelectorAll(".lyra-selectable-card__icon"));
+        Assert.Single(head.QuerySelectorAll(".lyra-selectable-card__title"));
         // The description is never inside the head (a narrow column beside the box and the icon).
-        Assert.Empty(head.QuerySelectorAll(".omni-selectable-card__description"));
+        Assert.Empty(head.QuerySelectorAll(".lyra-selectable-card__description"));
         Assert.False(string.IsNullOrWhiteSpace(card.Children[1].TextContent));
     }
 
@@ -455,7 +455,7 @@ public sealed class PipelineSetupArchitectureTests : BunitContext
         await PipelineSetupWizardTests.ChooseArchitectureAsync(cut, "application", sameProject: false);
         await cut.InvokeAsync(wizard.Instance.NextStep);
         await Toggle(cut, "nightly");
-        await cut.Find("button.omni-wizard__previous").ClickAsync(new MouseEventArgs());
+        await cut.Find("button.lyra-wizard__previous").ClickAsync(new MouseEventArgs());
         await Choose(cut, "package");
         await cut.InvokeAsync(wizard.Instance.NextStep);
 
@@ -596,7 +596,7 @@ public sealed class PipelineSetupArchitectureTests : BunitContext
         cut.Find($"[data-testid='setup-option-{key}']").ClickAsync(new MouseEventArgs());
 
     private static string[] OptionTitles(IRenderedComponent<PipelineSetupWizard> cut) =>
-        cut.FindAll("[data-testid^='setup-option-']:not([data-testid^='setup-option-lang-']) .omni-selectable-card__title")
+        cut.FindAll("[data-testid^='setup-option-']:not([data-testid^='setup-option-lang-']) .lyra-selectable-card__title")
             .Select(title => title.TextContent).ToArray();
 
     private async Task<CreatePipelineRequest[]> FinishAsync(
@@ -610,7 +610,7 @@ public sealed class PipelineSetupArchitectureTests : BunitContext
         IRenderedComponent<PipelineSetupWizard> cut, IRenderedComponent<WizardDialog> wizard)
     {
         await cut.InvokeAsync(wizard.Instance.NextStep);
-        await cut.Find(".omni-wizard__actions button.omni-wizard__finish").ClickAsync(new MouseEventArgs());
+        await cut.Find(".lyra-wizard__actions button.lyra-wizard__finish").ClickAsync(new MouseEventArgs());
         cut.WaitForAssertion(() => Assert.Contains(_handler.RequestDetails, request =>
             request.Method == HttpMethod.Post.Method
             && request.Url.EndsWith("api/pipelines", StringComparison.OrdinalIgnoreCase)));

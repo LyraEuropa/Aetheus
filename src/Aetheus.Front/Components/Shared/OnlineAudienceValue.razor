@@ -6,15 +6,15 @@
    states where nothing is measured keep their explanation in the « ? » help, so the information is not lost. *@
 @if (State != OnlineAudienceState.Unavailable)
 {
-    <OmniStack Orientation="OmniOrientation.Horizontal" Align="OmniAlignment.Center" Gap="OmniSpacing.Small"
+    <LyraStack Orientation="LyraOrientation.Horizontal" Align="LyraAlignment.Center" Gap="LyraSpacing.Small"
                Class="online-audience" data-testid="online-audience" data-state="@State">
         <span data-testid="online-audience-count">@CountText</span>
-        @* The « ? » help, an OE tooltip reachable by keyboard; its text is also its accessible name. *@
+        @* The « ? » help, an LE tooltip reachable by keyboard; its text is also its accessible name. *@
         @if (ShowHelp)
         {
-            <OmniTooltip Text="@HelpText" Focusable="true" MaxWidth="OmniTooltipWidth.Wide">
-                <span role="img" aria-label="@HelpText" data-testid="online-audience-help"><OmniIcon Name="OmniIconName.Question" Class="omni-u-text-muted" aria-hidden="true" /></span>
-            </OmniTooltip>
+            <LyraTooltip Text="@HelpText" Focusable="true" MaxWidth="LyraTooltipWidth.Wide">
+                <span role="img" aria-label="@HelpText" data-testid="online-audience-help"><LyraIcon Name="LyraIconName.Question" Class="lyra-u-text-muted" aria-hidden="true" /></span>
+            </LyraTooltip>
         }
-    </OmniStack>
+    </LyraStack>
 }

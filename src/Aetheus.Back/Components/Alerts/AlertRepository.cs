@@ -6,10 +6,12 @@ namespace Aetheus.Back.Components.Alerts;
 
 public class AlertRepository(AppDbContext db, TimeProvider timeProvider) : IAlertRepository
 {
-    public async Task<List<AlertRule>> GetAllAsync(CancellationToken ct = default)
+    public async Task<List<AlertRule>> GetAllAsync(
+        CancellationToken ct = default, IReadOnlyCollection<int>? serverIds = null)
     {
         return await db.AlertRules
             .AsNoTracking()
+            .Where(r => serverIds == null || r.ServerId == null || serverIds.Contains(r.ServerId.Value))
             .Include(r => r.Server)
             .Include(r => r.NotificationChannel)
             .OrderBy(r => r.Name)

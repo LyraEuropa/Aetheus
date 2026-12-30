@@ -24,12 +24,12 @@ public enum GridSortOrder
     Descending
 }
 
-/// <summary>One column's header filter. A multi-valued filter (<see cref="OmniDataGridFilterOperator.In"/>)
+/// <summary>One column's header filter. A multi-valued filter (<see cref="LyraDataGridFilterOperator.In"/>)
 /// carries its values encoded, read them with <c>ColumnFilterValues</c>; a date range arrives as a
 /// lower bound and an optional second, upper one, read them with <c>ColumnDateRange</c>.</summary>
 public sealed record GridFilterDescriptor(
     string Property,
     object? FilterValue,
-    OmniDataGridFilterOperator Operator,
-    OmniDataGridFilterOperator? SecondOperator = null,
+    LyraDataGridFilterOperator Operator,
+    LyraDataGridFilterOperator? SecondOperator = null,
     string? SecondValue = null);

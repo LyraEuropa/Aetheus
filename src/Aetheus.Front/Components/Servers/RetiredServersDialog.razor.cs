@@ -6,11 +6,12 @@ namespace Aetheus.Front.Components.Servers;
 /// permanent deletion.</summary>
 public partial class RetiredServersDialog
 {
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
     [Inject] private ApiClient Api { get; set; } = default!;
     [Inject] private NotifyHelper Toast { get; set; } = default!;
     [Inject] private PermissionService Permissions { get; set; } = default!;
+    [Inject] private AuthStateProvider Auth { get; set; } = default!;
 
     private AetheusDataGrid<RetiredServerDto>? _grid;
     private List<RetiredServerDto> _servers = [];
@@ -45,13 +46,20 @@ public partial class RetiredServersDialog
 
     private Task RetryAsync() => PaginatedGridLoader.RetryAsync(_grid);
 
+    private async Task MoveServerAsync(RetiredServerDto server)
+    {
+        // The list is read again: the server is in another organization, and its history may have stayed as a row of its own.
+        if (await MoveServerDialog.OpenAsync(Dialog, L, server.Id, server.Name, server.OrganizationId))
+            await RetryAsync();
+    }
+
     private async Task OnPurgeServer(RetiredServerDto server)
     {
         if (_purgingIds.Contains(server.Id)) return;
         var confirmed = await Dialog.Confirm(
             string.Format(L["PurgeServerConfirm"], server.Name),
             L["PurgeServer"],
-            new OmniConfirmOptions { Destructive = true, OkButtonText = L["Purge"], CancelButtonText = L["GoBack"] });
+            new LyraConfirmOptions { Destructive = true, OkButtonText = L["Purge"], CancelButtonText = L["GoBack"] });
         if (confirmed != true) return;
 
         await PurgeServerConfirmedAsync(server);

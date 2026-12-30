@@ -9,8 +9,17 @@ public interface IAuthRepository
     /// per-purpose hash and the legacy one).</summary>
     Task<RegistrationToken?> FindValidRegistrationTokenAsync(IReadOnlyCollection<string> tokenHashes, CancellationToken ct = default);
 
-    /// <summary>Finds a server by hostname in any organization, retired servers included.</summary>
-    Task<Server?> FindServerByHostnameAsync(string hostname, CancellationToken ct = default);
+    /// <summary>The registration token stored under one of <paramref name="tokenHashes"/>, used or expired included.</summary>
+    Task<RegistrationToken?> FindRegistrationTokenByHashAsync(IReadOnlyCollection<string> tokenHashes, CancellationToken ct = default);
+
+    /// <summary>Finds a server of <paramref name="organizationId"/> by hostname, retired servers included.</summary>
+    Task<Server?> FindServerByHostnameAsync(int organizationId, string hostname, CancellationToken ct = default);
+
+    /// <summary>True when an active server outside <paramref name="organizationId"/> has this hostname.</summary>
+    Task<bool> IsHostnameActiveElsewhereAsync(int organizationId, string hostname, CancellationToken ct = default);
+
+    /// <summary><paramref name="name"/>, or the first of "name-2", "name-3"... that no other active server carries.</summary>
+    Task<string> FindFreeServerNameAsync(string name, int serverId, CancellationToken ct = default);
 
     /// <summary>Finds the machine identity within <paramref name="organizationId"/>, including
     /// retired rows; <paramref name="hostname"/> breaks ties.</summary>
@@ -47,7 +56,7 @@ public interface IAuthRepository
 
     void AddRegistrationToken(RegistrationToken token);
 
-    Task<List<RegistrationToken>> GetRegistrationTokensAsync(CancellationToken ct = default);
+    Task<List<RegistrationToken>> GetRegistrationTokensAsync(CancellationToken ct = default, IReadOnlyCollection<int>? organizationIds = null);
 
     Task<RegistrationToken?> FindRegistrationTokenByIdAsync(int id, CancellationToken ct = default);
 

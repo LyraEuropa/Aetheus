@@ -3,26 +3,26 @@
 @* Read and filter the complete application log through server-side virtualization and refresh on
    project telemetry events (ADR-021); exports use the grid's filters and include every matching
    line. *@
-<OmniStack Class="page-fill-body">
+<LyraStack Class="page-fill-body">
 @if (_loading && _items.Count == 0 && !_loadFailed)
 {
-    @* R-34: a slow first read is said above the grid, which stays drawn with its headers. OE alone draws a thin bar and
+    @* R-34: a slow first read is said above the grid, which stays drawn with its headers. LE alone draws a thin bar and
        a status read only to screen readers, which leaves the panel looking empty while the read lasts. LoadingContent
-       is not used: it turns on OE's image-waiting veil, which hides the rows until its script lifts it. *@
+       is not used: it turns on LE's image-waiting veil, which hides the rows until its script lifts it. *@
     <div data-testid="app-logs-loading"><ZoneVeil Label="@L["LogsLoading"]" /></div>
 }
 @if (_loadFailed)
 {
-    <OmniAlert Severity="OmniSeverity.Danger">
-        <OmniStack Orientation="OmniOrientation.Horizontal" Align="OmniAlignment.Center" Gap="OmniSpacing.Small">
-            <OmniText Element="OmniTextElement.Paragraph" Class="omni-u-m-0">@L["LoadFailed"]</OmniText>
-            <OmniButton Variant="OmniButtonVariant.Secondary" OnClick="@RetryAsync"><Icon><OmniIcon Name="OmniIconName.Refresh" /></Icon><ChildContent><span>@L["Retry"]</span></ChildContent></OmniButton>
-        </OmniStack>
-    </OmniAlert>
+    <LyraAlert Severity="LyraSeverity.Danger">
+        <LyraStack Orientation="LyraOrientation.Horizontal" Align="LyraAlignment.Center" Gap="LyraSpacing.Small">
+            <LyraText Element="LyraTextElement.Paragraph" Class="lyra-u-m-0">@L["LoadFailed"]</LyraText>
+            <LyraButton Variant="LyraButtonVariant.Secondary" OnClick="@RetryAsync"><Icon><LyraIcon Name="LyraIconName.Refresh" /></Icon><ChildContent><span>@L["Retry"]</span></ChildContent></LyraButton>
+        </LyraStack>
+    </LyraAlert>
 }
 <AetheusDataGrid @ref="_grid" TItem="AppLogEntryDto" Data="@_items" Count="@_total" IsLoading="@_loading"
     LoadData="@LoadDataAsync" PageSize="50" Virtualize="@AetheusGrid.RemoteVirtualization"
-    VirtualData="@(() => new OmniDataGridResult<AppLogEntryDto>(_items, _total))"
+    VirtualData="@(() => new LyraDataGridResult<AppLogEntryDto>(_items, _total))"
     FullHeight="true" ShowFooterBar="true"
     ExportTitle="@ExportTitle" ExportFields="@ExportFields" ExportFileName="@ExportFileName"
     ExportLoad="@LoadExportPageAsync" OnExportError="@OnExportFailed" RowClick="@OpenEntryAsync">
@@ -34,27 +34,27 @@
         }
     </EmptyTemplate>
     <Columns>
-        <OmniDataGridColumn Frozen="true" TItem="AppLogEntryDto" Property="Timestamp" Title="@L["Timestamp"]" FormatString="{0:G}" Width="11.25rem"
-            Filterable="true" FilterType="OmniDataGridColumnFilterType.DateRange" FilterIncludesTime="true" />
-        <OmniDataGridColumn TItem="AppLogEntryDto" Key="Severity" Property="SeverityNumber" Title="@L["Severity"]" Width="8rem" ExportValue="@_severityExport"
-            Filterable="true" FilterType="OmniDataGridColumnFilterType.MultiSelect" FilterValues="@SeverityClasses" FormatFilterValue="@_severityFilterLabel">
+        <LyraDataGridColumn Frozen="true" TItem="AppLogEntryDto" Property="Timestamp" Title="@L["Timestamp"]" FormatString="{0:G}" Width="11.25rem"
+            Filterable="true" FilterType="LyraDataGridColumnFilterType.DateRange" FilterIncludesTime="true" />
+        <LyraDataGridColumn TItem="AppLogEntryDto" Key="Severity" Property="SeverityNumber" Title="@L["Severity"]" Width="8rem" ExportValue="@_severityExport"
+            Filterable="true" FilterType="LyraDataGridColumnFilterType.MultiSelect" FilterValues="@SeverityClasses" FormatFilterValue="@_severityFilterLabel">
             <Template Context="entry">
-                <OmniBadge Icon="@(BadgeIcon.ForState(SeverityBadge(entry.SeverityNumber)))" Fill="OmniFill.Solid" Tone="@SeverityBadge(entry.SeverityNumber)">@SeverityLabel(entry)</OmniBadge>
+                <LyraBadge Icon="@(BadgeIcon.ForState(SeverityBadge(entry.SeverityNumber)))" Fill="LyraFill.Solid" Tone="@SeverityBadge(entry.SeverityNumber)">@SeverityLabel(entry)</LyraBadge>
             </Template>
-        </OmniDataGridColumn>
-        <OmniDataGridColumn TItem="AppLogEntryDto" Property="Body" Truncate="true" Title="@L["Message"]" MinWidth="20rem" Filterable="true" ExportValue="@MessageExport">
+        </LyraDataGridColumn>
+        <LyraDataGridColumn TItem="AppLogEntryDto" Property="Body" Truncate="true" Title="@L["Message"]" MinWidth="20rem" Filterable="true" ExportValue="@MessageExport">
             <Template Context="entry">
                 @{ var message = LogMessageTemplate.Render(entry.Body, entry.AttributesJson); }
                 @* R-41: ANSI colours are drawn, never shown raw; the stored body and the export keep the sequences. *@
-                <span class="app-log-cell-text" title="@OmniAnsi.Strip(message)"><OmniAnsiText Text="@message" /></span>
+                <span class="app-log-cell-text" title="@LyraAnsi.Strip(message)"><LyraAnsiText Text="@message" /></span>
             </Template>
-        </OmniDataGridColumn>
-        <OmniDataGridColumn TItem="AppLogEntryDto" Property="AttributesJson" Truncate="true" Title="@L["LogAttributes"]" MinWidth="14rem"
+        </LyraDataGridColumn>
+        <LyraDataGridColumn TItem="AppLogEntryDto" Property="AttributesJson" Truncate="true" Title="@L["LogAttributes"]" MinWidth="14rem"
             Sortable="false" Filterable="true">
             <Template Context="entry">
                 <span class="app-log-cell-text app-log-attributes" title="@entry.AttributesJson">@entry.AttributesJson</span>
             </Template>
-        </OmniDataGridColumn>
+        </LyraDataGridColumn>
     </Columns>
 </AetheusDataGrid>
-</OmniStack>
+</LyraStack>

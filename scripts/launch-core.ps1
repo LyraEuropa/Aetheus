@@ -484,9 +484,15 @@ if ($VpsSim) {
             $login = Invoke-RestMethod -Method Post -Uri "$localBackendUrl/api/auth/login" `
                 -ContentType "application/json" -Body $loginBody -SkipCertificateCheck
             if (-not $login.token) { throw "login returned no token" }
+            # The server says which organization it goes to (ORG25-2): the platform's own, the first one created.
+            # Assigned first: Invoke-RestMethod sends a JSON array down the pipeline as one object, which nothing could sort.
+            $organizations = Invoke-RestMethod -Uri "$localBackendUrl/api/organizations/administered" `
+                -Headers @{ Authorization = "Bearer $($login.token)" } -SkipCertificateCheck
+            $organization = $organizations | Sort-Object id | Select-Object -First 1
+            if (-not $organization) { throw "the local backend has no organization" }
             $registration = Invoke-RestMethod -Method Post `
                 -Uri "$localBackendUrl/api/auth/registration-tokens" `
-                -Headers @{ Authorization = "Bearer $($login.token)" } `
+                -Headers @{ Authorization = "Bearer $($login.token)"; "X-Aetheus-Organization" = "$($organization.id)" } `
                 -ContentType "application/json" `
                 -Body '{"expirationHours":1}' -SkipCertificateCheck
             if (-not $registration.token) { throw "registration-token creation returned no token" }
@@ -566,18 +572,18 @@ function Write-Step([string]$msg) {
     Write-Host "========================================" -ForegroundColor Cyan
 }
 
-# Serialises every step that compiles the local OmniEurope.Blazor sources (UseLocalOmniEurope, one shared obj folder
-# for all checkouts): two concurrent builds collide on OmniEurope.Blazor.dll (MSB4018). Machine-wide named mutex,
+# Serialises every step that compiles the local LyraEuropa.Blazor sources (UseLocalLyraEuropa, one shared obj folder
+# for all checkouts): two concurrent builds collide on LyraEuropa.Blazor.dll (MSB4018). Machine-wide named mutex,
 # waits indefinitely, an abandoned mutex (owner killed) counts as acquired. The script block's native exit code
 # stays in $LASTEXITCODE for the caller. Only the build steps are wrapped, never the test runs.
 function Invoke-WithOeBuildLock([scriptblock]$Script) {
-    $mutex = [System.Threading.Mutex]::new($false, "Global\OmniEurope.Blazor.LocalBuild")
+    $mutex = [System.Threading.Mutex]::new($false, "Global\LyraEuropa.Blazor.LocalBuild")
     $held = $false
     try {
         try {
             $held = $mutex.WaitOne(0)
             if (-not $held) {
-                Write-Host "  Waiting for another OE local build..." -ForegroundColor Yellow
+                Write-Host "  Waiting for another LE local build..." -ForegroundColor Yellow
                 $held = $mutex.WaitOne()
             }
         } catch [System.Threading.AbandonedMutexException] {
@@ -721,6 +727,11 @@ function Write-TestSummary([string]$summaryLine, [double]$elapsedSec) {
     Write-Host "  ----------------------------------------" -ForegroundColor DarkGray
     Write-Host ""
 }
+
+# Testcontainers run scope (D18-RYUK): no Ryuk on a local test run, containers labelled and removed by label.
+. (Join-Path $PSScriptRoot "testcontainers-run-scope.ps1")
+# Stable names of the containers with host access, so that the container-risk alert sees one container, not one per run.
+. (Join-Path $PSScriptRoot "host-access-container.ps1")
 
 # One `dotnet test` run is split in three steps so that several of them can be in flight at once:
 # Start-TestRun launches the process, Read-TestRunStream prints the per-test lines of a streamed run
@@ -969,7 +980,10 @@ function Complete-NodeTestRun([hashtable]$Run) {
     # for real in a Linux container instead, and only their passing there accounts for the skips.
     # The installer's kernel tests (fs.protected_regular=2) skip themselves anywhere but in a Linux root
     # session allowed to write that sysctl: they run in a privileged container, limited in CPU and memory,
-    # as root (the installer's own user); the tests restore the sysctl they set.
+    # as root (the installer's own user); the tests restore the sysctl they set. It keeps --privileged: the sysctl
+    # belongs to the Docker VM's kernel, so whatever may write it has that kernel's /proc/sys, and the narrower
+    # systempaths=unconfined still lets root write kernel.core_pattern: it would give the same access to the host.
+    # Its name is stable (host-access-container.ps1), or every full test run would raise that alert again.
     $kernelSkipText = 'needs a Linux root session allowed to write /proc/sys/fs/protected_regular'
     $posixSkips = @($lines | Where-Object { $_ -match '# SKIP needs POSIX file modes' })
     $kernelSkips = @($lines | Where-Object { $_ -like "*# SKIP $kernelSkipText*" })
@@ -979,14 +993,24 @@ function Complete-NodeTestRun([hashtable]$Run) {
         $posixFiles = @($Files | Where-Object { ($kernelFiles -notcontains $_) -and (& $hasText $_ 'needs POSIX file modes') })
         $containerRuns = @(
             @{ Name = "POSIX-only"; Files = $posixFiles; DockerArgs = @("--user", "1000") },
-            @{ Name = "kernel (privileged)"; Files = $kernelFiles; DockerArgs = @("--privileged", "--cpus", "1", "--memory", "512m") }
+            @{ Name = "kernel (privileged)"; Files = $kernelFiles; DockerArgs = @("--privileged", "--cpus", "1", "--memory", "512m")
+               HostAccessName = "aetheus-ylaunch-kernel" }
         ) | Where-Object { $_.Files.Count -gt 0 }
         $containerFailed = $false
         foreach ($containerRun in $containerRuns) {
             $relative = @($containerRun.Files | ForEach-Object { $_.Replace('\', '/') })
             Write-Host "  JavaScript test(s) skipped on Windows: running $($relative.Count) file(s) in a Linux container ($($containerRun.Name))..." -ForegroundColor Cyan
-            $containerLines = @(& docker run --rm @($containerRun.DockerArgs) -v "${root}:/w" -w /w node:22 node --test --test-reporter=tap @relative 2>&1 | ForEach-Object { "$_" })
-            $containerExit = $LASTEXITCODE
+            $dockerArgs = @($containerRun.DockerArgs) + @("-v", "${root}:/w", "-w", "/w", "node:22", "node", "--test", "--test-reporter=tap") + $relative
+            if ($containerRun.HostAccessName) {
+                $named = Use-HostAccessContainerName "$($containerRun.HostAccessName)-$(Get-RepositoryContainerId $root)" {
+                    param($containerName) & docker run --rm --name $containerName @dockerArgs
+                }
+                $containerLines = $named.Lines
+                $containerExit = $named.ExitCode
+            } else {
+                $containerLines = @(& docker run --rm @dockerArgs 2>&1 | ForEach-Object { "$_" })
+                $containerExit = $LASTEXITCODE
+            }
             $containerRan = @($containerLines | Where-Object { $_ -match '^# skipped 0\s*$' }).Count -eq 1
             if ($containerExit -eq 0 -and $containerRan) {
                 Write-Host "  $($containerRun.Name) tests passed in the Linux container." -ForegroundColor Green
@@ -1205,7 +1229,7 @@ function Invoke-CrapGate([string]$GatePath, [string]$CoverageRoot, [string]$Scor
 
 # The E2E suite runs in the browser image the candidate's QA runs it in (deploy/docker/Dockerfile.e2e: the pinned
 # Playwright noble image, Chromium only, user pwuser), never in a browser of the Windows host. The host resolves
-# OmniEurope's system-ui font stack to Segoe UI, the QA image to its own Linux fonts, so a layout measured on the
+# LyraEuropa's system-ui font stack to Segoe UI, the QA image to its own Linux fonts, so a layout measured on the
 # host was not the layout QA measured (candidate 2956). There is no fallback to a host browser: a local result has
 # to be the result the CI gets. The stacks stay on the host; the container reaches them through Docker Desktop's
 # host.docker.internal, which forwards to the host's loopback, where the backend and the front listen.
@@ -1619,7 +1643,8 @@ $E2eCategories = @(
     'MobileGrid',
     'ProductionSmoke',
     'RollbackRelevant',
-    'PageRules'
+    'PageRules',
+    'UserAdministration'
 )
 
 # With YLAUNCH_E2E_SHARDS=2 a full E2E run is two shards at the same time, each on its own stack. Shard 1 takes these categories,
@@ -2270,6 +2295,15 @@ if ($DumpDb) {
     exit 0
 }
 
+# The E2E backend needs an encryption key, which only the local development settings carry. A checkout
+# without them (the public distribution ships a template) is told so now, not after every other suite.
+if ($TestE2e -and -not $env:Auth__EncryptionKey -and
+    -not (Test-Path (Join-Path $root "src\Aetheus.Back\appsettings.Development.json"))) {
+    Write-Host "The E2E suite needs src/Aetheus.Back/appsettings.Development.json: copy appsettings.Development.json.example beside it and replace every CHANGE_ME (README, Configure)." -ForegroundColor Red
+    $script:ylaunchExitCode = 1
+    return
+}
+
 # ---------- 1. Kill existing instances ----------
 
 if ($agentOnly) {
@@ -2431,7 +2465,7 @@ if ($ModeFront -and -not $HotReload -and (-not $anyTest -or $TestE2e)) {
     $frontSnapshotHostDir = Join-Path $frontSnapshotDir "host"
     # Publishing the WebAssembly site takes ~40 s (759 files, each compressed twice) and ran on every
     # launch, changed or not. The snapshot is reused when nothing it is made of changed: the front
-    # sources (wwwroot included), the assemblies its build copied (referenced projects, OmniEurope.Blazor
+    # sources (wwwroot included), the assemblies its build copied (referenced projects, LyraEuropa.Blazor
     # and the other packages), the static server and the launch's own appsettings.Development.json
     # (by content: this script rewrites it on every launch). Any doubt republishes.
     $frontSnapshotStamp = Join-Path $frontSnapshotDir "inputs.sha256"
@@ -2552,7 +2586,15 @@ if ($TestBack -or $TestFront -or $TestAgent -or $TestAnalyzers -or $TestIntegrat
                        Target = (Join-Path $root "tests\Aetheus.Back.IntegrationTests"); ExtraArgs = @() })
     }
 
-    $phase = Invoke-TestSuites -Suites $suites.ToArray() -Sequential:($Coverage -or $env:YLAUNCH_SEQUENTIAL_SUITES -eq '1')
+    # D18-RYUK: like a pipeline test step, a local run disables Ryuk (privileged, Docker socket mounted: the Sec-Audit
+    # container-risk alert of 2026-12-18), labels its Testcontainers containers with a unique run id and removes them by
+    # that label when it ends, on every path; the labelled containers older than one hour (a killed run) go first.
+    $testcontainersScope = Start-TestcontainersRunScope
+    try {
+        $phase = Invoke-TestSuites -Suites $suites.ToArray() -Sequential:($Coverage -or $env:YLAUNCH_SEQUENTIAL_SUITES -eq '1')
+    } finally {
+        Stop-TestcontainersRunScope $testcontainersScope
+    }
     foreach ($suiteResult in $phase.Results) {
         $testResults += $suiteResult
         $testLabels += $suiteResult.Name

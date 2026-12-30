@@ -1,41 +1,41 @@
 @* SPDX-License-Identifier: EUPL-1.2 *@
 @inject GridExportContext ExportContext
-<OmniStack Orientation="OmniOrientation.Horizontal" Align="OmniAlignment.Center" Justify="OmniJustification.End" Class="omni-u-mb-sm" Gap="OmniSpacing.Large">
-    <OmniButton Variant="OmniButtonVariant.Secondary" OnClick="@CopyAllAsync" title="@L["Copy"]" Label="@L["Copy"]"><Icon><OmniIcon Name="OmniIconName.Copy" /></Icon></OmniButton>
-</OmniStack>
+<LyraStack Orientation="LyraOrientation.Horizontal" Align="LyraAlignment.Center" Justify="LyraJustification.End" Class="lyra-u-mb-sm" Gap="LyraSpacing.Large">
+    <LyraButton Variant="LyraButtonVariant.Secondary" OnClick="@CopyAllAsync" title="@L["Copy"]" Label="@L["Copy"]"><Icon><LyraIcon Name="LyraIconName.Copy" /></Icon></LyraButton>
+</LyraStack>
 @* R-31: the clone address is the back's, the agent swaps its host and port for its own before cloning: two addresses, said. *@
 @if (HasBackCloneAddress)
 {
-    <OmniStack Gap="OmniSpacing.Medium" Class="omni-u-mb-sm">
-        <OmniAlert Severity="OmniSeverity.Info" data-testid="run-variables-clone-address-note">@L["VarCloneAddressNote"]</OmniAlert>
-    </OmniStack>
+    <LyraStack Gap="LyraSpacing.Medium" Class="lyra-u-mb-sm">
+        <LyraAlert Severity="LyraSeverity.Info" data-testid="run-variables-clone-address-note">@L["VarCloneAddressNote"]</LyraAlert>
+    </LyraStack>
 }
-<OmniDataGrid Items="@VariableList" ExportTitle="@ExportContext.Title(L["ResolvedVariables"])" ExportFields="@ExportContext.Fields()" TItem="KeyValuePair<string, string>" ScrollMode="OmniDataGridScrollMode.Virtual" VirtualizationOverscanCount="3" MaxHeight="@AetheusGrid.ScrollMaxHeight">
+<LyraDataGrid Items="@VariableList" ExportTitle="@ExportContext.Title(L["ResolvedVariables"])" ExportFields="@ExportContext.Fields()" TItem="KeyValuePair<string, string>" ScrollMode="LyraDataGridScrollMode.Virtual" VirtualizationOverscanCount="3" MaxHeight="@AetheusGrid.ScrollMaxHeight">
     <Columns>
-        <OmniDataGridColumn Frozen="true" TItem="KeyValuePair<string, string>" Property="Key" Title="@L["Key"]" Filterable="true" />
-        <OmniDataGridColumn TItem="KeyValuePair<string, string>" Title="@L["Source"]" Width="10rem" Sortable="false">
+        <LyraDataGridColumn Frozen="true" TItem="KeyValuePair<string, string>" Property="Key" Title="@L["Key"]" Filterable="true" />
+        <LyraDataGridColumn TItem="KeyValuePair<string, string>" Title="@L["Source"]" Width="10rem" Sortable="false">
             <Template Context="kv">
                 @if (IsBackCloneAddress(kv.Key))
                 {
-                    <OmniBadge Icon="@(BadgeIcon.For(OmniTone.Info))" Fill="OmniFill.Solid" Tone="OmniTone.Info" data-testid="run-variable-back-address">@L["VarSourceBackAddress"]</OmniBadge>
+                    <LyraBadge Icon="@(BadgeIcon.For(LyraTone.Info))" Fill="LyraFill.Solid" Tone="LyraTone.Info" data-testid="run-variable-back-address">@L["VarSourceBackAddress"]</LyraBadge>
                 }
                 else if (IsSystemVariable(kv.Key))
                 {
-                    <OmniBadge Icon="@(BadgeIcon.For(OmniTone.Accent))" Fill="OmniFill.Solid" Tone="OmniTone.Accent">@L["VarSourceSystem"]</OmniBadge>
+                    <LyraBadge Icon="@(BadgeIcon.For(LyraTone.Accent))" Fill="LyraFill.Solid" Tone="LyraTone.Accent">@L["VarSourceSystem"]</LyraBadge>
                 }
                 else
                 {
-                    <OmniBadge Icon="@(BadgeIcon.For(OmniTone.Neutral))" Fill="OmniFill.Solid" Tone="OmniTone.Neutral">@L["VarSourceResolved"]</OmniBadge>
+                    <LyraBadge Icon="@(BadgeIcon.For(LyraTone.Neutral))" Fill="LyraFill.Solid" Tone="LyraTone.Neutral">@L["VarSourceResolved"]</LyraBadge>
                 }
             </Template>
-        </OmniDataGridColumn>
-        <OmniDataGridColumn TItem="KeyValuePair<string, string>" Property="Value" Truncate="true" Title="@L["Value"]" Filterable="true">
+        </LyraDataGridColumn>
+        <LyraDataGridColumn TItem="KeyValuePair<string, string>" Property="Value" Truncate="true" Title="@L["Value"]" Filterable="true">
             <Template Context="kv">
                 <code>@kv.Value</code>
             </Template>
-        </OmniDataGridColumn>
+        </LyraDataGridColumn>
     </Columns>
-</OmniDataGrid>
-<OmniStack Orientation="OmniOrientation.Horizontal" Justify="OmniJustification.End" Class="omni-u-mt-md" Gap="OmniSpacing.Large">
+</LyraDataGrid>
+<LyraStack Orientation="LyraOrientation.Horizontal" Justify="LyraJustification.End" Class="lyra-u-mt-md" Gap="LyraSpacing.Large">
     <Aetheus.Front.Components.Servers.DialogCloseButton />
-</OmniStack>
+</LyraStack>

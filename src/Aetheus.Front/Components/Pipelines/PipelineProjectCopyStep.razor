@@ -1,16 +1,16 @@
 @* SPDX-License-Identifier: EUPL-1.2 *@
 @{
     RenderFragment<PipelineCopyStatus> StatusBadge = status =>
-        @<OmniBadge Icon="@(BadgeIcon.ForState(StatusTone(status)))" Tone="@StatusTone(status)" Fill="OmniFill.Tonal" data-testid="pipeline-copy-status">@L.Localize(status)</OmniBadge>;
+        @<LyraBadge Icon="@(BadgeIcon.ForState(StatusTone(status)))" Tone="@StatusTone(status)" Fill="LyraFill.Tonal" data-testid="pipeline-copy-status">@L.Localize(status)</LyraBadge>;
     RenderFragment<PipelineCopyItemDto> Issues = item =>
-        @<OmniStack Gap="OmniSpacing.XSmall">
+        @<LyraStack Gap="LyraSpacing.XSmall">
             @foreach (var issue in item.Issues)
             {
-                <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" data-testid="pipeline-copy-issue">@L.Localize(issue.Kind) <code>@issue.Detail</code></OmniText>
+                <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted" data-testid="pipeline-copy-issue">@L.Localize(issue.Kind) <code>@issue.Detail</code></LyraText>
             }
-        </OmniStack>;
+        </LyraStack>;
     RenderFragment<(PipelineProjectCopyPlanDto Plan, bool Created)> ResourcesOf = args =>
-        @<OmniStack Gap="OmniSpacing.Small" data-testid="pipeline-copy-resources">
+        @<LyraStack Gap="LyraSpacing.Small" data-testid="pipeline-copy-resources">
             @foreach (var (titleKey, resources) in new[] { ("PipelineCopyLibraries", args.Plan.Libraries), ("PipelineCopyVaults", args.Plan.Vaults) })
             {
                 @if (resources.Count > 0)
@@ -18,110 +18,110 @@
                     <strong>@L[titleKey]</strong>
                     @foreach (var resource in resources)
                     {
-                        <OmniStack Gap="OmniSpacing.XSmall" data-testid="pipeline-copy-resource">
-                            <OmniStack Orientation="OmniOrientation.Horizontal" Align="OmniAlignment.Center" Gap="OmniSpacing.Small" Wrap="true">
+                        <LyraStack Gap="LyraSpacing.XSmall" data-testid="pipeline-copy-resource">
+                            <LyraStack Orientation="LyraOrientation.Horizontal" Align="LyraAlignment.Center" Gap="LyraSpacing.Small" Wrap="true">
                                 <span>@resource.NewName</span>
                                 @if (resource.AlreadyExists)
                                 {
-                                    <OmniBadge Icon="@(BadgeIcon.For(OmniTone.Neutral))" Tone="OmniTone.Neutral" Fill="OmniFill.Tonal">@L["PipelineCopyResourceKept"]</OmniBadge>
+                                    <LyraBadge Icon="@(BadgeIcon.For(LyraTone.Neutral))" Tone="LyraTone.Neutral" Fill="LyraFill.Tonal">@L["PipelineCopyResourceKept"]</LyraBadge>
                                 }
                                 else
                                 {
-                                    <OmniBadge Icon="@(BadgeIcon.ForState(OmniTone.Warning))" Tone="OmniTone.Warning" Fill="OmniFill.Tonal">@L[args.Created ? "PipelineCopyResourceValuesEmpty" : "PipelineCopyResourceValuesToFill"]</OmniBadge>
+                                    <LyraBadge Icon="@(BadgeIcon.ForState(LyraTone.Warning))" Tone="LyraTone.Warning" Fill="LyraFill.Tonal">@L[args.Created ? "PipelineCopyResourceValuesEmpty" : "PipelineCopyResourceValuesToFill"]</LyraBadge>
                                 }
-                            </OmniStack>
+                            </LyraStack>
                             @if (!resource.AlreadyExists && resource.Keys.Count > 0)
                             {
-                                <OmniText Element="OmniTextElement.Small" Tone="OmniTextTone.Muted" data-testid="pipeline-copy-resource-keys">@L["PipelineCopyResourceKeys"] <code>@string.Join(", ", resource.Keys)</code></OmniText>
+                                <LyraText Element="LyraTextElement.Small" Tone="LyraTextTone.Muted" data-testid="pipeline-copy-resource-keys">@L["PipelineCopyResourceKeys"] <code>@string.Join(", ", resource.Keys)</code></LyraText>
                             }
-                        </OmniStack>
+                        </LyraStack>
                     }
                 }
             }
-        </OmniStack>;
+        </LyraStack>;
 }
 @if (Step == 0)
 {
-    <OmniStack Gap="OmniSpacing.Large" Class="pipeline-setup-step">
+    <LyraStack Gap="LyraSpacing.Large" Class="pipeline-setup-step">
         @StartFrom
-        <OmniHeading Level="OmniHeadingLevel.H5">@L["PipelineCopyProjectsTitle"]</OmniHeading>
-        <OmniStack Gap="OmniSpacing.Small">
-            <OmniFormField Label="@L["PipelineCopyTargetProject"]" Class="omni-u-w-100" For="pipeline-copy-target">
-                <OmniDropDown Id="pipeline-copy-target" TValue="int?" Options="@(Flow.Projects.ToOptions(item => (int?)item.Id, item => item.Name))"
+        <LyraHeading Level="LyraHeadingLevel.H5">@L["PipelineCopyProjectsTitle"]</LyraHeading>
+        <LyraStack Gap="LyraSpacing.Small">
+            <LyraFormField Label="@L["PipelineCopyTargetProject"]" Class="lyra-u-w-100" For="pipeline-copy-target">
+                <LyraDropDown Id="pipeline-copy-target" TValue="int?" Options="@(Flow.Projects.ToOptions(item => (int?)item.Id, item => item.Name))"
                               Value="@Flow.TargetProjectId" ValueChanged="@((int? id) => Flow.SetTargetProject(id))"
-                              ValueExpression="@(() => Flow.TargetProjectId)" Class="omni-u-w-100" />
-            </OmniFormField>
-            <OmniFormField Label="@L["PipelinePrefix"]" Help="@L["PipelinePrefixHint"]" Class="omni-u-w-100" For="pipeline-copy-prefix">
-                <OmniTextBox Id="pipeline-copy-prefix" Value="@Flow.Prefix" ValueChanged="@((string value) => Flow.SetPrefix(value))"
-                             ValueExpression="@(() => Flow.Prefix)" Class="omni-u-w-100" />
-            </OmniFormField>
-            <OmniFormField Label="@L["PipelineCopySourceProject"]" Class="omni-u-w-100" For="pipeline-copy-source">
-                <OmniDropDown Id="pipeline-copy-source" TValue="int?" Options="@(Flow.SourceProjects.ToOptions(item => (int?)item.Id, item => item.Name))"
+                              ValueExpression="@(() => Flow.TargetProjectId)" Class="lyra-u-w-100" />
+            </LyraFormField>
+            <LyraFormField Label="@L["PipelinePrefix"]" Help="@L["PipelinePrefixHint"]" Class="lyra-u-w-100" For="pipeline-copy-prefix">
+                <LyraTextBox Id="pipeline-copy-prefix" Value="@Flow.Prefix" ValueChanged="@((string value) => Flow.SetPrefix(value))"
+                             ValueExpression="@(() => Flow.Prefix)" Class="lyra-u-w-100" />
+            </LyraFormField>
+            <LyraFormField Label="@L["PipelineCopySourceProject"]" Class="lyra-u-w-100" For="pipeline-copy-source">
+                <LyraDropDown Id="pipeline-copy-source" TValue="int?" Options="@(Flow.SourceProjects.ToOptions(item => (int?)item.Id, item => item.Name))"
                               Value="@Flow.SourceProjectId" ValueChanged="@((int? id) => Flow.SetSourceProject(id))"
-                              ValueExpression="@(() => Flow.SourceProjectId)" Class="omni-u-w-100" />
-            </OmniFormField>
-            <OmniFormField Label="@L["PipelineCopySourcePrefix"]" Help="@L["PipelineCopySourcePrefixHint"]" Class="omni-u-w-100" For="pipeline-copy-source-prefix">
-                <OmniTextBox Id="pipeline-copy-source-prefix" Value="@Flow.SourcePrefix" ValueChanged="@((string value) => Flow.SetSourcePrefix(value))"
-                             ValueExpression="@(() => Flow.SourcePrefix)" Class="omni-u-w-100" />
-            </OmniFormField>
-        </OmniStack>
+                              ValueExpression="@(() => Flow.SourceProjectId)" Class="lyra-u-w-100" />
+            </LyraFormField>
+            <LyraFormField Label="@L["PipelineCopySourcePrefix"]" Help="@L["PipelineCopySourcePrefixHint"]" Class="lyra-u-w-100" For="pipeline-copy-source-prefix">
+                <LyraTextBox Id="pipeline-copy-source-prefix" Value="@Flow.SourcePrefix" ValueChanged="@((string value) => Flow.SetSourcePrefix(value))"
+                             ValueExpression="@(() => Flow.SourcePrefix)" Class="lyra-u-w-100" />
+            </LyraFormField>
+        </LyraStack>
         @if (Flow.SourceBranchMissing)
         {
-            <OmniAlert Severity="OmniSeverity.Warning" data-testid="pipeline-copy-source-branch-missing">@L["PipelineSourceBranchMissing"]</OmniAlert>
+            <LyraAlert Severity="LyraSeverity.Warning" data-testid="pipeline-copy-source-branch-missing">@L["PipelineSourceBranchMissing"]</LyraAlert>
         }
-        <OmniAlert Severity="OmniSeverity.Info" data-testid="pipeline-copy-rule">@L["PipelineCopyValuesRule"]</OmniAlert>
-    </OmniStack>
+        <LyraAlert Severity="LyraSeverity.Info" data-testid="pipeline-copy-rule">@L["PipelineCopyValuesRule"]</LyraAlert>
+    </LyraStack>
 }
 else if (Step == 1)
 {
-    <OmniStack Gap="OmniSpacing.Medium" Class="pipeline-setup-step">
-        <OmniHeading Level="OmniHeadingLevel.H5">@L["PipelineCopyPipelinesTitle"]</OmniHeading>
+    <LyraStack Gap="LyraSpacing.Medium" Class="pipeline-setup-step">
+        <LyraHeading Level="LyraHeadingLevel.H5">@L["PipelineCopyPipelinesTitle"]</LyraHeading>
         @if (Flow.PlanLoading)
         {
             <ZoneVeil />
         }
         else if (Flow.PlanFailed || Flow.Plan is null)
         {
-            <OmniAlert Severity="OmniSeverity.Danger">@L["PipelineCopyPlanFailed"]</OmniAlert>
+            <LyraAlert Severity="LyraSeverity.Danger">@L["PipelineCopyPlanFailed"]</LyraAlert>
         }
         else if (Flow.Plan.Pipelines.Count == 0)
         {
-            <OmniAlert Severity="OmniSeverity.Info">@L["PipelineCopyNoPipeline"]</OmniAlert>
+            <LyraAlert Severity="LyraSeverity.Info">@L["PipelineCopyNoPipeline"]</LyraAlert>
         }
         else
         {
             @foreach (var item in Flow.Plan.Pipelines)
             {
                 var selected = Flow.Selected.Contains(item.SourcePipelineId);
-                <OmniStack Gap="OmniSpacing.XSmall" data-testid="pipeline-copy-item">
-                    <OmniStack Orientation="OmniOrientation.Horizontal" Align="OmniAlignment.Center" Gap="OmniSpacing.Small" Wrap="true">
-                        <OmniCheckBox TValue="bool" Value="@selected" ValueExpression="@(() => selected)"
+                <LyraStack Gap="LyraSpacing.XSmall" data-testid="pipeline-copy-item">
+                    <LyraStack Orientation="LyraOrientation.Horizontal" Align="LyraAlignment.Center" Gap="LyraSpacing.Small" Wrap="true">
+                        <LyraCheckBox TValue="bool" Value="@selected" ValueExpression="@(() => selected)"
                                       Disabled="@(item.Status == PipelineCopyStatus.NotCopied)"
                                       ValueChanged="@((bool value) => Flow.Toggle(item.SourcePipelineId, value))">
-                            <strong>@item.NewName</strong> <span class="omni-u-text-muted">@string.Format(L["PipelineCopyFrom"], item.SourceName)</span>
-                        </OmniCheckBox>
+                            <strong>@item.NewName</strong> <span class="lyra-u-text-muted">@string.Format(L["PipelineCopyFrom"], item.SourceName)</span>
+                        </LyraCheckBox>
                         @StatusBadge(item.Status)
-                    </OmniStack>
+                    </LyraStack>
                     @Issues(item)
-                </OmniStack>
+                </LyraStack>
             }
             @ResourcesOf((Flow.Plan, false))
         }
-    </OmniStack>
+    </LyraStack>
 }
 else if (Flow.Result is { } result)
 {
-    <OmniStack Gap="OmniSpacing.Medium" Class="pipeline-setup-step" data-testid="pipeline-copy-result">
-        <OmniHeading Level="OmniHeadingLevel.H5">@L["PipelineCopyResultTitle"]</OmniHeading>
+    <LyraStack Gap="LyraSpacing.Medium" Class="pipeline-setup-step" data-testid="pipeline-copy-result">
+        <LyraHeading Level="LyraHeadingLevel.H5">@L["PipelineCopyResultTitle"]</LyraHeading>
         @foreach (var item in result.Plan.Pipelines)
         {
-            <OmniStack Gap="OmniSpacing.XSmall" data-testid="pipeline-copy-result-item">
-                <OmniStack Orientation="OmniOrientation.Horizontal" Align="OmniAlignment.Center" Gap="OmniSpacing.Small" Wrap="true">
+            <LyraStack Gap="LyraSpacing.XSmall" data-testid="pipeline-copy-result-item">
+                <LyraStack Orientation="LyraOrientation.Horizontal" Align="LyraAlignment.Center" Gap="LyraSpacing.Small" Wrap="true">
                     <strong>@item.NewName</strong>
                     @StatusBadge(item.CreatedPipelineId is null ? PipelineCopyStatus.NotCopied : item.Status)
-                </OmniStack>
+                </LyraStack>
                 @Issues(item)
-            </OmniStack>
+            </LyraStack>
         }
         @ResourcesOf((result.Plan, true))
         @if (Flow.TargetProjectId is { } targetId)
@@ -129,25 +129,25 @@ else if (Flow.Result is { } result)
             <PipelineSetupReadinessPanel ProjectId="@targetId" Readiness="@result.Readiness" Loading="@Flow.ReadinessLoading"
                                          OnChanged="@OnReadinessChanged" />
         }
-    </OmniStack>
+    </LyraStack>
 }
 else
 {
-    <OmniStack Gap="OmniSpacing.Medium" Class="pipeline-setup-step">
-        <OmniHeading Level="OmniHeadingLevel.H5">@L["PipelinesToCreate"]</OmniHeading>
-        <OmniAlert Severity="OmniSeverity.Info">
+    <LyraStack Gap="LyraSpacing.Medium" Class="pipeline-setup-step">
+        <LyraHeading Level="LyraHeadingLevel.H5">@L["PipelinesToCreate"]</LyraHeading>
+        <LyraAlert Severity="LyraSeverity.Info">
             @string.Format(L["PipelineCopySummary"], Flow.SourceProject?.Name, Flow.TargetProject?.Name, Flow.SelectedPipelines.Count)
-        </OmniAlert>
+        </LyraAlert>
         <div class="pipeline-setup-summary">
             @foreach (var item in Flow.SelectedPipelines)
             {
-                <div><OmniIcon Name="OmniIconName.Graph" /><strong>@item.NewName</strong><span>@item.SourceName</span></div>
+                <div><LyraIcon Name="LyraIconName.Graph" /><strong>@item.NewName</strong><span>@item.SourceName</span></div>
             }
         </div>
-        <OmniAlert Severity="OmniSeverity.Warning">@L["PipelineCopyValuesRule"]</OmniAlert>
+        <LyraAlert Severity="LyraSeverity.Warning">@L["PipelineCopyValuesRule"]</LyraAlert>
         @if (Flow.CopyError is { } error)
         {
-            <OmniAlert Severity="OmniSeverity.Danger" data-testid="pipeline-copy-error">@error</OmniAlert>
+            <LyraAlert Severity="LyraSeverity.Danger" data-testid="pipeline-copy-error">@error</LyraAlert>
         }
-    </OmniStack>
+    </LyraStack>
 }

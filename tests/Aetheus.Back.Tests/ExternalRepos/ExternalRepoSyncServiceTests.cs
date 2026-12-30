@@ -20,7 +20,7 @@ public sealed class ExternalRepoSyncServiceTests
     private readonly IGitLightRepository _light = Substitute.For<IGitLightRepository>();
     private readonly IGitRepository _git = Substitute.For<IGitRepository>();
     private readonly IProjectRepository _projects = Substitute.For<IProjectRepository>();
-    private readonly IExternalRepoMirrorService _mirror = Substitute.For<IExternalRepoMirrorService>();
+    private readonly IExternalMirrorRefresher _refresher = Substitute.For<IExternalMirrorRefresher>();
     private readonly IEntityChangeNotifier _notifier = Substitute.For<IEntityChangeNotifier>();
     private readonly RecordingLogger<ExternalRepoSyncService> _logger = new();
 
@@ -29,7 +29,7 @@ public sealed class ExternalRepoSyncServiceTests
     private ExternalRepoSyncService Sut(IPostgresLeaderLease? lease = null) => new(
         BackgroundServiceTestKit.ScopeFactory(
             (typeof(IGitLightRepository), _light), (typeof(IGitRepository), _git), (typeof(IProjectRepository), _projects),
-            (typeof(IExternalRepoMirrorService), _mirror), (typeof(IEntityChangeNotifier), _notifier)),
+            (typeof(IExternalMirrorRefresher), _refresher), (typeof(IEntityChangeNotifier), _notifier)),
         _clock, _logger, lease ?? LeaderLeaseDouble.Leader());
 
     /// <summary>The organization of the registered project <paramref name="projectId"/> (every project has its own).</summary>
@@ -61,28 +61,26 @@ public sealed class ExternalRepoSyncServiceTests
     private void Mirrors(params GitInternalRepo[] repos) => _light.GetAllAsync(Arg.Any<CancellationToken>()).Returns(repos.ToList());
 
     [Fact]
-    public async Task Sweep_SyncsADueMirror_SavesBothRepositories_AndBroadcastsTheProject()
+    public async Task Sweep_RefreshesADueMirror_AndBroadcastsTheProject()
     {
-        var (repo, connection) = Register(1, lastFetchedAt: Start.UtcDateTime.AddMinutes(-20));
+        var (repo, _) = Register(1, lastFetchedAt: Start.UtcDateTime.AddMinutes(-20));
         Mirrors(repo);
 
         await Sut().SyncDueMirrorsAsync(Ct);
 
-        await _mirror.Received(1).SyncAsync(connection, repo, Arg.Any<CancellationToken>());
-        await _git.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
-        await _light.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+        await _refresher.Received(1).RefreshRepositoryAsync(repo.Id, Arg.Any<CancellationToken>());
         await _notifier.Received(1).BroadcastAsync(ResourceType.Project, 101, EntityChangeOps.Updated, Arg.Any<CancellationToken>(), OrganizationOf(101));
     }
 
     [Fact]
     public async Task Sweep_SyncsAMirrorThatWasNeverFetched()
     {
-        var (repo, connection) = Register(1, lastFetchedAt: null);
+        var (repo, _) = Register(1, lastFetchedAt: null);
         Mirrors(repo);
 
         await Sut().SyncDueMirrorsAsync(Ct);
 
-        await _mirror.Received(1).SyncAsync(connection, repo, Arg.Any<CancellationToken>());
+        await _refresher.Received(1).RefreshRepositoryAsync(repo.Id, Arg.Any<CancellationToken>());
     }
 
     [Theory]
@@ -96,7 +94,7 @@ public sealed class ExternalRepoSyncServiceTests
 
         await Sut().SyncDueMirrorsAsync(Ct);
 
-        await _mirror.Received(due ? 1 : 0).SyncAsync(Arg.Any<GitConnection>(), Arg.Any<GitInternalRepo>(), Arg.Any<CancellationToken>());
+        await _refresher.Received(due ? 1 : 0).RefreshRepositoryAsync(Arg.Any<int>(), Arg.Any<CancellationToken>());
     }
 
     [Theory]
@@ -111,8 +109,8 @@ public sealed class ExternalRepoSyncServiceTests
 
         await Sut().SyncDueMirrorsAsync(Ct);
 
-        await _mirror.DidNotReceive().SyncAsync(justBefore.Connection, justBefore.Repo, Arg.Any<CancellationToken>());
-        await _mirror.Received(1).SyncAsync(atInterval.Connection, atInterval.Repo, Arg.Any<CancellationToken>());
+        await _refresher.DidNotReceive().RefreshRepositoryAsync(justBefore.Repo.Id, Arg.Any<CancellationToken>());
+        await _refresher.Received(1).RefreshRepositoryAsync(atInterval.Repo.Id, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -128,8 +126,7 @@ public sealed class ExternalRepoSyncServiceTests
 
         await Sut().SyncDueMirrorsAsync(Ct);
 
-        await _mirror.DidNotReceiveWithAnyArgs().SyncAsync(default!, default!, Ct);
-        await _git.DidNotReceiveWithAnyArgs().SaveChangesAsync(Ct);
+        await _refresher.DidNotReceiveWithAnyArgs().RefreshRepositoryAsync(default, Ct);
         await _notifier.DidNotReceiveWithAnyArgs().BroadcastAsync(default, default, default!, Ct);
     }
 
@@ -139,12 +136,12 @@ public sealed class ExternalRepoSyncServiceTests
         var broken = Register(1, null);
         var healthy = Register(2, null);
         Mirrors(broken.Repo, healthy.Repo);
-        _mirror.SyncAsync(broken.Connection, broken.Repo, Arg.Any<CancellationToken>())
+        _refresher.RefreshRepositoryAsync(broken.Repo.Id, Arg.Any<CancellationToken>())
             .ThrowsAsync(new IOException("disk full"));
 
         await Sut().SyncDueMirrorsAsync(Ct);
 
-        await _mirror.Received(1).SyncAsync(healthy.Connection, healthy.Repo, Arg.Any<CancellationToken>());
+        await _refresher.Received(1).RefreshRepositoryAsync(healthy.Repo.Id, Arg.Any<CancellationToken>());
         await _notifier.Received(1).BroadcastAsync(ResourceType.Project, 102, EntityChangeOps.Updated, Arg.Any<CancellationToken>(), OrganizationOf(102));
         await _notifier.DidNotReceive().BroadcastAsync(ResourceType.Project, 101, Arg.Any<string>(), Arg.Any<CancellationToken>(), Arg.Any<int?>());
         var error = Assert.Single(_logger.Records, entry => entry.Level == LogLevel.Error);
@@ -159,8 +156,8 @@ public sealed class ExternalRepoSyncServiceTests
         var first = Register(1, null);
         var second = Register(2, null);
         Mirrors(first.Repo, second.Repo);
-        _mirror.SyncAsync(Arg.Any<GitConnection>(), Arg.Any<GitInternalRepo>(), Arg.Any<CancellationToken>())
-            .Returns<Task<GitMirrorStatus>>(_ =>
+        _refresher.RefreshRepositoryAsync(Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns<Task<ExternalMirrorRefreshResult>>(_ =>
             {
                 cts.Cancel();
                 throw new OperationCanceledException(cts.Token);
@@ -168,7 +165,7 @@ public sealed class ExternalRepoSyncServiceTests
 
         await Assert.ThrowsAsync<OperationCanceledException>(() => Sut().SyncDueMirrorsAsync(cts.Token));
 
-        await _mirror.ReceivedWithAnyArgs(1).SyncAsync(default!, default!, Ct);
+        await _refresher.ReceivedWithAnyArgs(1).RefreshRepositoryAsync(default, Ct);
         Assert.Empty(_logger.Records);
     }
 

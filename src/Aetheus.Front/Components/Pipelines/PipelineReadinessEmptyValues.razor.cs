@@ -23,7 +23,7 @@ public partial class PipelineReadinessEmptyValues
     /// <summary>Raised after a value was filled, so the host reads its readiness again.</summary>
     [Parameter] public EventCallback OnChanged { get; set; }
 
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
 
     private string FillLabel(PipelineSetupReadinessEmptyValueDto row) =>
         string.Format(L["PipelineFillValueTitle"].Value, row.Key);
@@ -39,7 +39,7 @@ public partial class PipelineReadinessEmptyValues
                 [nameof(PipelineEmptyValueDialog.EntryKey)] = row.Key,
                 [nameof(PipelineEmptyValueDialog.IsVault)] = IsVault
             },
-            new OmniDialogOptions { Width = "500px", AutoFocusFirstElement = false });
+            new LyraDialogOptions { Width = "500px", AutoFocusFirstElement = false });
         if (filled is true)
             await OnChanged.InvokeAsync();
     }

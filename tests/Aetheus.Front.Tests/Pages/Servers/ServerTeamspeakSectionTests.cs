@@ -4,9 +4,9 @@ using System.Reflection;
 using Aetheus.Front.Components.Servers.ServerDetailSections;
 using Aetheus.Front.Tests.TestDoubles;
 using Bunit;
+using LyraEuropa.Blazor.Components;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
-using OmniEurope.Blazor.Components;
 
 namespace Aetheus.Front.Tests.Pages.Servers;
 
@@ -241,8 +241,8 @@ public class ServerTeamspeakSectionTests : BunitContext
         await cut.InvokeAsync(() => (Task)method.Invoke(cut.Instance, [TeamspeakAction.Restart])!);
 
         var messages = Services.Toasts();
-        Assert.Contains(messages, message => message.Severity == OmniSeverity.Danger);
-        Assert.DoesNotContain(messages, message => message.Severity == OmniSeverity.Success);
+        Assert.Contains(messages, message => message.Severity == LyraSeverity.Danger);
+        Assert.DoesNotContain(messages, message => message.Severity == LyraSeverity.Success);
     }
 
     [Fact]

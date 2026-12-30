@@ -5,7 +5,7 @@ using Aetheus.Back.Components.Pipelines;
 namespace Aetheus.Back.Tests.Pipelines;
 
 /// <summary>Q12 (2026-11-28): the primary repository of a project is the one it declares, even when that one is the
-/// mirror of an external repository. Production: the OmniEurope project (30) holds the OmniEurope.Blazor mirror (28,
+/// mirror of an external repository. Production: the LyraEuropa project (30) holds the LyraEuropa.Blazor mirror (28,
 /// its declared source) and omnieurope-mcp (45); pipeline oe-ci ran on omnieurope-mcp.</summary>
 public sealed class ProjectPrimaryRepositoryTests
 {
@@ -15,7 +15,7 @@ public sealed class ProjectPrimaryRepositoryTests
         GitLightRepoDto[] repositories =
         [
             new() { Id = 45, ProjectId = 30, Slug = "omnieurope-mcp", Name = "omnieurope-mcp" },
-            new() { Id = 28, ProjectId = 30, Slug = "omnieurope-blazor", Name = "OmniEurope.Blazor", IsExternalMirror = true }
+            new() { Id = 28, ProjectId = 30, Slug = "omnieurope-blazor", Name = "LyraEuropa.Blazor", IsExternalMirror = true }
         ];
 
         Assert.Equal(28, ProjectPrimaryRepository.Select(repositories)?.Id);
@@ -31,6 +31,24 @@ public sealed class ProjectPrimaryRepositoryTests
         ];
 
         Assert.Equal(10, ProjectPrimaryRepository.Select(repositories)?.Id);
+    }
+
+    /// <summary>DET-29: the LyraEuropa project (30) leaves its mirror (28) for a new hosted repository (63) and keeps omnieurope-mcp
+    /// (45), older. Without the choice, every pipeline that names no repository would read 45.</summary>
+    [Theory]
+    [InlineData(true, false, 63)]
+    [InlineData(false, false, 45)]
+    [InlineData(true, true, 45)]
+    public void TheRepositoryKeptAtTheDetachment_IsPrimary_BeforeAnOlderOne(bool chosen, bool configuration, int expected)
+    {
+        GitLightRepoDto[] repositories =
+        [
+            new() { Id = 45, ProjectId = 30, Slug = "omnieurope-mcp", Name = "omnieurope-mcp" },
+            new() { Id = 63, ProjectId = 30, Slug = "lyraeuropa-blazor", Name = "LyraEuropa.Blazor", IsChosenSource = chosen, IsConfiguration = configuration }
+        ];
+
+        Assert.Equal(expected, ProjectPrimaryRepository.Select(repositories)?.Id);
+        Assert.Equal(expected, ProjectSourceRepositories.Of(repositories).Readable?.Id);
     }
 
     [Fact]

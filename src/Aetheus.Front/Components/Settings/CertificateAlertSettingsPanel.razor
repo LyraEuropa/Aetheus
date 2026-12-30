@@ -8,46 +8,47 @@
 }
 else if (_settings is null)
 {
-    <OmniAlert Severity="OmniSeverity.Danger">@L["LoadFailed"]</OmniAlert>
+    <LyraAlert Severity="LyraSeverity.Danger">@L["LoadFailed"]</LyraAlert>
 }
 else
 {
-    <OmniSettingsSection Title="@L["CertificateAlertsTitle"]" Description="@L["CertificateAlertsDescription"]" Class="certificate-alert-settings">
-        <OmniTemplateForm TModel="EditModel" Model="@_model" OnValidSubmit="SaveAsync">
-            <OmniStack Orientation="OmniOrientation.Vertical" Gap="OmniSpacing.Medium">
-                <OmniFormField Label="@L["CertificateAlertsAddLabel"]" For="certificate-alert-new-days" Help="@L["CertificateAlertsAddHelp"]"
-                               Error="@_error" Class="omni-u-w-100 certificate-alert-new-field">
-                    <OmniStack Orientation="OmniOrientation.Horizontal" Gap="OmniSpacing.Small" Align="OmniAlignment.Center">
-                        <OmniNumeric TValue="int?" Id="certificate-alert-new-days" @bind-Value="_model.NewDays"
+    <LyraSettingsSection Title="@L["CertificateAlertsTitle"]" Description="@L["CertificateAlertsDescription"]" Class="certificate-alert-settings">
+        <LyraTemplateForm TModel="EditModel" Model="@_model" OnValidSubmit="SaveAsync">
+            <UnsavedFormSignal />
+            <LyraStack Orientation="LyraOrientation.Vertical" Gap="LyraSpacing.Medium">
+                <LyraFormField Label="@L["CertificateAlertsAddLabel"]" For="certificate-alert-new-days" Help="@L["CertificateAlertsAddHelp"]"
+                               Error="@_error" Class="lyra-u-w-100 certificate-alert-new-field">
+                    <LyraStack Orientation="LyraOrientation.Horizontal" Gap="LyraSpacing.Small" Align="LyraAlignment.Center">
+                        <LyraNumeric TValue="int?" Id="certificate-alert-new-days" @bind-Value="_model.NewDays"
                                      Minimum="@CertificateAlertLeadTimes.MinDays" Maximum="@CertificateAlertLeadTimes.MaxDays" Step="1"
                                      Placeholder="@L["CertificateAlertsDaysPlaceholder"]" Class="certificate-alert-new-days" />
-                        <OmniButton Variant="OmniButtonVariant.Secondary" OnClick="@(() => AddLeadTime())" Class="certificate-alert-add">
-                            <Icon><OmniIcon Name="OmniIconName.Add" /></Icon><ChildContent><span>@L["CertificateAlertsAdd"]</span></ChildContent>
-                        </OmniButton>
-                    </OmniStack>
-                </OmniFormField>
+                        <LyraButton Variant="LyraButtonVariant.Secondary" OnClick="@(() => AddLeadTime())" Class="certificate-alert-add">
+                            <Icon><LyraIcon Name="LyraIconName.Add" /></Icon><ChildContent><span>@L["CertificateAlertsAdd"]</span></ChildContent>
+                        </LyraButton>
+                    </LyraStack>
+                </LyraFormField>
 
-                <OmniDataList TItem="int" Items="@_model.LeadDays" Class="certificate-alert-list">
+                <LyraDataList TItem="int" Items="@_model.LeadDays" Class="certificate-alert-list">
                     <ItemTemplate Context="days">
                         <div class="certificate-alert-lead">
                             <span class="certificate-alert-lead-text">@LeadText(days)</span>
-                            <OmniButton Variant="OmniButtonVariant.Danger" Size="OmniControlSize.Small" OnClick="@(() => RemoveLeadTime(days))"
+                            <LyraButton Variant="LyraButtonVariant.Danger" Size="LyraControlSize.Small" OnClick="@(() => RemoveLeadTime(days))"
                                         Class="certificate-alert-remove" Label="@L["CertificateAlertsRemove", LeadText(days)]" title="@L["CertificateAlertsRemove", LeadText(days)]">
-                                <Icon><OmniIcon Name="OmniIconName.Delete" /></Icon>
-                            </OmniButton>
+                                <Icon><LyraIcon Name="LyraIconName.Delete" /></Icon>
+                            </LyraButton>
                         </div>
                     </ItemTemplate>
                     <EmptyContent>
-                        <OmniText Element="OmniTextElement.Paragraph" Tone="OmniTextTone.Muted" Class="omni-u-m-0 certificate-alert-empty">@L["CertificateAlertsEmpty"]</OmniText>
+                        <LyraText Element="LyraTextElement.Paragraph" Tone="LyraTextTone.Muted" Class="lyra-u-m-0 certificate-alert-empty">@L["CertificateAlertsEmpty"]</LyraText>
                     </EmptyContent>
-                </OmniDataList>
+                </LyraDataList>
 
                 <div>
-                    <OmniButton Variant="OmniButtonVariant.Primary" ButtonType="OmniButtonType.Submit" Busy="@_saving" Class="certificate-alert-save">
-                        <Icon><OmniIcon Name="OmniIconName.Save" /></Icon><ChildContent><span>@L["Save"]</span></ChildContent>
-                    </OmniButton>
+                    <LyraButton Variant="LyraButtonVariant.Primary" ButtonType="LyraButtonType.Submit" Busy="@_saving" Class="certificate-alert-save">
+                        <Icon><LyraIcon Name="LyraIconName.Save" /></Icon><ChildContent><span>@L["Save"]</span></ChildContent>
+                    </LyraButton>
                 </div>
-            </OmniStack>
-        </OmniTemplateForm>
-    </OmniSettingsSection>
+            </LyraStack>
+        </LyraTemplateForm>
+    </LyraSettingsSection>
 }

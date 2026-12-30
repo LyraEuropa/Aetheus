@@ -142,10 +142,17 @@ if [ -z "$TOKEN" ]; then
         log "ERROR: login failed (no JWT). Check ADMIN_EMAIL/ADMIN_PASSWORD."
         exit 1
     fi
-    log "Minting registration token via /api/auth/registration-tokens..."
+    # The server is told which organization the box goes to (ORG25-2): the platform's own, the first one created.
+    ORGANIZATION_ID="$(curl -sk --max-time 10 "$BACKEND_URL/api/organizations/administered" \
+        -H "Authorization: Bearer $JWT" | jq -r 'min_by(.id).id // empty')"
+    if [ -z "$ORGANIZATION_ID" ]; then
+        log "ERROR: the backend lists no organization to enroll this server in."
+        exit 1
+    fi
+    log "Minting registration token via /api/auth/registration-tokens (organization $ORGANIZATION_ID)..."
     TOKEN="$(curl -sk --max-time 10 -X POST "$BACKEND_URL/api/auth/registration-tokens" \
         -H "Authorization: Bearer $JWT" -H 'Content-Type: application/json' \
-        -d '{"expirationHours":24}' | jq -r '.token // empty')"
+        -d "{\"expirationHours\":24,\"organizationId\":$ORGANIZATION_ID}" | jq -r '.token // empty')"
     if [ -z "$TOKEN" ] || [ "$TOKEN" = "null" ]; then
         log "ERROR: token mint failed."
         exit 1

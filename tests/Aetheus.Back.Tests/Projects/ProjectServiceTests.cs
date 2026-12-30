@@ -18,13 +18,12 @@ public class ProjectServiceTests
     private readonly IServerLifecycleService _serverService = Substitute.For<IServerLifecycleService>();
     private readonly Aetheus.Back.Components.Notifications.IUserNotificationService _userNotifications =
         Substitute.For<Aetheus.Back.Components.Notifications.IUserNotificationService>();
+    private readonly Aetheus.Back.Components.AppMonitoring.IAppMonitoringService _appMonitoring =
+        Substitute.For<Aetheus.Back.Components.AppMonitoring.IAppMonitoringService>();
     private readonly ProjectService _sut;
 
     public ProjectServiceTests()
     {
-        var orgService = Substitute.For<IOrganizationService>();
-        orgService.GetDefaultOrganizationIdAsync(Arg.Any<CancellationToken>())
-            .Returns(1);
         // No git activity by default; the projects-list test overrides this with a specific date.
         _repo.GetLastGitUpdatesAsync(Arg.Any<IReadOnlyCollection<int>>(), Arg.Any<CancellationToken>())
             .Returns(new Dictionary<int, DateTime?>());
@@ -35,7 +34,7 @@ public class ProjectServiceTests
             .Returns(new Dictionary<int, ProjectListInsight>());
         _repo.GetActiveRunStepLabelsAsync(Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(new Dictionary<int, string>());
-        _sut = new ProjectService(_repo, Substitute.For<IAuditService>(), Substitute.For<IEntityChangeNotifier>(), orgService, _serverService, TimeProvider.System, Substitute.For<IMemoryCache>(), Substitute.For<Aetheus.Back.Components.PortRegistry.IPortRegistryService>(), _userNotifications);
+        _sut = new ProjectService(_repo, Substitute.For<IAuditService>(), Substitute.For<IEntityChangeNotifier>(), _serverService, TimeProvider.System, Substitute.For<IMemoryCache>(), Substitute.For<Aetheus.Back.Components.PortRegistry.IPortRegistryService>(), _userNotifications, _appMonitoring, Substitute.For<IDbTransactionScope>());
     }
 
     [Fact]
@@ -137,6 +136,58 @@ public class ProjectServiceTests
         Assert.Null(result.Items[1].DeployedVersionAt);
         Assert.Equal("1.9.0", result.Items[1].CandidateVersion);
         Assert.Equal(candidateAt, result.Items[1].CandidateVersionAt);
+    }
+
+    [Theory]
+    [InlineData("1.7.0", true, null, "1.7.0")]
+    [InlineData("1.8.0", false, "1.8.0", null)]
+    public async Task GetProjectDetailAsync_TellsADeployedVersionApartFromAPublishedReleaseNeverDeployed(
+        string version, bool candidate, string? deployed, string? published)
+    {
+        // A desktop application publishes its release and no deployment takes it: the overview shows that release.
+        _repo.GetProjectDetailAsync(45, TestContext.Current.CancellationToken)
+            .Returns(new Project { Id = 45, Name = "Orpheus", Pipelines = [] });
+        _repo.GetProjectVersionsAsync(Arg.Any<IReadOnlyCollection<int>>(), Arg.Any<CancellationToken>())
+            .Returns(new Dictionary<int, ProjectVersionInfo> { [45] = new(version, null, candidate) });
+
+        var result = await _sut.GetProjectDetailAsync(45, ct: TestContext.Current.CancellationToken);
+
+        Assert.Equal(deployed, result!.DeployedVersion);
+        Assert.Equal(published, result.CandidateVersion);
+        Assert.Null(result.NuGetPackage);
+    }
+
+    [Fact]
+    public async Task GetProjectDetailAsync_ALibrary_CarriesWhatWasReadOnNuGet()
+    {
+        var checkedAt = new DateTime(2026, 12, 28, 9, 0, 0, DateTimeKind.Utc);
+        _repo.GetProjectDetailAsync(30, TestContext.Current.CancellationToken).Returns(new Project
+        {
+            Id = 30,
+            Name = "LE",
+            Pipelines = [],
+            NuGetPackageId = "LyraEuropa.Blazor",
+            NuGetVersion = "1.2.0",
+            NuGetVersionCheckedAt = checkedAt,
+            NuGetVersionState = NuGetVersionState.Published
+        });
+
+        var result = await _sut.GetProjectDetailAsync(30, ct: TestContext.Current.CancellationToken);
+
+        Assert.Equal(
+            new ProjectNuGetPackageDto { PackageId = "LyraEuropa.Blazor", Version = "1.2.0", CheckedAt = checkedAt, State = NuGetVersionState.Published },
+            result!.NuGetPackage);
+    }
+
+    [Fact]
+    public async Task UpdateProjectAsync_ARename_CarriesTheSupervisedApplicationsAlong()
+    {
+        var project = new Project { Id = 30, Name = "OE", Pipelines = [] };
+        _repo.FindProjectWithPipelinesAsync(30, TestContext.Current.CancellationToken).Returns(project);
+
+        await _sut.UpdateProjectAsync(30, new UpdateProjectRequest { Name = "LE" }, TestContext.Current.CancellationToken);
+
+        await _appMonitoring.Received(1).FollowProjectRenameAsync(30, "OE", "LE", Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -325,7 +376,8 @@ public class ProjectServiceTests
             Description = "new",
             RepositoryUrl = "https://repo",
             DefaultBranch = "main",
-            Tags = ["tag1"]
+            Tags = ["tag1"],
+            OrganizationId = 1
         }, creatorUserId: null, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(5, result.Id);
@@ -342,7 +394,7 @@ public class ProjectServiceTests
             .Returns(Task.CompletedTask)
             .AndDoes(ci => ci.Arg<Project>().Id = 9);
 
-        await _sut.CreateProjectAsync(new CreateProjectRequest { Name = "Followed" }, 42, TestContext.Current.CancellationToken);
+        await _sut.CreateProjectAsync(new CreateProjectRequest { Name = "Followed", OrganizationId = 1 }, 42, TestContext.Current.CancellationToken);
 
         await _userNotifications.Received(1).SubscribeAsync(42, 9, TestContext.Current.CancellationToken);
     }

@@ -4,7 +4,7 @@ namespace Aetheus.Front.Components.Projects.ProjectDetailSections;
 
 public partial class ProjectLogsSection : ProjectPagedSectionBase<TaskLogDto>, IAsyncDisposable
 {
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private HubConnectionFactory HubFactory { get; set; } = default!;
 
     private PaginatedResult<TaskLogDto>? _result;
@@ -64,7 +64,7 @@ public partial class ProjectLogsSection : ProjectPagedSectionBase<TaskLogDto>, I
     // Recette R3-35: clicking a line opens that exact entry.
     private Task OpenEntryAsync(TaskLogDto log) => Logs.LogEntryDialog.OpenAsync(Dialog, L, log.Message);
 
-    private static OmniTone GetLevelBadge(TaskLogLevel level) => DisplayFormatting.TaskLogBadge(level);
+    private static LyraTone GetLevelBadge(TaskLogLevel level) => DisplayFormatting.TaskLogBadge(level);
 
     public async ValueTask DisposeAsync()
     {

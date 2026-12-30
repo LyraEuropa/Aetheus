@@ -61,8 +61,10 @@ public class LogRepository(AppDbContext db) : ILogRepository
     }
 
     public Task<TaskLogScope?> GetTaskLogScopeAsync(int taskId, CancellationToken ct = default) =>
+        // A retired server still belongs to the organization whose secrets are masked.
         db.Tasks
             .AsNoTracking()
+            .IgnoreQueryFilters([ServerQueryFilters.ExcludeRetired])
             .Where(t => t.Id == taskId)
             .Select(t => new TaskLogScope(
                 t.PipelineRunId,
@@ -71,7 +73,10 @@ public class LogRepository(AppDbContext db) : ILogRepository
                 t.PipelineRun == null ? null : t.PipelineRun.Pipeline.ProjectId,
                 t.PipelineRun == null || t.PipelineRun.Pipeline.Project == null
                     ? null
-                    : (int?)t.PipelineRun.Pipeline.Project.OrganizationId))
+                    : (int?)t.PipelineRun.Pipeline.Project.OrganizationId,
+                // A snapshot is given back to TeamSpeak as it came: its log is restricted, never altered.
+                TaskLogSecrecy.TeamspeakOutputs.Contains(t.Operation)
+                    && !t.Command.StartsWith(TeamspeakQueryCommands.SnapshotCreate)))
             .FirstOrDefaultAsync(ct);
 
     public async Task<RunProject?> GetRunProjectAsync(int pipelineRunId, CancellationToken ct = default)

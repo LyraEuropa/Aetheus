@@ -58,7 +58,7 @@ public class OrganizationAdministratorUserCreateTests : BunitContext
         var cut = Render<UserCreate>();
 
         cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("#role-assignment-organization")));
-        var choice = cut.FindComponent<OmniDropDown<int>>();
+        var choice = cut.FindComponent<LyraDropDown<int>>();
         Assert.Equal(["Acme", "Initech"], choice.Instance.Options!.Select(option => option.Text));
     }
 
@@ -140,7 +140,7 @@ public class OrganizationAdministratorUserCreateTests : BunitContext
                 break;
             default:
                 Assert.Empty(cut.FindAll(".bulk-perm-select"));
-                Assert.All(cut.FindComponents<OmniCheckBox<bool>>(), box => Assert.True(box.Instance.Disabled));
+                Assert.All(cut.FindComponents<LyraCheckBox<bool>>(), box => Assert.True(box.Instance.Disabled));
                 break;
         }
     }

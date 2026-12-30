@@ -9,7 +9,7 @@ namespace Aetheus.Back.Components.Servers;
 internal sealed record ServerRebootScheduleRow(
     ServerRebootSchedule Schedule, string ServerName, int OrganizationId, string? AgentCapabilitiesJson,
     TaskExecutionStatus? LastTaskStatus, DateTime? LastTaskCompletedAtUtc, string? LastTaskFailureReason,
-    bool UpdateTaskOpen);
+    string? LastTaskFailureCode, bool UpdateTaskOpen);
 
 /// <summary>What the agent last reported of the reboots a server decides by itself (recette R-11), as stored.</summary>
 internal sealed record MachineRebootRow(int ServerId, string ServerName, string Json);
@@ -19,9 +19,6 @@ internal sealed record RebootScheduleSource(ServerRebootSchedule Schedule, strin
 
 /// <summary>What the agent last reported of the jobs a server schedules by itself and of its time zone (recette R-27), as stored.</summary>
 internal sealed record MachineJobsRow(int ServerId, string ServerName, string Json);
-
-/// <summary>O-36: a reboot order the agent refused, as the scheduler reads it back.</summary>
-internal sealed record RefusedRebootOrder(RebootOrderRefusal Refusal, DateTime? CompletedAtUtc);
 
 /// <summary>The reboot order task as the agent's confirmation reads it.</summary>
 internal sealed record RebootOrderTaskRow(int TaskId, int ServerId, OperationKind Operation, TaskExecutionStatus Status, string EnvironmentVariables);
@@ -56,9 +53,26 @@ internal interface IServerRebootRepository
     /// <summary>The tracked enabled schedules, for the scheduler.</summary>
     Task<List<ServerRebootSchedule>> GetEnabledAsync(CancellationToken ct);
 
-    /// <summary>The name of a task assigned to or running on the server (a pipeline step or a server action), other
-    /// than <paramref name="exceptTaskId"/>; null when the server is idle.</summary>
-    Task<string?> FindBusyTaskNameAsync(int serverId, int? exceptTaskId, CancellationToken ct);
+    /// <summary>The name of a task queued, assigned or running on the server (a pipeline step or a server action), a reboot
+    /// order excepted; null when there is none. The system updates wait for it; the reboot only waits for what runs
+    /// (<see cref="FindRunningWorkAsync"/>).</summary>
+    Task<string?> FindBusyTaskNameAsync(int serverId, CancellationToken ct);
+
+    /// <summary>What must end on the server before its reboot, other than <paramref name="exceptTaskId"/>: a task handed to
+    /// the agent, or a production deployment under way; null when nothing runs. What is only queued does not count.</summary>
+    Task<string?> FindRunningWorkAsync(int serverId, int? exceptTaskId, CancellationToken ct);
+
+    /// <summary>What <see cref="FindRunningWorkAsync"/> finds, sorted by what the scheduled reboot may cut.</summary>
+    Task<ServerRebootActiveWork> GetActiveWorkAsync(int serverId, CancellationToken ct);
+
+    /// <summary>How many times in a row the agent refused the orders of the occurrence for the same reason; null when it did not.</summary>
+    Task<ServerRebootRefusals?> GetRefusalsAsync(int serverId, DateTime occurrenceUtc, CancellationToken ct);
+
+    /// <summary>D21-28: the enabled schedule of the server with the state of its last order, for the dispatch hold.</summary>
+    Task<ServerRebootHoldSource?> GetHoldSourceAsync(int serverId, CancellationToken ct);
+
+    /// <summary>Whether the run is a production deployment already under way on the server.</summary>
+    Task<bool> IsProductionDeploymentAsync(int serverId, int runId, CancellationToken ct);
 
     /// <summary>R15-8: the name of any task queued, assigned or running on the server, a reboot order included; null when
     /// none is open.</summary>
@@ -79,9 +93,9 @@ internal interface IServerRebootRepository
     /// <summary>O-36: whether a task is still queued, assigned or running.</summary>
     Task<bool> IsTaskOpenAsync(int taskId, CancellationToken ct);
 
-    /// <summary>O-36: why the agent refused the reboot order <paramref name="taskId"/>, or null when it was not refused
-    /// (still open, done, failed otherwise).</summary>
-    Task<RefusedRebootOrder?> FindRefusalAsync(int taskId, CancellationToken ct);
+    /// <summary>The order that decides the occurrence, for <see cref="RebootOrderEnds"/>: one an agent took and did not refuse,
+    /// else <paramref name="lastTaskId"/>; null when there is none.</summary>
+    Task<RebootOrderEnd?> FindOrderEndAsync(int serverId, DateTime occurrenceUtc, int? lastTaskId, CancellationToken ct);
 
     /// <summary>O-36: the server's name, for its alerts; null when it does not exist.</summary>
     Task<string?> GetServerNameAsync(int serverId, CancellationToken ct);
@@ -181,13 +195,27 @@ internal sealed class ServerRebootRepository(AppDbContext db) : IServerRebootRep
     public Task<List<ServerRebootSchedule>> GetEnabledAsync(CancellationToken ct) =>
         db.ServerRebootSchedules.Where(schedule => schedule.Enabled).OrderBy(schedule => schedule.ServerId).ToListAsync(ct);
 
-    public Task<string?> FindBusyTaskNameAsync(int serverId, int? exceptTaskId, CancellationToken ct) =>
+    public Task<string?> FindRunningWorkAsync(int serverId, int? exceptTaskId, CancellationToken ct) =>
+        ServerRebootHoldQueries.FindRunningWorkAsync(db, serverId, exceptTaskId, ct);
+
+    public Task<ServerRebootActiveWork> GetActiveWorkAsync(int serverId, CancellationToken ct) =>
+        ServerRebootHoldQueries.ReadActiveWorkAsync(db, serverId, ct);
+
+    public Task<ServerRebootRefusals?> GetRefusalsAsync(int serverId, DateTime occurrenceUtc, CancellationToken ct) =>
+        ServerRebootHoldQueries.ReadRefusalsAsync(db, serverId, occurrenceUtc, ct);
+
+    public Task<ServerRebootHoldSource?> GetHoldSourceAsync(int serverId, CancellationToken ct) =>
+        ServerRebootHoldQueries.ReadHoldSourceAsync(db, serverId, ct);
+
+    public async Task<bool> IsProductionDeploymentAsync(int serverId, int runId, CancellationToken ct) =>
+        (await ServerRebootProductionRuns.ReadAsync(db, serverId, ct).ConfigureAwait(false)).Exists(run => run.RunId == runId);
+
+    public Task<string?> FindBusyTaskNameAsync(int serverId, CancellationToken ct) =>
         db.Tasks.AsNoTracking()
             .Where(task => task.ServerId == serverId
                 && (task.Status == TaskExecutionStatus.Pending || task.Status == TaskExecutionStatus.Assigned
                     || task.Status == TaskExecutionStatus.Running)
-                && task.Operation != OperationKind.ServerReboot
-                && (exceptTaskId == null || task.Id != exceptTaskId))
+                && task.Operation != OperationKind.ServerReboot)
             .OrderBy(task => task.Id)
             .Select(task => task.Name)
             .FirstOrDefaultAsync(ct);
@@ -232,17 +260,8 @@ internal sealed class ServerRebootRepository(AppDbContext db) : IServerRebootRep
             && (task.Status == TaskExecutionStatus.Pending || task.Status == TaskExecutionStatus.Assigned
                 || task.Status == TaskExecutionStatus.Running), ct);
 
-    public async Task<RefusedRebootOrder?> FindRefusalAsync(int taskId, CancellationToken ct)
-    {
-        var task = await db.Tasks.AsNoTracking()
-            .Where(candidate => candidate.Id == taskId && candidate.Status == TaskExecutionStatus.Failed
-                && candidate.FailureCode == TaskFailureCodes.RebootRefused)
-            .Select(candidate => new { candidate.FailureReason, candidate.CompletedAt })
-            .FirstOrDefaultAsync(ct).ConfigureAwait(false);
-        return task is not null && Enum.TryParse<RebootOrderRefusal>(task.FailureReason, out var refusal) && Enum.IsDefined(refusal)
-            ? new RefusedRebootOrder(refusal, task.CompletedAt)
-            : null;
-    }
+    public Task<RebootOrderEnd?> FindOrderEndAsync(int serverId, DateTime occurrenceUtc, int? lastTaskId, CancellationToken ct) =>
+        ServerRebootHoldQueries.ReadOrderEndAsync(db, serverId, occurrenceUtc, lastTaskId, ct);
 
     public Task<string?> GetServerNameAsync(int serverId, CancellationToken ct) =>
         db.Servers.AsNoTracking().Where(server => server.Id == serverId).Select(server => server.Name).FirstOrDefaultAsync(ct);
@@ -275,8 +294,10 @@ internal sealed class ServerRebootRepository(AppDbContext db) : IServerRebootRep
 
     public async Task AddOrderAsync(ServerRebootSchedule schedule, ServerTask order, CancellationToken ct)
     {
-        // Two saves: the task needs its id first. Should the second fail, the task points at no schedule and the
-        // agent's confirmation refuses it (not the current order), so a lost write never reboots a host.
+        // Two saves: the task needs its id first. Should the second fail, the schedule points at no order (not at the one of an
+        // earlier night, whose end would be read for this one): the agent's confirmation refuses that task (not the current
+        // order), so a lost write never reboots a host, and the next pass gives the order again.
+        schedule.LastTaskId = null;
         await ServerTaskRepositoryOperations.AddTaskAsync(db, order, ct).ConfigureAwait(false);
         schedule.LastTaskId = order.Id;
         await db.SaveChangesAsync(ct).ConfigureAwait(false);
@@ -297,6 +318,7 @@ internal sealed class ServerRebootRepository(AppDbContext db) : IServerRebootRep
                 db.Tasks.Where(task => task.Id == schedule.LastTaskId).Select(task => (TaskExecutionStatus?)task.Status).FirstOrDefault(),
                 db.Tasks.Where(task => task.Id == schedule.LastTaskId).Select(task => task.CompletedAt).FirstOrDefault(),
                 db.Tasks.Where(task => task.Id == schedule.LastTaskId).Select(task => task.FailureReason).FirstOrDefault(),
+                db.Tasks.Where(task => task.Id == schedule.LastTaskId).Select(task => task.FailureCode).FirstOrDefault(),
                 db.Tasks.Any(task => task.Id == schedule.UpdateTaskId
                     && (task.Status == TaskExecutionStatus.Pending || task.Status == TaskExecutionStatus.Assigned
                         || task.Status == TaskExecutionStatus.Running))));

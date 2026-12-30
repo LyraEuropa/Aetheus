@@ -19,7 +19,7 @@ public class AlertsTests : E2ETestBase
         await NavigateToAsync("alerts");
         await Page.Locator("button:has-text('Create')").First.ClickAsync();
 
-        var dialog = Page.Locator(".omni-dialog");
+        var dialog = Page.Locator(".lyra-dialog");
         await Expect(dialog).ToBeVisibleAsync(new() { Timeout = 10000 });
         var ruleName = $"E2E alert {DateTime.UtcNow:yyyyMMddHHmmssfff}";
         await dialog.Locator("input").First.FillAsync(ruleName);

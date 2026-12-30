@@ -81,7 +81,7 @@ public class GitPrCreateDialogTests : BunitContext
         await cut.InvokeAsync(() => (Task)submit.Invoke(cut.Instance, [])!);
 
         // Submit POSTs the create request to the repo's pull-requests endpoint. (The dialog-close-with-true
-        // on success is a OmniDialogService.Close a standalone bUnit render cannot observe.)
+        // on success is a LyraDialogService.Close a standalone bUnit render cannot observe.)
         Assert.Contains(_handler.Requests, r => r.Method == "POST" && r.Url.Contains("api/git/repos/6/pull-requests"));
     }
 }

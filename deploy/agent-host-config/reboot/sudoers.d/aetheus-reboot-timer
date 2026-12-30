@@ -1,0 +1,10 @@
+# Aetheus Agent - hour of the nightly reboot (ADR-066). The helper is the security boundary: root-owned, not writable by the
+# agent, it accepts only "apply HH:MM ZONE" and "remove", re-validates both values and writes two fixed units whose only
+# command is a reboot. Written with --enable-host-reboot, like the reboot grant itself.
+# noexec is intentionally omitted (the helper is a vetted script that must exec coreutils and systemctl).
+Cmnd_Alias AETHEUS_REBOOT_TIMER = #{REBOOT_TIMER_HELPER_PATH}#
+Defaults!AETHEUS_REBOOT_TIMER timestamp_timeout=0
+Defaults!AETHEUS_REBOOT_TIMER env_reset
+Defaults!AETHEUS_REBOOT_TIMER !setenv
+Defaults!AETHEUS_REBOOT_TIMER secure_path="/usr/sbin:/usr/bin:/sbin:/bin"
+#{AGENT_USER}# ALL=(root) NOPASSWD: AETHEUS_REBOOT_TIMER

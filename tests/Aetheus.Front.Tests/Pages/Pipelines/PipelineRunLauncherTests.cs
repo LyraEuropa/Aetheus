@@ -3,10 +3,10 @@ using System.Net;
 using Aetheus.Front.Components.Pipelines;
 using Aetheus.Front.Resources;
 using Bunit;
+using LyraEuropa.Blazor.Components;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
-using OmniEurope.Blazor.Components;
 
 namespace Aetheus.Front.Tests.Pages.Pipelines;
 
@@ -88,7 +88,7 @@ public sealed class PipelineRunLauncherTests : BunitContext
         Assert.Null(result);
         var notification = Assert.Single(
             Services.Toasts(),
-            message => message.Severity == OmniSeverity.Danger);
+            message => message.Severity == LyraSeverity.Danger);
         Assert.Contains("bad-axis", notification.Detail, StringComparison.Ordinal);
         Assert.DoesNotContain("PipelineRunFailedNoReason", notification.Detail, StringComparison.Ordinal);
     }
@@ -136,7 +136,7 @@ public sealed class PipelineRunLauncherTests : BunitContext
 
         Assert.Null(result);
         var notification = Assert.Single(Services.Toasts());
-        Assert.Equal(OmniSeverity.Danger, notification.Severity);
+        Assert.Equal(LyraSeverity.Danger, notification.Severity);
         Assert.Contains("Port 8080 is taken.", notification.Detail, StringComparison.Ordinal);
     }
 
@@ -161,7 +161,7 @@ public sealed class PipelineRunLauncherTests : BunitContext
             api,
             Services.GetRequiredService<PipelineRunGate>(),
             new PipelineRunDialogCoordinator(
-                api, Services.GetRequiredService<OmniDialogService>(), toast, localizer),
+                api, Services.GetRequiredService<LyraDialogService>(), toast, localizer),
             Services.GetRequiredService<NavigationManager>(),
             toast,
             localizer);
@@ -173,7 +173,7 @@ public sealed class PipelineRunLauncherTests : BunitContext
         // notification carries the reason.
         var toasts = Services.Toasts().ToList();
         Assert.Single(toasts);
-        var notification = Assert.Single(toasts, message => message.Severity == OmniSeverity.Danger);
+        var notification = Assert.Single(toasts, message => message.Severity == LyraSeverity.Danger);
         Assert.Contains("The pipeline YAML is invalid: While scanning", notification.Detail, StringComparison.Ordinal);
         Assert.DoesNotContain(handler.Requests, request => request.Method == "POST" && request.Url.EndsWith("/run", StringComparison.Ordinal));
         Assert.DoesNotContain(handler.Requests, request => request.Url.Contains("preflight", StringComparison.Ordinal));
@@ -200,7 +200,7 @@ public sealed class PipelineRunLauncherTests : BunitContext
         Assert.Null(result);
         var notification = Assert.Single(
             Services.Toasts(),
-            message => message.Severity == OmniSeverity.Danger);
+            message => message.Severity == LyraSeverity.Danger);
         Assert.Contains(expected, notification.Detail, StringComparison.Ordinal);
     }
 }

@@ -3,12 +3,12 @@
 @* One error group opened from its row of the telemetry Errors grid. Shows every field the group
    carries (type, message, occurrences, first/last seen, fingerprint) and the only trace the
    ingestion keeps, the top stack frame; closing leaves the grid as it was. *@
-<OmniStack Gap="OmniSpacing.Medium" Class="app-error-detail">
+<LyraStack Gap="LyraSpacing.Medium" Class="app-error-detail">
     <dl class="app-error-detail-facts">
         <dt>@L["ErrorType"]</dt>
-        <dd class="omni-u-mono">@Error.ExceptionType</dd>
+        <dd class="lyra-u-mono">@Error.ExceptionType</dd>
         <dt>@L["Occurrences"]</dt>
-        <dd><CountBadge Value="@Error.OccurrenceCount" Variant="OmniTone.Danger" /></dd>
+        <dd><CountBadge Value="@Error.OccurrenceCount" Variant="LyraTone.Danger" /></dd>
         <dt>@L["FirstSeen"]</dt>
         <dd>@Error.FirstSeenAt.ToString("g", System.Globalization.CultureInfo.CurrentCulture)</dd>
         <dt>@L["LastSeen"]</dt>
@@ -16,22 +16,22 @@
         @if (!string.IsNullOrWhiteSpace(Error.Fingerprint))
         {
             <dt>@L["ErrorFingerprint"]</dt>
-            <dd class="omni-u-mono">@Error.Fingerprint</dd>
+            <dd class="lyra-u-mono">@Error.Fingerprint</dd>
         }
     </dl>
-    <OmniCodeBlock Code="@Error.Message" Title="@L["Message"]" Wrap="true" Class="app-error-detail-message code-block-bounded code-block-tall" />
+    <LyraCodeBlock Code="@Error.Message" Title="@L["Message"]" Wrap="true" Class="app-error-detail-message code-block-bounded code-block-tall" />
     @if (string.IsNullOrWhiteSpace(Error.TopFrame))
     {
-        <OmniHeading Level="OmniHeadingLevel.H6" Class="omni-u-m-0">@L["ErrorTopFrame"]</OmniHeading>
-        <OmniText Tone="OmniTextTone.Muted" Class="app-error-detail-no-frame">@L["ErrorNoTopFrame"]</OmniText>
+        <LyraHeading Level="LyraHeadingLevel.H6" Class="lyra-u-m-0">@L["ErrorTopFrame"]</LyraHeading>
+        <LyraText Tone="LyraTextTone.Muted" Class="app-error-detail-no-frame">@L["ErrorNoTopFrame"]</LyraText>
     }
     else
     {
-        <OmniCodeBlock Code="@Error.TopFrame" Title="@L["ErrorTopFrame"]" Wrap="true" Class="app-error-detail-frame code-block-bounded code-block-tall" />
+        <LyraCodeBlock Code="@Error.TopFrame" Title="@L["ErrorTopFrame"]" Wrap="true" Class="app-error-detail-frame code-block-bounded code-block-tall" />
     }
     <DialogFooter OnCancel="@(() => Dialog.Close())" CancelText="@L["Close"]">
         <SecondaryContent>
-            <OmniButton Variant="OmniButtonVariant.Secondary" OnClick="@CopyMarkdownAsync" title="@L["CopyAsMarkdown"]" Label="@L["CopyAsMarkdown"]" Class="app-error-detail-copy"><Icon><OmniIcon Name="OmniIconName.Copy" /></Icon></OmniButton>
+            <LyraButton Variant="LyraButtonVariant.Secondary" OnClick="@CopyMarkdownAsync" title="@L["CopyAsMarkdown"]" Label="@L["CopyAsMarkdown"]" Class="app-error-detail-copy"><Icon><LyraIcon Name="LyraIconName.Copy" /></Icon></LyraButton>
         </SecondaryContent>
     </DialogFooter>
-</OmniStack>
+</LyraStack>

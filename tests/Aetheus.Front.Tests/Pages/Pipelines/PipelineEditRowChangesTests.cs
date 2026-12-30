@@ -14,7 +14,7 @@ namespace Aetheus.Front.Tests.Pages.Pipelines;
 /// </summary>
 public sealed class PipelineEditRowChangesTests : BunitContext
 {
-    private const string RunButton = ".omni-page-header__pinned button.omni-button";
+    private const string RunButton = ".lyra-page-header__pinned button.lyra-button";
     private readonly BunitTestHelper.TestHandler _handler;
     private readonly ImmediateDialogService _dialog;
 
@@ -23,7 +23,7 @@ public sealed class PipelineEditRowChangesTests : BunitContext
         _handler = BunitTestHelper.RegisterServices(this);
         Services.AddSingleton<YamlSerializationService>();
         BunitTestHelper.UseImmediateDialogs(this);
-        _dialog = (ImmediateDialogService)Services.GetRequiredService<OmniDialogService>();
+        _dialog = (ImmediateDialogService)Services.GetRequiredService<LyraDialogService>();
         _handler.SetJsonResponse("api/ai/profile-options", new List<AiRunnerProfileDto>());
         _handler.SetJsonResponse("api/pipelines/5", new PipelineDto
         {
@@ -72,7 +72,7 @@ public sealed class PipelineEditRowChangesTests : BunitContext
     private static Task CancelAsync(IRenderedComponent<PipelineEdit> cut) =>
         cut.FindAll("tbody button").Single(button => button.GetAttribute("title") == "CancelRun").ClickAsync(new MouseEventArgs());
 
-    private void AssertDanger() => Assert.Contains(Services.Toasts(), toast => toast.Severity == OmniSeverity.Danger);
+    private void AssertDanger() => Assert.Contains(Services.Toasts(), toast => toast.Severity == LyraSeverity.Danger);
 
     // Recette 2026-12-15: the cancel button of a run sits in the last cell of its row, at the right end.
     [Fact]
@@ -119,8 +119,8 @@ public sealed class PipelineEditRowChangesTests : BunitContext
 
         await cut.FindAll(RunButton)[0].ClickAsync(new MouseEventArgs());
 
-        var notice = Assert.Single(Services.GetRequiredService<OmniOverlayService>().Notifications,
-            notification => notification.Severity == OmniSeverity.Success);
+        var notice = Assert.Single(Services.GetRequiredService<LyraOverlayService>().Notifications,
+            notification => notification.Severity == LyraSeverity.Success);
         Assert.Contains("PipelineTriggered", notice.Message, StringComparison.Ordinal);
         Assert.False(string.IsNullOrEmpty(notice.ActionText));
         cut.WaitForAssertion(() => Assert.True(RowHolds(cut, "#9")));
@@ -202,7 +202,7 @@ public sealed class PipelineEditRowChangesTests : BunitContext
         await CancelAsync(cut);
 
         var toast = Assert.Single(Services.Toasts());
-        Assert.Equal(OmniSeverity.Warning, toast.Severity);
+        Assert.Equal(LyraSeverity.Warning, toast.Severity);
         Assert.Equal("RunNoLongerCancellable", toast.Detail);
         cut.WaitForAssertion(() => Assert.Equal(readsBefore + 1, RunsReads()));
         cut.WaitForAssertion(() => Assert.DoesNotContain(cut.FindAll("tbody button"), button => button.GetAttribute("title") == "CancelRun"));

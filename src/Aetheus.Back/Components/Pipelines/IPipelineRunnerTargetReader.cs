@@ -35,6 +35,9 @@ public interface IPipelineRunnerTargetReader
     /// <summary>Returns every server that the stage resolver can select, using the same selector,
     /// organization, OS and deploy-capability rules as execution.</summary>
     Task<List<int>> FindCandidateTargetServerIdsAsync(string? pool, string? environment, string? agent, OsType requiredOs, int? organizationId, bool deploymentStage, int? projectId, CancellationToken ct = default);
+    /// <summary>The servers <see cref="FindCandidateTargetServerIdsAsync"/> would return for a pipeline (non-deploy) stage
+    /// were their pipeline-runner gate on, with who turned it off; sorted by name. Only explains an empty candidate set.</summary>
+    Task<DisabledRunnerCandidate[]> FindDisabledRunnerCandidatesAsync(string? pool, string? environment, string? agent, OsType requiredOs, int? organizationId, int? projectId, CancellationToken ct = default);
     Task<Server?> FindOnlineServerByIdAsync(int serverId, OsType requiredOs = OsType.Unknown, CancellationToken ct = default);
     /// <summary>O-36: <see cref="FindOnlineServerByIdAsync"/> with the runner's maintenance state
     /// (<see cref="IsUnderMaintenanceAsync"/>) read in the same statement; null when the runner is not online.</summary>
@@ -62,6 +65,12 @@ public interface IPipelineRunnerTargetReader
     /// <summary>O-36: whether the server is under maintenance: a system update order before its reboot is queued, assigned
     /// or running there. No stage, system stage included, is dispatched to it meanwhile; the run waits.</summary>
     Task<bool> IsUnderMaintenanceAsync(int serverId, CancellationToken ct = default);
+    /// <summary>skip_without_agent: whether a runner of <paramref name="os"/> is online, busy or not
+    /// (<see cref="RunnerLoadOrdering.WhereOnlinePipelineRunner"/>), in the organization when one is given and among the
+    /// servers linked to <paramref name="linkedProjectId"/> when one is given.</summary>
+    Task<bool> HasOnlinePipelineRunnerAsync(OsType os, int? organizationId, int? linkedProjectId, CancellationToken ct = default);
+    /// <summary>skip_without_agent: the runners that <see cref="HasOnlinePipelineRunnerAsync"/> would count if they were online.</summary>
+    Task<List<int>> FindAbsentPipelineRunnerIdsAsync(OsType os, int? organizationId, int? linkedProjectId, CancellationToken ct = default);
     /// <summary>R-11: <see cref="FindAnyOnlineRunnerAsync"/> restricted to the servers linked to the project.</summary>
     Task<Server?> FindAnyOnlineProjectRunnerAsync(int projectId, int? organizationId, OsType requiredOs = OsType.Unknown, CancellationToken ct = default);
     /// <summary>The last reported agent facts of the named servers, for the launch preflight.</summary>

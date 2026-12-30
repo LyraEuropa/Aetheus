@@ -6,8 +6,8 @@ namespace Aetheus.Front.Tests.Architecture;
 /// <summary>
 /// Every block (card, alert, fieldset, grid, tabs...) is separated from the next block of its container
 /// by the standard spacing (recette R1-43, <c>docs/contracts/ui-patterns.md</c>, "Spacing between
-/// blocks"): the container is an <c>OmniStack</c> whose Gap is Medium or more, or a custom container
-/// whose stylesheet rule sets a gap, or one of the two blocks carries an <c>omni-u-mt-*</c>/<c>omni-u-mb-*</c>
+/// blocks"): the container is an <c>LyraStack</c> whose Gap is Medium or more, or a custom container
+/// whose stylesheet rule sets a gap, or one of the two blocks carries an <c>lyra-u-mt-*</c>/<c>lyra-u-mb-*</c>
 /// utility or a margin class.
 /// </summary>
 public sealed class BlockSpacingGuardTests
@@ -43,8 +43,8 @@ public sealed class BlockSpacingGuardTests
         // A scan that finds no block protects nothing.
         Assert.True(blocks >= 300, $"Expected the front to hold many blocks, found {blocks}.");
         Assert.True(violations.Count == 0,
-            "Two blocks follow each other with no standard spacing. Put them in an OmniStack (Gap Medium or "
-            + "more), or give the first omni-u-mb-md / the second omni-u-mt-md "
+            "Two blocks follow each other with no standard spacing. Put them in an LyraStack (Gap Medium or "
+            + "more), or give the first lyra-u-mb-md / the second lyra-u-mt-md "
             + "(docs/contracts/ui-patterns.md, \"Spacing between blocks\"):\n  "
             + string.Join("\n  ", violations));
     }
@@ -134,7 +134,7 @@ public sealed class BlockSpacingGuardTests
         "VisualPipelineEditor.razor",
         // R-110: Components/Shared, Components/Users, Components/Settings (every .razor but _Imports.razor,
         // a markup-free file whose name exists in two folders and so cannot be looked up by name).
-        // AetheusDataGrid.razor is in the list below: its root is an OmniStack that IS the grid host
+        // AetheusDataGrid.razor is in the list below: its root is an LyraStack that IS the grid host
         // (aetheus-grid-host), so the load-failure alert and the grid are separated by its gap and the
         // full-height chain (.app-body-wrapper > .aetheus-grid-host) is unchanged.
         "AdminIdentityNav.razor",
@@ -311,23 +311,23 @@ public sealed class BlockSpacingGuardTests
 
         Assert.True(violations.Count == 0,
             "A block carries a margin of its own. Blocks are separated only by the gap of their container "
-            + "(an OmniStack at Gap Medium or more), never by omni-u-mt-*/omni-u-mb-* or a margin class "
+            + "(an LyraStack at Gap Medium or more), never by lyra-u-mt-*/lyra-u-mb-* or a margin class "
             + "(STD-SPACE, docs/contracts/ui-patterns.md):\n  " + string.Join("\n  ", violations));
     }
 
     [Theory]
-    [InlineData("<div><OmniAlert Class=\"omni-u-mt-sm\"/></div>")]
-    [InlineData("<div><OmniCard Class=\"omni-u-p-md omni-u-mb-lg\"/></div>")]
-    [InlineData("<OmniStack><OmniFieldset Class=\"omni-u-my-md\"/></OmniStack>")]
-    [InlineData("<div><OmniAlert style=\"margin-top: 1rem\"/></div>")]
+    [InlineData("<div><LyraAlert Class=\"lyra-u-mt-sm\"/></div>")]
+    [InlineData("<div><LyraCard Class=\"lyra-u-p-md lyra-u-mb-lg\"/></div>")]
+    [InlineData("<LyraStack><LyraFieldset Class=\"lyra-u-my-md\"/></LyraStack>")]
+    [InlineData("<div><LyraAlert style=\"margin-top: 1rem\"/></div>")]
     public void StrictScanner_FlagsABlockThatCarriesAMargin_EvenAloneInAStack(string markup) =>
         Assert.Single(BlockSpacingScanner.ScanBlockMargins(markup, BlockSpacingScanner.CssSpacing.None));
 
     [Theory]
-    [InlineData("<OmniStack><OmniAlert/><OmniCard Class=\"omni-u-p-md\"/></OmniStack>")]
-    [InlineData("<OmniStack><OmniText Class=\"omni-u-mb-sm\"/><OmniCard/></OmniStack>")]
-    [InlineData("<OmniStack Class=\"omni-u-mt-md\"><OmniCard/></OmniStack>")]
-    [InlineData("<OmniCard Class=\"omni-u-mt-0\"/>")]
+    [InlineData("<LyraStack><LyraAlert/><LyraCard Class=\"lyra-u-p-md\"/></LyraStack>")]
+    [InlineData("<LyraStack><LyraText Class=\"lyra-u-mb-sm\"/><LyraCard/></LyraStack>")]
+    [InlineData("<LyraStack Class=\"lyra-u-mt-md\"><LyraCard/></LyraStack>")]
+    [InlineData("<LyraCard Class=\"lyra-u-mt-0\"/>")]
     public void StrictScanner_AcceptsBlocksWithoutAMargin_AndMarginsOnNonBlocks(string markup) =>
         Assert.Empty(BlockSpacingScanner.ScanBlockMargins(markup, BlockSpacingScanner.CssSpacing.None));
 
@@ -336,50 +336,50 @@ public sealed class BlockSpacingGuardTests
     {
         var css = new BlockSpacingScanner.CssSpacing(new HashSet<string>(), new HashSet<string> { "spaced" });
 
-        Assert.Single(BlockSpacingScanner.ScanBlockMargins("<div><OmniCard Class=\"spaced\"/></div>", css));
-        Assert.Empty(BlockSpacingScanner.ScanBlockMargins("<div><OmniCard Class=\"plain\"/></div>", css));
+        Assert.Single(BlockSpacingScanner.ScanBlockMargins("<div><LyraCard Class=\"spaced\"/></div>", css));
+        Assert.Empty(BlockSpacingScanner.ScanBlockMargins("<div><LyraCard Class=\"plain\"/></div>", css));
     }
 
     [Fact]
     public void Scanner_FlagsTwoBareSiblingBlocks()
     {
-        var found = Scan("<div><OmniCard>a</OmniCard><OmniAlert>b</OmniAlert></div>");
+        var found = Scan("<div><LyraCard>a</LyraCard><LyraAlert>b</LyraAlert></div>");
 
         var violation = Assert.Single(found);
-        Assert.Equal(("OmniCard", "OmniAlert", "div"), (violation.First, violation.Second, violation.Parent));
+        Assert.Equal(("LyraCard", "LyraAlert", "div"), (violation.First, violation.Second, violation.Parent));
     }
 
     [Theory]
-    [InlineData("<OmniStack><OmniCard/><OmniCard/></OmniStack>")]
-    [InlineData("<OmniStack Gap=\"OmniSpacing.Large\"><OmniCard/><OmniCard/></OmniStack>")]
-    [InlineData("<OmniStack Gap=\"@gap\"><OmniCard/><OmniCard/></OmniStack>")]
-    [InlineData("<OmniTileGrid><OmniCard/><OmniCard/></OmniTileGrid>")]
-    [InlineData("<OmniTileGrid Gap=\"OmniSpacing.Large\"><OmniCard/><OmniCard/></OmniTileGrid>")]
-    [InlineData("<div><OmniCard Class=\"omni-u-mb-md\"/><OmniCard/></div>")]
-    [InlineData("<div><OmniCard/><OmniCard Class=\"omni-u-mt-md\"/></div>")]
-    [InlineData("<div><OmniCard/><OmniText>between</OmniText><OmniCard/></div>")]
-    [InlineData("<div><OmniCard/><div class=\"spacer\"></div><OmniAlert/></div>")]
-    [InlineData("<div><OmniCard/><OmniButton/></div>")]
+    [InlineData("<LyraStack><LyraCard/><LyraCard/></LyraStack>")]
+    [InlineData("<LyraStack Gap=\"LyraSpacing.Large\"><LyraCard/><LyraCard/></LyraStack>")]
+    [InlineData("<LyraStack Gap=\"@gap\"><LyraCard/><LyraCard/></LyraStack>")]
+    [InlineData("<LyraTileGrid><LyraCard/><LyraCard/></LyraTileGrid>")]
+    [InlineData("<LyraTileGrid Gap=\"LyraSpacing.Large\"><LyraCard/><LyraCard/></LyraTileGrid>")]
+    [InlineData("<div><LyraCard Class=\"lyra-u-mb-md\"/><LyraCard/></div>")]
+    [InlineData("<div><LyraCard/><LyraCard Class=\"lyra-u-mt-md\"/></div>")]
+    [InlineData("<div><LyraCard/><LyraText>between</LyraText><LyraCard/></div>")]
+    [InlineData("<div><LyraCard/><div class=\"spacer\"></div><LyraAlert/></div>")]
+    [InlineData("<div><LyraCard/><LyraButton/></div>")]
     public void Scanner_AcceptsSeparatedOrNonAdjacentBlocks(string markup) =>
         Assert.Empty(Scan(markup));
 
     [Theory]
-    [InlineData("<OmniStack Gap=\"OmniSpacing.None\"><OmniCard/><OmniCard/></OmniStack>")]
-    [InlineData("<OmniStack Gap=\"OmniSpacing.XSmall\"><OmniCard/><OmniCard/></OmniStack>")]
-    [InlineData("<OmniStack Gap=\"OmniSpacing.Small\"><OmniCard/><OmniCard/></OmniStack>")]
-    [InlineData("<OmniTileGrid Gap=\"OmniSpacing.Small\"><OmniCard/><OmniCard/></OmniTileGrid>")]
-    [InlineData("<div><OmniCard/><OmniCard Class=\"omni-u-mt-sm\"/></div>")]
-    [InlineData("<div><OmniCard Class=\"omni-u-mb-0\"/><OmniCard/></div>")]
-    [InlineData("<OmniCard/><OmniCard/>")]
-    [InlineData("<div><OmniDataGrid TItem=\"X\"></OmniDataGrid><OmniTabs></OmniTabs></div>")]
+    [InlineData("<LyraStack Gap=\"LyraSpacing.None\"><LyraCard/><LyraCard/></LyraStack>")]
+    [InlineData("<LyraStack Gap=\"LyraSpacing.XSmall\"><LyraCard/><LyraCard/></LyraStack>")]
+    [InlineData("<LyraStack Gap=\"LyraSpacing.Small\"><LyraCard/><LyraCard/></LyraStack>")]
+    [InlineData("<LyraTileGrid Gap=\"LyraSpacing.Small\"><LyraCard/><LyraCard/></LyraTileGrid>")]
+    [InlineData("<div><LyraCard/><LyraCard Class=\"lyra-u-mt-sm\"/></div>")]
+    [InlineData("<div><LyraCard Class=\"lyra-u-mb-0\"/><LyraCard/></div>")]
+    [InlineData("<LyraCard/><LyraCard/>")]
+    [InlineData("<div><LyraDataGrid TItem=\"X\"></LyraDataGrid><LyraTabs></LyraTabs></div>")]
     public void Scanner_FlagsBlocksWithNoVisibleSpacing(string markup) =>
         Assert.Single(Scan(markup));
 
     [Fact]
     public void Scanner_TreatsTheTwoBranchesOfOneIfAsExclusive()
     {
-        var exclusive = Scan("<div>@if (a) { <OmniAlert/> } else { <OmniCard/> }</div>");
-        var together = Scan("<div>@if (a) { <OmniAlert/> } @if (b) { <OmniCard/> }</div>");
+        var exclusive = Scan("<div>@if (a) { <LyraAlert/> } else { <LyraCard/> }</div>");
+        var together = Scan("<div>@if (a) { <LyraAlert/> } @if (b) { <LyraCard/> }</div>");
 
         Assert.Empty(exclusive);
         Assert.Single(together);
@@ -388,8 +388,8 @@ public sealed class BlockSpacingGuardTests
     [Fact]
     public void Scanner_FlagsBlocksRepeatedByALoopOutsideAGappedContainer()
     {
-        var bare = Scan("<div>@foreach (var x in xs) { <OmniCard/> }</div>");
-        var stacked = Scan("<OmniStack>@foreach (var x in xs) { <OmniCard/> }</OmniStack>");
+        var bare = Scan("<div>@foreach (var x in xs) { <LyraCard/> }</div>");
+        var stacked = Scan("<LyraStack>@foreach (var x in xs) { <LyraCard/> }</LyraStack>");
 
         Assert.Single(bare);
         Assert.Empty(stacked);
@@ -401,9 +401,9 @@ public sealed class BlockSpacingGuardTests
         var css = new BlockSpacingScanner.CssSpacing(
             new HashSet<string> { "gapped" }, new HashSet<string> { "margined" });
 
-        Assert.Empty(BlockSpacingScanner.Scan("<div class=\"gapped\"><OmniCard/><OmniCard/></div>", css));
-        Assert.Empty(BlockSpacingScanner.Scan("<div><OmniCard class=\"margined\"/><OmniCard/></div>", css));
-        Assert.Single(BlockSpacingScanner.Scan("<div class=\"other\"><OmniCard/><OmniCard/></div>", css));
+        Assert.Empty(BlockSpacingScanner.Scan("<div class=\"gapped\"><LyraCard/><LyraCard/></div>", css));
+        Assert.Empty(BlockSpacingScanner.Scan("<div><LyraCard class=\"margined\"/><LyraCard/></div>", css));
+        Assert.Single(BlockSpacingScanner.Scan("<div class=\"other\"><LyraCard/><LyraCard/></div>", css));
     }
 
     private static List<BlockSpacingScanner.Violation> Scan(string markup) =>

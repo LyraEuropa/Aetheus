@@ -9,7 +9,7 @@ public partial class AppErrorsView : IAsyncDisposable
     [Inject] private ApiClient Api { get; set; } = default!;
     [Inject] private IStringLocalizer<AppStrings> L { get; set; } = default!;
     [Inject] private HubConnectionFactory HubFactory { get; set; } = default!;
-    [Inject] private OmniDialogService Dialog { get; set; } = default!;
+    [Inject] private LyraDialogService Dialog { get; set; } = default!;
     [Inject] private NotifyHelper Toast { get; set; } = default!;
 
     [Parameter] public int AppId { get; set; }
@@ -139,15 +139,15 @@ public partial class AppErrorsView : IAsyncDisposable
     private Task OpenErrorAsync(AppErrorEventDto error) =>
         Dialog.OpenAsync<AppErrorDetailDialog>(L["ErrorDetails"],
             new Dictionary<string, object?> { [nameof(AppErrorDetailDialog.Error)] = error },
-            new OmniDialogOptions { Width = "700px", CloseDialogOnOverlayClick = true, AutoFocusFirstElement = false });
+            new LyraDialogOptions { Width = "700px", CloseDialogOnOverlayClick = true, AutoFocusFirstElement = false });
 
     /// <summary> The pages of an export, read from the API with the sort and the column filters of
     /// the grid, without touching the groups it shows (the grid's load replaces them). A failed
     /// page fails the export: no file, <see cref="OnExportFailed"/> says so. </summary>
-    private async Task<OmniDataGridResult<AppErrorEventDto>> LoadExportPageAsync(OmniDataGridLoadRequest request)
+    private async Task<LyraDataGridResult<AppErrorEventDto>> LoadExportPageAsync(LyraDataGridLoadRequest request)
     {
         var result = await ReadAsync(AppId, request.ToGridLoadArgs());
-        return new OmniDataGridResult<AppErrorEventDto>(result.Items, result.TotalCount);
+        return new LyraDataGridResult<AppErrorEventDto>(result.Items, result.TotalCount);
     }
 
     private Task<PaginatedResult<AppErrorEventDto>> ReadAsync(int appId, GridLoadArgs args)
@@ -160,10 +160,10 @@ public partial class AppErrorsView : IAsyncDisposable
 
     private string ExportTitle => AppTelemetryMarkdownExport.Title(L["ErrorsExportTitle"], AppId, AppName);
 
-    private IReadOnlyList<OmniTableExportField> ExportFields =>
+    private IReadOnlyList<LyraTableExportField> ExportFields =>
         AppTelemetryMarkdownExport.ErrorsFields(AppId, AppName, key => L[key].Value);
 
-    /// <summary><c>aetheus-errors</c>, then OE's generation time and the extension.</summary>
+    /// <summary><c>aetheus-errors</c>, then LE's generation time and the extension.</summary>
     private string ExportFileName => ExportFileNames.Stem(AppName, $"app-{AppId}", "errors");
 
     /// <summary>A page that could not be read: no file was produced, the toast says so. Any other
